@@ -19,59 +19,72 @@
 
   <style>
     #celestial-outlook-card-id.sit-rep-details {
+      border: 1.5px solid rgba(6, 182, 212, 0.15);
       border-left: 4px solid #06b6d4;
-      background: linear-gradient(rgba(6,182,212,0.06), rgba(0,0,0,0.3)),
-                  linear-gradient(rgba(15,15,15,0.7), rgba(8,12,24,0.9));
-      background-blend-mode: normal;
-      transition: all 0.3s ease;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(8, 47, 73, 0.35) 50%, rgba(15, 23, 42, 0.95));
+      transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
       grid-column: span 1;
       padding: 0 10px;
       min-height: 110px;
+      border-radius: 16px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
     #celestial-outlook-card-id.sit-rep-details[open] {
       grid-column: 1 / -1;
-      background: linear-gradient(rgba(15,15,15,0.85), rgba(8,12,24,0.95));
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(8, 47, 73, 0.5) 50%, rgba(15, 23, 42, 0.98));
       min-height: auto;
-      padding: 6px 14px 18px 14px;
+      padding: 10px 18px 22px 18px;
     }
     #celestial-outlook-card-id summary {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       position: relative; text-align: center; padding: 15px; transition: all 0.3s ease;
+      cursor: pointer; list-style: none;
+    }
+    #celestial-outlook-card-id summary::-webkit-details-marker {
+      display: none;
     }
     #celestial-outlook-card-id .summary-wrapper {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 4px; width: 100%;
+      gap: 6px; width: 100%;
     }
-    #celestial-outlook-card-id .summary-icon { font-size: 32px; transition: transform 0.3s ease, filter 0.3s ease; }
+    #celestial-outlook-card-id .summary-icon { font-size: 34px; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.3s ease; }
     #celestial-outlook-card-id:hover {
-      transform: translateY(-4px) scale(1.02);
-      filter: brightness(1.2);
-      box-shadow: 0 12px 40px rgba(6, 182, 212, 0.3);
+      transform: translateY(-5px);
+      border-color: rgba(6, 182, 212, 0.4);
+      box-shadow: 0 16px 40px rgba(6, 182, 212, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.1);
     }
     #celestial-outlook-card-id:hover .summary-icon {
-      transform: scale(1.2) rotate(5deg);
-      filter: drop-shadow(0 0 10px rgba(6, 182, 212, 0.7));
+      transform: scale(1.22) rotate(8deg);
+      filter: drop-shadow(0 0 12px rgba(6, 182, 212, 0.8));
     }
-    #celestial-outlook-card-id[open] summary { flex-direction: row; justify-content: flex-start; text-align: left; }
-    #celestial-outlook-card-id[open] .summary-wrapper { flex-direction: row; gap: 10px; justify-content: flex-start; }
-    #celestial-outlook-card-id[open] .summary-icon { font-size: 20px; }
-    #celestial-outlook-card-id .summary-status { font-weight: normal; opacity: 0.6; font-size: 11px; }
-    #celestial-outlook-card-id[open] .summary-status { margin-left: 8px; }
-
+    #celestial-outlook-card-id[open] summary { flex-direction: row; justify-content: flex-start; text-align: left; padding: 10px 0; }
+    #celestial-outlook-card-id[open] .summary-wrapper { flex-direction: row; gap: 12px; justify-content: flex-start; }
+    #celestial-outlook-card-id[open] .summary-icon { font-size: 22px; }
+    #celestial-outlook-card-id .summary-status { font-weight: 600; opacity: 0.6; font-size: 11px; letter-spacing: 0.5px; }
+    #celestial-outlook-card-id[open] .summary-status { margin-left: auto; background: rgba(6, 182, 212, 0.15); padding: 2px 8px; border-radius: 20px; border: 1px solid rgba(6, 182, 212, 0.25); }
+ 
     /* ── Scoped port of AstroEventsDialog content CSS ── */
     #celestial-outlook-card-id .cel-out-header {
       display: flex; justify-content: space-between; align-items: center;
-      border-bottom: 1px solid rgba(6,182,212,0.35); padding-bottom: 10px; margin: 6px 0 16px 0;
+      border-bottom: 1px solid rgba(6,182,212,0.25); padding-bottom: 12px; margin: 6px 0 18px 0;
     }
     #celestial-outlook-card-id .cel-out-controls {
-      margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;
+      margin-bottom: 18px; display: flex; flex-direction: column; gap: 12px;
     }
     #celestial-outlook-card-id .cel-out-search-wrapper { display: flex; gap: 8px; align-items: stretch; }
     #celestial-outlook-card-id .cel-out-search-input-container { position: relative; flex: 1; }
     #celestial-outlook-card-id .cel-out-search-input-container input {
-      width: 100%; background: var(--card-bg, #141414);
-      border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
-      padding: 9px 36px; color: #fff; outline: none; font-size: 13px;
+      width: 100%; background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+      padding: 10px 38px; color: #fff; outline: none; font-size: 13px;
+      transition: all 0.3s;
+    }
+    #celestial-outlook-card-id .cel-out-search-input-container input:focus {
+      border-color: rgba(6, 182, 212, 0.6);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.2), inset 0 1px 0 rgba(255,255,255,0.05);
+      background: rgba(0, 0, 0, 0.6);
     }
     #celestial-outlook-card-id .cel-out-search-icon {
       position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.5;
@@ -81,17 +94,23 @@
       cursor: pointer; opacity: 0.5; font-size: 16px; display: none;
     }
     #celestial-outlook-card-id .cel-out-clear-icon:hover { opacity: 1; color: #06b6d4; }
-    #celestial-outlook-card-id .cel-out-filter-bar { display: flex; gap: 6px; }
+    #celestial-outlook-card-id .cel-out-filter-bar { display: flex; gap: 8px; }
     #celestial-outlook-card-id .cel-out-filter-btn {
-      flex: 1; background: rgba(255,255,255,0.05);
-      border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
-      padding: 8px; color: #aaa; cursor: pointer; font-size: 10px;
-      font-weight: 800; text-transform: uppercase; display: flex;
-      align-items: center; justify-content: center; gap: 4px;
-      transition: all 0.2s ease;
+      flex: 1; background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+      padding: 9px; color: #aaa; cursor: pointer; font-size: 11px;
+      font-weight: 700; text-transform: uppercase; display: flex;
+      align-items: center; justify-content: center; gap: 6px;
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    #celestial-outlook-card-id .cel-out-filter-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      transform: translateY(-1px);
     }
     #celestial-outlook-card-id .cel-out-filter-btn.active {
-      border-color: #06b6d4; color: #06b6d4; background: rgba(6,182,212,0.12);
+      border-color: #06b6d4; color: #00f0ff; background: rgba(6,182,212,0.18);
+      box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
     }
     #celestial-outlook-card-id .cel-out-stale-warning {
       background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.3);
@@ -99,84 +118,89 @@
       text-align: center; font-weight: 800; text-transform: uppercase; margin-bottom: 14px;
     }
     #celestial-outlook-card-id .cel-out-event-list {
-      display: flex; flex-direction: column; gap: 10px;
+      display: flex; flex-direction: column; gap: 12px;
     }
     #celestial-outlook-card-id .cel-out-event-card {
-      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
-      border-left: 4px solid #06b6d4; border-radius: 10px;
-      padding: 12px 14px; display: flex; align-items: center; gap: 14px;
-      transition: transform 0.2s;
+      background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
+      border-left: 4px solid #06b6d4; border-radius: 12px;
+      padding: 14px 16px; display: flex; align-items: center; gap: 16px;
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
     }
     #celestial-outlook-card-id .cel-out-event-card:hover {
-      transform: translateX(4px);
+      transform: translateY(-2px) translateX(3px);
       background: rgba(6,182,212,0.06);
+      border-color: rgba(6, 182, 212, 0.3);
+      box-shadow: 0 8px 24px rgba(6, 182, 212, 0.15);
     }
     #celestial-outlook-card-id .cel-out-event-date {
-      min-width: 62px; text-align: center; border-right: 1px solid rgba(255,255,255,0.06);
-      padding-right: 10px; flex-shrink: 0;
+      min-width: 65px; text-align: center; border-right: 2px solid rgba(6, 182, 212, 0.15);
+      padding-right: 12px; flex-shrink: 0;
     }
     #celestial-outlook-card-id .cel-out-event-date .day {
-      font-size: 22px; font-weight: 900; display: block; color: #fff;
+      font-size: 24px; font-weight: 900; display: block; color: #fff; line-height: 1.1;
     }
     #celestial-outlook-card-id .cel-out-event-date .month {
-      font-size: 10px; text-transform: uppercase; font-weight: 800; opacity: 0.6; color: #06b6d4;
+      font-size: 10px; text-transform: uppercase; font-weight: 800; opacity: 0.8; color: #06b6d4;
     }
     #celestial-outlook-card-id .cel-out-event-info { flex: 1; min-width: 0; }
     #celestial-outlook-card-id .cel-out-event-name {
-      font-weight: 700; font-size: 14px; margin-bottom: 3px;
+      font-weight: 700; font-size: 14px; margin-bottom: 4px;
       display: block; color: #fff; overflow: hidden; text-overflow: ellipsis;
     }
     #celestial-outlook-card-id .cel-out-event-type {
       font-size: 9px; text-transform: uppercase; font-weight: 900;
-      padding: 2px 7px; border-radius: 4px; background: rgba(255,255,255,0.05);
+      padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.04);
       color: #06b6d4; letter-spacing: 0.5px; display: inline-block; margin-right: 6px;
     }
     #celestial-outlook-card-id .cel-out-type-meteor {
       color: #f1c40f; background: rgba(241,196,15,0.12); border-left: 2px solid #f1c40f;
-      padding-left: 4px;
+      padding-left: 6px;
     }
     #celestial-outlook-card-id .cel-out-type-eclipse {
       color: #ff7675; background: rgba(255,118,117,0.12); border-left: 2px solid #ff7675;
-      padding-left: 4px;
+      padding-left: 6px;
     }
     #celestial-outlook-card-id .cel-out-month-header {
-      padding: 14px 5px 8px 5px; font-size: 11px; font-weight: 900; color: #888;
-      text-transform: uppercase; letter-spacing: 1.5px;
-      border-bottom: 1px solid rgba(255,255,255,0.05);
+      padding: 18px 5px 8px 5px; font-size: 11px; font-weight: 900; color: #888;
+      text-transform: uppercase; letter-spacing: 1.8px;
+      border-bottom: 1.5px solid rgba(255,255,255,0.05);
     }
     #celestial-outlook-card-id .cel-out-event-actions {
-      margin-left: auto; display: flex; gap: 4px; flex-shrink: 0;
+      margin-left: auto; display: flex; gap: 6px; flex-shrink: 0;
     }
     #celestial-outlook-card-id .cel-out-action-btn {
-      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
-      color: #06b6d4; border-radius: 6px; width: 30px; height: 30px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      color: #06b6d4; border-radius: 8px; width: 32px; height: 32px;
       display: flex; align-items: center; justify-content: center;
-      cursor: pointer; transition: all 0.2s; font-size: 13px;
+      cursor: pointer; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); font-size: 13px;
       text-decoration: none;
     }
     #celestial-outlook-card-id .cel-out-action-btn:hover {
-      background: rgba(6,182,212,0.12); border-color: #06b6d4; transform: scale(1.08);
+      background: rgba(6,182,212,0.18); border-color: #06b6d4; transform: scale(1.1) translateY(-1px);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.4);
     }
     #celestial-outlook-card-id .cel-out-highlight {
       background-color: rgba(6,182,212,0.3); color: #fff;
     }
     #celestial-outlook-card-id .cel-out-refresh-btn {
-      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
-      color: #aaa; font-size: 9px; padding: 4px 10px; border-radius: 4px;
-      cursor: pointer; font-weight: 800;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      color: #aaa; font-size: 9px; padding: 6px 12px; border-radius: 6px;
+      cursor: pointer; font-weight: 800; transition: all 0.2s;
     }
     #celestial-outlook-card-id .cel-out-refresh-btn:hover {
-      background: rgba(6,182,212,0.1); color: #06b6d4; border-color: #06b6d4;
+      background: rgba(6,182,212,0.15); color: #00f0ff; border-color: #06b6d4;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.25);
     }
     #celestial-outlook-card-id .cel-out-loc-display {
-      font-size: 10px; color: #06b6d4; font-weight: 800; text-transform: uppercase; opacity: 0.85;
+      font-size: 11px; color: #06b6d4; font-weight: 800; text-transform: uppercase; opacity: 0.95; letter-spacing: 0.5px;
     }
     #celestial-outlook-card-id .cel-out-sync-display {
-      font-size: 9px; color: #888; font-weight: 700;
+      font-size: 9px; color: #666; font-weight: 700;
     }
     @keyframes cel_out_spin { 100% { transform: rotate(360deg); } }
-    @keyframes cel_out_card_entrance { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-    #celestial-outlook-card-id .cel-out-event-card { animation: cel_out_card_entrance 0.35s ease-out backwards; }
+    @keyframes cel_out_card_entrance { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    #celestial-outlook-card-id .cel-out-event-card { animation: cel_out_card_entrance 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
   </style>
 
   <script>
@@ -491,7 +515,7 @@
 
           var linkHtml = '';
           if (link && link !== 'undefined' && link !== '') {
-            linkHtml = '<a href="' + link + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="NASA JPL Data">🔗</a>';
+            linkHtml = '<a href="' + link + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="NASA JPL Data"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>';
           }
 
           card.innerHTML =
@@ -505,8 +529,8 @@
             '</div>' +
             '<div class="cel-out-event-actions">' +
               linkHtml +
-              '<a href="' + skyUrl + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="' + skyTooltip + '">🔭</a>' +
-              '<button class="cel-out-action-btn" data-copy="1" title="Copy Details">📋</button>' +
+              '<a href="' + skyUrl + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="' + skyTooltip + '"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></a>' +
+              '<button class="cel-out-action-btn" data-copy="1" title="Copy Details"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg></button>' +
             '</div>';
 
           // Wire copy button
