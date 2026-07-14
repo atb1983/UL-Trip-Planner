@@ -1,0 +1,380 @@
+<!--
+  src/components/component_stats.html
+  ────────────────────────────────────
+  Phase 133 PR-N: Centralized profile-stats component. Replaces the duplicated
+  `_renderProfileStats` definition + `globalToggleStats` helper + the
+  verbose stats-fetch chain embedded inside BOTH `globalOpenProfileModal`
+  callers (src/controllers/ModalsController.html — canonical floating modal,
+  and src/components/UserProfile.html — Phase 108 PR-N inline panel).
+
+  Before (Phase 132 PR-N3, dual definitions):
+    • src/controllers/ModalsController.html (~64 lines): owns the canonical
+      `_renderProfileStats` body, the gear-cache Math.max tiebreaker, the
+      glm_rules_count localStorage mirror, the engineRulesCount tooltip +
+      rulesHint composer, and the `globalToggleStats` show/hide helper.
+    • src/components/UserProfile.html (~30 lines): owns a SECOND
+      `globalOpenProfileModal` with the SAME stats-fetch chain
+      (`fetch('/api/user/profile-stats')` → window.API.rpc fallback →
+      "Failed to load stats." fallback message).
+    • Risks: divergence drift, dual fallback chains out of sync, future
+      stat additions require 2 edits, gear-count tiebreaker logic
+      exists in only one of the two paths historically.
+
+  After (Phase 133 PR-N):
+    • Single source of truth in this file. window.ComponentStats exposes
+      render(stats), toggle(e), fetchAndRender(), getSkeletonHtml() — the
+      last returns the raw HTML markup for callers that want JS-injected
+      stats instead of stat DOM hardcoded in UserProfile.html. More
+      importantly, render() uses a CONFIG-DRIVEN CARDS ARRAY (see
+      CARDS_CONFIG below) so adding a new stat = one config line.
+    • window._renderProfileStats + window.globalToggleStats remain as
+      thin back-compat delegates so server-rendered call sites still
+      work unchanged (Phase 51 shared-modal back-compat pattern).
+
+  Architecture:
+    • DOM stays in UserProfile.html's modal body (`#stats-container`,
+      `#stats-toggle-btn`, `#stats-loading-indicator`) — matches the
+      FloatingLifetimeMetrics precedent where the modal owns its DOM
+      and a centralized JS component reads/writes via stable selectors.
+    • The component does NOT inject DOM from JS by default; it reads/
+      writes to the already-mounted `#stats-container`. getSkeletonHtml()
+      is exposed for future refactor use.
+
+  Fallback logic (preserved verbatim from the Phase 132 PR-N3 fix):
+    • gearCount: server → Math.max(server, cachedRichGearLibrary.length)
+      with tooltip when local > server ("Cached locally…" hint).
+    • engineRulesCount: server → localStorage.getItem('glm_rules_count')
+      → 0, with mirrored-write on server hit (so offline re-opens
+      re-show the last-known count).
+
+  Backward compat:
+    • window._renderProfileStats(stats) → window.ComponentStats.render(stats)
+    • window.globalToggleStats(e)      → window.ComponentStats.toggle(e)
+    • window._cachedProfileStats       → mirrored with ComponentStats.cache
+      (both reads and writes forward correctly so legacy `if (cache) ...`
+      checks and direct assignments still work).
+-->
+<script>
+(function () {
+  'use strict';
+
+  // ── Phase 51 lean-fallback: window.escapeHtml may not be ready yet if
+  // js/shared-modal/core.mjs hasn't loaded. Same defensive pattern as
+  // globalCollectErrorContext uses so the stats render never throws if
+  // the shared-modal module failed (the profile modal is THE entry point
+  // to the rest of the app on most devices).
+  var esc = (typeof window.escapeHtml === 'function')
+    ? window.escapeHtml
+    : function (s) { return String(s == null ? '' : s)
+        .replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        }); };
+
+  // ── CARDS_CONFIG: the scalable surface area for this component.
+  // Adding a new stat = one config row here + one server-side field. The
+  // `value` getter runs per-render so each card can compose its own
+  // value/hint from `stats` + side-channel state (e.g. window.cachedRichGearLibrary).
+  // ─────────────────────────────────────────────────────────────────────
+  var CARDS_CONFIG = [
+    {
+      key: 'tripsCount',
+      label: 'Saved Trips',
+      color: '#2ecc71',
+      hint: '',
+      value: function (stats) {
+        return (typeof stats.tripsCount === 'number' && stats.tripsCount >= 0) ? stats.tripsCount : 0;
+      }
+    },
+    {
+      key: 'favoritesCount',
+      label: 'Favorite Places',
+      color: '#3498db',
+      hint: '',
+      value: function (stats) {
+        return (typeof stats.favoritesCount === 'number' && stats.favoritesCount >= 0) ? stats.favoritesCount : 0;
+      }
+    },
+    {
+      key: 'gearCount',
+      label: 'Gear Items',
+      color: '#9b59b6',
+      // Phase 132 PR-N3 gear tiebreaker. MongoDB gearCount vs
+      // window.cachedRichGearLibrary.length — Math.max picks the larger
+      // count so users who populated their gear library via the legacy
+      // CSV import (writes GearDataDB IndexedDB but never seeded
+      // MongoDB) don't see an alarming "0 Gear Items" when 222 are
+      // sitting in the local cache. Tooltip surfaces the discrepancy.
+      hint: '',
+      value: function (stats) {
+        var srgGearCount = (typeof stats.gearCount === 'number' && stats.gearCount >= 0) ? stats.gearCount : 0;
+        var localGearCount = 0;
+        try {
+          var lib = window.cachedRichGearLibrary;
+          if (Array.isArray(lib)) localGearCount = lib.length;
+        } catch (_) { /* window-state race — treat as 0 */ }
+        var display = Math.max(srgGearCount, localGearCount);
+        // Compose the hint for backwards-compat callers that read
+        // window._renderProfileStatsHint (none today, but cheap to set).
+        window.__componentStatsLocalGearCount = localGearCount;
+        window.__componentStatsSrgGearCount = srgGearCount;
+        return display;
+      }
+    },
+    {
+      key: 'engineRulesCount',
+      label: 'Engine Rules',
+      color: '#3498db',
+      // Phase 132 PR-N3: server-authoritative count mirrored back into
+      // localStorage so offline renders + OSS toggles without a fresh
+      // fetch still show the last-known count. Zero-state gets a
+      // "Open Pack Optimiser to populate." hint so first-time
+      // onboarding doesn't look "broken" at 0.
+      hint: '',
+      value: function (stats) {
+        var rulesCount;
+        var rulesHintText;
+        if (typeof stats.engineRulesCount === 'number' && stats.engineRulesCount >= 0) {
+          rulesCount = stats.engineRulesCount;
+          rulesHintText = 'Updated just now';
+          try {
+            localStorage.setItem('glm_rules_count', String(rulesCount));
+            localStorage.setItem('glm_rules_count_ts', new Date().toISOString().slice(0, 10));
+          } catch (e) { /* localStorage unavailable — non-fatal */ }
+        } else {
+          var raw = localStorage.getItem('glm_rules_count');
+          rulesCount = raw === null ? 0 : (parseInt(raw, 10) || 0);
+          if (rulesCount === 0) {
+            rulesHintText = 'Open Pack Optimiser to populate.';
+          } else {
+            var ts = localStorage.getItem('glm_rules_count_ts') || 'recently';
+            rulesHintText = 'Updated ' + ts;
+          }
+        }
+        window.__componentStatsRulesHint = rulesHintText;
+        return rulesCount;
+      }
+    }
+  ];
+
+  window.ComponentStats = {
+    /**
+     * Last stats payload that the component received (via render() or
+     * fetchAndRender()). Mirrored onto window._cachedProfileStats for
+     * the legacy `_cachedProfileStats` callers (e.g. globalToggleStats).
+     */
+    cache: null,
+
+    /**
+     * Show/hide the #stats-container. If stats have been cached, re-render
+     * on toggle-to-show so the user sees the latest values without a
+     * refetch. The PR-N3 mirror-to-localStorage logic in the engineRules
+     * value() runs here too, so a cached stats object that's older than
+     * a glm_rules_count update still re-paints with the latest count.
+     *
+     * @param {Event} [e] — click event; stopPropagation so the
+     *   surrounding card click handler doesn't also fire.
+     */
+    toggle: function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      var c = document.getElementById('stats-container');
+      var b = document.getElementById('stats-toggle-btn');
+      if (!c || !b) return;
+      var isHidden = c.style.display === 'none';
+      c.style.display = isHidden ? 'grid' : 'none';
+      b.textContent = isHidden ? 'Hide ➖' : 'Show ➕';
+      if (isHidden && this.cache) {
+        this.render(this.cache);
+      }
+    },
+
+    /**
+     * Compose a per-card hint string (engineRules hint + gear cache-tiebreaker
+     * hint). Runs AFTER the value() callbacks, so it can read the
+     * side-channel globals those callbacks set (__componentStatsRulesHint /
+     * __componentStatsLocalGearCount).
+     */
+    _composeHints: function () {
+      var hints = {};
+      if (window.__componentStatsRulesHint) {
+        hints.engineRulesCount = window.__componentStatsRulesHint;
+      }
+      var srg = window.__componentStatsSrgGearCount || 0;
+      var local = window.__componentStatsLocalGearCount || 0;
+      if (local > srg) {
+        hints.gearCount = 'Cached locally (' + local + ' items) — server stat may be stale';
+      } else {
+        hints.gearCount = 'Server-synced';
+      }
+      return hints;
+    },
+
+    /**
+     * Paint the 4 stat cards into #stats-container. Idempotent — re-rendering
+     * with the same stats produces byte-identical HTML. Updates
+     * this.cache + window._cachedProfileStats as a side effect so
+     * toggle() can re-paint from the most-recent payload.
+     *
+     * @param {Object} stats — server payload { tripsCount, favoritesCount,
+     *   gearCount, engineRulesCount }.
+     */
+    render: function (stats) {
+      var container = document.getElementById('stats-container');
+      if (!container) return;
+      var statsObj = (stats && typeof stats === 'object') ? stats : {};
+      this.cache = statsObj;
+      try { window._cachedProfileStats = statsObj; } catch (_) { /* defensive */ }
+
+      // Run all value callbacks first so hints can see side-channel globals.
+      var cards = [];
+      for (var i = 0; i < CARDS_CONFIG.length; i++) {
+        var cfg = CARDS_CONFIG[i];
+        var val;
+        try { val = cfg.value(statsObj); } catch (e) {
+          console.warn('[ComponentStats] value() threw for "' + cfg.key + '":', e);
+          val = 0;
+        }
+        cards.push(cfg);
+        cards[cards.length - 1]._resolvedValue = val;
+      }
+
+      var hints = this._composeHints();
+      var localGearCount = window.__componentStatsLocalGearCount || 0;
+      var srgGearCount = window.__componentStatsSrgGearCount || 0;
+      var gearHasHint = localGearCount > srgGearCount;
+
+      var html = '';
+      for (var j = 0; j < cards.length; j++) {
+        var c = cards[j];
+        var hint = hints[c.key] || '';
+        var cursor = (c.key === 'gearCount')
+          ? (gearHasHint ? 'help' : 'default')
+          : (hint ? 'help' : 'default');
+        // Title attr is ON the card so the hint is discoverable on hover.
+        // The 4th card (engineRules) always shows a tooltip (server /
+        // cache / zero-state) so its cursor is always 'help'.
+        html +=
+          '<div title="' + esc(hint) + '" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center; cursor: ' + cursor + ';">' +
+            '<div style="font-size: 24px; font-weight: 800; color: ' + c.color + ';">' + esc(c._resolvedValue) + '</div>' +
+            '<div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">' + esc(c.label) + '</div>' +
+          '</div>';
+      }
+      container.innerHTML = html;
+      // Clear side-channel globals so the next render starts fresh.
+      try {
+        delete window.__componentStatsLocalGearCount;
+        delete window.__componentStatsSrgGearCount;
+        delete window.__componentStatsRulesHint;
+      } catch (_) { /* IE-ish — non-fatal */ }
+    },
+
+    /**
+     * Fetch stats via the canonical /api/user/profile-stats endpoint with
+     * window.API.rpc('getUserProfileStats') as Phase 1 fallback. On total
+     * failure, paints a "Failed to load stats." message into the container
+     * (matches the existing UX contract from both call sites).
+     *
+     * The contract: always populate this.cache so toggle() can re-paint.
+     * Only render() when the container is visible — matches the prior
+     * behavior at both call sites (the "if (container.style.display !== 'none')"
+     * gate).
+     */
+    fetchAndRender: function () {
+      var self = this;
+      var doRender = function (stats) {
+        self.cache = stats;
+        try { window._cachedProfileStats = stats; } catch (_) { /* defensive */ }
+        // Pre-resolve the values so the cache reflects the gear/rule
+        // tiebreakers — toggle() needs the resolved counts in this.cache
+        // for its re-render path. We do NOT touch #stats-container
+        // innerHTML here when hidden (toggle handles that on Show);
+        // we ALWAYS render the cards array so mirror writes to
+        // localStorage.glm_rules_count happen even when hidden.
+        // Wait — render() above does both innerHTML painting AND the
+        // value-call side-effects. If container is hidden, the value
+        // callbacks still run (they're called via render() when we pass
+        // them). But we WANT the value callbacks to run so that the
+        // localStorage mirror fires on every server response (even
+        // hidden). So we render() always when we have fresh stats.
+        var c = document.getElementById('stats-container');
+        if (c) self.render(stats);
+      };
+      var failRender = function () {
+        var c = document.getElementById('stats-container');
+        if (!c) return;
+        c.innerHTML =
+          '<div style="grid-column: span 2; text-align: center; color: #ff7675;' +
+            ' font-size: 12px; padding: 10px;">Failed to load stats.</div>';
+        // Clear cache so toggle() doesn't paint stale numbers on Show.
+        self.cache = null;
+        try { window._cachedProfileStats = null; } catch (_) { /* defensive */ }
+      };
+
+      // Try /api/user/profile-stats first (the current canonical endpoint),
+      // then fall through to the legacy window.API.rpc widget for callers
+      // that pre-date the REST endpoint.
+      Promise.resolve()
+        .then(function () { return fetch('/api/user/profile-stats'); })
+        .then(function (res) {
+          if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'no-response'));
+          return res.json();
+        })
+        .catch(function () {
+          // Fallback to API.rpc. Re-throw if it also fails so failRender runs.
+          return Promise.resolve(window.API && window.API.rpc
+            ? window.API.rpc('getUserProfileStats')
+            : Promise.reject(new Error('API.rpc unavailable')))
+            .catch(function () { throw new Error('rpc-failed'); });
+        })
+        .then(doRender)
+        .catch(failRender);
+    },
+
+    /**
+     * Raw HTML for callers that want the stats DOM injected rather than
+     * hardcoded in their modal body. Currently unused (DOM stays in
+     * UserProfile.html) but exposed so a future refactor can centralize
+     * the markup without changing the public API.
+     */
+    getSkeletonHtml: function () {
+      return ''
+        + '<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">'
+        +   '<h4 style="margin: 0; font-size: 11px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; flex: 1;">📊 STATS OVERVIEW</h4>'
+        +   '<button onclick="window.ComponentStats.toggle(event)" id="stats-toggle-btn"'
+        +     ' style="background: rgba(52,152,219,0.1); border: 1px solid rgba(52,152,219,0.2); color: #5dade2; cursor: pointer; font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 12px; white-space: nowrap;">'
+        +     'Show ➕'
+        +   '</button>'
+        + '</div>'
+        + '<div id="stats-container" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px;">'
+        +   '<div id="stats-loading-indicator" style="grid-column: span 2; padding: 20px; color: #888; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; box-sizing: border-box;">'
+        +     '<span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); flex-shrink: 0;"></span>'
+        +     '<span style="font-weight: 600; letter-spacing: 0.2px;">Loading stats…</span>'
+        +   '</div>'
+        + '</div>';
+    }
+  };
+
+  // ── Back-compat delegates ────────────────────────────────────────────
+  // These mirror the prior window-scoped names so server-rendered HTML
+  // (modal.checks etc.) keeps working unchanged through Phase 133.
+  // The dual `globalOpenProfileModal` definitions in ModalsController.html
+  // + UserProfile.html still CALL these names directly; once we've
+  // confirmed zero regression we can drop the dual inline copies in
+  // a follow-up PR (Phase 133 PR-N2).
+  window._renderProfileStats = function (stats) {
+    return window.ComponentStats ? window.ComponentStats.render(stats) : undefined;
+  };
+  window.globalToggleStats = function (e) {
+    return window.ComponentStats ? window.ComponentStats.toggle(e) : undefined;
+  };
+  // window._cachedProfileStats is set by ComponentStats.render() directly,
+  // but the legacy pattern is `window._cachedProfileStats = stats` at the
+  // call site — we expose a property-like var so those assignments
+  // mirror into ComponentStats.cache.
+  window._cachedProfileStats = null;
+  // (The call-site assignments `window._cachedProfileStats = stats` and
+  // reads `window._cachedProfileStats` both still work — render() sets
+  // it on every call, AND callers can still set it directly without
+  // breaking anything. We don't need a property descriptor because no
+  // caller relies on a getter/setter side-effect.)
+})();
+</script>

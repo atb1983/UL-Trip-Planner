@@ -1562,100 +1562,39 @@
   }
   window.globalUpdateUserInfo = globalUpdateUserInfo;
 
+  // Phase 133 PR-N: delegated to window.ComponentStats (canonical impl lives in
+  // src/components/component_stats.html). The delegate stays here as a load-order
+  // safety net: if ComponentStats hasn't loaded yet (script-load race), this
+  // no-ops silently instead of throwing "is not a function". A duplicate
+  // back-compat delegate also lives in component_stats.html itself so
+  // component-first load orderings also work.
   window.globalToggleStats = function(e) {
-    if (e) e.stopPropagation();
-    const statsContainer = document.getElementById('stats-container');
-    const toggleBtn = document.getElementById('stats-toggle-btn');
-    if (statsContainer && toggleBtn) {
-      const isHidden = statsContainer.style.display === 'none';
-      statsContainer.style.display = isHidden ? 'grid' : 'none';
-      toggleBtn.textContent = isHidden ? 'Hide ➖' : 'Show ➕';
-
-      if (isHidden && window._cachedProfileStats) {
-        window._renderProfileStats(window._cachedProfileStats);
-      }
+    if (window.ComponentStats && typeof window.ComponentStats.toggle === 'function') {
+      return window.ComponentStats.toggle(e);
     }
   };
 
-  window._renderProfileStats = function(stats) {
-    const statsContainer = document.getElementById('stats-container');
-    if (!statsContainer) return;
-    // Phase 132 PR-N3: Gear Items counter — mirrors the engineRulesCount
-    // server/cache fallback pattern plus a LOCAL CACHE tiebreaker, so
-    // users who populated their gear library via the legacy CSV import
-    // (writes GearDataDB IndexedDB only — never seeded MongoDB) don't
-    // see an alarming "0 Gear Items" when 222 are sitting in
-    // `window.cachedRichGearLibrary`. MongoDB remains the canonical
-    // source of truth (server-authoritative) — the Math.max() is a UX
-    // soft hint, not a data-layer override. The tooltip ("Cached
-    // locally (N items) — server stat may be stale") surfaces the
-    // discrepancy to the user so they know a Mongo sync would resolve it.
-    let srgGearCount = (typeof stats.gearCount === 'number' && stats.gearCount >= 0) ? stats.gearCount : 0;
-    let localGearCount = 0;
-    try {
-      const lib = window.cachedRichGearLibrary;
-      if (Array.isArray(lib)) localGearCount = lib.length;
-    } catch (_) { /* window-state race — treat as 0 */ }
-    const displayGearCount = Math.max(srgGearCount, localGearCount);
-    const gearHint = localGearCount > srgGearCount
-      ? 'Cached locally (' + localGearCount + ' items) — server stat may be stale'
-      : 'Server-synced';
-    // Phase 132 PR-N3 reviewer NIT: defensive escapeHtml guard. Phase 51
-    // shared-modal core + Phase 130 PR-N2 lean-fallback expose
-    // window.escapeHtml reliably, but if BOTH fail (network 5xx +
-    // content-blocked CDN + dev-tools short-circuit) the title attr
-    // would throw `escapeHtml is not defined` and kill the entire
-    // profile modal render. Mirror the existing
-    // globalCollectErrorContext defensive pattern from the same file.
-    var esc = (typeof escapeHtml === 'function')
-      ? escapeHtml
-      : function (s) { return String(s == null ? '' : s)
-          .replace(/[&<>\"']/g, function (c) {
-            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-          }); };
+  // Phase 133 PR-N: delegated to window.ComponentStats.render (canonical impl
+  // lives in src/components/component_stats.html — see CARDS_CONFIG for the
+  // scalable surface area, "_composeHints" for the per-card tooltip layer,
+  // and "fetchAndRender" for the canonical stats-fetch with API.rpc fallback).
+  // Kept here as a load-order safety net: if ComponentStats hasn't loaded yet
+  // (script-load race), this no-ops silently instead of throwing
+  // "is not a function". A duplicate back-compat delegate also lives in
+  // component_stats.html itself so component-first load orderings work too.
 
-    // Engine Rules counter: prefer the server-provided count (authoritative)
-    // from getUserProfileStats().engineRulesCount. Mirror it back into the
-    // legacy localStorage cache so offline reads + render() paths stay in
-    // sync. Fall back to the existing cache, then to 0 with a tap-to-populate
-    // hint when the user has never opened Pack Optimiser.
-    let rulesCount;
-    let rulesSource;
-    if (typeof stats.engineRulesCount === 'number') {
-      rulesCount = stats.engineRulesCount;
-      rulesSource = 'server';
-      try {
-        localStorage.setItem('glm_rules_count', String(rulesCount));
-        localStorage.setItem('glm_rules_count_ts', new Date().toISOString().slice(0, 10));
-      } catch (e) { /* localStorage unavailable — non-fatal */ }
-    } else {
-      const rulesCountRaw = localStorage.getItem('glm_rules_count');
-      rulesCount = rulesCountRaw === null ? 0 : parseInt(rulesCountRaw, 10) || 0;
-      rulesSource = 'cache';
+  // Phase 133 PR-N6 retroactive re-insertion: the prior line-cutter
+  // accidentally removed this delegation header along with the orphan
+  // stats body. Re-adding as a 1-line + typeof-guarded delegate so it
+  // matches the sibling `globalToggleStats` shape on line 1571. The
+  // canonical impl lives in src/components/component_stats.html's
+  // `ComponentStats.render(stats)` — this delegate forwards to it so
+  // legacy fragments that still read window._renderProfileStats keep
+  // working after the Phase 133 PR-N centralization.
+  window._renderProfileStats = function(stats) {
+    if (typeof window.ComponentStats === 'object' && typeof window.ComponentStats.render === 'function') {
+      return window.ComponentStats.render(stats);
     }
-    const rulesHint = rulesCount === 0
-      ? 'Open Pack Optimiser to populate.'
-      : (rulesSource === 'server'
-          ? `Updated just now`
-          : `Updated ${localStorage.getItem('glm_rules_count_ts') || 'recently'}`);
-    statsContainer.innerHTML = `
-      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-        <div style="font-size: 24px; font-weight: 800; color: #2ecc71;">${stats.tripsCount || 0}</div>
-        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Saved Trips</div>
-      </div>
-      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-        <div style="font-size: 24px; font-weight: 800; color: #3498db;">${stats.favoritesCount || 0}</div>
-        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Favorite Places</div>
-      </div>
-      <div title="${esc(gearHint)}" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center; cursor: ${localGearCount > srgGearCount ? 'help' : 'default'};">
-        <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${displayGearCount}</div>
-        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
-      </div>
-      <div title="${rulesHint}" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center; cursor: help;">
-        <div style="font-size: 24px; font-weight: 800; color: #3498db;">${rulesCount}</div>
-        <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Engine Rules</div>
-      </div>
-    `;
   };
 
   async function globalOpenProfileModal() {
@@ -1831,21 +1770,13 @@
       window.globalApplyDevBadgeToAvatars();
     }
 
-    // Asynchronously fetch stats in the background without blocking the modal
-    window.API.rpc('getUserProfileStats')
-      .then(stats => {
-        window._cachedProfileStats = stats;
-        const statsContainer = document.getElementById('stats-container');
-        if (statsContainer) {
-          window._renderProfileStats(stats);
-        }
-      })
-      .catch(err => {
-        const statsContainer = document.getElementById('stats-container');
-        if (statsContainer) {
-          statsContainer.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #ff7675; font-size: 12px; padding: 10px;">Failed to load stats.</div>`;
-        }
-      });
+    // Phase 133 PR-N: stats-fetch pipeline moved to
+    // window.ComponentStats.fetchAndRender (canonical impl in
+    // src/components/component_stats.html). The component handles the
+    // fetch → API.rpc fallback → "Failed to load stats." UX + cache
+    // mirroring + render-on-visible gate. Await keeps the async error
+    // contract intact even though ComponentStats catches internally.
+    try { await window.ComponentStats.fetchAndRender(); } catch (_) { /* component handles its own error UX */ }
   }
   window.globalOpenProfileModal = globalOpenProfileModal;
 

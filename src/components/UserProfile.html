@@ -259,37 +259,13 @@ async function globalOpenProfileModal() {
     setTimeout(() => { if (typeof window.globalApplyDevBadgeToAvatars === 'function') window.globalApplyDevBadgeToAvatars(); }, 50);
   }
 
-  // Asynchronously fetch stats in the background without blocking the modal
-  try {
-    const statsRes = await fetch('/api/user/profile-stats');
-    if (statsRes.ok) {
-      const stats = await statsRes.json();
-      window._cachedProfileStats = stats;
-      const statsContainer = document.getElementById('stats-container');
-      if (statsContainer && statsContainer.style.display !== 'none') {
-        window._renderProfileStats(stats);
-      }
-    }
-  } catch(e) {
-    // Fallback: use API.rpc (Phase 1 migration). The `if (typeof google !==
-    // 'undefined' && google.script)` guard is no longer needed because
-    // window.API.rpc is always available now that src/utils/GlobalCore.html loads
-    // api.service.js as a <script src>. The error UX ("Failed to load
-    // stats.") is preserved.
-    try {
-      const stats = await window.API.rpc('getUserProfileStats');
-      window._cachedProfileStats = stats;
-      const statsContainer = document.getElementById('stats-container');
-      if (statsContainer && statsContainer.style.display !== 'none') {
-        window._renderProfileStats(stats);
-      }
-    } catch (rpcErr) {
-      const statsContainer = document.getElementById('stats-container');
-      if (statsContainer) {
-        statsContainer.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #ff7675; font-size: 12px; padding: 10px;">Failed to load stats.</div>`;
-      }
-    }
-  }
+  // Phase 133 PR-N: stats-fetch pipeline moved to
+  // window.ComponentStats.fetchAndRender (canonical impl in
+  // src/components/component_stats.html). The component handles the
+  // fetch → API.rpc fallback → "Failed to load stats." UX + cache
+  // mirroring + render-on-visible gate. Await keeps the async error
+  // contract intact even though ComponentStats catches internally.
+  try { await window.ComponentStats.fetchAndRender(); } catch (_) { /* component handles its own error UX */ }
 }
 window.globalOpenProfileModal = globalOpenProfileModal;
 
