@@ -1,4 +1,106 @@
 <div id="view-gear-tab" class="result-tab-content hidden" style="position: relative;">
+  <style>
+    #view-gear-tab {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    
+    #view-gear-tab #loadout-system-card {
+      background: rgba(15, 23, 42, 0.4) !important;
+      border: 1px solid rgba(255, 255, 255, 0.06) !important;
+      border-radius: 16px !important;
+      backdrop-filter: blur(16px) !important;
+      -webkit-backdrop-filter: blur(16px) !important;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.03) !important;
+      padding: 20px !important;
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) !important;
+    }
+    
+    #view-gear-tab #loadout-system-card:hover {
+      transform: translateY(-2px) !important;
+      border-color: rgba(6, 182, 212, 0.25) !important;
+      box-shadow: 0 12px 30px rgba(6, 182, 212, 0.12) !important;
+    }
+
+    #view-gear-tab .gear-cards-grid {
+      display: grid !important;
+      grid-template-columns: 1fr !important;
+      gap: 20px !important;
+    }
+    
+    @media (min-width: 768px) {
+      #view-gear-tab .gear-cards-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+      }
+      #view-gear-tab #essentials-card {
+        grid-column: span 2 !important;
+      }
+    }
+
+    #view-gear-tab .gear-cards-grid > .card {
+      background: rgba(15, 23, 42, 0.35) !important;
+      border: 1px solid rgba(255, 255, 255, 0.05) !important;
+      border-radius: 16px !important;
+      backdrop-filter: blur(16px) !important;
+      -webkit-backdrop-filter: blur(16px) !important;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.02) !important;
+      padding: 20px !important;
+      margin: 0 !important;
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) !important;
+    }
+    
+    #view-gear-tab .gear-cards-grid > .card:hover {
+      transform: translateY(-3px) !important;
+      box-shadow: 0 12px 32px rgba(255, 255, 255, 0.05) !important;
+    }
+
+    #view-gear-tab #clothing-card { border-left: 4px solid #e67e22 !important; }
+    #view-gear-tab #dog-card-section { border-left: 4px solid #9b59b6 !important; }
+    #view-gear-tab #out-sleep-card { border-left: 4px solid #8b5cf6 !important; }
+    #view-gear-tab #nutrition-card { border-left: 4px solid #2ecc71 !important; }
+    #view-gear-tab #essentials-card { border-left: 4px solid var(--accent) !important; }
+
+    #view-gear-tab h3 {
+      font-family: 'Outfit', sans-serif !important;
+      font-weight: 750 !important;
+      font-size: 14px !important;
+      color: #f8fafc !important;
+      letter-spacing: 0.5px !important;
+      text-transform: uppercase !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+      padding-bottom: 12px !important;
+      margin-bottom: 16px !important;
+      margin-top: 0 !important;
+    }
+
+    #view-gear-tab #btn-mission-ready {
+      width: 100% !important;
+      max-width: 320px !important;
+      margin: 32px auto !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      height: 50px !important;
+      font-size: 14px !important;
+      font-weight: 800 !important;
+      letter-spacing: 1px !important;
+      border-radius: 12px !important;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+      border: none !important;
+      color: #fff !important;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3) !important;
+      cursor: pointer !important;
+      transition: all 0.3s ease !important;
+    }
+    
+    #view-gear-tab #btn-mission-ready:hover {
+      transform: translateY(-2px) !important;
+      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.45) !important;
+      filter: brightness(1.1) !important;
+    }
+  </style>
+
   <div id="gear-tab-ready-status" style="margin-bottom: 15px;"></div>
   
 
