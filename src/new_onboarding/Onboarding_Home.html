@@ -2790,6 +2790,7 @@
       'smc-gear-quick-edit': { container: 'gear-closet-inline-container', step: 'gear-closet' },
       'smc-bucket-list': { container: 'saved-routes-inline-container', step: 'saved-routes' },
       'smc-pack-optimizer': { container: 'gear-optimizer-inline-container', step: 'gear-optimizer' },
+      'past-trip-logs': { container: 'trip-logs-inline-container', step: 'trip-logs' },
       'smc-crew-quick-editor': { container: 'crew-editor-inline-container', step: 'crew-editor' }
     };
 
@@ -2851,7 +2852,7 @@
         }
       }, 50);
     }
-    if (id === 'smc-preferences' || id === 'smc-bucket-list' || id === 'smc-crew-quick-editor') {
+    if (id === 'smc-preferences' || id === 'smc-bucket-list' || id === 'smc-crew-quick-editor' || id === 'past-trip-logs') {
       if (typeof window.globalChangeStep === 'function') {
         window.globalChangeStep(0);
       }

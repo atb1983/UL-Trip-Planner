@@ -50,7 +50,7 @@
     var modalOverlay = document.querySelector('.shared-modal-overlay');
     if (modalOverlay && !modalOverlay.classList.contains('hidden')) return;
     // Check if any inline step is currently visible (not hidden).
-    var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map');
+    var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map, #step-trip-logs');
     var hasVisibleStep = false;
     for (var i = 0; i < inlineSteps.length; i++) {
       if (!inlineSteps[i].classList.contains('hidden')) { hasVisibleStep = true; break; }
@@ -515,6 +515,25 @@ function globalChangeStep(stepNumber) {
     }
     if (subEl) {
       subEl.innerText = 'Explore routes and landmarks';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'trip-logs') {
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-trips');
+      });
+    }
+    if (titleEl) {
+      titleEl.innerText = 'TRIP HISTORY';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'Browse and manage your past trip logs';
       subEl.removeAttribute('data-i18n');
     }
   } else {
