@@ -162,6 +162,15 @@
     outline: 2px solid #06b6d4;
     outline-offset: 2px;
   }
+  .insp-cta-btn--alt {
+    background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  }
+  .featured-inspiration-card:hover .insp-cta-btn--alt {
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+    filter: brightness(1.15);
+  }
 
   .insp-demo-badge {
     display: inline-flex;
@@ -646,11 +655,13 @@
     if (el) el.style.display = 'none';
   }
 
-  // Bind gesture handlers ONCE on #inspiration-slot. Delegation lets the
+  // Bind gesture handlers ONCE on .fw-inspiration (the entire widget),
+  // NOT just #inspiration-slot, because the refresh button now lives in
+  // the widget header alongside the settings gear. Delegation lets the
   // refresh button render fresh on every inspiration refresh without us
   // needing to re-bind each time.
   function _inspirationInitLongPressHandlers() {
-    const slot = document.getElementById('inspiration-slot');
+    const slot = document.querySelector('.fw-inspiration');
     if (!slot || slot._inspLpBound) return;
     slot._inspLpBound = true;
 
@@ -786,37 +797,29 @@
     const _demoReason = (_needsNasa && !_hasNasa) ? 'Missing NASA API key'
                        : (_needsGeo && !_hasGeo) ? 'Missing geolocation'
                        : '';
-    // ⚙ = U+2699 (gear). ⚠ = U+26A0 (warning). Apostrophes inside the
-    // onclick attribute are safe because the attribute is double-quoted.
-    // Phase 51 PR-N — "Plan this" only renders when the card has a
-    // usable location. Mirrors the `isActionable` guard in
-    // Component_Inspiration.mjs:render so the client-side renderer
-    // (this function) and the server-side renderer agree. A TIP idea
-    // (no place dependency) OR a non-TIP idea with null/missing
-    // lat OR lon will not show the CTA — otherwise the click would fire
-    // __startInspirationTrip with a null location and corrupt the
-    // setup wizard's pre-fill state. The place-name pill is still
-    // rendered (when present) so the user sees what the idea is, just
-    // can't Plan it. See Component_Inspiration.tests.js for the matching
-    // regression tests against the .mjs renderer.
+    // Phase 137 PR-N: CTA button now shows for ALL non-TIP ideas.
+    // When the idea has a specific location (lat/lon), the button
+    // pre-fills the setup wizard. When it doesn't, the button starts
+    // a fresh trip so the user can still act on the inspiration.
+    // TIP cards (wisdom) keep their text-only format — no CTA.
     const _isTip = choice.type === 'TIP';
     const _hasLatLon = choice.place && choice.place.lat != null && choice.place.lon != null;
     const _isActionable = !_isTip && _hasLatLon;
-    const _settingsBtnHtml = `<button type="button" class="insp-card-action-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if (window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">⚙</button>`;
-    // Phase 51 PR-N — refresh button now lives INSIDE the card
-    // (top-right, next to settings) so the old out-of-card text pill is
-    // gone. Long-press (≥600ms) still works because
-    // _inspirationInitLongPressHandlers uses event delegation on the
-    // parent #inspiration-slot, scoped to .insp-refresh-btn. Single tap
-    // = full-pool re-roll (existing behavior). The aria-busy toggle
-    // mirrors what the inline-onclick path does so the button shows
-    // the disabled state during the re-roll regardless of entry point.
-    const _refreshBtnHtml = `<button type="button" class="insp-card-action-btn insp-refresh-btn" aria-label="Refresh inspiration" title="Re-roll ideas (long-press for a specific type)" onclick="event.stopPropagation(); var _ref = this; _ref.setAttribute('aria-busy','true'); if (window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">🔄</button>`;
+    const _canPlan = !_isTip;  // any non-TIP idea can start a trip
+    const _settingsBtnHtml = '';  // Phase 137 PR-N: moved to widget header
+    // Phase 137 PR-N: refresh button moved to widget header alongside
+    // the settings gear. The .insp-refresh-btn in the header is now the
+    // single source of truth for refresh (quick-click + long-press).
+    // The insp-card-actions div is kept but rendered empty to avoid
+    // layout shifts in cards that reference its height.
+    const _refreshBtnHtml = '';  // Phase 137 PR-N: moved to widget header
     const _demoBadgeHtml = _showDemo
       ? '<div class="insp-demo-badge" title="' + _demoReason + ' — running with mock data" aria-label="' + _demoReason + '">⚠ Demo · ' + _demoReason + '</div>'
       : '';
-    const _ctaHtml = _isActionable
-      ? '<button class="insp-cta-btn" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN THIS →</button>'
+    const _ctaHtml = _canPlan
+      ? (_isActionable
+        ? '<button class="insp-cta-btn" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN THIS →</button>'
+        : '<button class="insp-cta-btn insp-cta-btn--alt" type="button" onclick="window.__startInspirationTrip && window.__startInspirationTrip()">PLAN A TRIP →</button>')
       : '';
 
     // Phase 40 PR-N — centered-hero markup. Stacked column:
@@ -840,7 +843,7 @@
           '</div>' +
           _ctaHtml +
           _demoBadgeHtml +
-          '<div class="insp-card-actions">' + _settingsBtnHtml + _refreshBtnHtml + '</div>' +
+          '<div class="insp-card-actions" style="min-height: 28px;"></div>' +
         '</div>' +
       '</div>'
     );
