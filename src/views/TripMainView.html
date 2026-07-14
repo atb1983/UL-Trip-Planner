@@ -10,7 +10,7 @@
     <!-- Left Pane: Active Tab Content -->
     <div class="trip-left-pane" style="flex: 1; min-width: 0; width: 100%;">
       <!-- Tab Contents -->
-      <?!= include('src/components/Tab_Briefing'); ?>
+      <?!= include('src/components/Tab_Briefing_v2'); ?>
       <?!= include('src/components/Tab_Gear'); ?>
       <?!= include('src/components/Tab_Summary'); ?>
       <?!= include('src/components/Tab_Journal'); ?>
@@ -217,7 +217,7 @@
   window.globalShareTrip = globalShareTrip;
 
   window.globalSyncResponsiveLayout = function() {
-    const isWidescreen = window.innerWidth >= 960;
+    const isWidescreen = false; // Disable sidebar, always keep widgets in the grid
     const sidebar = document.getElementById('trip-sidebar-cards');
     const hiddenContainer = document.getElementById('hidden-component-container');
     const grid = document.getElementById('out-briefing-grid');
@@ -247,6 +247,8 @@
         const placeholder = document.getElementById(id.replace('-id', '-placeholder'));
         if (placeholder && placeholder.parentElement) {
           placeholder.replaceWith(card);
+        } else if (grid && grid.contains(card)) {
+          // Keep it in the grid, do nothing
         } else if (hiddenContainer && card.parentElement !== hiddenContainer) {
           hiddenContainer.appendChild(card);
         }
@@ -268,14 +270,9 @@
 </script>
 
 <style>
-  @media (min-width: 960px) {
-    .trip-layout-grid {
-      flex-direction: row !important;
-      gap: 24px;
-    }
-    .trip-right-pane {
-      display: flex !important;
-    }
+  /* Sidebar disabled - layout grid keeps 100% width on left pane */
+  .trip-right-pane {
+    display: none !important;
   }
 
   /* Styling for Essentials filter buttons */

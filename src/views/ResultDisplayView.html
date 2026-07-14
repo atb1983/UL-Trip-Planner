@@ -326,6 +326,9 @@ function _updateBasicUI(r) { // Global function
   const grid = document.getElementById('out-briefing-grid');
   if (grid) grid.innerHTML = ""; // Purge orphaned wrappers/skeletons
 
+  const sk = document.getElementById('briefing-skeleton');
+  if (sk) sk.classList.add('hidden');
+
   // Step 2: Render Above-the-Fold components immediately
   const hasW = !!r.weather, w = r.weather;
   globalRenderChecklist(r.essentialsList, r.gearCategories);
@@ -1058,4 +1061,11 @@ function globalRenderChecklist(list, gearCategories = {}) { // Global function
 
   // Handled by main Orchestrator draw()
 }
+
+window.globalDrawSkeletonShell = function() {
+  const sk = document.getElementById('briefing-skeleton');
+  if (sk) sk.classList.remove('hidden');
+  const grid = document.getElementById('out-briefing-grid');
+  if (grid) grid.innerHTML = "";
+};
 </script>

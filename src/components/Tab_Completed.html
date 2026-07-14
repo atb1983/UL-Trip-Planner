@@ -1,9 +1,66 @@
 <div id="view-completed-tab" class="result-tab-content hidden">
-  <div class="card" style="text-align: center; padding: 40px 20px; border-top: 4px solid #2ecc71; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center;">
+  <style>
+    #view-completed-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    #view-completed-tab > .card {
+      background: rgba(15, 23, 42, 0.4) !important;
+      border: 1px solid rgba(255, 255, 255, 0.06) !important;
+      border-radius: 16px !important;
+      backdrop-filter: blur(20px) !important;
+      -webkit-backdrop-filter: blur(20px) !important;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.03) !important;
+      padding: 40px 24px !important;
+      width: 100% !important;
+      max-width: 600px !important;
+      box-sizing: border-box !important;
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1) !important;
+      margin: 20px auto !important;
+      border-top: 4px solid #10b981 !important;
+    }
+    
+    #view-completed-tab h2 {
+      font-family: 'Outfit', sans-serif !important;
+      font-weight: 850 !important;
+      color: #10b981 !important;
+      letter-spacing: 2px !important;
+      margin-bottom: 12px !important;
+      text-shadow: 0 0 15px rgba(16, 185, 129, 0.4) !important;
+    }
+
+    #view-completed-tab button {
+      border: none !important;
+      border-radius: 12px !important;
+      font-family: 'Outfit', sans-serif !important;
+      font-weight: 800 !important;
+      cursor: pointer !important;
+      transition: all 0.2s ease !important;
+    }
+
+    #view-completed-tab button:hover {
+      transform: translateY(-2px) !important;
+      filter: brightness(1.1) !important;
+    }
+    
+    #view-completed-tab button:last-child {
+      background: rgba(255, 255, 255, 0.04) !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      color: #fff !important;
+    }
+    #view-completed-tab button:last-child:hover {
+      background: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(255, 255, 255, 0.15) !important;
+    }
+  </style>
+  <div class="card" style="text-align: center; padding: 40px 20px; background: linear-gradient(rgba(0,0,0,0.8), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80'); background-size: cover; background-position: center;">
      <div style="margin-bottom: 20px; animation: pulse-success 2s infinite;">
        <div id="done-trophy-emoji" style="font-size: 64px; display: inline-block;">🏆</div>
      </div>
-     <h2 style="color: #2ecc71; margin-bottom: 10px; font-weight: 900; letter-spacing: 1px;">TRIP COMPLETED</h2>
+     <h2 style="margin-bottom: 10px; font-weight: 900; letter-spacing: 1px;">TRIP COMPLETED</h2>
      <p style="font-size: 16px; line-height: 1.6; color: #eee; max-width: 450px; margin: 0 auto;">Congratulations! Your adventure is complete.</p>
      <div style="margin-top: 30px; display: flex; flex-direction: column; gap: 12px;">
        <button onclick="globalDownloadTripSummary(event)" style="background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 14px; height: 55px; border-radius: 8px;">📝 DOWNLOAD FINAL REPORT</button>

@@ -302,7 +302,7 @@ export const SituationReportPresenter = {
     const nutritionOverviewHtml = SituationReportView.renderNutritionOverview(nutrition, context.dogComing, nutritionAdvice);
 
     // 3. Prepare Interactive Grid
-    const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'tips'];
+    const defaultOrder = ['weather', 'insights', 'trends', 'pitch-assistant', 'sky', 'celestial-outlook', 'lunar-forecast', 'tips'];
     const { sections, gridIcons } = this._prepareInteractiveGrid(defaultOrder);
     const sectionsHtml = SituationReportView.renderGrid(sections, gridIcons);
 
