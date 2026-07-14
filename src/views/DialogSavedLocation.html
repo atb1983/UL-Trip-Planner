@@ -2690,7 +2690,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           try { delete window.parent[actionName]; } catch (e) { }
           this._confirmRemove(name, el);
         };
-        window.parent.globalShowConfirmDialog(
+        window.parent.globalShowConfirmDialogV2(
           '🗑️ Delete Favourite Location',
           `Permanently delete "<b style="color:#fff;">${name}</b>" from your collection? This cannot be undone.`,
           '🗑️ DELETE',
@@ -2925,7 +2925,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
           try { delete window.parent[actionName]; } catch (e) { }
           this._doBulkDelete(names);
         };
-        window.parent.globalShowConfirmDialog(
+        window.parent.globalShowConfirmDialogV2(
           `🗑️ Delete ${names.length} Favourite${names.length === 1 ? '' : 's'}`,
           `Permanently delete <b style="color:#fff;">${names.length}</b> favourites from your collection? This cannot be undone.`,
           `🗑️ DELETE ${names.length}`,

@@ -428,8 +428,67 @@
 
     // Normalize the two forms into a single options object.
     let opts;
+    let noArgsFallback = false;  // tracks the sidebar "Map" click case
     if (arg1 && typeof arg1 === 'object' && 'mode' in arg1) {
       opts = JSON.parse(JSON.stringify(arg1)); // deep copy to allow mutations
+    } else if (arg1 === undefined && arg2 === undefined && arg3 === undefined) {
+      // Phase 131 PR-N1: no-args sidebar "Map" click. The previous shape
+      // only probed window.lastApiResult, which is null until the user
+      // finishes a full Plan Trip submit. If the user has already typed
+      // (or pasted) coordinates in the location input, the input's
+      // paste-to-auto-validate regex path
+      // (src/utils/GlobalCore.html globalInitLocationDetection) wires
+      // input.dataset.validated=true AND calls globalSaveLocationToStorage,
+      // which writes the same {lat,lon} to localStorage.user_location_coords.
+      // That key is same-origin shared with the parent window, so it's the
+      // authoritative source for "user has coords even before Plan Trip
+      // submits". Probe it first; fall through to lastApiResult for
+      // legacy callers. The toast wording is also updated below so the
+      // user is told to "enter a location / paste coordinates" rather
+      // than "validate first" — the latter is misleading because (a)
+      // paste-coords bypasses the validateLocation RPC entirely and
+      // (b) the only real precondition for the map is valid lat/lon,
+      // not the validateLocation round-trip.
+      noArgsFallback = true;
+      let resolvedFallbackFrom = null;
+      // Source 1: localStorage.user_location_coords (canonical home of
+      // user-saved coords). Same-origin shared across iframes so this
+      // works whether the click originates from the parent shell OR from
+      // a sandboxed HtmlService iframe (e.g. DialogSavedLocation.html).
+      try {
+        const raw = (typeof localStorage !== 'undefined') ? localStorage.getItem('user_location_coords') : null;
+        if (raw && raw !== 'null') {
+          const c = (typeof JSON !== 'undefined') ? JSON.parse(raw) : null;
+          if (c && typeof c.lat === 'number' && typeof c.lon === 'number' &&
+              !isNaN(c.lat) && !isNaN(c.lon) &&
+              c.lat >= -90 && c.lat <= 90 && c.lon >= -180 && c.lon <= 180) {
+            const rawName = (typeof localStorage !== 'undefined') ? localStorage.getItem('user_location_name') : '';
+            const cachedName = (rawName && rawName !== 'null' && rawName !== 'RESOLVING...') ? String(rawName) : '';
+            opts = { mode: 'single', lat: c.lat, lon: c.lon, name: cachedName };
+            resolvedFallbackFrom = 'localStorage';
+          }
+        }
+      } catch (e) { /* localStorage blocked OR corrupt JSON — fall through */ }
+      // Source 2: window.lastApiResult (post-submit trip data). Only
+      // consulted when Source 1 didn't yield a valid coord pair.
+      if (!resolvedFallbackFrom) {
+        const lar = window.lastApiResult;
+        const fallbackLat = lar ? (lar.lat ?? lar.weather?.lat) : undefined;
+        const fallbackLon = lar ? (lar.lon ?? lar.weather?.lon) : undefined;
+        const fallbackName = lar ? (lar.cityInput || lar.weather?.location || '') : '';
+        if (fallbackLat !== undefined && fallbackLon !== undefined &&
+            !isNaN(parseFloat(fallbackLat)) && !isNaN(parseFloat(fallbackLon))) {
+          opts = { mode: 'single', lat: parseFloat(fallbackLat), lon: parseFloat(fallbackLon), name: fallbackName };
+          resolvedFallbackFrom = 'lastApiResult';
+        }
+      }
+      if (!resolvedFallbackFrom) {
+        // No fallback available — use undefined coords so the single-mode
+        // validation fires its dedicated "no coords" branch below (NOT the
+        // "invalid coords" console.warn, which is reserved for callers that
+        // DID pass bad data).
+        opts = { mode: 'single', lat: undefined, lon: undefined, name: undefined };
+      }
     } else {
       opts = { mode: 'single', lat: arg1, lon: arg2, name: arg3 };
     }
@@ -476,8 +535,22 @@
       // single (default)
       if (opts.lat === undefined || opts.lat === null || isNaN(opts.lat) ||
           opts.lon === undefined || opts.lon === null || isNaN(opts.lon)) {
-        console.warn('[MapView] globalOpenMapView called with invalid coords:', opts.lat, opts.lon);
-        if (typeof globalShowToast === 'function') globalShowToast('Map needs a validated location first.', 'error');
+        if (noArgsFallback) {
+          // Sidebar "Map" click with no validated trip yet. Expected flow,
+          // not a bug — show a clear next-step toast (NOT the console.warn,
+          // which is reserved for callers that actually passed bad data).
+          if (typeof globalShowToast === 'function') {
+            // Phase 131 PR-N1: the previous "Validate a trip location first"
+            // copy was misleading — the only real precondition for opening
+            // the map is valid lat/lon, NOT having run the validateLocation
+            // RPC. Paste-coords path bypasses the RPC entirely. Reword so
+            // the user understands the actual state they're in.
+            globalShowToast('Map needs a location — paste coordinates or pick a city first.', 'info');
+          }
+        } else {
+          console.warn('[MapView] globalOpenMapView called with invalid coords:', opts.lat, opts.lon);
+          if (typeof globalShowToast === 'function') globalShowToast('Map needs a location — paste coordinates or pick a city first.', 'error');
+        }
         return;
       }
     }

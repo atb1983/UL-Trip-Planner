@@ -428,6 +428,34 @@ function globalHydrateBriefingGrid(r) {
     const gridIcon = document.getElementById('advice-tips-icon-grid');
     if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[5] || '💡';
   }
+
+  // Phase 132 PR-N: 2 new inline-panel cards migrated from the
+  // full-screen shared-modal popups src/views/AstroEventsDialog.html +
+  // src/views/LunarPhaseDialog.html. Both ship inside
+  // #hidden-component-container (see TripMainView.html) and get swapped
+  // into #out-briefing-grid via this replaceWith pattern — matching
+  // the existing SkyTimeline / Insight / Weather / Trends / Pitch /
+  // Advice-Tips contract. sectionIcons indices 6 + 7 are reserved for
+  // these new cards (existing 6 cards use indices 0-5). The IconGrid
+  // span (`#celestial-outlook-icon-grid` etc.) is read by each panel's
+  // own <summary> for the closed-state badge — until replaced here, it
+  // shows the static-default emoji from the panel's <style>.
+  const celestialOutlookPlaceholder = document.getElementById('celestial-outlook-card-placeholder');
+  const celestialOutlookCard = document.getElementById('celestial-outlook-card-id');
+  if (celestialOutlookPlaceholder && celestialOutlookCard) {
+    celestialOutlookPlaceholder.replaceWith(celestialOutlookCard);
+    const gridIcon = document.getElementById('celestial-outlook-icon-grid');
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[6] || '🔭';
+  }
+
+  const lunarForecastPlaceholder = document.getElementById('lunar-forecast-card-placeholder');
+  const lunarForecastCard = document.getElementById('lunar-forecast-card-id');
+  if (lunarForecastPlaceholder && lunarForecastCard) {
+    lunarForecastPlaceholder.replaceWith(lunarForecastCard);
+    const gridIcon = document.getElementById('lunar-forecast-icon-grid');
+    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[7] || '🌙';
+  }
+
   if (typeof window.globalSyncResponsiveLayout === 'function') {
     window.globalSyncResponsiveLayout();
   }

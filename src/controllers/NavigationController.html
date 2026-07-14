@@ -752,7 +752,7 @@ function globalEnterMissionReadyMode() {
   const leftCount = stats.counts.totalPackable - stats.counts.packed;
 
   if (leftCount > 0) {
-    globalShowConfirmDialog(
+    globalShowConfirmDialogV2(
       "ITEMS REMAINING",
       `There are still ${leftCount} items unverified in your loadout. Do you want to proceed and lock this mission anyway?`,
       "YES, START",
@@ -824,7 +824,7 @@ function globalExecuteMissionReady() {
 window.globalExecuteMissionReady = globalExecuteMissionReady;
 
 function globalExitMissionReadyMode() {
-  globalShowConfirmDialog(
+  globalShowConfirmDialogV2(
     "UNLOCK MISSION?",
     "This will unlock your gear checklist and allow modifications. The mission start timestamp will be cleared. Proceed?",
     "YES, UNLOCK",

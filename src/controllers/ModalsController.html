@@ -96,33 +96,26 @@
     switch (action) {
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
-        // Phase 51 PR-N5: dropped the globalOpenLazyModal abstraction
-        // (definition was removed in an earlier PR-N cleanup, leaving
-        // the 3 call sites ReferenceErroring on click). Mount a
-        // spinner instantly via globalShowSharedModal, then swap
-        // bodyHtml when the RPC resolves. The spinner is required
-        // because window.API.rpc is async (network fetch) — without
-        // it the user would see a dead-click for the round-trip
-        // duration. Re-opens hit globalShowSharedModal's idempotent
-        // stable-id mount, so no extra cache layer is needed.
-        openLazySharedModal({
-          id: 'smc-astro-events',
-          icon: '🔭',
-          title: 'CELESTIAL OUTLOOK',
-          loadingHtml: '🔭 Loading celestial outlook…',
-          rpcName: 'showAstroEventsDialog'
-        });
+        // Phase 132 PR-N: migrate the full-screen shared-modal popup
+        // (src/views/AstroEventsDialog.html via smc-astro-events) to the
+        // inline-panel architecture. Switch to the briefing tab so the
+        // card is visible (cards live in #out-briefing-grid inside
+        // <div id="view-briefing-tab">), then expand the celestial-outlook
+        // inline panel. globalExpandInlinePanel handles the hydration
+        // gate (dataset.hydrated so re-opens are no-ops) and the smooth
+        // scroll-into-view affordance.
+        if (typeof window.globalSwitchMainTab === 'function') window.globalSwitchMainTab('briefing');
+        if (typeof window.globalExpandInlinePanel === 'function') {
+          window.globalExpandInlinePanel('celestial-outlook-card-id');
+        }
         break;
       case 'lunar':
-        // Phase 51 PR-N5: same drop-lazy-modal + spinner-mount pattern
-        // as the astro case above. See that comment for the rationale.
-        openLazySharedModal({
-          id: 'smc-lunar-phase',
-          icon: '🌙',
-          title: 'LUNAR FORECAST',
-          loadingHtml: '🌙 Loading lunar forecast…',
-          rpcName: 'showLunarPhaseDialog'
-        });
+        // Phase 132 PR-N: same inline-panel migration as 'astro' above.
+        // Full-screen smc-lunar-phase dialog -> briefing-tab inline card.
+        if (typeof window.globalSwitchMainTab === 'function') window.globalSwitchMainTab('briefing');
+        if (typeof window.globalExpandInlinePanel === 'function') {
+          window.globalExpandInlinePanel('lunar-forecast-card-id');
+        }
         break;
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
@@ -211,6 +204,66 @@
     });
   }
   window.openLazySharedModal = openLazySharedModal;
+
+  /**
+   * Phase 132 PR-N: globalExpandInlinePanel — single entry point for
+   * opening (auto-expanding + hydrating) any of the inline-panel
+   * <details class="sit-rep-details"> cards in the briefing grid
+   * (CelestialOutlookPanel, LunarForecastPanel, SkyTimelineCard,
+   * InsightCard, WeatherCard, Trends, PitchAssistantCard,
+   * AdviceTipsCard). Menu triggers (`case 'astro'`, `case 'lunar'`)
+   * and EnvironmentView's `globalHandleAstroModal` / `globalOpenLunarForecast`
+   * use this helper instead of mounting a full-screen shared-modal.
+   *
+   * Behaviour:
+   *   1. Opens the <details> element (`card.open = true`).
+   *   2. If `card.dataset.hydrated !== 'true'`, calls the optional
+   *      `hydrateFn` and marks the card hydrated so subsequent opens
+   *      don't re-fire the same work. The mark happens BEFORE the
+   *      hydrate call so a synchronous reentrant open (e.g. user
+   *      double-clicks the menu) cannot race.
+   *   3. Scrolls the card into view with `behavior:'smooth'` so the
+   *      user sees where they just landed. The `block:'start'`
+   *      arg keeps the card's summary line visible at the viewport
+   *      top instead of mid-screen.
+   *
+   * @param {string} cardId - id of the <details> element (e.g.
+   *        'celestial-outlook-card-id', 'lunar-forecast-card-id')
+   * @param {function} [hydrateFn] - optional callback fired once on
+   *        first open. Receives no args; the card is already in DOM.
+   */
+  window.globalExpandInlinePanel = function (cardId, hydrateFn) {
+    if (!cardId) return;
+    const card = document.getElementById(cardId);
+    if (!card) {
+      console.warn('[globalExpandInlinePanel] card not found:', cardId);
+      return;
+    }
+    try { card.open = true; } catch (_) {
+      // Some browsers (Safari < 16) reject programmatic open without
+      // a user gesture. Fall back to clicking the summary which the
+      // user gesture from the menu trigger satisfies.
+      try { card.getElementsByTagName('summary')[0].click(); } catch (__) {}
+    }
+    if (card.dataset && card.dataset.hydrated !== 'true') {
+      card.dataset.hydrated = 'true';
+      if (typeof hydrateFn === 'function') {
+        try { hydrateFn(card); }
+        catch (err) { console.error('[globalExpandInlinePanel] hydrateFn threw:', err); }
+      }
+    }
+    // Wrap scrollIntoView in a requestAnimationFrame so the scroll fires
+    // AFTER any synchronous DOM mutations from hydrateFn (e.g. if a
+    // hydrateFn opens a chained second <details> that adds to the row
+    // height). Without the rAF, scrollIntoView measures pre-hydrate
+    // geometry and may scroll past the user's intended landing line.
+    try {
+      requestAnimationFrame(function () {
+        try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        catch (_) { /* scrollIntoView may throw in old browsers — non-fatal */ }
+      });
+    } catch (_) { /* requestAnimationFrame unavailable — fire sync as graceful fallback */ }
+  };
 
   function globalOpenBucketListModal() {
     // Phase 51 PR-N5: same drop-lazy-modal + spinner-mount pattern as
@@ -836,38 +889,302 @@
     }
   });
 
-  function globalShowConfirmDialog(iconHtml, title, message, cancelText, confirmText, confirmBtnBg, onConfirmCallbackName) {
-    // Idempotent stable id is checked BEFORE the inline onclick handlers
-    // are wired (openLazySharedModal above also uses a stable modal id
-    // first). The inline onclick handlers reference the modal-specific
-    // id so a confirm dialog stacked over another shared-modal pops only
-    // itself (not the underlying modal).
-    // Phase 51 PR-N4 fix: removed the orphan `<\/script>` tag that was
-    // previously wedged between the DOMContentLoaded listener and the
-    // start of this function — parse5 in the user's render tool was
-    // tripping on JS operator `<` chars (e.g. `length < 6` inside the
-    // password handler further down) that follow loose JS without a
-    // wrapping `<script>` block. The fix is a 1-line deletion; all
-    // body code below stays inside the same script block.
-    const id = 'smc-confirm-dialog';
-    globalShowSharedModal({
-      id: id,
-      icon: iconHtml,
-      title: title,
-      bodyHtml: `
-      <div style="text-align:center; padding: 30px 20px;">
-        <div style="font-size: 40px; margin-bottom: 20px;">${iconHtml}</div>
-        <p style="font-size: 16px; line-height: 1.5; color: #eee; margin-bottom: 30px;">${message}</p>
-        <div style="display: flex; gap: 15px;">
-          <button onclick="globalCloseSharedModal('${id}')" style="background: #444; color: #ccc; flex: 1; margin: 0;">${cancelText}</button>
-          <button onclick="globalCloseSharedModal('${id}'); if(window['${onConfirmCallbackName}']) window['${onConfirmCallbackName}']();" style="background: ${confirmBtnBg}; flex: 1; margin: 0;">${confirmText}</button>
-        </div>
-      </div>
-    `
-    });
+  /**
+   * Phase 130 PR-N2: globalShowConfirmDialogV2 design tokens (CSS-as-JS-string).
+   * Cloned from src/components/AllGearManager.html's
+   * window.globalShowDeleteConfirmModal CSS (delete-confirm-* selectors)
+   * with new namespace .gconfirm-*. Type tokens drive --gconfirm-* CSS
+   * variables on the card. NOTE: this is a JS string (NOT a literal <style>
+   * tag) so it can live INSIDE the parent <script> block. Lazy-injected
+   * to document.head on first v2 call to avoid the parse-time cost +
+   * to keep the block scopable to the v2 invocation.
+   */
+  const GCONFIRM_CSS = [
+    '.gconfirm-overlay {',
+    '  position: fixed; inset: 0; z-index: 20010;',
+    '  background: rgba(0, 0, 0, 0.78);',
+    '  backdrop-filter: blur(10px);',
+    '  -webkit-backdrop-filter: blur(10px);',
+    '  display: flex; align-items: center; justify-content: center;',
+    '  animation: gconfirmFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);',
+    '  font-family: \'Inter\', system-ui, -apple-system, sans-serif;',
+    '  padding: 16px;',
+    '}',
+    '.gconfirm-overlay.opening { opacity: 0; }',
+    '.gconfirm-overlay.open { opacity: 1; }',
+    '@keyframes gconfirmFadeIn { from { opacity: 0; } to { opacity: 1; } }',
+    '@keyframes gconfirmSlideUp {',
+    '  from { opacity: 0; transform: translateY(16px) scale(0.98); }',
+    '  to { opacity: 1; transform: translateY(0) scale(1); }',
+    '}',
+    '.gconfirm-card {',
+    '  background: linear-gradient(135deg, rgba(22, 26, 48, 0.97) 0%, rgba(13, 15, 29, 0.97) 100%);',
+    '  border: 1px solid rgba(231, 76, 60, 0.45);',
+    '  border-top: 5px solid var(--gconfirm-type, #e74c3c);',
+    '  border-radius: 14px;',
+    '  padding: 28px 26px 22px;',
+    '  max-width: 480px;',
+    '  width: 100%;',
+    '  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.7), inset 0 0 50px var(--gconfirm-glow, rgba(231, 76, 60, 0.15));',
+    '  animation: gconfirmSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1);',
+    '  color: #fff;',
+    '  box-sizing: border-box;',
+    '}',
+    '.gconfirm-icon {',
+    '  width: 64px; height: 64px; border-radius: 50%;',
+    '  background: var(--gconfirm-icon-bg, rgba(231, 76, 60, 0.15));',
+    '  border: 1px solid var(--gconfirm-icon-border, rgba(231, 76, 60, 0.4));',
+    '  color: var(--gconfirm-icon-color, #ff7675);',
+    '  font-size: 32px;',
+    '  display: flex; align-items: center; justify-content: center;',
+    '  margin: 0 auto 18px;',
+    '  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2);',
+    '}',
+    '.gconfirm-title { margin: 0 0 10px 0; text-align: center; font-size: 18px; font-weight: 800; letter-spacing: 0.2px; color: #fff; }',
+    '.gconfirm-message { margin: 0 0 18px 0; text-align: center; font-size: 13px; line-height: 1.55; color: #cdd6f4; }',
+    '.gconfirm-items { margin: 0 0 18px 0; max-height: 130px; overflow-y: auto; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 8px 10px; }',
+    '.gconfirm-item { font-size: 12px; color: #fff; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); display: flex; align-items: center; gap: 6px; }',
+    '.gconfirm-item:last-child { border-bottom: none; }',
+    '.gconfirm-item-more { font-size: 11px; color: #aaa; padding: 6px 0 0; font-style: italic; text-align: center; }',
+    '.gconfirm-actions { display: flex; gap: 10px; margin-top: 8px; }',
+    '.gconfirm-cancel, .gconfirm-confirm {',
+    '  flex: 1; padding: 12px 14px; border-radius: 10px;',
+    '  font-size: 13px; font-weight: 800; cursor: pointer;',
+    '  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);',
+    '  border: none; outline: none; font-family: inherit;',
+    '  text-transform: uppercase; letter-spacing: 0.5px;',
+    '}',
+    '.gconfirm-cancel { background: rgba(255, 255, 255, 0.06); color: #ccc; border: 1px solid rgba(255, 255, 255, 0.1); }',
+    '.gconfirm-cancel:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }',
+    '.gconfirm-cancel:active { transform: scale(0.97); }',
+    '.gconfirm-confirm {',
+    '  background: var(--gconfirm-grad, linear-gradient(135deg, #e74c3c 0%, #c0392b 100%));',
+    '  color: #fff;',
+    '  box-shadow: 0 4px 14px var(--gconfirm-shadow, rgba(231, 76, 60, 0.4));',
+    '}',
+    '.gconfirm-confirm:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 6px 18px var(--gconfirm-shadow, rgba(231, 76, 60, 0.55)); }',
+    '.gconfirm-confirm:active { transform: scale(0.97); }',
+    '.gconfirm-confirm:focus-visible, .gconfirm-cancel:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }'
+  ].join("\n");
+  /**
+   * Phase 130 PR-N2: ensureGconfirmStyles (lazy CSS injector).
+   * Idempotent — appends a single <style data-gconfirm="v2"> element to
+   * document.head once. Safe across multiple v2 calls (the guard flag
+   * skips re-injection, no duplicate CSS rules).
+   */
+  var __gconfirmStylesInjected = false;
+  function ensureGconfirmStyles() {
+    if (__gconfirmStylesInjected) return;
+    try {
+      var styleEl = document.createElement('style');
+      styleEl.setAttribute('data-gconfirm', 'v2');
+      styleEl.textContent = GCONFIRM_CSS;
+      document.head.appendChild(styleEl);
+      __gconfirmStylesInjected = true;
+    } catch (e) {
+      console.error('[gconfirm] ensureGconfirmStyles failed:', e);
+    }
   }
-  window.globalShowConfirmDialog = globalShowConfirmDialog;
-  window.globalShowConfirmDialog = globalShowConfirmDialog;
+
+  /**
+   * Phase 130 PR-N2: globalShowConfirmDialogV2
+   * Note (PR-N3): the legacy inline .gconfirm-* CSS block that previously
+   * lived between this opener and the JSDoc body was a copy-paste leak
+   * from the canonical source. The original opener had the
+   * comment-end marker on its description line, which closed the
+   * JSDoc prematurely and leaked 60+ lines of CSS into the classic
+   * <script> body (V8 SyntaxError: Unexpected token '.' at the
+   * offending '.gconfirm-overlay {'). The canonical rules now live
+   * in the GCONFIRM_CSS const above and are lazy-injected to
+   * document.head on first v2 call via ensureGconfirmStyles(); see
+   * the Phase 130 PR-N2 design-tokens comment above the array for
+   * the full rationale. (Avoid writing the comment-close marker as
+   * a literal sequence in this JSDoc body — V8's block-comment
+   * lexer would terminate the doc at that sequence, re-exposing
+   * the leak class of bug this paragraph was meant to document.)
+     * Cloned from src/components/AllGearManager.html's window.globalShowDeleteConfirmModal
+     * design language (delete-confirm-* CSS, .role="alertdialog", aria-modal="true", etc.)
+     * with new namespace .gconfirm-*. Type tokens (danger|success|warning|primary|info)
+     * drive the card's --gconfirm-* CSS variables (border-top-color, halo glow, button
+     * gradient, icon color).
+     *
+     * Signature — accepts BOTH caller styles:
+     *   (A) Hybrid positional (v1 contract — passed by 8 of 9 existing callers):
+     *       globalShowConfirmDialogV2(title, body, confirmText, cancelText,
+     *         onConfirmCallbackName, iconHtml, confirmBtnBg, type)
+     *       `onConfirmCallbackName` may be a STRING (legacy v1 contract, looked up via
+     *       window[name]) OR a FUNCTION (DeleteConfirmModal contract).
+     *   (B) DeleteConfirmModal-style opts object (new code shape):
+     *       globalShowConfirmDialogV2({ title, message, confirmLabel, cancelLabel,
+     *         onConfirm, iconHtml, confirmBtnBg, type, items?, doc? })
+     *
+     * Type token → (icon / gradient / shadow / halo / border / icon-color):
+     *   danger  → Warning emoji / red    (#ef4444..#b91c1c) / red glow
+     *   success → Check emoji    / green  (#10b981..#047857) / green glow
+     *   warning → Warning emoji  / amber  (#f59e0b..#b45309) / amber glow
+     *   primary → Info emoji     / cyan   (#06b6d4..#0369a1) / cyan glow
+     *   info    → Bulb emoji     / blue   (#3b82f6..#1d4ed8) / blue glow
+     *
+     * Explicit `iconHtml` (arg 6) and `confirmBtnBg` (arg 7) always OVERRIDE the token's
+     * defaults. Legacy substring-matcher is preserved as an upgrade path so a pre-token
+     * v1 caller passing `'#e74c3c'` or `'#3498db'` gets the matching token's halo +
+     * shadow even when type is unspecified.
+     *
+     * Returns: { close, confirm } (programmatic control, same as DeleteConfirmModal).
+     */
+    function globalShowConfirmDialogV2(titleOrOpts, body, confirmText, cancelText, onConfirmCallbackName, iconHtml, confirmBtnBg, type) {
+      // Normalize signature (A) <-> (B)
+      let opts;
+      if (typeof titleOrOpts === 'object' && titleOrOpts !== null) {
+        opts = Object.assign({
+          title: 'Confirm?', message: '',
+          confirmLabel: 'Confirm', cancelLabel: 'Cancel',
+          onConfirm: null, iconHtml: null, confirmBtnBg: null, type: null,
+          items: null, doc: null
+        }, titleOrOpts);
+      } else {
+        opts = {
+          title: titleOrOpts, message: body,
+          confirmLabel: confirmText, cancelLabel: cancelText,
+          onConfirm: onConfirmCallbackName,
+          iconHtml: iconHtml, confirmBtnBg: confirmBtnBg,
+          type: type, items: null, doc: null
+        };
+      }
+      const o = opts;
+      // Phase 130 PR-N2: lazy-inject the .gconfirm-* CSS once on first v2 call.
+      // Idempotent guard inside ensureGconfirmStyles, so subsequent calls are no-ops.
+      ensureGconfirmStyles();
+      // Pick doc context — fall through to globalGetActiveDocument helper if it exists,
+      // otherwise stay on the page's main document. (Same ladder as DeleteConfirmModal.)
+      const doc = o.doc || (typeof window.globalGetActiveDocument === 'function' ? window.globalGetActiveDocument() : document);
+
+      // Singleton enforcement — drop any prior v2 dialog in this doc scope.
+      const overlayId = 'gconfirm-overlay';
+      const existing = doc.getElementById(overlayId);
+      if (existing) existing.remove();
+
+      // Type token resolution. Same 5 tokens as v1, expanded with halo + icon-border + icon-color.
+      const TYPE_DEFAULTS = {
+        danger:  { icon: '⚠️', grad: 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)', shadow: 'rgba(239, 68, 68, 0.4)',  glow: 'rgba(239, 68, 68, 0.15)',  typeColor: '#ef4444', iconBg: 'rgba(239, 68, 68, 0.15)',  iconBorder: 'rgba(239, 68, 68, 0.4)',  iconColor: '#ff7675', borderColor: 'rgba(239, 68, 68, 0.45)' },
+        success: { icon: '✅',  grad: 'linear-gradient(135deg, #10b981 0%, #047857 100%)', shadow: 'rgba(16, 185, 129, 0.4)', glow: 'rgba(16, 185, 129, 0.15)', typeColor: '#10b981', iconBg: 'rgba(16, 185, 129, 0.15)', iconBorder: 'rgba(16, 185, 129, 0.4)', iconColor: '#34d399', borderColor: 'rgba(16, 185, 129, 0.45)' },
+        warning: { icon: '⚠️', grad: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)', shadow: 'rgba(245, 158, 11, 0.4)', glow: 'rgba(245, 158, 11, 0.15)', typeColor: '#f59e0b', iconBg: 'rgba(245, 158, 11, 0.15)', iconBorder: 'rgba(245, 158, 11, 0.4)', iconColor: '#fbbf24', borderColor: 'rgba(245, 158, 11, 0.45)' },
+        primary: { icon: 'ℹ️', grad: 'linear-gradient(135deg, #06b6d4 0%, #0369a1 100%)', shadow: 'rgba(6, 182, 212, 0.4)',   glow: 'rgba(6, 182, 212, 0.15)',   typeColor: '#06b6d4', iconBg: 'rgba(6, 182, 212, 0.15)',   iconBorder: 'rgba(6, 182, 212, 0.4)',   iconColor: '#22d3ee', borderColor: 'rgba(6, 182, 212, 0.45)' },
+        info:    { icon: '💡', grad: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', shadow: 'rgba(59, 130, 246, 0.4)', glow: 'rgba(59, 130, 246, 0.15)', typeColor: '#3b82f6', iconBg: 'rgba(59, 130, 246, 0.15)', iconBorder: 'rgba(59, 130, 246, 0.4)', iconColor: '#60a5fa', borderColor: 'rgba(59, 130, 246, 0.45)' }
+      };
+      const typeSlug = (o.type == null ? '' : String(o.type)).toLowerCase().trim();
+      let theme = TYPE_DEFAULTS[typeSlug] || TYPE_DEFAULTS.primary;
+      let effectiveIcon = (o.iconHtml == null || o.iconHtml === '') ? theme.icon : o.iconHtml;
+      let effectiveGrad = (o.confirmBtnBg == null || o.confirmBtnBg === '') ? theme.grad : o.confirmBtnBg;
+
+      // Legacy substring-matcher (Phase 130 PR-N1 carry-over): paint matching theme
+      // when the caller passes a hex/keyword WITHOUT setting type. Closes the
+      // v1.caller-with-no-type gap so they still see coherent halo+shadow.
+      if (!o.type && o.confirmBtnBg) {
+        const bgStr = String(o.confirmBtnBg).toLowerCase();
+        if (bgStr.includes('danger') || bgStr.includes('e74c3c') || bgStr.includes('ff7675') || bgStr.includes('ef4444') || bgStr.includes('red')) theme = TYPE_DEFAULTS.danger;
+        else if (bgStr.includes('success') || bgStr.includes('2ecc71') || bgStr.includes('green') || bgStr.includes('10b981')) theme = TYPE_DEFAULTS.success;
+        else if (bgStr.includes('warning') || bgStr.includes('f1c40f') || bgStr.includes('f59e0b')) theme = TYPE_DEFAULTS.warning;
+        else if (bgStr.includes('primary') || bgStr.includes('accent') || bgStr.includes('3498db') || bgStr.includes('06b6d4') || bgStr.includes('blue')) theme = TYPE_DEFAULTS.primary;
+        effectiveGrad = theme.grad;
+        if (o.iconHtml == null || o.iconHtml === '') effectiveIcon = theme.icon;
+      }
+
+      // Optional items list (DeleteConfirmModal pattern). Up to 5 shown, +N more.
+      let itemsHtml = '';
+      if (Array.isArray(o.items) && o.items.length) {
+        const shown = o.items.slice(0, 5);
+        const more = o.items.length - shown.length;
+        const esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+        itemsHtml = '<div class="gconfirm-items">' +
+          shown.map(function (it) { return '<div class="gconfirm-item">' + esc(it.emoji || '📦') + ' ' + esc(it.name || '') + '</div>'; }).join('') +
+          (more > 0 ? '<div class="gconfirm-item-more">+ ' + more + ' more item(s)</div>' : '') +
+          '</div>';
+      }
+
+      const escStr = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+      const overlay = doc.createElement('div');
+      overlay.id = overlayId;
+      overlay.className = 'gconfirm-overlay opening';
+      overlay.setAttribute('role', 'presentation');
+      const card = doc.createElement('div');
+      card.className = 'gconfirm-card';
+      card.setAttribute('role', 'alertdialog');
+      card.setAttribute('aria-modal', 'true');
+      card.setAttribute('aria-labelledby', 'gconfirm-title');
+      card.setAttribute('aria-describedby', 'gconfirm-msg');
+      // Drive type-themed paint via CSS variables — innerHTML stays type-agnostic.
+      card.style.setProperty('--gconfirm-type', theme.typeColor);
+      card.style.setProperty('--gconfirm-glow', theme.glow);
+      card.style.setProperty('--gconfirm-grad', effectiveGrad);
+      card.style.setProperty('--gconfirm-icon-bg', theme.iconBg);
+      card.style.setProperty('--gconfirm-icon-border', theme.iconBorder);
+      card.style.setProperty('--gconfirm-icon-color', theme.iconColor);
+      card.style.setProperty('--gconfirm-shadow', theme.shadow);
+      card.style.borderColor = theme.borderColor;
+
+      card.innerHTML =
+        '<div class="gconfirm-icon" aria-hidden="true">' + effectiveIcon + '</div>' +
+        '<h3 class="gconfirm-title" id="gconfirm-title">' + escStr(o.title) + '</h3>' +
+        '<p class="gconfirm-message" id="gconfirm-msg">' + escStr(o.message) + '</p>' +
+        itemsHtml +
+        '<div class="gconfirm-actions">' +
+          '<button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">' + escStr(o.cancelLabel) + '</button>' +
+          '<button type="button" class="gconfirm-confirm" id="gconfirm-confirm-btn">' + escStr(o.confirmLabel) + '</button>' +
+        '</div>';
+      overlay.appendChild(card);
+      doc.body.appendChild(overlay);
+
+      const cancelBtn = overlay.querySelector('#gconfirm-cancel-btn');
+      const confirmBtn = overlay.querySelector('#gconfirm-confirm-btn');
+
+      let confirmedFired = false;
+      const close = function () {
+        try { doc.removeEventListener('keydown', onKey); } catch (_) {}
+        try { overlay.remove(); } catch (_) { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }
+      };
+      const fireConfirm = function () {
+        if (confirmedFired) return;
+        confirmedFired = true;
+        close();
+        // onConfirm may be STRING (legacy v1 contract, window[name]) OR FUNCTION (DeleteConfirmModal contract).
+        if (typeof o.onConfirm === 'function') {
+          try { o.onConfirm(); } catch (e) { console.error('[gconfirm] onConfirm threw:', e); }
+        } else if (typeof o.onConfirm === 'string' && o.onConfirm) {
+          try { if (typeof window[o.onConfirm] === 'function') window[o.onConfirm](); else console.warn('[gconfirm] onConfirm string did not resolve:', o.onConfirm); } catch (e) { console.error('[gconfirm] onConfirm string threw:', e); }
+        }
+      };
+      const onKey = function (e) {
+        if (e.key === 'Escape' || e.keyCode === 27) { e.preventDefault(); close(); return; }
+        if ((e.key === 'Enter' || e.keyCode === 13) && doc.activeElement === confirmBtn) { e.preventDefault(); fireConfirm(); }
+      };
+
+      cancelBtn.addEventListener('click', close);
+      confirmBtn.addEventListener('click', fireConfirm);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+      overlay.addEventListener('keydown', onKey);
+      doc.addEventListener('keydown', onKey);
+      overlay.tabIndex = -1;
+
+      requestAnimationFrame(function () {
+        overlay.classList.remove('opening');
+        overlay.classList.add('open');
+        try { cancelBtn.focus({ preventScroll: true }); } catch (_) {}
+      });
+
+      return { close: close, confirm: fireConfirm };
+    }
+    window.globalShowConfirmDialogV2 = globalShowConfirmDialogV2;
+
+    /* Phase 130 PR-N2: v1 back-compat alias (silently delegates to v2).
+       Prevents regression for any caller that still invokes v1 by name —
+       even if a future PR forgets to migrate. The alias accepts the
+       exact 7-or-8-arg v1 positional shape and forwards verbatim via
+       `arguments` to v2, which has BOTH positional-AND-opts-object overloads. */
+    function globalShowConfirmDialog(title, body, confirmText, cancelText, onConfirmCallbackName, iconHtml, confirmBtnBg, type) {
+      return globalShowConfirmDialogV2.apply(this, arguments);
+    }
+    window.globalShowConfirmDialog = globalShowConfirmDialog;
 
   function globalShowCalendarAuthModal(authUrl, message) {
     // Phase 50 PR-N: route through globalShowSharedModal. Stable id keeps
@@ -1263,6 +1580,40 @@
   window._renderProfileStats = function(stats) {
     const statsContainer = document.getElementById('stats-container');
     if (!statsContainer) return;
+    // Phase 132 PR-N3: Gear Items counter — mirrors the engineRulesCount
+    // server/cache fallback pattern plus a LOCAL CACHE tiebreaker, so
+    // users who populated their gear library via the legacy CSV import
+    // (writes GearDataDB IndexedDB only — never seeded MongoDB) don't
+    // see an alarming "0 Gear Items" when 222 are sitting in
+    // `window.cachedRichGearLibrary`. MongoDB remains the canonical
+    // source of truth (server-authoritative) — the Math.max() is a UX
+    // soft hint, not a data-layer override. The tooltip ("Cached
+    // locally (N items) — server stat may be stale") surfaces the
+    // discrepancy to the user so they know a Mongo sync would resolve it.
+    let srgGearCount = (typeof stats.gearCount === 'number' && stats.gearCount >= 0) ? stats.gearCount : 0;
+    let localGearCount = 0;
+    try {
+      const lib = window.cachedRichGearLibrary;
+      if (Array.isArray(lib)) localGearCount = lib.length;
+    } catch (_) { /* window-state race — treat as 0 */ }
+    const displayGearCount = Math.max(srgGearCount, localGearCount);
+    const gearHint = localGearCount > srgGearCount
+      ? 'Cached locally (' + localGearCount + ' items) — server stat may be stale'
+      : 'Server-synced';
+    // Phase 132 PR-N3 reviewer NIT: defensive escapeHtml guard. Phase 51
+    // shared-modal core + Phase 130 PR-N2 lean-fallback expose
+    // window.escapeHtml reliably, but if BOTH fail (network 5xx +
+    // content-blocked CDN + dev-tools short-circuit) the title attr
+    // would throw `escapeHtml is not defined` and kill the entire
+    // profile modal render. Mirror the existing
+    // globalCollectErrorContext defensive pattern from the same file.
+    var esc = (typeof escapeHtml === 'function')
+      ? escapeHtml
+      : function (s) { return String(s == null ? '' : s)
+          .replace(/[&<>\"']/g, function (c) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+          }); };
+
     // Engine Rules counter: prefer the server-provided count (authoritative)
     // from getUserProfileStats().engineRulesCount. Mirror it back into the
     // legacy localStorage cache so offline reads + render() paths stay in
@@ -1296,8 +1647,8 @@
         <div style="font-size: 24px; font-weight: 800; color: #3498db;">${stats.favoritesCount || 0}</div>
         <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Favorite Places</div>
       </div>
-      <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center;">
-        <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${stats.gearCount || 0}</div>
+      <div title="${esc(gearHint)}" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center; cursor: ${localGearCount > srgGearCount ? 'help' : 'default'};">
+        <div style="font-size: 24px; font-weight: 800; color: #9b59b6;">${displayGearCount}</div>
         <div style="font-size: 11px; color: #888; margin-top: 4px; font-weight: 600; text-transform: uppercase;">Gear Items</div>
       </div>
       <div title="${rulesHint}" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: center; cursor: help;">

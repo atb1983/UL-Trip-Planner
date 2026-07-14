@@ -817,7 +817,7 @@ window.globalResumeActiveTrip = function() {
 
 window.globalDeleteActiveTrip = function(event) {
   if (event) event.stopPropagation();
-  globalShowConfirmDialog(
+  globalShowConfirmDialogV2(
     "DELETE ACTIVE TRIP?",
     "This will permanently remove the current draft or locked mission. This action cannot be undone. Proceed?",
     "YES, DELETE",
@@ -903,7 +903,7 @@ window.globalStartFreshTrip = function() {
   // If there's an active mission (either locked or currently planned), confirm before resetting.
   // Completed missions are archived and can be reset without warning.
   if (lastApiResult && !window.isMissionCompleted) {
-    globalShowConfirmDialog(
+    globalShowConfirmDialogV2(
       "START NEW ADVENTURE?",
       "This will unlock and reset your current active plan to defaults. Are you sure you want to proceed?",
       "YES, START NEW",
@@ -1724,7 +1724,7 @@ window.globalHandleLocationBadgeClick = function(event, el) {
   const cancelLabel = t('dashboard.location.confirm.cancel', 'NOT NOW');
 
   if (typeof globalShowConfirmDialog === 'function') {
-    globalShowConfirmDialog(title, body, allowLabel, cancelLabel, 'globalRequestHomeLocation', '📍', '#3498db');
+    globalShowConfirmDialogV2(title, body, allowLabel, cancelLabel, 'globalRequestHomeLocation', '📍', '#3498db');
   } else {
     // Defensive fallback: if the confirm dialog helper isn't loaded
     // (script-order race or outdated build), fire the geolocation
@@ -1794,7 +1794,23 @@ window.globalRequestHomeLocation = function() {
         if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
         if (typeof globalUpdateDashboardDynamicGreeting === 'function') globalUpdateDashboardDynamicGreeting();
         if (typeof globalShowToast === 'function') {
-          globalShowToast(t('dashboard.location.toast.success', 'Home location saved successfully.'), 'success');
+          const successBase = t('dashboard.location.toast.success', 'Home location saved successfully.');
+          // Phase 132 PR-N2: Pro users get lat/lon appended to the
+          // success toast for debugging visibility (their tier unlocks
+          // advanced features that depend on precise coords, e.g.
+          // AstroEventsDialog's NASA config-key distance-fallback and
+          // the lunar-phase illuminance calculator). Plain-text "lat,
+          // lon" with 4-decimal precision matches the
+          // `globalParseLocationInput` / `user_location_coords` round-to-4
+          // contract so the displayed coords round-trip cleanly when
+          // copied back into the location input. Non-Pro users see the
+          // simple "saved successfully" message — terse by design so a
+          // one-tap GPS lookup doesn't leak geo data via a screenshot.
+          const isPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+          const toastMsg = isPro
+            ? successBase + ' (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')'
+            : successBase;
+          globalShowToast(toastMsg, 'success');
         }
       };
 
