@@ -347,7 +347,7 @@
   .db-content-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 16px;
     margin-bottom: 28px;
     padding-bottom: 18px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
@@ -372,6 +372,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    margin-left: auto;
   }
 
   /* Compact header action button (NEW TRIP in the header bar) */
@@ -1041,25 +1042,26 @@
     --ld-accent-strong: #3b82f6 !important;
   }
 
-  /* Back-to-dashboard button — appears in the header title block when
-     the user is inside an inline step (preferences, gear closet, etc.).
-     Starts hidden; shown via .step-active class on the title block. */
+  /* Back-to-dashboard button — sits in the header bar, left of the title.
+     Hidden on the dashboard overview; shown when inside an inline step. */
   #db-header-back-btn {
     display: none;
     align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    margin-bottom: 6px;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     background: rgba(255,255,255,0.04);
     border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 8px;
+    border-radius: 10px;
     color: #94a3b8;
-    font-size: 11px;
+    font-size: 15px;
     font-weight: 700;
     cursor: pointer;
     transition: all 0.2s ease;
     font-family: inherit;
-    width: fit-content;
+    line-height: 1;
   }
   #db-header-back-btn:hover {
     background: rgba(255,255,255,0.08);
@@ -1070,8 +1072,11 @@
     outline: 2px solid #06b6d4;
     outline-offset: 2px;
   }
-  #db-header-title-block.step-active #db-header-back-btn {
-    display: inline-flex;
+  /* When the header title block has the .step-active class, show the
+     back button. The button sits in the header bar (left of the title).
+     Uses :has() to detect the sibling title block's state. */
+  #dashboard .db-content-header:has(#db-header-title-block.step-active) #db-header-back-btn {
+    display: flex;
   }
 
   /* Flat styles for inline modals when mounted inside setup steps */
@@ -1286,12 +1291,9 @@
   /* Inline-mode toggle switches: keep the original green ON state
      (don't override to cyan). The cyan accent belongs on section borders,
      not on interactive state indicators. */
-  .setup-step .pref-switch[aria-checked="true"] {
-    /* background: #06b6d4 !important; — REMOVED: keep green, consistent with standalone modal */
-  }
-  .setup-step .pref-switch::before {
-    /* background: #ffffff !important; — REMOVED: keep default knob color */
-  }
+  /* Removed overrides:
+     .setup-step .pref-switch[aria-checked="true"] { background: #06b6d4 !important; }
+     .setup-step .pref-switch::before { background: #ffffff !important; } */
   /* Hide the duplicate 'Manage Extensions' sidebar item when the
      preferences step is active — the sidebar subnav already provides
      the same navigation entry ("Extensions") without the duplication. */
@@ -1646,8 +1648,8 @@
     
     <!-- Top Content Header Bar -->
     <div class="db-content-header">
+      <button id="db-header-back-btn" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)" aria-label="Back to dashboard">←</button>
       <div class="db-header-title-block" id="db-header-title-block">
-        <button id="db-header-back-btn" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)" aria-label="Back to dashboard">← Dashboard</button>
         <h2 id="dashboard-title" class="db-header-title" data-default-greeting data-i18n="dashboard.title">GOOD MORNING</h2>
         <p id="dashboard-subtext" class="db-header-subtitle" data-default-subtext data-i18n="dashboard.subtext">Your next adventure, planned.</p>
       </div>
@@ -1964,36 +1966,36 @@
       <div id="welcome-inline-container"></div>
     </div>
     <div id="step-preferences" class="setup-step hidden">
-      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
-        <div id="preferences-inline-container"></div>
-      </div>
+      <div id="preferences-inline-container"></div>
     </div>
     <div id="step-gear-closet" class="setup-step hidden">
-      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
-        <div id="gear-closet-inline-container"></div>
-      </div>
+      <div id="gear-closet-inline-container"></div>
     </div>
     <div id="step-saved-routes" class="setup-step hidden">
-      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
-        <div id="saved-routes-inline-container"></div>
-      </div>
+      <div id="saved-routes-inline-container"></div>
     </div>
     <div id="step-gear-optimizer" class="setup-step hidden">
-      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
-        <div id="gear-optimizer-inline-container"></div>
-      </div>
+      <div id="gear-optimizer-inline-container"></div>
     </div>
 
     <div id="step-crew-editor" class="setup-step hidden">
-      <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
-        <div id="crew-editor-inline-container"></div>
-      </div>
+      <div id="crew-editor-inline-container"></div>
     </div>
 
     <div id="step-trip-logs" class="setup-step hidden">
-      <div class="db-card-premium" style="max-width: 900px; margin: 0 auto; text-align: left; padding: 24px;">
-        <div id="trip-logs-inline-container"></div>
-      </div>
+      <div id="trip-logs-inline-container"></div>
+    </div>
+
+    <div id="step-astro-events" class="setup-step hidden">
+      <div id="astro-events-inline-container"></div>
+    </div>
+
+    <div id="step-lunar-phase" class="setup-step hidden">
+      <div id="lunar-phase-inline-container"></div>
+    </div>
+
+    <div id="step-user-profile" class="setup-step hidden">
+      <div id="user-profile-inline-container"></div>
     </div>
 
     <div id="step-map" class="setup-step hidden">
@@ -2790,6 +2792,9 @@
       'smc-gear-quick-edit': { container: 'gear-closet-inline-container', step: 'gear-closet' },
       'smc-bucket-list': { container: 'saved-routes-inline-container', step: 'saved-routes' },
       'smc-pack-optimizer': { container: 'gear-optimizer-inline-container', step: 'gear-optimizer' },
+      'smc-astro-events': { container: 'astro-events-inline-container', step: 'astro-events' },
+      'smc-lunar-phase': { container: 'lunar-phase-inline-container', step: 'lunar-phase' },
+      'smc-user-profile': { container: 'user-profile-inline-container', step: 'user-profile' },
       'past-trip-logs': { container: 'trip-logs-inline-container', step: 'trip-logs' },
       'smc-crew-quick-editor': { container: 'crew-editor-inline-container', step: 'crew-editor' }
     };

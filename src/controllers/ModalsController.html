@@ -96,26 +96,30 @@
     switch (action) {
       case 'packwizard': globalOpenGearSheet(); break;
       case 'astro':
-        // Phase 132 PR-N: migrate the full-screen shared-modal popup
-        // (src/views/AstroEventsDialog.html via smc-astro-events) to the
-        // inline-panel architecture. Switch to the briefing tab so the
-        // card is visible (cards live in #out-briefing-grid inside
-        // <div id="view-briefing-tab">), then expand the celestial-outlook
-        // inline panel. globalExpandInlinePanel handles the hydration
-        // gate (dataset.hydrated so re-opens are no-ops) and the smooth
-        // scroll-into-view affordance.
-        if (typeof window.globalSwitchMainTab === 'function') window.globalSwitchMainTab('briefing');
-        if (typeof window.globalExpandInlinePanel === 'function') {
-          window.globalExpandInlinePanel('celestial-outlook-card-id');
-        }
+        // Phase 132 PR-N2: migrate from the briefing-tab inline-card
+        // approach (which required an active mission) to proper dashboard
+        // inline panels via the shared-modal interceptor pattern.
+        // openLazySharedModal opens a smc-astro-events shared modal which
+        // the interceptor catches and routes to the step-astro-events
+        // inline panel. The RPC handler showAstroEventsDialog returns
+        // server-rendered HTML; the interceptor injects it inline.
+        openLazySharedModal({
+          id: 'smc-astro-events',
+          icon: '🔭',
+          title: 'CELESTIAL OUTLOOK',
+          loadingHtml: '🔭 Loading celestial events…',
+          rpcName: 'showAstroEventsDialog'
+        });
         break;
       case 'lunar':
-        // Phase 132 PR-N: same inline-panel migration as 'astro' above.
-        // Full-screen smc-lunar-phase dialog -> briefing-tab inline card.
-        if (typeof window.globalSwitchMainTab === 'function') window.globalSwitchMainTab('briefing');
-        if (typeof window.globalExpandInlinePanel === 'function') {
-          window.globalExpandInlinePanel('lunar-forecast-card-id');
-        }
+        // Phase 132 PR-N2: same inline-panel migration as 'astro' above.
+        openLazySharedModal({
+          id: 'smc-lunar-phase',
+          icon: '🌙',
+          title: 'LUNAR FORECAST',
+          loadingHtml: '🌙 Loading lunar forecast…',
+          rpcName: 'showLunarPhaseDialog'
+        });
         break;
       case 'bucketList': globalOpenBucketListModal(); break;
       case 'logicManager': globalOpenGearConfigurationDirect(); break;
