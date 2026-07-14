@@ -2240,7 +2240,7 @@ try {
     // flags no-op writes for any future reconcile (mirrors addGearItemServer's
     // `persisted:false` Phase 133 PR-N precedent).
     if (typeof context.reverseGeocode !== 'function') {
-      const reverseGeocode = (input) => {
+      const reverseGeocode = async (input) => {
         console.log('[REVGEO-SERVER] reverseGeocode RPC called, input keys:', input && typeof input === 'object' ? Object.keys(input).join(',') : typeof input);
         let label = 'Unknown location';
         try {
@@ -2253,7 +2253,7 @@ try {
               console.log('[REVGEO-SERVER] attempting real geocode for lat=' + lat + ' lon=' + lon);
               try {
                 const geocoded = globalThis.WeatherInteractor
-                  ? globalThis.WeatherInteractor.reverseGeocode(lat, lon)
+                  ? await globalThis.WeatherInteractor.reverseGeocode(lat, lon)
                   : null;
                 console.log('[REVGEO-SERVER] WeatherInteractor result:', geocoded);
                 if (geocoded && typeof geocoded === 'string' && geocoded !== 'Unknown Location' && !geocoded.match(/^-?\d+\.\d{4}, -?\d+\.\d{4}$/)) {
