@@ -564,6 +564,38 @@
     }
   }
 
+  /* ── Phase 135 PR-N: grid-mode overrides — when the sponsor widget is
+     rendered inside a .db-dashboard-grid column (not free-floating),
+     the grid's shared .fw-widget rule forces width:100% !important +
+     height:auto !important, which collapses the slideshow track. These
+     overrides keep the widget at its designed footprint within the grid
+     column. On mobile, the widget is collapsed to zero so the pill can
+     still render at its fixed viewport position. The higher specificity
+     (3 classes) wins over the grid rule (2 classes) when both carry
+     !important. */
+  .db-dashboard-grid .sponsor-slideshow.fw-widget {
+    width: 280px !important;
+    height: 380px !important;
+  }
+  /* Phase 135 PR-N: on mobile, the sponsor's own CSS sets display:none
+     on .sponsor-slideshow, which hides the mobile pill too (it's a child
+     of the widget). Override to keep the widget's box tree alive so the
+     pill renders at its fixed viewport position, but collapse the widget
+     to zero footprint so it takes no space in the grid column. */
+  @media (max-width: 1211px) {
+    .db-dashboard-grid .sponsor-slideshow.fw-widget {
+      display: block !important;
+      width: 0 !important;
+      height: 0 !important;
+      overflow: visible !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+  }
+
   /* Tablet + small desktop (≤ 1211px): hide the floating widget, show
      the collapsed pill instead. The 1211px ceiling is the largest
      screen where even the 240px widget CANNOT fit outside the
