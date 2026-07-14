@@ -50,7 +50,7 @@
     var modalOverlay = document.querySelector('.shared-modal-overlay');
     if (modalOverlay && !modalOverlay.classList.contains('hidden')) return;
     // Check if any inline step is currently visible (not hidden).
-    var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map, #step-trip-logs');
+    var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map, #step-trip-logs, #step-astro-events, #step-lunar-phase, #step-user-profile');
     var hasVisibleStep = false;
     for (var i = 0; i < inlineSteps.length; i++) {
       if (!inlineSteps[i].classList.contains('hidden')) { hasVisibleStep = true; break; }
@@ -448,7 +448,7 @@ function globalChangeStep(stepNumber) {
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
       sideNavOverview.style.display = 'flex';
-      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-sub-item').forEach(item => {
         item.classList.toggle('active', item.id === 'sidebar-gear');
       });
     }
@@ -534,6 +534,82 @@ function globalChangeStep(stepNumber) {
     }
     if (subEl) {
       subEl.innerText = 'Browse and manage your past trip logs';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'gear-optimizer') {
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-sub-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-pack-optimizer');
+      });
+    }
+    if (titleEl) {
+      titleEl.innerText = 'PACK OPTIMIZER';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'Fine-tune gear logic and packing rules';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'astro-events') {
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-sub-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-astro');
+      });
+    }
+    if (titleEl) {
+      titleEl.innerText = 'CELESTIAL OUTLOOK';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'Explore upcoming celestial events';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'lunar-phase') {
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-sub-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-lunar');
+      });
+    }
+    if (titleEl) {
+      titleEl.innerText = 'LUNAR FORECAST';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'Track lunar phases for your trip dates';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'user-profile') {
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (inspiration) inspiration.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      // No sidebar item to highlight — user profile is triggered from the sidebar
+      // user pill (not a nav-item), but we still show the overview sidebar so the
+      // user has navigation context.
+    }
+    if (titleEl) {
+      titleEl.innerText = 'USER PROFILE';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'Manage your account and preferences';
       subEl.removeAttribute('data-i18n');
     }
   } else {

@@ -1610,7 +1610,17 @@
             this.globalShowTabs();
           });
 
-          const restored = globalRestoreLocationFromStorage('modalRef');
+          // Try the dialog-specific modalRef location first, then fall
+          // back to the dashboard home location (stored under the 'loc'
+          // prefix as user_location_coords / user_location_name by the
+          // status-badge geolocation flow). Without the fallback, users
+          // who set a home location via the dashboard badge always see
+          // the "Set Your Adventure Base" empty-state prompt because
+          // globalRestoreLocationFromStorage('modalRef') only reads
+          // modalRef_location_* keys — it never checks the home-location
+          // keys that the dashboard badge writes.
+          const restored = globalRestoreLocationFromStorage('modalRef')
+            || globalRestoreLocationFromStorage('loc');
 
           if (restored) {
             this.state.coords = restored.coords;
