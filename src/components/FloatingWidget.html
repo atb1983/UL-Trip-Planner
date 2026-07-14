@@ -302,6 +302,15 @@
      */
     init: function (cfg) {
       cfg = cfg || {};
+
+      // Phase 134 PR-N: restore grid widget order from localStorage
+      // before any widget geometry is loaded. Only runs when the dashboard
+      // grid is present in the DOM (skips widgets on other views).
+      // Idempotent — runs at most once per page load.
+      if (document.querySelector('.db-dashboard-grid')) {
+        _restoreGridOrder();
+      }
+
       var widget = typeof cfg.widget === 'string'
         ? document.querySelector(cfg.widget)
         : cfg.widget;
@@ -578,6 +587,80 @@
     }
   }
 
+  // ── Grid order persistence ──────────────────────────────────────────────────
+  // Phase 134 PR-N: persist/reorder the grid widget order so drag-and-drop
+  // reordering survives page reloads. The order is stored as an array of
+  // arrays — one sub-array per column — each containing widget IDs in
+  // top-to-bottom DOM order.
+
+  /**
+   * Get all .db-grid-col column wrappers inside the dashboard grid.
+   * Returns a live NodeList converted to a plain array.
+   */
+  function _getGridColumns() {
+    var grid = document.querySelector('.db-dashboard-grid');
+    if (!grid) return [];
+    return Array.prototype.slice.call(grid.querySelectorAll('.db-grid-col'));
+  }
+
+  /**
+   * Serialize the current grid widget order to localStorage.
+   * One sub-array per column; each sub-array contains widget IDs
+   * in their current DOM order (top-to-bottom).
+   */
+  function _saveGridOrder() {
+    try {
+      var cols = _getGridColumns();
+      if (!cols.length) return;
+      var order = [];
+      for (var ci = 0; ci < cols.length; ci++) {
+        var colWidgets = Array.prototype.slice.call(cols[ci].querySelectorAll('.fw-widget'));
+        order.push(colWidgets.map(function (w) { return w.id; }));
+      }
+      localStorage.setItem('fw_grid_order', JSON.stringify(order));
+    } catch (_) { /* quota / private mode — best-effort */ }
+  }
+
+  /**
+   * Restore the grid widget order from localStorage on init.
+   * Idempotent — runs at most once per page load (guarded by
+   * FloatingWidget.__gridOrderRestored flag).
+   *
+   * Reads the saved order (array of column-id-arrays), finds each
+   * widget by ID, and appends it to its saved column in the correct
+   * order. Widgets not found in the saved order stay where they are.
+   * Uses appendChild (not prepend) so non-widget content in each column
+   * (e.g. .db-card-premium cards) stays above the widgets, matching
+   * the original DOM order.
+   */
+  function _restoreGridOrder() {
+    if (FloatingWidget.__gridOrderRestored) return;
+    FloatingWidget.__gridOrderRestored = true;
+
+    try {
+      var raw = localStorage.getItem('fw_grid_order');
+      if (!raw) return;
+      var order = JSON.parse(raw);
+      if (!Array.isArray(order) || !order.length) return;
+    } catch (_) { return; }
+
+    var cols = _getGridColumns();
+    if (!cols.length) return;
+
+    for (var ci = 0; ci < order.length && ci < cols.length; ci++) {
+      var colIds = order[ci];
+      if (!Array.isArray(colIds) || !colIds.length) continue;
+      // Walk forward, append each widget to the column. This places
+      // widgets AFTER any existing non-widget content (which the source
+      // HTML places before the floating widget includes).
+      for (var wi = 0; wi < colIds.length; wi++) {
+        var widget = document.getElementById(colIds[wi]);
+        if (!widget || !widget.classList.contains('fw-widget')) continue;
+        cols[ci].appendChild(widget);
+      }
+    }
+  }
+
   // ── Collision detection ────────────────────────────────────────────────
   // Minimum gap in pixels between floating widgets.
   var _COLLISION_GAP = 12;
@@ -696,6 +779,10 @@
 
     if (isGridMode) {
       // ── Grid drag: lift widget, insert placeholder, track target sibling ──
+      // Phase 134 PR-N: store the source column so we can reparent the
+      // placeholder across columns during drag.
+      var srcCol = inst.widget.closest('.db-grid-col');
+
       var ph = document.createElement('div');
       ph.className = 'fw-grid-placeholder';
       ph.style.height = rect.height + 'px';
@@ -715,6 +802,8 @@
         startLeft: rect.left,
         gridMode: true,
         placeholder: ph,
+        sourceCol: srcCol,
+        gridCols: _getGridColumns(),  // Phase 134 PR-N: cache for _doDrag
         targetEl: null
       };
     } else {
@@ -734,19 +823,23 @@
     if (!inst || !inst.dragState) return;
 
     if (inst.dragState.gridMode) {
-      // Grid mode: visually move widget, find closest sibling as drop target
+      // Grid mode: visually move widget, find closest sibling as drop target.
+      // Phase 134 PR-N: search across ALL grid widgets (not just siblings
+      // within the placeholder's column) to enable cross-column reordering.
+      // The placeholder is reparented to the target widget's column when
+      // the closest sibling changes columns.
       var _dx = e.clientX - inst.dragState.startX;
       var _dy = e.clientY - inst.dragState.startY;
       inst.widget.style.top = (inst.dragState.startTop + _dy) + 'px';
       inst.widget.style.left = (inst.dragState.startLeft + _dx) + 'px';
 
-      // Find closest sibling by center distance
+      // Find closest sibling across ALL columns by center distance
       var prevTarget = inst.dragState.targetEl;
       var bestSibling = null;
       var bestDist = Infinity;
-      var siblings = inst.dragState.placeholder.parentNode.querySelectorAll('.fw-widget');
-      for (var i = 0; i < siblings.length; i++) {
-        var sib = siblings[i];
+      var allWidgets = document.querySelectorAll('.db-dashboard-grid .fw-widget');
+      for (var i = 0; i < allWidgets.length; i++) {
+        var sib = allWidgets[i];
         if (sib === inst.widget) continue;
         if (!sib.offsetParent) continue;
         var sr = sib.getBoundingClientRect();
@@ -756,28 +849,69 @@
         if (dist < bestDist) { bestDist = dist; bestSibling = sib; }
       }
 
-      // Edge-snap fallback: if cursor is far from any sibling, snap to
-      // first or last position in the column based on cursor Y.
+      // Edge-snap fallback: if cursor is far from any sibling, find
+      // the nearest column (horizontally) and snap to its top or bottom
+      // based on cursor Y.
+      // Phase 134 PR-N: also check if the cursor-column is empty — if so,
+      // prefer it over a distant sibling in a neighboring column.
       if (!bestSibling || bestDist > _EDGE_SNAP_THRESHOLD) {
-        inst.dragState.insertAfter = false; // default: insert before
-        var minY = Infinity, maxY = -Infinity;
-        var firstSib = null, lastSib = null;
-        for (var j = 0; j < siblings.length; j++) {
-          var s = siblings[j];
-          if (s === inst.widget || !s.offsetParent) continue;
-          if (!firstSib) firstSib = s;
-          lastSib = s;
-          var r = s.getBoundingClientRect();
-          if (r.top < minY) minY = r.top;
-          if (r.bottom > maxY) maxY = r.bottom;
+        inst.dragState.insertAfter = false;
+        // Find the column the cursor is horizontally closest to
+        var cols = inst.dragState.gridCols || _getGridColumns();
+        var bestCol = null;
+        var bestColDist = Infinity;
+        for (var ci = 0; ci < cols.length; ci++) {
+          var cr = cols[ci].getBoundingClientRect();
+          var colCx = cr.left + cr.width / 2;
+          var colDist = Math.abs(e.clientX - colCx);
+          if (colDist < bestColDist) {
+            bestColDist = colDist;
+            bestCol = cols[ci];
+          }
         }
-        if (firstSib && minY !== Infinity) {
-          if (e.clientY < minY) {
-            bestSibling = firstSib;
-            inst.dragState.insertAfter = false;
-          } else if (e.clientY > maxY) {
-            bestSibling = lastSib;
-            inst.dragState.insertAfter = true;
+        if (bestCol) {
+          var colWidgets = bestCol.querySelectorAll('.fw-widget');
+          // Phase 134 PR-N: if the cursor-column is empty (or only has
+          // hidden widgets), prefer it over a distant sibling from a
+          // neighboring column. This handles the case where the user
+          // drags directly over an empty column.
+          var visibleInCol = 0;
+          for (var jj = 0; jj < colWidgets.length; jj++) {
+            if (colWidgets[jj] !== inst.widget && colWidgets[jj].offsetParent) visibleInCol++;
+          }
+          if (visibleInCol === 0) {
+            // Empty column — reparent placeholder to it
+            var phCol = inst.dragState.placeholder.parentNode;
+            if (bestCol !== phCol) {
+              inst.dragState.placeholder.parentNode.removeChild(inst.dragState.placeholder);
+            }
+            if (!bestCol.contains(inst.dragState.placeholder)) {
+              bestCol.appendChild(inst.dragState.placeholder);
+            }
+            if (prevTarget) prevTarget.classList.remove('fw-grid-drop-target');
+            inst.dragState.targetEl = null;
+            return;
+          }
+
+          var firstSib = null, lastSib = null;
+          var minY = Infinity, maxY = -Infinity;
+          for (var j = 0; j < colWidgets.length; j++) {
+            var s = colWidgets[j];
+            if (s === inst.widget || !s.offsetParent) continue;
+            if (!firstSib) firstSib = s;
+            lastSib = s;
+            var r = s.getBoundingClientRect();
+            if (r.top < minY) minY = r.top;
+            if (r.bottom > maxY) maxY = r.bottom;
+          }
+          if (firstSib && minY !== Infinity) {
+            if (e.clientY < minY) {
+              bestSibling = firstSib;
+              inst.dragState.insertAfter = false;
+            } else if (e.clientY > maxY) {
+              bestSibling = lastSib;
+              inst.dragState.insertAfter = true;
+            }
           }
         }
       } else {
@@ -786,7 +920,17 @@
 
       if (bestSibling !== prevTarget) {
         if (prevTarget) prevTarget.classList.remove('fw-grid-drop-target');
-        if (bestSibling) bestSibling.classList.add('fw-grid-drop-target');
+        if (bestSibling) {
+          bestSibling.classList.add('fw-grid-drop-target');
+          // Phase 134 PR-N: reparent placeholder to the target sibling's
+          // column so _endDrag can insertBefore/insertAfter within the
+          // correct column.
+          var targetCol = bestSibling.closest('.db-grid-col');
+          var phCol = inst.dragState.placeholder.parentNode;
+          if (targetCol && phCol !== targetCol) {
+            targetCol.insertBefore(inst.dragState.placeholder, bestSibling);
+          }
+        }
         inst.dragState.targetEl = bestSibling;
       }
       return;
@@ -812,7 +956,9 @@
     inst.widget.classList.remove('fw-dragging');
 
     if (inst.dragState.gridMode) {
-      // Grid mode: reorder DOM, remove placeholder, restore position
+      // Grid mode: reorder DOM, remove placeholder, restore position.
+      // Phase 134 PR-N: persist the new grid order to localStorage so
+      // the reordering survives page reloads.
       if (inst.dragState.targetEl) {
         inst.dragState.targetEl.classList.remove('fw-grid-drop-target');
         if (inst.dragState.insertAfter) {
@@ -821,7 +967,7 @@
           inst.dragState.placeholder.parentNode.insertBefore(inst.widget, inst.dragState.targetEl);
         }
       } else {
-        // No target — reinsert at placeholder position
+        // No target — reinsert at placeholder position (handles empty-column drops)
         inst.dragState.placeholder.parentNode.insertBefore(inst.widget, inst.dragState.placeholder);
       }
 
@@ -846,6 +992,10 @@
         inst.widget.classList.remove('fw-grid-drop-flash');
         inst._dropFlashTimer = null;
       }, 420);
+
+      // Phase 134 PR-N: persist the new grid order so drag-and-drop
+      // reordering survives page reloads.
+      _saveGridOrder();
 
       inst.dragState = null;
       return;
