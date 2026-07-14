@@ -1046,9 +1046,8 @@
     // the picker. Existing callers (1-2 args) see forceCategory === null
     // and continue with full-pool re-rolls as before.
 
-    const container = document.getElementById('dashboard-inspiration-container');
     const inspSlot = document.getElementById('inspiration-slot');
-    if (!container || !inspSlot) return;
+    if (!inspSlot) return;
 
     // Re-bind mood bar so persistence + active-class underline the user's current vibe every render.
     if (typeof window.globalBootstrapInspirationMoodBar === 'function') window.globalBootstrapInspirationMoodBar();

@@ -1530,6 +1530,8 @@
         console.log("> [PLACES] Establishing Data Link...");
         if (this.state.isBusy) return;
 
+        try {
+
         // Inject (or re-inject) the \ud83c\udfad DEMO banner now that the DOM is
         // available. Cheap call \u2014 the helper short-circuits to '' when
         // the OpenWeather key is set. Re-running on every init means
@@ -1657,7 +1659,15 @@
           this.globalShowTabs();
         }
 
-        document.getElementById('loading-overlay').classList.add('hidden');
+        } catch (err) {
+          console.error("> [PLACES] Initialization error:", err?.message || err);
+        } finally {
+          const overlay = document.getElementById('loading-overlay');
+          if (overlay) {
+            overlay.classList.add('hidden');
+            overlay.style.setProperty('display', 'none', 'important');
+          }
+        }
       },
 
       /**

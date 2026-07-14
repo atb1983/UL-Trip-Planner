@@ -358,7 +358,6 @@ function globalChangeStep(stepNumber) {
 
   // Toggle dashboard overview content grid vs setup steps vs inline views
   const dbGrid = document.getElementById('dashboard-content-grid');
-  const inspiration = document.getElementById('dashboard-inspiration-container');
   const featured = document.getElementById('dashboard-featured-card');
   const sideNavOverview = document.getElementById('db-sidebar-nav-overview');
   const sideNavSetup = document.getElementById('db-sidebar-nav-setup');
@@ -379,7 +378,6 @@ function globalChangeStep(stepNumber) {
 
   if (stepNumber === 0) {
     if (dbGrid) dbGrid.classList.remove('hidden');
-    if (inspiration) inspiration.classList.remove('hidden');
     if (featured) featured.classList.remove('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -397,7 +395,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'welcome') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     // Show the overview sidebar during welcome so users can see the tier
     // badges on each nav item, but keep it disabled/grayed out.
@@ -420,7 +417,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'preferences') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -443,7 +439,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'gear-closet') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -462,7 +457,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'saved-routes') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -481,7 +475,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'crew-editor') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -500,7 +493,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'map') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -519,7 +511,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'trip-logs') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -538,7 +529,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'gear-optimizer') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -557,7 +547,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'astro-events') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -576,7 +565,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'lunar-phase') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -595,7 +583,6 @@ function globalChangeStep(stepNumber) {
     }
   } else if (stepNumber === 'user-profile') {
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavOverview) {
       sideNavOverview.classList.remove('hidden');
@@ -615,7 +602,6 @@ function globalChangeStep(stepNumber) {
   } else {
     const numStep = parseInt(stepNumber);
     if (dbGrid) dbGrid.classList.add('hidden');
-    if (inspiration) inspiration.classList.add('hidden');
     if (featured) featured.classList.add('hidden');
     if (sideNavSetup) {
       sideNavSetup.classList.remove('hidden');
