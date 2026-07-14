@@ -84,6 +84,33 @@
     font-size: 15px;
   }
 
+  /* ── Phase 136 PR-N: Drag grip indicator on widget headers ────────────
+     A subtle ⋮⋮ grip icon on the left of every .fw-header so users can
+     visually discover that the widget header is draggable (both for
+     free-position drag AND grid reorder). The grip fades in brighter
+     on hover to reinforce the affordance. Uses ::before pseudo-element
+     so zero widget HTML changes are needed. */
+  .fw-widget .fw-header::before {
+    content: '\22EE';  /* ⋮ vertical ellipsis — universally supported */
+    display: inline-block;
+    font-size: 13px;
+    letter-spacing: -1px;
+    color: rgba(255, 255, 255, 0.2);
+    margin-right: 6px;
+    flex-shrink: 0;
+    line-height: 1;
+    cursor: grab;
+    transition: color 0.2s ease;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .fw-widget .fw-header:hover::before {
+    color: rgba(255, 255, 255, 0.5);
+  }
+  .fw-widget.fw-dragging .fw-header::before {
+    color: rgba(6, 182, 212, 0.7);  /* cyan glow while dragging */
+  }
+
   /* ── Phase 126 PR-N — Premium chrome default ──────────────────────────────
      Extracted from `.db-card-premium` (owned by Onboarding_Home.html
      lines ~540-600). User directive: "pick the floatingdashboardtripsummary
