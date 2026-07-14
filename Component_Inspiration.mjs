@@ -269,24 +269,21 @@ export const InspirationComponent = {
       <div class="featured-inspiration-card"
            style="background-image: url('${choice.img}');"
            ${clickAttr} ${keydownAttr} ${tooltipAttr} ${a11yAttrs}>
+        <div class="insp-card-hero-overlay"></div>
         <div class="insp-badge">${choice.badge}</div>
-        <div class="insp-text-container">
-          <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
-            <div style="font-size: 8px; color: rgba(255,255,255,0.5); font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
-              ${choice.fromTo || (isTip ? 'ULTRALIGHT INSIGHT' : 'ADVENTURE OPPORTUNITY')}
-            </div>
-            <div style="font-size: 18px; font-weight: 900; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.8); line-height: 1.2;">
-              ${choice.icon} ${choice.text}
-            </div>
-            ${placeNameBadge}
-            <div style="display: flex; gap: 8px; align-items: center; margin-top: 2px;">
-              ${travelHtml}
-            </div>
+        <div class="insp-card-body">
+          <p class="insp-card-text">${choice.icon} ${choice.text}</p>
+          <div class="insp-card-fromto">${choice.fromTo || (isTip ? 'ULTRALIGHT INSIGHT' : 'ADVENTURE OPPORTUNITY')}</div>
+          ${placeNameBadge}
+          <div class="insp-card-pills">
+            ${travelHtml}
           </div>
-          ${isActionable ? '<div class="insp-cta-btn">PLAN ⮕</div>' : ''}
+          ${isActionable ? '<button class="insp-cta-btn" type="button">PLAN THIS →</button>' : ''}
+          <div class="insp-card-actions">
+            <button type="button" class="insp-card-action-btn" aria-label="Open inspiration settings" title="Inspiration settings" onclick="event.stopPropagation(); if(window.globalOpenPreferencesModal)window.globalOpenPreferencesModal('inspiration');">⚙</button>
+            <button type="button" class="insp-card-action-btn" aria-label="Refresh inspiration" title="Re-roll ideas" onclick="event.stopPropagation(); if(window.globalRefreshInspiration)window.globalRefreshInspiration(event);">🔄</button>
+          </div>
         </div>
-        <div onclick="if(window.globalOpenPreferencesModal)window.globalOpenPreferencesModal('inspiration'); event.stopPropagation();" role="button" tabindex="0" aria-label="Open inspiration settings" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();if(window.globalOpenPreferencesModal)window.globalOpenPreferencesModal('inspiration');}" class="refresh-btn-small" style="position: absolute; top: 15px; right: 15px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15); cursor: pointer;" title="Settings (opens Preferences → Inspiration)">⚙️</div>
-        <div onclick="window.globalRefreshInspiration(event); event.stopPropagation();" role="button" tabindex="0" aria-label="Refresh inspiration" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();window.globalRefreshInspiration(event);}" class="refresh-btn-small" style="position: absolute; top: 15px; right: 50px; z-index: 10; width:28px; height:28px; background:rgba(0,0,0,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.15); cursor: pointer;" title="Refresh">🔄</div>
       </div>
     `;
   },

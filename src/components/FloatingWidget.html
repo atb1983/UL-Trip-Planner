@@ -155,6 +155,23 @@
       transform: none !important;
     }
   }
+
+  /* Grid drop flash — brief pulse when a widget lands in a new grid
+     position after drag. Scales slightly up then settles, cyan border
+     glow that fades. Respects prefers-reduced-motion. */
+  @keyframes fwGridDropFlash {
+    0%   { transform: scale(1.03); box-shadow: 0 0 0 2px #06b6d4, 0 0 24px rgba(6, 182, 212, 0.35), 0 8px 32px rgba(0, 0, 0, 0.3); border-color: rgba(6, 182, 212, 0.5); }
+    40%  { transform: scale(1.01); box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.4), 0 0 12px rgba(6, 182, 212, 0.15), 0 8px 32px rgba(0, 0, 0, 0.3); border-color: rgba(6, 182, 212, 0.2); }
+    100% { transform: scale(1);    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.06); }
+  }
+  .fw-widget.fw-grid-drop-flash {
+    animation: fwGridDropFlash 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fw-widget.fw-grid-drop-flash {
+      animation: none;
+    }
+  }
 </style>
 
 <script>
@@ -564,6 +581,9 @@
   // ── Collision detection ────────────────────────────────────────────────
   // Minimum gap in pixels between floating widgets.
   var _COLLISION_GAP = 12;
+  // Grid-drag edge-snap threshold: if cursor is farther than this (px)
+  // from any sibling center, snap to column top/bottom instead.
+  var _EDGE_SNAP_THRESHOLD = 150;
 
   /**
    * Try to find a non-overlapping position for a widget within its
@@ -670,18 +690,108 @@
     if (e.button !== undefined && e.button !== 0) return;
     if (e.target && e.target.closest && e.target.closest('button, [role="button"]')) return;
     var rect = inst.widget.getBoundingClientRect();
-    inst.dragState = {
-      startX: e.clientX,
-      startY: e.clientY,
-      startTop: rect.top,
-      startRight: window.innerWidth - rect.right
-    };
+
+    // Detect grid mode — widget is inside the dashboard CSS Grid
+    var isGridMode = !!(inst.widget.closest && inst.widget.closest('.db-dashboard-grid'));
+
+    if (isGridMode) {
+      // ── Grid drag: lift widget, insert placeholder, track target sibling ──
+      var ph = document.createElement('div');
+      ph.className = 'fw-grid-placeholder';
+      ph.style.height = rect.height + 'px';
+      inst.widget.parentNode.insertBefore(ph, inst.widget);
+
+      // Lift widget out of grid flow with absolute positioning
+      inst.widget.style.setProperty('position', 'absolute', 'important');
+      inst.widget.style.top = rect.top + 'px';
+      inst.widget.style.left = rect.left + 'px';
+      inst.widget.style.width = rect.width + 'px';
+      inst.widget.style.zIndex = '99999';
+
+      inst.dragState = {
+        startX: e.clientX,
+        startY: e.clientY,
+        startTop: rect.top,
+        startLeft: rect.left,
+        gridMode: true,
+        placeholder: ph,
+        targetEl: null
+      };
+    } else {
+      inst.dragState = {
+        startX: e.clientX,
+        startY: e.clientY,
+        startTop: rect.top,
+        startRight: window.innerWidth - rect.right
+      };
+    }
+
     inst.widget.classList.add('fw-dragging');
     if (e.preventDefault) e.preventDefault();
   }
 
   function _doDrag(inst, e) {
     if (!inst || !inst.dragState) return;
+
+    if (inst.dragState.gridMode) {
+      // Grid mode: visually move widget, find closest sibling as drop target
+      var _dx = e.clientX - inst.dragState.startX;
+      var _dy = e.clientY - inst.dragState.startY;
+      inst.widget.style.top = (inst.dragState.startTop + _dy) + 'px';
+      inst.widget.style.left = (inst.dragState.startLeft + _dx) + 'px';
+
+      // Find closest sibling by center distance
+      var prevTarget = inst.dragState.targetEl;
+      var bestSibling = null;
+      var bestDist = Infinity;
+      var siblings = inst.dragState.placeholder.parentNode.querySelectorAll('.fw-widget');
+      for (var i = 0; i < siblings.length; i++) {
+        var sib = siblings[i];
+        if (sib === inst.widget) continue;
+        if (!sib.offsetParent) continue;
+        var sr = sib.getBoundingClientRect();
+        var sibCx = sr.left + sr.width / 2;
+        var sibCy = sr.top + sr.height / 2;
+        var dist = Math.abs(e.clientX - sibCx) + Math.abs(e.clientY - sibCy);
+        if (dist < bestDist) { bestDist = dist; bestSibling = sib; }
+      }
+
+      // Edge-snap fallback: if cursor is far from any sibling, snap to
+      // first or last position in the column based on cursor Y.
+      if (!bestSibling || bestDist > _EDGE_SNAP_THRESHOLD) {
+        inst.dragState.insertAfter = false; // default: insert before
+        var minY = Infinity, maxY = -Infinity;
+        var firstSib = null, lastSib = null;
+        for (var j = 0; j < siblings.length; j++) {
+          var s = siblings[j];
+          if (s === inst.widget || !s.offsetParent) continue;
+          if (!firstSib) firstSib = s;
+          lastSib = s;
+          var r = s.getBoundingClientRect();
+          if (r.top < minY) minY = r.top;
+          if (r.bottom > maxY) maxY = r.bottom;
+        }
+        if (firstSib && minY !== Infinity) {
+          if (e.clientY < minY) {
+            bestSibling = firstSib;
+            inst.dragState.insertAfter = false;
+          } else if (e.clientY > maxY) {
+            bestSibling = lastSib;
+            inst.dragState.insertAfter = true;
+          }
+        }
+      } else {
+        inst.dragState.insertAfter = false;
+      }
+
+      if (bestSibling !== prevTarget) {
+        if (prevTarget) prevTarget.classList.remove('fw-grid-drop-target');
+        if (bestSibling) bestSibling.classList.add('fw-grid-drop-target');
+        inst.dragState.targetEl = bestSibling;
+      }
+      return;
+    }
+
     var dx = e.clientX - inst.dragState.startX;
     var dy = e.clientY - inst.dragState.startY;
     var h = inst.widget.offsetHeight || inst.defaultSize;
@@ -700,7 +810,48 @@
   function _endDrag(inst) {
     if (!inst || !inst.dragState) return;
     inst.widget.classList.remove('fw-dragging');
-    // Get final position, clamped to boundary
+
+    if (inst.dragState.gridMode) {
+      // Grid mode: reorder DOM, remove placeholder, restore position
+      if (inst.dragState.targetEl) {
+        inst.dragState.targetEl.classList.remove('fw-grid-drop-target');
+        if (inst.dragState.insertAfter) {
+          inst.dragState.placeholder.parentNode.insertBefore(inst.widget, inst.dragState.targetEl.nextSibling);
+        } else {
+          inst.dragState.placeholder.parentNode.insertBefore(inst.widget, inst.dragState.targetEl);
+        }
+      } else {
+        // No target — reinsert at placeholder position
+        inst.dragState.placeholder.parentNode.insertBefore(inst.widget, inst.dragState.placeholder);
+      }
+
+      // Remove placeholder
+      if (inst.dragState.placeholder && inst.dragState.placeholder.parentNode) {
+        inst.dragState.placeholder.parentNode.removeChild(inst.dragState.placeholder);
+      }
+
+      // Restore position (CSS grid override takes over via !important)
+      inst.widget.style.removeProperty('position');
+      inst.widget.style.removeProperty('top');
+      inst.widget.style.removeProperty('left');
+      inst.widget.style.removeProperty('width');
+      inst.widget.style.removeProperty('z-index');
+
+      // Drop flash — brief pulse to mark the new position.
+      // Clear any pending timer from a previous rapid drop so the
+      // animation always runs its full duration on this drop.
+      if (inst._dropFlashTimer) clearTimeout(inst._dropFlashTimer);
+      inst.widget.classList.add('fw-grid-drop-flash');
+      inst._dropFlashTimer = setTimeout(function () {
+        inst.widget.classList.remove('fw-grid-drop-flash');
+        inst._dropFlashTimer = null;
+      }, 420);
+
+      inst.dragState = null;
+      return;
+    }
+
+    // Free-position mode (original): persist geometry
     var rect = inst.widget.getBoundingClientRect();
     var w = rect.width || inst.defaultSize;
     var h = rect.height || inst.defaultSize;
