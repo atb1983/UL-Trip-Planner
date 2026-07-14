@@ -237,6 +237,14 @@ const TD_ATTR_BRIDGE_DICT = {
     // that includes FloatingWidget. Mirrored in the `es` block below.
     'floatingWidget.pin': 'Pin — lock position and size',
     'floatingWidget.unpin': 'Unpin — allow dragging',
+    // Phase 138 PR-N: tooltip strings for the collapse / restore button on
+    // every floating widget. Set by `_ensureCollapseButton` + `toggleCollapse`
+    // in src/components/FloatingWidget.html. Calibrated against the existing
+    // floatingWidget.pin voice ("action — description" pattern). Mirrored
+    // in the `es` block below. Native-speaker signoff is the standard
+    // precondition (see §17.4 Phase 53 Spanish review note).
+    'floatingWidget.collapse': 'Collapse to header bar',
+    'floatingWidget.restore': 'Restore full widget',
     // Phase 107 PR-N: notification center panel (globalOpenNotificationCenter
     // in src/new_onboarding/Onboarding_Home.html). The bell badge opens a
     // shared-modal showing browser notification history with dismiss controls.
@@ -405,6 +413,15 @@ const TD_ATTR_BRIDGE_DICT = {
     // es voice (informal tú, brief).
     'floatingWidget.pin': 'Anclar — bloquear posición y tamaño',
     'floatingWidget.unpin': 'Desanclar — permitir arrastrar',
+    // Phase 138 PR-N: Spanish translations for the 2 collapse / restore
+    // tooltip keys above. Calibrated against the same "action —
+    // descripción" pattern as floatingWidget.pin. The collapsed-bar
+    // hit area is the WHOLE widget body now (Phase 138 PR-N: click-to-
+    // expand on the bar) — the button itself stays as a keyboard-
+    // accessible backup so the aria-label translation here still matters
+    // for screen readers.
+    'floatingWidget.collapse': 'Contraer a barra de encabezado',
+    'floatingWidget.restore': 'Restaurar widget completo',
     // Phase 107 PR-N: Spanish translations for the 5 notification center
     // keys above. Calibrated against the existing dashboard.* es voice.
     'notificationCenter.title': 'CENTRO DE NOTIFICACIONES',
