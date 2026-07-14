@@ -70,6 +70,69 @@
     display: none;
   }
 
+  /* ── Phase 137 PR-N: Collapse/expand toggle ───────────────────────────
+     Widgets can be collapsed to header-only via a − button next to the
+     pin button. Collapsed state persists to localStorage per widget.
+     When collapsed, the widget shrinks to header-height (compact mode)
+     — the inline height set by _applyGeometry is overridden so the
+     widget doesn't show a tall empty glass box. */
+  .fw-widget.fw-collapsed > *:not(.fw-header):not(.fw-collapse-btn) {
+    display: none !important;
+  }
+  .fw-widget.fw-collapsed > .fw-resize-handle {
+    display: none !important;
+  }
+  .fw-widget.fw-collapsed {
+    height: auto !important;
+    min-height: unset;
+    padding: 6px 10px 6px 10px;
+  }
+  /* Hide the drag grip icon in collapsed mode — header is too narrow
+     for a grip indicator to be meaningful. */
+  .fw-widget.fw-collapsed .fw-header::before {
+    display: none;
+  }
+  .fw-collapse-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s ease, background 0.2s ease;
+    flex-shrink: 0;
+    font-family: inherit;
+  }
+  .fw-collapse-btn:hover {
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .fw-widget.fw-collapsed .fw-collapse-btn {
+    color: rgba(6, 182, 212, 0.7);
+  }
+  .fw-collapse-btn:focus-visible {
+    outline: 2px solid var(--fw-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  /* ── Phase 137 PR-N: Header accent stripes ────────────────────────────
+     A subtle 3px left border on each widget header, color-coded by type.
+     The --fw-accent CSS variable (set per-widget via the accent config
+     option in FloatingWidget.init) controls the color. Falls back to a
+     barely-visible border if no accent is set. */
+  .fw-widget .fw-header {
+    border-left: 3px solid var(--fw-accent, rgba(255, 255, 255, 0.06));
+    padding-left: 9px;
+  }
+
   /* ── Shared base font sizes for all floating widgets ───────────────────
      Each widget overrides specific element sizes in its own CSS, but this
      sets a readable baseline so widget content isn't too small by default. */
@@ -235,6 +298,8 @@
 
   // ── Instance registry (keyed by widget id) ──
   var _instances = Object.create(null);
+  // Phase 137 PR-N: debounce timer for grid order saves
+  var _gridOrderSaveTimer = null;
 
   function i18n(key, fallback) {
     try {
@@ -390,6 +455,18 @@
       inst.dragState = null;
       inst.resizeState = null;
 
+      // ── Phase 137 PR-N: Accent color + collapse state ──────────────────
+      // Per-widget accent color for the header left-border stripe.
+      inst.accent = cfg.accent || '#06b6d4';
+      widget.style.setProperty('--fw-accent', inst.accent);
+
+      // Restore collapse state from localStorage
+      inst._collapsed = _loadCollapsed(inst);
+      if (inst._collapsed) widget.classList.add('fw-collapsed');
+
+      // Inject collapse button into the header (after existing action buttons)
+      _ensureCollapseButton(inst);
+
       // Load saved geometry from localStorage
       inst.geom = _loadGeometry(inst);
       _applyGeometry(inst, inst.geom);
@@ -439,6 +516,15 @@
         inst.pinButton.addEventListener('click', function (e) {
           e.stopPropagation();
           FloatingWidget.togglePin(inst);
+        });
+      }
+
+      // Phase 137 PR-N: double-click header to reset widget position
+      if (inst.header) {
+        inst.header.addEventListener('dblclick', function (e) {
+          if (e.target && e.target.closest && e.target.closest('button, [role="button"]')) return;
+          e.preventDefault();
+          _resetWidgetPosition(inst);
         });
       }
 
@@ -533,6 +619,56 @@
       inst.geom = { top: top, right: right, size: size, pinned: !wasPinned };
       _applyGeometry(inst, inst.geom);
       _saveGeometry(inst, inst.geom);
+    },
+
+    /**
+     * Phase 137 PR-N: toggle collapse/expand state.
+     * Saves/restores the widget's full size so the compact header-only
+     * mode doesn't forget the original dimensions. Accepts either an
+     * instance object or a widget element/id.
+     */
+    toggleCollapse: function (inst) {
+      if (!inst) return;
+      if (typeof inst === 'string') inst = _instances[inst];
+      if (!inst || !inst.widget) return;
+      inst._collapsed = !inst._collapsed;
+      inst.widget.classList.toggle('fw-collapsed', inst._collapsed);
+      _saveCollapsed(inst, inst._collapsed);
+
+      if (inst._collapsed) {
+        // Save current size so we can restore it on expand.
+        // Persist to localStorage so it survives page reloads.
+        var currentSize = parseInt(
+          inst.widget.style.width ||
+          inst.widget.style.getPropertyValue('--fw-size') ||
+          inst.defaultSize, 10
+        );
+        inst._preCollapseSize = currentSize;
+        try { localStorage.setItem(inst.ns + '_precollapse_size', currentSize); } catch (_) {}
+        // Clear inline height so CSS `height: auto !important` takes over
+        inst.widget.style.removeProperty('height');
+      } else {
+        // Restore the pre-collapse size (from memory or localStorage)
+        try {
+          var saved = localStorage.getItem(inst.ns + '_precollapse_size');
+          if (saved) inst._preCollapseSize = parseInt(saved, 10) || inst._preCollapseSize;
+        } catch (_) {}
+        var restoreSize = inst._preCollapseSize || inst.defaultSize;
+        inst.widget.style.width = restoreSize + 'px';
+        inst.widget.style.height = restoreSize + 'px';
+        inst.widget.style.setProperty('--fw-size', restoreSize + 'px');
+        // Update saved geometry so the restored size persists
+        if (inst.geom) {
+          inst.geom.size = restoreSize;
+          _saveGeometry(inst, inst.geom);
+        }
+      }
+
+      if (inst._collapseBtn) {
+        inst._collapseBtn.innerHTML = '<span aria-hidden="true">' + (inst._collapsed ? '↕' : '−') + '</span>';
+        inst._collapseBtn.title = inst._collapsed ? 'Restore widget' : 'Collapse widget';
+        inst._collapseBtn.setAttribute('aria-label', inst._collapsed ? 'Restore widget' : 'Collapse widget');
+      }
     }
 
   };
@@ -543,6 +679,61 @@
     if (!ref) return widget.querySelector(defaultSelector);
     if (typeof ref === 'string') return widget.querySelector(ref);
     return ref; // HTMLElement
+  }
+
+  // Phase 137 PR-N: collapse state persistence
+  function _loadCollapsed(inst) {
+    try { return localStorage.getItem(inst.ns + '_collapsed') === 'true'; } catch (_) {}
+    return false;
+  }
+  function _saveCollapsed(inst, val) {
+    try { localStorage.setItem(inst.ns + '_collapsed', val ? 'true' : 'false'); } catch (_) {}
+  }
+
+  // Phase 137 PR-N: inject collapse −/+ button into widget header
+  function _ensureCollapseButton(inst) {
+    if (!inst.header) return;
+    // Idempotent — don't inject twice
+    if (inst.header.querySelector('.fw-collapse-btn')) return;
+    var btn = document.createElement('button');
+    btn.className = 'fw-collapse-btn';
+    btn.type = 'button';
+    btn.title = inst._collapsed ? 'Restore widget' : 'Collapse widget';
+    btn.setAttribute('aria-label', inst._collapsed ? 'Restore widget' : 'Collapse widget');
+    btn.innerHTML = '<span aria-hidden="true">' + (inst._collapsed ? '↕' : '−') + '</span>';
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      FloatingWidget.toggleCollapse(inst);
+    });
+    inst.header.appendChild(btn);
+    inst._collapseBtn = btn;
+  }
+
+  // Phase 137 PR-N: reset widget to its default position + size
+  function _resetWidgetPosition(inst) {
+    if (!inst) return;
+    // Clear saved geometry from localStorage so defaults take over
+    try {
+      localStorage.removeItem(inst.ns + '_pos');
+      localStorage.removeItem(inst.ns + '_size');
+    } catch (_) {}
+    // Reset geometry to defaults
+    inst.geom = {
+      top: inst.defaultTop,
+      right: inst.defaultRight,
+      size: inst.defaultSize,
+      pinned: !!inst.defaultPinned
+    };
+    inst.widget.classList.remove('fw-pinned');
+    if (inst.pinButton) inst.pinButton.classList.remove('is-pinned');
+    _applyGeometry(inst, inst.geom);
+    // Flash to confirm
+    inst.widget.classList.add('fw-grid-drop-flash');
+    if (inst._dropFlashTimer) clearTimeout(inst._dropFlashTimer);
+    inst._dropFlashTimer = setTimeout(function () {
+      inst.widget.classList.remove('fw-grid-drop-flash');
+      inst._dropFlashTimer = null;
+    }, 420);
   }
 
   function _loadGeometry(inst) {
@@ -686,6 +877,11 @@
         cols[ci].appendChild(widget);
       }
     }
+
+    // Phase 137 PR-N: sync empty-column states after grid order restore
+    if (typeof window.globalRefreshEmptyColumnStates === 'function') {
+      window.globalRefreshEmptyColumnStates();
+    }
   }
 
   // ── Collision detection ────────────────────────────────────────────────
@@ -815,11 +1011,16 @@
       ph.style.height = rect.height + 'px';
       inst.widget.parentNode.insertBefore(ph, inst.widget);
 
-      // Lift widget out of grid flow with absolute positioning
+      // Lift widget out of grid flow with absolute positioning.
+      // Use !important for width/height too — the grid CSS
+      // (.db-dashboard-grid .fw-widget { width: 100% !important })
+      // still matches the absolutely-positioned widget and 100%
+      // resolves to a different containing block, causing size jumps.
       inst.widget.style.setProperty('position', 'absolute', 'important');
       inst.widget.style.top = rect.top + 'px';
       inst.widget.style.left = rect.left + 'px';
-      inst.widget.style.width = rect.width + 'px';
+      inst.widget.style.setProperty('width', rect.width + 'px', 'important');
+      inst.widget.style.setProperty('height', rect.height + 'px', 'important');
       inst.widget.style.zIndex = '99999';
 
       inst.dragState = {
@@ -1008,6 +1209,7 @@
       inst.widget.style.removeProperty('top');
       inst.widget.style.removeProperty('left');
       inst.widget.style.removeProperty('width');
+      inst.widget.style.removeProperty('height');
       inst.widget.style.removeProperty('z-index');
 
       // Drop flash — brief pulse to mark the new position.
@@ -1020,9 +1222,18 @@
         inst._dropFlashTimer = null;
       }, 420);
 
-      // Phase 134 PR-N: persist the new grid order so drag-and-drop
-      // reordering survives page reloads.
-      _saveGridOrder();
+      // Phase 134 PR-N / Phase 137 PR-N: persist the new grid order
+      // so drag-and-drop reordering survives page reloads. Debounced
+      // at 500ms to avoid hammering localStorage during rapid drags.
+      if (_gridOrderSaveTimer) clearTimeout(_gridOrderSaveTimer);
+      _gridOrderSaveTimer = setTimeout(function () {
+        _saveGridOrder();
+        _gridOrderSaveTimer = null;
+        // Phase 137 PR-N: refresh empty column states after persistence
+        if (typeof window.globalRefreshEmptyColumnStates === 'function') {
+          window.globalRefreshEmptyColumnStates();
+        }
+      }, 500);
 
       inst.dragState = null;
       return;

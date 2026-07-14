@@ -31,9 +31,14 @@
     <div class="fwi-header fw-header">
       <span class="fwi-pill">🚀</span>
       <span class="fwi-title">Adventure Insights</span>
-      <button id="fwi-refresh-btn" class="fwi-action-btn" type="button"
-              title="Refresh ideas" aria-label="Refresh adventure ideas"
-              onclick="event.stopPropagation(); if(window.globalRefreshInspiration) window.globalRefreshInspiration(event);">
+      <button id="fwi-settings-btn" class="fwi-action-btn" type="button"
+              title="Inspiration settings" aria-label="Open inspiration settings"
+              onclick="event.stopPropagation(); if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">
+        ⚙
+      </button>
+      <button id="fwi-refresh-btn" class="fwi-action-btn insp-refresh-btn" type="button"
+              title="Re-roll ideas (long-press for a specific type)" aria-label="Refresh inspiration"
+              onclick="event.stopPropagation(); var _ref=this; _ref.setAttribute('aria-busy','true'); if(window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">
         🔄
       </button>
       <button id="fwi-pin-btn" class="fwi-pin-btn fw-pin-btn" type="button"
@@ -109,6 +114,15 @@
   }
 
   /* Header action buttons (refresh + pin) */
+  .fwi-action-btn.insp-refresh-btn {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+  .fwi-action-btn.insp-refresh-btn[aria-busy="true"] {
+    opacity: 0.35;
+    pointer-events: none;
+  }
   .fwi-action-btn {
     background: transparent;
     border: none;
@@ -212,6 +226,7 @@
         header: '.fwi-header',
         resizeHandle: '#fwi-resize-handle',
         pinButton: '#fwi-pin-btn',
+        accent: '#14b8a6',
         namespace: 'fwi_widget',
         defaultSize: 320,
         minSize: 260,
@@ -226,6 +241,39 @@
     // Visibility: shared via FloatingWidget.initVisibility
     if (typeof window.FloatingWidget !== 'undefined') {
       FloatingWidget.initVisibility({ widget: widget });
+    }
+
+    // ── Phase 137 PR-N: auto-refresh timer (60s cycle) ────────────────
+    // Re-roll the inspiration card every 60 seconds so the dashboard
+    // always shows fresh ideas. Pauses when the user is hovering over
+    // the widget header (so they can read/interact without the card
+    // changing under them) or when the category popover is open.
+    // Also skips the tick when the widget is hidden (e.g. user navigated
+    // away from the dashboard overview).
+    if (window.__inspAutoRefreshTimer) {
+      clearInterval(window.__inspAutoRefreshTimer);
+      window.__inspAutoRefreshTimer = null;
+    }
+    window.__inspAutoRefreshPaused = false;
+    function _inspAutoRefreshTick() {
+      if (!widget.offsetParent) return;              // widget hidden
+      if (window.__inspAutoRefreshPaused) return;    // header hovered
+      var popover = document.getElementById('insp-cat-popover');
+      if (popover && popover.style.display !== 'none') return; // popover open
+      if (typeof window.globalRefreshInspiration === 'function') {
+        window.globalRefreshInspiration();
+      }
+    }
+    window.__inspAutoRefreshTimer = setInterval(_inspAutoRefreshTick, 60000);
+
+    var header = widget.querySelector('.fwi-header');
+    if (header) {
+      header.addEventListener('mouseenter', function () {
+        window.__inspAutoRefreshPaused = true;
+      });
+      header.addEventListener('mouseleave', function () {
+        window.__inspAutoRefreshPaused = false;
+      });
     }
   }
 
