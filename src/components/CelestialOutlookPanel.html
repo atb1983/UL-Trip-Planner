@@ -1,0 +1,571 @@
+<details class="sit-rep-details" id="celestial-outlook-card-id"
+         ontoggle="if (event.target.open && window.globalExpandInlinePanel) window.globalExpandInlinePanel('celestial-outlook-card-id', function(){ (window.AstroOutlook && window.AstroOutlook.init && window.AstroOutlook.init()) || AstroOutlook && AstroOutlook.init(); });">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="celestial-outlook-icon-grid" class="summary-icon">🔭</span>
+      <b>CELESTIAL OUTLOOK</b>
+      <small id="celestial-outlook-summary" class="summary-status">• 180-Day Track</small>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="celestial-outlook-content-injection">
+      <!-- Hydration gate: this div is filled once when the user expands the card. -->
+      <div class="cel-out-loading" style="text-align: center; padding: 40px 20px; opacity: 0.8; font-weight: 800; color: #06b6d4; letter-spacing: 1px;">
+        <div class="spinner-ring" style="width: 40px; height: 40px; border: 3px solid rgba(6,182,212,0.1); border-top: 3px solid #06b6d4; border-radius: 50%; margin: 0 auto 20px; animation: spin 1s linear infinite;"></div>
+        🔭 SCANNING THE SKIES…
+      </div>
+    </div>
+  </div>
+
+  <style>
+    #celestial-outlook-card-id.sit-rep-details {
+      border-left: 4px solid #06b6d4;
+      background: linear-gradient(rgba(6,182,212,0.06), rgba(0,0,0,0.3)),
+                  linear-gradient(rgba(15,15,15,0.7), rgba(8,12,24,0.9));
+      background-blend-mode: normal;
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px;
+    }
+    #celestial-outlook-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background: linear-gradient(rgba(15,15,15,0.85), rgba(8,12,24,0.95));
+      min-height: auto;
+      padding: 6px 14px 18px 14px;
+    }
+    #celestial-outlook-card-id summary {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; text-align: center; padding: 15px; transition: all 0.3s ease;
+    }
+    #celestial-outlook-card-id .summary-wrapper {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; width: 100%;
+    }
+    #celestial-outlook-card-id .summary-icon { font-size: 32px; transition: transform 0.3s ease, filter 0.3s ease; }
+    #celestial-outlook-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(6, 182, 212, 0.3);
+    }
+    #celestial-outlook-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(5deg);
+      filter: drop-shadow(0 0 10px rgba(6, 182, 212, 0.7));
+    }
+    #celestial-outlook-card-id[open] summary { flex-direction: row; justify-content: flex-start; text-align: left; }
+    #celestial-outlook-card-id[open] .summary-wrapper { flex-direction: row; gap: 10px; justify-content: flex-start; }
+    #celestial-outlook-card-id[open] .summary-icon { font-size: 20px; }
+    #celestial-outlook-card-id .summary-status { font-weight: normal; opacity: 0.6; font-size: 11px; }
+    #celestial-outlook-card-id[open] .summary-status { margin-left: 8px; }
+
+    /* ── Scoped port of AstroEventsDialog content CSS ── */
+    #celestial-outlook-card-id .cel-out-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(6,182,212,0.35); padding-bottom: 10px; margin: 6px 0 16px 0;
+    }
+    #celestial-outlook-card-id .cel-out-controls {
+      margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    #celestial-outlook-card-id .cel-out-search-wrapper { display: flex; gap: 8px; align-items: stretch; }
+    #celestial-outlook-card-id .cel-out-search-input-container { position: relative; flex: 1; }
+    #celestial-outlook-card-id .cel-out-search-input-container input {
+      width: 100%; background: var(--card-bg, #141414);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+      padding: 9px 36px; color: #fff; outline: none; font-size: 13px;
+    }
+    #celestial-outlook-card-id .cel-out-search-icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.5;
+    }
+    #celestial-outlook-card-id .cel-out-clear-icon {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+      cursor: pointer; opacity: 0.5; font-size: 16px; display: none;
+    }
+    #celestial-outlook-card-id .cel-out-clear-icon:hover { opacity: 1; color: #06b6d4; }
+    #celestial-outlook-card-id .cel-out-filter-bar { display: flex; gap: 6px; }
+    #celestial-outlook-card-id .cel-out-filter-btn {
+      flex: 1; background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+      padding: 8px; color: #aaa; cursor: pointer; font-size: 10px;
+      font-weight: 800; text-transform: uppercase; display: flex;
+      align-items: center; justify-content: center; gap: 4px;
+      transition: all 0.2s ease;
+    }
+    #celestial-outlook-card-id .cel-out-filter-btn.active {
+      border-color: #06b6d4; color: #06b6d4; background: rgba(6,182,212,0.12);
+    }
+    #celestial-outlook-card-id .cel-out-stale-warning {
+      background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.3);
+      color: #ff7675; padding: 10px; border-radius: 8px; font-size: 10px;
+      text-align: center; font-weight: 800; text-transform: uppercase; margin-bottom: 14px;
+    }
+    #celestial-outlook-card-id .cel-out-event-list {
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #celestial-outlook-card-id .cel-out-event-card {
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      border-left: 4px solid #06b6d4; border-radius: 10px;
+      padding: 12px 14px; display: flex; align-items: center; gap: 14px;
+      transition: transform 0.2s;
+    }
+    #celestial-outlook-card-id .cel-out-event-card:hover {
+      transform: translateX(4px);
+      background: rgba(6,182,212,0.06);
+    }
+    #celestial-outlook-card-id .cel-out-event-date {
+      min-width: 62px; text-align: center; border-right: 1px solid rgba(255,255,255,0.06);
+      padding-right: 10px; flex-shrink: 0;
+    }
+    #celestial-outlook-card-id .cel-out-event-date .day {
+      font-size: 22px; font-weight: 900; display: block; color: #fff;
+    }
+    #celestial-outlook-card-id .cel-out-event-date .month {
+      font-size: 10px; text-transform: uppercase; font-weight: 800; opacity: 0.6; color: #06b6d4;
+    }
+    #celestial-outlook-card-id .cel-out-event-info { flex: 1; min-width: 0; }
+    #celestial-outlook-card-id .cel-out-event-name {
+      font-weight: 700; font-size: 14px; margin-bottom: 3px;
+      display: block; color: #fff; overflow: hidden; text-overflow: ellipsis;
+    }
+    #celestial-outlook-card-id .cel-out-event-type {
+      font-size: 9px; text-transform: uppercase; font-weight: 900;
+      padding: 2px 7px; border-radius: 4px; background: rgba(255,255,255,0.05);
+      color: #06b6d4; letter-spacing: 0.5px; display: inline-block; margin-right: 6px;
+    }
+    #celestial-outlook-card-id .cel-out-type-meteor {
+      color: #f1c40f; background: rgba(241,196,15,0.12); border-left: 2px solid #f1c40f;
+      padding-left: 4px;
+    }
+    #celestial-outlook-card-id .cel-out-type-eclipse {
+      color: #ff7675; background: rgba(255,118,117,0.12); border-left: 2px solid #ff7675;
+      padding-left: 4px;
+    }
+    #celestial-outlook-card-id .cel-out-month-header {
+      padding: 14px 5px 8px 5px; font-size: 11px; font-weight: 900; color: #888;
+      text-transform: uppercase; letter-spacing: 1.5px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    #celestial-outlook-card-id .cel-out-event-actions {
+      margin-left: auto; display: flex; gap: 4px; flex-shrink: 0;
+    }
+    #celestial-outlook-card-id .cel-out-action-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      color: #06b6d4; border-radius: 6px; width: 30px; height: 30px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.2s; font-size: 13px;
+      text-decoration: none;
+    }
+    #celestial-outlook-card-id .cel-out-action-btn:hover {
+      background: rgba(6,182,212,0.12); border-color: #06b6d4; transform: scale(1.08);
+    }
+    #celestial-outlook-card-id .cel-out-highlight {
+      background-color: rgba(6,182,212,0.3); color: #fff;
+    }
+    #celestial-outlook-card-id .cel-out-refresh-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      color: #aaa; font-size: 9px; padding: 4px 10px; border-radius: 4px;
+      cursor: pointer; font-weight: 800;
+    }
+    #celestial-outlook-card-id .cel-out-refresh-btn:hover {
+      background: rgba(6,182,212,0.1); color: #06b6d4; border-color: #06b6d4;
+    }
+    #celestial-outlook-card-id .cel-out-loc-display {
+      font-size: 10px; color: #06b6d4; font-weight: 800; text-transform: uppercase; opacity: 0.85;
+    }
+    #celestial-outlook-card-id .cel-out-sync-display {
+      font-size: 9px; color: #888; font-weight: 700;
+    }
+    @keyframes cel_out_spin { 100% { transform: rotate(360deg); } }
+    @keyframes cel_out_card_entrance { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    #celestial-outlook-card-id .cel-out-event-card { animation: cel_out_card_entrance 0.35s ease-out backwards; }
+  </style>
+
+  <script>
+    /**
+     * CELESTIAL OUTLOOK INLINE PANEL
+     * Phase 132 PR-N — migrated from src/views/AstroEventsDialog.html (a
+     * full-screen shared-modal popup) into the briefing grid inline-panel
+     * architecture (sibling to SkyTimelineCard / InsightCard pattern).
+     *
+     * Key changes from the legacy dialog:
+     *   1. No more iframe context: `window.parent.X` -> `window.X`
+     *      (panel lives in the main Dashboard shell, not in a shared-modal
+     *      srcdoc iframe). All globals (`window.API`, `window.EnvironmentUtils`,
+     *      `window.globalShowToast`, `window.globalRenderCalendarIconButton`,
+     *      `window.globalExecuteCalendarAdd`) are already exposed in
+     *      the main shell by src/utils/GlobalCore.html + src/utils/GlobalRoster.html.
+     *   2. Hydration gate via `dataset.cel_out_hydrated`: prevents duplicate
+     *      RPCs on <details ontoggle> re-fires when the user collapses +
+     *      re-expands the card. Once hydrated, an expand event is a no-op.
+     *   3. Eager badge hydration from `window.lastApiResult.weather.astroEvents`
+     *      (already returned by `getGearData` for the next 7 days, so we can
+     *      paint a non-loading closed-state badge without waiting for the
+     *      180-day RPC). The full 180-day list arrives on first expand
+     *      via the existing `getAstroEventsData` RPC.
+     *   4. All CSS rules are scoped under #celestial-outlook-card-id to
+     *      prevent bleed into other briefing cards that share #hidden-component-container.
+     *   5. Inner element IDs are prefixed `cel-out-*` to prevent collision
+     *      with anything else in the document.
+     */
+    (function () {
+      var CEL_OUT = {
+        config: {
+          initialLoc: '',
+          weatherMode: 'live'
+        },
+        state: { events: [], typeFilter: 'all', searchQuery: '' },
+
+        get api() {
+          return (typeof window !== 'undefined' && window.API) || null;
+        },
+
+        /**
+         * Resolve the canonical location/coordinates for the current mission.
+         * Priority: lastApiResult.weather (post-Plan-Trip data) ->
+         * localStorage.user_location_coords (pre-Plan-Trip picked location).
+         */
+        _resolveMissionContext: function () {
+          try {
+            var lar = window.lastApiResult;
+            if (lar && lar.weather && lar.weather.location) {
+              var coord = lar.weather.coord || {};
+              return {
+                name: lar.weather.location,
+                lat: typeof coord.lat === 'number' ? coord.lat : null,
+                lon: typeof coord.lon === 'number' ? coord.lon : null
+              };
+            }
+          } catch (_) { /* lastApiResult missing — fine */ }
+          try {
+            var raw = localStorage.getItem('user_location_coords');
+            if (raw && raw !== 'null') {
+              var c = JSON.parse(raw);
+              return {
+                name: localStorage.getItem('user_location_name') || '',
+                lat: typeof c.lat === 'number' ? c.lat : null,
+                lon: typeof c.lon === 'number' ? c.lon : null
+              };
+            }
+          } catch (_) { /* localStorage missing — fine */ }
+          return { name: '', lat: null, lon: null };
+        },
+
+        /**
+         * Hydrate gate. Called once on first expand (via <details ontoggle>
+         * + globalExpandInlinePanel). Idempotent — re-entrant calls no-op.
+         *
+         * Flow:
+         *   1. Eager paint the closed-state summary from lastApiResult
+         *      (price-less, no round-trip). If lastApiResult.weather.astroEvents
+         *      already has the next 7 days of events, render them inline so
+         *      the user sees content the moment they expand.
+         *   2. Fire the 180-day getAstroEventsData RPC in the background and
+         *      patch the inline render with the longer track. Refresh button
+         *      explicitly re-fires forceRefresh=true.
+         */
+        init: function () {
+          var cardEl = document.getElementById('celestial-outlook-card-id');
+          if (!cardEl) return;
+          if (cardEl.dataset.cel_out_hydrated === 'true') return;
+          cardEl.dataset.cel_out_hydrated = 'true';
+
+          var ctx = this._resolveMissionContext();
+          this.config.initialLoc = ctx.name;
+          this.config.coords = { lat: ctx.lat, lon: ctx.lon };
+
+          this._renderShell();
+          this._updateSummaryFromEager();
+          this._fetch(true /* quiet: don't show spinner if eager render is fine */);
+        },
+
+        refresh: function () { this._fetch(false); },
+
+        _renderShell: function () {
+          var inject = document.getElementById('celestial-outlook-content-injection');
+          if (!inject) return;
+          inject.innerHTML =
+            '<div class="cel-out-header">' +
+              '<div style="display:flex; flex-direction:column; gap:2px;">' +
+                '<div class="cel-out-loc-display">📍 ' + (this.config.initialLoc || 'Selected Location') + '</div>' +
+                '<div id="cel-out-sync-display" class="cel-out-sync-display"></div>' +
+              '</div>' +
+              '<div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">' +
+                '<div style="font-size:9px; opacity:0.5; font-weight:800; text-transform:uppercase; letter-spacing:1px;">180-Day Track</div>' +
+                '<button class="cel-out-refresh-btn" id="cel-out-refresh-btn">🔄 REFRESH</button>' +
+              '</div>' +
+            '</div>' +
+            '<div id="cel-out-stale" class="cel-out-stale-warning" style="display:none;">⚠️ Data is older than 5 months. Recommend refreshing for accuracy.</div>' +
+            '<div class="cel-out-controls">' +
+              '<div class="cel-out-search-wrapper">' +
+                '<div class="cel-out-search-input-container">' +
+                  '<span class="cel-out-search-icon">🔍</span>' +
+                  '<input type="text" id="cel-out-search" placeholder="Search event names…" />' +
+                  '<span id="cel-out-clear" class="cel-out-clear-icon">&times;</span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="cel-out-filter-bar">' +
+                '<button class="cel-out-filter-btn cel-out-active" data-cat="all"><span>🌌</span> All</button>' +
+                '<button class="cel-out-filter-btn" data-cat="meteor"><span>🌠</span> Meteors</button>' +
+                '<button class="cel-out-filter-btn" data-cat="eclipse"><span>🌑</span> Eclipses</button>' +
+                '<button class="cel-out-filter-btn" data-cat="neo"><span>☄️</span> NEOs</button>' +
+              '</div>' +
+            '</div>' +
+            '<div id="cel-out-loading" style="display:none; text-align:center; padding:30px 20px; opacity:0.8; font-weight:800; color:#06b6d4; letter-spacing:1px;">' +
+              '<div class="spinner-ring" style="width:32px; height:32px; border:3px solid rgba(6,182,212,0.1); border-top:3px solid #06b6d4; border-radius:50%; margin:0 auto 14px; animation:spin 1s linear infinite;"></div>' +
+              'SCANNING THE SKIES…' +
+            '</div>' +
+            '<div id="cel-out-event-list" class="cel-out-event-list"></div>';
+
+          // Wire filter buttons
+          var btns = inject.querySelectorAll('.cel-out-filter-btn');
+          for (var i = 0; i < btns.length; i++) {
+            (function (b) {
+              b.addEventListener('click', function () {
+                CEL_OUT.state.typeFilter = b.getAttribute('data-cat');
+                for (var j = 0; j < btns.length; j++) btns[j].classList.remove('cel-out-active');
+                b.classList.add('cel-out-active');
+                CEL_OUT.render();
+              });
+            })(btns[i]);
+          }
+          // Wire search box
+          var search = inject.querySelector('#cel-out-search');
+          if (search) {
+            search.addEventListener('input', function () {
+              CEL_OUT.state.searchQuery = search.value.toLowerCase();
+              var clear = inject.querySelector('#cel-out-clear');
+              if (clear) clear.style.display = search.value ? 'block' : 'none';
+              CEL_OUT.render();
+            });
+          }
+          var clear = inject.querySelector('#cel-out-clear');
+          if (clear) clear.addEventListener('click', function () {
+            var s = inject.querySelector('#cel-out-search');
+            if (s) s.value = '';
+            CEL_OUT.state.searchQuery = '';
+            clear.style.display = 'none';
+            CEL_OUT.render();
+          });
+          // Wire refresh button
+          var refreshBtn = inject.querySelector('#cel-out-refresh-btn');
+          if (refreshBtn) refreshBtn.addEventListener('click', function () { CEL_OUT.refresh(); });
+        },
+
+        _updateSummaryFromEager: function () {
+          try {
+            var lar = window.lastApiResult;
+            var events = lar && lar.weather && Array.isArray(lar.weather.astroEvents) ? lar.weather.astroEvents : [];
+            if (events.length === 0) return; // No eager data — let the full RPC paint it.
+            this.state.events = events;
+            this._renderEvents(true /* fromEager */);
+            this._updateSummaryBadge();
+          } catch (_) { /* fine */ }
+        },
+
+        _fetch: function (quiet) {
+          if (!this.api || typeof this.api.rpc !== 'function') {
+            this._showError('API.rpc not available');
+            return;
+          }
+          var loading = document.getElementById('cel-out-loading');
+          if (loading) loading.style.display = quiet && this.state.events.length > 0 ? 'none' : 'block';
+          var list = document.getElementById('cel-out-event-list');
+          if (list) list.innerHTML = '';
+
+          var args = [this.config.initialLoc, this.config.weatherMode];
+          var self = this;
+          this.api.rpc('getAstroEventsData', args[0], args[1])
+            .then(function (data) { self.handleSuccess(data); })
+            .catch(function (err) { self._showError((err && err.message) || String(err)); });
+        },
+
+        handleSuccess: function (data) {
+          if (!data) { this._showError('No response from celestial engine'); return; }
+          if (data.error) { this._showError(data.error); return; }
+          this.state.events = data.events || [];
+          if (data.coords) this.config.coords = data.coords;
+          if (data.location && !this.config.initialLoc) this.config.initialLoc = data.location;
+
+          var loading = document.getElementById('cel-out-loading');
+          if (loading) loading.style.display = 'none';
+
+          // Sync timestamp
+          var sync = document.getElementById('cel-out-sync-display');
+          if (sync && data.lastUpdated) {
+            try {
+              var d = new Date(data.lastUpdated);
+              sync.innerText = 'SYNCED: ' + d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              var fiveMonthsMs = 5 * 30 * 24 * 60 * 60 * 1000;
+              if ((Date.now() - data.lastUpdated) > fiveMonthsMs) {
+                var stale = document.getElementById('cel-out-stale');
+                if (stale) stale.style.display = 'block';
+              }
+            } catch (_) { /* ignore date parse error */ }
+          }
+
+          // Location display update
+          var locDisplay = document.querySelector('#celestial-outlook-card-id .cel-out-loc-display');
+          if (locDisplay && data.location) locDisplay.innerText = '📍 ' + data.location;
+
+          this.render();
+          this._updateSummaryBadge();
+        },
+
+        _updateSummaryBadge: function () {
+          var summary = document.getElementById('celestial-outlook-summary');
+          if (!summary) return;
+          var n = this.state.events.length;
+          var label = n === 0 ? 'No Events'
+                    : (n === 1 ? '1 Celestial Event' : n + ' Celestial Events');
+          summary.innerHTML = '• ' + label;
+          summary.style.color = n > 0 ? '#06b6d4' : 'rgba(255,255,255,0.4)';
+          var icon = document.getElementById('celestial-outlook-icon-grid');
+          if (icon && n > 0) icon.innerText = '✨';
+        },
+
+        render: function () {
+          this._renderEvents(false);
+        },
+
+        _renderEvents: function () {
+          var container = document.getElementById('cel-out-event-list');
+          if (!container) return;
+          container.innerHTML = '';
+
+          var filtered = this.state.events.filter(function (ev) {
+            var matchType = CEL_OUT.state.typeFilter === 'all' || ev.type === CEL_OUT.state.typeFilter;
+            var name = (ev.name || '').toLowerCase();
+            var matchSearch = !CEL_OUT.state.searchQuery || name.indexOf(CEL_OUT.state.searchQuery) !== -1;
+            return matchType && matchSearch;
+          });
+
+          if (filtered.length === 0) {
+            container.innerHTML = '<div style="text-align:center; padding:30px 20px; opacity:0.5; font-size:12px;">No matching celestial events found.</div>';
+            return;
+          }
+
+          var curMonth = '';
+          for (var i = 0; i < filtered.length; i++) (function (ev, idx) {
+            var d = new Date(ev.date);
+            var monthLabel = d.toLocaleString('default', { month: 'long', year: 'numeric' }).toUpperCase();
+            if (monthLabel !== curMonth) {
+              var h = document.createElement('div');
+              h.className = 'cel-out-month-header';
+              h.innerText = monthLabel;
+              container.appendChild(h);
+              curMonth = monthLabel;
+            }
+            container.appendChild(CEL_OUT._createCard(ev, idx));
+          })(filtered[i], i);
+        },
+
+        _createCard: function (ev, idx) {
+          var card = document.createElement('div');
+          card.className = 'cel-out-event-card';
+          card.style.animationDelay = Math.min(idx * 0.04, 1.2) + 's';
+
+          var date = new Date(ev.date);
+          var icon = CEL_OUT._getIcon(ev.type);
+          var typeClass = 'cel-out-type-' + (ev.type || '');
+          var escapedName = (ev.name || '').replace(/'/g, "\\'");
+          var zhr = +(ev.zhr || 0);
+          var dist = +(ev.dist || 0);
+          var link = ev.link || '';
+          var hasTime = date.getHours() !== 0 || date.getMinutes() !== 0;
+          var timeHtml = hasTime ? '<span style="font-size:10px; font-weight:800; color:#888; margin-left:6px;">@ ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) + '</span>' : '';
+
+          var nameHtml = icon + ' ' + (ev.name || '');
+          // Search highlight
+          if (CEL_OUT.state.searchQuery) {
+            try {
+              var re = new RegExp('(' + CEL_OUT.state.searchQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+              nameHtml = nameHtml.replace(re, '<span class="cel-out-highlight">$1</span>');
+            } catch (_) { /* bad regex — skip highlight */ }
+          }
+
+          var coords = this.config.coords || {};
+          var lat = typeof coords.lat === 'number' ? coords.lat : 0;
+          var lon = typeof coords.lon === 'number' ? coords.lon : 0;
+          var skyUrl = 'https://theskylive.com/planetarium?lat=' + lat + '&lng=' + lon + '&date=' + date.toISOString().slice(0, 10) + '&time=' + date.toISOString().slice(11, 16);
+          var skyTooltip = 'Sky Map View';
+          if (ev.type === 'neo') { skyUrl = 'https://eyes.nasa.gov/apps/asteroids/'; skyTooltip = 'NASA Eyes View'; }
+
+          var linkHtml = '';
+          if (link && link !== 'undefined' && link !== '') {
+            linkHtml = '<a href="' + link + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="NASA JPL Data">🔗</a>';
+          }
+
+          card.innerHTML =
+            '<div class="cel-out-event-date" title="' + (ev.type || '').toUpperCase() + '">' +
+              '<span class="day">' + date.getDate() + '</span>' +
+              '<span class="month">' + date.toLocaleString('default', { month: 'short' }) + '</span>' +
+            '</div>' +
+            '<div class="cel-out-event-info">' +
+              '<span class="cel-out-event-name">' + nameHtml + timeHtml + '</span>' +
+              '<span class="cel-out-event-type ' + typeClass + '">' + (ev.type || '') + '</span>' +
+            '</div>' +
+            '<div class="cel-out-event-actions">' +
+              linkHtml +
+              '<a href="' + skyUrl + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="' + skyTooltip + '">🔭</a>' +
+              '<button class="cel-out-action-btn" data-copy="1" title="Copy Details">📋</button>' +
+            '</div>';
+
+          // Wire copy button
+          var copyBtn = card.querySelector('[data-copy="1"]');
+          if (copyBtn) {
+            copyBtn.addEventListener('click', function () {
+              var details = '🔭 CELESTIAL EVENT: ' + (ev.name || '') + '\n';
+              details += '📅 DATE: ' + new Date(ev.date).toLocaleString([], { dateStyle: 'full', timeStyle: 'short' }) + '\n';
+              details += '📂 TYPE: ' + (ev.type || '').toUpperCase() + '\n';
+              if (ev.type === 'neo' && dist) {
+                details += '🛰️ PROXIMITY: ~' + Math.round(dist).toLocaleString() + ' km\n';
+              } else if (ev.type === 'meteor' && zhr) {
+                details += '🌠 INTENSITY: ~' + zhr + ' meteors/hr\n';
+              }
+              if (link && link !== 'undefined') details += '🔗 LINK: ' + link + '\n';
+              details += '\nShared via Trip Dialed';
+              var ta = document.createElement('textarea');
+              ta.value = details;
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand('copy'); } catch (_) {}
+              document.body.removeChild(ta);
+              copyBtn.innerHTML = '✅';
+              if (window.globalShowToast) window.globalShowToast('Event details copied!', 'success');
+              setTimeout(function () { copyBtn.innerHTML = '📋'; }, 1800);
+            });
+          }
+          return card;
+        },
+
+        _getIcon: function (type) {
+          if (window.EnvironmentUtils && typeof window.EnvironmentUtils.getEventIcon === 'function') {
+            return window.EnvironmentUtils.getEventIcon(type);
+          }
+          switch (type) {
+            case 'meteor': return '🌠';
+            case 'neo': return '☄️';
+            case 'eclipse': return '🌗';
+            case 'planet': return '🪐';
+            case 'moon': return '🌙';
+            default: return '🌟';
+          }
+        },
+
+        _showError: function (msg) {
+          var loading = document.getElementById('cel-out-loading');
+          var list = document.getElementById('cel-out-event-list');
+          if (list) list.innerHTML = '';
+          if (loading) {
+            loading.innerHTML = '<span style="color: #ff7675;">⚠️ Technical Error: ' + msg + '</span><br>' +
+              '<button class="cel-out-refresh-btn" id="cel-out-retry-btn" style="margin-top:12px;">RETRY CALCULATION</button>';
+            loading.style.display = 'block';
+            var retry = document.getElementById('cel-out-retry-btn');
+            if (retry) retry.addEventListener('click', function () { CEL_OUT.refresh(); });
+          }
+        }
+      };
+
+      window.AstroOutlook = CEL_OUT;
+    })();
+  </script>
+</details>

@@ -540,6 +540,18 @@ export const SituationReportPresenter = {
       'pitch-assistant': { id: 'pitch-assistant-card-placeholder', icon: '🏕️', text: 'Scouting Site...' },
       'sky': { id: 'sky-timeline-card-placeholder', icon: '🌌', text: 'Checking Skies...' },
       'tips': { id: 'advice-tips-card-placeholder', icon: '💡', text: 'Finding Tips...' },
+      // Phase 132 PR-N: 2 new inline-panel cards migrated from the
+      // full-screen shared-modal popups src/views/AstroEventsDialog.html +
+      // src/views/LunarPhaseDialog.html. Adding them here ensures the
+      // skeleton <div id="..."-card-placeholder> is emitted inside
+      // r.sectionsHtml on every getGearData round-trip, which the client
+      // swaps via globalHydrateBriefingGrid's existing replaceWith pattern.
+      // Without these entries, the placeholder never appears in the grid
+      // and the inline-panel mount silently no-ops on the first mission
+      // draw (the card sits dormant in #hidden-component-container with
+      // no path to the visible grid).
+      'celestial-outlook': { id: 'celestial-outlook-card-placeholder', icon: '🔭', text: 'Scanning Skies...' },
+      'lunar-forecast': { id: 'lunar-forecast-card-placeholder', icon: '🌕', text: 'Tracking Moon...' },
       'inspiration': { id: 'inspiration-card-placeholder', icon: '🚀', text: 'Seeking Inspiration...' }
     };
     const sections = [], gridIcons = [];

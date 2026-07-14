@@ -1,0 +1,521 @@
+<details class="sit-rep-details" id="lunar-forecast-card-id"
+         ontoggle="if (event.target.open && window.globalExpandInlinePanel) window.globalExpandInlinePanel('lunar-forecast-card-id', function(){ (window.LunarForecast && window.LunarForecast.init && window.LunarForecast.init()) || (typeof LunarForecast !== 'undefined' && LunarForecast.init()); });">
+  <summary>
+    <div class="summary-wrapper">
+      <span id="lunar-forecast-icon-grid" class="summary-icon">🌙</span>
+      <b>LUNAR FORECAST</b>
+      <small id="lunar-forecast-summary" class="summary-status">• 28-Day Track</small>
+    </div>
+  </summary>
+  <div class="details-content" style="padding-top: 5px;">
+    <div id="lunar-forecast-content-injection">
+      <div class="lunar-fc-loading" style="text-align: center; padding: 40px 20px; opacity: 0.8; font-weight: 800; color: #a29bfe; letter-spacing: 1.5px; text-transform: uppercase;">
+        <div class="spinner-ring" style="width: 40px; height: 40px; border: 3px solid rgba(162,155,254,0.1); border-top: 3px solid #a29bfe; border-radius: 50%; margin: 0 auto 20px; animation: lunar_fc_spin 1s linear infinite;"></div>
+        SYNCHRONIZING LUNAR CYCLES…
+      </div>
+    </div>
+  </div>
+
+  <style>
+    #lunar-forecast-card-id.sit-rep-details {
+      border-left: 4px solid #a29bfe;
+      background: linear-gradient(rgba(162,155,254,0.06), rgba(0,0,0,0.3)),
+                  linear-gradient(rgba(20,15,30,0.85), rgba(10,8,16,0.95));
+      transition: all 0.3s ease;
+      grid-column: span 1;
+      padding: 0 10px;
+      min-height: 110px;
+    }
+    #lunar-forecast-card-id.sit-rep-details[open] {
+      grid-column: 1 / -1;
+      background: linear-gradient(rgba(20,15,30,0.92), rgba(10,8,16,0.98));
+      min-height: auto;
+      padding: 6px 14px 18px 14px;
+    }
+    #lunar-forecast-card-id summary {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; text-align: center; padding: 15px; transition: all 0.3s ease;
+    }
+    #lunar-forecast-card-id .summary-wrapper {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 4px; width: 100%;
+    }
+    #lunar-forecast-card-id .summary-icon { font-size: 32px; transition: transform 0.3s ease, filter 0.3s ease; }
+    #lunar-forecast-card-id:hover {
+      transform: translateY(-4px) scale(1.02);
+      filter: brightness(1.2);
+      box-shadow: 0 12px 40px rgba(162, 155, 254, 0.35);
+    }
+    #lunar-forecast-card-id:hover .summary-icon {
+      transform: scale(1.2) rotate(-5deg);
+      filter: drop-shadow(0 0 10px rgba(162, 155, 254, 0.7));
+    }
+    #lunar-forecast-card-id[open] summary { flex-direction: row; justify-content: flex-start; text-align: left; }
+    #lunar-forecast-card-id[open] .summary-wrapper { flex-direction: row; gap: 10px; justify-content: flex-start; }
+    #lunar-forecast-card-id[open] .summary-icon { font-size: 20px; }
+    #lunar-forecast-card-id .summary-status { font-weight: normal; opacity: 0.6; font-size: 11px; }
+    #lunar-forecast-card-id[open] .summary-status { margin-left: 8px; }
+
+    /* ── Scoped port of LunarPhaseDialog content CSS ── */
+    #lunar-forecast-card-id .lunar-fc-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(162,155,254,0.35); padding-bottom: 10px; margin: 6px 0 16px 0;
+    }
+    #lunar-forecast-card-id .lunar-fc-loc-display {
+      font-size: 10px; color: #a29bfe; font-weight: 800; text-transform: uppercase; opacity: 0.85;
+    }
+    #lunar-forecast-card-id .lunar-fc-track-label {
+      font-size: 11px; font-weight: 800; color: #aaa;
+    }
+    #lunar-forecast-card-id .lunar-fc-track-meta {
+      font-size: 9px; opacity: 0.5; font-weight: 900; text-transform: uppercase; letter-spacing: 1px;
+    }
+    #lunar-forecast-card-id .lunar-track {
+      display: flex; overflow-x: auto; gap: 14px; padding: 18px 5px 22px 5px;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: thin; scrollbar-color: #a29bfe transparent;
+      -webkit-overflow-scrolling: touch;
+      cursor: grab; border-radius: 16px;
+    }
+    #lunar-forecast-card-id .lunar-track:active { cursor: grabbing; }
+    #lunar-forecast-card-id .lunar-track::-webkit-scrollbar { height: 6px; }
+    #lunar-forecast-card-id .lunar-track::-webkit-scrollbar-thumb {
+      background: #a29bfe; border-radius: 10px;
+    }
+    @keyframes lunar_fc_phase_entrance {
+      from { opacity: 0; transform: scale(0.9) translateX(24px); filter: blur(8px); }
+      to { opacity: 1; transform: scale(1) translateX(0); filter: blur(0); }
+    }
+    #lunar-forecast-card-id .phase-card {
+      flex: 0 0 145px;
+      background: rgba(15,15,15,0.7);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      --illumination-opacity: 0.1;
+      border: 1px solid color-mix(in srgb, rgba(255,255,255,0.08), rgba(162,155,254,var(--illumination-opacity)));
+      border-radius: 18px; padding: 20px 10px; text-align: center;
+      display: flex; flex-direction: column; min-height: 380px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      scroll-snap-align: start; position: relative; overflow: hidden;
+      animation: lunar_fc_phase_entrance 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    #lunar-forecast-card-id .phase-card:hover {
+      transform: translateY(-6px) scale(1.04);
+      border-color: #a29bfe; background: rgba(255,255,255,0.05);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5), 0 0 12px rgba(162,155,254,0.3);
+      z-index: 10;
+    }
+    #lunar-forecast-card-id .phase-card.major { border-color: rgba(162,155,254,0.4); }
+    #lunar-forecast-card-id .phase-card.major .emoji { filter: drop-shadow(0 0 12px rgba(162,155,254,0.4)); }
+    #lunar-forecast-card-id .phase-card.is-today {
+      border-color: #a29bfe; border-width: 2px; background: rgba(162,155,254,0.1);
+    }
+    #lunar-forecast-card-id .phase-card.is-today::before {
+      content: ""; position: absolute; inset: 0;
+      background: radial-gradient(circle at center, rgba(162,155,254,0.1), transparent 70%);
+      pointer-events: none;
+    }
+    #lunar-forecast-card-id .today-marker {
+      position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+      background: #2ecc71; color: #000; font-size: 9px; font-weight: 900;
+      padding: 3px 12px; border-radius: 0 0 10px 10px;
+      text-transform: uppercase; letter-spacing: 1px;
+    }
+    #lunar-forecast-card-id .date-label {
+      font-size: 10px; opacity: 0.5; font-weight: 800; text-transform: uppercase;
+      margin-bottom: 8px; letter-spacing: 0.5px;
+    }
+    #lunar-forecast-card-id .weekday {
+      color: #a29bfe; font-weight: 900; font-size: 11px; margin-bottom: 4px; display: block;
+    }
+    #lunar-forecast-card-id .visibility-badge {
+      position: absolute; top: 18px; right: 10px;
+      background: rgba(162,155,254,0.12); border: 1px solid rgba(162,155,254,0.25);
+      border-radius: 6px; padding: 2px 6px; font-size: 8px; font-weight: 900;
+      color: #a29bfe; letter-spacing: 0.5px; backdrop-filter: blur(4px); z-index: 5;
+    }
+    #lunar-forecast-card-id .emoji {
+      font-size: 46px; margin: 8px 0; display: flex; align-items: center;
+      justify-content: center; height: 58px; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    #lunar-forecast-card-id .phase-name {
+      font-size: 12px; font-weight: 800; color: #fff; display: flex;
+      align-items: center; justify-content: center; height: 32px; letter-spacing: 0.5px;
+    }
+    #lunar-forecast-card-id .cycle-pct {
+      font-size: 10px; color: #a29bfe; font-weight: 900; margin-top: 4px; opacity: 0.8; height: 14px;
+    }
+    #lunar-forecast-card-id .moon-times {
+      font-size: 10px; opacity: 0.5; margin-top: auto; display: flex; flex-direction: column;
+      gap: 3px; font-weight: 700; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 10px;
+    }
+    #lunar-forecast-card-id .moon-times b { color: #eee; font-family: monospace; }
+    #lunar-forecast-card-id .stargazing-indicator {
+      margin-top: 12px; padding: 0 8px; text-align: left;
+    }
+    #lunar-forecast-card-id .stargazing-label {
+      font-size: 9px; font-weight: 900; text-transform: uppercase;
+      letter-spacing: 1px; margin-bottom: 4px; display: block;
+    }
+    #lunar-forecast-card-id .stargazing-bar {
+      height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px;
+      overflow: hidden; border: 1px solid rgba(255,255,255,0.02);
+    }
+    #lunar-forecast-card-id .stargazing-fill {
+      height: 100%; transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 0 8px currentColor;
+    }
+    #lunar-forecast-card-id .card-actions {
+      display: flex; justify-content: center; gap: 6px; margin-top: 12px;
+      padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    #lunar-forecast-card-id .btn-icon {
+      width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center;
+      justify-content: center; background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1); color: #aaa;
+      cursor: pointer; transition: all 0.2s; font-size: 12px; text-decoration: none;
+    }
+    #lunar-forecast-card-id .btn-icon:hover {
+      background: rgba(162,155,254,0.15); color: #a29bfe; border-color: #a29bfe; transform: scale(1.1);
+    }
+    #lunar-forecast-card-id .load-more-card {
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      cursor: pointer; border: 2px dashed rgba(255,255,255,0.1); background: transparent;
+      color: #a29bfe; font-weight: 800; min-height: 380px;
+    }
+    #lunar-forecast-card-id .load-more-card:hover {
+      border-style: solid; background: rgba(162,155,254,0.05);
+    }
+    @keyframes lunar_fc_spin { 100% { transform: rotate(360deg); } }
+  </style>
+
+  <script>
+    /**
+     * LUNAR FORECAST INLINE PANEL
+     * Phase 132 PR-N — migrated from src/views/LunarPhaseDialog.html (a
+     * full-screen shared-modal popup) into the briefing grid inline-panel
+     * architecture.
+     *
+     * See CelestialOutlookPanel.html's IIFE for the full rationale on
+     * the iframe → main-shell migration (window.parent.X → window.X),
+     * hydration gate, eager-from-lastApiResult paint, and CSS scoping.
+     */
+    (function () {
+      var VISIBLE_DAYS_DEFAULT = 28;
+      try {
+        if (typeof window.LUNAR_FORECAST_DEFAULT_DAYS === 'number') {
+          VISIBLE_DAYS_DEFAULT = window.LUNAR_FORECAST_DEFAULT_DAYS;
+        }
+      } catch (_) { /* window may not be ready */ }
+
+      var LunarForecast = {
+        config: {},
+        state: { allLunarData: [], visibleDaysCount: VISIBLE_DAYS_DEFAULT },
+
+        get api() { return (typeof window !== 'undefined' && window.API) || null; },
+
+        /**
+         * Resolve the canonical location/coordinates for the current mission.
+         */
+        _resolveMissionContext: function () {
+          try {
+            var lar = window.lastApiResult;
+            if (lar && lar.weather && lar.weather.location) {
+              var coord = lar.weather.coord || {};
+              return {
+                name: lar.weather.location,
+                lat: typeof coord.lat === 'number' ? coord.lat : null,
+                lon: typeof coord.lon === 'number' ? coord.lon : null
+              };
+            }
+          } catch (_) {}
+          try {
+            var raw = localStorage.getItem('user_location_coords');
+            if (raw && raw !== 'null') {
+              var c = JSON.parse(raw);
+              return {
+                name: localStorage.getItem('user_location_name') || '',
+                lat: typeof c.lat === 'number' ? c.lat : null,
+                lon: typeof c.lon === 'number' ? c.lon : null
+              };
+            }
+          } catch (_) {}
+          return { name: '', lat: null, lon: null };
+        },
+
+        _phaseDetails: function (p) {
+          if (p < 0.03 || p > 0.97) return { emoji: '🌑', name: 'New Moon', isMajor: true };
+          if (p < 0.22) return { emoji: '🌒', name: 'Waxing Crescent', isMajor: false };
+          if (p < 0.28) return { emoji: '🌓', name: 'First Quarter', isMajor: true };
+          if (p < 0.47) return { emoji: '🌔', name: 'Waxing Gibbous', isMajor: false };
+          if (p < 0.53) return { emoji: '🌕', name: 'Full Moon', isMajor: true };
+          if (p < 0.72) return { emoji: '🌖', name: 'Waning Gibbous', isMajor: false };
+          if (p < 0.78) return { emoji: '🌗', name: 'Last Quarter', isMajor: true };
+          return { emoji: '🌘', name: 'Waning Crescent', isMajor: false };
+        },
+
+        _stargazingQuality: function (illumination) {
+          var score = Math.round((1 - illumination) * 100);
+          var label = 'Poor', color = '#e74c3c';
+          if (score >= 85) { label = 'Excellent'; color = '#2ecc71'; }
+          else if (score >= 65) { label = 'Good'; color = '#3498db'; }
+          else if (score >= 40) { label = 'Fair'; color = '#f1c40f'; }
+          return { score: score, label: label, color: color };
+        },
+
+        init: function () {
+          var cardEl = document.getElementById('lunar-forecast-card-id');
+          if (!cardEl) return;
+          if (cardEl.dataset.lunar_fc_hydrated === 'true') return;
+          cardEl.dataset.lunar_fc_hydrated = 'true';
+
+          var ctx = this._resolveMissionContext();
+          this.config.initialLoc = ctx.name;
+          this.config.coords = { lat: ctx.lat, lon: ctx.lon };
+
+          this._renderShell();
+          this._eagerPaint();
+          this._fetch();
+        },
+
+        _renderShell: function () {
+          var inject = document.getElementById('lunar-forecast-content-injection');
+          if (!inject) return;
+          inject.innerHTML =
+            '<div class="lunar-fc-header">' +
+              '<div style="display:flex; flex-direction:column; gap:3px;">' +
+                '<div class="lunar-fc-loc-display">📍 ' + (this.config.initialLoc || 'Selected Location') + '</div>' +
+              '</div>' +
+              '<div style="display:flex; flex-direction:column; align-items:flex-end;">' +
+                '<div class="lunar-fc-track-meta">Adventure Intelligence</div>' +
+                '<div id="lunar-fc-track-label" class="lunar-fc-track-label">TRACKING …</div>' +
+              '</div>' +
+            '</div>' +
+            '<div id="lunar-fc-loading" style="display:none; text-align:center; padding:60px 30px; opacity:0.85; font-weight:800; color:#a29bfe; letter-spacing:1.5px; text-transform:uppercase;">' +
+              '<div class="spinner-ring" style="width:36px; height:36px; border:3px solid rgba(162,155,254,0.1); border-top:3px solid #a29bfe; border-radius:50%; margin:0 auto 16px; animation:spin 1s linear infinite;"></div>' +
+              'SYNCHRONIZING LUNAR CYCLES…' +
+            '</div>' +
+            '<div id="lunar-fc-phase-list" class="lunar-track"></div>';
+
+          // Init drag handler on the track
+          this._initDrag();
+        },
+
+        _eagerPaint: function () {
+          try {
+            var lar = window.lastApiResult;
+            var lunar = lar && lar.weather && Array.isArray(lar.weather.lunar) ? lar.weather.lunar : null;
+            if (!lunar || lunar.length === 0) return; // No eager data; let the full RPC paint it.
+            this.state.allLunarData = lunar;
+            this._renderPhases();
+            this._updateSummaryBadge();
+          } catch (_) {}
+        },
+
+        _fetch: function () {
+          if (!this.api || typeof this.api.rpc !== 'function') {
+            var loading = document.getElementById('lunar-fc-loading');
+            if (loading) loading.innerHTML = '<span style="color:#ff7675;">⚠️ System link offline — sync to load lunar phases.</span>';
+            return;
+          }
+          var self = this;
+          this.api.rpc('getLunarForecastData', this.config.initialLoc, 'live')
+            .then(function (data) {
+              var loading = document.getElementById('lunar-fc-loading');
+              if (loading) loading.style.display = 'none';
+              if (!data || data.error) {
+                if (loading) loading.innerHTML = '<span style="color:#ff7675;">⚠️ ' + (data && data.error || 'Error loading lunar data.') + '</span>';
+                return;
+              }
+              self.state.allLunarData = data.forecast || [];
+              if (data.location) {
+                self.config.initialLoc = data.location;
+                var locDisplay = document.querySelector('#lunar-forecast-card-id .lunar-fc-loc-display');
+                if (locDisplay) locDisplay.innerText = '📍 ' + data.location;
+              }
+              self._renderPhases();
+              self._updateSummaryBadge();
+            })
+            .catch(function (err) {
+              var loading = document.getElementById('lunar-fc-loading');
+              if (loading) loading.innerHTML = '<span style="color:#ff7675;">⚠️ ' + ((err && err.message) || String(err)) + '</span>';
+            });
+        },
+
+        _updateSummaryBadge: function () {
+          var summary = document.getElementById('lunar-forecast-summary');
+          if (!summary) return;
+          var data = this.state.allLunarData || [];
+          var label;
+          if (data.length === 0) {
+            label = 'No Forecast';
+          } else {
+            // Find next major phase
+            var now = Date.now();
+            var nextMajor = null;
+            for (var i = 0; i < data.length; i++) {
+              if (new Date(data[i].date).getTime() < now) continue;
+              var d = this._phaseDetails(+data[i].phase);
+              if (d.isMajor) { nextMajor = d.name + ' · ' + new Date(data[i].date).toLocaleDateString([], { month: 'short', day: 'numeric' }); break; }
+            }
+            label = nextMajor || (data.length + '-Day Forecast');
+          }
+          summary.innerHTML = '• ' + label;
+          summary.style.color = data.length > 0 ? '#a29bfe' : 'rgba(255,255,255,0.4)';
+          var icon = document.getElementById('lunar-forecast-icon-grid');
+          if (icon) {
+            try {
+              var mod = (new Date()).getTime() / 2551443 % 1;
+              // Use calculation modulo, but emoji based on today
+              var tod = data[0];
+              if (tod && typeof tod.phase === 'number') {
+                var p = this._phaseDetails(+tod.phase);
+                icon.innerText = p.emoji;
+              }
+            } catch (_) {}
+          }
+        },
+
+        _loadMore: function () {
+          this.state.visibleDaysCount += 14;
+          var trackLabel = document.getElementById('lunar-fc-track-label');
+          if (trackLabel) trackLabel.innerText = this.state.visibleDaysCount + '-DAY TRACK';
+          this._renderPhases();
+        },
+
+        _renderPhases: function () {
+          var track = document.getElementById('lunar-fc-phase-list');
+          if (!track) return;
+          if (!this.state.allLunarData || this.state.allLunarData.length === 0) return;
+          track.innerHTML = '';
+
+          var todayStr = new Date().toDateString();
+          var displayData = this.state.allLunarData.slice(0, this.state.visibleDaysCount);
+
+          var trackLabel = document.getElementById('lunar-fc-track-label');
+          if (trackLabel) trackLabel.innerText = this.state.visibleDaysCount + '-DAY TRACK';
+
+          var self = this;
+          for (var i = 0; i < displayData.length; i++) (function (item, idx) {
+            var date = new Date(item.date);
+            var isToday = date.toDateString() === todayStr;
+            var phase = self._phaseDetails(+item.phase);
+            var illumination = 1 - (2 * Math.abs(0.5 - +item.phase));
+            var brightnessPct = Math.round(illumination * 100);
+            var star = self._stargazingQuality(illumination);
+            var transitHour = (12 + (+item.phase * 24)) % 24;
+            var tH = Math.floor(transitHour);
+            var tM = Math.floor((transitHour - tH) * 60);
+            var peakViewingTime = (tH < 10 ? '0' : '') + tH + ':' + (tM < 10 ? '0' : '') + tM;
+
+            var card = document.createElement('div');
+            card.className = 'phase-card ' + (phase.isMajor ? 'major' : '') + (isToday ? ' is-today' : '');
+            card.style.animationDelay = (idx * 0.03) + 's';
+
+            var skyHue = 230;
+            var skySaturation = 30 + (illumination * 20);
+            var skyLightness = 5 + (illumination * 15);
+            card.style.background = 'linear-gradient(180deg, hsl(' + skyHue + ', ' + skySaturation + '%, 3%) 0%, hsl(' + skyHue + ', ' + skySaturation + '%, ' + skyLightness + '%) 100%)';
+            card.style.setProperty('--illumination-opacity', (10 + (illumination * 60)) + '%');
+
+            var weekday = date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+            var dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+            card.innerHTML =
+              (isToday ? '<div class="today-marker">Today</div>' : '') +
+              '<div class="visibility-badge">👁️ BEST: ' + peakViewingTime + '</div>' +
+              '<span class="weekday">' + weekday + '</span>' +
+              '<div class="date-label">' + dateStr + '</div>' +
+              '<span class="emoji" style="filter: brightness(' + (0.6 + illumination * 0.4) + ');">' + phase.emoji + '</span>' +
+              '<span class="phase-name">' + phase.name + '</span>' +
+              '<div class="cycle-pct">' + brightnessPct + '% ILLUMINATION</div>' +
+              '<div class="moon-times"><span>⬆️ <b>' + (item.moonrise || '--:--') + '</b></span> <span>⬇️ <b>' + (item.moonset || '--:--') + '</b></span></div>' +
+              '<div class="stargazing-indicator">' +
+                '<span class="stargazing-label" style="color: ' + star.color + ';">✨ Stars: ' + star.label + '</span>' +
+                '<div class="stargazing-bar"><div class="stargazing-fill" style="width: ' + star.score + '%; background: ' + star.color + ';"></div></div>' +
+              '</div>' +
+              '<div class="card-actions">' +
+                '<a href="https://en.wikipedia.org/wiki/Lunar_phase" target="_blank" rel="noopener" class="btn-icon" title="Wiki Phase">🌐</a>' +
+                '<button class="btn-icon" data-action="copy" data-idx="' + idx + '" title="Copy Data">📋</button>' +
+                '<button class="btn-icon" data-action="cal" data-idx="' + idx + '" title="Add to Calendar">📅</button>' +
+              '</div>';
+
+            // Wire buttons
+            var copyBtn = card.querySelector('[data-action="copy"]');
+            if (copyBtn) copyBtn.addEventListener('click', function () { self._copyLunarDay(idx); });
+            var calBtn = card.querySelector('[data-action="cal"]');
+            if (calBtn) calBtn.addEventListener('click', function () { self._addLunarToCalendar(idx); });
+
+            track.appendChild(card);
+          })(displayData[i], i);
+
+          // Load-more card
+          if (this.state.visibleDaysCount < this.state.allLunarData.length) {
+            var more = document.createElement('div');
+            more.className = 'phase-card load-more-card';
+            more.innerHTML = '<span style="font-size:22px; margin-bottom:8px;">➕</span><span style="font-size:10px;">LOAD MORE<br>CYCLES</span>';
+            var self2 = this;
+            more.addEventListener('click', function () { self2._loadMore(); });
+            track.appendChild(more);
+          }
+        },
+
+        _copyLunarDay: function (idx) {
+          var item = this.state.allLunarData[idx];
+          if (!item) return;
+          var date = new Date(item.date).toLocaleDateString([], { dateStyle: 'full' });
+          var phase = this._phaseDetails(+item.phase);
+          var illumination = Math.round((1 - (2 * Math.abs(0.5 - +item.phase))) * 100);
+          var text = '🌙 LUNAR DATA: ' + phase.name + '\n📅 DATE: ' + date + '\n🌕 ILLUMINATION: ' + illumination + '%\n⬆️ RISE: ' + (item.moonrise || '--:--') + '\n⬇️ SET: ' + (item.moonset || '--:--') + '\n\nShared via Trip Dialed';
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          document.body.removeChild(ta);
+          if (window.globalShowToast) window.globalShowToast('Details copied! 📋', 'success');
+        },
+
+        _addLunarToCalendar: function (idx) {
+          var item = this.state.allLunarData[idx];
+          if (!item) return;
+          var date = new Date(item.date);
+          var phase = this._phaseDetails(+item.phase);
+          var illumination = Math.round((1 - (2 * Math.abs(0.5 - +item.phase))) * 100);
+          var metadata = {
+            type: 'moon',
+            description: 'Lunar Phase: ' + phase.name + '\nIllumination: ' + illumination + '%\nMoonrise: ' + (item.moonrise || '--:--') + '\nMoonset: ' + (item.moonset || '--:--'),
+            location: (document.querySelector('#lunar-forecast-card-id .lunar-fc-loc-display') || {}).innerText || ''
+          };
+          if (typeof window.globalExecuteCalendarAdd === 'function') {
+            window.globalExecuteCalendarAdd(null, 'Moon Phase: ' + phase.name, date.toISOString(), metadata);
+          } else if (window.globalShowToast) {
+            window.globalShowToast('Calendar sync unavailable.', 'info');
+          }
+        },
+
+        _initDrag: function () {
+          var track = document.getElementById('lunar-fc-phase-list');
+          if (!track || track.dataset.dragInit === 'true') return;
+          track.dataset.dragInit = 'true';
+          var isDown = false, startX = 0, scrollLeft = 0;
+          track.addEventListener('mousedown', function (e) {
+            isDown = true; track.style.cursor = 'grabbing';
+            startX = e.pageX - track.offsetLeft;
+            scrollLeft = track.scrollLeft;
+          });
+          track.addEventListener('mouseleave', function () { isDown = false; track.style.cursor = 'grab'; });
+          track.addEventListener('mouseup', function () { isDown = false; track.style.cursor = 'grab'; });
+          track.addEventListener('mousemove', function (e) {
+            if (!isDown) return;
+            e.preventDefault();
+            var x = e.pageX - track.offsetLeft;
+            var walk = (x - startX) * 2;
+            track.scrollLeft = scrollLeft - walk;
+          });
+        }
+      };
+
+      window.LunarForecast = LunarForecast;
+    })();
+  </script>
+</details>

@@ -23,24 +23,17 @@ window.globalJumpToForecastTime = globalJumpToForecastTable;
 
 function globalOpenLunarForecast(event, el, location) {
   if (event) event.stopPropagation();
-  globalShowModalLoading("🌙 LUNAR FORECAST", "Calculating orbital mechanics...");
-  window.API.rpc('showLunarPhaseDialog', location)
-    .then(html => {
-      if (html) {
-        globalShowSharedModal({
-          id: 'smc-environment-detail',
-          icon: '🌙',
-          title: 'LUNAR PHASE FORECAST',
-          bodyHtml: html
-        });
-      } else {
-        globalCloseSharedModal('smc-environment-detail');
-      }
-    })
-    .catch(err => {
-      console.error("Failed to load lunar forecast:", err);
-      globalCloseSharedModal('smc-environment-detail');
-    });
+  // Phase 132 PR-N: migrate from the full-screen smc-environment-detail
+  // shared-modal popup (server-pre-rendered src/views/LunarPhaseDialog.html
+  // via showLunarPhaseDialog RPC) to the inline-panel architecture. Route
+  // through the briefing-tab inline card. The location argument is accepted
+  // by legacy callers but no longer needed — LunarForecastPanel reads
+  // lastApiResult + localStorage.user_location_coords itself.
+  void location; // (mark unused to suppress lint on legacy shim)
+  if (typeof window.globalSwitchMainTab === 'function') window.globalSwitchMainTab('briefing');
+  if (typeof window.globalExpandInlinePanel === 'function') {
+    window.globalExpandInlinePanel('lunar-forecast-card-id');
+  }
 }
 window.globalOpenLunarForecast = globalOpenLunarForecast;
 
@@ -209,38 +202,24 @@ window.globalToggleIndividualGraphFullScreen = globalToggleIndividualGraphFullSc
  * Handles modal launching with a loading state.
  */
 function globalHandleAstroModal(el, type, loc) {
-  if (el.classList.contains('header-loading')) return;
-  const originalHtml = el.innerHTML;
-  el.classList.add('header-loading');
-  el.innerHTML = '<span class="modal-loading-icon">⏳</span> Loading...';
-
-  const successHandler = html => {
-    el.classList.remove('header-loading');
-    el.innerHTML = originalHtml;
-    if (html) {
-      globalShowSharedModal({
-        id: 'smc-environment-detail',
-        icon: type === 'astro' ? '🔭' : '🌙',
-        title: type === 'astro' ? 'CELESTIAL OUTLOOK' : 'LUNAR PHASE FORECAST',
-        bodyHtml: html
-      });
-    }
-  };
-
-  const failureHandler = err => {
-    el.classList.remove('header-loading');
-    el.innerHTML = originalHtml;
-    console.error("Failed to load sky modal:", err);
-  };
-
-  if (type === 'astro') {
-    window.API.rpc('showAstroEventsDialog')
-      .then(successHandler)
-      .catch(failureHandler);
-  } else {
-    window.API.rpc('showLunarPhaseDialog', loc)
-      .then(successHandler)
-      .catch(failureHandler);
+  if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+  if (el && el.classList && el.classList.contains('header-loading')) return;
+  // Phase 132 PR-N: migrate the astronomical-event dialog (full-screen
+  // smc-environment-detail via showAstroEventsDialog / showLunarPhaseDialog
+  // server RPCs) into the briefing-tab inline-panel architecture. Both
+  // 'astro' and 'lunar' variations route through globalExpandInlinePanel;
+  // the `type` + `loc` legacy args are accepted but no longer needed —
+  // each panel reads lastApiResult/localStorage itself. The previous
+  // `<span class="modal-loading-icon">⏳</span> Loading...` mutation
+  // block + 600ms setTimeout restore was dead UI: the inline-panel path
+  // doesn't mount any modal, so the badge flip flashed for nothing.
+  // Reviewer NIT 3 (Phase 132 PR-N): strip the dead UI mutation. Keep
+  // just the tab switch + expand call.
+  void type; void loc; void el; // (mark unused to suppress lint on legacy shim)
+  if (typeof window.globalSwitchMainTab === 'function') window.globalSwitchMainTab('briefing');
+  var cardId = type === 'lunar' ? 'lunar-forecast-card-id' : 'celestial-outlook-card-id';
+  if (typeof window.globalExpandInlinePanel === 'function') {
+    window.globalExpandInlinePanel(cardId);
   }
 }
 window.globalHandleAstroModal = globalHandleAstroModal;
