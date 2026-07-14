@@ -145,29 +145,49 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
   }
 
   reverseGeocode(lat, lon) {
-    if (lat === null || lon === null || typeof lat !== 'number' || typeof lon !== 'number') return "Unknown Location";
+    if (lat === null || lon === null || typeof lat !== 'number' || typeof lon !== 'number') {
+      console.log('[REVGEO-OWM] reverseGeocode called with invalid coords, returning "Unknown Location"');
+      return "Unknown Location";
+    }
     // Phase 13 — short-circuit when the provider is disabled (no API key
     // configured). Skips the OWM geocode call that would otherwise crash
     // because `this.apiKey` is null.
-    if (this.disabled) return "Unknown Location";
+    if (this.disabled) {
+      console.log('[REVGEO-OWM] provider disabled (no API key), returning "Unknown Location"');
+      return "Unknown Location";
+    }
+    const apiKeyOk = !!this.apiKey;
+    console.log('[REVGEO-OWM] reverseGeocode: lat=' + lat + ' lon=' + lon + ' apiKeyPresent=' + apiKeyOk + ' apiKeyPreview=' + (apiKeyOk ? this.apiKey.substring(0, 6) + '...' : 'MISSING'));
     const cacheKey = `geo_${lat.toFixed(3)}_${lon.toFixed(3)}`;
     // Phase 24 — module-level createTtlCache() replaces
     // CacheService.getScriptCache(). Behavior identical (the shim's
     // getScriptCache was also a single shared instance behind the
     // _localCache object, so cross-instance reads had the same scope).
     const cached = _geocodeCache.get(cacheKey);
-    if (cached) return cached;
+    if (cached) {
+      console.log('[REVGEO-OWM] cache hit for ' + cacheKey + ' -> ' + cached);
+      return cached;
+    }
+    console.log('[REVGEO-OWM] cache miss, calling OWM reverse geocode API...');
 
     try {
-      const res = httpFetch(`https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${this.apiKey}`);
+      const url = `https://api.openweathermap.org/geo/1.0/reverse?lat=${lat}&lon=${lon}&limit=1&appid=${this.apiKey}`;
+      const res = httpFetch(url);
+      console.log('[REVGEO-OWM] OWM response code:', res.getResponseCode());
       const data = JSON.parse(res.getContentText());
       if (data?.length > 0) {
         const result = `${data[0].name}, ${data[0].country}`;
+        console.log('[REVGEO-OWM] geocode success:', result);
         _geocodeCache.put(cacheKey, result, 21600); // Cache geocode for 6 hours
         return result;
       }
-    } catch (e) { console.error("Geocode failed", e); }
-    return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+      console.log('[REVGEO-OWM] OWM returned empty array, falling back to coord string');
+    } catch (e) {
+      console.error('[REVGEO-OWM] geocode failed:', e.message || e);
+    }
+    const fallback = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    console.log('[REVGEO-OWM] returning fallback:', fallback);
+    return fallback;
   }
 };
 
