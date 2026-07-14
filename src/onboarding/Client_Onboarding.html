@@ -1826,15 +1826,18 @@ window.globalRequestHomeLocation = function() {
       // (just doesn't include the location), so leaving it unchanged
       // is the correct fallback behaviour.
       if (window.API && typeof window.API.rpc === 'function') {
+        console.log('[REVGEO-CLIENT] calling API.rpc reverseGeocode with lat=' + lat.toFixed(4) + ' lon=' + lon.toFixed(4));
         window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
           .then(function(res) {
+            console.log('[REVGEO-CLIENT] RPC resolved, res type=' + typeof res + ', res.name=' + (res && res.name ? res.name : 'MISSING') + ', full res=' + JSON.stringify(res).substring(0, 200));
             const name = (res && typeof res === 'object' && res.name) ? res.name : (typeof res === 'string' ? res : null);
             // Only overwrite user_location_name when the RPC returned a
             // real name. On failure, leave the previous value (or null)
             // intact so the dashboard greeting doesn't show raw coords.
             finishSave(name);
           })
-          .catch(function() {
+          .catch(function(err) {
+            console.error('[REVGEO-CLIENT] RPC failed:', err && err.message ? err.message : err);
             // RPC failed: don't touch user_location_name.
             finishSave(null);
           });

@@ -32,6 +32,12 @@ if (!window.__componentApiKeyWarningLoaded) {
   };
 
   window.globalCheckMissingApiKeys = function () {
+    // Dev users get API keys from .env — no banner needed.
+    if (typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) {
+      var c = document.getElementById('dashboard-api-warnings');
+      if (c) { c.style.display = 'none'; c.innerHTML = ''; }
+      return;
+    }
     // Phase 36 PR-N — fingerprint-guarded re-render of the dashboard
     // mission card. Closes the same-tab save gap (the `storage` event
     // only fires in OTHER tabs, not the tab that wrote the key) so the

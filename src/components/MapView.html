@@ -426,6 +426,65 @@
       return;
     }
 
+    // Inline mode: sidebar Map click in the dashboard. Detect before
+    // the modal show/hide logic so we can mount into the step container
+    // instead of the fullscreen overlay.
+    var inlineContainer = document.getElementById('map-inline-container');
+    var isInline = !!(inlineContainer && !inlineContainer.closest('.hidden'));
+    var mEl = document.getElementById('map-view-modal');
+    if (isInline) {
+      // Move the modal into the inline container and strip fullscreen CSS
+      if (mEl && mEl.parentNode !== inlineContainer) {
+        inlineContainer.appendChild(mEl);
+        mEl.style.position = 'relative';
+        mEl.style.inset = 'auto';
+        mEl.style.zIndex = 'auto';
+        mEl.style.background = 'transparent';
+        mEl.style.backdropFilter = 'none';
+        mEl.style.webkitBackdropFilter = 'none';
+        mEl.style.padding = '0';
+        mEl.style.display = 'flex';
+        mEl.style.alignItems = 'stretch';
+        mEl.style.justifyContent = 'stretch';
+        // Let the map panel fill the step container
+        var panel = mEl.querySelector('.map-panel');
+        if (panel) {
+          panel.style.maxWidth = 'none';
+          panel.style.width = '100%';
+          panel.style.height = '100%';
+          panel.style.maxHeight = 'none';
+          panel.style.borderRadius = '0';
+        }
+        mEl.classList.remove('hidden');
+      }
+    } else {
+      // Restore modal to fullscreen mode if it was previously inlined.
+      // External callers (DialogSavedLocation, InsightCard, etc.) open
+      // the map modally; if it's still inside the hidden #step-map,
+      // it won't be visible. Move back to body + reset inline styles.
+      if (mEl && inlineContainer && mEl.parentNode === inlineContainer) {
+        document.body.appendChild(mEl);
+        mEl.style.position = '';
+        mEl.style.inset = '';
+        mEl.style.zIndex = '';
+        mEl.style.background = '';
+        mEl.style.backdropFilter = '';
+        mEl.style.webkitBackdropFilter = '';
+        mEl.style.padding = '';
+        mEl.style.display = '';
+        mEl.style.alignItems = '';
+        mEl.style.justifyContent = '';
+        var panel = mEl.querySelector('.map-panel');
+        if (panel) {
+          panel.style.maxWidth = '';
+          panel.style.width = '';
+          panel.style.height = '';
+          panel.style.maxHeight = '';
+          panel.style.borderRadius = '';
+        }
+      }
+    }
+
     // Normalize the two forms into a single options object.
     let opts;
     let noArgsFallback = false;  // tracks the sidebar "Map" click case
@@ -577,6 +636,8 @@
     }
 
     modalEl.classList.remove('hidden');
+    // If we're in inline mode, the modal was already moved + shown above;
+    // skip the redundant classList.remove (idempotent, safe either way).
     showLoading('Loading map…');
     try {
       const L = await ensureLeaflet();
@@ -591,12 +652,24 @@
 
   // -------- Modal close --------
   document.getElementById('map-view-close').addEventListener('click', () => {
-    document.getElementById('map-view-modal').classList.add('hidden');
+    var modalEl = document.getElementById('map-view-modal');
+    // Inline mode: navigate back to dashboard overview
+    if (modalEl && modalEl.closest('#step-map')) {
+      if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
+    } else {
+      modalEl.classList.add('hidden');
+    }
   });
-  // ESC closes the modal
+  // ESC closes the modal (or returns to dashboard in inline mode)
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !document.getElementById('map-view-modal').classList.contains('hidden')) {
-      document.getElementById('map-view-modal').classList.add('hidden');
+    if (e.key === 'Escape') {
+      var modalEl = document.getElementById('map-view-modal');
+      if (!modalEl || modalEl.classList.contains('hidden')) return;
+      if (modalEl.closest('#step-map')) {
+        if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
+      } else {
+        modalEl.classList.add('hidden');
+      }
     }
   });
 

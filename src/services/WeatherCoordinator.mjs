@@ -52,24 +52,34 @@ export const WeatherCoordinator = {
     const effectiveLon = isObject ? (latOrInfo.lon ?? null) : lon;
     const effectiveQuery = isObject ? (latOrInfo.name ?? null) : query;
 
-    console.log(`> [COORDINATOR] reverseGeocode: Lat=${lat}, Lon=${effectiveLon}, Query=${effectiveQuery}`);
+    console.log(`[REVGEO-COORD] reverseGeocode called: lat=${lat}, lon=${effectiveLon}, query=${effectiveQuery}, isObject=${isObject}`);
 
     // If a query (string) is provided instead of coordinates, we use the provider's fetch to verify it
     if (effectiveQuery && (lat === null || lat === undefined) && (effectiveLon === null || effectiveLon === undefined)) {
+      console.log('[REVGEO-COORD] name-only query, fetching via provider...');
       try {
         const provider = WeatherInteractor.getProvider('live');
         const data = provider.fetch(effectiveQuery);
         if (data && data.current) {
-          return {
+          const result = {
             success: true,
             name: `${data.current.name}, ${data.current.sys.country}`,
             lat: data.current.coord.lat,
             lon: data.current.coord.lon
           };
+          console.log('[REVGEO-COORD] name query result:', JSON.stringify(result));
+          return result;
         }
-      } catch (e) { return null; }
+        console.log('[REVGEO-COORD] name query returned no data');
+      } catch (e) {
+        console.error('[REVGEO-COORD] name query threw:', e.message);
+        return null;
+      }
     }
+    console.log('[REVGEO-COORD] delegating to WeatherInteractor.reverseGeocode(' + lat + ', ' + effectiveLon + ')');
     const name = WeatherInteractor.reverseGeocode(lat, effectiveLon);
-    return { success: true, name: name, lat: lat, lon: effectiveLon };
+    const result = { success: true, name: name, lat: lat, lon: effectiveLon };
+    console.log('[REVGEO-COORD] final result name:', name);
+    return result;
   }
 };

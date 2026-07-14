@@ -1511,16 +1511,16 @@
       <div class="db-sidebar-nav-item active" id="sidebar-overview" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)">
         <span class="db-sidebar-nav-item-icon">📊</span> Dashboard
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-trips" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()">
+      <div class="db-sidebar-nav-item" id="sidebar-trips" onclick="window.globalShowPastLogs &amp;&amp; window.globalShowPastLogs()">
         <span class="db-sidebar-nav-item-icon">✈️</span> History
       </div>
       <div class="db-sidebar-nav-item" id="sidebar-routes" onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()">
-        <span class="db-sidebar-nav-item-icon">🗺️</span> Saved Routes
+        <span class="db-sidebar-nav-item-icon">⭐</span> Favourites
       </div>
       <div class="db-sidebar-nav-item" id="sidebar-crew" onclick="window.globalOpenCrewEditorInline &amp;&amp; window.globalOpenCrewEditorInline()">
         <span class="db-sidebar-nav-item-icon">👥</span> Crew
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-map" onclick="window.globalOpenMapView &amp;&amp; window.globalOpenMapView()">
+      <div class="db-sidebar-nav-item" id="sidebar-map" onclick="window.globalOpenMapInline &amp;&amp; window.globalOpenMapInline()">
         <span class="db-sidebar-nav-item-icon">🗺️</span> Map
       </div>
 
@@ -1988,6 +1988,16 @@
       <div class="db-card-premium" style="max-width: 800px; margin: 0 auto; text-align: left; padding: 24px;">
         <div id="crew-editor-inline-container"></div>
       </div>
+    </div>
+
+    <div id="step-trip-logs" class="setup-step hidden">
+      <div class="db-card-premium" style="max-width: 900px; margin: 0 auto; text-align: left; padding: 24px;">
+        <div id="trip-logs-inline-container"></div>
+      </div>
+    </div>
+
+    <div id="step-map" class="setup-step hidden">
+      <div id="map-inline-container"></div>
     </div>
 
     <!-- Result / Active Trip View Container -->
@@ -2554,6 +2564,17 @@
   window.globalOpenCrewEditorInline = function() {
     if (typeof window.globalOpenCrewQuickEditor === 'function') {
       window.globalOpenCrewQuickEditor();
+    }
+  };
+  window.globalOpenMapInline = function() {
+    if (typeof window.globalChangeStep === 'function') {
+      window.globalChangeStep('map');
+      // Defer map init so the step container is visible (Leaflet needs measured DOM)
+      setTimeout(function() {
+        if (typeof window.globalOpenMapView === 'function') {
+          window.globalOpenMapView();
+        }
+      }, 150);
     }
   };
 

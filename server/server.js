@@ -2241,24 +2241,46 @@ try {
     // `persisted:false` Phase 133 PR-N precedent).
     if (typeof context.reverseGeocode !== 'function') {
       const reverseGeocode = (input) => {
+        console.log('[REVGEO-SERVER] reverseGeocode RPC called, input keys:', input && typeof input === 'object' ? Object.keys(input).join(',') : typeof input);
         let label = 'Unknown location';
         try {
           if (input && typeof input === 'object') {
             if (typeof input.name === 'string' && input.name.trim().length > 0) {
               label = input.name.trim();
+              console.log('[REVGEO-SERVER] using name hint ->', label);
             } else if (typeof input.lat === 'number' && typeof input.lon === 'number') {
-              label = `(no-server-geocoder) ${input.lat.toFixed(4)}, ${input.lon.toFixed(4)}`;
+              const lat = input.lat, lon = input.lon;
+              console.log('[REVGEO-SERVER] attempting real geocode for lat=' + lat + ' lon=' + lon);
+              try {
+                const geocoded = globalThis.WeatherInteractor
+                  ? globalThis.WeatherInteractor.reverseGeocode(lat, lon)
+                  : null;
+                console.log('[REVGEO-SERVER] WeatherInteractor result:', geocoded);
+                if (geocoded && typeof geocoded === 'string' && geocoded !== 'Unknown Location' && !geocoded.match(/^-?\d+\.\d{4}, -?\d+\.\d{4}$/)) {
+                  label = geocoded;
+                  console.log('[REVGEO-SERVER] real geocode succeeded ->', label);
+                } else {
+                  console.log('[REVGEO-SERVER] geocode returned fallback/coord string, using synthetic label');
+                  label = `(no-server-geocoder) ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                }
+              } catch (geoErr) {
+                console.error('[REVGEO-SERVER] real geocode threw:', geoErr.message || geoErr);
+                label = `(no-server-geocoder) ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+              }
             }
           } else if (typeof input === 'string' && input.trim().length > 0) {
             label = input.trim();
+            console.log('[REVGEO-SERVER] using string input ->', label);
           }
-        } catch (_) { /* defensive — keep label='Unknown location' */ }
-        return {
+        } catch (_) { /* defensive */ }
+        const result = {
           success: true,
           cached: false,
           name: label,
-          note: 'Phase 133 PR-N5 no-op stub (canonical reverse-geocode lives client-side in src/services/WeatherCoordinator.mjs; server fallback returns a best-effort label echo so direct-server RPC chains continue)'
+          note: 'Phase 133 PR-N6 delegate (delegates to WeatherInteractor; falls back to synthetic label on error)'
         };
+        console.log('[REVGEO-SERVER] returning name:', result.name);
+        return result;
       };
       context.reverseGeocode = reverseGeocode;
       globalThis.reverseGeocode = reverseGeocode;
