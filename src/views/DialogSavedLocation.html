@@ -3424,15 +3424,18 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
     // bucket-fullscreen class so the NEXT dialog doesn't open
     // fullscreen-bleed if the user happened to be in fullscreen at
     // close time.
-    document.addEventListener('DOMContentLoaded', () => {
+    // Phase 132 PR-N: use window.onload instead of DOMContentLoaded
+    // so _injectHtmlWithScripts can call it after dynamic injection
+    // (the real DOMContentLoaded already fired during page boot).
+    window.onload = function() {
       window.globalBucketActions.globalInit();
       // Defer one frame so the parent's modal-header is in the DOM
       // (globalInit's server roundtrip briefly empties modal-body,
       // and the header is part of the static modal template).
-      setTimeout(() => {
+      setTimeout(function() {
         try { window.globalBucketActions.globalInjectFullscreenButton(); } catch (e) { console.warn('Bucket fullscreen injection failed:', e); }
       }, 60);
-    });
+    };
     window.addEventListener('pagehide', () => {
       try {
         const overlay = window.parent && window.parent.document && window.parent.document.getElementById('webapp-modal-overlay');

@@ -92,6 +92,83 @@
   // href navigation, 'reset' cache-then-logout) just need the menu
   // to disappear, which is what the close above accomplishes; no
   // latency trade-off for those callers.
+  // Phase 132 PR-N2: helper to inject HTML with script execution.
+  // innerHTML silently drops <script> tags — createContextualFragment
+  // parses + executes them so templates like AstroEventsDialog (which
+  // have an inline <script> that calls AstroOutlook.init()) actually
+  // render their content instead of staying stuck on the loading state.
+  //
+  // Additionally: both AstroEventsDialog and LunarPhaseDialog use
+  // `window.onload = function() { ... }` to initialise. The window's
+  // load event fires once during page boot and never again, so after
+  // injecting the fragment we manually call window.onload().
+  //
+  // Script collision guard: templates that declare `let` / `const`
+  // at global scope (e.g., `let allLunarData = []`) throw SyntaxError
+  // on re-injection when createContextualFragment auto-executes them.
+  // We extract <script> tags BEFORE appending the fragment, then
+  // execute each one via indirect eval with redeclaration detection
+  // — same pattern FragmentLoader._execScriptsImpl uses. On collision,
+  // the script is skipped but window.onload from the first injection
+  // still points to the original handler (DOM IDs are identical across
+  // injections), so calling it re-initialises the new content correctly.
+  function _injectHtmlWithScripts(container, html) {
+    if (!container || html == null) return;
+
+    const range = document.createRange();
+    range.selectNodeContents(container);
+    const fragment = range.createContextualFragment(String(html));
+
+    // Extract <script> tags BEFORE appending — the browser auto-executes
+    // inline scripts on appendChild, which throws SyntaxError if the
+    // script has `let`/`const` declarations that collide with globals
+    // from a prior injection. Removing them from the fragment prevents
+    // auto-execution; we execute them manually below.
+    const scriptNodes = fragment.querySelectorAll('script');
+    const scriptSources = [];
+    scriptNodes.forEach(function (s) {
+      const src = (s.innerHTML || s.textContent || '').trim();
+      if (src) scriptSources.push(src);
+      s.remove();
+    });
+
+    // Inject content (styles + markup, no scripts)
+    container.innerHTML = '';
+    container.appendChild(fragment);
+
+    // Execute scripts individually with collision guard (mirrors
+    // FragmentLoader._execScriptsImpl). (1, eval)(src) forces
+    // global-scope indirect eval so `let`/`const` redeclarations
+    // throw SyntaxError — we catch those and skip the block.
+    // The first injection's globals + onload handler persist.
+    for (var i = 0; i < scriptSources.length; i++) {
+      var src = scriptSources[i];
+      try {
+        (1, eval)(src);
+      } catch (e) {
+        var msg = (e && e.message) || String(e);
+        if (/redeclaration of/.test(msg)) {
+          // Already declared from a previous injection — non-fatal.
+          // The init function (window.onload) from the first injection
+          // is still on window and will be called below.
+          console.debug('[injectHtmlWithScripts] skipped redeclaration:', msg.slice(0, 100));
+        } else {
+          console.warn('[injectHtmlWithScripts] script error:', msg);
+        }
+      }
+    }
+
+    // Fire the onload handler so templates that use `window.onload`
+    // (AstroEventsDialog, LunarPhaseDialog, DialogSavedLocation)
+    // actually initialise. On re-injection where the script was
+    // skipped due to collision, this still calls the FIRST injection's
+    // handler — which works because the new content has the same
+    // DOM IDs.
+    if (typeof window.onload === 'function') {
+      try { window.onload(); } catch (_) { /* non-fatal */ }
+    }
+  }
+
   // Phase 132 PR-N2: astro/lunar inline panel openers.
   // Previously routed through globalHandleMenuAction (now removed — the
   // system options menu was deleted in Phase 115, making the switch-based
@@ -110,7 +187,14 @@
     try {
       const html = await window.API.rpc('showAstroEventsDialog');
       const container = document.getElementById('astro-events-inline-container');
-      if (container) container.innerHTML = html;
+      if (container) {
+        // Use createContextualFragment so <script> tags execute (innerHTML
+        // doesn't). The AstroEventsDialog template has a loading state +
+        // an inline <script> that calls AstroOutlook.init() to hide the
+        // loading div and render the events list. Without script execution,
+        // the template stays stuck on "Scanning the skies..." forever.
+        _injectHtmlWithScripts(container, html);
+      }
     } catch (err) {
       console.error('[AstroEvents] RPC failed:', err);
       const container = document.getElementById('astro-events-inline-container');
@@ -132,7 +216,10 @@
     try {
       const html = await window.API.rpc('showLunarPhaseDialog');
       const container = document.getElementById('lunar-phase-inline-container');
-      if (container) container.innerHTML = html;
+      if (container) {
+        // Same pattern as astro — see _injectHtmlWithScripts above.
+        _injectHtmlWithScripts(container, html);
+      }
     } catch (err) {
       console.error('[LunarForecast] RPC failed:', err);
       const container = document.getElementById('lunar-phase-inline-container');
@@ -223,7 +310,10 @@
     try {
       const html = await window.API.rpc('globalOpenBucketListModal');
       const container = document.getElementById('saved-routes-inline-container');
-      if (container) container.innerHTML = html;
+      if (container) {
+        // Same pattern as astro — see _injectHtmlWithScripts above.
+        _injectHtmlWithScripts(container, html);
+      }
     } catch (err) {
       console.error('[Favourites] RPC failed:', err);
       const container = document.getElementById('saved-routes-inline-container');
