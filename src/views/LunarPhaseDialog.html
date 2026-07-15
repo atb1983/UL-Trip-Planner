@@ -597,7 +597,8 @@
 
       // Fast path: forecast already injected via template — render and exit.
       if (Array.isArray(initialForecast) && initialForecast.length > 0) {
-        document.getElementById('loading').style.display = 'none';
+        var loadingEl = document.getElementById('loading');
+        if (loadingEl) loadingEl.remove();
         allLunarData = initialForecast;
         if (initialLoc) document.getElementById('location-display').innerText = '📍 ' + initialLoc;
         renderPhases();
@@ -608,7 +609,8 @@
       api.rpc('getLunarForecastData', initialLoc, weatherMode)
         .then(data => {
           try {
-            document.getElementById('loading').style.display = 'none';
+            var loadingEl2 = document.getElementById('loading');
+            if (loadingEl2) loadingEl2.remove();
             if (data && data.error) return showError(data.error);
 
             allLunarData = data.forecast || [];
