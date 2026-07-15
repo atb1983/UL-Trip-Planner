@@ -201,6 +201,72 @@
     @keyframes cel_out_spin { 100% { transform: rotate(360deg); } }
     @keyframes cel_out_card_entrance { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
     #celestial-outlook-card-id .cel-out-event-card { animation: cel_out_card_entrance 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+
+    /* Phase 148 PR-N — Tier-1 #1: During-trip section accent (cyan glow + thicker underline). */
+    #celestial-outlook-card-id .cel-out-month-header-during {
+      color: #06b6d4 !important;
+      background: linear-gradient(90deg, rgba(6, 182, 212, 0.18) 0%, rgba(6, 182, 212, 0) 80%);
+      padding-left: 8px;
+      border-radius: 6px;
+      border-bottom-color: rgba(6, 182, 212, 0.35) !important;
+    }
+    /* Phase 148 PR-N — Tier-1 #1: trip-overlap event card (thicker cyan border + glow). */
+    #celestial-outlook-card-id .cel-out-event-card.cel-out-event-trip-overlap {
+      border-left-width: 6px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(16, 185, 129, 0.04) 100%);
+      border-color: rgba(6, 182, 212, 0.32);
+    }
+    /* Phase 148 PR-N — Tier-1 #4: weekday + countdown + trip-overlap pill on each card. */
+    #celestial-outlook-card-id .cel-out-event-weekday {
+      display: inline-block;
+      font-size: 9.5px; font-weight: 900;
+      color: #06b6d4;
+      letter-spacing: 1px;
+      margin-right: 6px; padding: 1px 5px;
+      background: rgba(6, 182, 212, 0.12);
+      border-radius: 4px;
+      vertical-align: middle;
+    }
+    #celestial-outlook-card-id .cel-out-event-countdown {
+      display: inline-block;
+      font-size: 9.5px; font-weight: 900;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 0.5px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    #celestial-outlook-card-id .cel-out-event-countdown.cel-out-countdown-near {
+      color: #94a3b8;
+    }
+    #celestial-outlook-card-id .cel-out-event-countdown.cel-out-countdown-urgent {
+      color: #f1c40f;
+      background: rgba(241, 196, 15, 0.15);
+      padding: 1px 5px; border-radius: 4px;
+      border: 1px solid rgba(241, 196, 15, 0.35);
+    }
+    #celestial-outlook-card-id .cel-out-event-trip-pill {
+      display: inline-block;
+      font-size: 9px; font-weight: 900;
+      color: #06b6d4;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      padding: 2px 6px;
+      background: rgba(6, 182, 212, 0.18);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      border-radius: 4px;
+      margin-left: 4px;
+      animation: cel_out_trip_pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes cel_out_trip_pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0); }
+      50%      { box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15); }
+    }
+
+    /* Phase 148 PR-N — Tier-2 polish: respect prefers-reduced-motion for entrance animation + trip pill pulse. */
+    @media (prefers-reduced-motion: reduce) {
+      #celestial-outlook-card-id .cel-out-event-card { animation: none !important; }
+      #celestial-outlook-card-id .cel-out-event-trip-pill { animation: none !important; }
+    }
   </style>
 
   <script>
@@ -240,6 +306,21 @@
 
         get api() {
           return (typeof window !== 'undefined' && window.API) || null;
+        },
+
+        /** Phase 148 PR-N — round-4 polish: shared helper to resolve the canonical
+         *  mission-window reference. Coalesces the duplicated resolver chain that was
+         *  inlined in _updateSummaryBadge, _bucketEvents, and _createCard. Returns
+         *  null OR {start, end}. Caller is responsible for `.getTime()` boundaries.
+         *
+         *  Mirrors the FNA widget's `_isEventInTrip` chain so the two panels speak the
+         *  same mission-context vocabulary.
+         */
+        _getMissionWindow: function () {
+          var mw = (this.config && this.config.missionWindow) ||
+                   (window.lastApiResult && (window.lastApiResult.missionWindow ||
+                                              (window.lastApiResult.weather && window.lastApiResult.weather.missionWindow)));
+          return (mw && mw.start && mw.end) ? mw : null;
         },
 
         /**
@@ -314,7 +395,7 @@
               '</div>' +
               '<div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">' +
                 '<div style="font-size:9px; opacity:0.5; font-weight:800; text-transform:uppercase; letter-spacing:1px;">180-Day Track</div>' +
-                '<button class="cel-out-refresh-btn" id="cel-out-refresh-btn">🔄 REFRESH</button>' +
+                '<button class="cel-out-refresh-btn" id="cel-out-refresh-btn" title="Refresh">🔄 REFRESH</button>' +
               '</div>' +
             '</div>' +
             '<div id="cel-out-stale" class="cel-out-stale-warning" style="display:none;">⚠️ Data is older than 5 months. Recommend refreshing for accuracy.</div>' +
@@ -418,6 +499,9 @@
             try {
               var d = new Date(data.lastUpdated);
               sync.innerText = 'SYNCED: ' + d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              // Phase 148 PR-N — Tier-2 polish: dynamic refresh-button title with last-fetched time.
+              var refreshBtn = document.getElementById('cel-out-refresh-btn');
+              if (refreshBtn) refreshBtn.title = 'Last refreshed ' + d.toLocaleString() + ' — click to refresh again';
               var fiveMonthsMs = 5 * 30 * 24 * 60 * 60 * 1000;
               if ((Date.now() - data.lastUpdated) > fiveMonthsMs) {
                 var stale = document.getElementById('cel-out-stale');
@@ -437,13 +521,86 @@
         _updateSummaryBadge: function () {
           var summary = document.getElementById('celestial-outlook-summary');
           if (!summary) return;
-          var n = this.state.events.length;
-          var label = n === 0 ? 'No Events'
-                    : (n === 1 ? '1 Celestial Event' : n + ' Celestial Events');
+          var events = this.state.events || [];
+          var n = events.length;
+          // Phase 148 PR-N — Tier-1 #2: closed-state next-event badge.
+          // Compute "Next: <event name> in <Nd>" with mission-aware tone.
+          var today = Date.now();
+          var nextEv = null;
+          for (var i = 0; i < events.length; i++) {
+            var t = new Date(events[i].date).getTime();
+            if (t >= today - 86400000) { nextEv = events[i]; break; }
+          }
+          var label, color;
+          if (n === 0) {
+            label = 'No Events';
+            color = 'rgba(255,255,255,0.4)';
+          } else if (nextEv) {
+            var days = Math.max(0, Math.floor((new Date(nextEv.date).getTime() - today) / 86400000));
+            var nameShort = (nextEv.name || '').replace(/^[^\w]+/, '').slice(0, 18);
+            if (days === 0)      label = 'Next: ' + nameShort + ' · today';
+            else if (days === 1) label = 'Next: ' + nameShort + ' · tomorrow';
+            else                 label = 'Next: ' + nameShort + ' · in ' + days + 'd';
+            // Color-code: cyan when ≤ 7d, muted when far,
+            // red when this event falls inside an active mission window.
+            // Phase 148 PR-N — round-4 polish: collapse resolver chain into shared helper.
+            var mw = this._getMissionWindow();
+            var startMs = mw ? new Date(mw.start).getTime() : null;
+            var endMs   = mw ? new Date(mw.end).getTime()   : null;
+            var evMs    = new Date(nextEv.date).getTime();
+            var inTrip = (startMs != null && endMs != null && evMs >= startMs && evMs <= endMs);
+            // Phase 148 PR-N — Tier-1 #2 round-2 polish: trip-overlap tone down. Red is reserved
+            // for alarms/severe — "event falls inside your trip window" is GOOD, not alarm-y.
+            // Use cyan + 🌟 prefix to communicate "trip match" without screaming.
+            if (inTrip)              { label = '🌟 ' + label; color = '#06b6d4'; }
+            else if (days <= 7)      color = '#06b6d4';  // near-term — cyan
+            else if (days <= 30)     color = 'rgba(6, 182, 212, 0.7)';
+            else                     color = 'rgba(255, 255, 255, 0.45)';
+          } else {
+            label = (n === 1 ? '1 Celestial Event' : n + ' Celestial Events');
+            color = '#06b6d4';
+          }
           summary.innerHTML = '• ' + label;
-          summary.style.color = n > 0 ? '#06b6d4' : 'rgba(255,255,255,0.4)';
+          summary.style.color = color;
           var icon = document.getElementById('celestial-outlook-icon-grid');
-          if (icon && n > 0) icon.innerText = '✨';
+          if (icon) {
+            // Phase 148 PR-N — Tier-2 polish: reset icon to 🔭 when filter yields 0
+            // (was ✨ stuck from a previous non-zero paint).
+            icon.innerText = n > 0 ? '✨' : '🔭';
+          }
+        },
+
+        /** Phase 148 PR-N — Tier-1 #1: mission-aware grouping.
+         *  Returns { buckets: {past,before,during,after}, tripWindow: {start,end}|null }
+         *  Pure: no DOM writes; caller appends.
+         *
+         *  Buckets:
+         *    - 'past'   — events with date < today
+         *    - 'during' — events inside [missionWindow.start, missionWindow.end]  (Phase 148 PR-N round-2: relevance-first)
+         *    - 'before' — events between today and missionWindow.start
+         *    - 'after'  — events with date > missionWindow.end
+         *  When no mission window is active, only 'past' + 'before' are emitted (the 'During Trip' header is suppressed).
+         *
+         *  Round 2 fix: previous version initialized bucket arrays but never pushed events when
+         *  mw === null, causing the panel to render zero events for users without an active trip.
+         *  Pre-initialize + push explicitly.
+         */
+        _bucketEvents: function (filtered) {
+          var today = Date.now();
+          // Phase 148 PR-N — round-4 polish: shared resolver via _getMissionWindow().
+          var mw = this._getMissionWindow();
+          var buckets = { past: [], before: [], during: [], after: [] };
+          var hasMw = !!mw;
+          var s = hasMw ? new Date(mw.start).getTime() : null;
+          var e = hasMw ? new Date(mw.end).getTime() : null;
+          for (var i = 0; i < filtered.length; i++) {
+            var t = new Date(filtered[i].date).getTime();
+            if (hasMw && t >= s && t <= e)      buckets.during.push(filtered[i]);
+            else if (hasMw && t > e)            buckets.after.push(filtered[i]);
+            else if (t < today)                buckets.past.push(filtered[i]);
+            else                                buckets.before.push(filtered[i]);
+          }
+          return { buckets: buckets, tripWindow: hasMw ? mw : null };
         },
 
         render: function () {
@@ -463,23 +620,51 @@
           });
 
           if (filtered.length === 0) {
-            container.innerHTML = '<div style="text-align:center; padding:30px 20px; opacity:0.5; font-size:12px;">No matching celestial events found.</div>';
+            // Phase 148 PR-N — Tier-2 polish: differentiate empty states.
+            var isFiltered = (CEL_OUT.state.typeFilter !== 'all') || !!CEL_OUT.state.searchQuery;
+            var emptyCopy = isFiltered
+              ? '<div style="text-align:center; padding:30px 20px; opacity:0.5; font-size:12px;">No matching celestial events found.<br><span style="opacity:0.6; font-size:10px; margin-top:8px; display:inline-block;">Try changing the type filter or clearing the search.</span></div>'                // Phase 148 PR-N — Tier-2 round-2 polish: empty-state voice consistency with the
+                // FloatingNearestAstroWidget "Quiet skies ahead — no major events detected."
+                : '<div style="text-align:center; padding:30px 20px; opacity:0.5; font-size:12px;">Quiet skies ahead — no major events detected in the next 180 days.</div>';
+            container.innerHTML = emptyCopy;
             return;
           }
 
-          var curMonth = '';
-          for (var i = 0; i < filtered.length; i++) (function (ev, idx) {
-            var d = new Date(ev.date);
-            var monthLabel = d.toLocaleString('default', { month: 'long', year: 'numeric' }).toUpperCase();
-            if (monthLabel !== curMonth) {
-              var h = document.createElement('div');
-              h.className = 'cel-out-month-header';
-              h.innerText = monthLabel;
-              container.appendChild(h);
-              curMonth = monthLabel;
+          // Phase 148 PR-N — Tier-1 #1: mission-aware grouping.
+          var grouped = this._bucketEvents(filtered);
+          var labels = {
+            past:   'PAST',
+            before: 'BEFORE YOUR TRIP',
+            during: (grouped.tripWindow ? '🌟 DURING YOUR TRIP' : 'DURING YOUR TRIP'),
+            after:  'AFTER YOUR TRIP'
+          };
+          // Phase 148 PR-N — Tier-1 #1 round-2 polish: relevance-first order (during-trip events
+          // surface above generic "before" upcoming events because trip overlap is more
+          // action-relevant than chronological-first).
+          var order = grouped.tripWindow ? ['past', 'during', 'before', 'after'] : ['past', 'before'];
+          var emittedCount = 0;
+          for (var b = 0; b < order.length; b++) {
+            var key = order[b];
+            var arr = grouped.buckets[key];
+            if (!arr || arr.length === 0) continue;
+            var countSuffix = arr.length === 1 ? ' · 1 event' : ' · ' + arr.length + ' events';
+            var hueClass = 'cel-out-month-header';
+            // During-trip section gets cyan-glow accent (Phase 148 PR-N Tier-1 #1 polish).
+            if (key === 'during') hueClass += ' cel-out-month-header-during';
+            var h = document.createElement('div');
+            h.className = hueClass;
+            h.innerText = labels[key] + countSuffix;
+            // During-trip section pulse animation gated on reduced-motion CSS.
+            container.appendChild(h);
+            for (var i = 0; i < arr.length; i++) {
+              var ev = arr[i];
+              var card = CEL_OUT._createCard(ev, emittedCount);
+              // Trip-overlap class for CSS hook (cyan glow + thicker border).
+              if (key === 'during') card.classList.add('cel-out-event-trip-overlap');
+              container.appendChild(card);
+              emittedCount++;
             }
-            container.appendChild(CEL_OUT._createCard(ev, idx));
-          })(filtered[i], i);
+          }
         },
 
         _createCard: function (ev, idx) {
@@ -518,6 +703,29 @@
             linkHtml = '<a href="' + link + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="NASA JPL Data"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>';
           }
 
+          // Phase 148 PR-N — Tier-1 #4: per-card weekday + countdown + trip-overlap chip.
+          var weekdayShort = date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+          // Phase 148 PR-N — round-5 polish: drop the unnecessary try/catch.
+          // new Date(undefined).getTime() returns NaN (never throws); NaN comparisons
+          // naturally short-circuit to false; _getMissionWindow() returns null cleanly
+          // when missing. The chain is pure arithmetic — no exceptions possible.
+          var tripOverlap = (function (cell) {
+            var mw = cell._getMissionWindow();
+            if (!mw) return false;
+            var t = date.getTime();
+            return t >= new Date(mw.start).getTime() && t <= new Date(mw.end).getTime();
+          }).call(this, this);
+          var daysToGo = Math.floor((date.getTime() - Date.now()) / 86400000);
+          var countdownLabel, countdownClass;
+          if (daysToGo < 0)       { countdownLabel = 'today'; countdownClass = ''; }
+          else if (daysToGo === 0){ countdownLabel = 'today'; countdownClass = 'cel-out-countdown-urgent'; }
+          else if (daysToGo < 7)  { countdownLabel = 'in ' + daysToGo + 'd'; countdownClass = 'cel-out-countdown-urgent'; }
+          else if (daysToGo < 30) { countdownLabel = daysToGo + 'd'; countdownClass = 'cel-out-countdown-near'; }
+          else                    { countdownLabel = Math.floor(daysToGo / 30) + 'mo'; countdownClass = ''; }
+          var countdownHtml = '<span class="cel-out-event-countdown ' + countdownClass + '">' + countdownLabel + '</span>';
+          var weekdayHtml = '<span class="cel-out-event-weekday">' + weekdayShort + '</span>';
+          var tripHtml = tripOverlap ? '<span class="cel-out-event-trip-pill">🌟 TRIP</span>' : '';
+
           card.innerHTML =
             '<div class="cel-out-event-date" title="' + (ev.type || '').toUpperCase() + '">' +
               '<span class="day">' + date.getDate() + '</span>' +
@@ -526,6 +734,7 @@
             '<div class="cel-out-event-info">' +
               '<span class="cel-out-event-name">' + nameHtml + timeHtml + '</span>' +
               '<span class="cel-out-event-type ' + typeClass + '">' + (ev.type || '') + '</span>' +
+              weekdayHtml + countdownHtml + tripHtml +
             '</div>' +
             '<div class="cel-out-event-actions">' +
               linkHtml +
@@ -590,6 +799,24 @@
       };
 
       window.AstroOutlook = CEL_OUT;
+
+      // Phase 148 PR-N — Tier-2 polish: Escape-to-close (collapse details).
+      // Awards keyboard users a fast close affordance without leaving the
+      // card region. No-ops when the panel isn't open OR when focus is on
+      // an input (the user is mid-type).
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        var card = document.getElementById('celestial-outlook-card-id');
+        if (!card || !card.open) return;
+        var t = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+        if (t === 'input' || t === 'textarea' || (e.target && e.target.isContentEditable)) return;
+        // Only close when focus is somewhere within the panel.
+        if (!card.contains(e.target)) return;
+        card.open = false;
+        // Move focus back to the summary so the user has a stable origin point.
+        var summ = card.querySelector('summary');
+        if (summ) summ.focus({ preventScroll: false });
+      });
     })();
   </script>
 </details>

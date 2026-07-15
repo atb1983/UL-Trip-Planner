@@ -1980,6 +1980,7 @@
 
         <?!= include('src/components/FloatingDashboardTripSummary'); ?>
 <?!= include('src/components/FloatingWeatherWidget'); ?>
+<?!= include('src/components/FloatingNearestAstroWidget'); ?>
         <?!= include('src/components/FloatingLifetimeMetrics'); ?>
       </div>
 
@@ -2191,7 +2192,7 @@
      so every state transition re-evaluates visibility. */
   window.globalUpdateDashboardTripWidgets = function() {
     var hasActiveTrip = !!(typeof lastApiResult !== 'undefined' && lastApiResult && !window.isMissionCompleted);
-    var widgetIds = ['floating-dashboard-trip-summary-card', 'dashboard-gear-checklist-card', 'dashboard-weather-outlook-card', 'dashboard-status-checklist-card', 'dashboard-route-map-card', 'dashboard-elevation-profile-card'];
+    var widgetIds = ['floating-dashboard-trip-summary-card', 'dashboard-gear-checklist-card', 'dashboard-weather-outlook-card', 'dashboard-status-checklist-card', 'dashboard-route-map-card', 'dashboard-elevation-profile-card', 'fw-nearest-astro-widget'];
     widgetIds.forEach(function(id) {
       var el = document.getElementById(id);
       if (el) el.classList.toggle('hidden', !hasActiveTrip);
@@ -2243,7 +2244,7 @@
     // Clear grid order
     try { localStorage.removeItem('fw_grid_order'); } catch (_) {}
     // Clear per-widget saved positions (matches FloatingWidget namespace convention)
-    var widgetNamespaces = ['dts_widget_v2', 'flm_widget', 'fqa_widget', 'fsg_widget', 'fwi_widget', 'fgp_widget', 'ss_widget'];
+    var widgetNamespaces = ['dts_widget_v2', 'flm_widget', 'fqa_widget', 'fsg_widget', 'fwi_widget', 'fna_widget', 'fgp_widget', 'ss_widget'];
     widgetNamespaces.forEach(function(ns) {
       try {
         localStorage.removeItem(ns + '_pos');
