@@ -128,6 +128,13 @@
     const tabEl = document.getElementById('trip-context-tab');
     const dayEl = document.getElementById('trip-context-day');
     if (!tabEl || !dayEl) return;
+
+    const activeTab = localStorage.getItem('last_active_tab');
+    if (activeTab === 'setup') {
+      tabEl.textContent = 'Setup';
+      dayEl.textContent = 'Configure';
+      return;
+    }
     // Tab name: read from the active mission step
     const activeStep = document.querySelector('.mission-step.active, .mission-step[aria-selected="true"]');
     if (activeStep) {
