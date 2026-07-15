@@ -472,6 +472,14 @@
       +     '<div class="db-summary-val">--</div>'
       +     '<div class="db-summary-lbl">' + _t('weather.skeleton.condition', 'Condition') + '</div>'
       +   '</div>'
+      +   '<div class="db-summary-box fww-skeleton" style="min-height: 60px;">'
+      +     '<div class="db-summary-val">--</div>'
+      +     '<div class="db-summary-lbl">' + _t('weather.skeleton.clouds', 'Clouds') + '</div>'
+      +   '</div>'
+      +   '<div class="db-summary-box fww-skeleton" style="min-height: 60px;">'
+      +     '<div class="db-summary-val">--</div>'
+      +     '<div class="db-summary-lbl">' + _t('weather.skeleton.humidity', 'Humidity') + '</div>'
+      +   '</div>'
       + '</div>';
     footerEl.innerHTML = '<span class="fww-loading">'
       + _t('weather.loading', 'Loading…') + '</span>';
@@ -515,10 +523,26 @@
 
   function _renderData(data, stale) {
     var tempVal = (data && typeof data.temp === 'number') ? Math.round(data.temp) : '--';
-    var feelVal = (data && typeof data.feel === 'number')
-      ? Math.round(data.feel) : '--';
+    // Phase 155 PR-N — parse feel robustly. The OWM formatSlot returns
+    // feel as a string like "19°C" (not a raw number), so the old
+    // `typeof === 'number'` check always failed and the widget showed
+    // "--". Parse the numeric portion from either a number or a
+    // "NN°C" / "NN°F" string.
+    var feelVal = '--';
+    if (data && data.feel != null) {
+      var _feelParsed = (typeof data.feel === 'number')
+        ? data.feel
+        : parseFloat(String(data.feel).replace(/°[CF]?/i, '').trim());
+      if (!isNaN(_feelParsed)) feelVal = Math.round(_feelParsed);
+    }
     var windVal = (data && typeof data.wind === 'number') ? Math.round(data.wind) : '--';
     var condVal = (data && data.condition) ? String(data.condition) : '--';
+    // Phase 155 PR-N — cloud coverage percentage from the OWM clouds.all
+    // field (0–100). Now included in the getCurrentWeather RPC return.
+    var cloudsVal = (data && typeof data.clouds === 'number') ? data.clouds : null;
+    // Phase 155 PR-N — humidity percentage (already in the RPC return but
+    // previously not displayed). 6th tile fills the 2×3 grid cleanly.
+    var humidityVal = (data && typeof data.humidity === 'number') ? data.humidity : null;
     var emoji = _emojiFor(data && data.condition, !!(data && data.isNight));
     var locLabel = data && data.location
       ? ' <span class="fww-location">' + data.location + '</span>'
@@ -549,6 +573,27 @@
       +       condVal + '</div>'
       +     '<div class="db-summary-lbl">'
       +       _t('dashboard.weather.widget.condition', 'Condition') + '</div>'
+      +   '</div>'
+      // Phase 155 PR-N — cloud coverage tile (5th grid cell).
+      // cloudsVal is 0–100 (the OWM clouds.all field). Shows a
+      // cloud-coverage emoji that scales with the percentage so the
+      // user gets a quick visual read without reading the number.
+      +   '<div class="db-summary-box">'
+      +     '<div class="db-summary-val" style="font-size: 22px;">'
+      +       (cloudsVal != null
+                ? ((cloudsVal <= 10 ? '☀️' : (cloudsVal <= 50 ? '⛅' : '☁️'))) + ' ' + cloudsVal + '%'
+                : '--')
+      +     '</div>'
+      +     '<div class="db-summary-lbl">'
+      +       _t('dashboard.weather.widget.clouds', 'Clouds') + '</div>'
+      +   '</div>'
+      // Phase 155 PR-N — humidity tile (6th grid cell, completes the 2×3 grid).
+      +   '<div class="db-summary-box">'
+      +     '<div class="db-summary-val" style="font-size: 22px;">'
+      +       (humidityVal != null ? '💧 ' + humidityVal + '%' : '--')
+      +     '</div>'
+      +     '<div class="db-summary-lbl">'
+      +       _t('dashboard.weather.widget.humidity', 'Humidity') + '</div>'
       +   '</div>'
       + '</div>';
 

@@ -383,6 +383,16 @@
         };
       }
 
+      // (e) Phase 156 PR-N — Initialise the saved-favourites table.
+      //     Fetches via API.rpc('getFavoritePlaces') + renders rows with
+      //     search / sort / select-all / bulk-delete / per-row actions.
+      //     Independently guarded so a failure here doesn't tank the
+      //     rest of the panel.
+      try {
+        if (typeof window.globalInitClpFavouritesTable === 'function') {
+          window.globalInitClpFavouritesTable();
+        }
+      } catch (e) { console.warn('[cl-current-location] init favourites table failed:', e); }
 
     });
   }
@@ -1056,6 +1066,80 @@
     '@media (max-width: 600px) {',
     '  .clp-read-empty-icon { font-size: 26px; }',
     '  .clp-read-empty-headline { font-size: 14px; }',
+    '}',
+    // ─── Phase 156 PR-N — Favourites table (.clp-fav-*) ─────────────────────────
+    // Full-width section spanning both grid columns. Matches the .clp-card
+    // chrome (gradient bg, border, radius) for visual continuity.
+    '.clp-fav-section { grid-column: 1 / -1; margin-top: 4px; }',
+    '.clp-fav-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }',
+    '.clp-fav-count { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-right: auto; white-space: nowrap; }',
+    // search input
+    '.clp-fav-search { position: relative; flex: 0 1 220px; min-width: 140px; }',
+    '.clp-fav-search input { width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; color: #f1f5f9; font-size: 13px; font-weight: 500; padding: 8px 12px 8px 32px; font-family: inherit; outline: none; transition: border-color 0.18s ease, box-shadow 0.18s ease; }',
+    '.clp-fav-search input::placeholder { color: #64748b; }',
+    '.clp-fav-search input:focus { border-color: rgba(6,182,212,0.45); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }',
+    '.clp-fav-search .clp-fav-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; opacity: 0.5; pointer-events: none; }',
+    // Phase 156c PR-N — Add button (sits next to the search input in the
+    // toolbar). Disabled until the user types something. Matches the
+    // .clp-action-btn outlined-chip style for visual continuity.
+    '.clp-fav-add-btn { flex-shrink: 0; background: rgba(16,185,129,0.10); border: 1px solid rgba(16,185,129,0.28); color: #10b981; padding: 8px 14px; border-radius: 10px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer; transition: all 0.16s ease; font-family: inherit; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }',
+    '.clp-fav-add-btn:not(:disabled):hover { background: rgba(16,185,129,0.20); border-color: rgba(16,185,129,0.45); filter: brightness(1.1); transform: translateY(-1px); }',
+    '.clp-fav-add-btn:not(:disabled):active { transform: translateY(0); }',
+    '.clp-fav-add-btn:disabled { opacity: 0.35; cursor: not-allowed; background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.06); color: #64748b; }',
+    '.clp-fav-add-btn:focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }',
+    // sort dropdown
+    '.clp-fav-sort { position: relative; }',
+    '.clp-fav-sort select { appearance: none; -webkit-appearance: none; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; color: #f1f5f9; font-size: 12px; font-weight: 700; padding: 8px 28px 8px 12px; font-family: inherit; cursor: pointer; outline: none; transition: border-color 0.18s ease; }',
+    '.clp-fav-sort select:hover { border-color: rgba(255,255,255,0.15); }',
+    '.clp-fav-sort select:focus { border-color: rgba(6,182,212,0.45); }',
+    '.clp-fav-sort .clp-fav-sort-arrow { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 9px; opacity: 0.5; pointer-events: none; }',
+    '.clp-fav-sort select option { background: #1a1a2e; color: #f1f5f9; }',
+    // table
+    '.clp-fav-table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); }',
+    '.clp-fav-table { width: 100%; border-collapse: collapse; font-size: 13px; }',
+    '.clp-fav-table thead th { background: rgba(255,255,255,0.02); padding: 10px 14px; text-align: left; font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; color: #6b7280; border-bottom: 1px solid rgba(255,255,255,0.06); white-space: nowrap; }',
+    '.clp-fav-table thead th.clp-fav-th-checkbox { width: 40px; text-align: center; }',
+    '.clp-fav-table thead th.clp-fav-th-coords { width: 170px; }',
+    '.clp-fav-table thead th.clp-fav-th-actions { width: 110px; text-align: center; }',
+    '.clp-fav-table tbody tr { border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.15s ease; }',
+    '.clp-fav-table tbody tr:last-child { border-bottom: none; }',
+    '.clp-fav-table tbody tr:hover { background: rgba(6,182,212,0.04); }',
+    '.clp-fav-table tbody tr.clp-fav-row-selected { background: rgba(6,182,212,0.08); }',
+    '.clp-fav-table tbody td { padding: 11px 14px; vertical-align: middle; }',
+    '.clp-fav-table tbody td.clp-fav-td-checkbox { text-align: center; }',
+    '.clp-fav-table tbody td.clp-fav-td-actions { text-align: center; white-space: nowrap; }',
+    '.clp-fav-name { font-weight: 700; color: #f1f5f9; word-break: break-word; }',
+    '.clp-fav-coords { font-family: ui-monospace, monospace; font-size: 10.5px; color: #94a3b8; white-space: nowrap; }',
+    // checkboxes
+    '.clp-fav-check { width: 16px; height: 16px; accent-color: #06b6d4; cursor: pointer; vertical-align: middle; }',
+    // row action buttons
+    '.clp-fav-row-btn { background: none; border: 1px solid transparent; border-radius: 8px; padding: 5px 7px; font-size: 13px; line-height: 1; cursor: pointer; color: #94a3b8; transition: all 0.16s ease; display: inline-flex; align-items: center; justify-content: center; min-width: 30px; min-height: 30px; }',
+    '.clp-fav-row-btn:hover { background: rgba(255,255,255,0.08); color: #fff; border-color: rgba(255,255,255,0.10); }',
+    '.clp-fav-row-btn.clp-fav-btn-del:hover { background: rgba(255,118,117,0.12); color: #ff7675; border-color: rgba(255,118,117,0.25); }',
+    // bulk actions bar
+    '.clp-fav-bulk { display: none; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 14px; background: rgba(255,118,117,0.06); border: 1px solid rgba(255,118,117,0.18); border-radius: 10px; }',
+    '.clp-fav-bulk.is-active { display: flex; }',
+    '.clp-fav-bulk-count { font-size: 12px; font-weight: 700; color: #ff7675; }',
+    '.clp-fav-bulk-btn { background: rgba(255,118,117,0.12); border: 1px solid rgba(255,118,117,0.25); color: #ff7675; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; transition: all 0.16s; font-family: inherit; }',
+    '.clp-fav-bulk-btn:hover { background: rgba(255,118,117,0.20); filter: brightness(1.1); }',
+    '.clp-fav-bulk-cancel { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: #94a3b8; padding: 6px 14px; border-radius: 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; transition: all 0.16s; font-family: inherit; }',
+    '.clp-fav-bulk-cancel:hover { background: rgba(255,255,255,0.08); color: #fff; }',
+    // empty + loading + error states
+    '.clp-fav-empty { padding: 32px 20px; text-align: center; color: #6b7280; }',
+    '.clp-fav-empty-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.6; }',
+    '.clp-fav-empty-text { font-size: 13px; font-weight: 600; }',
+    '.clp-fav-empty-sub { font-size: 11px; color: #4b5563; margin-top: 4px; }',
+    '.clp-fav-loading { padding: 28px 20px; text-align: center; }',
+    '.clp-fav-loading .spinner-ring { border-top-color: var(--accent); margin: 0 auto 8px; }',
+    '.clp-fav-error { padding: 20px; text-align: center; color: #ff7675; font-size: 12px; }',
+    '.clp-fav-no-match { padding: 24px 20px; text-align: center; color: #6b7280; font-size: 12px; }',
+    // responsive
+    '@media (max-width: 600px) {',
+    '  .clp-fav-search { flex: 1 1 100%; }',
+    '  .clp-fav-sort { flex: 0 0 auto; }',
+    '  .clp-fav-table thead th.clp-fav-th-coords { display: none; }',
+    '  .clp-fav-table tbody td.clp-fav-coords-cell { display: none; }',
+    '  .clp-fav-table { font-size: 12px; }',
     '}'
   ].join('\n');
 
@@ -1178,10 +1262,454 @@
             : '<div style="color:#ff7675;">LocationInputV2 unavailable — open Developer console for diagnostics.</div>') +
           '<div id="home-v2-recent" class="clp-recent-locations"></div>' +
         '</div>' +
+        // SECTION 3 — Saved Favourites table (Phase 156 PR-N). Spans both
+        // grid columns via .clp-fav-section { grid-column: 1 / -1 }. The
+        // table body is populated by globalInitClpFavouritesTable() which
+        // fetches via API.rpc('getFavoritePlaces') and renders rows with
+        // search / sort / select-all / bulk-delete / per-row actions.
+        '<div class="clp-card clp-fav-section">' +
+          '<div class="clp-eyebrow">SAVED FAVOURITES</div>' +
+          // toolbar: count + search + sort-by
+          '<div class="clp-fav-toolbar">' +
+            '<span class="clp-fav-count" id="clp-fav-count"></span>' +
+            '<div class="clp-fav-search">' +
+              '<span class="clp-fav-search-icon">🔍</span>' +
+              '<input type="text" id="clp-fav-search-input" placeholder="Search or type a name to add…" autocomplete="off" aria-label="Search or add a favourite" />' +
+            '</div>' +
+            '<button type="button" class="clp-fav-add-btn" id="clp-fav-add-btn" disabled title="Add the typed name as a new favourite">➕ Add</button>' +
+            '<div class="clp-fav-sort">' +
+              '<select id="clp-fav-sort-select" aria-label="Sort favourites by">' +
+                '<option value="name-asc">Name A→Z</option>' +
+                '<option value="name-desc">Name Z→A</option>' +
+                '<option value="recent">Most Recent</option>' +
+              '</select>' +
+              '<span class="clp-fav-sort-arrow">▼</span>' +
+            '</div>' +
+          '</div>' +
+          // bulk actions bar (hidden until ≥1 row selected)
+          '<div class="clp-fav-bulk" id="clp-fav-bulk">' +
+            '<span class="clp-fav-bulk-count" id="clp-fav-bulk-count"></span>' +
+            '<button type="button" class="clp-fav-bulk-btn" id="clp-fav-bulk-delete" title="Delete all selected favourites">🗑️ Delete Selected</button>' +
+            '<button type="button" class="clp-fav-bulk-cancel" id="clp-fav-bulk-cancel">Cancel</button>' +
+          '</div>' +
+          // table — body is populated by JS; the wrap provides overflow-x
+          '<div class="clp-fav-table-wrap">' +
+            '<table class="clp-fav-table">' +
+              '<thead>' +
+                '<tr>' +
+                  '<th class="clp-fav-th-checkbox"><input type="checkbox" class="clp-fav-check" id="clp-fav-select-all" aria-label="Select all favourites" /></th>' +
+                  '<th>Name</th>' +
+                  '<th class="clp-fav-th-coords">Coordinates</th>' +
+                  '<th class="clp-fav-th-actions">Actions</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody id="clp-fav-tbody"></tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>' +
       '</div>'
     );
   }
   window.globalBuildCurrentLocationPanelHtml = globalBuildCurrentLocationPanelHtml;
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // PHASE 156 PR-N — Favourites table client-side logic.
+  // globalInitClpFavouritesTable() fetches saved favourite places via
+  // API.rpc('getFavoritePlaces'), renders them into #clp-fav-tbody with
+  // per-row actions (set as home / plan trip / delete), and wires the
+  // toolbar controls: search filter, sort-by dropdown, select-all
+  // checkbox, and bulk delete. All state is module-scoped to this
+  // function so re-opens cleanly. The table reuses the existing RPC
+  // contract (getFavoritePlaces → array of { name, lat, lon, ... })
+  // and deleteFavoritePlace(name) — same calls DialogSavedLocation uses.
+  // CSS is in CLP_CSS under .clp-fav-* (no global bleed).
+  // ═══════════════════════════════════════════════════════════════════════════
+  function globalInitClpFavouritesTable() {
+    var tbody = document.getElementById('clp-fav-tbody');
+    if (!tbody) return;
+
+    // Module-scoped state for this table instance.
+    var _favs = [];
+    var _filtered = [];
+    var _searchTerm = '';
+    var _sortBy = 'name-asc';
+    var _selectedNames = {};
+
+    function _esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function _formatCoords(lat, lon) {
+      if (typeof lat !== 'number' || typeof lon !== 'number') return '—';
+      return lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°';
+    }
+
+    function _showLoading() {
+      tbody.innerHTML = '<tr><td colspan="4"><div class="clp-fav-loading"><div class="spinner-ring" style="border-top-color:var(--accent);margin:0 auto;"></div></div></td></tr>';
+    }
+
+    function _showError(msg) {
+      tbody.innerHTML = '<tr><td colspan="4"><div class="clp-fav-error">' + _esc(msg) + '</div></td></tr>';
+    }
+
+    function _showEmpty() {
+      tbody.innerHTML = '<tr><td colspan="4"><div class="clp-fav-empty"><div class="clp-fav-empty-icon">⭐</div><div class="clp-fav-empty-text">No saved favourites yet</div><div class="clp-fav-empty-sub">Save locations from the map or trip planner to see them here.</div></div></td></tr>';
+    }
+
+    function _showNoMatch() {
+      tbody.innerHTML = '<tr><td colspan="4"><div class="clp-fav-no-match">No favourites match your search.</div></td></tr>';
+    }
+
+    function _updateCount() {
+      var countEl = document.getElementById('clp-fav-count');
+      if (countEl) {
+        var n = _favs.length;
+        countEl.textContent = n + (n === 1 ? ' favourite' : ' favourites');
+      }
+    }
+
+    function _applyFilterAndSort() {
+      // Filter by search term (case-insensitive name match).
+      _filtered = _favs.filter(function (f) {
+        if (!_searchTerm) return true;
+        var name = (f.name || '').toLowerCase();
+        return name.indexOf(_searchTerm) >= 0;
+      });
+      // Sort.
+      _filtered.sort(function (a, b) {
+        var an = (a.name || '').toLowerCase();
+        var bn = (b.name || '').toLowerCase();
+        if (_sortBy === 'name-asc') return an < bn ? -1 : an > bn ? 1 : 0;
+        if (_sortBy === 'name-desc') return an > bn ? -1 : an < bn ? 1 : 0;
+        if (_sortBy === 'recent') {
+          var ad = a.createdAt || a.updatedAt || '';
+          var bd = b.createdAt || b.updatedAt || '';
+          return bd < ad ? -1 : bd > ad ? 1 : 0;
+        }
+        return 0;
+      });
+    }
+
+    function _updateBulkBar() {
+      var selectedCount = Object.keys(_selectedNames).length;
+      var bulkBar = document.getElementById('clp-fav-bulk');
+      var bulkCount = document.getElementById('clp-fav-bulk-count');
+      if (bulkBar) {
+        if (selectedCount > 0) bulkBar.classList.add('is-active');
+        else bulkBar.classList.remove('is-active');
+      }
+      if (bulkCount) {
+        bulkCount.textContent = selectedCount + (selectedCount === 1 ? ' selected' : ' selected');
+      }
+      // Update select-all checkbox state.
+      var selectAll = document.getElementById('clp-fav-select-all');
+      if (selectAll) {
+        var visibleNames = _filtered.map(function (f) { return f.name; });
+        var allSelected = visibleNames.length > 0 && visibleNames.every(function (n) { return _selectedNames[n]; });
+        selectAll.checked = allSelected;
+        selectAll.indeterminate = !allSelected && visibleNames.some(function (n) { return _selectedNames[n]; });
+      }
+    }
+
+    function _renderRows() {
+      if (_filtered.length === 0) {
+        if (_searchTerm) { _showNoMatch(); } else { _showEmpty(); }
+        _updateBulkBar();
+        return;
+      }
+      var html = _filtered.map(function (f) {
+        var name = f.name || 'Unknown';
+        var lat = (typeof f.lat === 'number') ? f.lat : (f.lat ? parseFloat(f.lat) : null);
+        var lon = (typeof f.lon === 'number') ? f.lon : (f.lon ? parseFloat(f.lon) : null);
+        var isSelected = !!_selectedNames[name];
+        return (
+          '<tr class="clp-fav-row' + (isSelected ? ' clp-fav-row-selected' : '') + '" data-fav-name="' + _esc(name) + '">' +
+            '<td class="clp-fav-td-checkbox"><input type="checkbox" class="clp-fav-check clp-fav-row-check"' + (isSelected ? ' checked' : '') + ' aria-label="Select ' + _esc(name) + '" /></td>' +
+            '<td><span class="clp-fav-name">' + _esc(name) + '</span></td>' +
+            '<td class="clp-fav-coords-cell"><span class="clp-fav-coords">' + _formatCoords(lat, lon) + '</span></td>' +
+            '<td class="clp-fav-td-actions">' +
+              '<button type="button" class="clp-fav-row-btn clp-fav-btn-home" title="Set as home location" aria-label="Set ' + _esc(name) + ' as home location" data-fav-lat="' + (lat || '') + '" data-fav-lon="' + (lon || '') + '">🏠</button>' +
+              '<button type="button" class="clp-fav-row-btn clp-fav-btn-plan" title="Plan trip from here" aria-label="Plan trip from ' + _esc(name) + '" data-fav-lat="' + (lat || '') + '" data-fav-lon="' + (lon || '') + '" data-fav-name="' + _esc(name) + '">🚀</button>' +
+              '<button type="button" class="clp-fav-row-btn clp-fav-btn-del" title="Delete favourite" aria-label="Delete ' + _esc(name) + '" data-fav-name="' + _esc(name) + '">🗑️</button>' +
+            '</td>' +
+          '</tr>'
+        );
+      }).join('');
+      tbody.innerHTML = html;
+      _wireRowEvents();
+      _updateBulkBar();
+    }
+
+    function _wireRowEvents() {
+      // Per-row checkboxes.
+      var rowChecks = tbody.querySelectorAll('.clp-fav-row-check');
+      rowChecks.forEach(function (cb) {
+        cb.addEventListener('change', function () {
+          var tr = cb.closest('tr');
+          if (!tr) return;
+          var name = tr.getAttribute('data-fav-name');
+          if (!name) return;
+          if (cb.checked) {
+            _selectedNames[name] = true;
+            tr.classList.add('clp-fav-row-selected');
+          } else {
+            delete _selectedNames[name];
+            tr.classList.remove('clp-fav-row-selected');
+          }
+          _updateBulkBar();
+        });
+      });
+      // Set-as-home buttons.
+      var homeBtns = tbody.querySelectorAll('.clp-fav-btn-home');
+      homeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          if (e) e.stopPropagation();
+          var lat = parseFloat(btn.getAttribute('data-fav-lat'));
+          var lon = parseFloat(btn.getAttribute('data-fav-lon'));
+          var tr = btn.closest('tr');
+          var name = tr ? tr.getAttribute('data-fav-name') : '';
+          if (isNaN(lat) || isNaN(lon) || !name) return;
+          try {
+            localStorage.setItem('user_location_coords', JSON.stringify({ lat: lat, lon: lon }));
+            localStorage.setItem('user_location_name', name);
+          } catch (_) {}
+          if (typeof window.globalUpdateCurrentLocationSidebarLabel === 'function') {
+            try { window.globalUpdateCurrentLocationSidebarLabel(); } catch (_) {}
+          }
+          // Refresh the read-state card + V2 input so the panel reflects
+          // the new home location immediately (same-panel visual sync).
+          if (typeof window.globalRestoreLocationFromStorageV2 === 'function') {
+            try { window.globalRestoreLocationFromStorageV2('home-v2'); } catch (_) {}
+          }
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('🏠 Home location set to ' + name, 'success');
+          }
+        });
+      });
+      // Plan-trip buttons.
+      var planBtns = tbody.querySelectorAll('.clp-fav-btn-plan');
+      planBtns.forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          if (e) e.stopPropagation();
+          var lat = parseFloat(btn.getAttribute('data-fav-lat'));
+          var lon = parseFloat(btn.getAttribute('data-fav-lon'));
+          var name = btn.getAttribute('data-fav-name') || '';
+          if (isNaN(lat) || isNaN(lon)) return;
+          // Set as destination then trigger the fresh-trip flow.
+          try {
+            localStorage.setItem('dest_location_coords', JSON.stringify({ lat: lat, lon: lon }));
+            localStorage.setItem('dest_location_name', name);
+          } catch (_) {}
+          if (typeof window.globalConfirmStartFreshTrip === 'function') {
+            window.globalConfirmStartFreshTrip();
+          } else if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Trip planner is loading… try again in a moment.', 'info');
+          }
+        });
+      });
+      // Delete buttons.
+      var delBtns = tbody.querySelectorAll('.clp-fav-btn-del');
+      delBtns.forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          if (e) e.stopPropagation();
+          var name = btn.getAttribute('data-fav-name');
+          var tr = btn.closest('tr');
+          if (!name) return;
+          _deleteSingle(name, tr);
+        });
+      });
+    }
+
+    function _deleteSingle(name, tr) {
+      if (!name) return;
+      if (typeof window.API === 'undefined' || !window.API.rpc) return;
+      // Optimistic UI: fade the row out. The tr reference is passed from
+      // the click handler (btn.closest('tr')) — avoids querySelector with
+      // potentially-unsafe name strings (CSS.escape is for identifiers,
+      // not attribute selector string values; a name with a double-quote
+      // would break the selector). Code-Reviewer Fix #1.
+      if (tr) { tr.style.opacity = '0.35'; tr.style.pointerEvents = 'none'; }
+      window.API.rpc('deleteFavoritePlace', name).then(function (res) {
+        if (res) {
+          // Remove from local arrays + selected set.
+          _favs = _favs.filter(function (f) { return f.name !== name; });
+          delete _selectedNames[name];
+          _applyFilterAndSort();
+          _renderRows();
+          _updateCount();
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Favourite deleted', 'success');
+          }
+        }
+      }).catch(function (err) {
+        console.error('[clp-fav] deleteFavoritePlace failed:', err);
+        if (tr) { tr.style.opacity = ''; tr.style.pointerEvents = ''; }
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Failed to delete favourite', 'error');
+        }
+      });
+    }
+
+    function _deleteBulk() {
+      var names = Object.keys(_selectedNames);
+      if (names.length === 0) return;
+      // Disable the bulk bar buttons during deletion.
+      var bulkDeleteBtn = document.getElementById('clp-fav-bulk-delete');
+      if (bulkDeleteBtn) bulkDeleteBtn.disabled = true;
+      var promises = names.map(function (name) {
+        return window.API.rpc('deleteFavoritePlace', name);
+      });
+      Promise.allSettled(promises).then(function (results) {
+        var succeeded = [];
+        var failed = [];
+        results.forEach(function (r, i) {
+          if (r.status === 'fulfilled' && r.value) succeeded.push(names[i]);
+          else failed.push(names[i]);
+        });
+        // Remove succeeded from local arrays.
+        _favs = _favs.filter(function (f) { return !succeeded.includes(f.name); });
+        succeeded.forEach(function (n) { delete _selectedNames[n]; });
+        _applyFilterAndSort();
+        _renderRows();
+        _updateCount();
+        if (bulkDeleteBtn) bulkDeleteBtn.disabled = false;
+        if (typeof window.globalShowToast === 'function') {
+          if (failed.length > 0) {
+            window.globalShowToast('Deleted ' + succeeded.length + ', failed ' + failed.length, 'error');
+          } else {
+            window.globalShowToast('Deleted ' + succeeded.length + (succeeded.length === 1 ? ' favourite' : ' favourites'), 'success');
+          }
+        }
+      });
+    }
+
+    function _refresh() {
+      _showLoading();
+      if (typeof window.API === 'undefined' || !window.API.rpc) {
+        _showError('API unavailable — please refresh the page.');
+        return;
+      }
+      window.API.rpc('getFavoritePlaces').then(function (data) {
+        _favs = (Array.isArray(data)) ? data : [];
+        _applyFilterAndSort();
+        _renderRows();
+        _updateCount();
+      }).catch(function (err) {
+        console.error('[clp-fav] getFavoritePlaces failed:', err);
+        _showError('Failed to load favourites');
+      });
+    }
+
+    // Wire toolbar controls.
+    var searchInput = document.getElementById('clp-fav-search-input');
+    var addBtn = document.getElementById('clp-fav-add-btn');
+    if (searchInput) {
+      var _searchTimer = null;
+      searchInput.addEventListener('input', function () {
+        // Phase 156c PR-N — toggle Add button enabled state based on
+        // whether the input has non-empty text. The Add button calls
+        // addFavoritePlaceEnriched({ name }) with the typed text.
+        var hasText = (searchInput.value || '').trim().length > 0;
+        if (addBtn) addBtn.disabled = !hasText;
+        clearTimeout(_searchTimer);
+        _searchTimer = setTimeout(function () {
+          _searchTerm = (searchInput.value || '').toLowerCase().trim();
+          _applyFilterAndSort();
+          _renderRows();
+        }, 180);
+      });
+      // Phase 156c PR-N — Enter key in the search input adds the typed
+      // name as a favourite (if the Add button is enabled). Matches the
+      // UX pattern of type-a-name + Enter = save.
+      searchInput.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          if (addBtn && !addBtn.disabled) {
+            _addFromInput();
+          }
+        }
+      });
+    }
+    // Phase 156c PR-N — Add button click handler. Calls the
+    // addFavoritePlaceEnriched RPC with { name } (same contract as
+    // DialogSavedLocation.html line 2480). On success: clears the
+    // input, disables the Add button, refreshes the table. On error
+    // (duplicate name / network): shows a toast with the server error.
+    if (addBtn) {
+      addBtn.addEventListener('click', function () { _addFromInput(); });
+    }
+    function _addFromInput() {
+      if (!searchInput) return;
+      var name = (searchInput.value || '').trim();
+      if (!name) return;
+      if (typeof window.API === 'undefined' || !window.API.rpc) return;
+      // Disable button + show adding state.
+      if (addBtn) { addBtn.disabled = true; addBtn.textContent = '⏳ Adding…'; }
+      window.API.rpc('addFavoritePlaceEnriched', { name: name }).then(function (res) {
+        // Success — clear input, restore button label, refresh table.
+        searchInput.value = '';
+        if (addBtn) { addBtn.disabled = true; addBtn.textContent = '➕ Add'; }
+        // Add the new item to the local array + re-render.
+        var newFav = (res && typeof res === 'object') ? res : { name: name };
+        if (!_favs.some(function (f) { return f.name === name; })) {
+          _favs.push(newFav);
+        }
+        _searchTerm = '';
+        _applyFilterAndSort();
+        _renderRows();
+        _updateCount();
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('⭐ Added "' + name + '" to favourites', 'success');
+        }
+      }).catch(function (err) {
+        // Error — restore button label + re-enable (input still has text).
+        if (addBtn) { addBtn.disabled = false; addBtn.textContent = '➕ Add'; }
+        console.error('[clp-fav] addFavoritePlaceEnriched failed:', err);
+        var errMsg = (err && err.message) ? err.message : 'Failed to add favourite';
+        // The server throws a user-readable error for duplicate names —
+        // surface it directly in the toast.
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(errMsg, 'error');
+        }
+      });
+    }
+    var sortSelect = document.getElementById('clp-fav-sort-select');
+    if (sortSelect) {
+      sortSelect.addEventListener('change', function () {
+        _sortBy = sortSelect.value || 'name-asc';
+        _applyFilterAndSort();
+        _renderRows();
+      });
+    }
+    var selectAll = document.getElementById('clp-fav-select-all');
+    if (selectAll) {
+      selectAll.addEventListener('change', function () {
+        var checked = selectAll.checked;
+        _filtered.forEach(function (f) {
+          if (checked) _selectedNames[f.name] = true;
+          else delete _selectedNames[f.name];
+        });
+        _renderRows();
+      });
+    }
+    var bulkDeleteBtn = document.getElementById('clp-fav-bulk-delete');
+    if (bulkDeleteBtn) {
+      bulkDeleteBtn.addEventListener('click', function () { _deleteBulk(); });
+    }
+    var bulkCancelBtn = document.getElementById('clp-fav-bulk-cancel');
+    if (bulkCancelBtn) {
+      bulkCancelBtn.addEventListener('click', function () {
+        _selectedNames = {};
+        _renderRows();
+      });
+    }
+
+    // Initial fetch + render.
+    _refresh();
+  }
+  window.globalInitClpFavouritesTable = globalInitClpFavouritesTable;
 
   // Phase 152 PR-N2 teardown — this banner referenced the inline
   // Leaflet mini-map popover (`#clp-map-picker`) that was removed per

@@ -550,9 +550,11 @@
         } catch (_e) {}
         return false;
       } },
-    { key: 'wisdom', label: 'Wisdom', icon: '💡',
-      badges: ['ULTRALIGHT WISDOM'],
-      isEnabled: function () { return localStorage.getItem('insp_tips') !== 'false'; } },
+    // Phase 155b PR-N — 'wisdom' category removed from the picker.
+    // Tips now live in the dedicated FloatingMissionTips widget, so
+    // filtering inspiration by 'wisdom' would yield zero results
+    // (the TIP selectionPool entry was removed). The `insp_tips`
+    // localStorage setting is still respected by the new widget.
   ];
 
   function _inspirationCategoryByKey(key) {
@@ -938,8 +940,11 @@
       moon: localStorage.getItem('insp_moon') !== 'false',
       activities: localStorage.getItem('insp_activities') !== 'false',
       favorites: localStorage.getItem('insp_favorites') !== 'false',
-      discovery: localStorage.getItem('insp_discovery') !== 'false',
-      tips: localStorage.getItem('insp_tips') !== 'false'
+      discovery: localStorage.getItem('insp_discovery') !== 'false'
+      // Phase 155b PR-N — 'tips' removed from inspSettings. Mission tips
+      // now live in the dedicated FloatingMissionTips widget which checks
+      // localStorage.insp_tips directly. The inspSettings.tips field was
+      // only consumed by the removed Strategy E block.
     };
 
     const handleAllData = (saved, discoveryPlaces = [], astroData = {}, isCached = false) => {
@@ -1141,34 +1146,14 @@
         });
       }
 
-      // --- Strategy E: Fallback Wisdom (Ensures pool is never empty) ---
-      // Only add tips if the setting is enabled
-      if (inspSettings.tips) {
-        const tipTexts = [
-          'Smartwater bottles are the gold standard for ultralight hydration.',
-          'A frameless pack works best when your base weight is under 10 lbs.',
-          'Alpha Direct fleece is the best warmth-to-weight ratio for active layers.',
-          'DCF (Dyneema) is waterproof but degrades in UV — use a pack liner instead.',
-          'A 1/8" thinlight pad under your main pad adds warmth and doubles as a sit pad.',
-          'Trekking poles save your knees and double as tent poles for trekking pole tents.',
-          'Esbit tabs are lighter than canisters for short trips in warm weather.',
-          'A bidet is lighter and more sustainable than packing out toilet paper.',
-          'Ditch the stuff sacks — use your pack itself as your compression system.',
-          'A wind shirt is one of the most versatile pieces for active insulation.'
-        ];
-        selectionPool.push({
-          type: 'TIP',
-          badge: '💡 ULTRALIGHT WISDOM',
-          icon: '🚀',
-          title: 'Technical Insight',
-          text: `<span class="insp-highlight-act">Mission Tip:</span> ${tipTexts[Math.floor(Math.random() * tipTexts.length)]}`,
-          img: FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
-          place: { name: userLocName, distAway: 0 },
-          activity: 'Planning 📋',
-          time: '0',
-        weight: 3 + Math.random() * 3 // Random base 3-6 so tips actually show up
-      });
-    }
+      // Phase 155b PR-N — Strategy E (Fallback Wisdom / Mission Tips) removed.
+      // Tips now live in the dedicated FloatingMissionTips widget
+      // (src/components/FloatingMissionTips.html) which rotates a new tip
+      // every 60 seconds. The `insp_tips` localStorage setting is still
+      // consulted by the new widget's Preferences toggle. The tipTexts
+      // array + the TIP selectionPool.push block were moved verbatim to
+      // the new widget's TIP_POOL constant (extended with additional tips).
+      // See ARCHITECTURE.md §11.1 Phase 155b PR-N row.
 
     // --- Strategy F: Photography — Sunrise / Sunset / Golden Hour / Blue Hour / Season ---
     // Pure client-side approximation: solar declination + hour-angle formula
