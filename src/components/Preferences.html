@@ -18,14 +18,14 @@
    */
 
   const PREFERENCES_NAV = [
-    { id: 'preferences', label: 'Preferences', icon: '🎨', section: 'sec-preferences' },
-    { id: 'plugins',      label: 'Extensions',     icon: '🧩', section: 'sec-plugins', proOnly: true },
-    { id: 'apikeys',     label: 'API Keys',    icon: '🔑', section: 'sec-apikeys' },
-    { id: 'notifications', label: 'Notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
-    { id: 'inspiration',  label: 'Inspiration',  icon: '🚀', section: 'sec-inspiration', proOnly: true },
-    { id: 'support',      label: 'Support',     icon: '☕', section: 'sec-support' },
-    { id: 'network',       label: 'Network',      icon: '📡', section: 'sec-network' },
-    { id: 'developer',    label: 'Developer',    icon: '🛠️', section: 'sec-developer', devOnly: true }
+    { id: 'preferences', label: 'Preferences', i18nKey: 'preferences.quickjump.preferences', icon: '🎨', section: 'sec-preferences' },
+    { id: 'plugins',      label: 'Extensions',     i18nKey: 'preferences.quickjump.plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
+    { id: 'apikeys',     label: 'API Keys',    i18nKey: 'preferences.quickjump.apikeys',     icon: '🔑', section: 'sec-apikeys' },
+    { id: 'notifications', label: 'Notifications', i18nKey: 'preferences.quickjump.notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
+    { id: 'inspiration',  label: 'Inspiration',  i18nKey: 'preferences.quickjump.inspiration', icon: '🚀', section: 'sec-inspiration', proOnly: true },
+    { id: 'support',      label: 'Support',     i18nKey: 'preferences.quickjump.support',     icon: '☕', section: 'sec-support' },
+    { id: 'network',       label: 'Network',      i18nKey: 'preferences.quickjump.network',     icon: '📡', section: 'sec-network' },
+    { id: 'developer',    label: 'Developer',    i18nKey: 'preferences.quickjump.developer',   icon: '🛠️', section: 'sec-developer', devOnly: true }
   ];
 
   // Canonical metadata for the API Keys section. Each row renders from
@@ -117,6 +117,162 @@
   // `wrapAttrs` is a free-form string of extra attributes (data-*, style) merged onto the
   // outer tile so the plugin keyConfigure handler can still find its cards via
   // [data-plugin-card="..."] and the pro-locked visual lock can be expressed as a style.
+  /* Phase 141 PR-N \u2014 Unified Pro Upsell Strip.
+     Single helper that replaces the 3 ad-hoc Pro-locked surfaces so
+     Basic users see ONE consistent gradient-bordered upgrade surface
+     wherever a Pro feature lives.
+
+     Usage:
+       window.globalRenderProUpsellStrip('plugins')           // Extensions tab.
+       window.globalRenderProUpsellStrip('notifications')     // Notifications tab.
+       window.globalRenderProUpsellStrip('inspiration')       // Inspiration tab.
+       window.globalRenderProUpsellStrip('plugins', { headline: 'CUSTOM', body: 'CUSTOM' })  // override.
+
+     Returns a full .pref-section div with the correct id + data-section
+     so the existing side-nav + active-tab CSS keep working
+     (.pref-root[data-active-tab="plugins"] .pref-section:not(#sec-plugins) { display: none; }).
+
+     Click flow is delegated: the upsell CTA renders `data-upsell="${key}"`
+     and a single document-level click listener (registered in
+     window.__phase141UpsellInit) does the actual upgrade work \u2014
+     avoids inline-onclick strings + lets us share logic across all
+     current and future Pro features.
+
+     Idempotent / safe-call: returns '' for unknown featureKey
+     (fail silently so callers can use it inside ternaries without
+     try/catch wrappers). */
+
+// --- Phase 142: Quick-Jump chip row + global tier microcopy ---
+(function(){
+  window.globalRenderPrefQuickJump = function(navArray, opts) {
+    opts = opts || {};
+    var proLocked = !!opts.proLocked;
+    var currentTier = opts.currentTier || 'basic';
+    var i18n = (typeof window.i18n === 'object' && window.i18n && window.i18n.apply)
+             ? window.i18n
+             : null;
+    var _t = function(key, fallback) {
+      try {
+        if (i18n && typeof i18n.t === 'function') {
+          var v = i18n.t(key);
+          if (v && v !== key) return v;
+        }
+      } catch (e) {}
+      return fallback || key;
+    };
+
+    var chipsHtml = (navArray || []).map(function(it) {
+      var label = _t(it.i18nKey || '', it.label || it.id);
+      var targetId = it.section || it.id;
+      var lockedCls = it.proOnly && proLocked ? ' is-pro-locked' : '';
+      var ariaLocked = it.proOnly && proLocked ? ', Pro only' : '';
+      var lockGlyph = it.proOnly && proLocked
+        ? '<span class="pref-chip-lock" aria-hidden="true">🔒</span>'
+        : '';
+      return '<button type="button" class="pref-chip' + lockedCls + '" data-pref-chip="' + targetId + '" aria-label="' + (label + ariaLocked).replace(/"/g, '&quot;') + '"><span class="pref-chip-icon" aria-hidden="true">' + (it.icon || '') + '</span><span class="pref-chip-label">' + label + '</span>' + lockGlyph + '</button>';
+    }).join('');
+
+    var nav = '<nav class="pref-quick-jump" aria-label="Quick jump"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
+    var tierPill = '<span class="pref-tier-pill pref-tier-pill-' + currentTier + '">' + _t('preferences.upsell.tier.label', 'Current plan') + ': ' + (currentTier === 'pro' ? 'Pro' : 'Basic') + '</span>';
+    var tierLine = '<p class="pref-tier-microcopy">' + _t('preferences.upsell.tier.globalLine', '') + '</p>';
+    var tier = '<div class="pref-tier-comparison">' + tierPill + tierLine + '</div>';
+
+    return nav + tier;
+  };
+})();
+
+  window.globalRenderProUpsellStrip = function(featureKey, opts) {
+    if (!opts) opts = {};
+    var _t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+
+    var COPY = {
+      plugins: {
+        emoji: '\ud83e\uddf9',
+        title: opts.headline || _t('preferences.upsell.plugins.title', 'UNLOCK EXTENSIONS'),
+        body:  opts.body     || _t('preferences.upsell.plugins.body',  'Switch to Pro User Mode to enable advanced workflow extensions for mapping, gear, and space.'),
+        id: 'sec-plugins', dataSection: 'plugins'
+      },
+      notifications: {
+        emoji: '\ud83d\udd14',
+        title: opts.headline || _t('preferences.upsell.notifications.title', 'UNLOCK NOTIFICATIONS'),
+        body:  opts.body     || _t('preferences.upsell.notifications.body',  'Switch to Pro User Mode to be alerted about celestial events near your favourite locations, weather advisories, and trip-day windows.'),
+        id: 'sec-notifications', dataSection: 'notifications'
+      },
+      inspiration: {
+        emoji: '\ud83d\ude80',
+        title: opts.headline || _t('preferences.upsell.inspiration.title', 'UNLOCK INSPIRATION'),
+        body:  opts.body     || _t('preferences.upsell.inspiration.body',  'Switch to Pro User Mode to personalize your adventure discovery engine with moon phases, activities, and saved spots.'),
+        id: 'sec-inspiration', dataSection: 'inspiration'
+      }
+    };
+    var c = COPY[featureKey];
+    if (!c) return '';
+
+    var ctaLabel = opts.ctaLabel || _t('preferences.upsell.cta', '\u26a1 UPGRADE TO PRO');
+
+    return ''
+      + '<div class="pref-section pref-upsell-strip" id="' + c.id + '" data-section="' + c.dataSection + '" '
+      +   'role="region" aria-label="' + c.title + '">'
+      +   '<span class="pref-upsell-emoji" aria-hidden="true">' + c.emoji + '</span>'
+      +   '<div class="pref-upsell-content">'
+      +     '<div class="pref-upsell-title">' + c.title + '</div>'
+      +     '<div class="pref-upsell-body">' + c.body + '</div>'
+      +   '</div>'
+      +   '<button type="button" class="pref-upsell-cta" data-upsell="' + featureKey + '">'
+      +     ctaLabel
+      +   '</button>'
+      + '</div>';
+  };
+
+  /* Phase 141 PR-N \u2014 Delegated click handler for the upsell CTA.
+     Single document-level listener catches any click on a .pref-upsell-cta
+     button (across the entire page, since the strip can be re-rendered
+     every soft-refresh and we don't want to re-bind per render). */
+  window.__phase141DoUpsell = function(featureKey) {
+    try {
+      if (window.globalSetUserTierPersist) window.globalSetUserTierPersist('pro');
+      if (window.globalApplyProBadgeToAvatars) window.globalApplyProBadgeToAvatars();
+      if (window.globalApplyPlugins) window.globalApplyPlugins();
+      var mb = document.getElementById('modal-body');
+      var inline = document.getElementById('preferences-inline-container');
+      var root = mb || inline;
+      if (root && typeof getMarkup === 'function') {
+        root.innerHTML = getMarkup();
+        if (inline && typeof window.globalSyncPreferencesSubnav === 'function') {
+          window.globalSyncPreferencesSubnav(true);
+        }
+      }
+      if (window.globalShowToast) {
+        var tt2 = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+        window.globalShowToast(
+          tt2('preferences.tier.switchedToPro', 'Switched to \u2b50 Pro mode.'),
+          'success'
+        );
+      }
+    } catch (e) {
+      console.warn('[Phase 141] Upsell CTA error:', e && e.message ? e.message : e);
+    }
+  };
+  window.__phase141UpsellInit = function() {
+    if (window.__phase141UpsellBound) return;
+    window.__phase141UpsellBound = true;
+    document.addEventListener('click', function(e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var btn = t.closest('.pref-upsell-cta');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var featureKey = btn.getAttribute('data-upsell') || 'plugins';
+      window.__phase141DoUpsell(featureKey);
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.__phase141UpsellInit);
+  } else {
+    window.__phase141UpsellInit();
+  }
+
   function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs }) {
     return `
       <div class="pref-tile" ${wrapAttrs || ''}>
@@ -549,14 +705,7 @@
         <header>
           <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔔 NOTIFICATIONS <span style="font-size: 9px; background: #f1c40f; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">PRO</span></h3>
         </header>
-        ${proLocked ? `
-          <div class="pref-pro-locked-card">
-            <div style="font-size: 36px; margin-bottom: 8px;">⭐</div>
-            <div style="font-weight: 800; font-size: 14px;">Unlock Pro Notifications</div>
-            <div style="font-size: 12px; color: #aaa; margin: 6px 0 14px; line-height: 1.4;">Switch to Pro User Mode to be alerted about celestial events near your favourite locations, weather advisories, and trip-day windows.</div>
-            <button type="button" class="pref-pro-upgrade-btn" onclick="window.globalCloseSharedModal && window.globalCloseSharedModal('smc-preferences'); setTimeout(() => window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('plugins'), 60);">⚡ UPGRADE TO PRO</button>
-          </div>
-        ` : `
+        ${proLocked ? '' : `
           <div class="pref-card-grid" style="margin-bottom: 4px;">
             ${[
               { icon: '🔕', key: 'notificationsEnabled', title: 'Enable Notifications', desc: 'Master switch that turns all browser notifications on or off. This site must be allowed to send notifications in your browser for this to work.' },
@@ -760,10 +909,11 @@
     // Preferences + API Keys hub instead of teasing locked content.
     const proLocked = !isUserPro();
     return renderPreferencesPanel()
-      + (proLocked ? '' : renderPluginsPanel(tiers || {}, userApiKeys || {}))
+      + (proLocked ? window.globalRenderProUpsellStrip('plugins') : renderPluginsPanel(tiers || {}, userApiKeys || {}))
+      + window.globalRenderPrefQuickJump(PREFERENCES_NAV, { proLocked: !!proLocked, currentTier: (typeof window.__currentUserTier === 'string' ? window.__currentUserTier : 'basic') })
       + renderApiKeysPanel(userApiKeys || {})
-      + (proLocked ? '' : renderNotificationsPanel())
-      + (proLocked ? '' : renderInspirationPanel())
+      + (proLocked ? window.globalRenderProUpsellStrip('notifications') : renderNotificationsPanel())
+      + (proLocked ? window.globalRenderProUpsellStrip('inspiration') : renderInspirationPanel())
       + renderNetworkPanel()
       + renderDeveloperPanel()
       + renderSupportPanel();
@@ -1304,6 +1454,91 @@
             .pref-card-grid { grid-template-columns: 1fr !important; }
             .pref-card-grid--2col { grid-template-columns: 1fr !important; }
           }
+  /* Phase 141 PR-N \u2014 Unified Pro Upsell Strip chrome.
+     Replaces the heterogeneous Pro-locked surfaces (per-tile footer +
+     centered unlock card + full-section shield) with ONE consistent
+     gradient-bordered strip. Cyan\u2192gold gradient on the title text
+     + CTA button gives a single visual cue that "this is a Pro
+     value-prop" across every Pro feature surface. Mask-based border
+     lets the gradient wrap the 14px border-radius correctly (direct
+     border-image would clobber the inset box-shadow). */
+  .pref-upsell-strip {
+    position: relative;
+    display: flex !important;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 22px;
+    border-radius: 14px;
+    margin-bottom: 14px;
+    background:
+      linear-gradient(135deg, rgba(6, 182, 212, 0.06) 0%, rgba(241, 196, 15, 0.06) 100%);
+    border: 1px solid transparent;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+    overflow: hidden;
+  }
+  /* Phase 141 PR-N \u2014 Gradient border via masked ::before layer.
+     Cross-browser (works in Safari + Firefox where border-image with
+     border-radius is inconsistent). Keeps the outer container's box-shadow
+     intact AND renders the gradient border cleanly. */
+  .pref-upsell-strip::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(135deg, #22d3ee 0%, #fbbf24 100%);
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    pointer-events: none;
+  }
+  .pref-upsell-emoji { font-size: 30px; flex-shrink: 0; line-height: 1; position: relative; }
+  .pref-upsell-content { flex: 1; min-width: 0; position: relative; }
+  .pref-upsell-title {
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    background: linear-gradient(135deg, #22d3ee 0%, #fbbf24 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+            background-clip: text;
+            color: transparent;
+    margin-bottom: 2px;
+  }
+  .pref-upsell-body { font-size: 11px; color: #cbd5e1; line-height: 1.4; }
+  .pref-upsell-cta {
+    flex-shrink: 0;
+    position: relative;
+    background: linear-gradient(135deg, #22d3ee 0%, #fbbf24 100%);
+    color: #0b1021;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 12px;
+    cursor: pointer;
+    letter-spacing: 0.4px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    box-shadow: 0 4px 14px rgba(251, 191, 36, 0.25);
+    white-space: nowrap;
+    font-family: inherit;
+  }
+  .pref-upsell-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(251, 191, 36, 0.35);
+    filter: brightness(1.05);
+  }
+  .pref-upsell-cta:focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pref-upsell-cta { transition: none !important; }
+  }
+
           .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
           .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
 

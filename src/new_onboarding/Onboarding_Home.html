@@ -1330,6 +1330,41 @@
     border-left: 2px solid #06b6d4;
     padding-left: 10px;
   }
+  /* Phase 140 PR-N — IntersectionObserver-driven sidebar sync.
+     When a preference section enters the top 10% of the visible scroll
+     area, the matching .pref-sub-item gets `.is-current` so the user
+     has a clear "you are here" cue while scrolling. Visually DISTINCT
+     from `.active` (which is reserved for the click state / focused
+     subnav arm) so a hover + scroll + click combination still reads
+     cleanly: is-current → bottom-bar thumb (ambient scroll indicator),
+     active → left accent border (focused by click).
+
+     The `@keyframes pref-sub-flash` plays once when the active sub-item
+     changes so the user FEELS the sync — not just sees it. Reduced-motion
+     users skip the animation (Phase 140 PR-N: respect prefers-reduced-motion).
+
+     Background tint: a 1px gradient bottom-bar that the user's eye picks
+     up faster than a left-border change because the subnav rows are
+     stacked vertically — the bottom-bar lights up a horizontal slice. */
+  .pref-sub-item.is-current {
+    color: #22d3ee;
+    background: linear-gradient(180deg, rgba(6, 182, 212, 0.05) 0%, rgba(6, 182, 212, 0.12) 100%);
+    box-shadow: inset 0 -2px 0 #22d3ee;
+  }
+  .pref-sub-item.is-current .pref-sub-icon {
+    filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.55));
+  }
+  @keyframes pref-sub-flash {
+    0%   { box-shadow: inset 0 -1px 0 rgba(34, 211, 238, 0.0), 0 0 0 0 rgba(34, 211, 238, 0.0); background-color: rgba(6, 182, 212, 0.0); }
+    30%  { box-shadow: inset 0 -2px 0 rgba(34, 211, 238, 0.95), 0 0 0 4px rgba(34, 211, 238, 0.18); background-color: rgba(6, 182, 212, 0.18); }
+    100% { box-shadow: inset 0 -2px 0 rgba(34, 211, 238, 0.0), 0 0 0 0 rgba(34, 211, 238, 0.0); background-color: rgba(6, 182, 212, 0.05); }
+  }
+  .pref-sub-item.is-current-just-changed {
+    animation: pref-sub-flash 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pref-sub-item.is-current-just-changed { animation: none !important; }
+  }
   .pref-sub-item.pro-locked {
     opacity: 0.5;
     cursor: not-allowed;
@@ -1590,7 +1625,27 @@
     font-weight: 800;
     color: #06b6d4;
   }
-</style>
+
+    /* Phase 142 PR-N: sticky Quick-Jump chip row + tier microcopy */
+    .pref-quick-jump { position: sticky; top: 0; z-index: 5; background: rgba(11, 16, 33, 0.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 8px 8px 6px 8px; margin: 0 -16px 14px -16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+    .pref-quick-jump-track { display: flex; gap: 6px; overflow-x: auto; padding: 2px 8px; scrollbar-width: none; }
+    .pref-quick-jump-track::-webkit-scrollbar { display: none; }
+    .pref-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); color: #cbd5e1; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; min-height: 32px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
+    .pref-chip:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
+    .pref-chip:focus-visible { outline: 2px solid #3498db; outline-offset: 2px; }
+    .pref-chip.is-current-chip { background: rgba(52, 152, 219, 0.18); border-color: rgba(52, 152, 219, 0.6); color: #fff; }
+    .pref-chip-icon { font-size: 14px; }
+    .pref-chip-lock { font-size: 11px; opacity: 0.85; margin-left: 2px; }
+    .pref-chip.is-pro-locked { border-style: dashed; }
+    @keyframes chip-flash { 0% { transform: scale(0.96); background: rgba(52, 152, 219, 0.36); } 100% { transform: scale(1); } }
+    .pref-chip.just-clicked { animation: chip-flash 0.32s ease-out; }
+    .pref-tier-comparison { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 4px 12px 4px; font-size: 12px; color: rgba(255, 255, 255, 0.78); }
+    .pref-tier-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+    .pref-tier-pill-basic { background: rgba(46, 204, 113, 0.18); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.4); }
+    .pref-tier-pill-pro { background: rgba(241, 196, 15, 0.18); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.4); }
+    .pref-tier-microcopy { margin: 0; flex: 1 1 240px; }
+    @media (prefers-reduced-motion: reduce) { .pref-chip.just-clicked { animation: none !important; } }
+  </style>
 
 <div id="dashboard" class="setup-step" data-step-index="0" role="region" aria-labelledby="dashboard-title">
   <!-- Sidebar Panel Navigation -->
@@ -1924,6 +1979,7 @@
         </div>
 
         <?!= include('src/components/FloatingDashboardTripSummary'); ?>
+<?!= include('src/components/FloatingWeatherWidget'); ?>
         <?!= include('src/components/FloatingLifetimeMetrics'); ?>
       </div>
 
@@ -2701,35 +2757,85 @@
     }
   })();
 
+  /* Phase 139 PR-N: inline panel scroll reset.
+     When an inner panel opens (preferences / gear closet / favourites
+     / crew / map / astro / lunar) the dashboard's .db-main-content
+     scrollTop often carries the user's previous scroll position from
+     the dashboard overview, so the panel opens mid-content instead of
+     at the top. This helper resets BOTH the dashboard scroll context
+     (inline-panel mounts) AND any open shared-modal overlay's .smc-body
+     (covers overlay openers like astro/lunar/bucketList). Idempotent:
+     calling from each forwarder + again from any inner-changed opener
+     is a no-op because resetting top → top is harmless. */
+  if (typeof window.globalResetInnerPanelScroll !== 'function') {
+    window.globalResetInnerPanelScroll = function() {
+      try {
+        var mc = document.querySelector('.db-main-content');
+        if (mc && mc.scrollTop > 0) mc.scrollTop = 0;
+      } catch (_) {}
+      try {
+        var bodies = document.querySelectorAll('.shared-modal-overlay .smc-body');
+        for (var i = 0; i < bodies.length; i++) {
+          if (bodies[i] && bodies[i].scrollTop > 0) bodies[i].scrollTop = 0;
+        }
+      } catch (_) {}
+    };
+  }
+
   /* Dynamic Inline Modals — Helper triggers (classic script, run immediately).
      These just forward to the real modal-opening functions; the actual
      interceptor wrapping lives in the module script below so it runs AFTER
      core.mjs defines globalShowSharedModal (ESM modules are deferred). */
   window.globalOpenPreferencesInline = function(tabId) {
+    if (typeof window.globalResetInnerPanelScroll === 'function') {
+      requestAnimationFrame(function() { window.globalResetInnerPanelScroll(); });
+    }
     if (typeof window.globalOpenPreferencesModal === 'function') {
-      window.globalOpenPreferencesModal(tabId || 'plugins');
+      // Phase 140 PR-N: sidebar Preferences click defaults to 'general' so the
+      // panel opens on the Basic Settings tab (sec-preferences +
+      // sec-support + sec-network) instead of the previous 'plugins' default
+      // (Integrations/Extensions tab). Users reported that clicking the
+      // sidebar ⚙️ Preferences unexpectedly landed them on Integrations.
+      // The hamburger-menu Extensions button calls
+      // globalOpenPreferencesModal('plugins') directly, so its flow is intact.
+      window.globalOpenPreferencesModal(tabId || 'general');
     }
   };
   window.globalOpenGearClosetInline = function() {
+    if (typeof window.globalResetInnerPanelScroll === 'function') {
+      requestAnimationFrame(function() { window.globalResetInnerPanelScroll(); });
+    }
     if (typeof window.globalOpenAllGearManagerDirect === 'function') {
       window.globalOpenAllGearManagerDirect();
     }
   };
   window.globalOpenSavedRoutesInline = function() {
+    if (typeof window.globalResetInnerPanelScroll === 'function') {
+      requestAnimationFrame(function() { window.globalResetInnerPanelScroll(); });
+    }
     if (typeof window.globalOpenBucketListModal === 'function') {
       window.globalOpenBucketListModal();
     }
   };
   window.globalOpenCrewEditorInline = function() {
+    if (typeof window.globalResetInnerPanelScroll === 'function') {
+      requestAnimationFrame(function() { window.globalResetInnerPanelScroll(); });
+    }
     if (typeof window.globalOpenCrewQuickEditor === 'function') {
       window.globalOpenCrewQuickEditor();
     }
   };
   window.globalOpenMapInline = function() {
+    if (typeof window.globalResetInnerPanelScroll === 'function') {
+      window.globalResetInnerPanelScroll();
+    }
     if (typeof window.globalChangeStep === 'function') {
       window.globalChangeStep('map');
       // Defer map init so the step container is visible (Leaflet needs measured DOM)
       setTimeout(function() {
+        if (typeof window.globalResetInnerPanelScroll === 'function') {
+          window.globalResetInnerPanelScroll();
+        }
         if (typeof window.globalOpenMapView === 'function') {
           window.globalOpenMapView();
         }
@@ -2792,6 +2898,52 @@
 
   /* Scroll the preferences inline container to the target section.
      Called from sub-item onclick handlers. */
+  // Phase 140 PR-N — scroll-pause flag for the IntersectionObserver
+  // sidebar sync. When the user clicks a sidebar sub-item,
+  // `_prefSubScrollTo()` scrolls the inline container to the target
+  // section. Smooth-scroll intermediate intersections would otherwise
+  // flash the wrong sidebar item as "current" mid-animation. The
+  // observer consults `window._prefScrollInFlight` and bails out of
+  // any intersectionupdate while it's true. The flag is cleared after
+  // 420 ms — ample buffer for typical smooth-scroll durations plus a
+  // generous safety margin for slower devices / longer pages.
+  window._prefScrollInFlight = false;
+  window._prefScrollInFlightUntil = 0;
+
+
+  // Phase 142 PR-N: chip click -> smooth-scroll + click flash
+  (function(){
+    if (window.__phase142ChipBound) return;
+    var handleChipClick = function(e) {
+      try {
+        var chip = e.target && e.target.closest ? e.target.closest('.pref-chip[data-pref-chip]') : null;
+        if (!chip) return;
+        var sec = chip.getAttribute('data-pref-chip');
+        if (!sec) return;
+        chip.classList.remove('just-clicked');
+        void chip.offsetWidth;  // force reflow
+        chip.classList.add('just-clicked');
+        var cleanup = function() {
+          chip.classList.remove('just-clicked');
+          chip.removeEventListener('animationend', cleanup);
+        };
+        chip.addEventListener('animationend', cleanup, { once: true });
+        setTimeout(cleanup, 400);  // safety net for prefers-reduced-motion
+        if (typeof window._prefSubScrollTo === 'function') {
+          window._prefSubScrollTo(sec);
+        } else {
+          var tgt = document.getElementById(sec);
+          if (tgt && typeof tgt.scrollIntoView === 'function') {
+            try { tgt.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) {}
+          }
+        }
+      } catch (err) {}
+    };
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.addEventListener('click', handleChipClick);
+      window.__phase142ChipBound = true;
+    }
+  })();
   window._prefSubScrollTo = function(sectionId) {
     var container = document.getElementById('preferences-inline-container');
     if (!container) return;
@@ -2821,6 +2973,18 @@
 
     var section = container.querySelector('#' + sectionId);
     if (section) {
+      // Phase 140 PR-N — mark programmatic-scroll so the IntersectionObserver
+      // doesn't race-update mid-animation. Cleared 420 ms later by a
+      // globalThis-scoped timer (so simultaneous multi-clicks don't
+      // extend it indefinitely — each click resets to a fresh 420 ms
+      // window via clearTimeout, anchoring on the latest user intent).
+      window._prefScrollInFlight = true;
+      window._prefScrollInFlightUntil = Date.now() + 420;
+      if (window.__prefScrollClearTimer) clearTimeout(window.__prefScrollClearTimer);
+      window.__prefScrollClearTimer = setTimeout(function() {
+        window._prefScrollInFlight = false;
+        window.__prefScrollClearTimer = null;
+      }, 420);
       section.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     // Immediately highlight the sub-item (observer will also catch it)
@@ -2831,6 +2995,233 @@
       });
     }
   };
+
+  /* Phase 140 PR-N — IntersectionObserver-based sidebar sync.
+     Watches every `.pref-section[id]` inside the preferences inline
+     container and toggles `.is-current` on the matching sidebar
+     sub-item so the user has a clear "you are here" cue while
+     scrolling. Skipped updates:
+       - When window._prefScrollInFlight is true (mid-click animation).
+       - When the inline container isn't mounted (e.g. user is on the
+         dashboard overview). Re-init via globalSyncPreferencesSubnav()
+         once the user navigates into Preferences.
+
+     The "current" section is the one whose top edge is the most-recent
+     crossing of the rootMargin top line (rootMargin "-30% 0px -60% 0px"
+     means we count a section as current when its top enters the top
+     10% of the viewport). This matches a common reading-flow UX:
+     - Section header at top 10% → "you are here".
+     - User scrolls up past section header → previous section becomes
+       current once it crosses the top-line.
+
+     soft refresh (Preferences.html tier-switch) calls
+     `globalSyncPreferencesSubnav(true)` to recreate the observer with
+     the new section target set (the inline container's child divs stay
+     the same but their `id` attributes are preserved across renders,
+     so a recreate is just safety — in practice force=false would
+     also work).
+
+     Idempotent: calling without args on a re-mount is a no-op if the
+     observer already exists.
+     Cleanup: window.globalSyncPreferencesSubnavDisconnect() detaches
+     the observer (used when the preferences step is unmounted via
+     globalReturnToDashboard). */
+  window.globalSyncPreferencesSubnav = function(force) {
+    var container = document.getElementById('preferences-inline-container');
+    if (!container) return;
+    // Phase 124+ sections: every section has a stable id matching one of
+    // the 8 PREFERENCES_NAV entries ('sec-preferences' etc.).
+    var targets = container.querySelectorAll('.pref-section[id]');
+    if (!targets.length) return;
+
+    // Tear down + recreate when force=true (tier-switch soft refresh
+    // re-renders the .pref-root contents while keeping the same
+    // inline-container outer node — the section divs are repainted
+    // so the existing observer's references are stale).
+    if (window._prefSyncPrefsObserver) {
+      window._prefSyncPrefsObserver.disconnect();
+      window._prefSyncPrefsObserver = null;
+    }
+    if (force !== true && window._prefSubnavSynced) return;
+    window._prefSubnavSynced = true;
+
+    var subnav = document.getElementById('sidebar-preferences-subnav');
+    if (!subnav) return;
+
+    // Pick the most-recently-passed-root-margin-top target. The IO callback
+    // is called once on registration with the initial intersection state
+    // (per spec) — we use that to set the first .is-current without
+    // waiting for user scroll.
+    function _pickCurrent(entries) {
+      // Skip updates during click-animation: smooth-scroll intermediate
+      // crossings would race-flash the wrong item. The observer still
+      // fires; we just don't apply the change.
+      if (window._prefScrollInFlight && Date.now() < window._prefScrollInFlightUntil) {
+        return;
+      }
+      var subnavItems = subnav.querySelectorAll('.pref-sub-item');
+      if (!subnavItems.length) return;
+
+      // Decide which entry should be "current": the entry with the
+      // highest boundingClientRect.top that is still <= the
+      // rootMargin top line (top 10% of viewport). If no entry
+      // has crossed yet (all tops > root-margin), pick the first
+      // section (so the sidebar shows "Basic Settings" highlighted
+      // when the user opens Preferences at the top).
+      // Round-2 polish: with root: null (viewport), the IO's rootBounds
+      // is always { top 0, bottom innerHeight }. The 30%-top trigger line
+      // collapses to a constant. Computing it once here is robust against
+      // future changes to IO config (e.g. scrolling containers as roots).
+      var visibleTopLine = Math.round(window.innerHeight * 0.30);
+      var bestId = null;
+      var bestTop = -Infinity;
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i];
+        if (!e.target || !e.target.id) continue;
+        // Use the target's current rect (not entry.boundingClientRect,
+        // which is stale at fire time when the intersection happens
+        // during scroll).
+        var rect = e.target.getBoundingClientRect();
+        var top = rect.top;
+        if (top <= visibleTopLine && top > bestTop) {
+          bestTop = top;
+          bestId = e.target.id;
+        }
+      }
+      // Fallback: if nothing crossed yet, default to first section in
+      // DOM order (matches the natural top-of-page scenario).
+      if (!bestId) {
+        for (var j = 0; j < entries.length; j++) {
+          if (entries[j].target && entries[j].target.id) {
+            bestId = entries[j].target.id;
+            break;
+          }
+        }
+      }
+      if (!bestId) return;
+
+      // Toggle .is-current on the matching subnav item, with a flash
+      // pulse if the current item actually changed.
+      var previouslyCurrent = subnav.querySelector('.pref-sub-item.is-current');
+      var nextCurrent = subnav.querySelector('.pref-sub-item[data-pref-sub="' + bestId + '"]');
+      if (previouslyCurrent === nextCurrent) return;
+
+      subnavItems.forEach(function(item) {
+        var match = (item === nextCurrent);
+        item.classList.toggle('is-current', match);
+        // Phase 140 PR-N — played-once flash pulse. Cleared automatically
+        // by animation end + listener; the FLash class is also
+        // removed synchronously here so a rapid scroll doesn't keep
+        // stacking animations.
+        if (item.classList.contains('is-current-just-changed')) {
+          item.classList.remove('is-current-just-changed');
+        }
+      });
+
+      if (nextCurrent && previouslyCurrent) {
+        nextCurrent.classList.add('is-current-just-changed');
+        // Phase 140 PR-N round-2 polish — self-clean the flash class.
+        // animationend fires once thanks to {once: true}, but
+        // prefers-reduced-motion disables the animation in CSS so the
+        // listener never fires for those users. setTimeout safety net
+        // (800ms > the 0.65s animation duration) ensures the class
+        // never lingers in the DOM regardless of reduced-motion.
+        var _onFlashEnd = function() {
+          nextCurrent.classList.remove('is-current-just-changed');
+        };
+        nextCurrent.addEventListener('animationend', _onFlashEnd, { once: true });
+        // Phase 142 PR-N: also toggle .is-current-chip on the matching chip
+        try {
+          var chips = document.querySelectorAll('.pref-chip[data-pref-chip]');
+          for (var ci = 0; ci < chips.length; ci++) {
+            chips[ci].classList.toggle('is-current-chip', chips[ci].getAttribute('data-pref-chip') === nextCurrentId);
+          }
+          var activeChip = document.querySelector('.pref-chip.is-current-chip');
+          if (activeChip && typeof activeChip.scrollIntoView === 'function') {
+            try { activeChip.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
+          }
+        } catch (e) {}
+        setTimeout(function() {
+          nextCurrent.classList.remove('is-current-just-changed');
+        }, 800);
+      }
+    }
+
+    // rootMargin "-30% 0px -60% 0px" creates a horizontal "trigger line"
+    // at 30% from the top of the viewport (i.e. at the top edge of the
+    // top 10% because we strip 30% from the top + 60% from the bottom
+    // = 40% of the viewport remains, with the trigger falling at the
+    // start of that band). threshold 0 = fire as soon as the target
+    // crosses the trigger line in either direction.
+    var observer = new IntersectionObserver(_pickCurrent, {
+      root: null,
+      rootMargin: '-30% 0px -60% 0px',
+      threshold: 0
+    });
+    targets.forEach(function(t) { observer.observe(t); });
+    window._prefSyncPrefsObserver = observer;
+  };
+
+  // Phase 140 PR-N — cleanup path: called from any teardown flow
+  // (e.g. globalReturnToDashboard) that unmounts #step-preferences.
+  window.globalSyncPreferencesSubnavDisconnect = function() {
+    if (window._prefSyncPrefsObserver) {
+      window._prefSyncPrefsObserver.disconnect();
+      window._prefSyncPrefsObserver = null;
+    }
+    window._prefSubnavSynced = false;
+    var subnav = document.getElementById('sidebar-preferences-subnav');
+    if (subnav) {
+      subnav.querySelectorAll('.pref-sub-item').forEach(function(item) {
+        item.classList.remove('is-current', 'is-current-just-changed');
+      });
+    }
+  };
+
+  // Phase 140 PR-N — boot the observer once the inline container is
+  // reachable. We wait for the first DOM mutation that adds
+  // .pref-section[id] (i.e. the first step-preferences mount) so the
+  // observer doesn't try to observe nothing on initial paint.
+  window.__phase140BootObserver = function() {
+    var container = document.getElementById('preferences-inline-container');
+    if (container && container.querySelector('.pref-section[id]')) {
+      window.globalSyncPreferencesSubnav(false);
+      return;
+    }
+    // MutationObserver: catch the first tier-switch / open that paints
+    // sections into the inline container. Idempotent + self-cleaning
+    // (disconnects once we observe the first mount).
+    if (window.__phase140MutationObserver) return;
+    var mo = new MutationObserver(function() {
+      var c = document.getElementById('preferences-inline-container');
+      if (!c) return;
+      if (c.querySelector('.pref-section[id]')) {
+        mo.disconnect();
+        window.__phase140MutationObserver = null;
+        // Defer one tick so the just-mounted sections have their final
+        // bounding rects (the IO callback can then pick "current"
+        // from real coordinates — not the pre-paint fallback).
+        requestAnimationFrame(function() {
+          window.globalSyncPreferencesSubnav(false);
+        });
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.__phase140MutationObserver = mo;
+  };
+
+  // Boot the observer on initial DOM-ready. The MutationObserver path
+  // above ensures it picks up late-mounting tiers (live-modal open,
+  // tier switch, etc.) the first time the inline container appears.
+  function __phase140Init() {
+    window.__phase140BootObserver();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', __phase140Init);
+  } else {
+    __phase140Init();
+  }
+
 
   /* IntersectionObserver: highlights the active sub-item based on which
      .pref-section is currently visible in the inline container.
