@@ -1992,7 +1992,7 @@
       <div id="dashboard-idle-state" class="hidden" style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 24px; width: 100%;">
         
         <!-- Scenic Adventure Hero Banner -->
-        <div style="position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(6, 182, 212, 0.15) 0%, rgba(16, 185, 129, 0.1) 100%); padding: 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
+        <div id="dashboard-first-adventure" style="position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(6, 182, 212, 0.15) 0%, rgba(16, 185, 129, 0.1) 100%); padding: 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
           <!-- Scenic overlay background using gradient -->
           <div style="position: absolute; inset: 0; background: radial-gradient(circle at top right, rgba(0, 242, 254, 0.12), transparent 70%); pointer-events: none;"></div>
           
@@ -2311,6 +2311,25 @@
     if (idleEl) {
       idleEl.classList.toggle('hidden', hasActiveTrip);
       idleEl.style.display = hasActiveTrip ? 'none' : 'flex';
+    }
+
+    // Phase 122 PR-N — the "Plan Your First Adventure" hero is the
+    // new-user welcome; hide it once the user has any saved trip
+    // (returning users instead get the Create Trip entry point).
+    var firstAdvEl = document.getElementById('dashboard-first-adventure');
+    if (firstAdvEl) {
+      var showFirst = !hasActiveTrip && !hasSavedTrips;
+      firstAdvEl.classList.toggle('hidden', !showFirst);
+      firstAdvEl.style.display = showFirst ? '' : 'none';
+    }
+    // Standalone Create Trip button — always available in the idle state
+    // (no active trip); it carries the primary start action for
+    // returning users once the hero is hidden.
+    var createTripEl = document.getElementById('dashboard-create-trip');
+    if (createTripEl) {
+      var showCreate = !hasActiveTrip;
+      createTripEl.classList.toggle('hidden', !showCreate);
+      createTripEl.style.display = showCreate ? 'flex' : 'none';
     }
 
     // Refresh recent activities — they depend on trip + journal state.
