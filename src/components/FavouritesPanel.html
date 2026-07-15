@@ -1,0 +1,72 @@
+<!-- src/components/FavouritesPanel.html
+     Phase 157 PR-N — New Favourites V2 inner panel.
+     Renders a standalone blank inline panel with a title/sub header.
+     Will be populated with the V2 LocationInput + favourites table
+     in a follow-up. The sidebar item "Favourites V2" activates this
+     step via globalChangeStep('favourites').
+-->
+
+<!-- The panel marker is a <script> block that defines the opener
+     and the placeholder HTML builder. All styling is inherited
+     from the existing clp-* namespace (panel chrome, cards, etc.)
+     since this panel uses the same visual design language. No new
+     CSS is needed. -->
+
+<script>
+  /**
+   * Phase 157 PR-N — globalOpenFavouritesPanelInline.
+   * Opens the Favourites V2 inline panel as a dashboard setup-step.
+   * Lazy-injects the clp-* CSS namespace, calls
+   * globalChangeStep('favourites'), and injects a blank placeholder
+   * card into #favourites-inline-container.
+   *
+   * Reflects the opening pattern from
+   * globalOpenCurrentLocationInline but with a simplified body
+   * that just shows the SAVED FAVOURITES card (no read-state or
+   * change-location cards). The V2 LocationInput + favourites
+   * table renderer will be added in a subsequent pass.
+   */
+  async function globalOpenFavouritesPanelInline() {
+    // Step 1: Lazy-inject clp-* CSS so the panel chrome paints correctly.
+    try { if (typeof window.ensureClpStyles === 'function') window.ensureClpStyles(); } catch (_) {}
+    try { if (typeof ensureLocV2Styles === 'function') ensureLocV2Styles(); } catch (_) {}
+
+    // Step 2: Navigate to the step via globalChangeStep.
+    if (typeof window.globalChangeStep === 'function') {
+      try { window.globalChangeStep('favourites'); } catch (e) {
+        console.error('[fav-v2] globalChangeStep threw:', e);
+      }
+    } else {
+      console.error('[fav-v2] globalChangeStep missing — cannot open the panel.');
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Navigation unavailable — please refresh.', 'error'); } catch (_) {}
+      return;
+    }
+
+    // Step 3: Reset scroll to top.
+    if (typeof window.globalResetInnerPanelScroll === 'function') {
+      requestAnimationFrame(function() { try { window.globalResetInnerPanelScroll(); } catch (_) {} });
+    }
+
+    // Step 4: Inject the panel body into #favourites-inline-container.
+    try {
+      var container = document.getElementById('favourites-inline-container');
+      if (container) {
+        // Simple placeholder card — matches the clp-card visual design.
+        container.innerHTML = '<div class="clp-panel" style="grid-template-columns:1fr;">' +
+          '<div class="clp-card clp-card-1">' +
+            '<div class="clp-eyebrow">FAVOURITES V2</div>' +
+            '<div style="padding: 32px 0; text-align: center; color: #94a3b8; font-size: 14px; font-weight: 600;">' +
+              'Favourites panel coming soon.' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      } else {
+        console.error('[fav-v2] #favourites-inline-container missing — body not mounted.');
+      }
+    } catch (err) {
+      console.error('[fav-v2] body inject failed:', err);
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to render favourites panel.', 'error'); } catch (_) {}
+    }
+  }
+  window.globalOpenFavouritesPanelInline = globalOpenFavouritesPanelInline;
+</script>

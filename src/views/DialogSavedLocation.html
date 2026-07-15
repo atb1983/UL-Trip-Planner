@@ -1616,7 +1616,9 @@
           : (typeof window.parent.globalGetLocationInputHtml === 'function'
             ? window.parent.globalGetLocationInputHtml
             : null);
+        console.log(`> [PLACES] Location input init: locSlot=${!!locSlot}, _locInputHtml=${!!_locInputHtml}, globalGetLocationInputHtml=${typeof globalGetLocationInputHtml === 'function'}`);
         if (locSlot && _locInputHtml) {
+          console.log(`> [PLACES] Rendering location input with prefix=modalRef`);
           locSlot.innerHTML = _locInputHtml({ prefix: 'modalRef', height: '48px' });
 
           globalInitLocationComponent('modalRef', (res) => {
