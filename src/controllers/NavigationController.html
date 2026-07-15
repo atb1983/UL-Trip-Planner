@@ -484,6 +484,17 @@
         dbWorkspace.classList.remove('hidden');
       }
     }
+    const dbHeaderDash = document.getElementById('header-dashboard-elements');
+    const dbHeaderTrip = document.getElementById('header-trip-elements');
+    if (dbHeaderDash && dbHeaderTrip) {
+      if (isTripSetupStep || stepNumber === 'result') {
+        dbHeaderDash.classList.add('hidden');
+        dbHeaderTrip.classList.remove('hidden');
+      } else {
+        dbHeaderDash.classList.remove('hidden');
+        dbHeaderTrip.classList.add('hidden');
+      }
+    }
 
     // Reset display of nav lists
     if (sideNavOverview) { sideNavOverview.classList.add('hidden'); sideNavOverview.style.display = 'none'; }
