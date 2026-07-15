@@ -1,0 +1,244 @@
+<!--
+  src/components/FloatingStatusChecklist.html
+  ─────────────────────────────────────────────────────────────────────────
+  Phase 158 PR-N: FLOATING STATUS CHECKLIST WIDGET.
+
+  Floating version of the inline Status Checklist card (formerly
+  Onboarding_Home.html lines 2146–2168). Same timeline UI content:
+  Trailhead registered, Camp 2 gear configured, Camp 3 water plan.
+  Reuses `.db-timeline`, `.db-timeline-item`, `.db-timeline-dot`,
+  `.db-timeline-text`, `.db-timeline-time` CSS classes from
+  Onboarding_Home.html via cascade.
+
+  Behaviour (matches shared FloatingWidget runtime contract):
+    • drag via header (.fw-header)
+    • resize via bottom-right handle (grip SVG)
+    • pin via 📌 button (persisted to localStorage.fsc_widget namespace)
+    • visibility synced via FloatingWidget.initVisibility — auto-hides
+      during inline modal steps / result view
+    • active-trip gating via Onboarding_Home.html::widgetIds.forEach
+      (the ID `floating-status-checklist-widget` is in the array)
+
+  Position: defaults to the LEFT side, below the FloatingDashboardTripSummary
+  (left: 300px; top: 400px). The right edge is crowded with existing
+  floating widgets (FloatingLifetimeMetrics, FloatingQuickActions,
+  FloatingSuggestions, FloatingGearClosetPrompt, FloatingWeatherWidget).
+
+  Default size: 300×220px. Min 220px ensures timeline items stay readable.
+
+  Aria labelling: the inner h3 auto-labels the widget via WAI-ARIA
+  heading-name accessible-name calculation.
+
+  Cross-reference: ARCHITECTURE.md §11.1 Phase 158 PR-N row.
+-->
+
+<?!= include('src/components/FloatingWidget'); ?>
+
+<style>
+  /* Phase 158 PR-N — Floating Status Checklist.
+     Position + size + drag-handle styling + widget-specific UI chrome only.
+     Premium glassmorphism is provided by the shared .fw-widget rule in
+     FloatingWidget.html (Phase 126 PR-N consolidation). */
+  #floating-status-checklist-widget {
+    position: fixed !important;
+    top: 400px;
+    left: 300px;
+    z-index: 10001;
+    width: 300px;
+    height: 220px !important;
+    display: none;
+    cursor: default;
+  }
+  #floating-status-checklist-widget.fw-visible {
+    display: block;
+  }
+
+  .fsc-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 4px 12px;
+    flex-shrink: 0;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    border-radius: 15px 15px 0 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    transition: background 0.15s ease;
+  }
+  .fsc-header:active { cursor: grabbing; }
+  .fsc-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .fsc-pill {
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .fsc-title {
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-weight: 750;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #94a3b8;
+    flex: 1;
+  }
+
+  .fsc-pin-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    transition: color 0.2s ease, background 0.2s ease;
+    flex-shrink: 0;
+  }
+  .fsc-pin-btn:hover {
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .fsc-pin-btn:focus-visible {
+    outline: 2px solid #10b981;
+    outline-offset: 2px;
+  }
+  .fsc-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+
+  .fsc-body {
+    padding: 12px 14px 6px;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .fsc-resize-handle {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 2px;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    border-radius: 0 0 14px 0;
+  }
+  #floating-status-checklist-widget:hover .fsc-resize-handle,
+  #floating-status-checklist-widget.fw-dragging .fsc-resize-handle {
+    opacity: 1;
+  }
+  .fsc-resize-handle:hover { background: rgba(16, 185, 129, 0.1); }
+
+  @media (prefers-reduced-motion: reduce) {
+    #floating-status-checklist-widget,
+    .fsc-pin-btn,
+    .fsc-resize-handle {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+
+<aside id="floating-status-checklist-widget"
+       class="fw-widget"
+       role="complementary"
+       aria-label="Status Checklist">
+  <div class="fsc-header fw-header">
+    <span class="fsc-pill" aria-hidden="true">📍</span>
+    <h3 class="fsc-title"
+        data-i18n="dashboard.statusChecklist.title">STATUS CHECKLIST</h3>
+    <button class="fsc-pin-btn fw-pin-btn"
+            type="button"
+            title="Pin widget position"
+            aria-label="Pin widget position">
+      <span aria-hidden="true">📌</span>
+    </button>
+  </div>
+
+  <div class="fsc-body">
+    <div class="db-timeline">
+      <div class="db-timeline-item">
+        <div class="db-timeline-dot completed"></div>
+        <span class="db-timeline-text">Trailhead registered</span>
+        <span class="db-timeline-time">Done</span>
+      </div>
+      <div class="db-timeline-item">
+        <div class="db-timeline-dot completed"></div>
+        <span class="db-timeline-text">Camp 2 gear configured</span>
+        <span class="db-timeline-time">Done</span>
+      </div>
+      <div class="db-timeline-item">
+        <div class="db-timeline-dot active"></div>
+        <span class="db-timeline-text">Camp 3 water plan</span>
+        <span class="db-timeline-time">Fix</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="fsc-resize-handle"
+       class="fsc-resize-handle fw-resize-handle"
+       title="Drag to resize"
+       aria-label="Drag to resize widget">
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+    </svg>
+  </div>
+</aside>
+
+<script>
+(function () {
+  'use strict';
+
+  function init() {
+    var widget = document.getElementById('floating-status-checklist-widget');
+    if (!widget) return;
+
+    var headerEl = document.querySelector('.db-content-header');
+    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
+
+    if (typeof window.FloatingWidget !== 'undefined') {
+      window.FloatingWidget.init({
+        widget: '#floating-status-checklist-widget',
+        header: '.fsc-header',
+        resizeHandle: '#fsc-resize-handle',
+        pinButton: '.fsc-pin-btn',
+        accent: '#10b981',
+        namespace: 'fsc_widget',
+        defaultSize: 300,
+        minSize: 220,
+        maxSize: 420,
+        keepSquare: false,
+        defaultPinned: true,
+        defaultTop: 400,
+        defaultRight: -1,
+        minTop: minTop,
+        boundary: '.db-content-workspace'
+      });
+    }
+
+    if (typeof window.FloatingWidget !== 'undefined') {
+      window.FloatingWidget.initVisibility({ widget: widget });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>

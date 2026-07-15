@@ -2135,69 +2135,15 @@
       
       <!-- COLUMN 1: Summary Stats + Status + Weather -->
       <div class="db-grid-col">
-        <!-- Phase 137 PR-N: empty column welcome state -->
-        <div class="db-grid-col-empty-state" data-col-empty-state>
-          <span class="empty-state-icon">📥</span>
-          Drop widgets here
-        </div>
         <!-- Phase 125 PR-N — Current Trip Summary moved to floating widget (src/components/FloatingDashboardTripSummary.html, wired via the include directive at the bottom of this file). The floating card renders at the same dashboard column-1 visual position via defaultTop:130 + defaultLeft:300 config (overlapping where this inline card used to live — 260px sidebar + ~40px content padding/gap justification) and is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-dashboard-trip-summary-card entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-trip-summary-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
-        <!-- Status Card (visible only with active trip) -->
-        <div id="dashboard-status-checklist-card" class="db-card-premium hidden">
-          <div class="db-card-header">
-            <h3 class="db-card-title">Status Checklist</h3>
-            <span style="font-size: 14px;">📍</span>
-          </div>
-          <div class="db-timeline">
-            <div class="db-timeline-item">
-              <div class="db-timeline-dot completed"></div>
-              <span class="db-timeline-text">Trailhead registered</span>
-              <span class="db-timeline-time">Done</span>
-            </div>
-            <div class="db-timeline-item">
-              <div class="db-timeline-dot completed"></div>
-              <span class="db-timeline-text">Camp 2 gear configured</span>
-              <span class="db-timeline-time">Done</span>
-            </div>
-            <div class="db-timeline-item">
-              <div class="db-timeline-dot active"></div>
-              <span class="db-timeline-text">Camp 3 water plan</span>
-              <span class="db-timeline-time">Fix</span>
-            </div>
-          </div>
-        </div>
+        <!-- Phase 158 PR-N — Status Checklist moved to floating widget (src/components/FloatingStatusChecklist.html, wired via the include directive at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-status-checklist-widget entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-status-checklist-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
-        <!-- Weather inline preview (visible only with active trip) -->
-        <div id="dashboard-weather-outlook-card" class="db-card-premium hidden">
-          <div class="db-card-header">
-            <h3 class="db-card-title">Weather Outlook</h3>
-            <span style="font-size: 14px;">☀️</span>
-          </div>
-          <div class="db-weather-forecast">
-            <div class="db-weather-day">
-              <span class="db-weather-day-name">Mon</span>
-              <span class="db-weather-day-icon">☀️</span>
-              <span class="db-weather-day-temp">19°C</span>
-            </div>
-            <div class="db-weather-day">
-              <span class="db-weather-day-name">Tue</span>
-              <span class="db-weather-day-icon">☀️</span>
-              <span class="db-weather-day-temp">18°C</span>
-            </div>
-            <div class="db-weather-day">
-              <span class="db-weather-day-name">Wed</span>
-              <span class="db-weather-day-icon">🌧️</span>
-              <span class="db-weather-day-temp">14°C</span>
-            </div>
-            <div class="db-weather-day">
-              <span class="db-weather-day-name">Thu</span>
-              <span class="db-weather-day-icon">☁️</span>
-              <span class="db-weather-day-temp">17°C</span>
-            </div>
-          </div>
-        </div>
+        <!-- Phase 158 PR-N — Weather Outlook moved to floating widget (src/components/FloatingWeatherWidget.html, already included at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is now preserved via the floating-weather-widget entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-weather-outlook-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
         <?!= include('src/components/FloatingDashboardTripSummary'); ?>
+        <?!= include('src/components/FloatingStatusChecklist'); ?>
+        <?!= include('src/components/FloatingGearChecklist'); ?>
 <?!= include('src/components/FloatingWeatherWidget'); ?>
 <?!= include('src/components/FloatingNearestAstroWidget'); ?>
         <?!= include('src/components/FloatingLifetimeMetrics'); ?>
@@ -2205,11 +2151,6 @@
 
       <!-- COLUMN 2: Map & Route details + Graphs -->
       <div class="db-grid-col">
-        <!-- Phase 137 PR-N: empty column welcome state -->
-        <div class="db-grid-col-empty-state" data-col-empty-state>
-          <span class="empty-state-icon">📥</span>
-          Drop widgets here
-        </div>
         <!-- Route Map visualization card (visible only with active trip) -->
         <div id="dashboard-route-map-card" class="db-card-premium hidden">
           <div class="db-card-header">
@@ -2255,8 +2196,11 @@
 
         <!-- Lifetime metrics → now a floating widget outside the dashboard.
              See src/components/FloatingLifetimeMetrics.html -->
-<?!= include('src/components/FloatingSuggestions'); ?>
-<?!= include('src/components/FloatingInspiration'); ?>
+        <?!= include('src/components/FloatingSuggestions'); ?>
+        <?!= include('src/components/FloatingInspiration'); ?>
+        <?!= include('src/components/FloatingLunarPhase'); ?>
+        <?!= include('src/components/FloatingRecentLocations'); ?>
+        <?!= include('src/components/FloatingFavouriteLocations'); ?>
       </div>
 
       <!-- COLUMN 3: Gear Checklist + Primary Actions & Active Trip -->
@@ -2266,51 +2210,7 @@
           <span class="empty-state-icon">📥</span>
           Drop widgets here
         </div>
-        <!-- Gear Checklist component representation (visible only with active trip) -->
-        <div id="dashboard-gear-checklist-card" class="db-card-premium hidden">
-          <div class="db-card-header">
-            <h3 class="db-card-title">Gear Checklist</h3>
-            <button class="db-btn-secondary" onclick="window.globalOpenPreferencesModal &amp;&amp; window.globalOpenPreferencesModal('plugins')" style="padding: 4px 10px; font-size: 11px; border-radius: 6px;">Edit Gear</button>
-          </div>
-          <div class="db-checklist">
-            <div class="db-checklist-item">
-              <div class="db-checklist-left">
-                <div class="db-checklist-checkbox checked">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <span class="db-checklist-name">Double-walled Tent</span>
-              </div>
-              <span class="db-checklist-status packed">Packed</span>
-            </div>
-            <div class="db-checklist-item">
-              <div class="db-checklist-left">
-                <div class="db-checklist-checkbox checked">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <span class="db-checklist-name">Frameless Backpack</span>
-              </div>
-              <span class="db-checklist-status packed">Packed</span>
-            </div>
-            <div class="db-checklist-item">
-              <div class="db-checklist-left">
-                <div class="db-checklist-checkbox"></div>
-                <span class="db-checklist-name">Freeze-dried food</span>
-              </div>
-              <div class="db-progress-container">
-                <div class="db-progress-fill" style="width: 80%;"></div>
-              </div>
-            </div>
-            <div class="db-checklist-item">
-              <div class="db-checklist-left">
-                <div class="db-checklist-checkbox checked">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                </div>
-                <span class="db-checklist-name">First Aid Kit</span>
-              </div>
-              <span class="db-checklist-status packed">Packed</span>
-            </div>
-          </div>
-        </div>
+        <!-- Phase 158 PR-N — Gear Checklist moved to floating widget (src/components/FloatingGearChecklist.html, wired via the include directive at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-gear-checklist-widget entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-gear-checklist-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
         <!-- Quick Actions → now a floating widget outside the dashboard.
              See src/components/FloatingQuickActions.html -->
@@ -2323,18 +2223,12 @@
           <!-- Populated dynamically by JS -->
         </div>
 
-        <!-- Recent Activities Card (hidden when empty) -->
-        <div id="dashboard-recent-activities-card" class="db-card-premium hidden">
-          <div class="db-card-header">
-            <h3 class="db-card-title">Recent Activities</h3>
-            <span style="font-size: 14px;">⏱️</span>
-          </div>
-          <div id="dashboard-recent-activities-list" class="db-activity-list"></div>
-        </div>
+        <!-- Phase 160 PR-N — Recent Activities moved to floating widget (src/components/FloatingRecentActivities.html, wired via the include directive at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). The legacy dashboard-recent-activities-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
         <?!= include('src/components/FloatingQuickActions'); ?>
         <?!= include('src/components/FloatingMissionTips'); ?>
         <?!= include('src/components/FloatingGearClosetPrompt'); ?>
+        <?!= include('src/components/FloatingRecentActivities'); ?>
         <?!= include('src/components/SponsorSlideshow'); ?>
       </div>
       
@@ -2431,7 +2325,7 @@
   window.globalUpdateDashboardTripWidgets = function() {
     var hasActiveTrip = !!(typeof lastApiResult !== 'undefined' && lastApiResult && !window.isMissionCompleted);
     console.log(`> [DASHBOARD] globalUpdateDashboardTripWidgets — hasActiveTrip=${hasActiveTrip}, lastApiResult=${typeof lastApiResult !== 'undefined' && lastApiResult ? 'yes' : 'no'}, isMissionCompleted=${window.isMissionCompleted}`);
-    var widgetIds = ['floating-dashboard-trip-summary-card', 'dashboard-gear-checklist-card', 'dashboard-weather-outlook-card', 'dashboard-status-checklist-card', 'dashboard-route-map-card', 'dashboard-elevation-profile-card',  'fw-nearest-astro-widget',
+    var widgetIds = ['floating-dashboard-trip-summary-card', 'floating-gear-checklist-widget', 'floating-weather-widget', 'floating-status-checklist-widget', 'dashboard-route-map-card', 'dashboard-elevation-profile-card',  'fw-nearest-astro-widget',
   'floating-mission-tips'
 ];
     widgetIds.forEach(function(id) {
@@ -2559,7 +2453,6 @@
 
     var entries = [];
 
-    // 1. Active trip (if any) — show it as a recent activity entry.
     if (typeof lastApiResult !== 'undefined' && lastApiResult && !window.isMissionCompleted) {
       var r = lastApiResult;
       var activity = r.activity || '';
@@ -2568,13 +2461,12 @@
         entries.push({
           icon: '🥾',
           title: activity ? ('Trip: ' + activity) : 'Active trip',
-          meta: location ? ('\uD83D\uDCCD ' + location) : '',
+          meta: location ? ('📍 ' + location) : '',
           date: r.missionWindow && r.missionWindow.start ? new Date(r.missionWindow.start) : null
         });
       }
     }
 
-    // 2. Past trip logs (from localStorage cache populated by PastTripLogs).
     try {
       var pastLogsRaw = localStorage.getItem('trip_dialed_pastLogs_cache');
       if (pastLogsRaw) {
@@ -2582,12 +2474,12 @@
         if (Array.isArray(pastLogs)) {
           pastLogs.slice(0, 3).forEach(function(log) {
             var metaParts = [];
-            if (log.locationName) metaParts.push('\uD83D\uDCCD ' + log.locationName);
+            if (log.locationName) metaParts.push('📍 ' + log.locationName);
             if (log.distance) metaParts.push(log.distance + ' km');
             entries.push({
-              icon: '\uD83C\uDFD5\uFE0F',
+              icon: '🏕️',
               title: log.activity || 'Past trip',
-              meta: metaParts.join(' \u00B7 ') || '',
+              meta: metaParts.join(' · ') || '',
               date: log.completedAt ? new Date(log.completedAt) : null
             });
           });
@@ -2595,14 +2487,13 @@
       }
     } catch(e) { /* best-effort */ }
 
-    // 3. Completed mission (archived in lastApiResult with isMissionCompleted=true).
     if (typeof lastApiResult !== 'undefined' && lastApiResult && window.isMissionCompleted) {
       var cr = lastApiResult;
       if (cr.activity) {
         entries.push({
-          icon: '\uD83C\uDFC6',
+          icon: '🏆',
           title: 'Completed: ' + cr.activity,
-          meta: cr.locationName ? ('\uD83D\uDCCD ' + cr.locationName) : '',
+          meta: cr.locationName ? ('📍 ' + cr.locationName) : '',
           date: cr.missionWindow && cr.missionWindow.end ? new Date(cr.missionWindow.end) : null
         });
       }
@@ -2610,10 +2501,12 @@
 
     if (entries.length === 0) {
       card.classList.add('hidden');
+      if (typeof window.globalRefreshFloatingRecentActivities === 'function') {
+        window.globalRefreshFloatingRecentActivities();
+      }
       return;
     }
 
-    // Sort by date descending (most recent first), nulls at the end.
     entries.sort(function(a, b) {
       if (!a.date && !b.date) return 0;
       if (!a.date) return 1;
@@ -2621,7 +2514,6 @@
       return b.date - a.date;
     });
 
-    // Take at most 3 entries.
     entries = entries.slice(0, 3);
 
     var html = '';
@@ -2642,16 +2534,20 @@
       }
       html +=
         '<div class="db-activity-item">' +
-          '<div class="db-activity-thumb">' + (e.icon || '\u2022') + '</div>' +
+          '<div class="db-activity-thumb">' + (e.icon || '•') + '</div>' +
           '<div class="db-activity-details">' +
             '<div class="db-activity-title">' + (e.title || '') + '</div>' +
-            '<div class="db-activity-meta">' + (timeLabel + (e.meta ? ' \u00B7 ' + e.meta : '')) + '</div>' +
+            '<div class="db-activity-meta">' + (timeLabel + (e.meta ? ' · ' + e.meta : '')) + '</div>' +
           '</div>' +
         '</div>';
     });
 
     list.innerHTML = html;
     card.classList.remove('hidden');
+
+    if (typeof window.globalRefreshFloatingRecentActivities === 'function') {
+      window.globalRefreshFloatingRecentActivities();
+    }
   };
 
   /* ── Collapsible sidebar section toggle ─────────────────────────────
