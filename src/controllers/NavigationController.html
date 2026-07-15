@@ -235,6 +235,55 @@ function globalBackToWizard(targetStep) {
 }
 window.globalBackToWizard = globalBackToWizard;
 
+/**
+ * Phase 157 PR-N — globalEnterTripMode.
+ * Centralised entry point for "trip mode": the dashboard sub-level that
+ * swaps the sidebar to the Active Trip nav (#db-sidebar-nav-trip — Briefing /
+ * Gear Checklist / Summary / Journal / Final Report + Edit Details / Exit
+ * Trip) and reveals the result view. This extracts the inline visibility
+ * logic that previously lived inside process()'s hasNewDashboard branch so
+ * the trip-mode transition has a single source of truth and can be invoked
+ * from anywhere (e.g. resuming an active trip, jumping to a specific tab).
+ *
+ * @param {string} [tabId='briefing'] - trip tab to activate on entry.
+ * @returns {string} the resolved tabId.
+ */
+function globalEnterTripMode(tabId) {
+  tabId = tabId || 'briefing';
+
+  var setupView = document.getElementById('setup-view');
+  var resultView = document.getElementById('result-view');
+  if (setupView) setupView.classList.remove('hidden');
+  if (resultView) resultView.classList.remove('hidden');
+
+  // Hide the dashboard overview grid + featured sponsors.
+  var dbGrid = document.getElementById('dashboard-content-grid');
+  var featured = document.getElementById('dashboard-featured-card');
+  if (dbGrid) dbGrid.classList.add('hidden');
+  if (featured) featured.classList.add('hidden');
+
+  // Show only the dashboard setup-step; hide the wizard/inline steps.
+  document.querySelectorAll('.setup-step').forEach(function (step) {
+    if (step.id === 'dashboard') step.classList.remove('hidden');
+    else step.classList.add('hidden');
+  });
+
+  // Sidebar: hide overview + Trip Designer navs, show the Active Trip nav.
+  var sideNavOverview = document.getElementById('db-sidebar-nav-overview');
+  var sideNavSetup = document.getElementById('db-sidebar-nav-setup');
+  var sideNavTrip = document.getElementById('db-sidebar-nav-trip');
+  if (sideNavOverview) { sideNavOverview.classList.add('hidden'); sideNavOverview.style.display = 'none'; }
+  if (sideNavSetup) { sideNavSetup.classList.add('hidden'); sideNavSetup.style.display = 'none'; }
+  if (sideNavTrip) { sideNavTrip.classList.remove('hidden'); sideNavTrip.style.display = 'flex'; }
+
+  // Activate the requested trip tab (repaints result view + sidebar + header).
+  if (typeof window.globalSwitchMainTab === 'function') {
+    try { window.globalSwitchMainTab(tabId); } catch (e) { /* tab switch is best-effort */ }
+  }
+  return tabId;
+}
+window.globalEnterTripMode = globalEnterTripMode;
+
 function globalValidateAndGoToProfile() {
   const forecastMode = document.getElementById('logic-in')?.value;
   const locInput = document.getElementById('loc-in');
