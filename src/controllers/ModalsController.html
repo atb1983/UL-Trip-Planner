@@ -178,6 +178,12 @@
   // smc-astro-events / smc-lunar-phase and routes them to the dashboard
   // inline panels.
   async function globalOpenAstroEventsInline() {
+    // Phase 139 PR-N: scroll reset so the overlay opens at the top, not
+    // mid-content from a prior open. Deferred via rAF so the reset fires
+    // after globalShowSharedModal mounts the overlay (otherwise the
+    // .smc-body is still hidden and scrollTop=0 is a no-op on a 0-scroll
+    // element).
+    requestAnimationFrame(function() { if (typeof window.globalResetInnerPanelScroll === 'function') window.globalResetInnerPanelScroll(); });
     globalShowSharedModal({
       id: 'smc-astro-events',
       icon: '🔭',
@@ -207,6 +213,8 @@
   window.globalOpenAstroEventsInline = globalOpenAstroEventsInline;
 
   async function globalOpenLunarForecastInline() {
+    // Phase 139 PR-N: see globalOpenAstroEventsInline comment above.
+    requestAnimationFrame(function() { if (typeof window.globalResetInnerPanelScroll === 'function') window.globalResetInnerPanelScroll(); });
     globalShowSharedModal({
       id: 'smc-lunar-phase',
       icon: '🌙',
@@ -291,6 +299,11 @@
     // geometry and may scroll past the user's intended landing line.
     try {
       requestAnimationFrame(function () {
+        // Phase 139 PR-N: reset dashboard scroll context BEFORE the smooth
+        // scrollIntoView, so the card lands at viewport top instead of
+        // wherever the .db-main-content scrollTop was left from the
+        // dashboard overview. Idempotent with the opener-driven reset.
+        try { if (typeof window.globalResetInnerPanelScroll === 'function') window.globalResetInnerPanelScroll(); } catch (_) {}
         try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         catch (_) { /* scrollIntoView may throw in old browsers — non-fatal */ }
       });
@@ -301,6 +314,8 @@
   // spinner-then-RPC pattern used by astro/lunar. The interceptor
   // catches 'smc-bucket-list' and routes to saved-routes-inline-container.
   async function globalOpenBucketListModal() {
+    // Phase 139 PR-N: see globalOpenAstroEventsInline comment above.
+    requestAnimationFrame(function() { if (typeof window.globalResetInnerPanelScroll === 'function') window.globalResetInnerPanelScroll(); });
     globalShowSharedModal({
       id: 'smc-bucket-list',
       icon: '📂',

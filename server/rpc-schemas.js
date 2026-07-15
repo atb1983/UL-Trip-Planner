@@ -110,6 +110,9 @@ const getLastMissionState = z.tuple([]);
 // Astro / calendar / weather / enrichments
 // Astro / calendar / weather / enrichments
 const getAstroEventsData = z.tuple([z.any(), z.any(), z.any()]);
+// Phase 141 PR-N — floating weather widget RPC. Same permissive
+// tuple shape as getAstroEventsData (positional: locationInfo, mode, forceRefresh).
+const getCurrentWeather = z.tuple([z.any(), z.any(), z.any()]);
 const addAstroEventToCalendar = z.tuple([looseObj]);
 const getLunarForecastData = z.tuple([z.any()]);
 
@@ -204,6 +207,7 @@ const rpcSchemas = {
 
   // ── astro / calendar / enrichments / sidecars ───────────────────────
   getAstroEventsData,
+  getCurrentWeather,
   addAstroEventToCalendar,
   getLunarForecastData,
 

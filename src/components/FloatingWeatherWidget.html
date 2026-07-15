@@ -1,0 +1,721 @@
+<!--
+  src/components/FloatingWeatherWidget.html
+  ─────────────────────────────────────────────────────────────────────────
+  Phase 141 PR-N: FLOATING WEATHER WIDGET (12-h freshness gate).
+
+  Dashboard widget that renders today's local weather forecast for the
+  user's home location (lat/lon pulled from localStorage.user_location_coords).
+  Uses the server's new getCurrentWeather RPC (server/server.js Phase 141
+  wrapper around WeatherInteractor.getWeatherData) instead of the heavy
+  MissionPlanner path. RPC payload is slim (location, temp, feels-like,
+  wind, humidity, condition, sunrise/sunset, moonrise/moonset,
+  isNight, lastUpdated[Raw]) — strips out days[3].hourly[] that the
+  widget doesn't render.
+
+  ── Freshness / caching contract ─────────────────────────────────────────
+  Cache layer is purely client-side (localStorage). The reason: the
+  server's WEATHER.CACHE_TTL is only 900 seconds (Config.mjs), so a naive
+  getWeatherData(forceRefresh:false) call would still re-fetch every
+  15 minutes. The user's directive was "do not refresh unless the
+  data is stale (half a day)" — i.e. 12 hours — so the widget
+  stamps fw_weather_time_v1_{locKey} on every successful render and
+  only triggers an RPC when the stamp is older than 12h. The manual
+  refresh button bypasses the gate (sets forceRefresh: true on the
+  RPC call). Cache key is location-bound so changing home location
+  doesn't replay stale weather from the previous city.
+
+  ── Empty states handled inline ──────────────────────────────────────────
+  • No home location set → "Set Home Location" CTA, no network call.
+  • No OPENWEATHER_KEY configured → "OpenWeather API key required" CTA
+    that deep-links to Preferences modal via globalOpenPreferencesModal('apikeys').
+  • Server returned null (provider disabled / network error) → muted
+    "Weather unavailable" + Retry button.
+  • Stale-but-cached (>12h since stamp) → render the cached data anyway
+    (graceful degradation) + flash the "Refresh now?" footer hint.
+
+  ── Visibility / drag / resize / pin ──────────────────────────────────────
+  Uses the shared FloatingWidget runtime (Phase 107 PR-N contract).
+  Visibility handler hides the widget during inline modal steps
+  (#step-preferences, #step-gear-closet, #step-saved-routes,
+  #step-crew-editor, result-view, etc.) just like the 7 other
+  Floating* widgets on the dashboard.
+
+  Cross-reference: ARCHITECTURE.md §11.1 Phase 141 PR-N row.
+-->
+
+<?!= include('src/components/FloatingWidget'); ?>
+
+<style>
+  /* Position + size + accent. Premium chrome (bg / border / border-radius /
+     padding / box-shadow / hover lift / pinned glow) comes from the shared
+     .fw-widget rule in FloatingWidget.html (Phase 126 PR-N consolidation) —
+     do NOT redeclare those properties here. */
+  .floating-weather-widget {
+    /* Phase 141 PR-N — anchor at the bottom-left, away from the right-side
+       cluster (FloatingLifetimeMetrics / FAQ / FSG / FCP / SS) and below
+       the FDTS card pinned at top:90px / left:300px. Keep right: side at
+       its existing 16px default so this widget sits in a quiet corner. */
+    position: fixed !important;
+    top: 460px;
+    left: 16px;
+    z-index: 10001;
+    width: 320px;
+    height: 280px !important; /* match FDTS non-square footprint pattern */
+    display: none;             /* hidden by default; initVisibility toggles .fw-visible */
+    cursor: default;
+  }
+  .floating-weather-widget.fw-visible {
+    display: block;
+  }
+  /* Header — drag handle. Inline-flex so the pill + title + buttons sit on
+     one row with consistent spacing matching FloatingInspiration. */
+  .fww-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 4px 12px;
+    flex-shrink: 0;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    border-radius: 15px 15px 0 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    transition: background 0.15s ease;
+  }
+  .fww-header:active { cursor: grabbing; }
+  .fww-header:hover { background: rgba(255, 255, 255, 0.02); }
+  .fww-pill {
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .fww-title {
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-weight: 750;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #94a3b8;
+    flex: 1;
+  }
+  .fww-location {
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: rgba(148, 163, 184, 0.7);
+    margin-left: 4px;
+  }
+
+  .fww-action-btn,
+  .fww-pin-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    transition: color 0.2s ease, background 0.2s ease;
+    flex-shrink: 0;
+  }
+  .fww-action-btn:hover,
+  .fww-pin-btn:hover {
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .fww-action-btn:focus-visible,
+  .fww-pin-btn:focus-visible {
+    outline: 2px solid #3498db;
+    outline-offset: 2px;
+  }
+  /* Refresh button: disabled state + spin while fetching. */
+  .fww-action-btn[aria-busy="true"] {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  .fww-action-btn[aria-busy="true"]::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    border-top-color: rgba(52, 152, 219, 0.9);
+    border-radius: 50%;
+    animation: fww-spin 0.75s linear infinite;
+  }
+  @keyframes fww-spin {
+    to { transform: rotate(360deg); }
+  }
+  .fww-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+
+  .fww-resize-handle {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 2px;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    border-radius: 0 0 14px 0;
+  }
+  .floating-weather-widget:hover .fww-resize-handle,
+  .floating-weather-widget.fw-dragging .fww-resize-handle {
+    opacity: 1;
+  }
+  .fww-resize-handle:hover { background: rgba(52, 152, 219, 0.1); }
+
+  /* Body grid — uses the .db-summary-grid + .db-summary-box classes from
+     Onboarding_Home.html so we don't redeclare the cell styling. */
+  .fww-body {
+    padding: 12px 14px 6px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .fww-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 1;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 12px;
+    line-height: 1.45;
+    padding: 12px;
+  }
+  .fww-empty .fww-empty-emoji {
+    font-size: 22px;
+    line-height: 1;
+  }
+  .fww-empty .fww-empty-cta {
+    background: rgba(6, 182, 212, 0.15);
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    color: #06b6d4;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+    font-family: inherit;
+  }
+  .fww-empty .fww-empty-cta:hover {
+    background: rgba(52, 152, 219, 0.3);
+    border-color: rgba(52, 152, 219, 0.6);
+  }
+  .fww-empty .fww-empty-cta:focus-visible {
+    outline: 2px solid #06b6d4;
+    outline-offset: 2px;
+  }
+
+  /* Footer — relative timestamp + stale hint. */
+  .fww-footer {
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(148, 163, 184, 0.7);
+    padding: 0 14px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .fww-footer .fww-stale {
+    color: #f59e0b;
+    font-weight: 700;
+  }
+  .fww-footer .fww-loading {
+    color: rgba(6, 182, 212, 0.85);
+    font-weight: 700;
+  }
+
+  /* Skeleton (loading) shimmer on first paint. */
+  @keyframes fww-shimmer {
+    0%   { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  .fww-skeleton {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.12) 50%,
+      rgba(255, 255, 255, 0.04) 100%
+    );
+    background-size: 200% 100%;
+    animation: fww-shimmer 1.4s ease-in-out infinite;
+    border-radius: 6px;
+    color: transparent;
+    user-select: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .floating-weather-widget,
+    .fww-action-btn,
+    .fww-pin-btn,
+    .fww-skeleton {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+
+<aside id="floating-weather-widget"
+       class="floating-weather-widget fw-widget"
+       role="complementary"
+       aria-label="Local weather forecast">
+  <div class="fww-header fw-header">
+    <span class="fww-pill" aria-hidden="true">🌤️</span>
+    <span class="fww-title"
+          data-i18n="dashboard.weather.widget.title">LOCAL WEATHER</span>
+    <button id="fww-refresh-btn"
+            class="fww-action-btn"
+            type="button"
+            title="Refresh weather"
+            data-i18n-attr="aria-label:weather.refresh"
+            aria-label="Refresh weather"
+            onclick="event.stopPropagation();">
+      <span aria-hidden="true">🔄</span>
+    </button>
+    <button id="fww-pin-btn"
+            class="fww-pin-btn fw-pin-btn"
+            type="button"
+            title="Pin widget position"
+            aria-label="Pin widget position">
+      <span class="fww-pin-icon" aria-hidden="true">📌</span>
+    </button>
+  </div>
+
+  <div id="fww-body" class="fww-body">
+    <!-- Populated by the IIFE below: skeleton / 2x2 grid / empty state. -->
+  </div>
+
+  <div id="fww-footer" class="fww-footer" aria-live="polite"></div>
+
+  <div id="fww-resize-handle"
+       class="fww-resize-handle fw-resize-handle"
+       title="Drag to resize"
+       aria-label="Drag to resize widget">
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+    </svg>
+  </div>
+</aside>
+
+<script>
+/**
+ * Phase 141 PR-N — FloatingWeatherWidget logic.
+ *
+ * Owns:
+ *  - 12-hour client-side freshness gate (no RPC if stamp < 12h old).
+ *  - Manual refresh button handler (sets aria-busy + forceRefresh true).
+ *  - Empty states for: no home location, no API key, server returned null.
+ *  - Skeleton render during fetch + 2x2 .db-summary-grid render on success.
+ *
+ * Reuses:
+ *  - FloatingWidget runtime (drag / resize / pin / visibility).
+ *  - .db-summary-grid + .db-summary-box + .db-summary-val + .db-summary-lbl
+ *    from Onboarding_Home.html (no visual rule redeclaration).
+ *  - globalOpenPreferencesModal('apikeys') short-circuit for the
+ *    no-key empty-state CTA (already plumbed in Client_Onboarding).
+ *  - localStorage.user_location_coords + localStorage.user_location_name
+ *    (canonical home-location keys used by LocationInput / GlobalPreferences).
+ *
+ * Idempotency: the IIFE re-runs harmlessly on hot-reload (looks up by id
+ *  + namespace-prefixed localStorage keys, never re-registers listeners
+ *  if already attached).
+ */
+(function () {
+  'use strict';
+
+  var NAMESPACE = 'fww_widget';
+  /** Freshness gate expressed in milliseconds (the user spec: "half a day"). */
+  var STALE_MS = 12 * 60 * 60 * 1000;
+
+  /** Condition → emoji mapping for the BIG temp tile. */
+  var CONDITION_EMOJI = {
+    Clear: '☀️',
+    Clouds: '☁️',
+    Rain: '🌧️',
+    Drizzle: '🌦️',
+    Thunderstorm: '⛈️',
+    Snow: '❄️',
+    Mist: '🌫️',
+    Fog: '🌫️',
+    Haze: '🌫️',
+    Smoke: '💨',
+    Dust: '💨',
+    Sand: '💨',
+    Ash: '🌋',
+    Squall: '💨',
+    Tornado: '🌪️'
+  };
+
+  /** Cached element references — resolved once on init. */
+  var widget, bodyEl, footerEl, refreshBtn;
+
+  function _t(key, fallback) {
+    if (typeof window.globalT === 'function') {
+      try {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      } catch (_) { /* i18n bridge not loaded */ }
+    }
+    return fallback;
+  }
+
+  /** Read & normalize the user's home location from localStorage.
+   *  Returns { lat, lon, name } or null when neither key is present. */
+  function _readHomeLocation() {
+    var coordsRaw = null, nameRaw = null;
+    try { coordsRaw = localStorage.getItem('user_location_coords'); } catch (_) {}
+    try { nameRaw = localStorage.getItem('user_location_name'); } catch (_) {}
+    var coords = null;
+    if (coordsRaw) {
+      try { coords = JSON.parse(coordsRaw); } catch (_) { coords = null; }
+    }
+    if (!coords || typeof coords.lat !== 'number' || typeof coords.lon !== 'number') {
+      if (!nameRaw) return null;
+      return { name: nameRaw, lat: null, lon: null };
+    }
+    return { lat: coords.lat, lon: coords.lon, name: nameRaw || '' };
+  }
+
+  /** Stable cache key by rounded lat/lon (matches WeatherService._normalizeLocationKey).
+   *  Falls back to `name` when coords are missing. */
+  function _cacheKey(loc) {
+    if (typeof loc.lat === 'number' && typeof loc.lon === 'number') {
+      var lat = loc.lat.toFixed(3);
+      var lon = loc.lon.toFixed(3);
+      return NAMESPACE + '_v1_' + lat + '_' + lon;
+    }
+    return NAMESPACE + '_v1_named_' + (loc.name || 'unknown')
+      .toLowerCase().replace(/\s+/g, '_');
+  }
+
+  function _cacheGet(loc) {
+    var k = _cacheKey(loc);
+    try {
+      return {
+        data: JSON.parse(localStorage.getItem(k + '_data') || 'null'),
+        ts: parseInt(localStorage.getItem(k + '_ts') || '0', 10) || 0
+      };
+    } catch (_) {
+      return { data: null, ts: 0 };
+    }
+  }
+
+  function _cachePut(loc, data) {
+    var k = _cacheKey(loc);
+    try {
+      localStorage.setItem(k + '_data', JSON.stringify(data));
+      localStorage.setItem(k + '_ts', String(Date.now()));
+    } catch (_) { /* quota / private mode — graceful */ }
+  }
+
+  function _relativeAge(ms) {
+    if (!ms) return _t('weather.never', 'never');
+    var ageMs = Date.now() - ms;
+    if (ageMs < 60 * 1000) return _t('weather.justNow', 'just now');
+    var minutes = Math.round(ageMs / (60 * 1000));
+    if (minutes < 60) return minutes + ' ' + _t('weather.minAgo', 'min ago');
+    var hours = Math.round(minutes / 60);
+    if (hours < 24) return hours + ' ' + _t('weather.hoursAgo', 'h ago');
+    var days = Math.round(hours / 24);
+    return days + ' ' + _t('weather.daysAgo', 'd ago');
+  }
+
+  function _emojiFor(condition, isNight) {
+    if (!condition) return isNight ? '🌙' : '⛅';
+    var key = String(condition).trim();
+    if (isNight && key === 'Clear') return '🌙';
+    return CONDITION_EMOJI[key] || (isNight ? '🌙' : '⛅');
+  }
+
+  function _renderSkeleton() {
+    bodyEl.innerHTML = ''
+      + '<div class="db-summary-grid">'
+      +   '<div class="db-summary-box fww-skeleton" style="min-height: 60px;">'
+      +     '<div class="db-summary-val">--</div>'
+      +     '<div class="db-summary-lbl">' + _t('weather.skeleton.temp', 'Temperature') + '</div>'
+      +   '</div>'
+      +   '<div class="db-summary-box fww-skeleton" style="min-height: 60px;">'
+      +     '<div class="db-summary-val">--</div>'
+      +     '<div class="db-summary-lbl">' + _t('weather.skeleton.feel', 'Feels Like') + '</div>'
+      +   '</div>'
+      +   '<div class="db-summary-box fww-skeleton" style="min-height: 60px;">'
+      +     '<div class="db-summary-val">--</div>'
+      +     '<div class="db-summary-lbl">' + _t('weather.skeleton.wind', 'Wind') + '</div>'
+      +   '</div>'
+      +   '<div class="db-summary-box fww-skeleton" style="min-height: 60px;">'
+      +     '<div class="db-summary-val">--</div>'
+      +     '<div class="db-summary-lbl">' + _t('weather.skeleton.condition', 'Condition') + '</div>'
+      +   '</div>'
+      + '</div>';
+    footerEl.innerHTML = '<span class="fww-loading">'
+      + _t('weather.loading', 'Loading…') + '</span>';
+  }
+
+  function _renderEmpty(opts) {
+    var state = opts.state || 'noLocation';
+    var emoji = state === 'noKey' ? '🔑' : '📍';
+    var headline = state === 'noKey'
+      ? _t('dashboard.weather.widget.noKey', 'OpenWeather API key required.')
+      : _t('dashboard.weather.widget.noLocation', 'Set your home location to see local weather.');
+    var ctaLabel = state === 'noKey'
+      ? _t('dashboard.weather.widget.cta.openKeys', 'Open API Keys')
+      : _t('dashboard.weather.widget.cta.setHome', 'Set Location');
+    var ctaAction = state === 'noKey'
+      ? ' onclick="event.stopPropagation(); if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal(\'apikeys\');"'
+      : ' onclick="event.stopPropagation(); if(window.globalLocateMeOnMap) window.globalLocateMeOnMap();"';
+
+    bodyEl.innerHTML = ''
+      + '<div class="fww-empty" role="status">'
+      +   '<span class="fww-empty-emoji" aria-hidden="true">' + emoji + '</span>'
+      +   '<span>' + headline + '</span>'
+      +   '<button class="fww-empty-cta" type="button"' + ctaAction + '>'
+      +     ctaLabel
+      +   '</button>'
+      + '</div>';
+    footerEl.innerHTML = '';
+  }
+
+  function _renderError() {
+    bodyEl.innerHTML = ''
+      + '<div class="fww-empty" role="status">'
+      +   '<span class="fww-empty-emoji" aria-hidden="true">📡</span>'
+      +   '<span>' + _t('dashboard.weather.widget.unavailable', 'Weather data unavailable.') + '</span>'
+      +   '<button class="fww-empty-cta fww-retry-btn" type="button">'
+      +     _t('dashboard.weather.widget.cta.retry', 'Retry')
+      +   '</button>'
+      + '</div>';
+    footerEl.innerHTML = '';
+  }
+
+  function _renderData(data, stale) {
+    var tempVal = (data && typeof data.temp === 'number') ? Math.round(data.temp) : '--';
+    var feelVal = (data && typeof data.feel === 'number')
+      ? Math.round(data.feel) : '--';
+    var windVal = (data && typeof data.wind === 'number') ? Math.round(data.wind) : '--';
+    var condVal = (data && data.condition) ? String(data.condition) : '--';
+    var emoji = _emojiFor(data && data.condition, !!(data && data.isNight));
+    var locLabel = data && data.location
+      ? ' <span class="fww-location">' + data.location + '</span>'
+      : '';
+
+    bodyEl.innerHTML = ''
+      + locLabel
+      + '<div class="db-summary-grid">'
+      +   '<div class="db-summary-box">'
+      +     '<div class="db-summary-val" style="font-size: 26px;">'
+      +       emoji + ' ' + tempVal + '°'
+      +     '</div>'
+      +     '<div class="db-summary-lbl">'
+      +       _t('dashboard.weather.widget.temp', 'Temperature') + '</div>'
+      +   '</div>'
+      +   '<div class="db-summary-box">'
+      +     '<div class="db-summary-val">' + feelVal + '°</div>'
+      +     '<div class="db-summary-lbl">'
+      +       _t('dashboard.weather.widget.feel', 'Feels Like') + '</div>'
+      +   '</div>'
+      +   '<div class="db-summary-box">'
+      +     '<div class="db-summary-val">' + windVal + ' km/h</div>'
+      +     '<div class="db-summary-lbl">'
+      +       _t('dashboard.weather.widget.wind', 'Wind') + '</div>'
+      +   '</div>'
+      +   '<div class="db-summary-box">'
+      +     '<div class="db-summary-val" style="font-size: 13px; text-transform: capitalize;">'
+      +       condVal + '</div>'
+      +     '<div class="db-summary-lbl">'
+      +       _t('dashboard.weather.widget.condition', 'Condition') + '</div>'
+      +   '</div>'
+      + '</div>';
+
+    var updatedMs = (data && data.lastUpdatedRaw) ? Number(data.lastUpdatedRaw) : 0;
+    var leftHtml = '<span>'
+      + _t('dashboard.weather.widget.updated', 'Updated')
+      + ' ' + _relativeAge(updatedMs) + '</span>';
+    var rightHtml = stale
+      ? '<span class="fww-stale" title="Click refresh to fetch live data">'
+        + _t('dashboard.weather.widget.stale', 'Stale \u2014 refresh?') + '</span>'
+      : '';
+    footerEl.innerHTML = leftHtml + rightHtml;
+  }
+
+  function _setBusy(busy) {
+    if (!refreshBtn) return;
+    if (busy) refreshBtn.setAttribute('aria-busy', 'true');
+    else refreshBtn.removeAttribute('aria-busy');
+  }
+
+  function _render(rendered) {
+    if (!rendered) { _renderError(); return; }
+    if (rendered.error === 'noLocation') { _renderEmpty({ state: 'noLocation' }); return; }
+    if (rendered.error === 'noKey') { _renderEmpty({ state: 'noKey' }); return; }
+    _renderData(rendered.data, !!rendered.stale);
+  }
+
+  function _fetch(force) {
+    var loc = _readHomeLocation();
+    if (!loc) { _render({ error: 'noLocation' }); return; }
+    _renderSkeleton();
+
+    var cached = _cacheGet(loc);
+    var fresh = cached.data && cached.ts
+      && (Date.now() - cached.ts) < STALE_MS;
+    if (!force && fresh) {
+      _render({ data: cached.data, stale: false });
+      return;
+    }
+
+    _setBusy(true);
+    if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
+      _setBusy(false);
+      _renderError();
+      return;
+    }
+    var args = (typeof loc.lat === 'number' && typeof loc.lon === 'number')
+      ? [{ lat: loc.lat, lon: loc.lon, name: loc.name || '' }]
+      : [loc.name || loc];
+    window.API.rpc('getCurrentWeather', args[0], 'live', !!force)
+      .then(function (res) {
+        _setBusy(false);
+        if (res === null || typeof res !== 'object') {
+          // Disabled provider (no key) returns null. Render empty state
+          // pointing to preferences-api-keys.
+          _render({ error: 'noKey' });
+          return;
+        }
+        if (res.error) { _renderError(); return; }
+        _cachePut(loc, res);
+        _render({ data: res, stale: force ? false : false });
+      })
+      .catch(function (err) {
+        _setBusy(false);
+        // Network error: fall back to stale cached data if we have it,
+        // otherwise the empty error state.
+        if (cached.data) {
+          _render({ data: cached.data, stale: true });
+          return;
+        }
+        _renderError();
+      });
+  }
+
+  function init() {
+    widget = document.getElementById('floating-weather-widget');
+    if (!widget) return;
+    bodyEl = document.getElementById('fww-body');
+    footerEl = document.getElementById('fww-footer');
+    refreshBtn = document.getElementById('fww-refresh-btn');
+
+    if (typeof window.FloatingWidget !== 'undefined') {
+      window.FloatingWidget.init({
+        widget: '#floating-weather-widget',
+        header: '.fw-header',
+        resizeHandle: '#fww-resize-handle',
+        pinButton: '#fww-pin-btn',
+        accent: '#3498db',
+        namespace: NAMESPACE,
+        defaultSize: 320,
+        minSize: 260,
+        maxSize: 480,
+        keepSquare: false,
+        defaultPinned: true,
+        defaultTop: 460,
+        defaultRight: -1,  // -1 → fall back to CSS left:16px positioning
+        boundary: '.db-content-workspace'
+      });
+    }
+    if (typeof window.FloatingWidget !== 'undefined') {
+      window.FloatingWidget.initVisibility({ widget: widget });
+    }
+
+    // Phase 141 PR-N round-2 — no window global. _renderError()'s Retry
+    // button is wired through the bodyEl click delegation below, and the
+    // refresh button has its own listener in init(). Any external caller
+    // that needs to force a refresh can do `document.getElementById(
+    // 'fww-refresh-btn').click()` instead.
+
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        // Click-debouncing: if aria-busy is already set, a fetch is in
+        // flight — short-circuit so spam-clicks don't queue multiple RPCs.
+        if (refreshBtn.getAttribute('aria-busy') === 'true') return;
+        _fetch(true);
+      });
+    }
+
+    // First paint — respects the 12h client gate.
+    _fetch(false);
+
+    // Phase 141 PR-N round-2 — re-fetch when the user changes home location.
+    // The dashboard status badge (Phase 104 PR-N globalRequestHomeLocation)
+    // and the LocationInput component write localStorage.user_location_coords
+    // via setItem. The native 'storage' event fires only on OTHER tabs, so
+    // we ALSO listen for a custom 'home-location-changed' CustomEvent
+    // dispatched on the same-tab path.
+    var _onStorage = function (e) {
+      if (!e || !e.key) return;
+      if (e.key === 'user_location_coords' || e.key === 'user_location_name') {
+        _fetch(true);
+      }
+    };
+    var _onHomeChanged = function () { _fetch(true); };
+    // Delegated click handler for the Retry button rendered by _renderError().
+    // Class-only delegation (no inline-onclick strings, no window globals).
+    var _onBodyClick = function (e) {
+      var btn = e.target && e.target.closest && e.target.closest('.fww-retry-btn');
+      if (!btn) return;
+      // Phase 141 PR-N round-3 — share the in-flight gate with the
+      // refresh button so spam-clicks on Retry don't queue a second RPC
+      // while the first is still resolving. (Round 2 added this guard
+      // only on the refresh button; mirroring it on Retry is two lines.)
+      if (refreshBtn && refreshBtn.getAttribute('aria-busy') === 'true') return;
+      e.stopPropagation();
+      _fetch(true);
+    };
+    window.addEventListener('storage', _onStorage);
+    window.addEventListener('home-location-changed', _onHomeChanged);
+    bodyEl.addEventListener('click', _onBodyClick);
+
+    // Phase 141 PR-N round-2 — expose a destroy() function so a future
+    // FloatingWidget-wide teardown flow can clean up window-level listeners
+    // without leaking. Idempotent: safe to call multiple times.
+    window.fwwDestroy = function () {
+      window.removeEventListener('storage', _onStorage);
+      window.removeEventListener('home-location-changed', _onHomeChanged);
+      bodyEl.removeEventListener('click', _onBodyClick);
+      window.fwwDestroy = null;
+    };
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>

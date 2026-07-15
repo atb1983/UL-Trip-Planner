@@ -2596,6 +2596,53 @@ try {
       globalThis.getAstroEventsData = getAstroEventsData;
     }
 
+    // Phase 141 PR-N: lightweight dashboard-widget RPC. Returns today's
+    // weather for a single coordinate (no mission orchestration, no gear
+    // data — just what the FloatingWeatherWidget card renders). Mirrors
+    // the getAstroEventsData positional signature (locationInfo, mode,
+    // forceRefresh) so the existing permissive z.tuple([z.any(),
+    // z.any(), z.any()]) schema works without changes. Calls
+    // WeatherInteractor directly to skip the MissionPlanner overhead.
+    // Returns null when the live provider is disabled (no OPENWEATHER_KEY)
+    // so the client can render the API-key CTA without throwing.
+    if (typeof context.getCurrentWeather !== 'function') {
+      const getCurrentWeather = (locationInfo, mode, forceRefresh) => {
+        try {
+          const effectiveMode = mode || 'live';
+          const refresh = forceRefresh === true;
+          const data = context.WeatherInteractor.getWeatherData(
+            locationInfo, refresh, effectiveMode, 'day', 0
+          );
+          if (!data) return null;
+          const current = data.current || {};
+          const firstDay = (data.days && data.days[0]) || {};
+          return {
+            location: data.location || (typeof locationInfo === 'object' ? locationInfo.name : locationInfo) || 'Current Location',
+            dt: current.dt || data.dt,
+            temp: current.temp,
+            feel: current.feel,
+            wind: current.wind,
+            windDeg: current.windDeg,
+            humidity: current.humidity,
+            condition: current.condition,
+            thermalIcon: current.thermalIcon,
+            sunrise: data.sunrise || firstDay.sunrise,
+            sunset: data.sunset || firstDay.sunset,
+            moonrise: data.moonrise || firstDay.moonrise,
+            moonset: data.moonset || firstDay.moonset,
+            isNight: !!data.isNight,
+            lastUpdatedRaw: data.lastUpdatedRaw || (current.dt ? current.dt * 1000 : Date.now()),
+            lastUpdated: data.lastUpdated || 'N/A'
+          };
+        } catch (e) {
+          console.warn('[Phase 141] getCurrentWeather failed:', e && e.message);
+          return null;
+        }
+      };
+      context.getCurrentWeather = getCurrentWeather;
+      globalThis.getCurrentWeather = getCurrentWeather;
+    }
+
     // 7) showLunarPhaseDialog — Phase 16: converted from the Phase-14
     //    safety-net stub to a real server-side implementation, mirroring
     //    the Phase-15 showAstroEventsDialog pattern.

@@ -333,7 +333,14 @@ export default defineConfig({
       allow: [
         path.resolve(projectRoot, 'src/utils/Config.mjs'),
         path.resolve(projectRoot, 'src/utils/Theme.mjs'),
-        path.resolve(projectRoot, 'public/js')
+        path.resolve(projectRoot, 'public/js'),
+        // Phase 144 PR-N: serve the entire fixtures/ directory in dev so
+        // globalImportDefaultGear's fetch('/fixtures/atb1983%27s%20Pack.csv')
+        // succeeds at http://127.0.0.1:3000. Same public exposure profile as
+        // server/server.js:92 `app.use('/fixtures', express.static(...))`;
+        // dev/prod parity. Any future addition of files under fixtures/
+        // must be reviewed under the assumption that they are publicly readable.
+        path.resolve(projectRoot, 'fixtures')
       ]
     }
   },
