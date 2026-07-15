@@ -147,7 +147,11 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     // the sole visual motion.
     resultView.classList.remove('hidden');
     const hasNewDashboard = !!document.querySelector('#dashboard .db-sidebar');
-    if (!hasNewDashboard) {
+    if (hasNewDashboard) {
+      if (typeof window.globalEnterTripMode === 'function') {
+        window.globalEnterTripMode(targetTab);
+      }
+    } else {
       document.getElementById('setup-view').classList.add('hidden');
     }	if (typeof globalHideLoader === 'function') {
 		// globalHideLoader now always waits two animation frames before
