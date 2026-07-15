@@ -50,7 +50,7 @@
     var modalOverlay = document.querySelector('.shared-modal-overlay');
     if (modalOverlay && !modalOverlay.classList.contains('hidden')) return;
     // Check if any inline step is currently visible (not hidden).
-    var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map, #step-trip-logs, #step-astro-events, #step-lunar-phase, #step-user-profile, #step-current-location');
+    var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map, #step-trip-logs, #step-astro-events, #step-lunar-phase, #step-user-profile, #step-current-location, #step-favourites');
     var hasVisibleStep = false;
     for (var i = 0; i < inlineSteps.length; i++) {
       if (!inlineSteps[i].classList.contains('hidden')) { hasVisibleStep = true; break; }
@@ -628,6 +628,29 @@ function globalChangeStep(stepNumber) {
     }
     if (subEl) {
       subEl.innerText = 'View and edit your home location';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'favourites') {
+    // Phase 157 PR-N — Favourites V2 inner-panel step. Mirrors the
+    // current-location / astro-events / lunar-phase pattern: hide the
+    // dashboard grid + featured sponsors, show the overview sidebar for
+    // breadcrumb context, highlight sidebar-favourites as .active, and
+    // populate the header title/sub.
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-favourites');
+      });
+    }
+    if (titleEl) {
+      titleEl.innerText = 'FAVOURITES';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'Your starred locations';
       subEl.removeAttribute('data-i18n');
     }
   } else {
