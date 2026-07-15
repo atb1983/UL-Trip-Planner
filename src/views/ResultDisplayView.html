@@ -323,6 +323,40 @@ function globalStowSitRepCards() {
 }
 window.globalStowSitRepCards = globalStowSitRepCards;
 
+function globalDrawHeader(r) {
+  const outHead = document.getElementById('out-head');
+  if (!outHead) return;
+
+  const w = r.weather || {};
+  const repTemp = r.briefing?.representativeWeather?.temp;
+  const weatherIconHtml = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '24px', '', 'tooltip-bottom');
+  const tempText = (repTemp !== undefined) ? `<span style="font-weight: 800; margin-left: 4px; vertical-align: middle;">${Math.round(repTemp)}°C</span>` : '';
+  const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
+
+  if (isMock) {
+    outHead.innerHTML = `<span id="out-location-name" style="color: #f1c40f;">🧪 SIMULATION MODE</span><span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>`;
+  } else {
+    const locationHtml = window.globalRenderLocationComponentHtml(r, { id: 'out-location-name', onclick: "globalToggleCustomTooltip(event, this)" });
+    outHead.innerHTML = `${locationHtml}<span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; display: inline-flex; align-items: center; cursor: pointer;">${weatherIconHtml}${tempText}</span>`;
+  }
+
+  const hudWeatherSeverity = document.getElementById('hud-weather-severity');
+  if (hudWeatherSeverity) {
+    if (isMock) {
+      hudWeatherSeverity.textContent = 'Mock 🧪';
+    } else {
+      hudWeatherSeverity.textContent = (r.weather && r.weather.alerts && r.weather.alerts.length) ? '⚠️ Warning' : 'Mild ☀️';
+    }
+  }
+
+  if (r.weather && r.weather.current) {
+    if (typeof globalApplyWeatherStyles === 'function') {
+      globalApplyWeatherStyles('out-location-weather', 'temp', r.weather.current.temp);
+    }
+  }
+}
+window.globalDrawHeader = globalDrawHeader;
+
 function _updateBasicUI(r) { // Global function
   if (!r) return;
 
@@ -349,31 +383,8 @@ function _updateBasicUI(r) { // Global function
     tags: journalDraft.tags
   });
 
-  const outHead = document.getElementById('out-head');
-  if (outHead) {
-    const weatherIconHtml = window.globalRenderWeatherIconForPlan(r.weather, r.startDate, '24px', '', 'tooltip-bottom');
-    const tempText = (repTemp !== undefined) ? `<span style="font-weight: 800; margin-left: 4px; vertical-align: middle;">${Math.round(repTemp)}°C</span>` : '';
-    const isMock = r.briefing?.modeLabel === "Simulation" || r.briefing?.modeLabel === "🧪 Mock Forecast";
-
-    if (isMock) {
-      outHead.innerHTML = `<span id="out-location-name" style="color: #f1c40f;">🧪 SIMULATION MODE</span><span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px;"></span>`;
-    } else {
-      const locationHtml = window.globalRenderLocationComponentHtml(r, { id: 'out-location-name', onclick: "globalToggleCustomTooltip(event, this)" });
-      outHead.innerHTML = `${locationHtml}<span id="out-location-weather" style="font-size: 0.8em; opacity: 0.7; margin-left: 8px; display: inline-flex; align-items: center; cursor: pointer;">${weatherIconHtml}${tempText}</span>`;
-    }
-
-    const hudWeatherSeverity = document.getElementById('hud-weather-severity');
-    if (hudWeatherSeverity) {
-      if (isMock) {
-        hudWeatherSeverity.textContent = 'Mock 🧪';
-      } else {
-        hudWeatherSeverity.textContent = (r.weather && r.weather.alerts && r.weather.alerts.length) ? '⚠️ Warning' : 'Mild ☀️';
-      }
-    }
-  }
-
-  if (hasW && w.current) {
-    globalApplyWeatherStyles('out-location-weather', 'temp', w.current.temp);
+  if (typeof window.globalDrawHeader === 'function') {
+    window.globalDrawHeader(r);
   }
 
   // Render shell structure immediately
