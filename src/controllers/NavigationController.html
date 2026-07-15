@@ -256,6 +256,10 @@ function globalEnterTripMode(tabId) {
   if (setupView) setupView.classList.remove('hidden');
   if (resultView) resultView.classList.remove('hidden');
 
+  // Hide the dashboard workspace
+  var dbWorkspace = document.getElementById('dashboard-workspace');
+  if (dbWorkspace) dbWorkspace.classList.add('hidden');
+
   // Hide the dashboard overview grid + featured sponsors.
   var dbGrid = document.getElementById('dashboard-content-grid');
   var featured = document.getElementById('dashboard-featured-card');
@@ -418,6 +422,10 @@ function globalChangeStep(stepNumber) {
   // Hide result-view if we go back to dashboard/overview/wizard/welcome
   const resultView = document.getElementById('result-view');
   if (resultView && stepNumber !== 'result') resultView.classList.add('hidden');
+
+  // Show dashboard-workspace if we go back to dashboard/overview/wizard/welcome
+  const dbWorkspace = document.getElementById('dashboard-workspace');
+  if (dbWorkspace && stepNumber !== 'result') dbWorkspace.classList.remove('hidden');
 
   // Reset display of nav lists
   if (sideNavOverview) { sideNavOverview.classList.add('hidden'); sideNavOverview.style.display = 'none'; }

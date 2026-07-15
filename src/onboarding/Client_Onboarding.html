@@ -808,6 +808,9 @@ const _updateDashboardDynamicGreeting = window.globalUpdateDashboardDynamicGreet
 window.globalResumeActiveTrip = function() {
   if (lastApiResult) {
     const target = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
+    if (typeof window.globalEnterTripMode === 'function') {
+      window.globalEnterTripMode(target);
+    }
     window.globalDraw(lastApiResult, target);
     updateActiveMissionSummaryCard(lastApiResult);
     globalDisplayMissionCompletedStatus(); // Clear status if user resumes active trip
