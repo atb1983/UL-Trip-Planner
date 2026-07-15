@@ -1848,6 +1848,44 @@
       <div id="sidebar-dynamic-plugins-overview"></div>
     </div>
 
+    <!-- TRIP DESIGNER + Active Trip nav groups — placed BEFORE the
+         Preferences/user bottom group so that, in the TRIP DESIGNER and
+         Active Trip views, "Trip Designer" / trip tabs render ABOVE
+         Preferences + the user pill. This keeps Preferences + user account
+         anchored at the bottom of the sidebar (their dashboard position)
+         instead of being pushed above the Trip Designer entry by the
+         margin-top:auto on #db-sidebar-nav-system. (Phase 157 PR-N) -->
+    <div id="db-sidebar-nav-setup" class="db-sidebar-nav hidden" style="display: none;">
+      <div class="db-sidebar-nav-item active" id="sidebar-step-1" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(1)">
+        <span class="db-sidebar-nav-item-icon">🗺️</span> Trip Designer
+      </div>
+    </div>
+
+    <!-- Active Trip Navigation (Result Tabs integrated with Sidebar) -->
+    <div id="db-sidebar-nav-trip" class="db-sidebar-nav hidden" style="display: none;">
+      <div class="db-sidebar-nav-item" id="sidebar-trip-briefing" onclick="window.globalSwitchMainTab('briefing')">
+        <span class="db-sidebar-nav-item-icon">📋</span> Briefing
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-gear" onclick="window.globalSwitchMainTab('gear')">
+        <span class="db-sidebar-nav-item-icon">🎒</span> Gear Checklist
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-summary" onclick="window.globalSwitchMainTab('summary')">
+        <span class="db-sidebar-nav-item-icon">📊</span> Summary
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-journal" onclick="window.globalSwitchMainTab('journal')">
+        <span class="db-sidebar-nav-item-icon">📝</span> Journal
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-completed" onclick="window.globalSwitchMainTab('completed')">
+        <span class="db-sidebar-nav-item-icon">🏆</span> Final Report
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-trip-replan" onclick="window.globalBackToWizard &amp;&amp; window.globalBackToWizard()" style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px; color: #f59e0b;">
+        <span class="db-sidebar-nav-item-icon">✏️</span> Edit Details
+      </div>
+      <div class="db-sidebar-nav-item" style="color: #ef4444;" onclick="window.globalReturnToDashboard &amp;&amp; window.globalReturnToDashboard()">
+        <span class="db-sidebar-nav-item-icon">🚪</span> Exit Trip
+      </div>
+    </div>
+
     <!-- Sidebar System Section (Preferences grouped below main nav) -->
     <div id="db-sidebar-nav-system" class="db-sidebar-nav" style="flex: 0 0 auto; margin-top: auto;">
       <div class="db-sidebar-nav-item" id="sidebar-preferences" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
@@ -1896,37 +1934,6 @@
           <div class="db-sidebar-user-name" id="user-name" data-i18n="user.defaultName">User</div>
           <div class="db-sidebar-user-email" id="user-email"></div>
         </div>
-      </div>
-    </div>
-
-    <div id="db-sidebar-nav-setup" class="db-sidebar-nav hidden" style="display: none;">
-      <div class="db-sidebar-nav-item active" id="sidebar-step-1" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(1)">
-        <span class="db-sidebar-nav-item-icon">🗺️</span> Trip Designer
-      </div>
-    </div>
-
-    <!-- Active Trip Navigation (Result Tabs integrated with Sidebar) -->
-    <div id="db-sidebar-nav-trip" class="db-sidebar-nav hidden" style="display: none;">
-      <div class="db-sidebar-nav-item" id="sidebar-trip-briefing" onclick="window.globalSwitchMainTab('briefing')">
-        <span class="db-sidebar-nav-item-icon">📋</span> Briefing
-      </div>
-      <div class="db-sidebar-nav-item" id="sidebar-trip-gear" onclick="window.globalSwitchMainTab('gear')">
-        <span class="db-sidebar-nav-item-icon">🎒</span> Gear Checklist
-      </div>
-      <div class="db-sidebar-nav-item" id="sidebar-trip-summary" onclick="window.globalSwitchMainTab('summary')">
-        <span class="db-sidebar-nav-item-icon">📊</span> Summary
-      </div>
-      <div class="db-sidebar-nav-item" id="sidebar-trip-journal" onclick="window.globalSwitchMainTab('journal')">
-        <span class="db-sidebar-nav-item-icon">📝</span> Journal
-      </div>
-      <div class="db-sidebar-nav-item" id="sidebar-trip-completed" onclick="window.globalSwitchMainTab('completed')">
-        <span class="db-sidebar-nav-item-icon">🏆</span> Final Report
-      </div>
-      <div class="db-sidebar-nav-item" id="sidebar-trip-replan" onclick="window.globalBackToWizard &amp;&amp; window.globalBackToWizard()" style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px; color: #f59e0b;">
-        <span class="db-sidebar-nav-item-icon">✏️</span> Edit Details
-      </div>
-      <div class="db-sidebar-nav-item" style="color: #ef4444;" onclick="window.globalReturnToDashboard &amp;&amp; window.globalReturnToDashboard()">
-        <span class="db-sidebar-nav-item-icon">🚪</span> Exit Trip
       </div>
     </div>
 
