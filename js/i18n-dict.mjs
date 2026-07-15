@@ -166,7 +166,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // `bmc.aria` strings are borrowed from src/auth/Login.html (line 1311)
     // + src/auth/ResetPassword.html + src/auth/ForgotPassword.html (same key,
     // same translation). `bmc.badge` is the inner "Buy me a coffee"
-    // text introduced in src/onboarding/Onboarding_Home.html:535
+    // text introduced in src/new_onboarding/Onboarding_Home.html:535
     // (data-i18n="bmc.badge"). Without these keys, the i18n walker
     // silently falls back to the HTML textContent (English only),
     // leaving Spanish users with an un-translated badge — a minor
