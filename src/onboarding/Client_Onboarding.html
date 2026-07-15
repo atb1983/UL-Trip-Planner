@@ -809,9 +809,9 @@ window.globalResumeActiveTrip = function() {
   if (lastApiResult) {
     const target = localStorage.getItem('journal_mode') === 'true' ? 'journal' : 'summary';
     if (typeof window.globalEnterTripMode === 'function') {
-      window.globalEnterTripMode(target);
+      window.globalEnterTripMode(window.isMissionLocked ? target : false);
     }
-    window.globalDraw(lastApiResult, target);
+    window.globalDraw(lastApiResult, window.isMissionLocked ? target : 'briefing');
     updateActiveMissionSummaryCard(lastApiResult);
     globalDisplayMissionCompletedStatus(); // Clear status if user resumes active trip
     globalUpdateActiveMissionBadgeVisibility();
@@ -973,7 +973,7 @@ window.globalConfirmStartFreshTrip = function() {
   globalDisplayMissionCompletedStatus(); // Clear status on fresh trip
 
   if (typeof window.globalEnterTripMode === 'function') {
-    window.globalEnterTripMode('setup');
+    window.globalEnterTripMode(true);
   } else {
     // Optimistic UI transition: ensure setup screens are visible and jump to step 1
     document.getElementById('result-view').classList.add('hidden');
