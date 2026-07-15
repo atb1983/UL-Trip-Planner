@@ -4,7 +4,7 @@
  * -------------------------------
  * Phase 101 PR-N: CI guard for the dashboard UX Re-audit gates from
  * Phase 99 PR-N + Phase 100 PR-N. Both phases shipped fixes for findings
- * from a full UX audit of `src/onboarding/Onboarding_Home.html` (the
+ * from a full UX audit of `src/new_onboarding/Onboarding_Home.html` (the
  * dashboard). Without machine enforcement, a future PR that re-introduces
  * the same defect class (hardcoded English tooltip / <44×44px control
  * without hit-area expander / muted token under 4.5:1) would slip past
@@ -90,7 +90,7 @@ const projectRoot = resolve(fileURLToPath(import.meta.url), '..', '..');
 // ---------------------------------------------------------------------------
 // File scope
 // ---------------------------------------------------------------------------
-// The dashboard lives in src/onboarding/Onboarding_Home.html (Phase 45d moved
+// The dashboard lives in src/new_onboarding/Onboarding_Home.html (Phase 45d moved
 // it from Step_Dashboard.html). The other dashboard-adjacent files
 // (Onboarding_Shell.html, Onboarding_Handler.html, Onboarding_Welcome.html)
 // don't carry the .custom-tooltip / .db-user-pill / --db-text-muted
@@ -101,7 +101,7 @@ const projectRoot = resolve(fileURLToPath(import.meta.url), '..', '..');
 // that ship via the fragmentsEmitPlugin and the ~30 setup-wizard files
 // that don't carry dashboard chrome).
 const TARGET_FILES = [
-  'src/onboarding/Onboarding_Home.html',
+  'src/new_onboarding/Onboarding_Home.html',
 ];
 
 // ---------------------------------------------------------------------------

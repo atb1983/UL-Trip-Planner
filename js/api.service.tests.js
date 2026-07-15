@@ -1745,7 +1745,7 @@ async function runTests() {
   //   G. The OLD `window.globalDismissLastAdventure = function () {…}`
   //      block is REMOVED from Client_MissionSetup.html (moved to the
   //      new component).
-  //   H. src/onboarding/Onboarding_Home.html includes the new component via the
+  //   H. src/new_onboarding/Onboarding_Home.html includes the new component via the
   //      GAS-style include directive so the script is inlined into
   //      the build bundle.
   await tester.group('API.rpc — Phase 40 PR-N Last Adventure isolation + semantic IDs', async (t) => {
@@ -1754,7 +1754,7 @@ async function runTests() {
     const projectRoot40 = path40.join(__dirname, '..');
     const compSrc = fs40.readFileSync(path40.join(projectRoot40, 'src/components/LastAdventure.html'), 'utf8');
     const cmsSrc = fs40.readFileSync(path40.join(projectRoot40, 'src', 'onboarding', 'Client_Onboarding.html'), 'utf8');
-    const dashSrc = fs40.readFileSync(path40.join(projectRoot40, 'src/onboarding/Onboarding_Home.html'), 'utf8');
+    const dashSrc = fs40.readFileSync(path40.join(projectRoot40, 'src/new_onboarding/Onboarding_Home.html'), 'utf8');
 
     // A. File exists + parses cleanly.
     t.assert(compSrc.length > 0,
@@ -1845,10 +1845,10 @@ async function runTests() {
     t.assert(!/^window\.globalDismissLastAdventure\s*=\s*function/m.test(cmsSrc),
       'Client_MissionSetup.html no longer defines window.globalDismissLastAdventure directly — it lives in src/components/LastAdventure.html (single source of truth)');
 
-    // H. src/onboarding/Onboarding_Home.html includes the new component so the build
+    // H. src/new_onboarding/Onboarding_Home.html includes the new component so the build
     //    pipeline inlines its <script> into the dashboard bundle.
     t.assert(/<\?!=\s*include\(['"]Component_LastAdventure['"]\)\s*;\s*\?>/.test(dashSrc),
-      'src/onboarding/Onboarding_Home.html includes Component_LastAdventure via <?!= include(\'Component_LastAdventure\'); ?> — build pipeline will inline the script into the dashboard bundle');
+      'src/new_onboarding/Onboarding_Home.html includes Component_LastAdventure via <?!= include(\'Component_LastAdventure\'); ?> — build pipeline will inline the script into the dashboard bundle');
 
     // I. Phase 40 PR-N marker for code archaeologists.
     t.assert(compSrc.includes('Phase 40 PR-N'),

@@ -5,7 +5,7 @@
 // Used by:
 //   - src/views/Landing.ux.tests.js
 //   - src/auth/Login.ux.tests.js
-//   - src/onboarding/Onboarding_Home.ux.tests.js
+//   - src/new_onboarding/Onboarding_Home.ux.tests.js
 //
 // Design notes:
 //   - Pure string/RegExp — no jsdom, no cheerio. The codebase has no DOM
