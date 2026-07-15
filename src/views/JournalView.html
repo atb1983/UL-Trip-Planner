@@ -1592,6 +1592,7 @@
 
   function globalSaveCurrentTripLog(event) {
     if (!lastApiResult) return alert("No trip data to save.");
+    console.log('> [TRIP] Saving completed trip to local storage...', { activity: lastApiResult.activity, location: lastApiResult.locationName });
 
     const btn = (event && event.target) || document.getElementById('btn-journal-next');
     const originalText = btn ? btn.innerText : '🏁 Complete & Save';

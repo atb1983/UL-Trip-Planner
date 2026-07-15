@@ -900,6 +900,7 @@ window.globalConfirmDeleteActiveTrip = function() {
 };
 
 window.globalStartFreshTrip = function() {
+  console.log('> [TRIP] Creating new trip — user clicked Create Trip');
   // If there's an active mission (either locked or currently planned), confirm before resetting.
   // Completed missions are archived and can be reset without warning.
   if (lastApiResult && !window.isMissionCompleted) {
@@ -1157,7 +1158,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         // and the actual overlay hide. Keeping a single source of truth for the
         // draw transition avoids redundant progress churn.
 
-        console.log(`> [RPC] getGearData Callback Success. Response Null? ${!r}`);
+        console.log(`> [TRIP] Trip plan calculated successfully. activity=${activity}, location=${location}, duration=${duration}`);
         globalDraw(r, targetTab); // No change here
         if (callback) callback();
       })
