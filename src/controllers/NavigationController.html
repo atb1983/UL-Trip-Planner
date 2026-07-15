@@ -389,6 +389,10 @@ function globalChangeStep(stepNumber) {
     if (typeof window.globalUpdateDashboardDynamicGreeting === 'function') {
       window.globalUpdateDashboardDynamicGreeting();
     }
+    console.log('> [NAV] globalChangeStep(0) — syncing dashboard trip widgets');
+    if (typeof window.globalUpdateDashboardTripWidgets === 'function') {
+      window.globalUpdateDashboardTripWidgets();
+    }
     // Hide preferences subnav when returning to overview
     if (typeof window.globalSyncPreferencesSubnav === 'function') {
       window.globalSyncPreferencesSubnav(false);

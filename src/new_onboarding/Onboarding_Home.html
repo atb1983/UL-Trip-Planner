@@ -2337,6 +2337,7 @@
      so every state transition re-evaluates visibility. */
   window.globalUpdateDashboardTripWidgets = function() {
     var hasActiveTrip = !!(typeof lastApiResult !== 'undefined' && lastApiResult && !window.isMissionCompleted);
+    console.log(`> [DASHBOARD] globalUpdateDashboardTripWidgets — hasActiveTrip=${hasActiveTrip}, lastApiResult=${typeof lastApiResult !== 'undefined' && lastApiResult ? 'yes' : 'no'}, isMissionCompleted=${window.isMissionCompleted}`);
     var widgetIds = ['floating-dashboard-trip-summary-card', 'dashboard-gear-checklist-card', 'dashboard-weather-outlook-card', 'dashboard-status-checklist-card', 'dashboard-route-map-card', 'dashboard-elevation-profile-card',  'fw-nearest-astro-widget',
   'floating-mission-tips'
 ];
@@ -2371,6 +2372,7 @@
       var showFirst = !hasActiveTrip && !hasSavedTrips;
       firstAdvEl.classList.toggle('hidden', !showFirst);
       firstAdvEl.style.display = showFirst ? '' : 'none';
+      console.log(`> [DASHBOARD] dashboard-first-adventure — show=${showFirst} (first-time user: !hasActiveTrip && !hasSavedTrips)`);
     }
     // Standalone Create Trip button — visible for returning users
     // (hasSavedTrips && !hasActiveTrip); hidden for first-time users
@@ -2380,6 +2382,7 @@
       var showCreate = !hasActiveTrip && hasSavedTrips;
       createTripEl.classList.toggle('hidden', !showCreate);
       createTripEl.style.display = showCreate ? 'flex' : 'none';
+      console.log(`> [DASHBOARD] dashboard-create-trip — show=${showCreate} (returning user: !hasActiveTrip && hasSavedTrips)`);
     }
 
     // Return to Trip banner — visible only when there is an active trip.
@@ -2388,6 +2391,7 @@
       var showReturn = hasActiveTrip;
       returnTripEl.classList.toggle('hidden', !showReturn);
       returnTripEl.style.display = showReturn ? '' : 'none';
+      console.log(`> [DASHBOARD] dashboard-return-to-trip — show=${showReturn} (active trip: hasActiveTrip)`);
     }
 
     // Refresh recent activities — they depend on trip + journal state.
