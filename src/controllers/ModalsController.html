@@ -394,8 +394,38 @@
         }
       } catch (e) { console.warn('[cl-current-location] init favourites table failed:', e); }
 
+      // (f) Phase 157 PR-N — auto-trigger GPS on empty state. When the
+      //     panel opens with no location set, wait 1 second then click
+      //     the GPS button. This gives the user a moment to read the
+      //     empty-state prompt before the browser's permission dialog
+      //     appears. If the input already has a validated location
+      //     (restored from localStorage), skip. The GPS button is only
+      //     clicked if the browser geolocation API is available
+      //     (checked via navigator.geolocation) so this doesn't fire
+      //     a pointless click on devices without GPS (desktops without
+      //     location services, etc.). The gpsBtn was created by V2 init
+      //     above and is looked up by id at click time.
+      var homeV2Input = document.getElementById('home-v2-input');
+      if (homeV2Input && homeV2Input.dataset.validated !== 'true') {
+        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+          window.__clpAutoGpsTimer = setTimeout(function() {
+            var gpsEl = document.getElementById('home-v2-gps');
+            if (gpsEl && !gpsEl.disabled) {
+              gpsEl.click();
+            }
+          }, 1000);
+        }
+      }
     });
   }
+  // Phase 157 PR-N: clear the auto-GPS timer on panel close so a
+  // quick open-then-close doesn't fire GPS in the background.
+  window.__clearClpAutoGps = function() {
+    if (window.__clpAutoGpsTimer) {
+      clearTimeout(window.__clpAutoGpsTimer);
+      window.__clpAutoGpsTimer = null;
+    }
+  };
   window.globalOpenCurrentLocationInline = globalOpenCurrentLocationInline;
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -729,6 +759,20 @@
       if (clear) clear.hidden = input.value.length === 0;
       _locV2RefreshStatus(input, statusEl, rowInput, validate);
     });
+    // Phase 157 PR-N: keyboard shortcut — Cmd+Enter (Mac) / Ctrl+Enter
+    // (Windows/Linux) triggers the validate button from the V2 input.
+    // This lets keyboard-heavy users validate without moving the mouse
+    // to the VALIDATE button. The button's disabled state gates the
+    // action: if the button is disabled (empty input), the shortcut
+    // does nothing, matching the visual affordance.
+    input.addEventListener('keydown', function(ev) {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter') {
+        ev.preventDefault();
+        if (validate && !validate.disabled) {
+          validate.click();
+        }
+      }
+    });
     // Paste handler: the detection helper already auto-clicks validate
     // after a coord paste (regex fast-path). We re-trigger the status
     // repaint so users see the verified badge flip immediately rather
@@ -1010,6 +1054,16 @@
     '.clp-read-empty { color: #94a3b8; font-style: italic; font-size: 18px; }',
     '.clp-read-meta { display: flex; align-items: center; gap: 10px; font-size: 10px; color: #94a3b8; margin-bottom: 18px; font-family: ui-monospace, monospace; flex-wrap: wrap; }',
     '.clp-read-meta .clp-meta-divider { width: 1px; height: 10px; background: rgba(255,255,255,0.08); }',
+    /* Phase 157 PR-N: WCAG AA contrast fix for coordinate text. Previous
+       font-size: 10px + color: #94a3b8 (#94a3b8 on the #0f172a bg is ~6.5:1
+       for large text but ~4.3:1 for normal text — the WCAG AA boundary is
+       4.5:1. Bumping to 11px pushes the text into the "large text" category
+       (≥14px bold OR ≥18px regular) but the font-weight is normal (400) and
+       the size is 11px — still normal text. Instead of bumping the whole
+       .clp-read-meta row (which has separator dividers and the "Saved" badge
+       at 10px that already pass OK), we target the coordinate span with a
+       brighter tint (#cbd5e1 gives ~7.8:1 on the #0f172a bg, well above 4.5:1). */
+    '.clp-read-meta .clp-read-coords { color: #cbd5e1; font-size: 11px; }',
     '.clp-action-btn { background: rgba(6,182,212,0.10); border: 1px solid rgba(6,182,212,0.30); color: #06b6d4; padding: 9px 16px; border-radius: 10px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.7px; cursor: pointer; transition: all 160ms; font-family: inherit; }',
     '.clp-action-btn:hover { background: rgba(6,182,212,0.18); border-color: rgba(6,182,212,0.5); filter: brightness(1.1); }',
     '.clp-action-btn:active { transform: translateY(1px); }',
@@ -1223,8 +1277,8 @@
           '<div class="clp-read-empty-sub" data-i18n="currentLocation.empty.sub">Type a city, drop a pin, or use GPS →</div>' +
         '</div>';
     var readCoordsHtml = haveLocation
-      ? '<span>' + lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°</span>'
-      : '<span>—</span>';
+      ? '<span class="clp-read-coords">' + lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°</span>'
+      : '<span class="clp-read-coords">—</span>';
     var savedStatusHtml = haveLocation
       ? '<span class="clp-freshness-check" aria-label="Saved"><span class="clp-freshness-dot" aria-hidden="true"></span>Saved</span>'
       : '<span>No location yet</span>';
@@ -1351,7 +1405,13 @@
     }
 
     function _showError(msg) {
-      tbody.innerHTML = '<tr><td colspan="4"><div class="clp-fav-error">' + _esc(msg) + '</div></td></tr>';
+      // Phase 157 PR-N: retry button in the error state. Calls _refresh()
+      // which re-fetches via API.rpc('getFavoritePlaces'). The button is
+      // styled to match the .clp-fav-row-btn + .clp-fav-btn-home affordance
+      // (cyan hover tint) so it reads as an interactive recovery action
+      // rather than dead error text.
+      tbody.innerHTML = '<tr><td colspan="4"><div class="clp-fav-error">' + _esc(msg) +
+        '<br><br><button type="button" class="clp-fav-row-btn" onclick="if(typeof window.globalInitClpFavouritesTable === \'function\'){window.globalInitClpFavouritesTable();}" style="margin-left:auto;margin-right:auto;border:1px solid rgba(6,182,212,0.3);color:#06b6d4;background:rgba(6,182,212,0.08);">🔄 Retry</button></div></td></tr>';
     }
 
     function _showEmpty() {

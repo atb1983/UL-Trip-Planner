@@ -66,6 +66,7 @@ export const JournalService = {
         await repo.deleteMany({ isHistory: true });
       }
 
+      console.log('> [TRIP] JournalService.saveLog — saving trip log to MongoDB...', { isHistory: !!logEntry.isHistory, activity: logEntry.missionParams?.activity });
       const id = await repo.save(logEntry);
       console.log(`> [JOURNAL] Trip log saved successfully. ID: ${id}`);
       return { success: true, id: id };

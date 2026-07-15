@@ -2006,6 +2006,44 @@
             </button>
           </div>
         </div>
+
+        <!-- Create Trip entry point for returning users -->
+        <div id="dashboard-create-trip" class="hidden" style="display: none; position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(16, 185, 129, 0.08) 100%); padding: 28px 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
+          <div style="position: relative; z-index: 2; max-width: 600px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+            <div style="flex: 1 1 280px; min-width: 0;">
+              <span style="font-size: 11px; font-weight: 800; color: #06b6d4; text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 8px;">WELCOME BACK</span>
+              <h2 style="font-size: 22px; font-weight: 800; color: #fff; margin: 0 0 8px 0; letter-spacing: -0.5px; line-height: 1.2;">Ready for another adventure?</h2>
+              <p style="font-size: 13px; color: #94a3b8; margin: 0; line-height: 1.5;">Pick up where you left off or start a brand new trip from scratch.</p>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button onclick="window.globalShowPastLogs &amp;&amp; window.globalShowPastLogs()" class="db-action-btn" 
+                      style="width: auto; padding: 0 20px; height: 44px; background: rgba(255, 255, 255, 0.05); border-radius: 8px; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.12); color: #e2e8f0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;">
+                ✈️ View History
+              </button>
+              <button onclick="window.globalStartFreshTrip()" class="db-action-btn db-action-btn-primary" 
+                      style="width: auto; padding: 0 24px; height: 44px; background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); border-radius: 8px; font-weight: 700; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3); transition: all 0.2s;">
+                🚀 Create Trip
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Return to Trip banner — visible only when there is an active trip -->
+      <div id="dashboard-return-to-trip" class="hidden" style="display: none; grid-column: 1 / -1; position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 182, 212, 0.1) 100%); padding: 24px 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
+        <div style="position: relative; z-index: 2; max-width: 600px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+          <div style="flex: 1 1 280px; min-width: 0;">
+            <span style="font-size: 11px; font-weight: 800; color: #10b981; text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 8px;">ACTIVE MISSION</span>
+            <h2 style="font-size: 22px; font-weight: 800; color: #fff; margin: 0 0 8px 0; letter-spacing: -0.5px; line-height: 1.2;">Continue your adventure</h2>
+            <p style="font-size: 13px; color: #94a3b8; margin: 0; line-height: 1.5;">You have an active trip in progress. Jump back in to review your plan, gear, and briefing.</p>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()" class="db-action-btn db-action-btn-primary" 
+                    style="width: auto; padding: 0 24px; height: 44px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 8px; font-weight: 700; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3); transition: all 0.2s;">
+              🎯 Return to Trip
+            </button>
+          </div>
+        </div>
       </div>
       
       <!-- COLUMN 1: Summary Stats + Status + Weather -->
@@ -2316,20 +2354,40 @@
     // Phase 122 PR-N — the "Plan Your First Adventure" hero is the
     // new-user welcome; hide it once the user has any saved trip
     // (returning users instead get the Create Trip entry point).
+    var hasSavedTrips = false;
+    if (typeof lastApiResult !== 'undefined' && lastApiResult) {
+      hasSavedTrips = true;
+    } else {
+      try {
+        var pastLogsRaw = localStorage.getItem('trip_dialed_pastLogs_cache');
+        if (pastLogsRaw) {
+          var pastLogs = JSON.parse(pastLogsRaw);
+          hasSavedTrips = Array.isArray(pastLogs) && pastLogs.length > 0;
+        }
+      } catch(e) {}
+    }
     var firstAdvEl = document.getElementById('dashboard-first-adventure');
     if (firstAdvEl) {
       var showFirst = !hasActiveTrip && !hasSavedTrips;
       firstAdvEl.classList.toggle('hidden', !showFirst);
       firstAdvEl.style.display = showFirst ? '' : 'none';
     }
-    // Standalone Create Trip button — always available in the idle state
-    // (no active trip); it carries the primary start action for
-    // returning users once the hero is hidden.
+    // Standalone Create Trip button — visible for returning users
+    // (hasSavedTrips && !hasActiveTrip); hidden for first-time users
+    // so the hero banner is the sole entry point.
     var createTripEl = document.getElementById('dashboard-create-trip');
     if (createTripEl) {
-      var showCreate = !hasActiveTrip;
+      var showCreate = !hasActiveTrip && hasSavedTrips;
       createTripEl.classList.toggle('hidden', !showCreate);
       createTripEl.style.display = showCreate ? 'flex' : 'none';
+    }
+
+    // Return to Trip banner — visible only when there is an active trip.
+    var returnTripEl = document.getElementById('dashboard-return-to-trip');
+    if (returnTripEl) {
+      var showReturn = hasActiveTrip;
+      returnTripEl.classList.toggle('hidden', !showReturn);
+      returnTripEl.style.display = showReturn ? '' : 'none';
     }
 
     // Refresh recent activities — they depend on trip + journal state.
