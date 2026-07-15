@@ -187,6 +187,18 @@
       }
     }
 
+    // Toggle header elements based on active tab
+    const dbHeaderDash = document.getElementById('header-dashboard-elements');
+    const dbHeaderTrip = document.getElementById('header-trip-elements');
+    if (dbHeaderDash && dbHeaderTrip) {
+      if (tabId === 'setup' || tabId === 'briefing' || tabId === 'gear' || tabId === 'summary' || tabId === 'journal' || tabId === 'completed') {
+        dbHeaderDash.style.display = 'none';
+        dbHeaderTrip.style.display = 'block';
+      } else {
+        dbHeaderDash.style.display = 'flex';
+        dbHeaderTrip.style.display = 'none';
+      }
+    }
     if (typeof window.globalUpdateTripContext === 'function') {
       window.globalUpdateTripContext();
     }
@@ -272,7 +284,7 @@
       localStorage.removeItem('gear_checklist_state');
     }
     if (typeof window.globalEnterTripMode === 'function') {
-      window.globalEnterTripMode('setup');
+      window.globalEnterTripMode(true);
       globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked || window.isMissionCompleted ? 0 : 1));
     } else {
       document.getElementById('result-view').classList.add('hidden');
@@ -292,11 +304,16 @@
    * the trip-mode transition has a single source of truth and can be invoked
    * from anywhere (e.g. resuming an active trip, jumping to a specific tab).
    *
-   * @param {string} [tabId='briefing'] - trip tab to activate on entry.
+   * @param {boolean|string} param - true for create/setup, false for resume/briefing, or string for specific tab
    * @returns {string} the resolved tabId.
    */
-  function globalEnterTripMode(tabId) {
-    tabId = tabId || 'briefing';
+  function globalEnterTripMode(param) {
+    let tabId = 'briefing';
+    if (typeof param === 'boolean') {
+      tabId = param ? 'setup' : 'briefing';
+    } else if (typeof param === 'string') {
+      tabId = param;
+    }
 
     var setupView = document.getElementById('setup-view');
     var resultView = document.getElementById('result-view');
@@ -488,11 +505,11 @@
     const dbHeaderTrip = document.getElementById('header-trip-elements');
     if (dbHeaderDash && dbHeaderTrip) {
       if (isTripSetupStep || stepNumber === 'result') {
-        dbHeaderDash.classList.add('hidden');
-        dbHeaderTrip.classList.remove('hidden');
+        dbHeaderDash.style.display = 'none';
+        dbHeaderTrip.style.display = 'block';
       } else {
-        dbHeaderDash.classList.remove('hidden');
-        dbHeaderTrip.classList.add('hidden');
+        dbHeaderDash.style.display = 'flex';
+        dbHeaderTrip.style.display = 'none';
       }
     }
 
