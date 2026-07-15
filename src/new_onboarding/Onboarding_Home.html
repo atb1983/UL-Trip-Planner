@@ -3546,7 +3546,7 @@
     if (map) {
       const container = document.getElementById(map.container);
       if (container) {
-        console.log(`> [INLINE-INTERCEPT] Inlining modal ${opts.id} into container ${map.container}`);
+        console.log(`> [INLINE-INTERCEPT] Inlining modal ${opts.id} into container ${map.container} (step=${map.step})`);
         container.innerHTML = opts.bodyHtml;
 
         if (opts.id === 'smc-onboarding-welcome') {
