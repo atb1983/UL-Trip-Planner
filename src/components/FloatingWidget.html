@@ -93,7 +93,26 @@
          discoverable backup tap target + keyboard-accessible alternative
          (the button has focus + Enter as before; the new whole-bar
          click target is for mouse/touch users primarily). */
-  .fw-widget.fw-collapsed > *:not(.fw-header):not(.fw-collapse-btn) {
+  /* Phase 156b PR-N — :not(:has(.fw-header)) added so intermediate
+     container wrappers (e.g. .fmt-container, .fqa-container, .fna-container)
+     that wrap the .fw-header are NOT hidden. 8 of 10 widgets nest the
+     header inside a *-container div; the prior > *:not(.fw-header) rule
+     hid the container (which doesn't carry .fw-header), hiding the header
+     inside it too — so users couldn't see the icon/title to identify which
+     widget was which in compact mode. :has() is already used in Styles.html
+     and Onboarding_Home.html, so browser support is established.
+
+     Code-Reviewer Fix: containers that wrap .fw-header ALSO wrap the body
+     content (header + body are siblings inside the container). Keeping the
+     container visible would keep the body visible too, defeating the
+     collapse. The second rule below hides the non-header siblings inside
+     those containers so only the header (with collapse btn) shows. */
+  .fw-widget.fw-collapsed > *:not(.fw-header):not(.fw-collapse-btn):not(:has(.fw-header)) {
+    display: none !important;
+  }
+  /* Hide body content siblings of .fw-header inside intermediate containers
+     so collapsed mode shows header-only, not header+body. */
+  .fw-widget.fw-collapsed > *:has(.fw-header) > *:not(.fw-header):not(.fw-collapse-btn):not(:has(.fw-header)) {
     display: none !important;
   }
   .fw-widget.fw-collapsed > .fw-resize-handle {

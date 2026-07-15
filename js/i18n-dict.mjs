@@ -304,6 +304,40 @@ const TD_ATTR_BRIDGE_DICT = {
     // (see §17.4 Phase 53 Spanish review note).
     'currentLocation.empty.headline': 'No home base set yet',
     "currentLocation.empty.sub": "Type a city, drop a pin, or use GPS \u2192",
+    // Phase 156 PR-N — favourites table i18n keys (en)
+    'currentLocation.fav.title': 'SAVED FAVOURITES',
+    'currentLocation.fav.search': 'Search favourites…',
+    'currentLocation.fav.sortNameAsc': 'Name A→Z',
+    'currentLocation.fav.sortNameDesc': 'Name Z→A',
+    'currentLocation.fav.sortRecent': 'Most Recent',
+    'currentLocation.fav.empty': 'No saved favourites yet',
+    'currentLocation.fav.emptySub': 'Save locations from the map or trip planner to see them here.',
+    'currentLocation.fav.noMatch': 'No favourites match your search.',
+    'currentLocation.fav.deleteSelected': 'Delete Selected',
+    'currentLocation.fav.cancel': 'Cancel',
+    'currentLocation.fav.deleted': 'Favourite deleted',
+    'currentLocation.fav.deleteFailed': 'Failed to delete favourite',
+    'currentLocation.fav.loadFailed': 'Failed to load favourites',
+    'currentLocation.fav.count': 'favourite',
+    'currentLocation.fav.countPlural': 'favourites',
+    'currentLocation.fav.selected': 'selected',
+    // Phase 156c PR-N — Add button i18n keys (en)
+    'currentLocation.fav.add': 'Add',
+    'currentLocation.fav.addPlaceholder': 'Search or type a name to add…',
+    'currentLocation.fav.addSuccess': 'Added to favourites',
+    'currentLocation.fav.addFailed': 'Failed to add favourite',
+    // Phase 155 PR-N — weather widget clouds + humidity tile labels.
+    // The existing weather widget keys (temp/feel/wind/condition) all use
+    // _t() fallbacks and were never added to the dict; these 4 new keys
+    // (2 widget + 2 skeleton) follow the same forward-compat pattern.
+    'dashboard.weather.widget.clouds': 'Clouds',
+    'dashboard.weather.widget.humidity': 'Humidity',
+    'weather.skeleton.clouds': 'Clouds',
+    'weather.skeleton.humidity': 'Humidity',
+    // Phase 155b PR-N — floating mission tips widget labels.
+    'dashboard.missionTips.widget.title': 'MISSION TIPS',
+    'dashboard.missionTips.refresh': 'Next tip',
+    'dashboard.missionTips.badge': 'ULTRALIGHT WISDOM',
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
@@ -495,6 +529,37 @@ const TD_ATTR_BRIDGE_DICT = {
     // existing dashboard.* es voice (informal tú, brief).
     'currentLocation.empty.headline': 'Aún no has establecido tu ubicación base',
     "currentLocation.empty.sub": "Escribe una ciudad, suelta un pin o usa el GPS \u2192",
+    // Phase 156 PR-N — favourites table i18n keys (es)
+    'currentLocation.fav.title': 'FAVORITOS GUARDADOS',
+    'currentLocation.fav.search': 'Buscar favoritos…',
+    'currentLocation.fav.sortNameAsc': 'Nombre A→Z',
+    'currentLocation.fav.sortNameDesc': 'Nombre Z→A',
+    'currentLocation.fav.sortRecent': 'Más recientes',
+    'currentLocation.fav.empty': 'Aún no hay favoritos guardados',
+    'currentLocation.fav.emptySub': 'Guarda ubicaciones desde el mapa o el planificador de viajes para verlas aquí.',
+    'currentLocation.fav.noMatch': 'Ningún favorito coincide con tu búsqueda.',
+    'currentLocation.fav.deleteSelected': 'Eliminar seleccionados',
+    'currentLocation.fav.cancel': 'Cancelar',
+    'currentLocation.fav.deleted': 'Favorito eliminado',
+    'currentLocation.fav.deleteFailed': 'Error al eliminar el favorito',
+    'currentLocation.fav.loadFailed': 'Error al cargar los favoritos',
+    'currentLocation.fav.count': 'favorito',
+    'currentLocation.fav.countPlural': 'favoritos',
+    'currentLocation.fav.selected': 'seleccionados',
+    // Phase 156c PR-N — Add button i18n keys (es)
+    'currentLocation.fav.add': 'Añadir',
+    'currentLocation.fav.addPlaceholder': 'Busca o escribe un nombre para añadir…',
+    'currentLocation.fav.addSuccess': 'Añadido a favoritos',
+    'currentLocation.fav.addFailed': 'Error al añadir favorito',
+    // Phase 155 PR-N — Spanish translations for the 4 weather widget keys above.
+    'dashboard.weather.widget.clouds': 'Nubes',
+    'dashboard.weather.widget.humidity': 'Humedad',
+    'weather.skeleton.clouds': 'Nubes',
+    'weather.skeleton.humidity': 'Humedad',
+    // Phase 155b PR-N — Spanish translations for the 3 mission tips keys.
+    'dashboard.missionTips.widget.title': 'CONSEJOS DE MISIÓN',
+    'dashboard.missionTips.refresh': 'Siguiente consejo',
+    'dashboard.missionTips.badge': 'SABIDURÍA ULTRALIGERA',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;
