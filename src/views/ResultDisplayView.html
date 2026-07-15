@@ -70,6 +70,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     }
 
     lastApiResult = r;
+    globalPreferenceManager.set(globalPreferenceManager.KEYS.MISSION_RESULT, r);
     // Phase 6a §10.5 — defensive write (see Storage.mjs). Storage.set()
     // handles localStorage errors internally and returns false on failure.
     Storage?.mission?.setLastApiResult?.(JSON.stringify(r)); // Store the full result client-side

@@ -2169,7 +2169,7 @@
     }
     const logToDelete = allLogs[index];
     const cachedResult = (typeof lastApiResult !== 'undefined' && lastApiResult)
-      || (() => { try { return JSON.parse(Storage.mission.getLastApiResult() || 'null'); } catch (e) { return null; } })();
+      || (() => { try { return globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_RESULT); } catch (e) { return null; } })();
     const isActiveTrip = !!(logToDelete && cachedResult &&
       logToDelete.missionParams &&
       logToDelete.missionParams.timestamp === cachedResult.timestamp);
