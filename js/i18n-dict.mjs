@@ -293,6 +293,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.astro.widget.refreshAria': 'Refresh celestial events',
     'dashboard.astro.widget.openTooltip': 'Open detailed Celestial Outlook',
     'dashboard.astro.widget.openAria': 'Open detailed Celestial Outlook panel',
+    // Phase 152 PR-N polish: empty-state copy for the Current Location
+    // inner panel (READ STATE card when no home base is set yet).
+    // Forward-compat keys today — the i18n walker currently resolves
+    // only attribute hooks, not [data-i18n] textContent; the data-i18n
+    // call-sites in src/controllers/ModalsController.html's
+    // globalBuildCurrentLocationPanelHtml activate when the walker
+    // expands to textContent (a Phase 53d-style followup). Native-
+    // speaker signoff is the standard precondition for new es entries
+    // (see §17.4 Phase 53 Spanish review note).
+    'currentLocation.empty.headline': 'No home base set yet',
+    "currentLocation.empty.sub": "Type a city, drop a pin, or use GPS \u2192",
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
@@ -479,6 +490,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.astro.widget.refreshAria': 'Actualizar eventos celestiales',
     'dashboard.astro.widget.openTooltip': 'Abrir pronóstico celeste detallado',
     'dashboard.astro.widget.openAria': 'Abrir panel detallado del Pronóstico Celeste',
+    // Phase 152 PR-N polish: Spanish translations for the 2
+    // currentLocation.empty.* keys above. Calibrated against the
+    // existing dashboard.* es voice (informal tú, brief).
+    'currentLocation.empty.headline': 'Aún no has establecido tu ubicación base',
+    "currentLocation.empty.sub": "Escribe una ciudad, suelta un pin o usa el GPS \u2192",
   },
 };
 export default TD_ATTR_BRIDGE_DICT;
