@@ -1435,8 +1435,16 @@
   // and deleteFavoritePlace(name) — same calls DialogSavedLocation uses.
   // CSS is in CLP_CSS under .clp-fav-* (no global bleed).
   // ═══════════════════════════════════════════════════════════════════════════
-  function globalInitClpFavouritesTable() {
-    var tbody = document.getElementById('clp-fav-tbody');
+  function globalInitClpFavouritesTable(idPrefix) {
+    // Phase 157 PR-N (Favourites V2 panel) — `idPrefix` scopes every
+    // #clp-fav-* element id so the standalone Favourites panel can render
+    // its own table (prefix 'fav2') without colliding with the Current
+    // Location panel's 'clp-fav' table when both are mounted. Defaults to
+    // 'clp-fav' so all existing callers (Current Location panel) are
+    // unchanged.
+    var P = (typeof idPrefix === 'string' && idPrefix) ? idPrefix : 'clp-fav';
+    function _fid(s) { return P + '-' + s; }
+    var tbody = document.getElementById(_fid('tbody'));
     if (!tbody) return;
 
     // Module-scoped state for this table instance.
@@ -1468,7 +1476,7 @@
       // (cyan hover tint) so it reads as an interactive recovery action
       // rather than dead error text.
       tbody.innerHTML = '<tr><td colspan="4"><div class="clp-fav-error">' + _esc(msg) +
-        '<br><br><button type="button" class="clp-fav-row-btn" onclick="if(typeof window.globalInitClpFavouritesTable === \'function\'){window.globalInitClpFavouritesTable();}" style="margin-left:auto;margin-right:auto;border:1px solid rgba(6,182,212,0.3);color:#06b6d4;background:rgba(6,182,212,0.08);">🔄 Retry</button></div></td></tr>';
+        '<br><br><button type="button" class="clp-fav-row-btn" onclick="if(typeof window.globalInitClpFavouritesTable === \'function\'){window.globalInitClpFavouritesTable(\'' + P + '\');}" style="margin-left:auto;margin-right:auto;border:1px solid rgba(6,182,212,0.3);color:#06b6d4;background:rgba(6,182,212,0.08);">🔄 Retry</button></div></td></tr>';
     }
 
     function _showEmpty() {
@@ -1480,7 +1488,7 @@
     }
 
     function _updateCount() {
-      var countEl = document.getElementById('clp-fav-count');
+      var countEl = document.getElementById(_fid('count'));
       if (countEl) {
         var n = _favs.length;
         countEl.textContent = n + (n === 1 ? ' favourite' : ' favourites');
@@ -1511,8 +1519,8 @@
 
     function _updateBulkBar() {
       var selectedCount = Object.keys(_selectedNames).length;
-      var bulkBar = document.getElementById('clp-fav-bulk');
-      var bulkCount = document.getElementById('clp-fav-bulk-count');
+      var bulkBar = document.getElementById(_fid('bulk'));
+      var bulkCount = document.getElementById(_fid('bulk-count'));
       if (bulkBar) {
         if (selectedCount > 0) bulkBar.classList.add('is-active');
         else bulkBar.classList.remove('is-active');
@@ -1521,7 +1529,7 @@
         bulkCount.textContent = selectedCount + (selectedCount === 1 ? ' selected' : ' selected');
       }
       // Update select-all checkbox state.
-      var selectAll = document.getElementById('clp-fav-select-all');
+      var selectAll = document.getElementById(_fid('select-all'));
       if (selectAll) {
         var visibleNames = _filtered.map(function (f) { return f.name; });
         var allSelected = visibleNames.length > 0 && visibleNames.every(function (n) { return _selectedNames[n]; });
@@ -1673,7 +1681,7 @@
       var names = Object.keys(_selectedNames);
       if (names.length === 0) return;
       // Disable the bulk bar buttons during deletion.
-      var bulkDeleteBtn = document.getElementById('clp-fav-bulk-delete');
+      var bulkDeleteBtn = document.getElementById(_fid('bulk-delete'));
       if (bulkDeleteBtn) bulkDeleteBtn.disabled = true;
       var promises = names.map(function (name) {
         return window.API.rpc('deleteFavoritePlace', name);
@@ -1720,8 +1728,8 @@
     }
 
     // Wire toolbar controls.
-    var searchInput = document.getElementById('clp-fav-search-input');
-    var addBtn = document.getElementById('clp-fav-add-btn');
+    var searchInput = document.getElementById(_fid('search-input'));
+    var addBtn = document.getElementById(_fid('add-btn'));
     if (searchInput) {
       var _searchTimer = null;
       searchInput.addEventListener('input', function () {
@@ -1792,7 +1800,7 @@
         }
       });
     }
-    var sortSelect = document.getElementById('clp-fav-sort-select');
+    var sortSelect = document.getElementById(_fid('sort-select'));
     if (sortSelect) {
       sortSelect.addEventListener('change', function () {
         _sortBy = sortSelect.value || 'name-asc';
@@ -1800,7 +1808,7 @@
         _renderRows();
       });
     }
-    var selectAll = document.getElementById('clp-fav-select-all');
+    var selectAll = document.getElementById(_fid('select-all'));
     if (selectAll) {
       selectAll.addEventListener('change', function () {
         var checked = selectAll.checked;
@@ -1811,11 +1819,11 @@
         _renderRows();
       });
     }
-    var bulkDeleteBtn = document.getElementById('clp-fav-bulk-delete');
+    var bulkDeleteBtn = document.getElementById(_fid('bulk-delete'));
     if (bulkDeleteBtn) {
       bulkDeleteBtn.addEventListener('click', function () { _deleteBulk(); });
     }
-    var bulkCancelBtn = document.getElementById('clp-fav-bulk-cancel');
+    var bulkCancelBtn = document.getElementById(_fid('bulk-cancel'));
     if (bulkCancelBtn) {
       bulkCancelBtn.addEventListener('click', function () {
         _selectedNames = {};
@@ -1827,6 +1835,75 @@
     _refresh();
   }
   window.globalInitClpFavouritesTable = globalInitClpFavouritesTable;
+
+  /**
+   * Phase 157 PR-N — globalBuildFavouritesPanelHtml.
+   * Builds the body HTML for the standalone Favourites V2 inner panel
+   * (src/components/FavouritesPanel.html). Mirrors the SAVED FAVOURITES
+   * card inside globalBuildCurrentLocationPanelHtml but uses the 'fav2'
+   * id prefix (fav2-tbody / fav2-count / fav2-search-input / …) so it never
+   * collides with the Current Location panel's 'clp-fav' table when both
+   * are mounted. The V2 LocationInput (prefix 'fav2') lets the user
+   * validate a city or coordinates, then save it as a favourite with full
+   * lat/lon via the onResolve callback wired in globalOpenFavouritesPanelInline.
+   * Consumed by window.globalOpenFavouritesPanelInline (FavouritesPanel.html).
+   *
+   * @returns {string} The full body HTML for the #favourites-inline-container.
+   */
+  function globalBuildFavouritesPanelHtml() {
+    return (
+      '<div class="clp-panel" style="grid-template-columns:1fr;">' +
+        '<div class="clp-card clp-fav-section">' +
+          '<div class="clp-eyebrow">SAVED FAVOURITES</div>' +
+          // V2 LocationInput for adding validated favourites (prefix 'fav2').
+          (typeof window.globalGetLocationInputHtmlV2 === 'function'
+            ? globalGetLocationInputHtmlV2({
+                prefix: 'fav2',
+                placeholder: 'Type a city or coordinates to add…'
+              })
+            : '') +
+          '<div id="fav2-recent" class="clp-recent-locations"></div>' +
+          // toolbar: count + search + sort-by.
+          '<div class="clp-fav-toolbar">' +
+            '<span class="clp-fav-count" id="fav2-count"></span>' +
+            '<div class="clp-fav-search">' +
+              '<span class="clp-fav-search-icon">🔍</span>' +
+              '<input type="text" id="fav2-search-input" placeholder="Filter table…" autocomplete="off" aria-label="Search favourites" />' +
+            '</div>' +
+            '<div class="clp-fav-sort">' +
+              '<select id="fav2-sort-select" aria-label="Sort favourites by">' +
+                '<option value="name-asc">Name A→Z</option>' +
+                '<option value="name-desc">Name Z→A</option>' +
+                '<option value="recent">Most Recent</option>' +
+              '</select>' +
+              '<span class="clp-fav-sort-arrow">▼</span>' +
+            '</div>' +
+          '</div>' +
+          // bulk actions bar (hidden until ≥1 row selected).
+          '<div class="clp-fav-bulk" id="fav2-bulk">' +
+            '<span class="clp-fav-bulk-count" id="fav2-bulk-count"></span>' +
+            '<button type="button" class="clp-fav-bulk-btn" id="fav2-bulk-delete" title="Delete all selected favourites">🗑️ Delete Selected</button>' +
+            '<button type="button" class="clp-fav-bulk-cancel" id="fav2-bulk-cancel">Cancel</button>' +
+          '</div>' +
+          // table — body is populated by globalInitClpFavouritesTable('fav2').
+          '<div class="clp-fav-table-wrap">' +
+            '<table class="clp-fav-table">' +
+              '<thead>' +
+                '<tr>' +
+                  '<th class="clp-fav-th-checkbox"><input type="checkbox" class="clp-fav-check" id="fav2-select-all" aria-label="Select all favourites" /></th>' +
+                  '<th>Name</th>' +
+                  '<th class="clp-fav-th-coords">Coordinates</th>' +
+                  '<th class="clp-fav-th-actions">Actions</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody id="fav2-tbody"></tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+  window.globalBuildFavouritesPanelHtml = globalBuildFavouritesPanelHtml;
 
   // Phase 152 PR-N2 teardown — this banner referenced the inline
   // Leaflet mini-map popover (`#clp-map-picker`) that was removed per

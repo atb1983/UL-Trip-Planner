@@ -1078,6 +1078,40 @@
     }
   }
 
+  /* Phase 157 PR-N — Favourites V2 inner panel. Mirrors the clp-panel
+     chrome from #step-current-location so the V2 favourites card inherits
+     the exact visual design language (card spacing, eyebrow, transitions). */
+  #step-favourites {
+    animation: tabFadeIn 0.5s ease-out;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+  #step-favourites #favourites-inline-container {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 32px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  #step-favourites.hidden {
+    animation: none !important;
+  }
+  @media (max-width: 600px) {
+    #step-favourites #favourites-inline-container {
+      padding: 22px 16px;
+    }
+  }
+
   /* Phase 114 PR-N — hide the dynamic greeting while the welcome dialog is
      showing. The welcome card already carries its own greeting copy (preset
      cards + first-run ok button); the time-of-day greeting ("🌇 GOOD EVENING,
@@ -1756,6 +1790,9 @@
         <span class="db-sidebar-nav-item-icon">✈️</span> History
       </div>
       <div class="db-sidebar-nav-item" id="sidebar-routes" onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()">
+        <span class="db-sidebar-nav-item-icon">🧭</span> Saved Routes
+      </div>
+      <div class="db-sidebar-nav-item" id="sidebar-favourites" onclick="window.globalOpenFavouritesPanelInline &amp;&amp; window.globalOpenFavouritesPanelInline()">
         <span class="db-sidebar-nav-item-icon">⭐</span> Favourites
       </div>
       <div class="db-sidebar-nav-item" id="sidebar-crew" onclick="window.globalOpenCrewEditorInline &amp;&amp; window.globalOpenCrewEditorInline()">
@@ -2316,6 +2353,14 @@
       <div id="current-location-inline-container"></div>
     </div>
 
+    <!-- Phase 157 PR-N — Favourites V2 inner panel. Mirrors
+         #step-current-location: empty setup-step populated on click by
+         globalOpenFavouritesPanelInline (src/components/FavouritesPanel.html)
+         via #favourites-inline-container. -->
+    <div id="step-favourites" class="setup-step hidden">
+      <div id="favourites-inline-container"></div>
+    </div>
+
     <!-- Result / Active Trip View Container -->
     <div id="result-view" data-region="mission-results" class="hidden" style="width: 100%; text-align: left; margin-top: 10px;">
       <?!= include('src/views/TripMainView'); ?>
@@ -2324,6 +2369,7 @@
 
     <?!= include('src/components/ApiKeyWarning'); ?>
     <?!= include('src/components/LastAdventure'); ?>
+    <?!= include('src/components/FavouritesPanel'); ?>
 
     </div><!-- /db-content-workspace -->
   </div><!-- /db-main-content -->
