@@ -997,6 +997,87 @@
     display: none !important;
   }
 
+  /* Phase 152 PR-N — Current Location inner panel — visual frame matches the
+     other inline-step premium cards (Welcome, Preferences, Gear Closet,
+     Trip Logs, Astro, Lunar, User Profile, Map). The .cl-current-location-
+     container holds the body contents made by globalBuildCurrentLocationPanelHtml
+     (READ STATE card + V2 input card + inline map picker popover shell).
+     The transparent backdrop layering under `#dashboard` lets the global
+     time-of-day backdrop show through the gap, matching the rest of the
+     inline-step family. The 880px max-width cap keeps the form legible
+     on ultra-wide screens without stretching past a comfortable line
+     length (60-75 chars per the typography refresh). */
+  #step-current-location {
+    animation: tabFadeIn 0.5s ease-out;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+  /* Phase 153 PR-N (2026-07-15) — Wide layout: dropped the 880px
+     max-width cap that was inherited from Phase 151 / carried forward
+     through Phase 152. Per user ask ("make the current location take
+     full advantage of the width of the workspace container"): the
+     inline container now grows up to the full dashboard
+     .db-main-content workspace (~1100-1300px depending on viewport).
+     Internal visual cadence is owned by per-section card padding
+     + inter-card gap, both in src/controllers/ModalsController.html's
+     CLP_CSS (.clp-panel { display: grid; grid-template-columns:
+     minmax(280px, 380px) minmax(420px, 1fr); gap: 18px; align-items:
+     start; }) so an over-wide container doesn't turn into a flat
+     stretched layout — the 2-column grid keeps the content visually
+     balanced while letting the container itself breathe.
+     Cross-reference: ARCHITECTURE.md §11.1 Phase 153 PR-N row. */
+  #step-current-location #current-location-inline-container {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 32px;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  /* Phase 153 PR-N — Plan Trip button fills the read-state card on the
+     wide 2-column layout (the card's own grid column already caps the
+     width at ~380px so the button can't visually compete with the
+     change-location card to its right). On ≤900px (single-column stack)
+     the button reverts to a centred 420px max-width so the button
+     stays visually compact instead of stretching across the full
+     panel width on narrower screens where 420px feels right. */
+  #step-current-location #curr-loc-set-trip-dest {
+    width: 100%;
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  @media (max-width: 900px) {
+    #step-current-location #curr-loc-set-trip-dest {
+      max-width: 420px;
+      width: auto;
+    }
+  }
+  /* When stepping back to the dashboard overview, hide the inline panel
+     fade-in animation by cancelling the keyframe — avoids flash if the
+     panel is re-shown within the same animation cycle. The .hidden class
+     on .setup-step already sets display:none so this is just a safety
+     net for browsers that animate before display:none lands. */
+  #step-current-location.hidden {
+    animation: none !important;
+  }
+  @media (max-width: 600px) {
+    /* Narrow-viewport padding; the Plan Trip button max-width is
+       already reset by the >900px media query, so no override here. */
+    #step-current-location #current-location-inline-container {
+      padding: 22px 16px;
+    }
+  }
+
   /* Phase 114 PR-N — hide the dynamic greeting while the welcome dialog is
      showing. The welcome card already carries its own greeting copy (preset
      cards + first-run ok button); the time-of-day greeting ("🌇 GOOD EVENING,
@@ -1684,6 +1765,19 @@
         <span class="db-sidebar-nav-item-icon">🗺️</span> Map
       </div>
 
+      <!-- Phase 150 PR-N — Current Location sidebar item.
+           Icon: 📍 (semantic for location); label is dynamically painted by
+           window.globalUpdateCurrentLocationSidebarLabel() (defined in
+           src/controllers/ModalsController.html) from
+           localStorage.user_location_name. Falls back to "Set home location"
+           when no value is present. Click opens the blank shared-modal
+           panel (smc-current-location) so users can verify the wiring
+           before Phase 151 fills in the panel body. -->
+      <div class="db-sidebar-nav-item" id="sidebar-current-location" onclick="window.globalOpenCurrentLocationInline &amp;&amp; window.globalOpenCurrentLocationInline()">
+        <span class="db-sidebar-nav-item-icon">📍</span>
+        <span id="sidebar-current-location-label">Set home location</span>
+      </div>
+
       <!-- Inventory section (collapsible) -->
       <div class="db-sidebar-section-header" id="sidebar-section-header-inventory" onclick="globalToggleSidebarSection('inventory')">
         <span class="db-sidebar-section-arrow">▶</span>
@@ -2169,6 +2263,18 @@
 
     <div id="step-map" class="setup-step hidden">
       <div id="map-inline-container"></div>
+    </div>
+
+    <!-- Phase 152 PR-N — Current Location inner-panel step container.
+         Mirrors the #step-map / #step-preferences / #step-user-profile
+         pattern (setup-step with an inline-container child, populated
+         via _injectHtmlWithScripts on click). Replaces the Phase 150
+         shared-modal centered overlay path with a true dashboard-
+         integrated inner panel — same UX lane as Map, Preferences,
+         Gear Closet, Crew Editor, Trip Logs, Celestial Outlook, Lunar
+         Forecast, User Profile. -->
+    <div id="step-current-location" class="setup-step hidden">
+      <div id="current-location-inline-container"></div>
     </div>
 
     <!-- Result / Active Trip View Container -->

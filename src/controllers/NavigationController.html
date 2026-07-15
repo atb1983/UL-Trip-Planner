@@ -50,7 +50,7 @@
     var modalOverlay = document.querySelector('.shared-modal-overlay');
     if (modalOverlay && !modalOverlay.classList.contains('hidden')) return;
     // Check if any inline step is currently visible (not hidden).
-    var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map, #step-trip-logs, #step-astro-events, #step-lunar-phase, #step-user-profile');
+    var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map, #step-trip-logs, #step-astro-events, #step-lunar-phase, #step-user-profile, #step-current-location');
     var hasVisibleStep = false;
     for (var i = 0; i < inlineSteps.length; i++) {
       if (!inlineSteps[i].classList.contains('hidden')) { hasVisibleStep = true; break; }
@@ -597,6 +597,33 @@ function globalChangeStep(stepNumber) {
     }
     if (subEl) {
       subEl.innerText = 'Manage your account and preferences';
+      subEl.removeAttribute('data-i18n');
+    }
+  } else if (stepNumber === 'current-location') {
+    // Phase 152 PR-N — Current Location inner-panel step.
+    // Mirrors the step-map / step-preferences / step-user-profile pattern:
+    // hide dashboard grid + featured sponsors, show overview sidebar so
+    // the user has breadcrumb navigation context, highlight
+    // sidebar-current-location as .active (for the cyan accent + scroll
+    // restore), populate the header title/sub so the user sees what
+    // they've landed on, and reset the inner-panel scroll to the top
+    // (Phase 139 PR-N) so a mid-content open doesn't strand the user
+    // mid-card. Cross-references ARCHITECTURE.md §11.1 Phase 152 row.
+    if (dbGrid) dbGrid.classList.add('hidden');
+    if (featured) featured.classList.add('hidden');
+    if (sideNavOverview) {
+      sideNavOverview.classList.remove('hidden');
+      sideNavOverview.style.display = 'flex';
+      document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+        item.classList.toggle('active', item.id === 'sidebar-current-location');
+      });
+    }
+    if (titleEl) {
+      titleEl.innerText = 'CURRENT LOCATION';
+      titleEl.removeAttribute('data-i18n');
+    }
+    if (subEl) {
+      subEl.innerText = 'View and edit your home location';
       subEl.removeAttribute('data-i18n');
     }
   } else {

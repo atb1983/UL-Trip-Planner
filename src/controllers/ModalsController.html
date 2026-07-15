@@ -239,6 +239,1024 @@
   }
   window.globalOpenLunarForecastInline = globalOpenLunarForecastInline;
 
+  // Phase 152 PR-N — Current Location inner-panel opener (REWRITE from
+  // Phase 151 PR-N). The Phase 151 path used globalShowSharedModal({
+  // panel: true }) to mount as a centered overlay. Phase 152 migrates to
+  // the dashboard-integrated setup-step container
+  // (#step-current-location + #current-location-inline-container) used
+  // by every other inner panel (Map / Preferences / Gear Closet / Crew /
+  // Trip Logs / Astro / Lunar / User Profile). The user explicitly asked
+  // for "make the current location dialog as a inner panel and integrate
+  // it better" — same UX lane as those panels + a dedicated
+  // 'current-location' branch in NavigationController.html's
+  // globalChangeStep + Escape handler. The sidebar item itself
+  // (📍 Current Location) is unchanged; only the activation path
+  // downgraded from centred overlay to inline step.
+  //
+  // Lifecycle on click:
+  //   1. Refresh the sidebar label from localStorage (Phase 150 PR-N
+  //      legacy, kept for XSS-safe textContent sync).
+  //   2. Lazy-inject both design-token namespaces (.clp-* for panel
+  //      chrome, .loc-v2-* for V2 input). Both flags are append-only so
+  //      future re-opens skip the append.
+  //   3. Call globalChangeStep('current-location') to activate the
+  //      setup-step container, switching the sidebar active class +
+  //      title/sub + scroll-reset (NavigationController.html handles the
+  //      side-effects).
+  //   4. Inject the panel body into #current-location-inline-container
+  //      via _injectHtmlWithScripts — same pipeline
+  //      globalOpenAstroEventsInline / globalOpenLunarForecastInline /
+  //      globalOpenBucketListModal use. The body is a string with NO
+  //      inline <script> tags, so _injectHtmlWithScripts is functionally
+  //      a no-op for extraction but still does the right thing (clears
+  //      the container, appends the fragment).
+  //   5. Post-mount rAF wires V2 init + recent-locations chips + the
+  //      read-card plan-trip-destination button. The 🗺️ map affordance
+  //      uses V2's default click handler (Phase 152 PR-N2: prior
+  //      inline-popover override was removed), routing to the
+  //      full-screen globalOpenMapView.
+  async function globalOpenCurrentLocationInline() {
+    // Step 1: Phase 150 PR-N — refresh the sidebar label from localStorage
+    // before panel mount so a label set BEFORE mount (via the home-location
+    // badge or recent-locations chips) shows correctly.
+    try { if (typeof window.globalUpdateCurrentLocationSidebarLabel === 'function') window.globalUpdateCurrentLocationSidebarLabel(); } catch (_) {}
+
+    // Step 2: Lazy-inject both design-token namespaces so panel chrome
+    // (.clp-*) and V2 input (.loc-v2-*) paint correctly. Both injectors
+    // are append-only with idempotent guards — repeated calls are safe.
+    try { if (typeof window.ensureClpStyles === 'function') window.ensureClpStyles(); } catch (_) {}
+    try { if (typeof ensureLocV2Styles === 'function') ensureLocV2Styles(); } catch (_) {}
+
+    // Step 3: Phase 152 PR-N — switch from globalShowSharedModal centred
+    // overlay to globalChangeStep('current-location') inline step. Mirrors
+    // globalOpenMapInline's pattern (see
+    // src/new_onboarding/Onboarding_Home.html:2842). The 'current-location'
+    // case in NavigationController.html:globalChangeStep handles the
+    // sidebar active toggle + title swap + header sub + scroll-reset.
+    if (typeof window.globalChangeStep === 'function') {
+      try { window.globalChangeStep('current-location'); } catch (e) {
+        console.error('[cl-current-location] globalChangeStep threw:', e);
+      }
+    } else {
+      // Defensive — globalChangeStep should always be there by this
+      // point in the load order, but if it's not, surface the error
+      // rather than silently swallowing it (Phase 152 removed the
+      // centred-overlay fallback path so there's nowhere else to fall
+      // through to).
+      console.error('[cl-current-location] globalChangeStep missing — cannot open the panel.');
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Navigation unavailable — please refresh.', 'error'); } catch (_) {}
+      return;
+    }
+
+    // Phase 139 PR-N: reset the inner-panel scroll to the top on open so
+    // the user lands at the top, not mid-card from a prior open.
+    // Deferred via rAF so it fires AFTER globalChangeStep has unhidden
+    // #step-current-location (otherwise scrollTop=0 is a no-op on a
+    // hidden element with 0 measured scrollHeight).
+    if (typeof window.globalResetInnerPanelScroll === 'function') {
+      requestAnimationFrame(function() { try { window.globalResetInnerPanelScroll(); } catch (_) {} });
+    }
+
+    // Step 4: Inject the panel body. The HTML body has NO inline
+    // <script> tags — V2 + panel functions are already on window by
+    // page-load time. Inline scripts aren't needed for any setup wiring
+    // we do post-mount (we rely on rAF + DOM lookups instead, which
+    // keeps the deploy safely immune to `_injectHtmlWithScripts`'s
+    // redeclaration-collision guard).
+    try {
+      var bodyHtml = (typeof window.globalBuildCurrentLocationPanelHtml === 'function')
+        ? window.globalBuildCurrentLocationPanelHtml()
+        : '<div style="padding:40px;text-align:center;color:#a0a0ab;">Loading…</div>';
+      var container = document.getElementById('current-location-inline-container');
+      if (container) {
+        _injectHtmlWithScripts(container, bodyHtml);
+      } else {
+        // Defensive — should never hit if the setup-step container is in
+        // the DOM. Surface a clear error so future drift is easy to spot.
+        console.error('[cl-current-location] #current-location-inline-container missing — body not mounted.');
+      }
+    } catch (err) {
+      console.error('[cl-current-location] body inject failed:', err);
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to render current-location panel.', 'error'); } catch (_) {}
+    }
+
+    // Step 5: Post-mount wiring. Each block is independently guarded so
+    // a single failure (e.g. RecentLocations not loaded) doesn't tank
+    // the rest of the panel mount. The whole block is wrapped in rAF so
+    // the deferred DOM lookups run AFTER _injectHtmlWithScripts has
+    // applied the bodyHtml — an unmounted input means
+    // globalInitLocationComponentV2 silently no-ops on a null ref.
+    requestAnimationFrame(function() {
+      // (a) Initialize V2 component for prefix='home-v2'. Wires input
+      //     + GPS + clear button + the live status widget below the
+      //     field. Note: V2's globalInitLocationComponentV2 sets a
+      //     default `.onclick` on the 🗺️ button that opens the legacy
+      //     full-screen MapView — we override it in (c) below.
+      try {
+        if (typeof globalInitLocationComponentV2 === 'function') {
+          globalInitLocationComponentV2('home-v2', null, null);
+        }
+      } catch (e) { console.warn('[cl-current-location] init V2 component failed:', e); }
+      // (b) Render recent-locations chips below the input via the
+      //     existing globalRenderRecentLocationsComponent (it hides
+      //     itself when history is empty or the user disabled the
+      //     history plugin via localStorage).
+      try {
+        if (typeof globalRenderRecentLocationsComponent === 'function') {
+          globalRenderRecentLocationsComponent('home-v2-recent');
+        }
+      } catch (e) { console.warn('[cl-current-location] render recent locations failed:', e); }
+
+
+      // (d) Quick-action \"🚀 Plan Trip From Here\" in the read-state
+      //     card. Click calls globalConfirmStartFreshTrip (creates a NEW
+      //     trip pre-filled with the home location as destination).
+      //     Auto-hides when no location is set yet (per globalBuildCurrentLocationPanelHtml).
+      var setTripDestBtn = document.getElementById('clp-set-trip-dest');
+      if (setTripDestBtn) {
+        setTripDestBtn.onclick = function() {
+          if (typeof window.globalConfirmStartFreshTrip === 'function') {
+            window.globalConfirmStartFreshTrip();
+          } else if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Trip planner is loading… try again in a moment.', 'info');
+          }
+        };
+      }
+
+
+    });
+  }
+  window.globalOpenCurrentLocationInline = globalOpenCurrentLocationInline;
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // PHASE 152 PR-N — LocationInputV2 component (.loc-v2-*) — from-scratch
+  // rebuild of the input field + affordance row for the Current Location
+  // inner panel. The V1 component (src/components/LocationInput.html)
+  // keeps working as-is for its 3 existing callers (Client_Onboarding.html
+  // wizard step 1+2, QuickEditorsController.html quick-loc,
+  // DialogSavedLocation.html modalRef). V2 here is exclusively consumed
+  // by the current-location panel's body renderer below — a deliberate
+  // single-purpose fork so V2 can evolve independently (different
+  // affordance layout: 44×44px tap targets, live status widget beneath
+  // the input, dynamic type-icon swap, single primary CTA) without
+  // touching the existing witness-tested wiring for the onboarding
+  // wizard. The 4 public functions mirror V1's contracts (prefix-keyed
+  // DOM ids, dataset.{validated,lat,lon,resolvedName} pattern, same
+  // localStorage keys per prefix) so V2 ↔ V1 storage cross-version
+  // interchange is safe; the canonical detection helper
+  // globalInitLocationDetection in src/utils/GlobalCore.html is REUSED
+  // verbatim — V2 just owns the DOM + the CSS + the status widget on
+  // top of V1's runtime. Idempotent re-call: ensureLocV2Styles appends
+  // a single <style data-loc-v2="v1"> element to document.head once.
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  var LOC_V2_CSS = [
+    '.loc-v2-root { box-sizing: border-box; font-family: inherit; color: #f1f5f9; }',
+    '.loc-v2-row { display: flex; gap: 10px; align-items: center; }',
+    '.loc-v2-row-input {',
+    '  background: linear-gradient(135deg, rgba(22,26,48,0.65) 0%, rgba(13,15,29,0.65) 100%);',
+    '  border: 1px solid rgba(255,255,255,0.10);',
+    '  border-radius: 14px;',
+    '  padding: 4px 4px 4px 12px;',
+    '  min-height: 58px;',
+    '  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;',
+    '}',
+    '.loc-v2-row-input:focus-within {',
+    '  border-color: rgba(6,182,212,0.55);',
+    '  box-shadow: 0 0 0 3px rgba(6,182,212,0.18), inset 0 0 14px rgba(6,182,212,0.08);',
+    '}',
+    '.loc-v2-icon {',
+    '  font-size: 18px; width: 28px; height: 28px;',
+    '  display: inline-flex; align-items: center; justify-content: center;',
+    '  flex-shrink: 0; transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);',
+    '  line-height: 1;',
+    '}',
+    '.loc-v2-stack { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 6px; }',
+    '.loc-v2-input {',
+    '  background: transparent !important;',
+    '  border: none !important;',
+    '  color: #fff;',
+    '  font-size: 15.5px; font-weight: 600;',
+    '  outline: none; padding: 0; width: 100%;',
+    '  font-family: inherit;',
+    '}',
+    '.loc-v2-input::placeholder { color: #64748b; font-weight: 500; opacity: 1; }',
+    '.loc-v2-status {',
+    '  font-size: 10.5px; color: #94a3b8;',
+    '  font-weight: 750; text-transform: uppercase; letter-spacing: 0.6px;',
+    '  min-height: 14px; line-height: 1.2;',
+    '  display: flex; align-items: center; gap: 6px;',
+    '}',
+    '.loc-v2-status.is-verified { color: #10b981; }',
+    '.loc-v2-status.is-coord { color: #f1c40f; }',
+    '.loc-v2-status.is-typing { color: #3498db; }',
+    '.loc-v2-status.is-error { color: #ff7675; }',
+    '.loc-v2-affordances { display: flex; gap: 4px; align-items: center; }',
+    '.loc-v2-icon-btn {',
+    '  width: 44px; height: 44px; flex-shrink: 0;',
+    '  border-radius: 11px;',
+    '  border: 1px solid transparent;',
+    '  background: rgba(255,255,255,0.03);',
+    '  color: #94a3b8;',
+    '  font-size: 17px; line-height: 1;',
+    '  cursor: pointer;',
+    '  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease, border-color 0.18s ease;',
+    '  display: inline-flex; align-items: center; justify-content: center;',
+    '}',
+    '.loc-v2-icon-btn:hover { background: rgba(255,255,255,0.08); color: #fff; transform: translateY(-1px); border-color: rgba(255,255,255,0.10); }',
+    '.loc-v2-icon-btn:focus-visible { outline: 2px solid #06b6d4; outline-offset: 2px; }',
+    '.loc-v2-icon-btn:disabled, .loc-v2-icon-btn[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }',
+    '.loc-v2-icon-btn:disabled:hover { background: rgba(255,255,255,0.03); transform: none; border-color: transparent; color: #94a3b8; }',
+    '.loc-v2-icon-btn.is-pulsing { animation: locV2Pulsing 1.2s ease-in-out infinite; color: #06b6d4; }',
+    '@keyframes locV2Pulsing { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }',
+    '.loc-v2-row-input.is-verified-row { animation: locV2VerifiedPulse 0.6s ease-out; }',
+    '@keyframes locV2VerifiedPulse { 0% { transform: scale(1.0); border-color: #10b981; box-shadow: 0 0 0 0 rgba(16,185,129,0.5); } 50% { transform: scale(1.005); border-color: #10b981; box-shadow: 0 0 0 6px rgba(16,185,129,0.10); } 100% { transform: scale(1.0); border-color: rgba(255,255,255,0.10); box-shadow: 0 0 0 0 rgba(16,185,129,0); } }',
+    '.loc-v2-actions { display: flex; gap: 8px; margin-top: 6px; }',
+    '.loc-v2-validate {',
+    '  flex: 1; height: 50px;',
+    '  border-radius: 13px;',
+    '  border: 1px solid rgba(255,255,255,0.10);',
+    '  background: linear-gradient(135deg, rgba(6,182,212,0.22) 0%, rgba(59,130,246,0.16) 100%);',
+    '  color: #06b6d4;',
+    '  font-size: 13px; font-weight: 800; letter-spacing: 1.1px; text-transform: uppercase;',
+    '  cursor: pointer;',
+    '  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);',
+    '  font-family: inherit;',
+    '}',
+    '.loc-v2-validate:not(:disabled):hover { transform: translateY(-1px); background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); color: #fff; box-shadow: 0 8px 22px rgba(6,182,212,0.4); }',
+    '.loc-v2-validate:disabled { opacity: 0.45; cursor: not-allowed; background: rgba(255,255,255,0.04); color: #64748b; border-color: rgba(255,255,255,0.06); }',
+    '.loc-v2-validate.is-verified { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,0.4); }',
+    '.loc-v2-validate.is-verified:hover { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }',
+    '.loc-v2-recent { margin-top: 10px; }',
+    /* The recent-locations chip styles are owned by src/components/RecentLocations.html
+       (the .recent-loc-chip class) — V2 doesn't redefine them, just provides the slot. */
+    '@media (prefers-reduced-motion: reduce) {',
+    '  .loc-v2-icon-btn:hover, .loc-v2-validate:not(:disabled):hover { transform: none; }',
+    '  .loc-v2-icon-btn.is-pulsing, .loc-v2-row-input.is-verified-row { animation: none !important; }',
+    '}',
+    '@media (max-width: 600px) {',
+    '  .loc-v2-row-input { min-height: 54px; padding-left: 10px; }',
+    '  .loc-v2-icon-btn { width: 40px; height: 40px; font-size: 15px; }',
+    '  .loc-v2-affordances { gap: 2px; }',
+    '}'
+  ].join('\n');
+
+  var __locV2StylesInjected = false;
+  function ensureLocV2Styles() {
+    if (__locV2StylesInjected) return;
+    try {
+      var style = document.createElement('style');
+      style.setAttribute('data-loc-v2', 'v1');
+      style.textContent = LOC_V2_CSS;
+      document.head.appendChild(style);
+      __locV2StylesInjected = true;
+    } catch (e) {
+      console.error('[loc-v2] ensureLocV2Styles failed:', e);
+    }
+  }
+  window.ensureLocV2Styles = ensureLocV2Styles;
+
+  /**
+   * PHASE 152 PR-N — globalGetLocationInputHtmlV2.
+   * Returns HTML for the V2 component (compact row layout, 44×44px affordance
+   * targets, live status widget beneath the input). Same id-contract as V1:
+   * `${prefix}-input`, `${prefix}-type-icon`, `${prefix}-status`,
+   * `${prefix}-validate`, `${prefix}-gps`, `${prefix}-map`,
+   * `${prefix}-clear`, `${prefix}-recent` — but without the `v2` segment
+   * baked into the ids (so globalInitLocationDetection's element-arg
+   * contract works unchanged). The `.loc-v2-*` CSS namespace is what
+   * distinguishes V2 chrome from V1's `.location-input-icon-style` chrome.
+   *
+   * @param {Object} config
+   * @param {string} [config.prefix] - DOM id prefix (default: 'loc-v2').
+   *   Pass 'home' or 'home-v2' to share storage keys with V1's workspace
+   *   for cross-version interchange.
+   * @param {string} [config.placeholder] - Input placeholder text.
+   * @param {string} [config.value] - Initial input value.
+   * @returns {string} HTML string (NOT a DOM element — caller sets
+   *   innerHTML on a parent). Idempotent re-call: each invocation
+   *   produces fresh DOM with fresh ids (so multiple V2 instances on
+   *   one page work, but `#${prefix}-input` MUST be unique per page).
+   */
+  function globalGetLocationInputHtmlV2(config) {
+    config = config || {};
+    var prefix = config.prefix || 'loc-v2';
+    var placeholder = config.placeholder || 'Type a city or coordinates…';
+    var value = config.value || '';
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    return (
+      '<div class="loc-v2-root" data-loc-v2-prefix="' + esc(prefix) + '">' +
+        // Row 1: type-icon + input stack + affordance icons.
+        '<div class="loc-v2-row loc-v2-row-input">' +
+          '<span class="loc-v2-icon" id="' + prefix + '-type-icon" aria-hidden="true">🔍</span>' +
+          '<div class="loc-v2-stack">' +
+            '<input type="text" id="' + prefix + '-input" class="loc-v2-input" ' +
+              'placeholder="' + esc(placeholder) + '" ' +
+              'autocomplete="off" autocorrect="off" spellcheck="false" ' +
+              'value="' + esc(value) + '" ' +
+              'aria-describedby="' + prefix + '-status" />' +
+            '<div class="loc-v2-status" id="' + prefix + '-status" role="status" aria-live="polite">' +
+              '<span class="loc-v2-status-text">Type a city or coordinates…</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="loc-v2-affordances">' +
+            '<button id="' + prefix + '-gps" type="button" class="loc-v2-icon-btn loc-v2-gps" ' +
+              'title="Use device GPS" aria-label="Use device GPS">🛰️</button>' +
+            '<button id="' + prefix + '-map" type="button" class="loc-v2-icon-btn" ' +
+              'title="Pick on map" aria-label="Pick on map">🗺️</button>' +
+            '<button id="' + prefix + '-clear" type="button" class="loc-v2-icon-btn loc-v2-icon-clear" ' +
+              'title="Clear input" aria-label="Clear input" hidden>✕</button>' +
+          '</div>' +
+        '</div>' +
+        // Row 2: primary CTA
+        '<div class="loc-v2-actions">' +
+          '<button id="' + prefix + '-validate" type="button" class="loc-v2-validate" disabled>VALIDATE</button>' +
+        '</div>' +
+        // Recent locations slot — parent fills via
+        // globalRenderRecentLocationsComponent(prefix + '-recent')
+        '<div class="loc-v2-recent" id="' + prefix + '-recent"></div>' +
+      '</div>'
+    );
+  }
+  window.globalGetLocationInputHtmlV2 = globalGetLocationInputHtmlV2;
+
+  /**
+   * PHASE 152 PR-N — globalInitLocationComponentV2.
+   * Wires V2 DOM events (input, paste, clear, status widget sync) and
+   * delegates the parse+RPC flow to the canonical detection helper
+   * globalInitLocationDetection in src/utils/GlobalCore.html. The helper
+   * mutates input.dataset.{validated,lat,lon,resolvedName} and the
+   * validate button's text/color — all operations work on V2 elements
+   * because the helper accepts DOM elements (not IDs) and the underlying
+   * contract is the same as V1.
+   *
+   * @param {string} prefix - DOM id prefix shared with globalGetLocationInputHtmlV2.
+   * @param {Function|null} [onResolve] - optional callback fired after
+   *   the user validates a location OR GPS resolves. Receives `{success,
+   *   name, lat, lon}` like V1.
+   * @param {Function|null} [onClear] - optional callback fired on the
+   *   clear button click AFTER the input is wiped.
+   */
+  function globalInitLocationComponentV2(prefix, onResolve, onClear) {
+    ensureLocV2Styles();
+    var input = document.getElementById(prefix + '-input');
+    var icon = document.getElementById(prefix + '-type-icon');
+    var statusEl = document.getElementById(prefix + '-status');
+    var validate = document.getElementById(prefix + '-validate');
+    var gpsBtn = document.getElementById(prefix + '-gps');
+    var mapBtn = document.getElementById(prefix + '-map');
+    var clear = document.getElementById(prefix + '-clear');
+    var rowInput = document.querySelector('[data-loc-v2-prefix="' + prefix + '"] .loc-v2-row-input');
+    if (!input) return;
+
+    // The canonical detection helper expects (inputEl, iconEl,
+    // validateBtnEl, gpsBtnEl, onResolve). V2 supplies its own DOM
+    // elements — the helper mutates dataset.{validated,lat,lon,
+    // resolvedName}, swaps the icon text on input events, swaps the
+    // validate button to "✅ Verified" on resolution, and binds a
+    // click handler that calls the parser fast-path first
+    // (globalParseLocationInput — see src/utils/GlobalCore.html:161) then
+    // the RPC validateLocation fallback. We add the V2 status widget
+    // sync inside the same onResolve callback so the verified badge paints
+    // alongside the helper's icon swap and validate-button green tint.
+    if (typeof window.globalInitLocationDetection === 'function') {
+      try {
+        globalInitLocationDetection(input, icon, validate, gpsBtn, function(res) {
+          _locV2RefreshStatus(input, statusEl, rowInput, validate);
+          if (typeof window.globalSaveLocationToStorageV2 === 'function') {
+            try { window.globalSaveLocationToStorageV2(prefix); } catch (_) {}
+          }
+          if (typeof onResolve === 'function') onResolve(res);
+
+          // ─── Phase 154 PR-N: GPS reverse-geocode enrichment ─────────────────
+          // After a coord-shaped resolution (GPS success OR typed+VALIDATE
+          // coords), fire a one-shot reverseGeocode RPC to swap
+          //   "38.9844°, -3.9274°"
+          // for
+          //   "Ciudad Real, ES".
+          // Both paths leave dataset.validated='true' — the coords regex
+          // fast-path (GlobalCore.html setVerifiedUI) marked the control
+          // valid before onResolve fired; the reverse-lookup is purely
+          // cosmetic. Race-protected by snapshotting input.value +
+          // dataset.lat/lon so concurrent typing OR a second GPS-resolve
+          // that fires before this RPC returns CANNOT overwrite the
+          // user's typing. The existing input listener in
+          // globalInitLocationDetection already nulls dataset.validated on
+          // any keystroke — the negated validated check is the
+          // cancel-on-focus guard.
+          if (res && Number.isFinite(res.lat) && Number.isFinite(res.lon)) {
+            const __p154_snapshotValue = input.value;
+            const __p154_snapshotLat = input.dataset.lat;
+            const __p154_snapshotLon = input.dataset.lon;
+
+            // Phase 154 PR-N Option B (final polish): NO in-flight
+            // textContent override. (See prior commit for full
+            // rationale; in short: zero flash UX + truthful verified
+            // chrome during the ~50-500ms RPC.)
+
+            if (typeof window.API?.rpc === 'function') {
+              window.API.rpc('reverseGeocode', { lat: res.lat, lon: res.lon }).then(function (rpcOut) {
+                // ── RACE GUARDS (Phase 154 PR-N) ────────────────────────────────
+                if (input.value !== __p154_snapshotValue) return;
+                if (input.dataset.lat !== __p154_snapshotLat) return;
+                if (input.dataset.lon !== __p154_snapshotLon) return;
+                if (input.dataset.validated !== 'true') return;
+                // ────────────────────────────────────────────────────────────────
+
+                // Contract: plain string (name) OR object with .name. Phase 104
+                // Client_Onboarding flow uses the string form; WeatherCoordinator
+                // often wraps as { name: '...' }. Normalize both.
+                let friendlyName = null;
+                if (typeof rpcOut === 'string' && rpcOut.trim()) friendlyName = rpcOut.trim();
+                else if (rpcOut && typeof rpcOut === 'object' && typeof rpcOut.name === 'string' && rpcOut.name.trim()) friendlyName = rpcOut.name.trim();
+
+                if (!friendlyName || friendlyName === __p154_snapshotValue) {
+                  // RPC returned the same value (or empty) — no cosmetic swap
+                  // needed; refresh status widget to clear the transient text.
+                  _locV2RefreshStatus(input, statusEl, rowInput, validate);
+                  return;
+                }
+
+                input.value = friendlyName;
+                input.dataset.resolvedName = friendlyName;
+                _locV2RefreshStatus(input, statusEl, rowInput, validate);
+                if (typeof window.globalSaveLocationToStorageV2 === 'function') {
+                  try { window.globalSaveLocationToStorageV2(prefix); } catch (_) {}
+                }
+              }).catch(function (__p154_err) {
+                // Emits a [REVGEO-V2]-tagged console.warn so
+                // future debugging can grep DevTools logs across sessions —
+                // matches the codebase's [REVGEO-CLIENT] / [REVGEO-COORD]
+                // / [REVGEO-SERVER] / [REVGEO-OWM] / [REVGEO-V2] tag family.
+                // RPC failed (network / OWM quota / etc.) — silently keep
+                console.warn(`[REVGEO-V2] reverseGeocode RPC failed; keeping lat/lon for prefix=${prefix}`, __p154_err);
+                // the lat-lon display. dataset.validated='true' was already
+                // set by the coords regex fast-path; the control stays
+                // valid. Refresh status only to drop the transient text.
+                if (input.value === __p154_snapshotValue && input.dataset.validated === 'true') {
+                  _locV2RefreshStatus(input, statusEl, rowInput, validate);
+                }
+              });
+            }
+          }
+        });
+      } catch (e) {
+        console.warn('[loc-v2] globalInitLocationDetection threw:', e);
+      }
+    }
+
+    // The detection helper's input listener handles icon swap but NOT
+    // the status widget — V2 owns the status repaint so we attach our
+    // own listener. We skip the dataset.validated==='true' branch so
+    // the verified status doesn't disappear on every keystroke (the
+    // helper resets the validated state on input — that's intended for
+    // the icon swap, our status-widget honours the same boundary).
+    input.addEventListener('input', function() {
+      if (clear) clear.hidden = input.value.length === 0;
+      _locV2RefreshStatus(input, statusEl, rowInput, validate);
+    });
+    // Paste handler: the detection helper already auto-clicks validate
+    // after a coord paste (regex fast-path). We re-trigger the status
+    // repaint so users see the verified badge flip immediately rather
+    // than waiting for the next input event cycle.
+    input.addEventListener('paste', function() {
+      setTimeout(function() { _locV2RefreshStatus(input, statusEl, rowInput, validate); }, 80);
+    });
+    // Clear button: wipe input + dataset, focus, refresh status widget.
+    if (clear) {
+      clear.addEventListener('click', function() {
+        try {
+          input.value = '';
+          input.dataset.validated = 'false';
+          input.dataset.lat = '';
+          input.dataset.lon = '';
+          input.dataset.resolvedName = '';
+          clear.hidden = true;
+          _locV2RefreshStatus(input, statusEl, rowInput, validate);
+          input.focus({ preventScroll: true });
+        } catch (e) { /* no-op */ }
+        if (typeof onClear === 'function') onClear();
+      });
+    }
+    // Map button: Phase 152 — the cleanest place to override the map-click
+    // behaviour is here rather than post-mount in the opener (V1 needed
+    // clone-replace to drop its legacy addEventListener; V2's detection
+    // helper doesn't add a click listener on mapBtn, so we just `onclick`
+    // it. The opener still passes the inline Leaflet popover as the
+    // desired behaviour; if no override is needed (the caller accepts
+    // the full-screen map fallback), this is a no-op.
+    if (mapBtn) {
+      // We expose `mapBtn.__locV2OnClick` so the opener can
+      // systematically rebind without touching this code path. If the
+      // opener doesn't override, this default callback opens the legacy
+      // full-screen map view (graceful fallback; same fallback the V1
+      // component uses).
+      mapBtn.onclick = function(ev) {
+        if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+        var lat = parseFloat(input.dataset.lat);
+        var lon = parseFloat(input.dataset.lon);
+        var name = input.dataset.resolvedName || input.value;
+        if (isNaN(lat) || isNaN(lon)) {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Validate the location first, then tap 🗺️ to open the map.', 'error');
+          }
+          return;
+        }
+        var mapFn = (window.parent && typeof window.parent.globalOpenMapView === 'function')
+          ? window.parent.globalOpenMapView
+          : (typeof window.globalOpenMapView === 'function' ? window.globalOpenMapView : null);
+        if (mapFn) mapFn(lat, lon, name);
+      };
+    }
+  }
+  window.globalInitLocationComponentV2 = globalInitLocationComponentV2;
+
+  /**
+   * PHASE 152 PR-N — _locV2RefreshStatus.
+   * Internal helper: repaints the V2 status widget based on the current
+   * input state. State machine:
+   *   • Empty + not validated → "Type a city or coordinates…"
+   *     validate button stays disabled.
+   *   • Coord-shaped (regex matches but not yet validated by RPC) →
+   *     "📍 Detected coordinates: lat, lon" + enable validate button.
+   *     The user can press VALIDATE to fast-save (no RPC, the detection
+   *     helper trusts the regex match per Phase 13.6 root-cause).
+   *   • Validated → "✓ Yosemite Valley, CA · 37.7456°, -119.5932°"
+   *     + green validate button + brief 600ms pulse on the row.
+   *   • City-typing → "🔍 Looking up \"Yosemite\"…" + cyan hint.
+   *
+   * @private — not exported to window; only used by V2 internals.
+   */
+  function _locV2RefreshStatus(input, statusEl, rowEl, validateBtn) {
+    if (!input || !statusEl) return;
+    var val = (input.value || '').trim();
+    var statusTextEl = statusEl.querySelector('.loc-v2-status-text') || statusEl;
+    statusEl.classList.remove('is-verified', 'is-coord', 'is-typing', 'is-error');
+
+    if (input.dataset.validated === 'true') {
+      var name = input.dataset.resolvedName || input.value || '';
+      var lat = parseFloat(input.dataset.lat);
+      var lon = parseFloat(input.dataset.lon);
+      var latLabel = !isNaN(lat) ? lat.toFixed(4) + '°' : '—';
+      var lonLabel = !isNaN(lon) ? lon.toFixed(4) + '°' : '—';
+      statusTextEl.textContent = '✓ ' + name + ' · ' + latLabel + ', ' + lonLabel;
+      statusEl.classList.add('is-verified');
+      if (rowEl) {
+        rowEl.classList.remove('is-verified-row');
+        // Force reflow so the animation re-fires on repeat verifications.
+        void rowEl.offsetWidth;
+        rowEl.classList.add('is-verified-row');
+        setTimeout(function() { rowEl && rowEl.classList.remove('is-verified-row'); }, 620);
+      }
+      if (validateBtn) {
+        validateBtn.classList.add('is-verified');
+        validateBtn.disabled = false;
+        validateBtn.innerHTML = '✓ VERIFIED';
+      }
+      return;
+    }
+
+    if (!val) {
+      statusTextEl.textContent = 'Type a city or coordinates…';
+      if (validateBtn) { validateBtn.classList.remove('is-verified'); validateBtn.disabled = true; validateBtn.innerHTML = 'VALIDATE'; }
+      if (rowEl) rowEl.classList.remove('is-verified-row');
+      return;
+    }
+
+    if (typeof window.globalParseLocationInput === 'function') {
+      try {
+        var parsed = window.globalParseLocationInput(val);
+        if (parsed && parsed.type === 'coord') {
+          statusTextEl.textContent = '\ud83d\udccd Detected coordinates: ' + parsed.value;
+          statusEl.classList.add('is-coord');
+          if (validateBtn) {
+            validateBtn.classList.remove('is-verified');
+            validateBtn.disabled = false;
+            validateBtn.innerHTML = 'VALIDATE';
+          }
+          return;
+        }
+      } catch (_) { /* parser unavailable — fall through to typing hint */ }
+    }
+
+    statusTextEl.textContent = '\ud83d\udd0d Looking up "' + val.slice(0, 40) + (val.length > 40 ? '\u2026' : '') + '"…';
+    statusEl.classList.add('is-typing');
+    if (validateBtn) {
+      validateBtn.classList.remove('is-verified');
+      validateBtn.disabled = false;
+      validateBtn.innerHTML = 'VALIDATE';
+    }
+  }
+
+  /**
+   * PHASE 152 PR-N — globalSaveLocationToStorageV2.
+   * Persists a validated V2 location to localStorage using the SAME keys
+   * as V1 (user_location_coords + user_location_name when the prefix is
+   * 'loc' / 'loc-v2' / 'home'; otherwise ${prefix}_location_coords +
+   * ${prefix}_location_name). Cross-version between V1 and V2 is safe.
+   * Also pipes into window.globalSaveToLocationHistory so the existing
+   * recent-locations chip list picks up the new entry on next render.
+   */
+  function globalSaveLocationToStorageV2(prefix) {
+    var input = document.getElementById(prefix + '-input');
+    if (!input || input.dataset.validated !== 'true') return null;
+    var lat = parseFloat(input.dataset.lat);
+    var lon = parseFloat(input.dataset.lon);
+    var name = input.dataset.resolvedName || input.value;
+    if (isNaN(lat) || isNaN(lon)) return null;
+    var coords = { lat: lat, lon: lon };
+    var coordsKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc')
+      ? 'user_location_coords'
+      : prefix + '_location_coords';
+    var nameKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc')
+      ? 'user_location_name'
+      : prefix + '_location_name';
+    try { localStorage.setItem(coordsKey, JSON.stringify(coords)); } catch (_) {}
+    try { localStorage.setItem(nameKey, name); } catch (_) {}
+    var saveToHistory = window.globalSaveToLocationHistory || (window.parent && window.parent.globalSaveToLocationHistory);
+    if (saveToHistory) {
+      try { saveToHistory(name); } catch (_) {}
+    }
+    return { name: name, coords: coords };
+  }
+  window.globalSaveLocationToStorageV2 = globalSaveLocationToStorageV2;
+
+  /**
+   * PHASE 152 PR-N — globalRestoreLocationFromStorageV2.
+   * Hydrates the V2 input from localStorage or fallbackParams. Mirrors
+   * V1's contract (string-prefixed key resolution, JSON.parse failure
+   * tolerated, dataset.{validated,lat,lon,resolvedName} repaint, status
+   * widget refresh). Cross-version between V1 and V2 is safe per the
+   * shared-keys contract in globalSaveLocationToStorageV2.
+   */
+  function globalRestoreLocationFromStorageV2(prefix, fallbackParams) {
+    var input = document.getElementById(prefix + '-input');
+    if (!input) return null;
+    var coordsKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc')
+      ? 'user_location_coords'
+      : prefix + '_location_coords';
+    var nameKey = (prefix === 'loc-v2' || prefix === 'home' || prefix === 'loc')
+      ? 'user_location_name'
+      : prefix + '_location_name';
+    var cachedCoords = null, cachedName = null;
+    try { cachedCoords = localStorage.getItem(coordsKey); } catch (_) {}
+    try { cachedName = localStorage.getItem(nameKey); } catch (_) {}
+    var lat = null, lon = null, name = '';
+    if (fallbackParams && fallbackParams.lat && fallbackParams.lat !== 'null') {
+      lat = fallbackParams.lat; lon = fallbackParams.lon;
+      name = fallbackParams.cityInput || fallbackParams.name || '';
+    } else if (cachedCoords && cachedCoords !== 'null' && cachedName && cachedName !== 'null' && cachedName !== 'RESOLVING...') {
+      try {
+        var c = JSON.parse(cachedCoords);
+        if (c && typeof c.lat === 'number' && typeof c.lon === 'number') {
+          lat = c.lat; lon = c.lon; name = cachedName;
+        }
+      } catch (_) {}
+    }
+    if (lat !== null && lon !== null) {
+      input.value = name;
+      input.dataset.validated = 'true';
+      input.dataset.lat = String(lat);
+      input.dataset.lon = String(lon);
+      input.dataset.resolvedName = name;
+      var statusEl = document.getElementById(prefix + '-status');
+      var rowEl = document.querySelector('[data-loc-v2-prefix="' + prefix + '"] .loc-v2-row-input');
+      var validateBtn = document.getElementById(prefix + '-validate');
+      _locV2RefreshStatus(input, statusEl, rowEl, validateBtn);
+      // V1 exposes `syncComponentUI` on the input as a hook for
+      // external repaint — V2 mirrors it for parity so existing
+      // cross-version callers (Client_Onboarding.html, etc.) that
+      // monkeypatch / read it don't read null if/when a future PR
+      // migrates them.
+      input.syncComponentUI = function() {
+        _locV2RefreshStatus(input, statusEl, rowEl, validateBtn);
+      };
+      return { name: name, coords: { lat: lat, lon: lon } };
+    }
+    return null;
+  }
+  window.globalRestoreLocationFromStorageV2 = globalRestoreLocationFromStorageV2;
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // PHASE 151 PR-N — Current Location panel (.clp-*) — body renderer +
+  // lazy CSS inject. The inline map-picker popover (Phase 151/152) was
+  // removed in Phase 152 PR-N2 teardown. Map affordance now routes
+  // through V2's default 🗺️ → globalOpenMapView (full-screen map view).
+  // ═══════════════════════════════════════════════════════════════════════════
+  //
+  // Two-section compact layout (single screen, no scroll) per user request
+  // ("compact as possible, modern, easy to use"):
+  //
+  //   SECTION 1 (READ STATE) — big name + coords meta + quick-action
+  //                            "Set as Trip Destination" (hidden if no
+  //                            location yet; no dangling CTA).
+  //   SECTION 2 (CHANGE LOCATION) — reuses LocationInput.html's input
+  //                                  widget for prefix='home' so the
+  //                                  familiar 🛰️ GPS / ✕ Clear / VALIDATE
+  //                                  affordances work out-of-the-box.
+  //                                  The 🗺️ map button keeps V2's default
+  //                                  click handler ("open full-screen map
+  //                                  view" — see globalInitLocationComponentV2
+  //                                  mapBtn.onclick fallback). Phase 152
+  //                                  PR-N2 removed the inline popover
+  //                                  override; users get full-screen
+  //                                  globalOpenMapView on 🗺️ click.
+  //                                  Below the input: recent-locations
+  //                                  chips via RecentLocations.html.
+  // CSS scope: `.clp-*` namespace — no global stylesheet bleed. Tokens
+  // match the globalShowConfirmDialogV2 design language (border-radius,
+  // gradient, accent cyan) for visual continuity across all dialogs.
+  //
+  // Build pipeline impact: NONE. The bodyHtml is rendered by JS at open-
+  // time and inlined into the body's shared-modal slot. No new .html file
+  // means no FRAGMENTS / FRAGMENT_REPLACEMENTS entry needed in
+  // server/build-legacy-pipeline.js.
+
+  var CLP_CSS = [
+    // panel chrome
+    '.clp-panel { padding: 28px 32px 32px; font-family: \'Inter\', system-ui, -apple-system, sans-serif; color: #f1f5f9; display: grid; grid-template-columns: minmax(280px, 380px) minmax(420px, 1fr); gap: 18px; align-items: start; }',
+    // Defensive — `.clp-card:last-child { margin-bottom: 0 }` already exists
+    // for the current 2-card shape, but this `>`-direct-child rule keeps
+    // spacing correct if a future PR adds a 3rd card (e.g. recent-trips
+    // row). The grid's `gap: 18px` handles inter-card spacing; the
+    // margin-bottom would otherwise double-up. Also `min-width: 0` so
+    // long city names + wide chip rows don't blow past the column's
+    // minmax(280px, 380px) bound — a known CSS Grid gotcha (default
+    // `min-width: auto` = intrinsic content min, which is uncapped).
+    '.clp-panel > .clp-card { margin-bottom: 0; min-width: 0; }',
+    '@media (max-width: 900px) {',
+    '  .clp-panel { grid-template-columns: 1fr; gap: 14px; }',
+    '}',
+    '.clp-eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: 1.4px; font-weight: 900; color: #6b7280; margin-bottom: 12px; }',
+    // cards
+    '.clp-card { background: linear-gradient(135deg, rgba(22,26,48,0.65) 0%, rgba(13,15,29,0.65) 100%); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 22px 26px; margin-bottom: 14px; position: relative; }',
+    '.clp-card:last-child { margin-bottom: 0; }',
+    // read state
+    '.clp-read-name { font-size: 22px; font-weight: 750; color: #f8fafc; letter-spacing: -0.4px; margin-bottom: 8px; word-break: break-word; line-height: 1.2; }',
+    '.clp-read-empty { color: #94a3b8; font-style: italic; font-size: 18px; }',
+    '.clp-read-meta { display: flex; align-items: center; gap: 10px; font-size: 10px; color: #94a3b8; margin-bottom: 18px; font-family: ui-monospace, monospace; flex-wrap: wrap; }',
+    '.clp-read-meta .clp-meta-divider { width: 1px; height: 10px; background: rgba(255,255,255,0.08); }',
+    '.clp-action-btn { background: rgba(6,182,212,0.10); border: 1px solid rgba(6,182,212,0.30); color: #06b6d4; padding: 9px 16px; border-radius: 10px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.7px; cursor: pointer; transition: all 160ms; font-family: inherit; }',
+    '.clp-action-btn:hover { background: rgba(6,182,212,0.18); border-color: rgba(6,182,212,0.5); filter: brightness(1.1); }',
+    '.clp-action-btn:active { transform: translateY(1px); }',
+    // recent locations area (consumed by RecentLocations.html via id)
+    '.clp-recent-locations { margin-top: 12px; }',
+    // Phase 152 PR-N polish — empty state, freshness pulse, card entrance
+    // + hover lift, compact "Edit on map" chip. Each rule is scoped to the
+    // .clp-* namespace so no global stylesheet bleed; existing panel chrome
+    // is byte-identical so the diff is additive only.
+    // animation-fill-mode: backwards (NOT both / forwards). picks up the
+    // 0% keyframe state during animation-delay so each card starts
+    // shifted-down by 8px before sliding up. Critically, after the
+    // animation ends the element returns to natural style — important
+    // because CSS spec places animation values at the 'animation origin'
+    // cascade level which overtakes author-origin :hover declarations
+    // for the duration of any fill period. With fill-mode forwards/both
+    // the post-entrance transform: translateY(0) would stay at animation
+    // origin and permanently block `.clp-card:hover { transform:
+    // translateY(-2px) }` (only border-color + box-shadow from :hover
+    // would paint, the actual lift wouldn't). With backwards, post-
+    // entrance the element is at natural style so :hover's transform
+    // applies cleanly. (Phase 152 PR-N polish Code-Reviewer residual
+    // MED fix.)
+    '.clp-card { animation: clpCardIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards; }',
+    '.clp-card.clp-card-1 { animation-delay: 0.05s; }',
+    '.clp-card.clp-card-2 { animation-delay: 0.18s; }',
+    '.clp-card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.10); box-shadow: 0 12px 30px rgba(0,0,0,0.35), 0 0 18px rgba(6,182,212,0.10); }',
+    // Note: 0% keyframe intentionally holds opacity at 1 (the slide-up
+    // alone carries the entrance feedback). An opacity:0 -> opacity:1
+    // 0%→100% transition creates a brief invisible window during
+    // animation-delay (50ms / 180ms) where the user sees nothing on
+    // first panel open before the animation kicks in. Phase 152 PR-N
+    // polish Code-Reviewer fix #3: drop the opacity:0 start step so
+    // cards are visible at rest, then slide up smoothly.
+    '@keyframes clpCardIn { 0% { transform: translateY(8px); } 100% { transform: translateY(0); } }',
+    // Empty state — when no location is set yet, the headline becomes an
+    // icon-anchored friendly prompt pointing at the change-location input
+    // row below (the "↘" sub-text visually gestures downward).
+    '.clp-read-empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 2px 0 4px; }',
+    '.clp-read-empty-icon { font-size: 30px; line-height: 1; filter: drop-shadow(0 0 12px rgba(6,182,212,0.30)); margin-bottom: 4px; animation: clpEmptyPulse 3s ease-in-out infinite; }',
+    '@keyframes clpEmptyPulse { 0%, 100% { filter: drop-shadow(0 0 12px rgba(6,182,212,0.30)); } 50% { filter: drop-shadow(0 0 20px rgba(6,182,212,0.55)); } }',
+    '.clp-read-empty-headline { color: #e2e8f0; font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }',
+    '.clp-read-empty-sub { color: #94a3b8; font-size: 11.5px; line-height: 1.5; }',
+    // Freshness pulse — a tiny green dot + "Saved" label when a home location
+    // is set. The dot breathes on a 1.6s cycle so the saved value reads as
+    // "live, fresh" without binding to a timestamp (no localStorage pollution).
+    '.clp-freshness-check { color: #10b981; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; font-size: 10px; display: inline-flex; align-items: center; gap: 6px; }',
+    '.clp-freshness-dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px rgba(16,185,129,0.65); animation: clpFreshPulse 1.6s ease-in-out infinite; }',
+    '@keyframes clpFreshPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.4; } }',
+    '@media (prefers-reduced-motion: reduce) {',
+    '  .clp-card, .clp-card:hover { transform: none; animation: none !important; }',
+    '  .clp-read-empty-icon, .clp-freshness-dot { animation: none !important; }',
+    '}',
+    '@media (max-width: 600px) {',
+    '  .clp-read-empty-icon { font-size: 26px; }',
+    '  .clp-read-empty-headline { font-size: 14px; }',
+    '}'
+  ].join('\n');
+
+  // Closes over __clpStylesInjected in the file-level scope. Mirrors the
+  // ensureGconfirmStyles (Phase 130 PR-N2) pattern: idempotent, single
+  // <style data-clp="v1"> tag in <head>, no re-injection on subsequent
+  // calls. Append-only — no removal — so panel closes can rely on the
+  // styles being present for the next open in any view.
+  var __clpStylesInjected = false;
+  function ensureClpStyles() {
+    if (__clpStylesInjected) return;
+    try {
+      var s = document.createElement('style');
+      s.setAttribute('data-clp', 'v1');
+      s.textContent = CLP_CSS;
+      document.head.appendChild(s);
+      __clpStylesInjected = true;
+    } catch (e) {
+      console.error('[clp] ensureClpStyles failed:', e);
+    }
+  }
+  window.ensureClpStyles = ensureClpStyles;
+
+  /**
+   * Build the full panel body HTML (string) for the inner-panel container.
+   * Phase 152 PR-N — replaced V1's `globalGetLocationInputHtml({prefix:'home', ...})`
+   * call with V2's `globalGetLocationInputHtmlV2({prefix:'home-v2', ...})`.
+   * The prefix 'home-v2' is documented in ARCHITECTURE.md §11.1 Phase 152
+   * — it's the V2 marker for the inline step's input root, semantically
+   * pointing at the same home-location canonical storage key
+   * `user_location_name` (cross-version V1↔V2 interchange is safe per
+   * shared storage keys in V2's save+restore helpers).
+   *
+   * The body's `.clp-*` CSS namespace is PRESERVED verbatim from Phase 151
+   * — the panel chrome (eyebrow, card, read-name, action-btn, popover)
+   * is unchanged so a future regression compare against the Phase 151
+   * row in ARCHITECTURE.md stays accurate. Only the input widget shifted
+   * from V1 to V2; everything else (read state card + inline map picker
+   * popover shell) is byte-identical to before.
+   *
+   * Reads localStorage.user_location_name + user_location_coords ONCE at
+   * render time. The post-mount rAF re-pulls localStorage on re-entry, so
+   * dynamic updates (a sibling component writing user_location_name via
+   * V2's globalSaveLocationToStorageV2) don't require re-opening the
+   * panel — the inner popup text re-paints on next open.
+   *
+   * @returns {string} The full body HTML for the inline-panel slot.
+   */
+  function globalBuildCurrentLocationPanelHtml() {
+    var name = '';
+    var lat = null, lon = null;
+    try {
+      var n = localStorage.getItem('user_location_name');
+      name = (n && String(n).trim()) ? String(n).trim() : '';
+      var raw = localStorage.getItem('user_location_coords');
+      if (raw && raw !== 'null') {
+        try {
+          var c = JSON.parse(raw);
+          if (c && typeof c.lat === 'number' && typeof c.lon === 'number' &&
+              c.lat >= -90 && c.lat <= 90 && c.lon >= -180 && c.lon <= 180) {
+            lat = c.lat; lon = c.lon;
+          }
+        } catch (_) { /* JSON.parse failure: coords stay null */ }
+      }
+    } catch (_) { /* localStorage unavailable: name + coords stay empty */ }
+    var haveLocation = (lat !== null && lon !== null);
+    function _esc(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    // Phase 152 PR-N polish — empty-state is now icon-anchored (no longer a
+    // plain italic sentence), freshness status uses a pulsing green dot
+    // beside a green "Saved" label, and a compact "Edit on map" chip lives
+    // in the meta row as a one-tap entry to the inline picker. Each piece
+    // is conditionally rendered so the existing/no-location branches
+    // produce visually distinct states rather than shared chrome.
+    var readNameHtml = haveLocation
+      ? '<div class="clp-read-name">' + _esc(name) + '</div>'
+      :          '<div class="clp-read-empty-state">' +
+          '<div class="clp-read-empty-icon" aria-hidden="true">📍</div>' +
+          '<div class="clp-read-empty-headline" data-i18n="currentLocation.empty.headline">No home base set yet</div>' +
+          '<div class="clp-read-empty-sub" data-i18n="currentLocation.empty.sub">Type a city, drop a pin, or use GPS →</div>' +
+        '</div>';
+    var readCoordsHtml = haveLocation
+      ? '<span>' + lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°</span>'
+      : '<span>—</span>';
+    var savedStatusHtml = haveLocation
+      ? '<span class="clp-freshness-check" aria-label="Saved"><span class="clp-freshness-dot" aria-hidden="true"></span>Saved</span>'
+      : '<span>No location yet</span>';
+    var setTripBtnHidden = haveLocation ? '' : ' style="display:none;"';
+
+    return (
+      '<div class="clp-panel">' +
+        // SECTION 1 — read state card (clp-card-1 → 50ms entrance delay; clp-card-2 → 180ms).
+        '<div class="clp-card clp-card-1">' +
+          '<div class="clp-eyebrow">CURRENT LOCATION</div>' +
+          readNameHtml +
+          '<div class="clp-read-meta">' +
+            readCoordsHtml +
+            '<span class="clp-meta-divider"></span>' +
+            savedStatusHtml +
+          '</div>' +
+          '<button id="clp-set-trip-dest" class="clp-action-btn" type="button"' + setTripBtnHidden + ' title="Open the trip planner pre-filled with this location as the destination">\ud83d\ude80 Plan Trip From Here</button>' +
+        '</div>' +
+        // SECTION 2 — change location row. Phase 152 PR-N — switched to V2
+        // (location input v2) instead of V1. The new DOM is materially
+        // better (44×44px affordance tap targets, live status widget
+        // beneath the input that paints "Detected coords" / "Looking up..."
+        // / "✓ Verified" without a hover-tooltip, dynamic type-icon
+        // transitions, single primary CTA). The DOM ids are templated
+        // with prefix='home-v2' so they don't collide with V1's
+        // `home-*` ids anywhere on the page (V1 callers in
+        // Client_Onboarding.html step-1/2 still use 'loc'/'dest').
+        '<div class="clp-card clp-card-2">' +
+          '<div class="clp-eyebrow">CHANGE LOCATION</div>' +
+          (typeof window.globalGetLocationInputHtmlV2 === 'function'
+            ? globalGetLocationInputHtmlV2({
+                prefix: 'home-v2',
+                placeholder: 'Enter city or coordinates…'
+              })
+            : '<div style="color:#ff7675;">LocationInputV2 unavailable — open Developer console for diagnostics.</div>') +
+          '<div id="home-v2-recent" class="clp-recent-locations"></div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+  window.globalBuildCurrentLocationPanelHtml = globalBuildCurrentLocationPanelHtml;
+
+  // Phase 152 PR-N2 teardown — this banner referenced the inline
+  // Leaflet mini-map popover (`#clp-map-picker`) that was removed per
+  // user request "remove the pick clp-map-picker for now". The teardown
+  // also dropped: ensureClpPickerLeaflet + __clpPositionPopover +
+  // globalOpenMapPickerPopover + globalHideMapPickerPopover, the 4
+  // module-level Leaflet state vars (__clpPickerMap / __clpPickerMarker /
+  // __clpPickerMarkerIcon / __clpPickerLeafletPromise), the ~20
+  // .clp-popover* CSS rules, the .clp-edit-map-link chip CSS +
+  // meta-row renderer, the dead grid col-span rule, and post-mount
+  // wiring steps (c)/(e)/(f) in globalOpenCurrentLocationInline. Map
+  // affordance now routes through V2's default 🗺️ click handler in
+  // globalInitLocationComponentV2, which calls globalOpenMapView
+  // (the existing full-screen map view) AFTER VALIDATE first — UX
+  // semantic changed: "validate-required → full-screen map" replaces
+  // "inline pick without validation". To restore the inline picker,
+  // `git log --grep='Phase 152 PR-N' -- src/controllers/Modals-
+  // Controller.html` + reverse-apply teardown commits in order.
+  // Reference: ARCHITECTURE.md §11.1 Phase 152 PR-N2 row.
+  // Phase 150 PR-N — Dynamic sidebar label updater for the new "Current Location"
+  // sidebar item. Reads localStorage.user_location_name (canonical source-of-truth
+  // for the user's home location — see src/utils/GlobalPreferences.html USER_BASE_NAME
+  // + all writers in src/components/LocationInput.html +
+  // src/components/RecentLocations.html + src/components/FloatingWeatherWidget.html).
+  // Falls back to "Set home location" when missing so users on a fresh session
+  // (no home base set yet) see a clear CTA rather than a blank label.
+  //
+  // Cross-tab sync via the 'storage' event (works in Firefox always, in
+  // Chrome/Edge only when the change originated in a different tab). Same-tab
+  // sync on Chrome requires an explicit caller (the home-location badge click
+  // path in src/onboarding/Client_Onboarding.html:1803-1840 already calls this
+  // on success, so same-tab freshness is covered).
+  window.globalUpdateCurrentLocationSidebarLabel = function() {
+    var el = document.getElementById('sidebar-current-location-label');
+    if (!el) return;
+    var fallback = 'Set home location';
+    try {
+      var name = localStorage.getItem('user_location_name');
+      el.textContent = (name && String(name).trim()) ? String(name).trim() : fallback;
+    } catch (_) {
+      el.textContent = fallback;
+    }
+  };
+
+  // Cross-tab sync: re-paint the sidebar label whenever another tab/window
+  // updates user_location_name or user_location_coords. storage events fire
+  // natively for cross-document writes; same-document writes in Chrome do
+  // NOT fire (a quirk shared by Chrome/Edge/Opera — see the Phase 104 PR-N
+  // root-cause note for the home-location badge). The badge click path in
+  // Client_Onboarding.html explicitly calls globalUpdateCurrentLocationSidebarLabel
+  // on success so same-tab freshness is covered there.
+  try {
+    window.addEventListener('storage', function(e) {
+      if (!e || !e.key) return;
+      if (e.key === 'user_location_name' || e.key === 'user_location_coords') {
+        if (typeof window.globalUpdateCurrentLocationSidebarLabel === 'function') {
+          window.globalUpdateCurrentLocationSidebarLabel();
+        }
+      }
+    });
+  } catch (_) { /* storage event not supported (very old browsers) — silent skip */ }
+
+  // Initial paint on DOM ready. If the script parses AFTER DOMContentLoaded
+  // (which scripts in this controller generally do because they live at the
+  // BOTTOM of the body), call synchronously; otherwise defer.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      if (typeof window.globalUpdateCurrentLocationSidebarLabel === 'function') {
+        window.globalUpdateCurrentLocationSidebarLabel();
+      }
+    });
+  } else {
+    try { window.globalUpdateCurrentLocationSidebarLabel(); } catch (_) { /* non-fatal */ }
+  }
+
   // Phase 132 PR-N2: openLazySharedModal removed — all 3 callers
   // (astro, lunar, bucketList) now use the direct spinner-then-RPC
   // pattern (immediate globalShowSharedModal + await API.rpc + swap
