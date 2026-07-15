@@ -1863,6 +1863,9 @@
 
     <!-- Active Trip Navigation (Result Tabs integrated with Sidebar) -->
     <div id="db-sidebar-nav-trip" class="db-sidebar-nav hidden" style="display: none;">
+      <div class="db-sidebar-nav-item" id="sidebar-trip-setup" onclick="window.globalSwitchMainTab('setup')">
+        <span class="db-sidebar-nav-item-icon">🗺️</span> Trip Designer
+      </div>
       <div class="db-sidebar-nav-item" id="sidebar-trip-briefing" onclick="window.globalSwitchMainTab('briefing')">
         <span class="db-sidebar-nav-item-icon">📋</span> Briefing
       </div>
@@ -1877,9 +1880,6 @@
       </div>
       <div class="db-sidebar-nav-item" id="sidebar-trip-completed" onclick="window.globalSwitchMainTab('completed')">
         <span class="db-sidebar-nav-item-icon">🏆</span> Final Report
-      </div>
-      <div class="db-sidebar-nav-item" id="sidebar-trip-replan" onclick="window.globalBackToWizard &amp;&amp; window.globalBackToWizard()" style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px; color: #f59e0b;">
-        <span class="db-sidebar-nav-item-icon">✏️</span> Edit Details
       </div>
       <div class="db-sidebar-nav-item" style="color: #ef4444;" onclick="window.globalReturnToDashboard &amp;&amp; window.globalReturnToDashboard()">
         <span class="db-sidebar-nav-item-icon">🚪</span> Exit Trip
@@ -2306,10 +2306,7 @@
     
     <div id="dashboard-featured-card" class="hidden" style="display: none;"></div>
 
-    <!-- New Trip Flow Setup Wizard Step Panels -->
-    <?!= include('src/new_onboarding/Step_Environment'); ?>
-    <?!= include('src/new_onboarding/Step_TripProfile'); ?>
-    <?!= include('src/new_onboarding/Step_Duration'); ?>
+
 
     <!-- Inline Modal Containers integrated directly into Dashboard main panel -->
     <div id="step-welcome" class="setup-step hidden">
