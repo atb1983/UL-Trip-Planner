@@ -277,6 +277,22 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.quickjump.developer':   'Developer',
     'preferences.upsell.tier.label':     'Current plan',
     'preferences.upsell.tier.globalLine': 'Basic gets the core planner. Pro unlocks all plugins, smart alerts, and curated inspiration.',
+    // Phase 148 PR-N — floating Nearest-Astronomy-Event widget
+    // (src/components/FloatingNearestAstroWidget.html). 6 keys cover the
+    // widget chrome (title) + 2 button i18n hooks (refresh + open) + 2
+    // empty states (no events in 180d vs no home location yet). The
+    // open-panel button routes to the sibling CelestialOutlookPanel via
+    // window.globalOpenAstroEventsInline, so its translation mirrors
+    // existing dashboard.astro.* voice (calibrated against Phase 99 +
+    // Phase 103 dashboards.tooltip.* en style: imperative, brief).
+    // Native-speaker signoff is the standard precondition for new es
+    // entries (see §17.4 Phase 53 Spanish review note).
+    'dashboard.astro.widget.title': 'NEXT SKY EVENT',
+    'dashboard.astro.widget.empty': 'Quiet skies ahead — no major events detected.',
+    'dashboard.astro.widget.emptyNoLoc': 'Set your home location to detect upcoming celestial events.',
+    'dashboard.astro.widget.refreshAria': 'Refresh celestial events',
+    'dashboard.astro.widget.openTooltip': 'Open detailed Celestial Outlook',
+    'dashboard.astro.widget.openAria': 'Open detailed Celestial Outlook panel',
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
@@ -453,6 +469,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'notificationCenter.time.minAgo': 'hace {n} min',
     'notificationCenter.time.hourAgo': 'hace {n} h',
     'notificationCenter.time.dayAgo': 'hace {n} d',
+    // Phase 148 PR-N — Spanish translations for the 6 floating-nearest-astronomy
+    // keys above. Calibrated against the existing dashboard.* es voice
+    // (informal tú, brief). Uses the same canonical translation patterns
+    // as Phase 99 / Phase 103 / Phase 104 PR-N spans.
+    'dashboard.astro.widget.title': 'PRÓXIMO EVENTO DEL CIELO',
+    'dashboard.astro.widget.empty': 'Cielo tranquilo — no se detectaron eventos importantes.',
+    'dashboard.astro.widget.emptyNoLoc': 'Configura tu ubicación de casa para detectar eventos celestiales próximos.',
+    'dashboard.astro.widget.refreshAria': 'Actualizar eventos celestiales',
+    'dashboard.astro.widget.openTooltip': 'Abrir pronóstico celeste detallado',
+    'dashboard.astro.widget.openAria': 'Abrir panel detallado del Pronóstico Celeste',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;

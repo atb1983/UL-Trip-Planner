@@ -237,6 +237,79 @@
       letter-spacing: 2px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     }
+    /* Phase 149 PR-N — Tier-1 #1 (porting Phase 148 polish): during-trip section accent.
+       Cyan glow + thicker underline marks the most action-relevant bucket. aed = "astro events
+       dialog" prefix to coexist with the existing .month-header scope without bleed. */
+    .aed-month-header-during {
+      color: #06b6d4 !important;
+      background: linear-gradient(90deg, rgba(6, 182, 212, 0.18) 0%, rgba(6, 182, 212, 0) 80%);
+      padding-left: 8px;
+      border-radius: 6px;
+      border-bottom-color: rgba(6, 182, 212, 0.35) !important;
+    }
+    /* Phase 149 PR-N — Tier-1 #1: trip-overlap event card (thicker cyan border + glow). */
+    .event-card.aed-event-overlap {
+      border-left-width: 6px;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(16, 185, 129, 0.04) 100%);
+      border-color: rgba(6, 182, 212, 0.32);
+    }
+    /* Phase 149 PR-N — Tier-1 #4 (porting Phase 148 polish): per-card weekday + countdown +
+       trip-overlap pill. Same cyan tone as the inline panel + new dashboard widget for
+       cross-surface consistency. */
+    .aed-event-weekday {
+      display: inline-block;
+      font-size: 9.5px;
+      font-weight: 900;
+      color: #06b6d4;
+      letter-spacing: 1px;
+      margin-right: 6px;
+      padding: 1px 5px;
+      background: rgba(6, 182, 212, 0.12);
+      border-radius: 4px;
+      vertical-align: middle;
+    }
+    .aed-event-countdown {
+      display: inline-block;
+      font-size: 9.5px;
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.55);
+      letter-spacing: 0.5px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .aed-event-countdown.aed-countdown-near {
+      color: rgba(255, 255, 255, 0.75);
+    }
+    .aed-event-countdown.aed-countdown-urgent {
+      color: #f1c40f;
+      background: rgba(241, 196, 15, 0.15);
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(241, 196, 15, 0.35);
+    }
+    .aed-event-trip-pill {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 900;
+      color: #06b6d4;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      padding: 2px 6px;
+      background: rgba(6, 182, 212, 0.18);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      border-radius: 4px;
+      margin-left: 4px;
+      animation: aed-trip-pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes aed-trip-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0); }
+      50%      { box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15); }
+    }
+    /* Phase 149 PR-N — Tier-2 polish: respect prefers-reduced-motion for the trip-pill pulse.
+       The anchor staggerentrance keyframe stays raw in @keyframes below. */
+    @media (prefers-reduced-motion: reduce) {
+      .aed-event-trip-pill { animation: none !important; }
+    }
 
     .type-meteor {
       color: var(--sun);
@@ -550,11 +623,56 @@
         });
 
         if (filtered.length === 0) {
-          container.innerHTML = '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.</div>';
+          // Phase 149 PR-N — Tier-2 polish: differentiate empty states to match the inline
+          // panel voice + widget voice ("Quiet skies ahead — no major events detected.").
+          const isFiltered = this.state.typeFilter !== 'all' || !!this.state.searchQuery;
+          const emptyCopy = isFiltered
+            ? '<div style="text-align:center; padding: 40px; opacity: 0.5;">No matching celestial events found.<br><span style="opacity:0.7; font-size:11px; margin-top:6px; display:inline-block;">Try changing the type filter or clearing the search.</span></div>'
+            : '<div style="text-align:center; padding: 40px; opacity: 0.5;">Quiet skies ahead — no major events detected in the next 180 days.</div>';
+          container.innerHTML = emptyCopy;
           return;
         }
 
-        // Group by Month logic
+        // Phase 149 PR-N — Tier-1 #1 (porting Phase 148 polish): mission-aware grouping.
+        // When a mission window is exposed via window.parent.lastApiResult, bucket events
+        // into Past / During Trip / Before Trip / After Trip using relevance-first order.
+        // When no window is active (legacy casual-user flow), fall back to chronological
+        // month grouping — preserves the prior behavior so non-trip-planning users are not
+        // affected by the new feature.
+        const grouped = this._bucketEvents(filtered);
+        if (grouped.tripWindow) {
+          const bucketLabels = {
+            past:   'PAST',
+            before: 'BEFORE YOUR TRIP',
+            during: '🌟 DURING YOUR TRIP',
+            after:  'AFTER YOUR TRIP'
+          };
+          // Relevance-first order: during surfaces above generic-before because trip
+          // overlap is more action-relevant than chronological-first. Same algorithm as
+          // the inline panel (Phase 148 PR-N Tier-1 #1 round-2 polish).
+          const order = ['past', 'during', 'before', 'after'];
+          let emittedCount = 0;
+          for (let b = 0; b < order.length; b++) {
+            const key = order[b];
+            const arr = grouped.buckets[key];
+            if (!arr || arr.length === 0) continue;
+            const countSuffix = arr.length === 1 ? ' · 1 event' : ' · ' + arr.length + ' events';
+            const hueClass = 'month-header' + (key === 'during' ? ' aed-month-header-during' : '');
+            const h = document.createElement('div');
+            h.className = hueClass;
+            h.innerText = bucketLabels[key] + countSuffix;
+            container.appendChild(h);
+            for (let i = 0; i < arr.length; i++) {
+              const ev = arr[i];
+              const card = this.createCard(ev, emittedCount, key === 'during');
+              container.appendChild(card);
+              emittedCount++;
+            }
+          }
+          return;
+        }
+
+        // Fallback: chronological month grouping (the prior behavior).
         let currentMonth = "";
         filtered.forEach((ev, idx) => {
           const date = new Date(ev.date);
@@ -568,12 +686,17 @@
             currentMonth = monthLabel;
           }
 
-          const card = this.createCard(ev, idx);
+          const card = this.createCard(ev, idx, false);
           container.appendChild(card);
         });
       },
 
-      createCard(ev, index = 0) {
+      /** Phase 149 PR-N — Tier-1 #1 + #4 (porting Phase 148 polish):
+       *  createCard() now accepts an isInMissionWindow flag (3rd arg, defaults to false)
+       *  and threads it through the per-card weekday + countdown + trip-overlap pill
+       *  chips. Same algorithm + same CSS hooks as the inline panel.
+       */
+      createCard(ev, index = 0, isInMissionWindow = false) {
         // Staggered entrance animation delay
         const delay = Math.min(index * 0.05, 1.5);
         const animationStyle = `animation: cardEntrance 0.4s ease-out ${delay}s backwards;`;
@@ -587,7 +710,8 @@
 
         const date = new Date(ev.date);
         const card = document.createElement('div');
-        card.className = 'event-card';
+        // Phase 149 PR-N — Tier-1 #1: trip-overlap CSS hook for cyan glow + thicker border.
+        card.className = 'event-card' + (isInMissionWindow ? ' aed-event-overlap' : '');
         const eventIcon = this.getIcon(ev.type);
         const typeClass = 'type-' + ev.type;
         const escapedName = ev.name.replace(/'/g, "\\'");
@@ -597,6 +721,22 @@
 
         const hasTime = date.getHours() !== 0 || date.getMinutes() !== 0;
         const timeHtml = hasTime ? `<span style="font-size: 11px; font-weight: 800; color: #888; margin-left: 8px;">@ ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>` : "";
+
+        // Phase 149 PR-N — Tier-1 #4: per-card weekday + countdown + trip-overlap pill.
+        // Weekday abbreviation stays in English for cross-locale UI consistency. The pill
+        // text is short enough that drilling a localized weekday would be more confusing
+        // than helpful.
+        const weekdayShort = date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+        const daysToGo = Math.floor((date.getTime() - Date.now()) / 86400000);
+        let countdownLabel, countdownClass;
+        if (daysToGo < 0)       { countdownLabel = 'today'; countdownClass = ''; }
+        else if (daysToGo === 0){ countdownLabel = 'today'; countdownClass = 'aed-countdown-urgent'; }
+        else if (daysToGo < 7)  { countdownLabel = 'in ' + daysToGo + 'd'; countdownClass = 'aed-countdown-urgent'; }
+        else if (daysToGo < 30) { countdownLabel = daysToGo + 'd'; countdownClass = 'aed-countdown-near'; }
+        else                    { countdownLabel = Math.floor(daysToGo / 30) + 'mo'; countdownClass = ''; }
+        const countdownHtml = '<span class="aed-event-countdown ' + countdownClass + '">' + countdownLabel + '</span>';
+        const weekdayHtml = '<span class="aed-event-weekday">' + weekdayShort + '</span>';
+        const tripHtml = isInMissionWindow ? '<span class="aed-event-trip-pill">🌟 TRIP</span>' : '';
 
         let skyUrl = `https://theskylive.com/planetarium?lat=${this.config.coords.lat}&lng=${this.config.coords.lon}&date=${date.toISOString().slice(0, 10)}&time=${date.toISOString().slice(11, 16)}`;
         let skyTooltip = "Sky Map View";
@@ -622,6 +762,7 @@
             <div class="event-info" title="${ev.name}">
               <span class="event-name">${eventIcon} ${eventNameHtml}${timeHtml}</span>
               <span class="event-type ${typeClass}">${ev.type}</span>
+              ${weekdayHtml}${countdownHtml}${tripHtml}
             </div>
             <div class="event-actions" style="display: flex;">
               ${linkHtml}
@@ -635,6 +776,54 @@
 
       getIcon(type) {
         return (window.parent && window.parent.EnvironmentUtils) ? window.parent.EnvironmentUtils.getEventIcon(type) : '✨';
+      },
+
+      /** Phase 149 PR-N — Tier-1 #1 (porting Phase 148 polish to the legacy dialog).
+       *  Resolves the canonical mission-window reference. Cross-iframe reads from
+       *  window.parent.lastApiResult (the main shell exposes it as a global). Falls back
+       *  to the dialog's own state.missionWindow if the parent block has been populated.
+       *  Mirrors the inline panel's _getMissionWindow() so both surfaces speak the same
+       *  mission-context vocabulary. NaN-safe: a missing mw.start / .end naturally
+       *  short-circuits to null.
+       */
+      _getMissionWindow() {
+        // Phase 149 PR-N round-2 polish: narrow try/catch around the srcdoc-iframe
+        // cross-origin SecurityError surface ONLY. window.parent is spec-guaranteed
+        // (always exists), but the property access window.parent.lastApiResult can
+        // throw a DOMException if the iframe and main shell land on different origins
+        // (eg some reverse-proxy deploy configs set different document.domain per
+        // path, or the parent srcdoc is detached after a redirect). Without this guard
+        // a cross-origin user silently gets a thrown exception inside render() and
+        // an empty events list. The catch falls back to "no mission window" which is
+        // the correct graceful degradation (chronological month grouping takes over).
+        let lar = null;
+        try { lar = (window.parent && window.parent.lastApiResult) || null; } catch (_) { lar = null; }
+        const mw = (this.state && this.state.missionWindow) ||
+                   (lar && (lar.missionWindow ||
+                              (lar.weather && lar.weather.missionWindow)));
+        return (mw && mw.start && mw.end) ? mw : null;
+      },
+
+      /** Phase 149 PR-N — Tier-1 #1: mission-aware grouping.
+       *  Algorithm identical to the inline panel's _bucketEvents(): pre-init + push
+       *  explicitly. Returns { buckets: {past,before,during,after}, tripWindow }.
+       *  Pure: no DOM writes; caller appends.
+       */
+      _bucketEvents(filtered) {
+        const today = Date.now();
+        const mw = this._getMissionWindow();
+        const buckets = { past: [], before: [], during: [], after: [] };
+        const hasMw = !!mw;
+        const s = hasMw ? new Date(mw.start).getTime() : null;
+        const e = hasMw ? new Date(mw.end).getTime() : null;
+        for (let i = 0; i < filtered.length; i++) {
+          const t = new Date(filtered[i].date).getTime();
+          if (hasMw && t >= s && t <= e)      buckets.during.push(filtered[i]);
+          else if (hasMw && t > e)            buckets.after.push(filtered[i]);
+          else if (t < today)                buckets.past.push(filtered[i]);
+          else                                 buckets.before.push(filtered[i]);
+        }
+        return { buckets, tripWindow: hasMw ? mw : null };
       },
 
       copyEventToClipboard(e, name, dateStr, type, zhr, dist, link) {
