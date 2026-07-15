@@ -2016,7 +2016,7 @@
     </div>
 
     <!-- Content workspace — everything below the header bar, above the footer -->
-    <div class="db-content-workspace">
+    <div class="db-content-workspace" id="dashboard-workspace">
       <!-- Warnings / Stale notices placeholders -->
       <div id="dashboard-api-warnings"></div>
     
@@ -2372,17 +2372,17 @@
       <div id="favourites-inline-container"></div>
     </div>
 
-    <!-- Result / Active Trip View Container -->
-    <div id="result-view" data-region="mission-results" class="hidden" style="width: 100%; text-align: left; margin-top: 10px;">
-      <?!= include('src/views/TripMainView'); ?>
-      <?!= include('src/components/Footer'); ?>
-    </div>
-
     <?!= include('src/components/ApiKeyWarning'); ?>
     <?!= include('src/components/LastAdventure'); ?>
     <?!= include('src/components/FavouritesPanel'); ?>
 
     </div><!-- /db-content-workspace -->
+
+    <!-- Result / Active Trip View Container -->
+    <div id="result-view" data-region="mission-results" class="hidden" style="width: 100%; text-align: left; margin-top: 10px;">
+      <?!= include('src/views/TripMainView'); ?>
+      <?!= include('src/components/Footer'); ?>
+    </div>
   </div><!-- /db-main-content -->
 </div><!-- /#dashboard -->
 
