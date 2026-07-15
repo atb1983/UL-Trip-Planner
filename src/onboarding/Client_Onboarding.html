@@ -1161,6 +1161,21 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         console.log(`> [TRIP] Trip plan calculated successfully. activity=${activity}, location=${location}, duration=${duration}`);
         globalDraw(r, targetTab); // No change here
         if (callback) callback();
+
+        fetch('/api/trips', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(r)
+        })
+        .then(res => res.json())
+        .then(data => {
+          if (data && data.success) {
+            console.log(`> [TRIP] Saved to MongoDB. insertedId=${data.insertedId}`);
+          } else {
+            console.warn('> [TRIP] MongoDB save returned unexpected response:', data);
+          }
+        })
+        .catch(err => console.error('> [TRIP] Failed to save to MongoDB:', err));
       })
       .catch(err => {
         if (progressInterval) clearInterval(progressInterval);
