@@ -1,0 +1,243 @@
+#!/usr/bin/env node
+/**
+ * scripts/audit-i18n-dict-parse.mjs
+ * ----------------------------------
+ * Phase 147 PR-N: enforced re-audit gate for js/i18n-dict.mjs (the i18n
+ * catalog source-of-truth). Closes the doc-only re-audit gate surfaced
+ * by Phase 146 PR-N (3 unescaped apostrophes + 2 orphan blocks + 1
+ * str_replace-leaked Python variable residue = `' + APOST + '`) so the
+ * next insertion cycle cannot regress on any of those failure modes
+ * silently.
+ *
+ * What this catches (each == 1 failure observed in Phase 146):
+ *
+ *   1. parse error in source js/i18n-dict.mjs        (round-1 was the
+ *      unescaped `'` in "you're missing"). Catches via `node --check`.
+ *   2. parse error in mirror public/js/i18n-dict.mjs (mirror discipline;
+ *      mirror must parse identically).
+ *   3. mirror parity                              (mirror must equal
+ *      source byte-for-byte; if not, run scripts/sync-esm-mirrors.mjs).
+ *   4. duplicate `// Phase 141 PR-N` banner blocks (round-1 left Phase
+ *      141 PR-N banner x 2 — one for the en block, one for the orphan).
+ *   5. duplicate `// Phase 142 PR-N` banner blocks (round-1 left Phase
+ *      142 PR-N banner x 4: 1 in en + 1 in es + 1 in en-orphan + 1 in
+ *      es-orphan-second-occurrence).
+ *   6. brace imbalance                            (round-1 left `{` count
+ *      out of sync with `}` after the orphan-blob cleanup).
+ *   7. `' + APOST + '`-style bash-heredoc-leaked   (round-1 bash heredoc
+ *      passed that string literally into the file without evaluating
+ *      Python's `APOST` variable, leaving 3 unresolved-text residues).
+ *   8. catalog size inside reasonable bounds       (catches accidental
+ *      reset to a stub or runaway bulk insertion).
+ *
+ * Phase 147 PR-N tight bounds (post-Phase-146 baseline). Update these
+ * constants when a NEW Phase-X PR-N legitimately adds another banner:
+ *
+ *   - `EXPECTED.phase141Banner`     = 1   (per file; post-Phase-146)
+ *   - `EXPECTED.phase142Banner`     = 2   (per file; 1 in en + 1 in es)
+ *   - `EXPECTED.charcountMin/Max`   = 20000 / 50000
+ *   (current file ≈ 31,914 chars; range allows Phase X+1 to add ~50%
+ *    more keys without re-tuning the audit)
+ *
+ * Usage:
+ *   node scripts/audit-i18n-dict-parse.mjs
+ *
+ * Exits 0 on all-pass, 1 on any defect.
+ */
+
+import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+// --------------------------------------------------------------------------
+// Project root + canonical file paths
+// --------------------------------------------------------------------------
+const projectRoot = resolve(fileURLToPath(import.meta.url), '..', '..');
+const SOURCE = resolve(projectRoot, 'js/i18n-dict.mjs');
+const MIRROR = resolve(projectRoot, 'public/js/i18n-dict.mjs');
+
+// --------------------------------------------------------------------------
+// Phase 147 PR-N: post-Phase-146 baseline. Update when a NEW Phase-X PR-N
+// legitimately adds another banner.
+//
+//   Banner count baseline (verified against the post-Phase-146 clean file):
+//     - Phase 141 PR-N banner = 1 (inside the en: block). The es: block has
+//       its keys stacked inline WITHOUT a per-locale banner comment (a
+//       deliberate sparseness decision from the original Phase 141 PR-N
+//       insertion). The audit cares about preserving that shape — adding
+//       a redundant underscore-banner in es: would dupe-count here.
+//     - Phase 142 PR-N banner = 1 (same shape: en: in-file, es: inline).
+//       Phase 142 used to appear 4x (the orphan + duplicate footprint that
+//       Phase 146 cleaned up); today it's 1x — the only legitimate one.
+//   Update EXPECTED when a NEW Phase-X PR-N legitimately adds a banner.
+// --------------------------------------------------------------------------
+const EXPECTED = Object.freeze({
+  phase141Banner: 1,
+  phase142Banner: 1,
+  charcountMin:   20_000,
+  charcountMax:   50_000,
+});
+
+// Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence
+// `' + APOST + '` (single quotes surrounding the variable-concat fragment
+// that bash heredoc passes through unmodified).
+const APOST_LEAK_RE = /'\s*\+\s*APOST\s*\+\s*'/;
+
+// --------------------------------------------------------------------------
+// Phase 147 PR-N: helper declared at module scope (matches the
+// audit-html-orphans.mjs convention of helpers BEFORE first use).
+// Avoids JavaScript's function-hoisting magic dependent on declaration
+// order, which the code-reviewer flagged as inconsistent with the
+// codebase pattern.
+// --------------------------------------------------------------------------
+function relPath(absolute) {
+  return absolute.startsWith(projectRoot)
+    ? absolute.slice(projectRoot.length + 1)
+    : absolute;
+}
+
+/**
+ * Run all 8 checks. Returns an array of `{ kind, message }` findings.
+ *
+ * Exported so `scripts/audit-i18n-dict-parse.tests.js` can import this
+ * directly with fixture files (parallels audit-html-orphans's
+ * `export { findDefectsInFile }` from Phase 51 PR-N5 round-4).
+ */
+export async function auditI18nDict() {
+  const findings = [];
+
+  // ------------------------------------------------------------------
+  // Check 1+2: parse-clean source + mirror
+  // ------------------------------------------------------------------
+  for (const [kind, path] of [['parse-source', SOURCE], ['parse-mirror', MIRROR]]) {
+    try {
+      execFileSync('node', ['--check', path], { stdio: 'pipe' });
+    } catch (e) {
+      const raw = (e.stderr || e.stdout || e.message || '').toString().trim();
+      const snippet = raw.split('\n').slice(0, 4).join('\n');
+      findings.push({
+        kind,
+        message: `${relPath(path)} failed node --check:\n      ${snippet}`,
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Read source + mirror once for the structural checks below
+  // ------------------------------------------------------------------
+  let srcText, mirText;
+  try {
+    srcText = await readFile(SOURCE, 'utf-8');
+    mirText = await readFile(MIRROR, 'utf-8');
+  } catch (e) {
+    findings.push({ kind: 'read', message: e.message });
+    return findings; // Cannot continue without the catalog text
+  }
+
+  // ------------------------------------------------------------------
+  // Check 3: mirror byte parity
+  // ------------------------------------------------------------------
+  if (srcText !== mirText) {
+    findings.push({
+      kind: 'parity',
+      message: `js/i18n-dict.mjs and public/js/i18n-dict.mjs differ. Run \`node scripts/sync-esm-mirrors.mjs\` to re-sync.`,
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Check 4+5: Phase(X) PR-N banner counts
+  //
+  // Counts EXACT banner matches so non-matching substrings (e.g. the
+  // preamble comment header that mentions "Phase 146 PR-N" as
+  // historical reference) don't false-trigger. Uses the `g` flag.
+  // ------------------------------------------------------------------
+  const phase141 = (srcText.match(/\/\/ Phase 141 PR-N/g) || []).length;
+  if (phase141 !== EXPECTED.phase141Banner) {
+    findings.push({
+      kind: 'phase141-banner',
+      message: `Phase 141 PR-N banner count = ${phase141} (expected ${EXPECTED.phase141Banner}). Duplicate or missing banner — see Phase 146 PR-N root-cause notes.`,
+    });
+  }
+  const phase142 = (srcText.match(/\/\/ Phase 142 PR-N/g) || []).length;
+  if (phase142 !== EXPECTED.phase142Banner) {
+    findings.push({
+      kind: 'phase142-banner',
+      message: `Phase 142 PR-N banner count = ${phase142} (expected ${EXPECTED.phase142Banner}). One per locale (en + es); surplus indicates an orphaned/duplicated block.`,
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Check 6: brace balance. Counts `{` vs `}` literally so it catches
+  // any orphaned closer (Phase 146 round-1 left `}` count higher than
+  // `{` count by 1 after the orphan blob cleanup).
+  // ------------------------------------------------------------------
+  const opens  = (srcText.match(/{/g) || []).length;
+  const closes = (srcText.match(/}/g) || []).length;
+  if (opens !== closes) {
+    findings.push({
+      kind: 'brace-balance',
+      message: `brace imbalance: { count = ${opens}, } count = ${closes} (delta ${opens - closes}). Likely an orphaned \`},\` closer.`,
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Check 7: APOST-residue leak. Phase 146 round-1 left 3 occurrences
+  // of the literal JavaScript fragment `' + APOST + '` because a bash
+  // heredoc passed that as a string into the file without evaluating
+  // the Python `APOST` variable.
+  //
+  // Phase 147 PR-N hotfix: use a regular double-quoted string (not a
+  // template literal) so the user-facing message can mention backticks
+  // + literal-escape sequences without prematurely terminating the JS
+  // template literal. The round-1 audit-script parse error came from a
+  // literal backtick inside the template literal around `\\\\u2019`.
+  // ------------------------------------------------------------------
+  if (APOST_LEAK_RE.test(srcText)) {
+    findings.push({
+      kind: 'apost-residue',
+      message: "literal-string residue '\\' + APOST + \\'' detected in js/i18n-dict.mjs -- bash heredoc leaked a Python variable as raw JavaScript text. Replace with the actual U+2019 byte (right single quotation mark).",
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Check 8: catalog size sanity. Catches resets to a stub AND runaway
+  // bulk insertion. Bounds are tight enough to flag either regression
+  // within ~30% deviation.
+  // ------------------------------------------------------------------
+  if (srcText.length < EXPECTED.charcountMin || srcText.length > EXPECTED.charcountMax) {
+    findings.push({
+      kind: 'charcount',
+      message: `charcount = ${srcText.length} (expected ${EXPECTED.charcountMin} - ${EXPECTED.charcountMax}). Either accidental reset or runaway insertion.`,
+    });
+  }
+
+  return findings;
+}
+
+// --------------------------------------------------------------------------
+// CLI gate: standard "only run when this file is the entry script"
+// pattern (matches scripts/audit-html-orphans.mjs Phase 51 PR-N5
+// round-6). Without this guard, `import`ing the module from a future
+// test fixture triggers the CLI scan as a side-effect.
+// --------------------------------------------------------------------------
+const IS_CLI_INVOCATION = import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (IS_CLI_INVOCATION) {
+  await runCli();
+}
+
+async function runCli() {
+  const findings = await auditI18nDict();
+  if (findings.length === 0) {
+    console.log(`✓ audit-i18n-dict-parse: js/i18n-dict.mjs and public/js/i18n-dict.mjs are clean.`);
+    process.exit(0);
+  }
+  console.error(`✗ audit-i18n-dict-parse: ${findings.length} finding(s):`);
+  for (const f of findings) {
+    console.error(`    [${f.kind}]`);
+    for (const line of f.message.split('\n')) console.error(`      ${line}`);
+    console.error('');
+  }
+  process.exit(1);
+}

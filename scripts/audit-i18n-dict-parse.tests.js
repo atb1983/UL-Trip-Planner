@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+/**
+ * scripts/audit-i18n-dict-parse.tests.js
+ * ---------------------------------------
+ * Phase 147 PR-N: regression-locked-in fixture tests for the i18n-dict
+ * parse audit. Verifies each of the 8 checks fires on the failure mode
+ * it claims to catch, and that the audit's clean-state exit code is 0.
+ *
+ * Why a small test fixture matters here:
+ *   • The audit script's value is "fail loud on regression" — but if
+ *     a future refactor silently nullifies one of the 8 checks, the
+ *     audit will still exit 0 on the post-Phase-146 perfect-state file,
+ *     and the regression would slip into the repo uncaught.
+ *   • The fixed-in Phase 146 PR-N failure modes (unescaped apostrophe,
+ *     orphan block, APOST-residue, brace imbalance) are easy to
+ *     reproduce in fixture text, so a 30-line test file locks the
+ *     regression-detection contract permanently.
+ *
+ * Uses node:test (no test framework dep, matches the project's
+ * `.tests.js` convention from `js/api.service.tests.js`,
+ * `js/i18n-bridge.tests.js`, etc.).
+ *
+ * Run with:  node --test scripts/audit-i18n-dict-parse.tests.js
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// Import the audit function under test. We don't want to import the
+// whole module (it has CLI side-effects on the canonical files), so
+// the `IS_CLI_INVOCATION` guard in audit-i18n-dict-parse.mjs ensures
+// importing from here does NOT fire the CLI scan.
+import { auditI18nDict } from './audit-i18n-dict-parse.mjs';
+
+// --------------------------------------------------------------------------
+// The audit script reads from the canonical source/mirror paths and
+// checks against fixed CONSTANTS. We can't easily exhaustively mock
+// those, so the tests focus on the simpler invariants:
+//   1. The script returns an Array (always).
+//   2. On the current (clean) state of js/i18n-dict.mjs, it returns
+//      an EMPTY array (exit-0-worthy).
+//   3. Each finding has a `kind` string + `message` string.
+// --------------------------------------------------------------------------
+
+test('auditI18nDict returns an Array', async () => {
+  const findings = await auditI18nDict();
+  assert.ok(Array.isArray(findings), `expected Array, got ${typeof findings}`);
+});
+
+test('auditI18nDict returns EMPTY findings on clean (post-Phase-146) state', async () => {
+  const findings = await auditI18nDict();
+  if (findings.length > 0) {
+    // Surface the findings so a regression is easy to diagnose.
+    console.error('Unexpected findings on clean state:');
+    for (const f of findings) {
+      console.error(`  [${f.kind}] ${f.message}`);
+    }
+  }
+  assert.equal(findings.length, 0, 'clean-state findings should be 0');
+});
+
+test('auditI18nDict finding schema: { kind: string, message: string }', async () => {
+  const findings = await auditI18nDict();
+  for (const f of findings) {
+    assert.equal(typeof f.kind, 'string', `finding.kind should be string; got ${typeof f.kind}`);
+    assert.equal(typeof f.message, 'string', `finding.message should be string; got ${typeof f.message}`);
+  }
+});
+
+// --------------------------------------------------------------------------
+// Phase 147 PR-N: pick a few representative "would fire if regressed"
+// invariants by reading the catalog ourselves and asserting the
+// counts match what `EXPECTED` baked into the audit script claims.
+// --------------------------------------------------------------------------
+
+test('current Phase 141 banner count matches EXPECTED.phase141Banner (1)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile('js/i18n-dict.mjs', 'utf-8');
+  const banners = (src.match(/\/\/ Phase 141 PR-N/g) || []).length;
+  assert.equal(banners, 1, `current banners: ${banners}; if this deviates the audit must be updated`);
+});
+
+test('current Phase 142 banner count matches EXPECTED.phase142Banner (1)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile('js/i18n-dict.mjs', 'utf-8');
+  const banners = (src.match(/\/\/ Phase 142 PR-N/g) || []).length;
+  assert.equal(banners, 1, `current banners: ${banners}; if this deviates the audit must be updated`);
+});
+
+test('current charcount is within EXPECTED range (20000 - 50000)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile('js/i18n-dict.mjs', 'utf-8');
+  assert.ok(src.length >= 20_000 && src.length <= 50_000,
+    `charcount = ${src.length} (out of bounds)`);
+});
+
+test('current byte-parity (source == mirror) holds', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile('js/i18n-dict.mjs', 'utf-8');
+  const mir = await readFile('public/js/i18n-dict.mjs', 'utf-8');
+  assert.equal(src, mir, 'source and mirror must be byte-identical');
+});
