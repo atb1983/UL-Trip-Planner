@@ -352,6 +352,11 @@
     padding-bottom: 18px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
+  #dashboard .db-content-header:has(#header-trip-elements:not(.hidden)) {
+    border-bottom: none !important;
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
+  }
   .db-header-title-block {
     text-align: left;
   }
@@ -1940,68 +1945,62 @@
   <div class="db-main-content">
     
     <!-- Top Content Header Bar -->
-    <div class="db-content-header">
-      <button id="db-header-back-btn" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)" aria-label="Back to dashboard">←</button>
-      <div class="db-header-title-block" id="db-header-title-block">
-        <h2 id="dashboard-title" class="db-header-title" data-default-greeting data-i18n="dashboard.title">GOOD MORNING</h2>
-        <p id="dashboard-subtext" class="db-header-subtitle" data-default-subtext data-i18n="dashboard.subtext">Your next adventure, planned.</p>
+    <div class="db-content-header" style="flex-direction: column; align-items: stretch; height: auto; min-height: 50px;">
+      <!-- Dashboard Mode Header elements -->
+      <div id="header-dashboard-elements" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+        <button id="db-header-back-btn" onclick="window.globalChangeStep && window.globalChangeStep(0)" aria-label="Back to dashboard">←</button>
+        <div class="db-header-title-block" id="db-header-title-block">
+          <h2 id="dashboard-title" class="db-header-title" data-default-greeting data-i18n="dashboard.title">GOOD MORNING</h2>
+          <p id="dashboard-subtext" class="db-header-subtitle" data-default-subtext data-i18n="dashboard.subtext">Your next adventure, planned.</p>
+        </div>
+
+        <div class="db-header-actions" style="display: flex; align-items: center; gap: 12px;">
+          <!-- Phase 137 PR-N: reset layout button -->
+          <button id="db-reset-layout-btn" class="db-header-action-btn"
+                  onclick="globalResetDashboardLayout()"
+                  title="Reset widget layout to default"
+                  style="background: rgba(255,255,255,0.03); color: #64748b; font-size: 11px; padding: 6px 12px; height: 30px;">
+            ↺ Reset Layout
+          </button>
+          <!-- Weather floating state widget -->
+          <div id="base-weather-widget" class="hidden">
+            <span id="base-weather-icon">☀️</span>
+            <span id="base-weather-temp" style="font-weight: 800; font-size: 13px;">22°C</span>
+            <span id="base-weather-loc" style="font-size: 9px; color: #06b6d4; font-weight: 900; letter-spacing: 1px;">HOME</span>
+          </div>
+
+          <div id="dashboard-status-badges" style="display: flex; align-items: center; gap: 8px;">
+            <div id="status-badge-location" class="has-tooltip status-badge status-badge-expandable" role="button" tabindex="0"
+              onclick="globalHandleLocationBadgeClick(event, this)"
+              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalHandleLocationBadgeClick(event, this);}"
+              style="background: #1e293b; min-width: 36px;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
+              <span class="status-badge-icon" aria-hidden="true">📍</span>
+              <span id="status-badge-location-text" class="status-badge-expand-text"
+                style="font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; max-width: 0; opacity: 0; padding-right: 0; transition: max-width 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.25s ease 0.1s, padding-right 0.35s ease;"></span>
+              <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
+            </div>
+            <div id="status-badge-connection" class="has-tooltip status-badge" role="button" tabindex="0"
+              onclick="globalToggleCustomTooltip(event, this)"
+              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
+              style="background: #1e293b;" aria-label="Server connection status" data-i18n-aria-label="dashboard.statusBadge.connection">
+              <span class="status-badge-icon" aria-hidden="true">🔗</span>
+              <div class="custom-tooltip" data-i18n="dashboard.tooltip.checkingConnection" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
+            </div>
+            <div id="status-badge-data" class="has-tooltip status-badge" role="button" tabindex="0"
+              onclick="globalToggleCustomTooltip(event, this)"
+              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
+              style="background: #1e293b;" aria-label="Network status" data-i18n-aria-label="dashboard.statusBadge.data">
+              <span class="status-badge-icon" aria-hidden="true">📡</span>
+              <div class="custom-tooltip" data-i18n="dashboard.tooltip.dataStatus" style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Network status</div>
+            </div>
+          </div>
+        </div>
+
       </div>
 
-      <div class="db-header-actions">
-        <!-- Phase 137 PR-N: reset layout button -->
-        <button id="db-reset-layout-btn" class="db-header-action-btn"
-                onclick="globalResetDashboardLayout()"
-                title="Reset widget layout to default"
-                style="background: rgba(255,255,255,0.03); color: #64748b; font-size: 11px; padding: 6px 12px; height: 30px;">
-          ↺ Reset Layout
-        </button>
-        <!-- Weather floating state widget -->
-        <div id="base-weather-widget" class="hidden">
-          <span id="base-weather-icon">☀️</span>
-          <span id="base-weather-temp" style="font-weight: 800; font-size: 13px;">22°C</span>
-          <span id="base-weather-loc" style="font-size: 9px; color: #06b6d4; font-weight: 900; letter-spacing: 1px;">HOME</span>
-        </div>
-
-        <!-- Phase 109 PR-N: header-new-trip-btn removed per user request.
-             The quick-action card (now FloatingQuickActions) still owns
-             the "NEW TRIP" entry, so removing the header button doesn't
-             lose any navigation surface. The freed-up space is now
-             occupied by the 3 status badges (location / connection /
-             data) which the user reported missing — the dashboard-header
-             rebuild had inadvertently dropped them from the .db-header-
-             actions toolbar even though the CSS rules + Client_Onboarding
-             handlers (globalHandleLocationBadgeClick + globalToggleCustom
-             Tooltip + globalUpdateStatusBadges) still expect the
-             #status-badge-* elements to be in the live DOM. Re-adding the
-             markup here closes that drift. See the hub layout style at
-             .db-header-actions (flex row, gap 12) which now reads as
-             `weather-chip │ status-badges │ (room to grow)`. -->
-        <div id="dashboard-status-badges">
-          <div id="status-badge-location" class="has-tooltip status-badge status-badge-expandable" role="button" tabindex="0"
-            onclick="globalHandleLocationBadgeClick(event, this)"
-            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalHandleLocationBadgeClick(event, this);}"
-            style="background: #1e293b; min-width: 36px;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
-            <span class="status-badge-icon" aria-hidden="true">📍</span>
-            <span id="status-badge-location-text" class="status-badge-expand-text"
-              style="font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; max-width: 0; opacity: 0; padding-right: 0; transition: max-width 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.25s ease 0.1s, padding-right 0.35s ease;"></span>
-            <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
-          </div>
-          <div id="status-badge-connection" class="has-tooltip status-badge" role="button" tabindex="0"
-            onclick="globalToggleCustomTooltip(event, this)"
-            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
-            style="background: #1e293b;" aria-label="Server connection status" data-i18n-aria-label="dashboard.statusBadge.connection">
-            <span class="status-badge-icon" aria-hidden="true">🔗</span>
-            <div class="custom-tooltip" data-i18n="dashboard.tooltip.checkingConnection" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
-          </div>
-          <div id="status-badge-data" class="has-tooltip status-badge" role="button" tabindex="0"
-            onclick="globalToggleCustomTooltip(event, this)"
-            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
-            style="background: #1e293b;" aria-label="Network status" data-i18n-aria-label="dashboard.statusBadge.data">
-            <span class="status-badge-icon" aria-hidden="true">📡</span>
-            <div class="custom-tooltip" data-i18n="dashboard.tooltip.dataStatus" style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Network status</div>
-          </div>
-        </div>
-
+      <!-- Trip Mode Header elements -->
+      <div id="header-trip-elements" class="hidden" style="width: 100%;">
+        <?!= include('src/components/MainHeader'); ?>
       </div>
     </div>
 
