@@ -14,9 +14,9 @@
 
   REPLACES the existing Component_RecommendedGearAside.html (Phase 66
   vertical list, currently shown BELOW the dashboard). The new widget
-  floats on the right of the dashboard, auto-rotates every 6s, supports
-  click-to-detail modal, swipe gestures on touch, and degrades to a
-  collapsed pill on mobile.
+   floats on the right of the dashboard, auto-rotates every 6s, supports
+   click-to-detail modal, swipe gestures on touch, and participates in
+   the shared FloatingWidget runtime (drag/resize/pin/compact mode).
 
   Design contract:
     • Sponsor-first: surfaces 4 sponsored items (Senchi, Therm-a-Rest,
@@ -27,12 +27,11 @@
     • Modal detail view (smc-sponsor-detail) opens on slide/CTA click.
       Buy link opens in a NEW TAB with `rel="noopener noreferrer"` and
       UTM params for affiliate tracking.
-    • A11y: role="region" aria-roledescription="carousel" + live region
-      for slide change announcements + arrow-key navigation when focused +
-      honours `prefers-reduced-motion` (disables auto-rotate + transition).
-    • Mobile (< 1024px): widget hides, replaced by a 48px floating pill
-      anchored bottom-right (above the BMC button). Tapping the pill
-      expands the widget to a 360px-tall modal-styled card.
+     • A11y: role="region" aria-roledescription="carousel" + live region
+       for slide change announcements + arrow-key navigation when focused +
+       honours `prefers-reduced-motion` (disables auto-rotate + transition).
+     • Compact mode: collapses to header-only via the shared FloatingWidget
+       collapse button (auto-injected on `.fw-header`).
 
   CATALOG CONTRACT (Phase 66 dual-source-of-truth pattern, preserved):
     Embedded as a compact tuple array (mirrors Component_RecommendedGearAside
@@ -68,12 +67,6 @@
 <aside id="sponsor-slideshow-widget" class="sponsor-slideshow fw-widget"
        role="region" aria-roledescription="carousel"
        aria-label="Sponsored gear recommendations" tabindex="0">
-  <!-- Mobile collapsed pill (hidden on desktop ≥ 1024px) -->
-  <button id="ss-mobile-pill" class="ss-mobile-pill" type="button"
-          aria-label="View sponsored gear" aria-expanded="false" aria-controls="sponsor-slideshow-widget">
-    <span aria-hidden="true">💎</span>
-  </button>
-
   <!-- Main widget container. The track is a flex row; currentIndex drives
        translateX(0/-100/-200/...) on the track. Slides are injected by JS. -->
   <div id="ss-container" class="ss-container">
@@ -83,7 +76,6 @@
         <button id="ss-pin-btn" class="ss-pin-btn fw-pin-btn" type="button" title="Pin widget position" aria-label="Pin widget position">
           <span class="ss-pin-icon" aria-hidden="true">📌</span>
         </button>
-        <button id="ss-close-mobile" class="ss-close-btn" type="button" aria-label="Close widget" hidden>×</button>
       </div>
     </div>
 
@@ -116,52 +108,30 @@
 </aside>
 
 <style>
-  /* ── Tokens (fallback values; document-level theme via src/utils/Theme.mjs takes
-       precedence when the dashboard is hidden, e.g. on auth pages) ── */
+  /* Phase 163 PR-N — SponsorSlideshow standardised to the shared
+     FloatingWidget contract. Removed the custom mobile pill + centering
+     transform. Position + size + visibility are now driven by
+     FloatingWidget.init() + the .fw-visible gate, matching every other
+     floating widget. */
   .sponsor-slideshow {
-    --fw-size: 280px;
-    /* Phase 128 PR-N — dead CSS vars dropped (--ss-bg / --ss-border /
-       --ss-shadow were only used by the per-widget inner-container chrome
-       that Phase 126 PR-N removed). Kept --ss-accent / --ss-accent-strong
-       / --ss-text / --ss-text-secondary / --ss-shadow-hover since inner
-       content still references them. */
-    --ss-accent: #06b6d4;
-    --ss-accent-strong: #3b82f6;
+    --ss-accent: #ec4899;
+    --ss-accent-strong: #f472b6;
     --ss-text: #f8fafc;
     --ss-text-secondary: #94a3b8;
     --ss-shadow-hover: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.04);
 
-    /* Positioning: fixed, vertically centered, right edge sits OUTSIDE
-       the 700px-max-width dashboard panel on wide screens.
-       The formula uses var(--ss-size) so it scales automatically with
-       the 240px tablet variant (Phase 106 PR-N 240px breakpoint) and
-       any future size overrides — without this, the 240px variant
-       produced an inconsistent gap (0px at 1212px, 39.5px at 1291px)
-       because the offset was hardcoded for 280px.
-       Derivation: (700/2) + 16px buffer + var(--ss-size) width = the
-       offset needed to put the widget's left edge at 16px right of
-       the panel. The max(16px, ...) floor is a defensive fallback for
-       when the math resolves to a negative value (i.e. when the
-       viewport is too narrow to fit the widget outside the panel —
-       the @media (max-width: 1211px) breakpoint below hides the
-       widget on those screens, but the floor keeps the formula safe
-       even during a brief resize). */
     display: none;
-    position: fixed;
-    top: 50%;
-    right: max(16px, calc(50vw - var(--fw-size) - 366px));
-    transform: translateY(-50%);
+    position: fixed !important;
+    top: 200px;
+    right: 16px;
     z-index: 10000;
-    width: var(--fw-size);
-    height: var(--fw-size);
-    /* The aside itself is focusable for keyboard nav; only the inner
-       container is visible. */
+    width: 280px;
+    height: 280px !important;
     outline: none;
   }
-  /* Phase 128 PR-N — per-widget :focus-visible rule removed. The shared
-     `.fw-widget:focus-visible` rule in FloatingWidget.html (Phase 126 PR-N
-     round-2) provides the unified focus ring (outline 2px solid #06b6d4,
-     outline-offset 2px) for all 6 Floating* widgets. */
+  .sponsor-slideshow.fw-visible {
+    display: block;
+  }
 
   .ss-container {
     /* Phase 128 PR-N — chrome stripped (background / border / border-top
@@ -242,26 +212,6 @@
     line-height: 1;
     box-shadow: 0 2px 6px rgba(6, 182, 212, 0.25);
   }
-  .ss-close-btn {
-    background: transparent;
-    border: none;
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 22px;
-    line-height: 1;
-    cursor: pointer;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: inherit;
-    transition: background 0.2s ease, color 0.2s ease;
-  }
-  .ss-close-btn:hover { background: rgba(231, 76, 60, 0.15); color: #ff7675; }
-  .ss-close-btn[hidden] { display: none !important; }
 
   /* Track: flex row of slides. translateX is animated for the swap. */
   .ss-track {
@@ -444,39 +394,6 @@
   .ss-dot.is-active:hover { background: var(--ss-accent); }
   .ss-dot:focus-visible { outline: 2px solid var(--ss-accent); outline-offset: 2px; }
 
-  /* Mobile collapsed pill: hidden on desktop, shown on tablet/mobile. */
-  .ss-mobile-pill {
-    display: none;
-    position: fixed;
-    bottom: 60px;
-    right: 16px;
-    z-index: 10000;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, var(--ss-accent), var(--ss-accent-strong));
-    border: none;
-    color: #fff;
-    font-size: 22px;
-    line-height: 1;
-    cursor: pointer;
-    box-shadow: 0 8px 24px rgba(6, 182, 212, 0.35);
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    margin: 0;
-    font-family: inherit;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-  }
-  .ss-mobile-pill:hover {
-    transform: scale(1.08);
-    box-shadow: 0 10px 30px rgba(6, 182, 212, 0.5);
-  }
-  .ss-mobile-pill:focus-visible {
-    outline: 2px solid var(--ss-accent);
-    outline-offset: 4px;
-  }
-
   /* SR-only: for the live region. Standard screen-reader-only pattern. */
   .ss-sr-only {
     position: absolute;
@@ -496,8 +413,7 @@
     .ss-track,
     .ss-arrow,
     .ss-dot,
-    .ss-slide-cta,
-    .ss-mobile-pill {
+    .ss-slide-cta {
       transition: none !important;
     }
   }
@@ -537,110 +453,23 @@
      (.fw-pinned .fw-resize-handle). */
   /* Phase 128 PR-N — per-widget pinned-override rule removed. The shared
      `.fw-widget.fw-pinned` rule in FloatingWidget.html (Phase 126 PR-N)
-     provides the unified pinned glow on the OUTER aside for all 6 widgets. */
+      provides the unified pinned glow on the OUTER aside for all 6 widgets. */
 
-  /* In-between desktop (1212–1291px): the 280px widget can't fit outside
-     the 700px dashboard panel (700 + 16 + 280 = 996px minimum), but a
-     240px widget can (700 + 16 + 240 = 956px minimum). The user's
-     directive was "not so big widget" — a 240px variant on this range
-     honors that intent (always-visible, just smaller) and avoids the
-     UX regression of forcing users through the tap-to-expand pill
-     (Phase 106 PR-N code-reviewer finding). The right-offset formula
-     updates implicitly via --ss-size: 240px (the formula
-     `calc(50vw - 646px)` is now `calc(50vw - 606px)` because the widget
-     is 40px narrower — the math works for non-negative values, which
-     is true when 50vw ≥ 606, i.e. screens ≥ 1212px). */
-  @media (min-width: 1212px) and (max-width: 1291px) {
-    .sponsor-slideshow {
-      --fw-size: 240px;
-    }
-  }
-  /* Visibility toggling via fw-visible: only effective on desktop where
-     the widget floats outside the dashboard panel. On mobile (≤1211px)
-     the widget is hidden by the media query below regardless of class. */
-  @media (min-width: 1212px) {
-    .sponsor-slideshow.fw-visible {
-      display: block;
-    }
-  }
-
-  /* ── Phase 135 PR-N: grid-mode overrides — when the sponsor widget is
-     rendered inside a .db-dashboard-grid column (not free-floating),
-     the grid's shared .fw-widget rule forces width:100% !important +
-     height:auto !important, which collapses the slideshow track. These
-     overrides keep the widget at its designed footprint within the grid
-     column. On mobile, the widget is collapsed to zero so the pill can
-     still render at its fixed viewport position. The higher specificity
-     (3 classes) wins over the grid rule (2 classes) when both carry
-     !important. */
+  /* Grid-mode overrides: when rendered inside .db-dashboard-grid, force
+     the designed footprint so the slideshow track doesn't collapse. */
   .db-dashboard-grid .sponsor-slideshow.fw-widget {
     width: 280px !important;
-    height: 380px !important;
-  }
-  /* Phase 135 PR-N: on mobile, the sponsor's own CSS sets display:none
-     on .sponsor-slideshow, which hides the mobile pill too (it's a child
-     of the widget). Override to keep the widget's box tree alive so the
-     pill renders at its fixed viewport position, but collapse the widget
-     to zero footprint so it takes no space in the grid column. */
-  @media (max-width: 1211px) {
-    .db-dashboard-grid .sponsor-slideshow.fw-widget {
-      display: block !important;
-      width: 0 !important;
-      height: 0 !important;
-      overflow: visible !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      border: none !important;
-      background: transparent !important;
-      box-shadow: none !important;
-    }
+    height: 280px !important;
   }
 
-  /* Tablet + small desktop (≤ 1211px): hide the floating widget, show
-     the collapsed pill instead. The 1211px ceiling is the largest
-     screen where even the 240px widget CANNOT fit outside the
-     700px-max-width dashboard panel (700 + 16 + 240 = 956px, so the
-     widget only fits outside on screens ≥ 956px wide; the 1211px
-     floor is rounded to align with the 240px variant's 1212px lower
-     bound for a clean transition). The original 1024px breakpoint was
-     too generous — on 1025–1211px screens the desktop widget was
-     visible AND visibly overlapping the dashboard chrome
-     (Phase 106 PR-N code-reviewer blocker). */
-  @media (max-width: 1211px) {
-    .sponsor-slideshow {
-      display: none;
-    }
-    .ss-mobile-pill {
-      display: flex;
-    }
-  }
-
-  /* Mobile expanded (≤ 1211px — overlaps with the hide rule above so
-     the expanded state only applies on screens where the widget is
-     hidden by default). The expanded widget becomes a 320px-wide,
-     360px-tall card anchored bottom-right (above the BMC button at
-     60px bottom). The aside's transform/positioning is overridden so
-     the card opens as an expanded overlay, not a fixed vertically-
-     centered widget. */
-  @media (max-width: 1211px) {
-    .sponsor-slideshow.is-mobile-expanded {
-      display: block;
-      width: calc(100vw - 32px);
-      max-width: 320px;
-      height: 360px;
-      right: 16px;
-      top: auto;
-      bottom: 120px;
-      transform: none;
-    }
-    .sponsor-slideshow.is-mobile-expanded .ss-container {
-      box-shadow: var(--ss-shadow-hover);
-    }
-    .sponsor-slideshow.is-mobile-expanded .ss-close-btn {
-      display: flex;
-    }
-    .sponsor-slideshow.is-mobile-expanded .ss-mobile-pill {
-      display: none;
+  /* Honour reduced motion: kill the slide transition + the auto-rotate
+     (auto-rotate is killed in JS, this rule kills the visual transition). */
+  @media (prefers-reduced-motion: reduce) {
+    .ss-track,
+    .ss-arrow,
+    .ss-dot,
+    .ss-slide-cta {
+      transition: none !important;
     }
   }
 </style>
@@ -691,7 +520,6 @@
     currentIndex: 0,
     status: 'playing',
     timerId: null,
-    isMobileExpanded: false,
     reduceMotion: false,
     isEmpty: false
   };
@@ -959,8 +787,6 @@
     var prev = document.getElementById('ss-prev');
     var next = document.getElementById('ss-next');
     var dots = document.getElementById('ss-dots');
-    var pill = document.getElementById('ss-mobile-pill');
-    var closeBtn = document.getElementById('ss-close-mobile');
 
     // Hover pause
     widget.addEventListener('mouseenter', function () { pause('hover'); });
@@ -1000,25 +826,6 @@
     track.addEventListener('pointerup', handlePointerUp);
     track.addEventListener('pointercancel', handlePointerCancel);
     track.addEventListener('pointerleave', handlePointerCancel);
-
-    // Mobile collapsed pill → expand
-    pill.addEventListener('click', function () {
-      state.isMobileExpanded = true;
-      widget.classList.add('is-mobile-expanded');
-      pill.setAttribute('aria-expanded', 'true');
-      closeBtn.hidden = false;
-      // Pause so the freshly-expanded view doesn't auto-rotate away
-      pause('api');
-    });
-
-    // Mobile close button → collapse
-    closeBtn.addEventListener('click', function () {
-      state.isMobileExpanded = false;
-      widget.classList.remove('is-mobile-expanded');
-      pill.setAttribute('aria-expanded', 'false');
-      closeBtn.hidden = true;
-      resume();
-    });
 
     // Keyboard arrow keys (when widget is focused)
     widget.addEventListener('keydown', function (e) {
@@ -1076,6 +883,9 @@
     // matches the old localStorage keys so existing saved positions are
     // preserved across the migration.
     if (typeof window.FloatingWidget !== 'undefined') {
+      var headerEl = document.querySelector('.db-content-header');
+      var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
+
       FloatingWidget.init({
         widget: '#sponsor-slideshow-widget',
         header: '.ss-header',
@@ -1087,7 +897,11 @@
         minSize: 200,
         maxSize: 500,
         keepSquare: true,
-        defaultPinned: true
+        defaultPinned: true,
+        defaultTop: 200,
+        defaultRight: 16,
+        minTop: minTop,
+        boundary: '.db-content-workspace'
       });
 
       // Visibility: hide when modals/result-view are active, show otherwise.

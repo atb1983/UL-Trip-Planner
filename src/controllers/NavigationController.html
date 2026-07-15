@@ -50,7 +50,7 @@
       var modalOverlay = document.querySelector('.shared-modal-overlay');
       if (modalOverlay && !modalOverlay.classList.contains('hidden')) return;
       // Check if any inline step is currently visible (not hidden).
-      var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map, #step-trip-logs, #step-astro-events, #step-lunar-phase, #step-user-profile, #step-current-location, #step-favourites');
+      var inlineSteps = document.querySelectorAll('#step-preferences, #step-gear-closet, #step-saved-routes, #step-crew-editor, #step-gear-optimizer, #step-welcome, #step-map, #step-trip-logs, #step-astro-events, #step-lunar-phase, #step-user-profile, #step-current-location, #step-favourites, #step-widgets');
       var hasVisibleStep = false;
       for (var i = 0; i < inlineSteps.length; i++) {
         if (!inlineSteps[i].classList.contains('hidden')) { hasVisibleStep = true; break; }
@@ -794,6 +794,24 @@
       }
       if (subEl) {
         subEl.innerText = 'Your starred locations';
+        subEl.removeAttribute('data-i18n');
+      }
+    } else if (stepNumber === 'widgets') {
+      if (dbGrid) dbGrid.classList.add('hidden');
+      if (featured) featured.classList.add('hidden');
+      if (sideNavOverview) {
+        sideNavOverview.classList.remove('hidden');
+        sideNavOverview.style.display = 'flex';
+        document.querySelectorAll('#db-sidebar-nav-overview .db-sidebar-nav-item').forEach(item => {
+          item.classList.toggle('active', item.id === 'sidebar-widgets');
+        });
+      }
+      if (titleEl) {
+        titleEl.innerText = 'WIDGETS';
+        titleEl.removeAttribute('data-i18n');
+      }
+      if (subEl) {
+        subEl.innerText = 'Show or hide dashboard widgets';
         subEl.removeAttribute('data-i18n');
       }
     } else {

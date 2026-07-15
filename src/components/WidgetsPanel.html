@@ -1,0 +1,457 @@
+<!--
+  src/components/WidgetsPanel.html
+  ─────────────────────────────────────────────────────────────────────────
+  Phase 165 PR-N — WIDGETS INNER PANEL (PREMIUM).
+
+  Dashboard inner panel that lists all available floating widgets, lets
+  the user toggle each one on/off, preview each widget live on the
+  dashboard, and provides bulk actions. State is persisted to
+  localStorage under the key `td_widget_visibility`.
+
+  Sidebar item: #sidebar-widgets → calls globalOpenWidgetsPanelInline()
+  Step container: #step-widgets #widgets-inline-container
+  SMC mapping: 'smc-widgets' → { container: 'widgets-inline-container', step: 'widgets' }
+
+  Cross-reference: ARCHITECTURE.md §11.1 Phase 164/165 PR-N row.
+-->
+
+<script>
+  (function () {
+    'use strict';
+
+    var STORAGE_KEY = 'td_widget_visibility';
+    var SAVE_KEY = 'td_widget_visibility_saved_default';
+    var DEFAULT_VISIBLE = [
+      'floating-dashboard-trip-summary-card',
+      'floating-status-checklist-widget',
+      'floating-gear-checklist-widget',
+      'floating-weather-widget',
+      'floating-lunar-phase-widget',
+      'floating-recent-locations-widget',
+      'floating-favourite-locations-widget',
+      'floating-recent-activities-widget',
+      'floating-nearest-astro-widget',
+      'floating-lifetime-metrics',
+      'floating-quick-actions',
+      'floating-mission-tips',
+      'floating-gear-closet-prompt',
+      'floating-inspiration',
+      'floating-suggestions',
+      'sponsor-slideshow-widget'
+    ];
+
+    var CATEGORIES = [
+      { id: 'all', label: 'All' },
+      { id: 'trip', label: 'Trip' },
+      { id: 'gear', label: 'Gear' },
+      { id: 'nature', label: 'Nature' },
+      { id: 'system', label: 'System' }
+    ];
+
+    var WIDGET_DEFS = [
+      { id: 'floating-dashboard-trip-summary-card', label: 'Current Trip Summary', icon: '📊', accent: '#06b6d4', category: 'trip', desc: 'Trip distance, elevation, duration, and gear weight at a glance.' },
+      { id: 'floating-status-checklist-widget', label: 'Status Checklist', icon: '📍', accent: '#10b981', category: 'trip', desc: 'Trailhead registration, gear config, water plan — one timeline.' },
+      { id: 'floating-gear-checklist-widget', label: 'Gear Checklist', icon: '🎒', accent: '#06b6d4', category: 'gear', desc: 'Packed / ready progress for every gear item.' },
+      { id: 'floating-weather-widget', label: 'Weather Outlook', icon: '☀️', accent: '#3498db', category: 'nature', desc: 'Live local forecast with sunrise, sunset, and conditions.' },
+      { id: 'floating-lunar-phase-widget', label: "Today's Moon", icon: '🌙', accent: '#a29bfe', category: 'nature', desc: 'Current moon phase, illumination %, and rise/set times.' },
+      { id: 'floating-recent-locations-widget', label: 'Recent Locations', icon: '📍', accent: '#3498db', category: 'trip', desc: 'Quick-access chips for recently used locations.' },
+      { id: 'floating-favourite-locations-widget', label: 'Favourite Locations', icon: '⭐', accent: '#f59e0b', category: 'trip', desc: 'Starred places with one-tap plan-trip actions.' },
+      { id: 'floating-recent-activities-widget', label: 'Recent Activities', icon: '⏱️', accent: '#f59e0b', category: 'trip', desc: 'Timeline of active trips, past logs, and completions.' },
+      { id: 'floating-nearest-astro-widget', label: 'Nearest Astro Event', icon: '🔭', accent: '#8b5cf6', category: 'nature', desc: 'Next pass, ISS, Iridium flares, and dark-sky windows.' },
+      { id: 'floating-lifetime-metrics', label: 'Lifetime Metrics', icon: '🏆', accent: '#3b82f6', category: 'trip', desc: 'Total trips, distance, and elevation across all time.' },
+      { id: 'floating-quick-actions', label: 'Quick Actions', icon: '⚡', accent: '#06b6d4', category: 'system', desc: 'One-tap shortcuts for common trip workflows.' },
+      { id: 'floating-mission-tips', label: 'Mission Tips', icon: '💡', accent: '#f59e0b', category: 'system', desc: 'Contextual advice based on current conditions and gear.' },
+      { id: 'floating-gear-closet-prompt', label: 'Gear Closet Prompt', icon: '🧥', accent: '#8b5cf6', category: 'gear', desc: 'Progressive gear-closet onboarding and completion hints.' },
+      { id: 'floating-inspiration', label: 'Adventure Inspiration', icon: '🌄', accent: '#10b981', category: 'trip', desc: 'Curated routes, destinations, and seasonal ideas.' },
+      { id: 'floating-suggestions', label: 'Suggestions', icon: '💬', accent: '#94a3b8', category: 'system', desc: 'Smart suggestions derived from trip history and preferences.' },
+      { id: 'sponsor-slideshow-widget', label: 'Sponsored Gear', icon: '💎', accent: '#ec4899', category: 'gear', desc: 'Curated sponsor gear carousel with shop links.' }
+    ];
+
+    var activePreviewId = null;
+    var previewTimeout = null;
+
+    function announce(msg) {
+      var el = document.getElementById('wp-announcer');
+      if (!el) return;
+      el.textContent = '';
+      setTimeout(function () { el.textContent = msg; }, 30);
+    }
+
+    function loadVisibility() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) { /* fall through */ }
+      var defaults = {};
+      DEFAULT_VISIBLE.forEach(function (id) { defaults[id] = true; });
+      return defaults;
+    }
+
+    function saveVisibility(state) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* best-effort */ }
+    }
+
+    function loadSavedDefault() {
+      try {
+        var raw = localStorage.getItem(SAVE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) { /* fall through */ }
+      return null;
+    }
+
+    function saveAsDefault(state) {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* best-effort */ }
+    }
+
+    function applyVisibility(state, options) {
+      options = options || {};
+      var skipTransition = !!options.skipTransition;
+      WIDGET_DEFS.forEach(function (def) {
+        var el = document.getElementById(def.id);
+        if (!el) return;
+        var visible = !!state[def.id];
+        if (skipTransition) {
+          el.style.transition = 'none';
+        } else {
+          el.style.transition = '';
+        }
+        el.classList.toggle('fw-visible', visible);
+        el.classList.toggle('hidden', !visible);
+        if (skipTransition) {
+          setTimeout(function () { el.style.transition = ''; }, 20);
+        }
+      });
+    }
+
+    function dimOtherWidgets(exceptId, dim) {
+      WIDGET_DEFS.forEach(function (def) {
+        if (def.id === exceptId) return;
+        var el = document.getElementById(def.id);
+        if (!el) return;
+        if (dim) {
+          el.classList.add('wp-dimmed');
+        } else {
+          el.classList.remove('wp-dimmed');
+        }
+      });
+    }
+
+    function openPreview(def) {
+      closePreview();
+      activePreviewId = def.id;
+      var el = document.getElementById(def.id);
+      if (!el) return;
+
+      var state = loadVisibility();
+      var wasVisible = !!state[def.id];
+
+      el.classList.add('fw-visible');
+      el.classList.remove('hidden');
+      dimOtherWidgets(def.id, true);
+
+      var overlay = document.createElement('div');
+      overlay.id = 'wp-preview-overlay';
+      overlay.innerHTML =
+        '<div class="wp-preview-card">' +
+          '<div class="wp-preview-header">' +
+            '<span class="wp-preview-icon" style="color:' + def.accent + '">' + def.icon + '</span>' +
+            '<div class="wp-preview-meta">' +
+              '<div class="wp-preview-title">' + def.label + '</div>' +
+              '<div class="wp-preview-desc">' + (def.desc || '') + '</div>' +
+            '</div>' +
+            '<button type="button" class="wp-preview-close" aria-label="Close preview">×</button>' +
+          '</div>' +
+          '<div class="wp-preview-body">' +
+            '<div class="wp-preview-badge">Live preview on dashboard</div>' +
+            '<div class="wp-preview-hint">This widget is now visible on the dashboard behind this panel. Click outside or close to dismiss.</div>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(overlay);
+
+      var closeBtn = overlay.querySelector('.wp-preview-close');
+      var dismiss = function () {
+        if (!wasVisible) {
+          el.classList.remove('fw-visible');
+          el.classList.add('hidden');
+        }
+        dimOtherWidgets(def.id, false);
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        activePreviewId = null;
+        announce('Preview closed');
+      };
+      closeBtn.addEventListener('click', dismiss);
+      overlay.addEventListener('click', function (e) {
+        if (e.target === overlay) dismiss();
+      });
+      document.addEventListener('keydown', function onEsc(e) {
+        if (e.key === 'Escape') {
+          dismiss();
+          document.removeEventListener('keydown', onEsc);
+        }
+      });
+      announce('Previewing ' + def.label + '. Press Escape or click outside to close.');
+    }
+
+    function closePreview() {
+      if (!activePreviewId) return;
+      var def = WIDGET_DEFS.find(function (d) { return d.id === activePreviewId; });
+      if (def) {
+        var el = document.getElementById(def.id);
+        if (el) {
+          var state = loadVisibility();
+          var visible = !!state[def.id];
+          if (!visible) {
+            el.classList.remove('fw-visible');
+            el.classList.add('hidden');
+          }
+          dimOtherWidgets(def.id, false);
+        }
+      }
+      var overlay = document.getElementById('wp-preview-overlay');
+      if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      activePreviewId = null;
+    }
+
+    function renderPanel() {
+      var container = document.getElementById('widgets-inline-container');
+      if (!container) return;
+
+      var state = loadVisibility();
+      var filter = (container.dataset.filter || '').toLowerCase();
+      var view = container.dataset.view || 'grid';
+      var category = container.dataset.category || 'all';
+
+      var filtered = WIDGET_DEFS.filter(function (def) {
+        var matchesFilter = !filter || def.label.toLowerCase().indexOf(filter) >= 0 || def.id.toLowerCase().indexOf(filter) >= 0;
+        var matchesCategory = category === 'all' || def.category === category;
+        return matchesFilter && matchesCategory;
+      });
+
+      var itemsHtml = filtered.map(function (def) {
+        var visible = !!state[def.id];
+        var statusChip = visible
+          ? '<span class="wp-status wp-status-on">Visible</span>'
+          : '<span class="wp-status wp-status-off">Hidden</span>';
+        if (view === 'grid') {
+          return (
+            '<div class="wp-item wp-item-grid" data-widget-id="' + def.id + '">' +
+              '<label class="wp-item-label wp-item-label-grid">' +
+                '<input type="checkbox" class="wp-check" data-id="' + def.id + '" ' + (visible ? 'checked' : '') + ' />' +
+                '<span class="wp-icon" style="color:' + def.accent + '">' + def.icon + '</span>' +
+                '<span class="wp-name">' + def.label + '</span>' +
+                statusChip +
+              '</label>' +
+              '<p class="wp-desc">' + (def.desc || '') + '</p>' +
+              '<div class="wp-item-actions">' +
+                '<button type="button" class="wp-btn wp-btn-xs wp-btn-preview" data-preview-id="' + def.id + '" title="Preview">👁️ Preview</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+        return (
+          '<div class="wp-item wp-item-list" data-widget-id="' + def.id + '">' +
+            '<label class="wp-item-label wp-item-label-list">' +
+              '<input type="checkbox" class="wp-check" data-id="' + def.id + '" ' + (visible ? 'checked' : '') + ' />' +
+              '<span class="wp-icon" style="color:' + def.accent + '">' + def.icon + '</span>' +
+              '<span class="wp-name">' + def.label + '</span>' +
+            '</label>' +
+            '<span class="wp-desc">' + (def.desc || '') + '</span>' +
+            '<span class="wp-category">' + def.category + '</span>' +
+            statusChip +
+            '<div class="wp-item-actions">' +
+              '<button type="button" class="wp-btn wp-btn-xs wp-btn-preview" data-preview-id="' + def.id + '" title="Preview">👁️</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      var categoriesHtml = CATEGORIES.map(function (cat) {
+        var active = category === cat.id ? ' wp-cat-active' : '';
+        return '<button type="button" class="wp-cat-chip' + active + '" data-cat="' + cat.id + '">' + cat.label + '</button>';
+      }).join('');
+
+      container.innerHTML =
+        '<div class="wp-panel">' +
+          '<div class="wp-toolbar">' +
+            '<div style="position:relative;flex:1;min-width:200px;">' +
+              '<input type="text" id="wp-search" class="wp-search" placeholder="Filter widgets…" value="' + (container.dataset.filter || '') + '" autocomplete="off" />' +
+            '</div>' +
+            '<div class="wp-actions">' +
+              '<button type="button" class="wp-btn wp-btn-primary" id="wp-show-all">Show All</button>' +
+              '<button type="button" class="wp-btn wp-btn-danger" id="wp-hide-all">Hide All</button>' +
+              '<button type="button" class="wp-btn wp-btn-ghost" id="wp-reset-defaults">Reset Default</button>' +
+              '<button type="button" class="wp-btn wp-btn-save" id="wp-save-default">Save as Default</button>' +
+              '<button type="button" class="wp-btn wp-btn-ghost wp-btn-view" id="wp-view-toggle" title="Toggle view">' + (view === 'grid' ? '☰' : '⊞') + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="wp-categories" id="wp-categories">' + categoriesHtml + '</div>' +
+          '<div class="wp-list wp-list-' + view + '" id="wp-list">' + itemsHtml + '</div>' +
+          '<div class="wp-footer">' +
+            '<span class="wp-count" id="wp-count">' + Object.keys(state).filter(function (k) { return state[k]; }).length + ' / ' + WIDGET_DEFS.length + ' visible</span>' +
+          '</div>' +
+        '</div>';
+
+      bindPanelEvents(container);
+
+      // Staggered entrance animation for items
+      var items = container.querySelectorAll('.wp-item');
+      items.forEach(function (item, i) {
+        item.style.opacity = '0';
+        item.style.transform = 'translateY(8px)';
+        item.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        setTimeout(function () {
+          item.style.opacity = '1';
+          item.style.transform = 'translateY(0)';
+        }, 40 * i);
+      });
+    }
+
+    function bindPanelEvents(container) {
+      var searchInput = container.querySelector('#wp-search');
+      var listEl = container.querySelector('#wp-list');
+      var countEl = container.querySelector('#wp-count');
+      var state = loadVisibility();
+
+      if (searchInput) {
+        searchInput.addEventListener('input', function () {
+          container.dataset.filter = searchInput.value;
+          renderPanel();
+        });
+      }
+
+      var catChips = container.querySelectorAll('.wp-cat-chip');
+      catChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          container.dataset.category = chip.getAttribute('data-cat');
+          renderPanel();
+        });
+      });
+
+      if (listEl) {
+        listEl.addEventListener('change', function (e) {
+          var cb = e.target.closest('.wp-check');
+          if (!cb) return;
+          var id = cb.getAttribute('data-id');
+          state[id] = cb.checked;
+          saveVisibility(state);
+          applyVisibility(state);
+          updateCount();
+          announce((state[id] ? 'Showing' : 'Hiding') + ' ' + (WIDGET_DEFS.find(function (d) { return d.id === id; }) || {}).label || 'widget');
+        });
+      }
+
+      var showAllBtn = container.querySelector('#wp-show-all');
+      if (showAllBtn) {
+        showAllBtn.addEventListener('click', function () {
+          WIDGET_DEFS.forEach(function (def) { state[def.id] = true; });
+          saveVisibility(state);
+          applyVisibility(state);
+          renderPanel();
+          announce('All widgets visible');
+        });
+      }
+
+      var hideAllBtn = container.querySelector('#wp-hide-all');
+      if (hideAllBtn) {
+        hideAllBtn.addEventListener('click', function () {
+          WIDGET_DEFS.forEach(function (def) { state[def.id] = false; });
+          saveVisibility(state);
+          applyVisibility(state);
+          renderPanel();
+          announce('All widgets hidden');
+        });
+      }
+
+      var resetBtn = container.querySelector('#wp-reset-defaults');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          var saved = loadSavedDefault();
+          if (saved) {
+            state = saved;
+          } else {
+            state = {};
+            DEFAULT_VISIBLE.forEach(function (id) { state[id] = true; });
+          }
+          saveVisibility(state);
+          applyVisibility(state);
+          renderPanel();
+          announce('Reset to default widget set');
+        });
+      }
+
+      var saveBtn = container.querySelector('#wp-save-default');
+      if (saveBtn) {
+        saveBtn.addEventListener('click', function () {
+          saveAsDefault(state);
+          announce('Current widget set saved as default');
+          saveBtn.textContent = 'Saved!';
+          saveBtn.classList.add('saved');
+          setTimeout(function () {
+            saveBtn.textContent = 'Save as Default';
+            saveBtn.classList.remove('saved');
+          }, 1200);
+        });
+      }
+
+      var viewToggle = container.querySelector('#wp-view-toggle');
+      if (viewToggle) {
+        viewToggle.addEventListener('click', function () {
+          container.dataset.view = container.dataset.view === 'grid' ? 'list' : 'grid';
+          renderPanel();
+        });
+      }
+
+      listEl.addEventListener('click', function (e) {
+        var previewBtn = e.target.closest('.wp-btn-preview');
+        if (!previewBtn) return;
+        var id = previewBtn.getAttribute('data-preview-id');
+        var def = WIDGET_DEFS.find(function (d) { return d.id === id; });
+        if (def) openPreview(def);
+      });
+
+      function updateCount() {
+        if (!countEl) return;
+        var visibleCount = WIDGET_DEFS.filter(function (def) { return !!state[def.id]; }).length;
+        countEl.textContent = visibleCount + ' / ' + WIDGET_DEFS.length + ' visible';
+      }
+    }
+
+    function init() {
+      if (!document.getElementById('widgets-inline-container')) return;
+
+      var state = loadVisibility();
+      applyVisibility(state);
+
+      var announcer = document.createElement('div');
+      announcer.id = 'wp-announcer';
+      announcer.setAttribute('aria-live', 'polite');
+      announcer.className = 'wp-sr-only';
+      document.body.appendChild(announcer);
+
+      renderPanel();
+    }
+
+    window.globalOpenWidgetsPanelInline = function () {
+      closePreview();
+      if (typeof window.globalChangeStep === 'function') {
+        try { window.globalChangeStep('widgets'); } catch (e) { console.error('[widgets-panel]', e); }
+      }
+      if (typeof window.globalResetInnerPanelScroll === 'function') {
+        requestAnimationFrame(function () { try { window.globalResetInnerPanelScroll(); } catch (_) {} });
+      }
+      var container = document.getElementById('widgets-inline-container');
+      if (container) {
+        container.dataset.filter = '';
+        container.dataset.view = container.dataset.view || 'grid';
+        container.dataset.category = container.dataset.category || 'all';
+        init();
+      }
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
+</script>
