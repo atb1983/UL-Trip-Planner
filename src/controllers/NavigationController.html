@@ -65,6 +65,10 @@
 function globalSwitchMainTab(tabId) {
   const previousTab = localStorage.getItem('last_active_tab');
 
+  if (!lastApiResult && tabId !== 'setup') {
+    globalShowToast("🔒 Complete trip setup to proceed.");
+    return;
+  }
   if (!window.isMissionLocked && !window.isMissionCompleted && (tabId === 'summary' || tabId === 'journal' || tabId === 'completed')) {
     globalShowToast("🔒 Complete gear checklist to proceed.");
     return;
@@ -77,7 +81,7 @@ function globalSwitchMainTab(tabId) {
     globalShowToast("🔒 Adventure is archived. View final report in Done tab.");
     return;
   }
-  if (window.isMissionLocked && (tabId === 'briefing' || tabId === 'gear')) {
+  if (window.isMissionLocked && (tabId === 'briefing' || tabId === 'gear' || tabId === 'setup')) {
     globalShowToast("🔒 Trip is started and locked.");
     return;
   }
@@ -120,6 +124,14 @@ function globalSwitchMainTab(tabId) {
          }
        }
     }
+    if (isMatch) {
+       if (tabId === 'setup') {
+         var anyVisible = Array.from(document.querySelectorAll('#view-setup-tab .setup-step')).some(el => !el.classList.contains('hidden'));
+         if (!anyVisible) {
+           if (typeof window.globalChangeStep === 'function') window.globalChangeStep(1);
+         }
+       }
+    }
   });
 
   // Sync Mission Stepper and Bottom Nav
@@ -134,12 +146,17 @@ function globalSwitchMainTab(tabId) {
   // Sync Dashboard Header Text if nested
   const titleEl = document.getElementById('dashboard-title');
   const subEl = document.getElementById('dashboard-subtext');
-  if (titleEl && window.lastApiResult) {
-    titleEl.innerText = (window.lastApiResult.activity || window.lastApiResult.cityInput || 'Active Trip').toUpperCase();
+  if (titleEl) {
+    if (tabId === 'setup') {
+      titleEl.innerText = 'TRIP DESIGNER';
+    } else if (window.lastApiResult) {
+      titleEl.innerText = (window.lastApiResult.activity || window.lastApiResult.cityInput || 'Active Trip').toUpperCase();
+    }
     titleEl.removeAttribute('data-i18n');
   }
   if (subEl) {
     const tabLabels = {
+      setup: 'Configure your adventure profile & options',
       briefing: 'Trip Briefing & Sit-Rep',
       gear: 'Gear Checklist & Packing Progress',
       summary: 'Trip Summary & Analytics',
@@ -225,13 +242,19 @@ window.globalReturnToDashboard = globalReturnToDashboard;
 function globalBackToWizard(targetStep) {
   window.isProcessing = false;
   if (!window.isMissionLocked) {
-    localStorage.removeItem('lastApiResult');
+    // Phase 6a §10.5 — defensive write (see Storage.mjs).
+    Storage?.mission?.clearLastApiResult?.();
     lastApiResult = null;
     localStorage.removeItem('gear_checklist_state');
   }
-  document.getElementById('result-view').classList.add('hidden');
-  document.getElementById('setup-view').classList.remove('hidden');
-  globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked || window.isMissionCompleted ? 0 : 1));
+  if (typeof window.globalEnterTripMode === 'function') {
+    window.globalEnterTripMode('setup');
+    globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked || window.isMissionCompleted ? 0 : 1));
+  } else {
+    document.getElementById('result-view').classList.add('hidden');
+    document.getElementById('setup-view').classList.remove('hidden');
+    globalChangeStep(targetStep !== undefined ? targetStep : (window.isMissionLocked || window.isMissionCompleted ? 0 : 1));
+  }
 }
 window.globalBackToWizard = globalBackToWizard;
 
@@ -419,13 +442,24 @@ function globalChangeStep(stepNumber) {
   const titleEl = document.getElementById('dashboard-title');
   const subEl = document.getElementById('dashboard-subtext');
 
-  // Hide result-view if we go back to dashboard/overview/wizard/welcome
+  const isTripSetupStep = (stepNumber === 1 || stepNumber === 2 || stepNumber === 3);
   const resultView = document.getElementById('result-view');
-  if (resultView && stepNumber !== 'result') resultView.classList.add('hidden');
+  if (resultView) {
+    if (isTripSetupStep || stepNumber === 'result') {
+      resultView.classList.remove('hidden');
+    } else {
+      resultView.classList.add('hidden');
+    }
+  }
 
-  // Show dashboard-workspace if we go back to dashboard/overview/wizard/welcome
   const dbWorkspace = document.getElementById('dashboard-workspace');
-  if (dbWorkspace && stepNumber !== 'result') dbWorkspace.classList.remove('hidden');
+  if (dbWorkspace) {
+    if (isTripSetupStep || stepNumber === 'result') {
+      dbWorkspace.classList.add('hidden');
+    } else {
+      dbWorkspace.classList.remove('hidden');
+    }
+  }
 
   // Reset display of nav lists
   if (sideNavOverview) { sideNavOverview.classList.add('hidden'); sideNavOverview.style.display = 'none'; }

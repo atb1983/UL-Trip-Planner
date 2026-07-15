@@ -970,14 +970,18 @@ window.globalConfirmStartFreshTrip = function() {
   // Silent background cleanup - suppress timeout errors for user convenience
   window.API.rpc('setMissionLockState', false).catch(() => {});
 
-  // Optimistic UI transition: ensure setup screens are visible and jump to step 1
-  document.getElementById('result-view').classList.add('hidden');
-  const setupView = document.getElementById('setup-view');
-  document.getElementById('setup-view').classList.remove('hidden');
-
-  // Jump to profile creation
-  globalChangeStep(1);
   globalDisplayMissionCompletedStatus(); // Clear status on fresh trip
+
+  if (typeof window.globalEnterTripMode === 'function') {
+    window.globalEnterTripMode('setup');
+  } else {
+    // Optimistic UI transition: ensure setup screens are visible and jump to step 1
+    document.getElementById('result-view').classList.add('hidden');
+    const setupView = document.getElementById('setup-view');
+    if (setupView) setupView.classList.remove('hidden');
+    globalChangeStep(1);
+  }
+
   updateActiveMissionSummaryCard(null); // Clear card on fresh trip
   globalUpdateActiveMissionBadgeVisibility();
   if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras(); // Reset history counter
