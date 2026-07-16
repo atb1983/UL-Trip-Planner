@@ -433,14 +433,79 @@ var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
 `;
 
 // Root template — header + canvas map placeholder + 4 sections, wrapped in view container.
+// Trip Summary card (canvas-side mirror of the inspector-side summary).
+// Mirrors MAP_PREVIEW_CANVAS_PLACEHOLDER: reuses `.td-insp-card` +
+// `.td-insp-card` chrome + the existing `.td-insp-summary` /
+// `.td-insp-summary-row` styles, but mounts in the canvas where the
+// user sees it without depending on the shell-inspector slot firing.
+// Row classes (.incomplete default; JS flips to .complete per row as
+// the form fills), data-attrs (data-field for completion bookkeeping,
+// data-bind="canvas-summary-*" for inline value writes), and i18n hooks
+// (data-i18n="designer.insp.summary.*") all match the inspector-side
+// INSPECTOR_TEMPLATE pattern so a future PR can dedupe both.
+var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
+<div class="td-insp-card td-canvas-summary-card" id="td-canvas-summary" aria-label="Trip summary placeholder">
+  <div class="td-insp-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">📋</span>
+      <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
+    </div>
+    <span class="ic" data-bind="canvas-summary-counter">0/6 REQ'D · 1 OPTIONAL</span>
+  </div>
+  <div class="td-insp-summary">
+    <div class="td-insp-summary-row incomplete" data-field="origin">
+      <span class="sr-l"><span class="sr-ico" aria-hidden="true">📍</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Origin</span></span>
+      <span class="sr-val" data-bind="canvas-summary-origin" data-i18n="designer.insp.summary.pending">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete" data-field="destination">
+      <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">Destination</span></span>
+      <span class="sr-status" data-bind="canvas-summary-dest" data-i18n="designer.insp.summary.optional" style="color: var(--td-text-tertiary);">Optional</span>
+    </div>
+    <div class="td-insp-summary-row incomplete" data-field="activity">
+      <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
+      <span class="sr-val" data-bind="canvas-summary-activity" data-i18n="designer.insp.summary.pending">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete" data-field="crew">
+      <span class="sr-l"><span class="sr-ico" aria-hidden="true">👤</span><span class="sr-name" data-i18n="designer.insp.summary.crew">Crew</span></span>
+      <span class="sr-val" data-bind="canvas-summary-crew" data-i18n="designer.insp.summary.pending">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete" data-field="start">
+      <span class="sr-l"><span class="sr-ico" aria-hidden="true">📅</span><span class="sr-name" data-i18n="designer.insp.summary.start">Start</span></span>
+      <span class="sr-val" data-bind="canvas-summary-start" data-i18n="designer.insp.summary.pending">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete" data-field="duration">
+      <span class="sr-l"><span class="sr-ico" aria-hidden="true">⏱️</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
+      <span class="sr-val" data-bind="canvas-summary-duration" data-i18n="designer.insp.summary.pending">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete" data-field="forecast">
+      <span class="sr-l"><span class="sr-ico" aria-hidden="true">📡</span><span class="sr-name" data-i18n="designer.insp.summary.forecast">Forecast</span></span>
+      <span class="sr-val" data-bind="canvas-summary-forecast" data-i18n="designer.insp.summary.pending">Pending</span>
+    </div>
+  </div>
+</div>
+`;
+
+// 2-column mirror of the mockup's app-shell layout:
+//   Column 1 (.td-canvas-forms):  WHERE / WHAT / WHEN / CONDITIONS
+//   Column 2 (.td-canvas-side):   MAP_PREVIEW / TRIP_SUMMARY (sticky)
+// HEADER spans full width above the grid. The outer .tripdesigner-view
+// keeps gap:12px so the header sits ~12px above the grid wrapper.
+// 1-column collapse happens at <1180px via CSS @media.
 var TRIPDESIGNER_TEMPLATE =
   '<div class="tripdesigner-view" id="tripdesigner-view">' +
     HEADER_TEMPLATE +
-    MAP_PREVIEW_CANVAS_PLACEHOLDER +
-    WHERE_TEMPLATE +
-    WHAT_TEMPLATE +
-    WHEN_TEMPLATE +
-    CONDITIONS_TEMPLATE +
+    '<div class="td-canvas-grid">' +
+      '<div class="td-canvas-forms">' +
+        WHERE_TEMPLATE +
+        WHAT_TEMPLATE +
+        WHEN_TEMPLATE +
+        CONDITIONS_TEMPLATE +
+      '</div>' +
+      '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
+        MAP_PREVIEW_CANVAS_PLACEHOLDER +
+        TRIP_SUMMARY_CANVAS_PLACEHOLDER +
+      '</aside>' +
+    '</div>' +
   '</div>';
 
 // ─── Constants & defaults ───────────────────────────────────────────────────
