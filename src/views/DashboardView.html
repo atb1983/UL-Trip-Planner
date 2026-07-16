@@ -1,20 +1,22 @@
 <!--
-  DashboardView.html — P2.1 PR-N — Welcome Hero chrome for the dashboard view.
-  =========================================================================
+  DashboardView.html — P2.1 PR-N — Dashboard view chrome (hero + 3 widgets).
+  ==========================================================================
   Source file included by src/views/index-shell.html via
     <?!= include('src/views/DashboardView.html'); ?>
   Resolves at build time via server/build-legacy-pipeline.js#resolveBundleFromString.
 
-  Scope (per user "do not do the 3 widgets part"):
-  - Provides the <style> block for the hero card, meta chips, action buttons.
-  - Provides the inline i18nDict literal (en + es) per AGENTS.md §i18n pattern.
-  - NO widget-grid CSS, NO canvas-head pills CSS, NO inspector content — those
-    land in P2.2 (Dashboard widgets).
+  Scope (per user "continue with the 3 widgets" + closeout):
+  - WelcomeHero chrome (.dashboard-hero-card, time-of-day gradient, chips, actions).
+  - Widget grid chrome (.dashboard-widget-grid + per-widget styles).
+  - Inline i18nDict literal (en + es) per AGENTS.md §i18n flat-key pattern —
+    includes hero keys + 12 new widget keys (3 widgets × ~4 keys each).
 
-  Markup lives in src/views/DashboardView.mjs as HERO_TEMPLATE (a JS string
-  const) so tests can mock trivially without depending on DOM <template>
-  cloning + jsdom. The visual structure mirrors the WelcomeHero block in
-  proposal/dashboard_mockup.html exactly.
+  Markup lives in src/views/DashboardView.mjs as DASHBOARD_TEMPLATE (a JS
+  string const) so tests can mock trivially without depending on DOM
+  <template> cloning + jsdom. Each widget owns its own template inside its
+  .mjs file (QuickActionWidget.mjs, ConditionsWidget.mjs,
+  LastAdventureWidget.mjs) and its own CSS lives here so the styles
+  cascade from the same <style> block as the hero.
 
   Re: tokens — uses var(--palette-success|warning|danger|cyan|blue|purple, hex)
   with explicit hex fallback so the page renders even before theme.css loads
@@ -23,6 +25,7 @@
   rest of the chrome. Inline rgba literals avoided per AGENTS.md §1.
 
   Tests: src/views/DashboardView.tests.js
+         src/views/widgets/{QuickActionWidget,ConditionsWidget,LastAdventureWidget}.tests.js
 -->
 
 <style>
@@ -192,10 +195,255 @@
     white-space: nowrap; border: 0;
   }
 
-  /* Reduced-motion respect — kill hover lift on the primary CTA */
+  /* ── Widget grid (P2.1 closeout — 3 widgets) ──────────────────── */
+
+  .dashboard-widget-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    padding: 14px 18px 16px 14px;
+  }
+  @media (max-width: 1180px) {
+    .dashboard-widget-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 767px) {
+    .dashboard-widget-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Base widget card chrome — mirrors proposal/dashboard_mockup.html .widget */
+  .widget {
+    background: rgba(15,23,42,var(--alpha-border-medium, 0.4));
+    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.06));
+    border-radius: var(--radius-lg, 16px);
+    padding: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+    position: relative;
+    overflow: hidden;
+  }
+  .widget:hover {
+    transform: translateY(-2px);
+    border-color: rgba(16,185,129,var(--alpha-brand-hover-border, 0.3));
+    box-shadow: 0 12px 30px rgba(16,185,129,0.10), inset 0 1px 1px rgba(255,255,255,0.03);
+  }
+  .widget .w-h {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .widget .w-h .w-emoji { font-size: 16px; }
+  .widget .w-h .w-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .widget .w-h .w-meta {
+    margin-left: auto;
+    font-size: 9.5px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  /* Quick-action widget (CTA card) — mirrors proposal mockup .qa-widget */
+  .qa-widget {
+    background:
+      linear-gradient(135deg, rgba(16,185,129,var(--alpha-brand-hover-bg, 0.1)) 0%, rgba(6,182,212,var(--alpha-border-soft, 0.06)) 100%),
+      rgba(15,23,42,var(--alpha-border-medium, 0.4));
+    border-color: rgba(16,185,129,0.30);
+  }
+  .qa-widget .w-title { color: var(--palette-success, #10b981); }
+  .qa-widget-body { padding: 6px 0 4px; }
+  .qa-widget-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 22px;
+    line-height: 1.1;
+    margin: 0 0 6px;
+  }
+  .qa-widget-sub {
+    font-size: 12px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.45;
+    margin: 0 0 14px;
+  }
+  .qa-widget-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 44px; /* WCAG 2.5.5 minimum touch target */
+    border-radius: 10px;
+    background: linear-gradient(135deg,
+      var(--palette-success, #10b981) 0%,
+      #059669 100%);
+    color: #fff;
+    font-weight: 800;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(16,185,129,0.35);
+    transition: all 0.15s ease;
+  }
+  .qa-widget-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .qa-widget-stats {
+    display: flex;
+    gap: 16px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed rgba(255,255,255,var(--alpha-border-soft, 0.06));
+  }
+  .qa-widget-stat {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+  }
+  .qa-widget-stat strong {
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 14px;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  /* Conditions widget — temperature + 4-cell grid */
+  .conditions-temp-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .cond-temp {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 36px;
+    line-height: 1;
+    margin: 4px 0 6px;
+  }
+  .conditions-feels {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .cond-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .cond-cell {
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
+    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.04));
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .cond-cell .k {
+    font-size: 8.5px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+  .cond-cell .v {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--text-primary, #f8fafc);
+    margin-top: 2px;
+  }
+  .conditions-empty-body {
+    padding: 6px 0 4px;
+  }
+  .conditions-empty-text {
+    font-size: 12px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.45;
+    margin: 0 0 14px;
+  }
+
+  /* Last adventure widget — image placeholder + body */
+  .adv-card {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+    min-height: 130px;
+  }
+  .adv-img {
+    width: 92px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    background:
+      linear-gradient(135deg, rgba(16,185,129,var(--alpha-brand-hover-bg, 0.2)) 0%, rgba(59,130,246,var(--alpha-brand-hover-bg, 0.2)) 100%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 14px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 14px),
+      #1a2236;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 6px;
+    font-size: 22px;
+  }
+  .adv-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .adv-name {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--text-primary, #f8fafc);
+    margin: 0;
+    line-height: 1.2;
+  }
+  .adv-meta {
+    font-size: 10.5px;
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 600;
+  }
+  .adv-stats {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 8px;
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 700;
+  }
+  .adv-stats span strong {
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    margin-right: 2px;
+  }
+  .last-adventure-empty-body {
+    padding: 6px 0 4px;
+  }
+  .last-adventure-empty-text {
+    font-size: 12px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.45;
+    margin: 0 0 14px;
+  }
+
+  /* Reduced-motion respect — kill hover lift on the primary CTAs + widget cards */
   @media (prefers-reduced-motion: reduce) {
-    .dashboard-qa-primary:hover { transform: none !important; filter: none !important; }
-    .dashboard-qa-btn { transition: none !important; }
+    .dashboard-qa-primary:hover,
+    .qa-widget-cta:hover,
+    .widget:hover { transform: none !important; filter: none !important; }
+    .dashboard-qa-btn,
+    .qa-widget-cta,
+    .widget { transition: none !important; }
   }
 </style>
 
@@ -204,8 +452,12 @@
   // by i18n.apply() (which scans for [data-i18n] elements and replaces
   // textContent with the locale-resolved string). Lives on window.i18nDict;
   // other pages Object.assign their own keys onto the same object.
+  //
+  // P2.1 closeout adds 12 widget keys for Quick Action, Conditions, and
+  // Last Adventure (the 3 widgets picked from the 6 in the mockup).
   window.i18nDict = window.i18nDict || {};
   Object.assign(window.i18nDict, {
+    // ── Hero keys (P2.1 ship) ───────────────────────────────────────
     'dashboard.hero.greeting.morning':   { en: 'GOOD MORNING, SCOUT',   es: 'BUENOS DÍAS, SCOUT' },
     'dashboard.hero.greeting.afternoon': { en: 'GOOD AFTERNOON, SCOUT', es: 'BUENAS TARDES, SCOUT' },
     'dashboard.hero.greeting.evening':   { en: 'GOOD EVENING, SCOUT',   es: 'BUENAS NOCHES, SCOUT' },
@@ -223,5 +475,31 @@
     'dashboard.hero.action.plan':      { en: '🚀 PLAN NEW TRIP',   es: '🚀 PLANEAR NUEVO VIAJE' },
     'dashboard.hero.action.resumeTip': { en: 'No saved draft — start a new trip to begin',
                                          es: 'No hay borrador — empieza un nuevo viaje' },
+
+    // ── Quick Action widget (P2.1 closeout) ─────────────────────────
+    'dashboard.widget.quickAction.title':           { en: 'Plan New Trip',            es: 'Planear Nuevo Viaje' },
+    'dashboard.widget.quickAction.heading':         { en: 'Where to next?',           es: '¿A dónde vamos?' },
+    'dashboard.widget.quickAction.sub':             { en: '7 fields, 4 quick presets. We will dial in the kit, weather window, and advisory.', es: '7 campos, 4 preajustes. Configuraremos el equipo, ventana climática y avisos.' },
+    'dashboard.widget.quickAction.cta':             { en: '🚀 START PLANNING →',      es: '🚀 EMPEZAR A PLANEAR →' },
+    'dashboard.widget.quickAction.stat.setupTime':  { en: 'avg setup time',           es: 'tiempo promedio' },
+    'dashboard.widget.quickAction.stat.presets':    { en: 'ready to use',             es: 'listos para usar' },
+    'dashboard.widget.quickAction.stat.inProgress': { en: 'in progress',              es: 'en progreso' },
+
+    // ── Conditions widget (P2.1 closeout) ──────────────────────────
+    'dashboard.widget.conditions.title':     { en: "Today's Conditions",                     es: 'Condiciones de hoy' },
+    'dashboard.widget.conditions.empty':     { en: 'Set home location to see conditions',     es: 'Configura tu ubicación base para ver el clima' },
+    'dashboard.widget.conditions.emptyCta':  { en: '📍 Set Location',                        es: '📍 Configurar ubicación' },
+    'dashboard.widget.conditions.cell.wind': { en: 'Wind',                                   es: 'Viento' },
+    'dashboard.widget.conditions.cell.rain': { en: 'Rain',                                   es: 'Lluvia' },
+    'dashboard.widget.conditions.cell.uv':   { en: 'UV',                                     es: 'UV' },
+    'dashboard.widget.conditions.cell.sun':  { en: 'Sun',                                    es: 'Sol' },
+
+    // ── Last Adventure widget (P2.1 closeout) ──────────────────────
+    'dashboard.widget.lastAdventure.title':      { en: 'Last Adventure',          es: 'Última Aventura' },
+    'dashboard.widget.lastAdventure.empty':      { en: 'Your first adventure awaits.', es: 'Tu primera aventura te espera.' },
+    'dashboard.widget.lastAdventure.emptyCta':   { en: '🚀 Plan Trip →',           es: '🚀 Planear Viaje →' },
+    'dashboard.widget.lastAdventure.km':         { en: 'km',                      es: 'km' },
+    'dashboard.widget.lastAdventure.elev':       { en: '↑',                       es: '↑' },
+    'dashboard.widget.lastAdventure.weight':     { en: 'base',                    es: 'base' },
   });
 </script>

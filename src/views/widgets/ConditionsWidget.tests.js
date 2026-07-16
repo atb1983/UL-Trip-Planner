@@ -1,0 +1,236 @@
+/**
+ * ConditionsWidget.tests.js — P2.1 PR-N — tests for the dashboard
+ * Conditions widget (weather preview + empty state when no home location).
+ *
+ * Coverage (5 groups):
+ *   1. Source check — no ESM, window-attached.
+ *   2. Mount populated state — weather data populates temp/wind/rain/uv/sunset.
+ *   3. Mount empty state — no homeLocation → "Set Location" CTA wired.
+ *   4. Locale folding — en vs es.
+ *   5. Unmount clears slot.
+ *
+ * Run:    node src/views/widgets/ConditionsWidget.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const WIDGET_DIR = path.join(__dirname);
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ConditionsWidget.mjs'), 'utf8');
+
+function buildMockSlot() {
+  const slot = {
+    id: 'slot-conditions',
+    _innerHTML: '',
+    _clickHandlers: {},
+    _textByFingerprint: {},
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    addEventListener(type, fn) {
+      if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
+      this._clickHandlers[type].push(fn);
+    },
+    querySelector(selector) {
+      const idMatch = /^#([a-z0-9-]+)$/i.exec(selector);
+      if (idMatch) {
+        const fp = 'id="' + idMatch[1] + '"';
+        if (this._innerHTML.indexOf(fp) === -1) return null;
+        return this._mkNode(fp);
+      }
+      const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
+      if (attrMatch) {
+        const fp = 'data-bind="' + attrMatch[1] + '"';
+        if (this._innerHTML.indexOf(fp) === -1) return null;
+        return this._mkNode(fp);
+      }
+      return null;
+    },
+    _mkNode(fp) {
+      const self = this;
+      const node = {
+        _text: self._textByFingerprint[fp] || '',
+        _fingerprint: fp,
+        _clickHandlers: self._clickHandlers,
+        set textContent(v) {
+          self._textByFingerprint[fp] = String(v);
+        },
+        get textContent() { return self._textByFingerprint[fp] || ''; },
+        addEventListener(type, fn) {
+          if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
+          self._clickHandlers[type].push(fn);
+        },
+      };
+      return node;
+    },
+  };
+  return slot;
+}
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const locale = opts.locale || 'en';
+  const i18n = (opts.overrides && opts.overrides.i18nDict) || {};
+  const prefs = (opts.overrides && opts.overrides.prefs) || null;
+  const weatherSvc = (opts.overrides && opts.overrides.weatherSvc) || null;
+  const locationClickCalls = (opts.overrides && opts.overrides.locationClickCalls) || [];
+
+  const win = {
+    localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    i18nDict: i18n,
+    navigator: { language: locale + '-XX' },
+    Preferences: prefs || { get() { return null; } },
+    WeatherService: weatherSvc || { getForecast() { return null; } },
+    globalHandleLocationBadgeClick: function () { locationClickCalls.push({ kind: 'locationClick' }); },
+    addEventListener() {},
+    console: console,
+  };
+  const sb = {
+    console: console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    document: {},
+    window: win,
+    Date: Date,
+  };
+  vm.createContext(sb);
+  return { sandbox: sb, locationClickCalls: locationClickCalls };
+}
+
+function minimalI18nDict() {
+  return {
+    'dashboard.widget.conditions.title': { en: "Today's Conditions", es: 'Condiciones de hoy' },
+    'dashboard.widget.conditions.empty': { en: 'Set home location to see conditions', es: 'Configura tu ubicación base para ver el clima' },
+    'dashboard.widget.conditions.emptyCta': { en: '📍 Set Location', es: '📍 Configurar ubicación' },
+    'dashboard.widget.conditions.cell.wind': { en: 'Wind', es: 'Viento' },
+    'dashboard.widget.conditions.cell.rain': { en: 'Rain', es: 'Lluvia' },
+    'dashboard.widget.conditions.cell.uv':   { en: 'UV',   es: 'UV' },
+    'dashboard.widget.conditions.cell.sun':  { en: 'Sun',  es: 'Sol' },
+  };
+}
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  await tester.group('ConditionsWidget.mjs: static source check (no ESM, window-attached)', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc),
+      'ConditionsWidget.mjs has NO `import ...;` statements');
+    t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
+      'ConditionsWidget.mjs has NO `export ...` statements');
+    t.assert(/window\.mountConditionsWidget\s*=/.test(mjsSrc),
+      'mount function attached to window.mountConditionsWidget');
+    t.assert(/window\.unmountConditionsWidget\s*=/.test(mjsSrc),
+      'unmount function attached to window.unmountConditionsWidget');
+    t.assert(/window\.refreshConditionsWidget\s*=/.test(mjsSrc),
+      'refresh function attached to window.refreshConditionsWidget');
+  });
+
+  await tester.group('mount populated state: weather data populates temp/wind/rain/uv/sun', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountConditionsWidget(slot, {
+      homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
+      weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, uv: 6, sunset: 1749453600 },
+    });
+    t.assert(slot._innerHTML.includes('conditions-widget-title'),
+      'populated template mounted');
+    t.assert(slot._innerHTML.includes("Today's Conditions"),
+      'widget title rendered');
+    t.assert(slot.querySelector('[data-bind="conditions-temp"]').textContent === '18°',
+      'temp rendered as 18°');
+    t.assert(slot.querySelector('[data-bind="conditions-wind"]').textContent === '18 km/h',
+      'wind rendered as 18 km/h');
+    t.assert(slot.querySelector('[data-bind="conditions-rain"]').textContent === '12%',
+      'rain rendered as 12%');
+    t.assert(slot.querySelector('[data-bind="conditions-uv"]').textContent === '6',
+      'uv rendered as 6');
+    t.assert(slot.querySelector('[data-bind="conditions-location"]').textContent === '📍 Mt Whitney, CA',
+      'location rendered with 📍 prefix');
+  });
+
+  await tester.group('mount empty state: no homeLocation → "Set Location" CTA wired', (t) => {
+    const i18n = minimalI18nDict();
+    const calls = [];
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, locationClickCalls: calls } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountConditionsWidget(slot, { homeLocation: null, weather: null });
+    t.assert(slot._innerHTML.includes('conditions-empty'),
+      'empty-state template mounted (class contains conditions-empty)');
+    t.assert(slot._innerHTML.includes('Set home location'),
+      'empty-state copy rendered');
+    const ctaBtn = slot.querySelector('#conditions-set-location-btn');
+    t.assert(ctaBtn, 'Set Location CTA button present in slot');
+    const handlers = slot._clickHandlers.click || [];
+    t.assert(handlers.length > 0, 'Set Location CTA has a click handler attached');
+    if (handlers.length > 0) handlers[0]({ type: 'click' });
+    t.assert(calls.length === 1,
+      'click fires window.globalHandleLocationBadgeClick (got ' + calls.length + ' calls)');
+  });
+
+  await tester.group('locale="es" renders Spanish translations in populated state', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountConditionsWidget(slot, {
+      homeLocation: { lat: 40.0, lng: -3.0, name: 'Madrid' },
+      weather: { temp: 22, feelsLike: 21, wind: 8, rain: 0, uv: 5, sunset: 1749453600 },
+      locale: 'es',
+    });
+    t.assert(slot._innerHTML.includes('Condiciones de hoy'),
+      'locale=es: widget.title renders Spanish');
+    t.assert(slot._innerHTML.indexOf("Today's Conditions") === -1,
+      'locale=es does NOT leak English title');
+  });
+
+  await tester.group('unmountConditionsWidget clears the slot', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountConditionsWidget(slot, {
+      homeLocation: { lat: 0, lng: 0 },
+      weather: { temp: 20, wind: 5, rain: 0, uv: 3, sunset: 1749453600 },
+    });
+    t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
+    sb.sandbox.window.unmountConditionsWidget(slot);
+    t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
+  });
+
+  return tester.report();
+}
+
+runTests()
+  .then(function (ok) { process.exit(ok ? 0 : 1); })
+  .catch(function (err) { console.error('Test runner crashed:', err); process.exit(2); });

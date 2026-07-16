@@ -214,6 +214,10 @@ function buildSandbox(opts) {
     removeItem(k) { delete this._store[k]; },
   };
 
+  const widgetMountCalls = (opts.overrides && opts.overrides.widgetMountCalls) || {
+    quickAction: [], conditions: [], lastAdventure: [],
+  };
+
   const win = {
     localStorage: localStorageMock,
     i18nDict: i18n,
@@ -222,6 +226,23 @@ function buildSandbox(opts) {
     globalShellMode: shellMode,
     addEventListener() {},
     console: console,
+    // ── Widget mount stubs (P2.1 closeout) ────────────────────────
+    // Each widget's mount() is mocked to record the slotEl it was called
+    // with. The real widgets (QuickActionWidget.mjs, etc.) are NOT
+    // loaded by these tests — the DashboardView orchestrator only checks
+    // `typeof window.mountXxxWidget === 'function'` then calls it. The
+    // stubs also push the slot element into widgetMountCalls so the test
+    // can verify orchestrator wiring without depending on the widget
+    // .mjs files (per-widget tests live in src/views/widgets/*.tests.js).
+    mountQuickActionWidget: function (slotEl, _props) {
+      widgetMountCalls.quickAction.push({ slot: slotEl, props: _props || {} });
+    },
+    mountConditionsWidget: function (slotEl, _props) {
+      widgetMountCalls.conditions.push({ slot: slotEl, props: _props || {} });
+    },
+    mountLastAdventureWidget: function (slotEl, _props) {
+      widgetMountCalls.lastAdventure.push({ slot: slotEl, props: _props || {} });
+    },
   };
 
   const canvas = buildMockCanvas();
@@ -412,6 +433,63 @@ async function runTests() {
     t.assert(sb.canvas._innerHTML.length > 0, 'precondition: mount populated canvas');
     sb.sandbox.window.globalUnmountDashboardView(sb.canvas);
     t.assert(sb.canvas._innerHTML === '', 'unmount: innerHTML cleared to empty string');
+  });
+
+  // ─── P2.1 closeout: widget grid + orchestrator (Groups 9 + 10) ─────
+
+  // Group 9 — Widget grid markup rendered into the canvas (3 empty slots
+  // with stable ids for the orchestrator to mount into).
+  await tester.group('widget grid markup: canvas contains 3 stable slot ids for orchestrator mount', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    t.assert(sb.canvas._innerHTML.includes('dashboard-widget-grid'),
+      'canvas contains the .dashboard-widget-grid container');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-quick-action"') !== -1,
+      'slot-quick-action div present (QuickActionWidget target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-conditions"') !== -1,
+      'slot-conditions div present (ConditionsWidget target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-last-adventure"') !== -1,
+      'slot-last-adventure div present (LastAdventureWidget target)');
+  });
+
+  // Group 10 — Orchestrator calls each widget mount exactly once with
+  // the correct slot element + props (locale propagated from the hero).
+  await tester.group('orchestrator calls each widget mount with the correct slot + locale prop', (t) => {
+    const i18n = minimalI18nDict();
+    const widgetMountCalls = { quickAction: [], conditions: [], lastAdventure: [] };
+    const sb = buildSandbox({ dateHour: 10, locale: 'es', overrides: { i18nDict: i18n, widgetMountCalls: widgetMountCalls } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+
+    // Each widget mount called exactly once.
+    t.assert(widgetMountCalls.quickAction.length === 1,
+      'mountQuickActionWidget called exactly once (got ' + widgetMountCalls.quickAction.length + ')');
+    t.assert(widgetMountCalls.conditions.length === 1,
+      'mountConditionsWidget called exactly once (got ' + widgetMountCalls.conditions.length + ')');
+    t.assert(widgetMountCalls.lastAdventure.length === 1,
+      'mountLastAdventureWidget called exactly once (got ' + widgetMountCalls.lastAdventure.length + ')');
+
+    // Each call received the correct slot element (mock node returned by
+    // canvas.querySelector('#slot-...')).
+    const qaSlot = widgetMountCalls.quickAction[0] && widgetMountCalls.quickAction[0].slot;
+    const condSlot = widgetMountCalls.conditions[0] && widgetMountCalls.conditions[0].slot;
+    const laSlot = widgetMountCalls.lastAdventure[0] && widgetMountCalls.lastAdventure[0].slot;
+    t.assert(qaSlot && qaSlot._fingerprint === 'id="slot-quick-action"',
+      'QuickAction slot fingerprint matches slot-quick-action (got `' + (qaSlot && qaSlot._fingerprint) + '`)');
+    t.assert(condSlot && condSlot._fingerprint === 'id="slot-conditions"',
+      'Conditions slot fingerprint matches slot-conditions (got `' + (condSlot && condSlot._fingerprint) + '`)');
+    t.assert(laSlot && laSlot._fingerprint === 'id="slot-last-adventure"',
+      'LastAdventure slot fingerprint matches slot-last-adventure (got `' + (laSlot && laSlot._fingerprint) + '`)');
+
+    // Locale propagated from the hero to each widget's props.
+    t.assert(widgetMountCalls.quickAction[0].props.locale === 'es',
+      'QuickAction props.locale = es (locale propagated from hero)');
+    t.assert(widgetMountCalls.conditions[0].props.locale === 'es',
+      'Conditions props.locale = es (locale propagated from hero)');
+    t.assert(widgetMountCalls.lastAdventure[0].props.locale === 'es',
+      'LastAdventure props.locale = es (locale propagated from hero)');
   });
 
   return tester.report();

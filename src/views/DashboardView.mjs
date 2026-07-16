@@ -1,38 +1,43 @@
 /**
- * DashboardView.mjs — P2.1 PR-N — WelcomeHero mount for the dashboard view.
- * ===========================================================================
+ * DashboardView.mjs — P2.1 PR-N — WelcomeHero + 3-widget orchestrator.
+ * =========================================================================
  *
- * Owns the shell's canvas slot via globalShellRegistry. Mounts the
- * <WelcomeHero> block from proposal/dashboard_mockup.html (5xx of the canvas).
- * Defer to P2.2 for the widget grid (Quick Action / Conditions / Last Adventure /
- * Inspiration / Lifetime Stats / Recent Activity).
+ * Owns the shell's canvas slot via globalShellRegistry. Mounts:
+ *   1. The WelcomeHero block from proposal/dashboard_mockup.html
+ *      (time-of-day greeting + sub-quote + 5 meta chips + 3 actions).
+ *   2. A 3-col responsive widget grid containing:
+ *      - QuickActionWidget (CTA card — opens Trip Designer)
+ *      - ConditionsWidget   (live weather preview + empty state)
+ *      - LastAdventureWidget (most recent trip card + empty state)
+ *
+ * Widget SRP: each widget is its own file (SRP + OCP per roadmap line
+ * 223-228). Adding a 4th widget = drop a new .mjs file + 1-line call
+ * in the orchestrator below + 1 include in index-shell.html.
  *
  * Mount contract:
  *   globalMountDashboardView(canvasEl, props = {}) → fills canvasEl.innerHTML
  *     - props.dateHour (number 0-23): overrides new Date().getHours() for tests
  *     - props.stats (object): overrides localStorage reads ({ tripsCount, totalKm, level })
+ *     - props.locale ('en'|'es'): default: detectLocale()
+ *     - props.quickActionDrafts (number): override TripLogsRepository.getDrafts()
  *
  * Internationalization: walks [data-i18n] elements and reads
- * window.i18nDict[key][currentLocale]. Falls back to en if locale missing.
- * The i18nDict literal lives in src/views/DashboardView.html (Object.assign
- * per AGENTS.md §i18n flat-key pattern) so the source of truth is co-located
- * with the CSS that styles the strings.
+ * window.i18nDict[key][currentLocale]. The i18nDict literal lives in
+ * src/views/DashboardView.html (Object.assign per AGENTS.md §i18n
+ * flat-key pattern) so the source of truth is co-located with the CSS
+ * that styles the strings.
  *
  * Conventions (mirrors src/shell/chrome/RailMounts.mjs):
  *   - NO `import` statements (GAS include-pipeline gotcha).
  *   - NO `export` statements (window-attached; the .tests.js uses vm.runInContext).
  *   - Auto-registers itself with globalShellRegistry at module init.
  *
- * Tests: src/views/DashboardView.tests.js (8 groups).
+ * Tests: src/views/DashboardView.tests.js (8 → 10 groups after P2.1 closeout).
  */
 
-// ─── HERO_TEMPLATE ──────────────────────────────────────────────────────────
-// Markup lives here (not the .html file) so tests can construct/inspect it
-// without DOM <template> cloning + jsdom. data-i18n keys reference the inline
-// i18nDict literal in src/views/DashboardView.html.
-//
-// Visual fidelity: mirrors proposal/dashboard_mockup.html lines 290-326 (.hero
-// block) — same emoji + greeting + sub-quote + 5 meta chips + 3 actions.
+// ─── Templates ──────────────────────────────────────────────────────────────
+// Hero block lives at the top of the canvas (grid-area: header via .dashboard-hero
+// class). Widget grid lives below (3-col responsive).
 const HERO_TEMPLATE = `
 <section class="dashboard-hero" aria-labelledby="dashboard-hero-heading">
   <div class="dashboard-hero-card">
@@ -78,6 +83,21 @@ const HERO_TEMPLATE = `
 </section>
 `;
 
+// Empty slot divs — each widget's mount() fills its slot's innerHTML.
+// IDs are stable so future test mocks (and P3.x hot-reload) can target them.
+const WIDGET_GRID_TEMPLATE = `
+<div class="dashboard-widget-grid" id="dashboard-widget-grid">
+  <div id="slot-quick-action"></div>
+  <div id="slot-conditions"></div>
+  <div id="slot-last-adventure"></div>
+</div>
+`;
+
+// DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE (concatenated at
+// mount time). Kept as separate consts so the hero test surface remains
+// stable + widget slot IDs are visibly anchored in their own block.
+const DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE;
+
 // ─── Constants & defaults ──────────────────────────────────────────────────
 
 const SUPPORTED_LOCALES = ['en', 'es'];
@@ -99,6 +119,17 @@ function detectLocale() {
     const lang = String(navigator.language).slice(0, 2).toLowerCase();
     if (SUPPORTED_LOCALES.indexOf(lang) !== -1) return lang;
   }
+  // Fallback: also check window.navigator. In a real browser, `navigator`
+  // and `window.navigator` are the same object — but in vm.runInContext
+  // sandboxes the global `navigator` is undefined while `window.navigator`
+  // can be present (tests set `window.navigator = { language: ... }` to
+  // simulate browser env). This branch keeps detectLocale working in both.
+  try {
+    if (window.navigator && window.navigator.language) {
+      const lang = String(window.navigator.language).slice(0, 2).toLowerCase();
+      if (SUPPORTED_LOCALES.indexOf(lang) !== -1) return lang;
+    }
+  } catch (_) { /* swallow */ }
   return 'en';
 }
 
@@ -128,14 +159,9 @@ function resolveTimeOfDay(hour) {
  * accept multiple shapes and return zero defaults for missing data —
  * the hero never throws on missing storage.
  *
- * Tries in order: 'td_trips' (array) → 'td_trip_logs' (array) →
- * 'td_user_stats' (already aggregated) → mockup zeros.
- *
- * Returns the last-resort defaults (0 trips, 0 km, 'Scout' level) until
- * P3 ships trip-state writes to `td_trips` / `td_user_stats`. P2.1
- * doesn't write to those keys; reading them now just returns the
- * defaults. When P3.1 ships the wizard, this function starts returning
- * real numbers without changes here.
+ * Tries in order: 'td_user_stats' (already aggregated) → 'td_trips'
+ * (array, count + km aggregate) → 'td_trip_logs' (alternate array key)
+ * → mockup zeros.
  *
  * @returns {{tripsCount: number, totalKm: number, level: string}}
  */
@@ -180,7 +206,7 @@ function globalGetDashboardHeroStats() {
  * time-of-day — the key is computed at runtime).
  *
  * Pure substring replace — cheap, no DOM traversal needed. Sufficient
- * because HERO_TEMPLATE has no nested elements with textContent.
+ * because DASHBOARD_TEMPLATE has no nested elements with textContent.
  *
  * @param {string} rootHtml - the HTML to mutate
  * @param {string} locale - 'en' | 'es'
@@ -188,13 +214,13 @@ function globalGetDashboardHeroStats() {
  */
 function applyI18n(rootHtml, locale) {
   // WARNING: regex-based HTML mutator (limitation per code-reviewer
-  // closeout). Works for HERO_TEMPLATE because the template is FLAT —
+  // closeout). Works for DASHBOARD_TEMPLATE because the template is FLAT —
   // no nested children inside [data-i18n] spans, no mixed tag levels. If
-  // HERO_TEMPLATE ever gains nested elements inside a data-i18n span (e.g.,
-  // `<button><span data-i18n="x">y</span> more</button>`), the regex would
-  // match the outer span and swallow the trailing text. Migration path:
-  // replace this with a DOM walker (parse rootHtml via DOMParser, walk
-  // [data-i18n] nodes, serialize back).
+  // DASHBOARD_TEMPLATE ever gains nested elements inside a data-i18n span
+  // (e.g., `<button><span data-i18n="x">y</span> more</button>`), the
+  // regex would match the outer span and swallow the trailing text.
+  // Migration path: replace this with a DOM walker (parse rootHtml via
+  // DOMParser, walk [data-i18n] nodes, serialize back).
   if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
   if (typeof window === 'undefined' || !window.i18nDict) return rootHtml;
   const dict = window.i18nDict;
@@ -220,11 +246,19 @@ function applyI18n(rootHtml, locale) {
 }
 
 /**
- * Mount the WelcomeHero into a canvas slot. Idempotent: re-mounting
- * cleanly replaces prior innerHTML before re-applying.
+ * Mount the WelcomeHero + 3-widget grid into a canvas slot. Idempotent:
+ * re-mounting cleanly replaces prior innerHTML before re-applying.
+ *
+ * Orchestrator sequence:
+ *   1. Compute time-of-day, hero stats, locale.
+ *   2. Build the localized DASHBOARD_TEMPLATE (hero + empty widget slots).
+ *   3. Set canvas innerHTML (hero renders with locale strings; slots empty).
+ *   4. Mutate post-render DOM (hero emoji, greeting, stats data-bind spans).
+ *   5. Wire hero action buttons (Resume/Import aria-disabled, Plan gated).
+ *   6. Call each widget's mount() with its slot element + props (if registered).
  *
  * @param {Element} canvasEl - the #shell-canvas container
- * @param {{dateHour?: number, stats?: object, locale?: string}} [props]
+ * @param {{dateHour?: number, stats?: object, locale?: string, quickActionDrafts?: number}} [props]
  */
 function globalMountDashboardView(canvasEl, props) {
   props = props || {};
@@ -235,7 +269,7 @@ function globalMountDashboardView(canvasEl, props) {
   const locale = props.locale || detectLocale();
 
   // Apply i18n first so the final innerHTML is locale-correct.
-  const localized = applyI18n(HERO_TEMPLATE, locale);
+  const localized = applyI18n(DASHBOARD_TEMPLATE, locale);
 
   // Insert into the canvas.
   canvasEl.innerHTML = localized;
@@ -264,6 +298,7 @@ function globalMountDashboardView(canvasEl, props) {
   const levelEl = canvasEl.querySelector('[data-bind="level"]');
   if (levelEl) levelEl.textContent = stats.level;
 
+  // Wire hero action buttons.
   // Wire action buttons. Use planNew.addEventListener (NOT the global
   // typeof addEventListener === 'function' check) — the latter fails in
   // vm.runInContext test sandboxes that don't expose addEventListener as a
@@ -307,28 +342,119 @@ function globalMountDashboardView(canvasEl, props) {
   if (importBtn) importBtn.setAttribute('aria-disabled', 'true');
   const resumeBtn = canvasEl.querySelector('#dashboard-btn-resume');
   if (resumeBtn) resumeBtn.setAttribute('aria-disabled', 'true');
+
+  // ── Widget orchestration ────────────────────────────────────────
+  // Each widget's mount() reads its own slot's data, applies its own
+  // i18n walker, and wires its own click handlers. Defensive (typeof
+  // === 'function') so a missing widget .mjs (build-pipeline hiccup,
+  // future refactor) doesn't crash the whole dashboard. Widgets also
+  // accept props (dateHour, stats, locale, draftsCount) so tests can
+  // inject deterministic data without faking localStorage / services.
+  //
+  // The orchestrator hands each widget the same locale the hero used,
+  // so locale toggling (en ↔ es) propagates uniformly. Drafts count
+  // is read defensively from window.TripLogsRepository and passed to
+  // QuickActionWidget as a prop override.
+  let quickActionDrafts = props.quickActionDrafts;
+  if (typeof quickActionDrafts !== 'number') {
+    try {
+      const repo = window.TripLogsRepository;
+      if (repo && typeof repo.getDrafts === 'function') {
+        const drafts = repo.getDrafts();
+        if (Array.isArray(drafts)) quickActionDrafts = drafts.length;
+      }
+    } catch (_) { /* leave undefined → widget falls back to 0 */ }
+  }
+
+  if (typeof window.mountQuickActionWidget === 'function') {
+    try {
+      window.mountQuickActionWidget(
+        canvasEl.querySelector('#slot-quick-action'),
+        { locale: locale, draftsCount: quickActionDrafts }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] QuickActionWidget mount failed:', e && e.message);
+      }
+    }
+  }
+  if (typeof window.mountConditionsWidget === 'function') {
+    try {
+      window.mountConditionsWidget(
+        canvasEl.querySelector('#slot-conditions'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] ConditionsWidget mount failed:', e && e.message);
+      }
+    }
+  }
+  if (typeof window.mountLastAdventureWidget === 'function') {
+    try {
+      window.mountLastAdventureWidget(
+        canvasEl.querySelector('#slot-last-adventure'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] LastAdventureWidget mount failed:', e && e.message);
+      }
+    }
+  }
 }
 
 /**
- * Tear down the hero. Sets innerHTML to empty string so the canvas slot
- * is reclaimable by another view (TripDesignerView in P3, ActiveTripView
- * in P4). Idempotent.
+ * Tear down the hero + widgets. Sets innerHTML to empty string so the
+ * canvas slot is reclaimable by another view (TripDesignerView in P3,
+ * ActiveTripView in P4). Idempotent.
  *
  * @param {Element} canvasEl
  */
 function globalUnmountDashboardView(canvasEl) {
   if (!canvasEl) return;
+  // Defensive: call each widget's unmount before clearing the canvas
+  // (their slots disappear with the innerHTML wipe, but explicit
+  // unmount gives widgets a chance to clean up timers / listeners).
+  if (typeof window.unmountQuickActionWidget === 'function') {
+    try { window.unmountQuickActionWidget(canvasEl.querySelector('#slot-quick-action')); } catch (_) {}
+  }
+  if (typeof window.unmountConditionsWidget === 'function') {
+    try { window.unmountConditionsWidget(canvasEl.querySelector('#slot-conditions')); } catch (_) {}
+  }
+  if (typeof window.unmountLastAdventureWidget === 'function') {
+    try { window.unmountLastAdventureWidget(canvasEl.querySelector('#slot-last-adventure')); } catch (_) {}
+  }
   canvasEl.innerHTML = '';
 }
 
 ///
-/// refresh(data) — deferred to P2.2 (live-update when stats change). For
-/// now it's a no-op stub so callers that depend on the contract from
-/// proposal/implementation_roadmap.md §3 Target architecture don't crash.
+/// refresh(data) — live-update hero stats + widget data. Used when
+/// localStorage changes (e.g., user adds a trip). Re-mounts the whole
+/// canvas for simplicity; widgets get fresh data via their own
+/// refresh(slotEl, data) hooks.
+/// function globalRefreshDashboardView(data)
+///   - data.stats: { tripsCount, totalKm, level } — overrides localStorage
+///   - data.trip: most recent trip log (for LastAdventureWidget refresh)
+///   - data.weather: weather data (for ConditionsWidget refresh)
 ///
-function globalRefreshDashboardView(_data) {
-  // Deferred: P2.2 metrics live-update. Stub exists to satisfy the
-  // mount(canvasEl, props) / unmount() / refresh(data) trio.
+function globalRefreshDashboardView(data) {
+  if (typeof window === 'undefined') return;
+  const canvasEl = (window.document && window.document.getElementById)
+    ? window.document.getElementById('shell-canvas')
+    : null;
+  if (!canvasEl) return;
+  // Re-mount the hero (stats will refresh from data.stats || localStorage).
+  const props = {};
+  if (data && data.stats) props.stats = data.stats;
+  globalMountDashboardView(canvasEl, props);
+  // Push data to widgets via their own refresh hooks (defensive).
+  if (data && data.weather && typeof window.refreshConditionsWidget === 'function') {
+    try { window.refreshConditionsWidget(canvasEl.querySelector('#slot-conditions'), { weather: data.weather }); } catch (_) {}
+  }
+  if (data && data.trip && typeof window.refreshLastAdventureWidget === 'function') {
+    try { window.refreshLastAdventureWidget(canvasEl.querySelector('#slot-last-adventure'), { trip: data.trip }); } catch (_) {}
+  }
 }
 
 // ─── Auto-registration ─────────────────────────────────────────────────────
