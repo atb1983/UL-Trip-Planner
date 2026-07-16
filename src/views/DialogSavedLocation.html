@@ -1189,6 +1189,7 @@
   <div id="history-dropdown-container" class="hidden" style="position: absolute; z-index: 1001;"></div>
 
   <script>
+    <?!= include('src/views/savedLocationView'); ?>
     /**
      * Phase 50 PR-N: migrated mount to globalShowSharedModal (iframe-wrapped
      * via _smcWrapServerHtmlInIframe). The legacy call sites in this dialog
@@ -1235,9 +1236,9 @@
      * @param {*} v - any JSON-serialisable value (string, number, etc.)
      * @returns {string} - JSON string with `"` and `&` HTML-entity-encoded
      */
-    function _attrJs(v) {
+    var _attrJs = window._attrJs || function (v) {
       return JSON.stringify(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-    }
+    };
 
     /**
      * Build the HTML for the per-card "View in app map" button. Hoisted
@@ -1254,7 +1255,7 @@
      * @param {boolean} isProUser - when false, returns '' (button hidden)
      * @returns {string} the button HTML, or '' if the user isn't Pro
      */
-    function _renderInAppMapBtn(lat, lon, name, isProUser) {
+    var _renderInAppMapBtn = window._renderInAppMapBtn || function (lat, lon, name, isProUser) {
       if (!isProUser) return '';
       const safeName = _attrJs(name);
       // Close the saved dialog first so the map modal — which lives on
@@ -1311,13 +1312,13 @@
      * (PluginKeyAvailability exists? computeStatus exists? result
      * has `demo === true`?) is expressed exactly once.
      */
-    function _isWeatherDemo() {
+    var _isWeatherDemo = window._isWeatherDemo || function () {
       const PKA = window.PluginKeyAvailability;
       if (!PKA || typeof PKA.computeStatus !== 'function') return false;
       try { return PKA.computeStatus('weather')?.demo === true; } catch (_) { return false; }
     }
 
-    function _renderFavoritesDemoBanner() {
+    var _renderFavoritesDemoBanner = window._renderFavoritesDemoBanner || function () {
       if (!_isWeatherDemo()) return '';
       // _isWeatherDemo returned TRUE, so PluginKeyAvailability exists
       // and computeStatus is a function — access is safe.
