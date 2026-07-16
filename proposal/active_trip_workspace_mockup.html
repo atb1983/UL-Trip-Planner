@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1280" />
+<title>Trip Dialed — Active Trip Workspace Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;700;800;850;900&display=swap" rel="stylesheet">
+<style>
+  /* ── Project design tokens ──────────────────────────────────────── */
+  :root {
+    --bg-dark: hsl(210, 10%, 8%);
+    --bg-mid:  hsl(210, 15%, 12%);
+    --bg-card: hsl(210, 12%, 15%);
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-tertiary: #64748b;
+    --accent: #06b6d4;
+    --accent-blue: #3b82f6;
+    --accent-purple: #a78bfa;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --critical: #ef4444;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.12);
+    --glass: rgba(15, 23, 42, 0.55);
+    --glass-strong: rgba(7, 10, 19, 0.75);
+    --radius-sm: 8px;
+    --radius: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    --shadow-hover: 0 12px 30px rgba(6,182,212,0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg-dark); color: var(--text-primary); font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; }
+  body {
+    background:
+      radial-gradient(circle at 18% 14%, rgba(6,182,212,0.10) 0%, transparent 38%),
+      radial-gradient(circle at 82% 86%, rgba(59,130,246,0.08) 0%, transparent 42%),
+      var(--bg-dark);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .display { font-family: 'Outfit', sans-serif; letter-spacing: -0.3px; }
+  .eyebrow { font-size: 9px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-secondary); }
+  .muted { color: var(--text-secondary); }
+  .dim { color: var(--text-tertiary); }
+
+  /* ── Layout grid ─────────────────────────────────────────────────── */
+  .app {
+    display: grid;
+    grid-template-rows: 28px auto 1fr 28px;
+    grid-template-columns: 56px 1fr 420px;
+    grid-template-areas:
+      "topbar topbar topbar"
+      "header  header  header"
+      "rail    canvas  inspector"
+      "footer  footer  footer";
+    height: 100vh;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+
+  /* ── Top bar ─────────────────────────────────────────────────────── */
+  .topbar { grid-area: topbar; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .brand { display: flex; align-items: center; gap: 8px; font-family: 'Outfit'; font-weight: 850; font-size: 14px; }
+  .brand-mark { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #4facfe 0%, #1d4ed8 100%); display: flex; align-items: center; justify-content: center; font-size: 12px; box-shadow: 0 2px 10px rgba(79,170,251,0.4); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 10px; color: var(--text-secondary); }
+  .badge-pro { background: rgba(241,196,15,0.15); color: #f1c40f; border: 1px solid rgba(241,196,15,0.35); padding: 1px 5px; border-radius: 3px; font-weight: 800; }
+  .user-pill { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 2px 8px 2px 2px; border-radius: 14px; }
+  .user-pill .av { width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900; color: white; }
+  .user-pill .name { font-size: 10px; font-weight: 700; }
+
+  /* ── Trip card header ────────────────────────────────────────────── */
+  .trip-header { grid-area: header; padding: 14px 18px 16px 14px; }
+  .trip-card {
+    background:
+      linear-gradient(135deg, rgba(6,182,212,0.06) 0%, transparent 60%),
+      var(--glass-strong);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: var(--radius-xl);
+    padding: 18px 22px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.05);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    position: relative;
+    overflow: hidden;
+  }
+  .trip-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 5px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-blue) 50%, var(--accent-purple) 100%);
+    opacity: 0.95;
+    box-shadow: 0 0 18px rgba(6,182,212,0.4);
+  }
+  .trip-card .row1 { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; }
+  .trip-card .peak { font-size: 28px; }
+  .trip-card h1 {
+    margin: 0; font-family: 'Outfit'; font-weight: 850; font-size: 22px; letter-spacing: -0.2px; line-height: 1.05;
+    background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .trip-card .sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .trip-card .quick-acts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .qa-btn {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary); border-radius: 8px; padding: 6px 10px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .qa-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .qa-primary {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff; font-weight: 800; box-shadow: 0 4px 14px rgba(16,185,129,0.4);
+    border-color: rgba(16,185,129,0.3);
+    padding: 8px 14px; font-size: 11px;
+  }
+  .qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    padding: 4px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 700; color: var(--text-secondary);
+  }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .chip.ok .dot { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
+  .chip.warn .dot { background: var(--warning); }
+  .chip .num { color: var(--accent); font-family: 'Outfit'; font-weight: 850; font-size: 11px; }
+
+  .strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.06); }
+  .strip > .chip { padding: 5px 12px; }
+  .progress {
+    flex: 1; min-width: 180px; height: 8px; background: rgba(255,255,255,0.05); border-radius: 99px; overflow: hidden; position: relative;
+  }
+  .progress .bar { position: absolute; inset: 0 35% 0 0; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-blue) 100%); box-shadow: 0 0 10px rgba(6,182,212,0.5); }
+  .progress-label { font-size: 9px; color: var(--text-tertiary); letter-spacing: 1px; text-transform: uppercase; font-weight: 800; }
+  .progress-num { font-family: 'Outfit'; font-weight: 850; font-size: 11px; color: var(--text-primary); margin-right: 8px; }
+
+  /* ── Rail ────────────────────────────────────────────────────────── */
+  .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .rail-icon {
+    width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: var(--text-secondary); cursor: pointer; transition: all 0.15s ease;
+    position: relative;
+  }
+  .rail-icon:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+  .rail-icon.active { background: linear-gradient(135deg, rgba(6,182,212,0.18) 0%, rgba(59,130,246,0.05) 100%); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(6,182,212,0.35); }
+  .rail-icon.active::before { content: ''; position: absolute; left: -8px; top: 10px; bottom: 10px; width: 3px; border-radius: 99px; background: var(--accent); box-shadow: 0 0 8px rgba(6,182,212,0.6); }
+  .rail-spacer { flex: 1; }
+
+.rail-tooltip {
+    position: absolute; left: 50px; top: 50%; transform: translateY(-50%);
+    background: rgba(15,23,42,0.96); border: 1px solid rgba(255,255,255,0.12);
+    padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5); z-index: 100;
+  }
+  .rail-icon:hover .rail-tooltip { opacity: 1; }
+
+  /* ── Canvas ──────────────────────────────────────────────────────── */
+  .canvas { grid-area: canvas; padding: 14px 14px 14px 12px; overflow-y: auto; }
+  .canvas-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
+  .canvas-title { font-family: 'Outfit'; font-weight: 850; font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-secondary); }
+  .canvas-tools { display: flex; align-items: center; gap: 6px; }
+  .pill {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    padding: 4px 9px; border-radius: 99px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .pill:hover { color: var(--text-primary); }
+  .pill.on { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.3); color: var(--accent); }
+
+  .briefing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card {
+    background: rgba(15,23,42,0.4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .card:hover { transform: translateY(-2px); border-color: rgba(6,182,212,0.25); box-shadow: var(--shadow-hover); }
+  .card.expanded { transform: none; }
+  .card.expanded:hover { transform: none; border-color: rgba(255,255,255,0.1); }
+  .card h3 {
+    margin: 0 0 10px; font-family: 'Outfit'; font-weight: 800; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card.expanded h3 { color: var(--text-primary); border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px; margin-bottom: 12px; }
+  .card .twist {
+    margin-left: auto; transition: transform 0.25s ease; font-size: 10px; color: var(--text-tertiary);
+  }
+  .card.expanded .twist { transform: rotate(90deg); }
+  .collapse { display: none; }
+  .card.expanded .collapse { display: block; }
+  .card.expanded .preview { display: none; }
+
+  /* ── Briefing cards ─────────────────────────────────────────────── */
+  .weather-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .weather-tile {
+    flex: 1; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04);
+    border-radius: var(--radius); padding: 10px; text-align: center;
+  }
+  .weather-tile .d { font-size: 9px; color: var(--text-tertiary); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+  .weather-tile .i { font-size: 22px; margin: 4px 0; }
+  .weather-tile .h { font-size: 13px; font-weight: 800; color: var(--text-primary); font-family: 'Outfit'; }
+  .weather-tile .l { font-size: 9px; color: var(--text-secondary); font-family: monospace; }
+
+  .big-temp { display: flex; align-items: baseline; gap: 6px; }
+  .big-temp .v { font-family: 'Outfit'; font-weight: 850; font-size: 38px; line-height: 1; color: var(--text-primary); }
+  .big-temp .u { font-size: 18px; color: var(--text-secondary); font-weight: 700; }
+  .weather-meta { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 12px; }
+  .meta-cell { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04); border-radius: 8px; padding: 7px 8px; text-align: center; }
+  .meta-cell .k { font-size: 8px; color: var(--text-tertiary); font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; }
+  .meta-cell .v { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--accent); margin-top: 2px; }
+
+  /* Advice card */
+  .advice-list { display: flex; flex-direction: column; gap: 10px; }
+  .advice-item { display: flex; gap: 10px; padding: 9px 11px; background: rgba(255,255,255,0.015); border: 1px solid rgba(255,255,255,0.04); border-radius: 10px; }
+  .advice-item .ai { font-size: 18px; flex-shrink: 0; }
+  .advice-item .at { font-size: 12px; color: var(--text-primary); font-weight: 600; line-height: 1.35; }
+  .advice-item .as { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* Lunar */
+  .lunar-wrap { display: flex; align-items: center; gap: 14px; }
+  .moon {
+    width: 86px; height: 86px; border-radius: 50%; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 30% 30%, #fef3c7 0%, #d1d5db 60%, #64748b 100%);
+    box-shadow: inset -15px -10px 30px rgba(0,0,0,0.45), 0 0 24px rgba(254,243,199,0.18);
+    flex-shrink: 0;
+  }
+  .moon::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 35%; background: linear-gradient(90deg, transparent 0%, #0b0f19 50%, #0b0f19 100%); }
+  .lunar-info { display: flex; flex-direction: column; gap: 4px; }
+  .lunar-info .name { font-family: 'Outfit'; font-weight: 800; font-size: 15px; }
+  .lunar-info .pct { font-family: 'Outfit'; font-weight: 850; font-size: 11px; color: var(--accent); }
+  .lunar-info .small { font-size: 10px; color: var(--text-secondary); }
+
+  /* Sky timeline (collapsed preview) */
+  .timeline-mini { display: flex; align-items: center; gap: 4px; height: 24px; }
+  .timeline-mini .bar { flex: 1; height: 8px; background: linear-gradient(90deg, #1e40af 0%, #f59e0b 35%, #fbbf24 60%, #f97316 80%, #1e293b 100%); border-radius: 4px; opacity: 0.85; }
+
+  /* Card preview (when collapsed) */
+  .preview-row { display: flex; align-items: center; gap: 10px; }
+  .preview-row .pi { font-size: 28px; }
+  .preview-row .pt { display: flex; flex-direction: column; gap: 2px; }
+  .preview-row .pt .tk { font-family: 'Outfit'; font-weight: 850; font-size: 22px; line-height: 1; }
+  .preview-row .pt .ts { font-size: 10px; color: var(--text-secondary); }
+
+  /* ── Inspector ───────────────────────────────────────────────────── */
+  .inspector { grid-area: inspector; padding: 14px 14px 14px 6px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .insp-card {
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .insp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .insp-head .h { display: flex; align-items: center; gap: 8px; }
+  .insp-head .h .emoji { font-size: 16px; }
+  .insp-head .h .title { font-family: 'Outfit'; font-weight: 800; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; }
+  .insp-head .ic { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); padding: 3px 9px; border-radius: 99px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-secondary); cursor: pointer; }
+  .insp-tip { background: linear-gradient(135deg, rgba(6,182,212,0.08) 0%, transparent 100%); border: 1px solid rgba(6,182,212,0.18); border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.4; color: var(--text-primary); margin-bottom: 12px; display: flex; gap: 8px; }
+
+  /* Gear checklist */
+  .gear-cat { margin-bottom: 10px; }
+  .gear-cat-h { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 8px 8px 0 0; cursor: pointer; }
+  .gear-cat-h .name { font-family: 'Outfit'; font-weight: 800; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; color-bar: 3px solid var(--accent); }
+  .gear-cat-h .i { font-size: 13px; }
+  .gear-cat-h .count { font-size: 9px; font-weight: 800; color: var(--text-tertiary); }
+  .gear-cat-b { border: 1px solid rgba(255,255,255,0.05); border-top: none; border-radius: 0 0 8px 8px; padding: 4px; max-height: 240px; overflow-y: auto; }
+  .gear {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px;
+    font-size: 11.5px; cursor: pointer; transition: background 0.15s ease;
+  }
+  .gear:hover { background: rgba(6,182,212,0.06); }
+  .gear .cb {
+    width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid rgba(255,255,255,0.2);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; cursor: pointer; transition: all 0.15s ease;
+    background: transparent;
+  }
+  .gear.checked .cb { background: var(--success); border-color: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.5); }
+  .gear.checked .cb::before { content: '✓'; color: #fff; font-size: 11px; font-weight: 900; }
+  .gear .cb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .gear .nm { flex: 1; color: var(--text-primary); font-weight: 600; }
+  .gear.checked .nm { color: var(--text-secondary); text-decoration: line-through; }
+  .gear .wt { font-family: monospace; font-size: 9px; color: var(--text-tertiary); }
+
+  /* Weight breakdown */
+  .w-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,0.05); font-size: 11px; }
+  .w-row:last-child { border-bottom: none; }
+  .w-row .lbl { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); }
+  .w-row .lbl .dot { width: 7px; height: 7px; border-radius: 99px; }
+  .w-row .val { font-family: 'Outfit'; font-weight: 850; color: var(--text-primary); }
+  .w-row.total { padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.1); border-bottom: none; }
+  .w-row.total .val { color: var(--accent); font-size: 13px; }
+
+  .meta-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 10px; color: var(--text-secondary); }
+  .meta-row .lbl { font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
+
+  /* ── Footer status bar ───────────────────────────────────────────── */
+  .footer { grid-area: footer; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-top: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.35); font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-secondary); font-family: 'Outfit'; }
+  .footer .left, .footer .right { display: flex; align-items: center; gap: 14px; }
+  .footer .sep { opacity: 0.3; }
+  .footer .live { display: flex; align-items: center; gap: 5px; }
+  .footer .live .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite ease-in-out; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
+
+  /* ── Misc helpers ────────────────────────────────────────────────── */
+  .corr { color: var(--accent); }
+  .warn-text { color: var(--warning); }
+  .ok-text { color: var(--success); }
+  .pin-row { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-radius: 8px; font-size: 11px; margin-top: 8px; }
+  .help-key {
+    font-family: 'JetBrains Mono', monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+    padding: 1px 5px; border-radius: 3px; font-size: 9px; color: var(--text-primary);
+  }
+
+  @media (max-width: 1180px) {
+    .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
+    .inspector { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- ── Top bar ──────────────────────────────────────────────── -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">🏔️</div>
+        <span>TRIP DIALED</span>
+        <span class="badge-pro">PRO</span>
+      </div>
+      <div class="topbar-right">
+        <span>📡 Live</span>
+        <span>·</span>
+        <span>4°C / 18km/h wind</span>
+        <span>·</span>
+        <span>synced 3s ago</span>
+        <div class="user-pill" style="margin-left: 10px;">
+          <div class="av">A</div>
+          <span class="name">Alex</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── Trip Card Header ─────────────────────────────────────── -->
+    <section class="trip-header">
+      <div class="trip-card">
+        <div class="row1">
+          <div class="peak">🗻</div>
+          <div style="flex: 1; min-width: 0;">
+            <h1>4-DAY SIERRA LOOP · MT. WHITNEY, CA</h1>
+            <div class="sub">📅 Aug 14 → Aug 17, 2026  ·  🚶 Hiking  ·  👤 Solo  ·  ⚡ Hard</div>
+          </div>
+          <div class="quick-acts">
+            <button class="qa-btn">✏️ Edit</button>
+            <button class="qa-btn">📤 Share</button>
+            <button class="qa-btn">📍 Save</button>
+            <button class="qa-btn qa-primary">🚀 DEPLOY MISSION</button>
+          </div>
+        </div>
+
+        <div class="strip">
+          <span class="chip ok"><span class="dot"></span>Tracker online</span>
+          <span class="chip"><span class="emoji">📅</span> Day <span class="num">0</span> of 4</span>
+          <span class="chip"><span class="emoji">🎒</span> Packed <span class="num">9/14</span></span>
+          <span class="chip"><span class="emoji">⚖</span> 6.4 kg carry</span>
+          <span class="chip"><span class="emoji">🌅</span> Sunrise 06:20  · Sunset 19:46</span>
+          <span class="chip"><span class="emoji">🌡</span> Min <span class="num">-2°C</span>  Max <span class="num">18°C</span></span>
+          <div class="progress" style="margin-left: auto;">
+            <div class="bar"></div>
+          </div>
+          <span class="progress-num">9/14</span>
+          <span class="progress-label">PACKED</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Rail ─────────────────────────────────────────────────── -->
+    <aside class="rail" role="navigation" aria-label="Trip workspace rail panels">
+      <div class="rail-icon active" role="button" tabindex="0" aria-current="page">
+        📡
+        <span class="rail-tooltip">Briefing</span>
+      </div>
+      <div class="rail-icon">
+        🎒
+        <span class="rail-tooltip">Gear Pack<span class="help-key" style="margin-left:6px;">G</span></span>
+      </div>
+      <div class="rail-icon">
+        📓
+        <span class="rail-tooltip">Journal<span class="help-key" style="margin-left:6px;">J</span></span>
+      </div>
+      <div class="rail-spacer"></div>
+      <div class="rail-icon">
+        ⬅️
+        <span class="rail-tooltip">Back to Dashboard</span>
+      </div>
+    </aside>
+
+    <!-- ── Briefing Canvas ─────────────────────────────────────── -->
+    <main class="canvas">
+      <div class="canvas-head">
+        <div class="canvas-title">Trip Briefing</div>
+        <div class="canvas-tools">
+          <span class="pill on">All</span>
+          <span class="pill">Conditions</span>
+          <span class="pill">Recommendations</span>
+          <span class="pill">Logistics</span>
+          <span class="pill" style="margin-left: 8px;">🔄 Refreshed 3s ago</span>
+        </div>
+      </div>
+
+      <div class="briefing-grid">
+
+        <!-- Weather — expanded -->
+        <div class="card expanded" role="region" aria-labelledby="card-weather" aria-expanded="true">
+          <h3 id="card-weather"><span>📡</span> Weather Window
+            <span class="corr mono" style="margin-left:auto; font-weight:800; font-size:11px;">Updated 3s ago</span>
+            <span class="twist">▸</span>
+          </h3>
+          <div class="preview">
+            <div class="preview-row">
+              <div class="pi">⛅</div>
+              <div class="pt">
+                <div class="tk">18°C / -2°C</div>
+                <div class="ts">High wind 32 km/h Wed · 30% rain Fri</div>
+              </div>
+            </div>
+          </div>
+          <div class="collapse">
+            <div class="big-temp">
+              <span class="v">18</span><span class="u">°C</span>
+              <span class="muted" style="font-size: 12px;">feels like 14°C · partly cloudy</span>
+            </div>
+            <div class="weather-row" style="margin-top: 12px;">
+              <div class="weather-tile"><div class="d">Wed</div><div class="i">⛅</div><div class="h">18°</div><div class="l">6°</div></div>
+              <div class="weather-tile"><div class="d">Thu</div><div class="i">☀️</div><div class="h">21°</div><div class="l">9°</div></div>
+              <div class="weather-tile"><div class="d">Fri</div><div class="i">🌦</div><div class="h">15°</div><div class="l">3°</div></div>
+              <div class="weather-tile"><div class="d">Sat</div><div class="i">❄️</div><div class="h">8°</div><div class="l">-4°</div></div>
+            </div>
+            <div class="weather-meta">
+              <div class="meta-cell"><div class="k">Wind</div><div class="v">32 km/h</div></div>
+              <div class="meta-cell"><div class="k">Rain</div><div class="v">30%</div></div>
+              <div class="meta-cell"><div class="k">UV</div><div class="v">8</div></div>
+              <div class="meta-cell"><div class="k">Humidity</div><div class="v">42%</div></div>
+              <div class="meta-cell"><div class="k">Visibility</div><div class="v">14 km</div></div>
+              <div class="meta-cell"><div class="k">Sun</div><div class="v mono">06:20</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lunar — expanded -->
+        <div class="card expanded" role="region" aria-labelledby="card-lunar" aria-expanded="true">
+          <h3 id="card-lunar"><span>🌙</span> Lunar Phase
+            <span class="twist">▸</span>
+          </h3>
+          <div class="preview">
+            <div class="preview-row">
+              <div class="pi">🌒</div>
+              <div class="pt">
+                <div class="tk">Waxing crescent</div>
+                <div class="ts">35% lit · moderate light at night</div>
+              </div>
+            </div>
+          </div>
+          <div class="collapse">
+            <div class="lunar-wrap">
+              <div class="moon"></div>
+              <div class="lunar-info">
+                <div class="name">Waxing Crescent</div>
+                <div class="pct">35% illumination</div>
+                <div class="small">Nights will be moderately dark.</div>
+                <div class="small" style="margin-top: 6px;">🌗 Peak: <strong style="color:var(--text-primary);">Fri Aug 16</strong></div>
+                <div class="small">🐺 Best night for stargazing: <strong style="color:var(--accent);">Thu Aug 15</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Advice — collapsed -->
+        <div class="card" role="region" aria-labelledby="card-advice" aria-expanded="false">
+          <h3 id="card-advice"><span>💡</span> Advisory & Risks<span class="twist">▸</span></h3>
+          <div class="preview">
+            <div class="preview-row">
+              <div class="pi">⚠️</div>
+              <div class="pt">
+                <div class="tk" style="font-size:14px;">3 HIGH  ·  2 MED</div>
+                <div class="ts">High winds Wed · Cold snap Sat · Microspikes recommended</div>
+              </div>
+            </div>
+          </div>
+          <div class="collapse">
+            <div class="advice-list">
+              <div class="advice-item"><div class="ai">🌬️</div><div><div class="at">High winds Wednesday afternoon</div><div class="as">32 km/h gusts above 11,000ft. Secure your tent, defer ridge walks.</div></div></div>
+              <div class="advice-item"><div class="ai">❄️</div><div><div class="at">Saturday cold snap to -4°C</div><div class="as">Pack 20°F quilt + insulated jacket + warm hat.</div></div></div>
+              <div class="advice-item"><div class="ai">🦌</div><div><div class="at">Bear canister required in zone B</div><div class="as">Bearikade Weekender 700g — listed in your gear rec.</div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sky Timeline — collapsed -->
+        <div class="card" role="region" aria-labelledby="card-sky" aria-expanded="false">
+          <h3 id="card-sky"><span>🕒</span> Sky Timeline<span class="twist">▸</span></h3>
+          <div class="preview">
+            <div class="preview-row">
+              <div style="flex:1;">
+                <div class="timeline-mini" style="margin-bottom: 6px;">
+                  <div class="bar"></div>
+                </div>
+                <div class="ts mono" style="display:flex; justify-content:space-between; color:var(--text-secondary); font-size:10px;">
+                  <span>06:20</span><span>12:00</span><span>19:46</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trends — collapsed -->
+        <div class="card" role="region" aria-labelledby="card-trends" aria-expanded="false">
+          <h3 id="card-trends"><span>📈</span> Climate Trends · <span class="badge-pro" style="margin-left:4px; font-size:8px;">PRO</span><span class="twist">▸</span></h3>
+          <div class="preview">
+            <div class="preview-row">
+              <div class="pi">🌡</div>
+              <div class="pt">
+                <div class="tk" style="font-size:14px;">+2.1°C above avg</div>
+                <div class="ts">Aug 2018–2026 trend for this region</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pitch Assistant — collapsed -->
+        <div class="card" role="region" aria-labelledby="card-pitches" aria-expanded="false">
+          <h3 id="card-pitches"><span>🏕️</span> Camping Pitches<span class="twist">▸</span></h3>
+          <div class="preview">
+            <div class="preview-row">
+              <div class="pi">⛰️</div>
+              <div class="pt">
+                <div class="tk" style="font-size:14px;">3 sites · mechanical shelter nearby</div>
+                <div class="ts">Consultal Lake · Bighorn Plateau · Trail Camp</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gear Rec — collapsed -->
+        <div class="card" role="region" aria-labelledby="card-gear" aria-expanded="false">
+          <h3 id="card-gear"><span>🎒</span> Recommended Upgrades<span class="twist">▸</span></h3>
+          <div class="preview">
+            <div class="preview-row">
+              <div class="pi">📦</div>
+              <div class="pt">
+                <div class="tk" style="font-size:14px;">4 items matched your forecast</div>
+                <div class="ts">Bearikade · 20°F quilt · microspikes · mid layers</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Inline empty-state for non-pro hidden plugins -->
+      <div class="card" style="margin-top: 12px; border-style: dashed; border-color: rgba(255,255,255,0.1); background: rgba(15,23,42,0.25); box-shadow: none;">
+        <h3 style="color: var(--text-tertiary);"><span>⚡</span> Quick Add Note <span class="dim" style="margin-left: auto; font-size: 10px; font-weight: 600; text-transform: none; letter-spacing: 0;">Write to journal without leaving the briefing</span></h3>
+        <div style="display: flex; gap: 8px; margin-top: 8px;">
+          <input type="text" aria-label="Add note to trip journal" placeholder="💭 e.g. 'Pre-2017 burn area is regenerating — check for new spring growth'…" style="flex: 1; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 9px 11px; color: var(--text-primary); font-size: 12px; font-family: inherit; outline: none;" />
+          <button class="qa-btn qa-primary" style="font-size: 10.5px;">📓 Add Note</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ── Inspector (Gear panel) ──────────────────────────────── -->
+    <aside class="inspector" role="complementary" aria-label="Inspector pane — currently showing gear pack editor">
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">🎒</span>
+            <span class="title">Gear Pack</span>
+          </div>
+          <span class="ic">⚖ Auto-balance</span>
+        </div>
+
+        <div class="insp-tip">
+          <span>💡</span>
+          <span><strong style="color:var(--accent);">Context-aware:</strong> Nights drop to -4°C Saturday — 20°F quilt &amp; insulated jacket are auto-flagged Must-pack.</span>
+        </div>
+
+        <div class="meta-row">
+          <span class="lbl">Total packed</span>
+          <span style="color: var(--text-primary); font-family: 'Outfit'; font-weight: 850;">9 / 14</span>
+        </div>
+
+        <div class="gear-cat">
+          <div class="gear-cat-h"><span class="name"><span class="i">⛺</span>Shelter</span> <span class="count">3/3</span></div>
+          <div class="gear-cat-b">
+            <div class="gear checked"><div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div><span class="nm">Trekking pole tent</span><span class="wt">820g</span></div>
+            <div class="gear checked"><div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div><span class="nm">Polycro groundsheet</span><span class="wt">85g</span></div>
+            <div class="gear checked"><div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div><span class="nm">6x MSR Groundhog stakes</span><span class="wt">120g</span></div>
+          </div>
+        </div>
+
+        <div class="gear-cat">
+          <div class="gear-cat-h"><span class="name"><span class="i">🛌</span>Sleep System</span> <span class="count">2/3</span></div>
+          <div class="gear-cat-b">
+            <div class="gear checked"><div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div><span class="nm">NeoAir XLite NXT</span><span class="wt">354g</span></div>
+            <div class="gear checked"><div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div><span class="nm">Aegismax 20°F quilt</span> <span style="font-size:9px; background: rgba(245,158,11,0.18); color: #fcd34d; padding:1px 4px; border-radius:3px; font-weight:800; margin-right:4px;">⚡ AUTO</span><span class="wt">540g</span></div>
+            <div class="gear"><div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div><span class="nm">Camp pillow</span><span class="wt">55g</span></div>
+          </div>
+        </div>
+
+        <div class="gear-cat">
+          <div class="gear-cat-h"><span class="name"><span class="i">🥾</span>Pack &amp; Carry</span> <span class="count">1/2</span></div>
+          <div class="gear-cat-b">
+            <div class="gear checked"><div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div><span class="nm">ULA Circuit 68L</span><span class="wt">1.2kg</span></div>
+            <div class="gear"><div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div><span class="nm">Rain cover 30L</span> <span style="font-size:9px; background: rgba(245,158,11,0.18); color: #fcd34d; padding:1px 4px; border-radius:3px; font-weight:800; margin-right:4px;">⚡ AUTO</span><span class="wt">74g</span></div>
+          </div>
+        </div>
+
+        <div class="gear-cat">
+          <div class="gear-cat-h"><span class="name"><span class="i">🧥</span>Clothing</span> <span class="count">2/4</span></div>
+          <div class="gear-cat-b">
+            <div class="gear checked"><div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div><span class="nm">Sun hoody</span><span class="wt">150g</span></div>
+            <div class="gear checked"><div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div><span class="nm">puffy Patagonia DAS</span><span class="wt">285g</span></div>
+            <div class="gear"><div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div><span class="nm">Rain shell — emergency only</span><span class="wt">180g</span></div>
+            <div class="gear"><div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div><span class="nm">Microspikes</span> <span style="font-size:9px; background: rgba(245,158,11,0.18); color: #fcd34d; padding:1px 4px; border-radius:3px; font-weight:800; margin-right:4px;">⚡ AUTO</span><span class="wt">220g</span></div>
+          </div>
+        </div>
+
+        <div class="pin-row">
+          <span>🔒</span>
+          <span>Auto-pinned from forecast. <span class="corr" style="font-weight:700;">Tap to override</span></span>
+        </div>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">⚖</span>
+            <span class="title">Weight Breakdown</span>
+          </div>
+          <span class="ic corr">6.4 kg</span>
+        </div>
+
+        <div class="w-row"><span class="lbl"><span class="dot" style="background:var(--accent);"></span>Carry weight</span> <span class="val">3.4 kg</span></div>
+        <div class="w-row"><span class="lbl"><span class="dot" style="background:#94a3b8;"></span>Worn</span> <span class="val">1.6 kg</span></div>
+        <div class="w-row"><span class="lbl"><span class="dot" style="background:var(--warning);"></span>Food + Water</span> <span class="val">1.4 kg</span></div>
+        <div class="w-row total"><span class="lbl"><span class="dot" style="background:var(--success);"></span>Total base</span> <span class="val">6.4 kg</span></div>
+
+        <div class="meta-row" style="margin-top: 12px;">
+          <span class="lbl">vs. UL target (5 kg)</span>
+          <span class="warn-text" style="font-family:'Outfit'; font-weight:850;">+1.4 kg</span>
+        </div>
+        <div style="height: 6px; background: rgba(255,255,255,0.05); border-radius: 99px; position: relative; margin-top: 4px; overflow: hidden;">
+          <div style="position:absolute; inset:0 0 0 0; width: 100%; background: linear-gradient(90deg, var(--success) 0%, var(--success) 78%, var(--warning) 78%, var(--warning) 90%, var(--critical) 90%);"></div>
+        </div>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">📓</span>
+            <span class="title">Latest Note</span>
+          </div>
+          <span class="ic">Today</span>
+        </div>
+        <div style="font-size: 12px; line-height: 1.5; color: var(--text-primary); padding: 6px 4px;">
+          Pre-2017 burn area showing strong recovery — pin this section to scout regeneration. Lower Crabtree meadow has good water year.
+          <div class="muted" style="font-size: 10px; margin-top: 8px;">— auto-saved · 2 min ago</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Footer status bar ───────────────────────────────────── -->
+    <footer class="footer">
+      <div class="left">
+        <span class="live"><span class="pulse"></span> TRIP ACTIVE</span>
+      </div>
+      <div class="right">
+        <span style="color: var(--text-tertiary);">⌘G Gear  ·  ⌘J Journal  ·  ⌘B Briefing  ·  ⌘D Deploy</span>
+      </div>
+    </footer>
+
+  </div>
+</body>
+</html>
