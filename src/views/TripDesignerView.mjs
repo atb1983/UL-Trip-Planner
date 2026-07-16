@@ -396,7 +396,12 @@ var WEIGHT_TEMPLATE = `
 `;
 
 // Inspector root template — 4 cards in a scrollable column.
-var INSPECTOR_TEMPLATE =
+// Scoped name (TD_*) avoids `var TD_INSPECTOR_TEMPLATE` collision with the
+// same-named `var DASH_INSPECTOR_TEMPLATE` declared in DashboardView.mjs.
+// Vite's minifier rewrites both `var`s to `const` in public/index.html,
+// which produces `SyntaxError: redeclaration of const TD_INSPECTOR_TEMPLATE / DASH_INSPECTOR_TEMPLATE`
+// at console-load time. Scoping the name prevents the collision.
+var TD_INSPECTOR_TEMPLATE =
   '<div class="td-inspector">' +
     MAP_PREVIEW_TEMPLATE +
     SUMMARY_TEMPLATE +
@@ -442,7 +447,7 @@ var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
 // the form fills), data-attrs (data-field for completion bookkeeping,
 // data-bind="canvas-summary-*" for inline value writes), and i18n hooks
 // (data-i18n="designer.insp.summary.*") all match the inspector-side
-// INSPECTOR_TEMPLATE pattern so a future PR can dedupe both.
+// TD_INSPECTOR_TEMPLATE pattern so a future PR can dedupe both.
 var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
 <div class="td-insp-card td-canvas-summary-card" id="td-canvas-summary" aria-label="Trip summary placeholder">
   <div class="td-insp-head">
@@ -1011,7 +1016,7 @@ function tdInspectorOpen() {
   if (typeof window === 'undefined' || !window.globalRightInspector) return;
   var insp = window.globalRightInspector;
   if (insp.isOpen) return; // already open
-  insp.setContent(INSPECTOR_TEMPLATE);
+  insp.setContent(TD_INSPECTOR_TEMPLATE);
   insp.open();
 }
 
