@@ -1,0 +1,104 @@
+<!--
+  Shell.html — P1.1 PR-N — workspace shell skeleton.
+  =================================================
+  Source file included by src/views/index-shell.html via
+    <?!= include('src/shell/chrome/Shell'); ?>
+  Resolves at build time via server/build-legacy-pipeline.js#resolveBundleFromString.
+
+  State machine
+  -------------
+  - Default: `#shell { display: none }` (hidden). The legacy wizard/result
+    flow stays the canonical user experience until P1.2/P1.3 ship the
+    actual chrome (rail nav, trip card, inspector panels).
+  - On `?shell=new` (or persisted localStorage flag), globalMountShell()
+    toggles `.active-new-shell` which flips to `display: grid`. The grid
+    layout mirrors proposal/active_trip_workspace_mockup.html:
+      topbar (28px) | header (auto) | footer (28px) chrome rows
+      rail (56px) | canvas (1fr) | inspector (0 → 420px when .inspector-open)
+
+  Slots — every named slot has a stable id and is reserved by
+  src/shell/registry.mjs's slot-name contract:
+    #shell-header   ← header slot (trip-card-as-header mount point)
+    #shell-rail     ← left rail (briefing/gear/journal/ready nav, P1.2)
+    #shell-canvas   ← center canvas (legacy wizard/result content; P1.3)
+    #shell-inspector← right inspector (gear/log panels, P1.3)
+    #shell-footer   ← footer slot
+
+  All slots are EMPTY in P1.1 — the registry's executeAll() dispatches
+  any registered mount functions into them, but nothing registers yet
+  (that's P1.2/P1.3 territory). The empty DOM is enough to prove the
+  grid layout + slot-id contract + feature-flag gating work end-to-end.
+-->
+
+<style>
+  /* ── Hidden by default — opt-in via ?shell=new ──────────────────── */
+  /* Single source of truth: `#shell { display: none }` hides the shell
+     on initial paint. globalMountShell adds `.active-new-shell` (which
+     wins via `!important`) to flip to `display: grid` when the feature
+     flag activates. No JS-required class fallback — if the module
+     script fails to load, the shell stays hidden (no FOUC). Mirrors
+     the §17.1 "no FOUC" requirement. */
+  #shell {
+    display: none;
+    background: var(--bg, #0b0f19);
+    color: var(--text, #f8fafc);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  
+  /* ── Active grid layout — mirrors proposal/active_trip_workspace_mockup.html */
+  /* When globalMountShell adds `.active-new-shell`, the grid flips on
+     and the chrome claims the full viewport. The 5 area names map to
+     the 5 stable slot IDs above. */
+  #shell.active-new-shell {
+    display: grid !important;
+    grid-template-rows: 28px auto 1fr 28px;
+    grid-template-columns: 56px 1fr auto;
+    grid-template-areas:
+      "topbar topbar topbar"
+      "header  header  header"
+      "rail    canvas  inspector"
+      "footer  footer  footer";
+    height: 100vh;
+    max-width: 1440px;
+    margin: 0 auto;
+    overflow: hidden;
+  }
+  /* Stub topbar — P1.2 will fill in the brand + user pill + status badges.
+     For P1.1 it's an empty row that proves the grid layout works. */
+  #shell.active-new-shell::before {
+    content: '';
+    grid-area: topbar;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  /* ── Slot placements (always-on, even when inactive) ────────────── */
+  #shell-header    { grid-area: header; }
+  #shell-rail      { grid-area: rail;   }
+  #shell-canvas    { grid-area: canvas; overflow: auto; }
+  #shell-inspector { grid-area: inspector; overflow: hidden; transition: width 0.3s ease; width: 0; }
+  #shell-footer    { grid-area: footer; }
+
+  /* Inspector open/close: width 0 → 420px (mirrors mockup).
+     The InspectorSlot class toggles `.inspector-open`; CSS only has
+     to declare the visual states. */
+  #shell-inspector.inspector-open { width: 420px; }
+
+  /* Reduced-motion respect — kill the inspector slide for users who
+     prefer reduced motion (AGENTS.md §6 checklist item). */
+  @media (prefers-reduced-motion: reduce) {
+    #shell-inspector { transition: none !important; }
+  }
+
+  /* When the shell is active, suppress the legacy wizard region. The class
+     is added by globalMountShell() and can be removed to bring the legacy
+     view back without a page reload (useful for ?shell=old toggle). */
+  #setup-view.shell-active-suppressed { display: none !important; }
+</style>
+
+<div id="shell" aria-label="Workspace shell (experimental)">
+  <header id="shell-header" data-slot="header"></header>
+  <nav id="shell-rail" data-slot="rail"></nav>
+  <main id="shell-canvas" data-slot="canvas"></main>
+  <aside id="shell-inspector" data-slot="inspector" aria-label="Inspector panel"></aside>
+  <footer id="shell-footer" data-slot="footer"></footer>
+</div>

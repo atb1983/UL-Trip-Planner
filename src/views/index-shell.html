@@ -127,6 +127,14 @@
 
   <?!= include('src/components/Error'); ?>
 
+  <!-- P1.1 PR-N: workspace shell skeleton (header/rail/canvas/inspector/footer).
+       Hidden by default; opt-in via ?shell=new (or persisted localStorage flag).
+       See src/shell/chrome/Shell.html for slot structure + src/shell/globalMountShell.mjs
+       for the feature flag + mount entry point. Slot mount functions are
+       registered via window.globalShellRegistry.register(slotName, mountFn)
+       and dispatched by globalMountShell on activation. -->
+  <?!= include('src/shell/chrome/Shell'); ?>
+
   <!-- Email Verification Banner -->
   <div id="email-verification-banner" class="hidden"
     style="background: #fffbe6; color: #926c09; border: 1px solid #ffe58f; padding: 12px 15px; border-radius: 8px; margin: 0 15px 15px 15px; display: flex; align-items: center; justify-content: space-between; gap: 15px;">
@@ -891,6 +899,28 @@
       try { localStorage.setItem('td_locale', next); } catch (_) { /* localStorage may be unavailable */ }
       window.globalReapplyI18n();
     });
+  </script>
+
+  <!-- P1.1 PR-N: shell entry point + auto-mount bootstrap. The module
+       itself is pure (no side effects on import), so test sandboxes
+       (vm.runInContext) load it without firing the mount. The bootstrap
+       below waits for DOMContentLoaded + document.fonts.ready (prevents
+       Inter/Outfit FOUC flicker on activation) before calling
+       window.globalMountShell(). Mount is no-op if ?shell=new isn't set
+       (or persisted via localStorage.td_shell_v2). -->
+  <script type="module">
+  <?!= include('src/shell/globalMountShell.mjs'); ?>
+  if (typeof document !== 'undefined') {
+    const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')
+      ? document.fonts.ready
+      : Promise.resolve();
+    const runMount = () => fontsReady.then(() => window.globalMountShell());
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', runMount);
+    } else {
+      runMount();
+    }
+  }
   </script>
 </body>
 
