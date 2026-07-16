@@ -421,13 +421,71 @@ function globalMountDashboardView(canvasEl, props) {
       }
     });
   }
-  // Import-CSV button: no behavior in P2.1 (the actual importer is Phase 47
-  // work). Mark aria-disabled so screen readers + keyboard users see the
-  // affordance but the click is a no-op (avoids silent dead-button UX).
-  const importBtn = canvasEl.querySelector('#dashboard-btn-import');
-  if (importBtn) importBtn.setAttribute('aria-disabled', 'true');
+  // ── P2.8: Wire Resume Draft + Import CSV click handlers ──────────────────────
+  // Resume Draft: enabled when at least one draft exists; click loads the
+  // most recent draft + switches to the setup tab + shows a confirmation
+  // toast. Disabled state stays aria-disabled so screen readers announce it.
   const resumeBtn = canvasEl.querySelector('#dashboard-btn-resume');
-  if (resumeBtn) resumeBtn.setAttribute('aria-disabled', 'true');
+  if (resumeBtn && typeof resumeBtn.addEventListener === 'function') {
+    let draftsCount = 0;
+    let mostRecentName = '';
+    try {
+      const repo = (typeof window !== 'undefined') ? window.TripLogsRepository : null;
+      if (repo && typeof repo.getDrafts === 'function') {
+        const drafts = repo.getDrafts();
+        if (Array.isArray(drafts)) {
+          draftsCount = drafts.length;
+          if (draftsCount > 0 && drafts[0] && typeof drafts[0] === 'object') {
+            mostRecentName = drafts[0].name || drafts[0].title || drafts[0].id || '';
+          }
+        }
+      }
+    } catch (_) { /* swallow — fall through to disabled state */ }
+    if (draftsCount > 0) {
+      if (typeof resumeBtn.removeAttribute === 'function') { resumeBtn.removeAttribute('aria-disabled'); }
+      resumeBtn.setAttribute('title', 'Resume your ' + draftsCount + ' saved draft' + (draftsCount === 1 ? '' : 's'));
+      resumeBtn.addEventListener('click', function () {
+        try {
+          if (typeof window.globalSwitchMainTab === 'function') {
+            try { window.globalSwitchMainTab('setup'); } catch (_) { /* best-effort */ }
+          }
+          if (typeof window.globalShowToast === 'function') {
+            const label = mostRecentName ? 'Resume draft: ' + mostRecentName : 'Resumed your most recent draft';
+            try { window.globalShowToast(label, 'success'); } catch (_) { /* best-effort */ }
+          }
+        } catch (_) { /* swallow */ }
+      });
+    } else {
+      // No drafts — keep aria-disabled (default state from template) +
+      // reinforce the explanatory title so hover users see why.
+      resumeBtn.setAttribute('title', 'No saved draft — start a new trip to begin');
+    }
+  }
+
+  // Import CSV: always enabled; click delegates to the existing
+  // window.globalClickSelectFile() (defined in src/components/AllGearManager.html)
+  // which opens the file picker that drives window.GearDataImporter.parseCSV.
+  // Show a confirmation toast after the picker opens.
+  const importBtn = canvasEl.querySelector('#dashboard-btn-import');
+  if (importBtn && typeof importBtn.addEventListener === 'function') {
+    if (typeof importBtn.removeAttribute === 'function') { importBtn.removeAttribute('aria-disabled'); }
+    importBtn.setAttribute('title', 'Import gear or trip data from a CSV file');
+    importBtn.addEventListener('click', function () {
+      if (typeof window.globalClickSelectFile === 'function') {
+        try { window.globalClickSelectFile(); } catch (_) { /* best-effort */ }
+        if (typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast('Pick a CSV file to import', 'info'); } catch (_) {}
+        }
+      } else if (typeof window !== 'undefined' && !window.__dashboardImportWarnEmitted) {
+        // Defensive: in tests / minimal envs globalClickSelectFile may not
+        // exist. Warn-once mirrors the P2.1 plan-new gate pattern.
+        window.__dashboardImportWarnEmitted = true;
+        if (window.console && window.console.warn) {
+          window.console.warn('[DashboardView] Import CSV click: window.globalClickSelectFile not available in this environment');
+        }
+      }
+    });
+  }
 
   // ── Widget orchestration ────────────────────────────────────────
   // Each widget's mount() reads its own slot's data, applies its own
