@@ -930,8 +930,14 @@
        bug when these includes lived inside the chrome-mount script).
        See src/views/DashboardView.html for the CSS + i18nDict (en + es
        per AGENTS.md §i18n flat-key pattern). Test surface:
-       src/views/DashboardView.tests.js (10 groups, SimpleTester pattern). -->
-  <?!= include('src/views/DashboardView'); ?>
+        src/views/DashboardView.tests.js (10 groups, SimpleTester pattern). -->
+   <?!= include('src/views/DashboardView'); ?>
+   <!-- P3.1 PR-N: TripDesignerView chrome (4-section form, purple "designing" mode).
+        Same ChromeMounts pattern as DashboardView.html — owns its own inner
+        <style> + inline i18nDict (en + es). The orchestrator .mjs registers
+        the `canvas` slot (single-slot pattern: unregister dashboard first).
+        Test surface: src/views/TripDesignerView.tests.js. -->
+   <?!= include('src/views/TripDesignerView'); ?>
 
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
@@ -958,7 +964,14 @@
    <?!= include('src/views/widgets/InspirationWidget.mjs'); ?>
    <?!= include('src/views/widgets/LifetimeStatsWidget.mjs'); ?>
    <?!= include('src/views/widgets/RecentActivityWidget.mjs'); ?>
-  <?!= include('src/shell/globalMountShell.mjs'); ?>
+   /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
+        (single-slot: unregisters DashboardView's canvas mount first). Sets
+        window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP
+        click can flip globalShellMode.set('designing') and swap the canvas.
+        Loaded BEFORE globalMountShell.mjs so the registration lands in
+        module scope before mount dispatch. */
+   <?!= include('src/views/TripDesignerView.mjs'); ?>
+   <?!= include('src/shell/globalMountShell.mjs'); ?>
   if (typeof document !== 'undefined') {
     const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')
       ? document.fonts.ready
