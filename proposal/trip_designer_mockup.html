@@ -238,7 +238,7 @@
   .icon-btn:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.30); }
 
   /* Activity picker grid */
-  .activity-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .activity-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
   .activity-opt {
     background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
     border-radius: 10px; padding: 12px 8px; text-align: center; cursor: pointer; transition: all 0.15s ease;
@@ -281,17 +281,6 @@
   .slider-days { display: flex; justify-content: space-between; margin-top: 6px; font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-tertiary); }
   .duration-val { font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: var(--accent); min-width: 60px; text-align: right; }
   .duration-lbl { font-size: 9px; color: var(--text-tertiary); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
-
-  /* Mock scenario picker */
-  .mock-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .mock-opt {
-    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px; padding: 10px 4px; text-align: center; cursor: pointer; transition: all 0.15s ease;
-  }
-  .mock-opt:hover { border-color: rgba(255,255,255,0.15); }
-  .mock-opt.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); }
-  .mock-opt .mi { font-size: 18px; display: block; margin-bottom: 2px; }
-  .mock-opt .mn { font-weight: 700; font-size: 11px; }
 
   /* Validation hint */
   .hint {
@@ -383,6 +372,7 @@
   @media (max-width: 1180px) {
     .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
     .inspector { display: none; }
+    .activity-grid { grid-template-columns: repeat(3, 1fr); }
   }
 </style>
 </head>
@@ -418,23 +408,25 @@
             <button class="qa-btn">🌟 Favourites</button>
             <button class="qa-btn">📂 Saved Drafts</button>
             <button class="qa-btn">✏️ Save as Preset</button>
+            <button class="qa-btn" style="color: var(--text-tertiary); border-color: transparent; background: transparent; padding: 6px 4px;">↺ Clear all</button>
             <button class="qa-btn qa-primary" aria-disabled="true">🚀 CREATE TRIP</button>
           </div>
         </div>
 
-        <!-- Status strip -->
+        <!-- Status strip — chips reflect field completion; 6 required + 1 optional -->
         <div class="strip" role="status" aria-live="polite">
           <span class="chip complete"><span class="dot"></span>Origin set</span>
           <span class="chip incomplete"><span class="dot"></span>Destination optional</span>
           <span class="chip complete"><span class="dot"></span>Activity set</span>
+          <span class="chip complete"><span class="dot"></span>Crew set</span>
           <span class="chip complete"><span class="dot"></span>Dates set</span>
           <span class="chip complete"><span class="dot"></span>Duration set</span>
           <span class="chip complete"><span class="dot"></span>Forecast source</span>
           <span class="chip incomplete"><span class="dot"></span>API key check</span>
           <div class="progress" style="margin-left: auto;">
-            <div class="bar"></div>
+            <div class="bar" style="inset: 0 0 0 0; width: 100%;"></div>
           </div>
-          <span class="progress-num">5/6</span>
+          <span class="progress-num">6/6</span>
           <span class="progress-label">REQ'D · 1 OPTIONAL</span>
         </div>
 
@@ -445,7 +437,7 @@
             <span class="pn">Day Hike</span>
             <span class="pd">8h · Light pack</span>
           </div>
-          <div class="preset active" role="button" tabindex="0" aria-pressed="true" aria-label="Weekend backcountry preset">
+          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Weekend backcountry preset">
             <span class="pi">⛺</span>
             <span class="pn">Weekend</span>
             <span class="pd">2d · Tent + bag</span>
@@ -460,7 +452,7 @@
             <span class="pn">Thru-hike Section</span>
             <span class="pd">5–14d · Resupply</span>
           </div>
-          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Custom from scratch preset">
+          <div class="preset active" role="button" tabindex="0" aria-pressed="true" aria-label="Custom from scratch preset">
             <span class="pi">✨</span>
             <span class="pn">Custom</span>
             <span class="pd">Build from scratch</span>
@@ -502,7 +494,7 @@
         <div class="sec-h">
           <span class="num">1</span>
           <span class="title" id="sec-where-title">Where</span>
-          <span class="badge complete">✓ Set</span>
+          <span class="badge complete">✓ Origin set</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 12px;">
           <div>
@@ -517,7 +509,7 @@
             </div>
           </div>
           <div>
-            <label for="loc-dest" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Destination <span style="opacity:0.6; font-weight:600;">(optional, requires Map plugin)</span></label>
+            <label for="loc-dest" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Destination <span style="opacity:0.6; font-weight:600;">(optional — add to enable route planning &amp; distance)</span></label>
             <div class="location-input-wrap">
               <div class="location-input" role="combobox" aria-label="Destination location" id="loc-dest">
                 <span class="li-ico">🏁</span>
@@ -537,7 +529,7 @@
         </div>
         <div style="display: flex; flex-direction: column; gap: 14px;">
           <div>
-            <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px;">Activity & Intensity</label>
+            <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px;">Activity &amp; Intensity</label>
             <div class="activity-grid" role="radiogroup" aria-label="Activity and intensity">
               <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
                 <div class="ai">🚶</div>
@@ -550,14 +542,24 @@
                 <div class="al mod">Mod</div>
               </div>
               <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
+                <div class="ai">🏃</div>
+                <div class="an">Trail Run</div>
+                <div class="al high">High</div>
+              </div>
+              <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
+                <div class="ai">🧗</div>
+                <div class="an">Climb</div>
+                <div class="al high">High</div>
+              </div>
+              <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
                 <div class="ai">🚴</div>
                 <div class="an">Cycle</div>
                 <div class="al high">High</div>
               </div>
               <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
-                <div class="ai">🏃</div>
-                <div class="an">Run</div>
-                <div class="al high">High</div>
+                <div class="ai">🎿</div>
+                <div class="an">Ski Tour</div>
+                <div class="al mod">Mod</div>
               </div>
             </div>
             <div style="display: flex; align-items: center; gap: 12px; font-size: 9px; color: var(--text-tertiary); margin-top: 10px; letter-spacing: 1px; font-weight: 800;">
@@ -614,7 +616,7 @@
               <span style="font-size: 9px; color: var(--text-tertiary); font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">Range</span>
               <div>
                 <span class="duration-val">4d</span>
-                <span class="duration-lbl">Overnight Loop</span>
+                <span class="duration-lbl">Multi-Day Trek</span>
               </div>
             </div>
           </div>
@@ -644,18 +646,6 @@
                 <div class="rd">Test your kit against a synthetic scenario</div>
                 <span class="plugin-badge">🧪 Mock</span>
               </div>
-            </div>
-          </div>
-
-          <!-- Mock scenarios — only shown when Mock is selected, but visible in mockup for layout demo -->
-          <div style="opacity: 0.5; pointer-events: none;" aria-hidden="true">
-            <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px;">Mock Scenario <span style="opacity:0.6; font-weight:600;">(shown when Mock selected)</span></label>
-            <div class="mock-grid" role="radiogroup" aria-label="Mock scenario" aria-disabled="true">
-              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">☀️</span><span class="mn">Clear</span></div>
-              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">🚨</span><span class="mn">Alert</span></div>
-              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">⛈️</span><span class="mn">Extreme</span></div>
-              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">🔥</span><span class="mn">Heat</span></div>
-              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">🌙</span><span class="mn">Night</span></div>
             </div>
           </div>
 
@@ -696,7 +686,7 @@
             <span class="emoji">📋</span>
             <span class="title">Trip Summary</span>
           </div>
-          <span class="ic corr">5/6 required</span>
+          <span class="ic corr">6/6 required</span>
         </div>
         <div class="summary-list">
           <div class="summary-row complete">
@@ -737,7 +727,7 @@
             <span class="emoji">🌡</span>
             <span class="title">Forecast Glance</span>
           </div>
-          <span class="ic">Aug 14–17</span>
+          <span class="ic">4-day range</span>
         </div>
         <div class="forecast-glance">
           <div class="forecast-cell">

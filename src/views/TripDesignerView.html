@@ -216,6 +216,7 @@
     background: rgba(167,139,250,var(--alpha-brand-hover-bg, 0.1));
     border-color: rgba(167,139,250,0.35);
   }
+  .td-preset .pi { font-size: 16px; line-height: 1; }
   .td-preset .pn {
     font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 10px;
     letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-primary, #f8fafc);
@@ -301,7 +302,7 @@
   .td-icon-btn:hover { background: rgba(6,182,212,var(--alpha-brand-hover-bg, 0.12)); border-color: rgba(6,182,212,0.30); }
 
   /* Activity picker grid. */
-  .td-activity-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .td-activity-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
   .td-activity-opt {
     background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
     border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
@@ -317,9 +318,9 @@
   .td-activity-opt .ai { font-size: 24px; margin-bottom: 4px; }
   .td-activity-opt .an { font-weight: 800; font-size: 12px; }
   .td-activity-opt .al { font-size: 9px; font-weight: 800; letter-spacing: 1px; margin-top: 3px; }
-  .td-al.low { color: #34d399; }
-  .td-al.mod { color: #fbbf24; }
-  .td-al.high { color: #f87171; }
+  .al.low { color: #34d399; }
+  .al.mod { color: #fbbf24; }
+  .al.high { color: #f87171; }
 
   /* Crew picker. */
   .td-crew-row { display: flex; gap: 10px; align-items: center; }
@@ -394,6 +395,7 @@
     border-color: rgba(6,182,212,0.40);
     box-shadow: 0 0 0 1px rgba(6,182,212,0.40), inset 0 1px 1px rgba(255,255,255,0.04);
   }
+  .td-radio-opt .ri { font-size: 22px; margin-bottom: 4px; }
   .td-radio-opt .rn { font-weight: 800; font-size: 12px; color: var(--text-primary, #f8fafc); }
   .td-radio-opt .rd { font-size: 9.5px; color: var(--text-secondary, #94a3b8); margin-top: 3px; line-height: 1.4; }
   .td-plugin-badge {
@@ -437,10 +439,215 @@
     .td-qa-primary,
     .td-icon-btn { transition: none !important; }
     .td-progress .bar { transition: none !important; }
+    .td-insp-summary-row:hover { background: rgba(255,255,255,0.02) !important; }
+  }
+
+  /* ── P3.2 Inspector / Live Preview ───────────────────────────── */
+  /* Sits inside #shell-inspector (the shell's right-side panel).
+     Content is set via globalRightInspector.setContent(); CSS lives
+     here so styles cascade from the view that owns the content. */
+  .td-inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 14px 14px 6px;
+    height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+  .td-insp-card {
+    background: rgba(7, 10, 19, 0.75);
+    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.06));
+    border-radius: var(--radius-lg, 16px);
+    padding: 14px 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .td-insp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .td-insp-head .h {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .td-insp-head .h .emoji { font-size: 16px; }
+  .td-insp-head .h .title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+  }
+  .td-insp-head .ic {
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
+    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .td-insp-head .ic.accent { color: var(--palette-cyan, #06b6d4); }
+
+  /* Map preview — decorative styled area. */
+  .td-insp-map {
+    height: 180px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.08));
+    background:
+      linear-gradient(135deg, rgba(6,182,212,var(--alpha-brand-hover-bg, 0.06)) 0%, transparent 70%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 40px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 40px),
+      radial-gradient(ellipse at 50% 50%, rgba(16,185,129,var(--alpha-brand-hover-bg, 0.1)) 0%, transparent 60%),
+      #0b0f19;
+    position: relative;
+    overflow: hidden;
+  }
+  .td-insp-map .map-pin {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -100%);
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--palette-cyan, #06b6d4) 0%, var(--palette-blue, #3b82f6) 100%);
+    box-shadow: 0 4px 16px rgba(6,182,212,0.5), 0 0 0 4px rgba(6,182,212,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: white;
+  }
+  .td-insp-map .map-pin::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 2px;
+    height: 16px;
+    background: linear-gradient(to bottom, var(--palette-cyan, #06b6d4), transparent);
+  }
+  .td-insp-map .map-overlay {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    background: rgba(15,23,42,0.85);
+    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.08));
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .td-insp-map .map-overlay .mo-l {
+    font-weight: 700;
+    color: var(--text-primary, #f8fafc);
+  }
+
+  /* Trip Summary checklist. */
+  .td-insp-summary { display: flex; flex-direction: column; gap: 8px; }
+  .td-insp-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 11px;
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
+    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.04));
+    border-radius: 10px;
+    transition: background 0.15s ease;
+  }
+  .td-insp-summary-row:hover { background: rgba(255,255,255,var(--alpha-border-soft, 0.04)); }
+  .td-insp-summary-row.complete {
+    background: rgba(16,185,129,var(--alpha-brand-hover-bg, 0.05));
+    border-color: rgba(16,185,129,0.15);
+  }
+  .td-insp-summary-row.incomplete { border-style: dashed; }
+  .td-insp-summary-row .sr-l {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .td-insp-summary-row .sr-ico { font-size: 14px; width: 18px; text-align: center; }
+  .td-insp-summary-row .sr-name { font-weight: 700; color: var(--text-primary, #f8fafc); }
+  .td-insp-summary-row .sr-val {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 600;
+  }
+  .td-insp-summary-row .sr-status { font-size: 11px; }
+
+  /* Forecast glance. */
+  .td-insp-fc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .td-insp-fc-cell {
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
+    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.04));
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+  }
+  .td-insp-fc-cell .fc-k {
+    font-size: 9px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .td-insp-fc-cell .fc-v {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 16px;
+    color: var(--palette-cyan, #06b6d4);
+    margin-top: 2px;
+  }
+  .td-insp-fc-cell .fc-u { font-size: 11px; color: var(--text-secondary, #94a3b8); font-weight: 700; }
+
+  /* Weight bar. */
+  .td-insp-wt-bar {
+    height: 6px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 10px;
+    position: relative;
+  }
+  .td-insp-wt-bar .fill {
+    position: absolute;
+    inset: 0 0 0 0;
+    width: 100%;
+    background: linear-gradient(90deg,
+      var(--palette-success, #10b981) 0%,
+      var(--palette-success, #10b981) 78%,
+      var(--warning, #f59e0b) 78%,
+      var(--warning, #f59e0b) 90%,
+      var(--critical, #ef4444) 90%);
+  }
+  .td-insp-wt-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    font-size: 9px;
+    color: var(--text-tertiary, #64748b);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    font-weight: 700;
   }
 
   @media (max-width: 1180px) {
-    .td-activity-grid { grid-template-columns: repeat(2, 1fr); }
+    .td-activity-grid { grid-template-columns: repeat(3, 1fr); }
     .td-form-row { grid-template-columns: 1fr; }
   }
 </style>
@@ -457,8 +664,11 @@
     'designer.action.favourites': { en: '🌟 Favourites', es: '🌟 Favoritos' },
     'designer.action.drafts':     { en: '📂 Saved Drafts', es: '📂 Borradores' },
     'designer.action.preset':     { en: '✏️ Save as Preset', es: '✏️ Guardar ajuste' },
+    'designer.action.clear':     { en: '↺ Clear all', es: '↺ Limpiar todo' },
     'designer.action.create':     { en: '🚀 CREATE TRIP', es: '🚀 CREAR VIAJE' },
 
+    // ── Section badge labels ─────────────────────────────────────
+    'designer.where.badge.originOnly': { en: '✓ Origin set', es: '✓ Origen fijado' },
     // ── Status strip chips ────────────────────────────────────────
     'designer.strip.origin':      { en: 'Origin set', es: 'Origen fijado' },
     'designer.strip.destination': { en: 'Destination optional', es: 'Destino opcional' },
@@ -487,7 +697,7 @@
     'designer.where.origin.ph':   { en: 'Add your starting point', es: 'Añade tu punto de partida' },
     'designer.where.destLabel':   { en: 'Destination', es: 'Destino' },
     'designer.where.dest.ph':     { en: 'Add a destination to compute route', es: 'Añade un destino para calcular la ruta' },
-    'designer.where.dest.note':   { en: 'optional, requires Map plugin', es: 'opcional, requiere plugin Map' },
+    'designer.where.dest.note':   { en: 'optional — add to enable route planning & distance', es: 'opcional — añade para habilitar planificación de ruta y distancia' },
     'designer.where.favourites':  { en: 'Favourite locations', es: 'Ubicaciones favoritas' },
 
     // ── Section 2: What ───────────────────────────────────────────
@@ -497,6 +707,9 @@
     'designer.what.activity.hike':  { en: 'Hike', es: 'Caminata' },
     'designer.what.activity.cycle': { en: 'Cycle', es: 'Ciclismo' },
     'designer.what.activity.run':   { en: 'Run', es: 'Correr' },
+    'designer.what.activity.trailrun':  { en: 'Trail Run', es: 'Trail Run' },
+    'designer.what.activity.climb':  { en: 'Climb', es: 'Escalar' },
+    'designer.what.activity.skitour':  { en: 'Ski Tour', es: 'Esquí de travesía' },
     'designer.what.intensity.low':  { en: 'Low', es: 'Baja' },
     'designer.what.intensity.mod':  { en: 'Mod', es: 'Mod' },
     'designer.what.intensity.high': { en: 'High', es: 'Alta' },
@@ -510,7 +723,11 @@
     'designer.when.startLabel':     { en: 'Trip Start Date & Time', es: 'Fecha y hora de inicio' },
     'designer.when.durationLabel':  { en: 'Trip Duration', es: 'Duración del viaje' },
     'designer.when.range':          { en: 'Range', es: 'Rango' },
-    'designer.when.duration.overnight': { en: 'Overnight Loop', es: 'Bucle de una noche' },
+    'designer.when.duration.daytrip': { en: 'Day Trip', es: 'Excursión de día' },
+    'designer.when.duration.weekend': { en: 'Weekend Trip', es: 'Fin de semana' },
+    'designer.when.duration.multiday': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
+    'designer.when.duration.extended': { en: 'Extended Trek', es: 'Travesía larga' },
+    'designer.when.duration.overnight': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
 
     // ── Section 4: Conditions ────────────────────────────────────
     'designer.cond.title':            { en: 'Conditions', es: 'Condiciones' },
@@ -524,5 +741,37 @@
     'designer.cond.apikey':           { en: 'OpenWeather API key required', es: 'Se requiere API key de OpenWeather' },
     'designer.cond.apikey.add':       { en: 'Add key →', es: 'Añadir clave →' },
     'designer.cond.apikey.note':      { en: 'your Live forecast will use the cached key from Preferences → Integrations.', es: 'tu pronóstico en vivo usará la clave en caché de Preferencias → Integraciones.' },
+
+    // ── P3.2 Inspector / Live Preview ──────────────────────────
+    'designer.insp.map.title':      { en: 'Map Preview', es: 'Vista del mapa' },
+    'designer.insp.map.locPin':     { en: '📍 Origin pinned', es: '📍 Origen fijado' },
+    'designer.insp.summary.title':  { en: 'Trip Summary', es: 'Resumen del viaje' },
+    'designer.insp.summary.origin': { en: 'Origin', es: 'Origen' },
+    'designer.insp.summary.dest':   { en: 'Destination', es: 'Destino' },
+    'designer.insp.summary.activity': { en: 'Activity', es: 'Actividad' },
+    'designer.insp.summary.crew':   { en: 'Crew', es: 'Equipo' },
+    'designer.insp.summary.start':  { en: 'Start', es: 'Inicio' },
+    'designer.insp.summary.duration': { en: 'Duration', es: 'Duración' },
+    'designer.insp.summary.forecast': { en: 'Forecast', es: 'Pronóstico' },
+    'designer.insp.summary.optional': { en: 'Optional', es: 'Opcional' },
+    'designer.insp.summary.pending': { en: 'Pending', es: 'Pendiente' },
+    'designer.insp.forecast.title': { en: 'Forecast Glance', es: 'Vistazo del pronóstico' },
+    'designer.insp.forecast.sourceLive': { en: 'Live · OpenWeather', es: 'En vivo · OpenWeather' },
+    'designer.insp.forecast.sourceMock': { en: 'Mock · Simulator', es: 'Simulado' },
+    'designer.insp.forecast.sourceNone': { en: 'No source selected', es: 'Sin fuente' },
+    'designer.insp.forecast.high': { en: 'High', es: 'Máx' },
+    'designer.insp.forecast.low':  { en: 'Low', es: 'Mín' },
+    'designer.insp.forecast.wind': { en: 'Wind', es: 'Viento' },
+    'designer.insp.forecast.rain': { en: 'Rain', es: 'Lluvia' },
+    'designer.insp.forecast.sunrise': { en: 'Sunrise', es: 'Amanecer' },
+    'designer.insp.forecast.sunset': { en: 'Sunset', es: 'Atardecer' },
+    'designer.insp.forecast.hint': { en: 'Context preview: based on your start date + duration. Full forecast loads at CREATE TRIP.', es: 'Previsualización: basada en tu fecha de inicio + duración. El pronóstico completo carga al CREAR VIAJE.' },
+    'designer.insp.forecast.hintNoSource': { en: 'Select a forecast source to see estimated conditions.', es: 'Selecciona una fuente meteorológica para ver condiciones estimadas.' },
+    'designer.insp.weight.title':  { en: 'Est. Carry Weight', es: 'Peso estimado' },
+    'designer.insp.weight.text':   { en: 'Based on your saved gear closet + this trip profile. Final weight locks at CREATE TRIP when we generate the full pack list.', es: 'Basado en tu armario de equipo + este perfil de viaje. El peso final se fija al CREAR VIAJE cuando generamos la lista completa.' },
+    'designer.insp.weight.base':   { en: 'Base', es: 'Base' },
+    'designer.insp.weight.ul':     { en: 'UL 5kg', es: 'UL 5kg' },
+    'designer.insp.weight.heavy':  { en: 'Heavy', es: 'Pesado' },
+    'designer.insp.weight.placeholder': { en: '— kg', es: '— kg' },
   });
 </script>

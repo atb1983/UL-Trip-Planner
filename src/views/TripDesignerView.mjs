@@ -1,11 +1,20 @@
 /**
- * TripDesignerView.mjs — P3.1 PR-N — Trip Designer 4-section form view.
+ * TripDesignerView.mjs — P3.2 PR-N — Trip Designer 4-section form + Live Preview inspector.
  * =====================================================================
  *
- * Mounts into the shell's `canvas` slot (single-slot pattern per roadmap
- * §P3). Owns the form state machine for the 4-section plan-a-trip form
- * (Where · What · When · Conditions) pulled from
+ * P3.1 (shipped): Mounts into the shell's canvas slot with the 4-section
+ * plan-a-trip form (Where · What · When · Conditions) from
  * proposal/trip_designer_mockup.html.
+ *
+ * P3.2 (this PR): Adds the Live Preview inspector in #shell-inspector.
+ * Four cards (Map Preview · Trip Summary · Forecast Glance · Est. Carry
+ * Weight) react to form state via a 250ms debounced tdRefreshInspector.
+ * CREATE TRIP becomes a real handler — stores a trip draft + shows a
+ * success toast (full trip generation lands in P3.3 when providers wire).
+ *
+ * Inspector API: uses globalRightInspector (src/shell/InspectorSlot.mjs)
+ * for open/close/setContent. The inspector template is a JS string const
+ * (same pattern as the canvas templates) so tests can mock the DOM.
  *
  * Single-slot contract (mirrors DashboardView.mjs): P3.1 is the SECOND
  * owner of the canvas slot. It calls `globalShellRegistry.unregister(
@@ -22,16 +31,10 @@
  *   { origin, destination, activity, intensity, crew, startDate,
  *     durationDays, forecastSource, completeFields: Set }
  *
- * Completion model (mockup: "5/6 REQ'D · 1 OPTIONAL"): required fields =
+ * Completion model (mockup: "6/6 REQ'D · 1 OPTIONAL"): required fields =
  * origin, activity, crew, startDate, durationDays, forecastSource (6).
  * destination is optional. CREATE TRIP stays aria-disabled until all 6
- * required are filled (roadmap §P3 acceptance: "aria-disabled='true' on
- * CREATE TRIP until all 6 required fields are filled").
- *
- * The view does NOT yet compute the Live Preview inspector (P3.2) — the
- * form is the P3.1 deliverable. CREATE TRIP is a no-op placeholder that
- * fires a warn-once (mirrors DashboardView's Customize placeholder) so
- * the wiring is visible without orphaning the canvas.
+ * required are filled.
  *
  * Conventions (mirrors DashboardView.mjs + RailMounts.mjs):
  *   - NO `import` statements (GAS include-pipeline gotcha).
@@ -59,6 +62,7 @@ const HEADER_TEMPLATE = `
       <button type="button" class="td-qa-btn" id="td-btn-favourites" data-i18n="designer.action.favourites">🌟 Favourites</button>
       <button type="button" class="td-qa-btn" id="td-btn-drafts" data-i18n="designer.action.drafts">📂 Saved Drafts</button>
       <button type="button" class="td-qa-btn" id="td-btn-preset" data-i18n="designer.action.preset">✏️ Save as Preset</button>
+      <button type="button" class="td-qa-btn" id="td-btn-clear" style="color: var(--text-tertiary, #64748b); border-color: transparent; background: transparent; padding: 6px 4px;" data-i18n="designer.action.clear">↺ Clear all</button>
       <button type="button" class="td-qa-btn td-qa-primary" id="td-btn-create" aria-disabled="true" data-i18n="designer.action.create">🚀 CREATE TRIP</button>
     </div>
   </div>
@@ -79,22 +83,27 @@ const HEADER_TEMPLATE = `
 
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
     <button type="button" class="td-preset" data-preset="dayhike" aria-pressed="false">
+      <span class="pi" aria-hidden="true">🥾</span>
       <span class="pn" data-i18n="designer.preset.dayhike">Day Hike</span>
       <span class="pd" data-i18n="designer.preset.dayhike.d">8h · Light pack</span>
     </button>
     <button type="button" class="td-preset" data-preset="weekend" aria-pressed="false">
+      <span class="pi" aria-hidden="true">⛺</span>
       <span class="pn" data-i18n="designer.preset.weekend">Weekend</span>
       <span class="pd" data-i18n="designer.preset.weekend.d">2d · Tent + bag</span>
     </button>
     <button type="button" class="td-preset" data-preset="backcountry" aria-pressed="false">
+      <span class="pi" aria-hidden="true">🏔️</span>
       <span class="pn" data-i18n="designer.preset.backcountry">Backcountry Loop</span>
       <span class="pd" data-i18n="designer.preset.backcountry.d">4–7d · Full kit</span>
     </button>
     <button type="button" class="td-preset" data-preset="thruhike" aria-pressed="false">
+      <span class="pi" aria-hidden="true">🥾</span>
       <span class="pn" data-i18n="designer.preset.thruhike">Thru-hike Section</span>
       <span class="pd" data-i18n="designer.preset.thruhike.d">5–14d · Resupply</span>
     </button>
-    <button type="button" class="td-preset" data-preset="custom" aria-pressed="false">
+    <button type="button" class="td-preset active" data-preset="custom" aria-pressed="true">
+      <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
       <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>
     </button>
@@ -147,17 +156,29 @@ const WHAT_TEMPLATE = `
       <label class="td-field-label" data-i18n="designer.what.activityLabel">Activity & Intensity</label>
       <div class="td-activity-grid" role="radiogroup" aria-label="Activity and intensity" id="td-activity-grid">
         <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="walk" data-intensity="low">
-          <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al td-al.low" data-i18n="designer.what.intensity.low">Low</div>
+          <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al low" data-i18n="designer.what.intensity.low">Low</div>
         </button>
         <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="hike" data-intensity="mod">
-          <div class="ai" aria-hidden="true">🏔️</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al td-al.mod" data-i18n="designer.what.intensity.mod">Mod</div>
+          <div class="ai" aria-hidden="true">🏔️</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
+        </button>
+        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="trailrun" data-intensity="high">
+          <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.trailrun">Trail Run</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
+        </button>
+        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="climb" data-intensity="high">
+          <div class="ai" aria-hidden="true">🧗</div><div class="an" data-i18n="designer.what.activity.climb">Climb</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
         </button>
         <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="cycle" data-intensity="high">
-          <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al td-al.high" data-i18n="designer.what.intensity.high">High</div>
+          <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
         </button>
-        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="run" data-intensity="high">
-          <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.run">Run</div><div class="al td-al.high" data-i18n="designer.what.intensity.high">High</div>
+        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="skitour" data-intensity="mod">
+          <div class="ai" aria-hidden="true">🎿</div><div class="an" data-i18n="designer.what.activity.skitour">Ski Tour</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
         </button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; font-size: 9px; color: var(--text-tertiary, #64748b); margin-top: 10px; letter-spacing: 1px; font-weight: 800;">
+        <span style="text-transform: uppercase;">Intensity</span>
+        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #34d399;">●</span> Low</span>
+        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #fbbf24;">●</span> Moderate</span>
+        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #f87171;">●</span> High</span>
       </div>
     </div>
     <div>
@@ -190,9 +211,11 @@ const WHEN_TEMPLATE = `
     <div>
       <label class="td-field-label" for="td-duration" data-i18n="designer.when.durationLabel">Trip Duration</label>
       <div class="td-slider-row">
-        <div class="td-slider" id="td-duration" role="slider" aria-valuemin="1" aria-valuemax="7" aria-valuenow="4" aria-label="Trip duration in days" data-field="durationDays" tabindex="0">
-          <div class="fill" id="td-duration-fill" style="width: 50%;"></div>
-          <div class="thumb" id="td-duration-thumb" style="left: 50%;"></div>
+        <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,var(--alpha-border-medium, 0.1)); border-radius: 10px; padding: 0 12px; height: 44px; display: flex; align-items: center; flex: 1;">
+          <div class="td-slider" id="td-duration" role="slider" aria-valuemin="1" aria-valuemax="7" aria-valuenow="4" aria-label="Trip duration in days" data-field="durationDays" tabindex="0">
+            <div class="fill" id="td-duration-fill" style="width: 50%;"></div>
+            <div class="thumb" id="td-duration-thumb" style="left: 50%;"></div>
+          </div>
         </div>
       </div>
       <div class="td-slider-days"><span>1d</span><span>2d</span><span>3d</span><span>4d</span><span>5d</span><span>6d</span><span>7d</span></div>
@@ -200,7 +223,7 @@ const WHEN_TEMPLATE = `
         <span class="td-field-label" data-i18n="designer.when.range">Range</span>
         <div>
           <span class="td-duration-val" id="td-duration-val" data-bind="td-duration-val">4d</span>
-          <div class="td-duration-lbl" data-i18n="designer.when.duration.overnight">Overnight Loop</div>
+          <div class="td-duration-lbl" data-bind="td-duration-lbl" data-i18n="designer.when.duration.overnight">Overnight Loop</div>
         </div>
       </div>
     </div>
@@ -221,11 +244,13 @@ const CONDITIONS_TEMPLATE = `
       <label class="td-field-label" data-i18n="designer.cond.forecastLabel">Forecast Source</label>
       <div class="td-radio-grid" role="radiogroup" aria-label="Forecast source" id="td-forecast-grid">
         <button type="button" class="td-radio-opt" role="radio" aria-checked="false" data-forecast="live">
+          <div class="ri" aria-hidden="true">📡</div>
           <div class="rn" data-i18n="designer.cond.live">Live Data</div>
           <div class="rd" data-i18n="designer.cond.live.d">Real weather for your dates from OpenWeather</div>
           <span class="td-plugin-badge" data-i18n="designer.cond.live.badge">🌤️ Weather</span>
         </button>
         <button type="button" class="td-radio-opt" role="radio" aria-checked="false" data-forecast="mock">
+          <div class="ri" aria-hidden="true">🧪</div>
           <div class="rn" data-i18n="designer.cond.mock">Mock Simulator</div>
           <div class="rd" data-i18n="designer.cond.mock.d">Test your kit against a synthetic scenario</div>
           <span class="td-plugin-badge" data-i18n="designer.cond.mock.badge">🧪 Mock</span>
@@ -239,6 +264,145 @@ const CONDITIONS_TEMPLATE = `
   </div>
 </section>
 `;
+
+// ─── P3.2 Inspector templates ────────────────────────────────────────────
+// The inspector mounts into #shell-inspector via globalRightInspector.
+// Each card is a static HTML string that gets injected at mount time
+// and then selectively updated by tdRefreshInspector via data-bind
+// selectors — no full re-render on each keystroke.
+
+const MAP_PREVIEW_TEMPLATE = `
+<div class="td-insp-card">
+  <div class="td-insp-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">🗺️</span>
+      <span class="title" data-i18n="designer.insp.map.title">Map Preview</span>
+    </div>
+    <span class="ic" data-bind="insp-map-pill">📍 Pending</span>
+  </div>
+  <div class="td-insp-map" role="img" aria-label="Map preview showing trip origin">
+    <div class="map-pin" data-bind="insp-map-pin" style="display: none;">📍</div>
+    <div class="map-overlay">
+      <span class="mo-l" data-bind="insp-map-coords">—</span>
+      <span data-bind="insp-map-zoom">No origin set</span>
+    </div>
+  </div>
+</div>
+`;
+
+const SUMMARY_TEMPLATE = `
+<div class="td-insp-card">
+  <div class="td-insp-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">📋</span>
+      <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
+    </div>
+    <span class="ic accent" data-bind="insp-summary-counter">0/6 required</span>
+  </div>
+  <div class="td-insp-summary" id="td-insp-summary">
+    <div class="td-insp-summary-row incomplete">
+      <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Origin</span></span>
+      <span class="sr-status" data-bind="insp-sum-origin" style="color: var(--text-tertiary, #64748b);">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete">
+      <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">Destination</span></span>
+      <span class="sr-status" data-bind="insp-sum-dest" style="color: var(--text-tertiary, #64748b);">Optional</span>
+    </div>
+    <div class="td-insp-summary-row incomplete">
+      <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
+      <span class="sr-status" data-bind="insp-sum-activity" style="color: var(--text-tertiary, #64748b);">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete">
+      <span class="sr-l"><span class="sr-ico">👤</span><span class="sr-name" data-i18n="designer.insp.summary.crew">Crew</span></span>
+      <span class="sr-status" data-bind="insp-sum-crew" style="color: var(--text-tertiary, #64748b);">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete">
+      <span class="sr-l"><span class="sr-ico">📅</span><span class="sr-name" data-i18n="designer.insp.summary.start">Start</span></span>
+      <span class="sr-status" data-bind="insp-sum-start" style="color: var(--text-tertiary, #64748b);">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete">
+      <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
+      <span class="sr-status" data-bind="insp-sum-duration" style="color: var(--text-tertiary, #64748b);">Pending</span>
+    </div>
+    <div class="td-insp-summary-row incomplete">
+      <span class="sr-l"><span class="sr-ico">📡</span><span class="sr-name" data-i18n="designer.insp.summary.forecast">Forecast</span></span>
+      <span class="sr-status" data-bind="insp-sum-forecast" style="color: var(--text-tertiary, #64748b);">Pending</span>
+    </div>
+  </div>
+</div>
+`;
+
+const FORECAST_GLANCE_TEMPLATE = `
+<div class="td-insp-card">
+  <div class="td-insp-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">🌡</span>
+      <span class="title" data-i18n="designer.insp.forecast.title">Forecast Glance</span>
+    </div>
+    <span class="ic" data-bind="insp-fc-source">No source</span>
+  </div>
+  <div class="td-insp-fc-grid">
+    <div class="td-insp-fc-cell">
+      <div class="fc-k" data-i18n="designer.insp.forecast.high">High</div>
+      <div class="fc-v" data-bind="insp-fc-high">—<span class="fc-u">°C</span></div>
+    </div>
+    <div class="td-insp-fc-cell">
+      <div class="fc-k" data-i18n="designer.insp.forecast.low">Low</div>
+      <div class="fc-v" data-bind="insp-fc-low">—<span class="fc-u">°C</span></div>
+    </div>
+    <div class="td-insp-fc-cell">
+      <div class="fc-k" data-i18n="designer.insp.forecast.wind">Wind</div>
+      <div class="fc-v" data-bind="insp-fc-wind">—<span class="fc-u">km/h</span></div>
+    </div>
+    <div class="td-insp-fc-cell">
+      <div class="fc-k" data-i18n="designer.insp.forecast.rain">Rain</div>
+      <div class="fc-v" data-bind="insp-fc-rain">—<span class="fc-u">%</span></div>
+    </div>
+    <div class="td-insp-fc-cell">
+      <div class="fc-k" data-i18n="designer.insp.forecast.sunrise">Sunrise</div>
+      <div class="fc-v" data-bind="insp-fc-sunrise" style="font-size: 13px;">—</div>
+    </div>
+    <div class="td-insp-fc-cell">
+      <div class="fc-k" data-i18n="designer.insp.forecast.sunset">Sunset</div>
+      <div class="fc-v" data-bind="insp-fc-sunset" style="font-size: 13px;">—</div>
+    </div>
+  </div>
+  <div class="td-hint" style="margin-top: 12px; background: rgba(6,182,212,var(--alpha-brand-hover-bg, 0.06)); border-color: rgba(6,182,212,0.18);">
+    <span class="h-ico" aria-hidden="true">💡</span>
+    <span data-bind="insp-fc-hint"></span>
+  </div>
+</div>
+`;
+
+const WEIGHT_TEMPLATE = `
+<div class="td-insp-card">
+  <div class="td-insp-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">⚖</span>
+      <span class="title" data-i18n="designer.insp.weight.title">Est. Carry Weight</span>
+    </div>
+    <span class="ic accent" data-bind="insp-wt-val">— kg</span>
+  </div>
+  <div style="font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.5;" data-bind="insp-wt-text">Fill your trip profile to see an estimate.</div>
+  <div class="td-insp-wt-bar">
+    <div class="fill" data-bind="insp-wt-bar-fill" style="width: 100%;"></div>
+  </div>
+  <div class="td-insp-wt-labels">
+    <span data-i18n="designer.insp.weight.base">Base</span>
+    <span data-i18n="designer.insp.weight.ul">UL 5kg</span>
+    <span data-i18n="designer.insp.weight.heavy">Heavy</span>
+  </div>
+</div>
+`;
+
+// Inspector root template — 4 cards in a scrollable column.
+const INSPECTOR_TEMPLATE =
+  '<div class="td-inspector">' +
+    MAP_PREVIEW_TEMPLATE +
+    SUMMARY_TEMPLATE +
+    FORECAST_GLANCE_TEMPLATE +
+    WEIGHT_TEMPLATE +
+  '</div>';
 
 // Root template — header + 4 sections, wrapped in the view container.
 const TRIPDESIGNER_TEMPLATE =
@@ -258,6 +422,22 @@ const DURATION_MAX = 7;
 // Default start date — next Friday 06:00 (mockup uses Aug 14). Deterministic
 // in tests via props.startDateOverride.
 const DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
+
+// ─── P3.3 Preset definitions ─────────────────────────────────────────────
+// Each preset fills the form with a known good starting point. Custom is
+// a no-op (user builds from scratch). Values chosen to match the mockup's
+// preset descriptions (Day Hike = 8h light, Weekend = 2d tent, etc.).
+const PRESETS = {
+  dayhike:     { activity: 'walk',  intensity: 'low',  durationDays: 1, crew: 'solo', forecastSource: 'mock' },
+  weekend:     { activity: 'hike',  intensity: 'mod',  durationDays: 2, crew: 'solo', forecastSource: 'live' },
+  backcountry: { activity: 'hike',  intensity: 'mod',  durationDays: 4, crew: 'solo', forecastSource: 'live' },
+  thruhike:    { activity: 'hike',  intensity: 'mod',  durationDays: 7, crew: 'team', forecastSource: 'live' },
+  custom:      null, // no-op — user builds from scratch
+};
+
+// ─── P3.2 Debounce timer ─────────────────────────────────────────────────
+let _tdInspectorTimer = null;
+const INSPECTOR_DEBOUNCE_MS = 250;
 
 /**
  * Initialize (or read) the form state singleton on window. Returns the
@@ -331,6 +511,10 @@ function globalMountTripDesignerView(canvasEl, props) {
   if (!canvasEl) return;
 
   const locale = props.locale || 'en';
+  // Store locale for tdResolveBadgeText + tdDurationLabel lookups.
+  if (typeof window !== 'undefined') {
+    window.__tripDesignerLocale = locale;
+  }
 
   // Apply i18n first so the final innerHTML is locale-correct.
   const localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
@@ -353,6 +537,10 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Recompute completion state + reflect it in the strip + CREATE button.
   const state = tdGetState();
   tdRefreshCompletion(canvasEl, state);
+
+  // P3.2: Open inspector + initial live preview render.
+  tdInspectorOpen();
+  tdRefreshInspector(canvasEl);
 
   // Flip the shell mode to "designing" (purple accent + DRAFT MODE footer).
   // Reading the flag at mount time (not module init) — mirrors the
@@ -382,17 +570,40 @@ function tdDefaultStartISO() {
 // ─── Header wiring ──────────────────────────────────────────────────────────
 
 function tdWireHeader(canvasEl) {
-  // CREATE TRIP — gated on completion (warn-once placeholder for P3.1).
+  // CREATE TRIP — P3.2: stores a trip draft + shows success toast.
   const createBtn = canvasEl.querySelector('#td-btn-create');
   if (createBtn && typeof createBtn.addEventListener === 'function') {
     createBtn.addEventListener('click', function () {
       const state = tdGetState();
       if (!tdAllRequiredComplete(state)) return; // disabled guard
-      if (typeof window !== 'undefined' && !window.__tdCreateWarnEmitted) {
-        window.__tdCreateWarnEmitted = true;
-        if (window.console && window.console.warn) {
-          window.console.warn('[TripDesignerView] CREATE TRIP click: Live Preview inspector + trip generation land in P3.2/P3.3 — the form is the P3.1 deliverable.');
-        }
+      // Store trip as a draft in localStorage.
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          var draft = {
+            origin: state.origin,
+            destination: state.destination || '',
+            activity: state.activity,
+            intensity: state.intensity || '',
+            crew: state.crew,
+            startDate: state.startDate,
+            durationDays: state.durationDays,
+            forecastSource: state.forecastSource,
+            savedAt: new Date().toISOString(),
+          };
+          window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
+        } catch (_) { /* quota exceeded — non-critical */ }
+      }
+      // Show success toast if available.
+      if (typeof window !== 'undefined' && window.globalShowToast &&
+          typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast('Trip created! ' + (state.activity || 'Adventure') + ' in ' + (state.origin || 'the wild') + ' — ' + state.durationDays + 'd', 'success');
+        } catch (_) {}
+      }
+      // Flip to deployed mode (cyan).
+      if (typeof window !== 'undefined' && window.globalShellMode &&
+          typeof window.globalShellMode.set === 'function') {
+        try { window.globalShellMode.set('deployed'); } catch (_) {}
       }
     });
   }
@@ -410,12 +621,23 @@ function tdWireHeader(canvasEl) {
       });
     }
   });
-  // Quick presets — select one (single-select), clears the others.
+  // P3.3: Quick presets — select one + fill form from preset data.
   const presets = canvasEl.querySelectorAll('#td-presets .td-preset');
   for (let i = 0; i < presets.length; i++) {
     presets[i].addEventListener('click', function () {
+      var presetId = presets[i].getAttribute('data-preset');
+      // Single-select: clear all, set clicked as active.
       for (let j = 0; j < presets.length; j++) presets[j].setAttribute('aria-pressed', 'false');
       presets[i].setAttribute('aria-pressed', 'true');
+      // Apply preset values to the form (Custom is a no-op — clears to scratch).
+      tdApplyPreset(canvasEl, presetId);
+    });
+  }
+  // Clear all — reset form to defaults.
+  const clearBtn = canvasEl.querySelector('#td-btn-clear');
+  if (clearBtn && typeof clearBtn.addEventListener === 'function') {
+    clearBtn.addEventListener('click', function () {
+      tdClearForm(canvasEl);
     });
   }
   // Add key hint — warn-once placeholder (P5 Preferences panel owns it).
@@ -483,6 +705,8 @@ function tdWireWhat(canvasEl) {
       state.activity = a;
       state.intensity = intensity;
       tdRefreshCompletion(canvasEl, state);
+      // P3.2: debounced inspector refresh.
+      tdScheduleInspectorRefresh(canvasEl);
     });
   }
   const crewOpts = canvasEl.querySelectorAll('#td-crew-grid .td-crew-opt');
@@ -495,6 +719,8 @@ function tdWireWhat(canvasEl) {
       const state = tdGetState();
       state.crew = crewOpts[i].getAttribute('data-crew');
       tdRefreshCompletion(canvasEl, state);
+      // P3.2: debounced inspector refresh.
+      tdScheduleInspectorRefresh(canvasEl);
     });
   }
   const crewCfg = canvasEl.querySelector('#td-crew-config');
@@ -559,7 +785,22 @@ function tdSetDuration(canvasEl, days) {
   if (slider) slider.setAttribute('aria-valuenow', String(days));
   const valEl = canvasEl.querySelector('#td-duration-val');
   if (valEl) valEl.textContent = days + 'd';
+  // Dynamic duration label.
+  const lblEl = canvasEl.querySelector('[data-bind="td-duration-lbl"]');
+  if (lblEl) {
+    lblEl.textContent = tdDurationLabel(days);
+  }
   tdRefreshCompletion(canvasEl, state);
+  // P3.2: debounced inspector refresh.
+  tdScheduleInspectorRefresh(canvasEl);
+}
+
+// Map days to a descriptive label, i18n-aware.
+function tdDurationLabel(days) {
+  if (days <= 1) return tdResolveBadgeText('designer.when.duration.daytrip', 'Day Trip');
+  if (days <= 2) return tdResolveBadgeText('designer.when.duration.weekend', 'Weekend Trip');
+  if (days <= 4) return tdResolveBadgeText('designer.when.duration.multiday', 'Multi-Day Trek');
+  return tdResolveBadgeText('designer.when.duration.extended', 'Extended Trek');
 }
 
 // ─── Section 4: Conditions ──────────────────────────────────────────────────
@@ -574,7 +815,14 @@ function tdWireConditions(canvasEl) {
       opts[i].setAttribute('aria-checked', 'true');
       const state = tdGetState();
       state.forecastSource = opts[i].getAttribute('data-forecast');
+      // P3.3: expose provider choice so consumers (P6.1 DI, inspector) can
+      // select OpenWeatherProvider vs MockWeatherProvider at trip-generation time.
+      if (typeof window !== 'undefined') {
+        window.__tripDesignerForecastProvider = state.forecastSource;
+      }
       tdRefreshCompletion(canvasEl, state);
+      // P3.2: debounced inspector refresh.
+      tdScheduleInspectorRefresh(canvasEl);
     });
   }
 }
@@ -594,6 +842,8 @@ function tdSetField(canvasEl, field, value) {
     }
   }
   tdRefreshCompletion(canvasEl, state);
+  // P3.2: debounced inspector refresh.
+  tdScheduleInspectorRefresh(canvasEl);
 }
 
 function tdRefreshCompletion(canvasEl, state) {
@@ -625,7 +875,12 @@ function tdRefreshCompletion(canvasEl, state) {
     if (badge) {
       const on = !!filled[map[sec]];
       badge.classList.toggle('complete', on);
-      badge.textContent = on ? '✓ Set' : 'Set';
+      // Section 1 (Where) partial state: origin filled but destination empty.
+      if (sec === 'where' && on && !filled.destination) {
+        badge.textContent = tdResolveBadgeText('designer.where.badge.originOnly', '✓ Origin set');
+      } else {
+        badge.textContent = on ? '✓ Set' : 'Set';
+      }
     }
   }
   // Progress bar + count.
@@ -642,6 +897,213 @@ function tdRefreshCompletion(canvasEl, state) {
     const all = tdAllRequiredComplete(state);
     if (all) createBtn.removeAttribute('aria-disabled');
     else createBtn.setAttribute('aria-disabled', 'true');
+  }
+}
+
+// Best-effort i18n lookup for JS-driven badge text (not data-i18n, set at runtime).
+function tdResolveBadgeText(key, fallback) {
+  if (typeof window === 'undefined' || !window.i18nDict) return fallback;
+  try {
+    const locale = (window.__tripDesignerLocale) || 'en';
+    const entry = window.i18nDict[key];
+    return (entry && (entry[locale] || entry.en)) || fallback;
+  } catch (_) { return fallback; }
+}
+
+// ─── P3.2 Inspector helpers ───────────────────────────────────────────────
+
+/** Open the right inspector panel and inject the static card HTML. */
+function tdInspectorOpen() {
+  if (typeof window === 'undefined' || !window.globalRightInspector) return;
+  var insp = window.globalRightInspector;
+  if (insp.isOpen) return; // already open
+  insp.setContent(INSPECTOR_TEMPLATE);
+  insp.open();
+}
+
+/** Close the inspector panel. */
+function tdInspectorClose() {
+  if (typeof window === 'undefined' || !window.globalRightInspector) return;
+  window.globalRightInspector.close();
+}
+
+/** Schedule a debounced inspector refresh. Called from every form-change point. */
+function tdScheduleInspectorRefresh(canvasEl) {
+  if (_tdInspectorTimer) clearTimeout(_tdInspectorTimer);
+  _tdInspectorTimer = setTimeout(function () {
+    _tdInspectorTimer = null;
+    tdRefreshInspector(canvasEl);
+  }, INSPECTOR_DEBOUNCE_MS);
+}
+
+/** Read form state and update all 4 inspector cards via data-bind selectors. */
+function tdRefreshInspector(canvasEl) {
+  if (!canvasEl) return;
+  // The inspector DOM lives in #shell-inspector, not the canvas.
+  var inspRoot = (typeof document !== 'undefined') ? document.getElementById('shell-inspector') : null;
+  if (!inspRoot) return;
+  var state = tdGetState();
+
+  // ── Trip Summary ──────────────────────────────────────────────────
+  var filled = {
+    origin: !!state.origin,
+    destination: !!state.destination,
+    activity: !!state.activity,
+    crew: !!state.crew,
+    startDate: !!state.startDate,
+    durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
+    forecastSource: !!state.forecastSource,
+  };
+
+  // Update each summary row.
+  tdInspSetSummaryRow(inspRoot, 'origin', filled.origin, state.origin);
+  tdInspSetSummaryRow(inspRoot, 'dest', filled.destination, state.destination, true);
+  tdInspSetSummaryRow(inspRoot, 'activity', filled.activity, state.activity ? (state.intensity ? state.activity + ' · ' + state.intensity : state.activity) : '');
+  tdInspSetSummaryRow(inspRoot, 'crew', filled.crew, state.crew);
+  tdInspSetSummaryRow(inspRoot, 'start', filled.startDate, state.startDate ? tdFormatDate(state.startDate) : '');
+  tdInspSetSummaryRow(inspRoot, 'duration', filled.durationDays, filled.durationDays ? state.durationDays + ' days' : '');
+  tdInspSetSummaryRow(inspRoot, 'forecast', filled.forecastSource, state.forecastSource ? (state.forecastSource === 'live' ? 'Live (OpenWeather)' : 'Mock Simulator') : '');
+
+  // Summary counter pill.
+  var complete = tdRequiredComplete(state);
+  tdInspSetText(inspRoot, 'insp-summary-counter', complete + '/6 required');
+
+  // ── Map Preview ───────────────────────────────────────────────────
+  var mapPill = inspRoot.querySelector('[data-bind="insp-map-pill"]');
+  var mapPin = inspRoot.querySelector('.map-pin');
+  var mapCoords = inspRoot.querySelector('[data-bind="insp-map-coords"]');
+  var mapZoom = inspRoot.querySelector('[data-bind="insp-map-zoom"]');
+  if (state.origin) {
+    if (mapPill) mapPill.textContent = '📍 ' + state.origin.substring(0, 18);
+    if (mapPin) mapPin.style.display = 'flex';
+    if (mapCoords) mapCoords.textContent = state.origin;
+    if (mapZoom) mapZoom.textContent = 'Origin pinned';
+  } else {
+    if (mapPill) mapPill.textContent = '⏳ No origin';
+    if (mapPin) mapPin.style.display = 'none';
+    if (mapCoords) mapCoords.textContent = '—';
+    if (mapZoom) mapZoom.textContent = 'Set an origin to pin the map';
+  }
+
+  // ── Forecast Glance ───────────────────────────────────────────────
+  var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
+  if (state.forecastSource === 'live') {
+    if (fcSource) fcSource.textContent = 'Live · OpenWeather';
+    tdInspSetFakeForecast(inspRoot, state);
+  } else if (state.forecastSource === 'mock') {
+    if (fcSource) fcSource.textContent = 'Mock · Simulator';
+    tdInspSetFakeForecast(inspRoot, state);
+  } else {
+    if (fcSource) fcSource.textContent = 'No source selected';
+    tdInspClearForecast(inspRoot);
+  }
+  // Forecast hint — use i18n if available, else fallback English.
+  var fcHint = inspRoot.querySelector('[data-bind="insp-fc-hint"]');
+  if (fcHint) {
+    var days = (typeof state.durationDays === 'number') ? state.durationDays : 0;
+    var hintKey = state.forecastSource ? 'designer.insp.forecast.hint' : 'designer.insp.forecast.hintNoSource';
+    fcHint.textContent = tdResolveBadgeText(hintKey, state.forecastSource
+      ? 'Context preview: based on your ' + days + '-day trip. Full forecast at CREATE TRIP.'
+      : 'Select a forecast source to see estimated conditions.');
+  }
+
+  // ── Est. Carry Weight ─────────────────────────────────────────────
+  tdInspRefreshWeight(inspRoot, state);
+}
+
+/** Update a single summary row: class + value text. */
+function tdInspSetSummaryRow(inspRoot, bindKey, isComplete, value, isOptional) {
+  var row = inspRoot.querySelector('[data-bind="insp-sum-' + bindKey + '"]');
+  if (!row) return;
+  var parent = row.parentNode;
+  if (!parent) return;
+  var cls = parent.classList;
+  cls.remove('complete', 'incomplete');
+  if (isOptional && !value) {
+    cls.add('incomplete');
+    row.textContent = 'Optional';
+  } else if (!value) {
+    cls.add('incomplete');
+    row.textContent = 'Pending';
+  } else {
+    cls.add('complete');
+    row.textContent = value;
+  }
+}
+
+/** Set text on a data-bind element inside the inspector root. */
+function tdInspSetText(inspRoot, bindKey, text) {
+  var el = inspRoot.querySelector('[data-bind="' + bindKey + '"]');
+  if (el) el.textContent = text;
+}
+
+/** Populate forecast glance cells with placeholder/estimated values. */
+function tdInspSetFakeForecast(inspRoot, state) {
+  // Seed deterministic fake forecast from the start date + duration.
+  var seed = (state.startDate || '2026-08') + '|' + (state.durationDays || 4);
+  var h = tdPseudoHash(seed);
+  tdInspSetText(inspRoot, 'insp-fc-high',  (12 + (h % 12)) + '°C');
+  tdInspSetText(inspRoot, 'insp-fc-low',   (-6 + (h % 14)) + '°C');
+  tdInspSetText(inspRoot, 'insp-fc-wind',  (5 + (h % 35)) + ' km/h');
+  tdInspSetText(inspRoot, 'insp-fc-rain',  (h % 61) + '%');
+  tdInspSetText(inspRoot, 'insp-fc-sunrise', tdPseudoTime(h, 0));
+  tdInspSetText(inspRoot, 'insp-fc-sunset',  tdPseudoTime(h, 1));
+}
+
+function tdInspClearForecast(inspRoot) {
+  var cells = ['high', 'low', 'wind', 'rain', 'sunrise', 'sunset'];
+  for (var i = 0; i < cells.length; i++) {
+    tdInspSetText(inspRoot, 'insp-fc-' + cells[i], '—');
+  }
+}
+
+/** Tiny deterministic hash for pseudo-random forecast values. */
+function tdPseudoHash(s) {
+  var hash = 0;
+  for (var i = 0; i < s.length; i++) { hash = ((hash << 5) - hash) + s.charCodeAt(i); hash |= 0; }
+  return Math.abs(hash);
+}
+
+function tdPseudoTime(hash, sunIndex) {
+  var base = sunIndex === 0 ? 360 : 1080; // minutes from midnight: 06:00 or 18:00
+  var offset = (hash % 120) - 60;          // ±60 min
+  var mins = base + offset;
+  var hh = Math.floor(mins / 60) % 24;
+  var mm = mins % 60;
+  return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+}
+
+/** Format an ISO datetime-local string to a readable date. */
+function tdFormatDate(iso) {
+  try {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return months[d.getMonth()] + ' ' + d.getDate() + ', ' +
+      String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  } catch (_) { return iso; }
+}
+
+/** Estimate carry weight from trip profile. */
+function tdEstimateWeight(state) {
+  if (!state.activity) return 0;
+  // Rough heuristic: activity base + days * per-day + crew multiplier.
+  var base = { walk: 3.5, hike: 5, trailrun: 2.5, climb: 7, cycle: 4, skitour: 8 }[state.activity] || 5;
+  var perDay = state.durationDays ? (state.durationDays * 0.8) : 0;
+  var crewMult = state.crew === 'team' ? 1.6 : 1;
+  return Math.round((base + perDay) * crewMult * 10) / 10;
+}
+
+function tdInspRefreshWeight(inspRoot, state) {
+  var wt = 0;
+  var hasActivity = !!state.activity;
+  if (hasActivity) {
+    wt = tdEstimateWeight(state);
+    tdInspSetText(inspRoot, 'insp-wt-val', '~' + wt + ' kg');
+    tdInspSetText(inspRoot, 'insp-wt-text', 'Based on your saved gear closet + this trip profile. Final weight locks at CREATE TRIP when we generate the full pack list.');
+  } else {
+    tdInspSetText(inspRoot, 'insp-wt-val', '— kg');
+    tdInspSetText(inspRoot, 'insp-wt-text', 'Select an activity to see an estimated carry weight.');
   }
 }
 
@@ -663,11 +1125,140 @@ function tdHasOpenWeatherKey() {
   return false;
 }
 
+// ─── P3.3 Apply preset ────────────────────────────────────────────────────
+
+/** Fill the form with a preset's values. Custom preset is a no-op (clears to
+ *  scratch). Mutates state + DOM (radios, slider, date input, location fields)
+ *  then refreshes completion + inspector. */
+function tdApplyPreset(canvasEl, presetId) {
+  var preset = PRESETS[presetId];
+  var state = tdGetState();
+
+  if (presetId === 'custom' || !preset) {
+    // Custom = build from scratch. Preserve any existing origin but clear
+    // the rest. (Clear-all is the full reset; Custom just activates the
+    // scratch preset without changing form data.)
+    return;
+  }
+
+  // Activity radio.
+  var activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+  for (var i = 0; i < activityOpts.length; i++) {
+    activityOpts[i].setAttribute('aria-checked', 'false');
+    if (activityOpts[i].getAttribute('data-activity') === preset.activity) {
+      activityOpts[i].setAttribute('aria-checked', 'true');
+    }
+  }
+  state.activity = preset.activity;
+  state.intensity = preset.intensity;
+
+  // Crew radio.
+  var crewOpts = canvasEl.querySelectorAll('#td-crew-grid .td-crew-opt');
+  for (var j = 0; j < crewOpts.length; j++) {
+    crewOpts[j].setAttribute('aria-checked', 'false');
+    if (crewOpts[j].getAttribute('data-crew') === preset.crew) {
+      crewOpts[j].setAttribute('aria-checked', 'true');
+    }
+  }
+  state.crew = preset.crew;
+
+  // Duration slider.
+  tdSetDuration(canvasEl, preset.durationDays);
+
+  // Forecast source radio.
+  var fcOpts = canvasEl.querySelectorAll('#td-forecast-grid .td-radio-opt');
+  for (var k = 0; k < fcOpts.length; k++) {
+    fcOpts[k].setAttribute('aria-checked', 'false');
+    if (fcOpts[k].getAttribute('data-forecast') === preset.forecastSource) {
+      fcOpts[k].setAttribute('aria-checked', 'true');
+    }
+  }
+  state.forecastSource = preset.forecastSource;
+  // P3.3: expose provider choice on window.
+  if (typeof window !== 'undefined') {
+    window.__tripDesignerForecastProvider = preset.forecastSource;
+  }
+
+  // Refresh completion state (chips + progress + CREATE button).
+  tdRefreshCompletion(canvasEl, state);
+  // Debounced inspector refresh.
+  tdScheduleInspectorRefresh(canvasEl);
+}
+
+// ─── Clear form ─────────────────────────────────────────────────────────────
+
+function tdClearForm(canvasEl) {
+  // Reset state.
+  const state = tdGetState();
+  state.origin = '';
+  state.destination = '';
+  state.activity = '';
+  state.intensity = '';
+  state.crew = '';
+  state.startDate = '';
+  state.durationDays = 4;
+  state.forecastSource = '';
+
+  // Reset origin/destination display.
+  const originVal = canvasEl.querySelector('[data-bind="td-origin-val"]');
+  if (originVal) { originVal.textContent = 'Add your starting point'; originVal.classList.add('placeholder'); }
+  const destVal = canvasEl.querySelector('[data-bind="td-dest-val"]');
+  if (destVal) { destVal.textContent = 'Add a destination to compute route'; destVal.classList.add('placeholder'); }
+
+  // Reset activity radio.
+  const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+  for (let i = 0; i < activityOpts.length; i++) activityOpts[i].setAttribute('aria-checked', 'false');
+
+  // Reset crew radio.
+  const crewOpts = canvasEl.querySelectorAll('#td-crew-grid .td-crew-opt');
+  for (let i = 0; i < crewOpts.length; i++) crewOpts[i].setAttribute('aria-checked', 'false');
+
+  // Reset start date.
+  const startInput = canvasEl.querySelector('#td-start');
+  if (startInput) startInput.value = tdDefaultStartISO();
+
+  // Reset duration slider to default (4).
+  const pct = (4 - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100;
+  const fill = canvasEl.querySelector('#td-duration-fill');
+  if (fill) fill.style.width = pct + '%';
+  const thumb = canvasEl.querySelector('#td-duration-thumb');
+  if (thumb) thumb.style.left = pct + '%';
+  const slider = canvasEl.querySelector('#td-duration');
+  if (slider) slider.setAttribute('aria-valuenow', '4');
+  const valEl = canvasEl.querySelector('#td-duration-val');
+  if (valEl) valEl.textContent = '4d';
+  const lblEl = canvasEl.querySelector('[data-bind="td-duration-lbl"]');
+  if (lblEl) lblEl.textContent = tdDurationLabel(4);
+
+  // Reset forecast source.
+  const forecastOpts = canvasEl.querySelectorAll('#td-forecast-grid .td-radio-opt');
+  for (let i = 0; i < forecastOpts.length; i++) forecastOpts[i].setAttribute('aria-checked', 'false');
+
+  // Reset presets — deselect all, then re-select Custom (default).
+  const presets = canvasEl.querySelectorAll('#td-presets .td-preset');
+  for (let i = 0; i < presets.length; i++) presets[i].setAttribute('aria-pressed', 'false');
+  const customPreset = canvasEl.querySelector('#td-presets [data-preset="custom"]');
+  if (customPreset) customPreset.setAttribute('aria-pressed', 'true');
+
+  // P3.3: reset forecast provider flag (clear-form should leave no
+  // stale provider selection from a previously applied preset).
+  if (typeof window !== 'undefined') {
+    window.__tripDesignerForecastProvider = null;
+  }
+
+  // Refresh completion UI.
+  tdRefreshCompletion(canvasEl, state);
+  // P3.2: debounced inspector refresh.
+  tdScheduleInspectorRefresh(canvasEl);
+}
+
 // ─── Unmount ────────────────────────────────────────────────────────────────
 
 function globalUnmountTripDesignerView(canvasEl) {
   if (!canvasEl) return;
   canvasEl.innerHTML = '';
+  // P3.2: Close the inspector when the view unmounts.
+  tdInspectorClose();
 }
 
 // ─── Auto-registration ──────────────────────────────────────────────────────

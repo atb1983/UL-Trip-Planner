@@ -267,12 +267,32 @@
   <?!= include('src/components/BulkActionsBar'); ?>
   <?!= include('src/components/GearPreviewOverlay'); ?>
   <?!= include('src/components/logicTuner/logicTuner'); ?>
+  <!-- P7.1 + P7.2 + P7.3: god-file decomposition extractions.
+       Classic <script> blocks (not type=module) so they execute
+       synchronously BEFORE the AllGearManager/DialogSavedLocation
+       HTML fragments that consume these functions. Each file uses
+       an IIFE + idempotent guard so redefinition is safe during
+       the transition period (functions still live in their original
+       HTML files until full extraction is complete). -->
+  <script><?!= include('src/components/gearLibraryStore.js'); ?></script>
+  <script><?!= include('src/components/gearValidator.js'); ?></script>
+  <script><?!= include('src/components/gearImporter.js'); ?></script>  <script><?!= include('src/components/filterEngine.js'); ?></script>
+  <!-- P7.3 savedLocationView.js REMOVED — the extraction had semantically different
+       logic from DialogSavedLocation.html (different _attrJs encoding, different
+       _renderInAppMapBtn HTML output, different _isWeatherDemo API). Re-extract
+       with a pure copy-paste in a follow-up PR. -->
+ 
+
   <?!= include('src/components/AllGearManager'); ?>
   <?!= include('src/components/GearEditDialog'); ?>
   <?!= include('src/components/logicTuner/logicTunerModal'); ?>
   <?!= include('src/components/CrewQuickEditor'); ?>
   <?!= include('src/utils/Tooltips'); ?>
   <?!= include('src/components/PluginsManager'); ?>
+  <!-- P7.4 PR-N: userPreferencesStore loads before Preferences.html.
+       Pure store — no DOM, injected refs only. Preferences.html reads
+       the store from window.createUserPreferencesStore(). -->
+  <script><?!= include('src/stores/userPreferencesStore.js'); ?></script>
   <?!= include('src/components/Preferences'); ?>
   <?!= include('src/onboarding/Onboarding_Spotlight'); ?>
   <?!= include('src/components/FetchBadge'); ?>
@@ -944,6 +964,14 @@
   <?!= include('src/shell/shellMode.mjs'); ?>
   <?!= include('src/shell/chrome/ChromeMounts.mjs'); ?>
   <?!= include('src/shell/chrome/RailMounts.mjs'); ?>
+
+  /* P2.6 + P2.7: repository aggregators (IIFE → window.UserStatsRepository /
+     window.AchievementRepository). MUST load BEFORE DashboardView.mjs so
+     globalGetDashboardHeroStats() + globalGetDashboardAchievements() find
+     the repos at mount time. Both repos fall back to localStorage when
+     TripLogsRepository is unavailable (test sandbox, pre-auth). */
+  <?!= include('src/repositories/UserStatsRepository.mjs'); ?>
+  <?!= include('src/repositories/AchievementRepository.mjs'); ?>
 
   /* P2.1 closeout: DashboardView orchestrator + 3 widget .mjs files. All
        use the window-attached pattern (no ESM import/export) so they're
