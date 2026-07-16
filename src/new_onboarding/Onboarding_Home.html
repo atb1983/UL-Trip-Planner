@@ -2565,13 +2565,23 @@
       <div class="db-sidebar-nav-item" id="sidebar-trip-completed" onclick="window.globalSwitchMainTab('completed')">
         <span class="db-sidebar-nav-item-icon">🏆</span> Final Report
       </div>
-      <div class="db-sidebar-nav-item" style="color: #ef4444;" onclick="window.globalReturnToDashboard &amp;&amp; window.globalReturnToDashboard()">
-        <span class="db-sidebar-nav-item-icon">🚪</span> Exit Trip
-      </div>
     </div>
 
     <!-- Sidebar System Section (Preferences grouped below main nav) -->
     <div id="db-sidebar-nav-system" class="db-sidebar-nav" style="flex: 0 0 auto; margin-top: auto;">
+      <div id="sidebar-exit-designer-section" class="hidden">
+        <div class="db-sidebar-section-header" style="margin-top: 0; border-top: none; padding-top: 8px;">
+          <span style="font-size: 11px; width: 18px; text-align: center;">🚪</span>
+          EXIT DESIGNER
+        </div>
+        <div class="db-sidebar-nav-item" id="sidebar-exit-designer" onclick="window.globalReturnToDashboard &amp;&amp; window.globalReturnToDashboard()" style="color: #ef4444;">
+          <span class="db-sidebar-nav-item-icon">🚪</span> Exit Trip Designer
+        </div>
+      </div>
+      <div class="db-sidebar-section-header" style="margin-top: 8px;">
+        <span style="font-size: 11px; width: 18px; text-align: center;">⚙️</span>
+        PREFERENCES
+      </div>
       <div class="db-sidebar-nav-item" id="sidebar-preferences" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
         <span class="db-sidebar-nav-item-icon">⚙️</span> Preferences
       </div>
