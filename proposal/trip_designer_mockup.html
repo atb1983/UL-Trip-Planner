@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1280" />
+<title>Trip Dialed — Trip Designer Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;700;800;850;900&display=swap" rel="stylesheet">
+<style>
+  /* ── Project design tokens (shared with active_trip_workspace_mockup.html) ── */
+  :root {
+    --bg-dark: hsl(210, 10%, 8%);
+    --bg-mid:  hsl(210, 15%, 12%);
+    --bg-card: hsl(210, 12%, 15%);
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-tertiary: #64748b;
+    --accent: #06b6d4;
+    --accent-blue: #3b82f6;
+    --accent-purple: #a78bfa;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --critical: #ef4444;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.12);
+    --glass: rgba(15, 23, 42, 0.55);
+    --glass-strong: rgba(7, 10, 19, 0.75);
+    --radius-sm: 8px;
+    --radius: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    --shadow-hover: 0 12px 30px rgba(6,182,212,0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg-dark); color: var(--text-primary); font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; }
+  body {
+    background:
+      radial-gradient(circle at 18% 14%, rgba(6,182,212,0.10) 0%, transparent 38%),
+      radial-gradient(circle at 82% 86%, rgba(59,130,246,0.08) 0%, transparent 42%),
+      var(--bg-dark);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .display { font-family: 'Outfit', sans-serif; letter-spacing: -0.3px; }
+  .muted { color: var(--text-secondary); }
+  .dim { color: var(--text-tertiary); }
+
+  /* ── Layout grid (shared chrome with active-trip mockup) ─────────── */
+  .app {
+    display: grid;
+    grid-template-rows: 28px auto 1fr 28px;
+    grid-template-columns: 56px 1fr 420px;
+    grid-template-areas:
+      "topbar topbar topbar"
+      "header  header  header"
+      "rail    canvas  inspector"
+      "footer  footer  footer";
+    height: 100vh;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+
+  /* ── Top bar ─────────────────────────────────────────────────────── */
+  .topbar { grid-area: topbar; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .brand { display: flex; align-items: center; gap: 8px; font-family: 'Outfit'; font-weight: 850; font-size: 14px; }
+  .brand-mark { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #4facfe 0%, #1d4ed8 100%); display: flex; align-items: center; justify-content: center; font-size: 12px; box-shadow: 0 2px 10px rgba(79,170,251,0.4); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 10px; color: var(--text-secondary); }
+  .badge-pro { background: rgba(241,196,15,0.15); color: #f1c40f; border: 1px solid rgba(241,196,15,0.35); padding: 1px 5px; border-radius: 3px; font-weight: 800; }
+  .user-pill { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 2px 8px 2px 2px; border-radius: 14px; }
+  .user-pill .av { width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900; color: white; }
+  .user-pill .name { font-size: 10px; font-weight: 700; }
+  .draft-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; background: rgba(245,158,11,0.10); border: 1px solid rgba(245,158,11,0.25); color: #fcd34d; font-size: 10px; font-weight: 700; }
+
+  /* ── Trip Designer Card Header (planning mode) ──────────────────── */
+  .designer-header { grid-area: header; padding: 14px 18px 16px 14px; }
+  .designer-card {
+    background:
+      linear-gradient(135deg, rgba(167,139,250,0.06) 0%, transparent 60%),
+      var(--glass-strong);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: var(--radius-xl);
+    padding: 18px 22px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.05);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    position: relative;
+    overflow: hidden;
+  }
+  /* Different top-line gradient vs active-trip — purple-to-cyan to signal "planning" state */
+  .designer-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 5px;
+    background: linear-gradient(90deg, var(--accent-purple) 0%, var(--accent) 50%, var(--accent-blue) 100%);
+    opacity: 0.95;
+    box-shadow: 0 0 18px rgba(167,139,250,0.4);
+  }
+  .designer-card .row1 { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; }
+  .designer-card .peak { font-size: 28px; }
+  .designer-card h1 {
+    margin: 0; font-family: 'Outfit'; font-weight: 850; font-size: 22px; letter-spacing: -0.2px; line-height: 1.05;
+    background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .designer-card .sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .designer-card .quick-acts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .qa-btn {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary); border-radius: 8px; padding: 6px 10px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .qa-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .qa-primary {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff; font-weight: 800; box-shadow: 0 4px 14px rgba(16,185,129,0.4);
+    border-color: rgba(16,185,129,0.3);
+    padding: 8px 14px; font-size: 11px;
+  }
+  .qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .qa-primary:disabled, .qa-primary[aria-disabled="true"] {
+    background: rgba(255,255,255,0.04); color: var(--text-tertiary);
+    box-shadow: none; border-color: rgba(255,255,255,0.06); cursor: not-allowed; filter: none;
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    padding: 4px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 700; color: var(--text-secondary);
+  }
+  .chip.complete { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.25); color: var(--success); }
+  .chip.incomplete { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.25); color: var(--warning); }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .chip.complete .dot { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
+  .chip.incomplete .dot { background: var(--warning); }
+
+  /* Strip: progress + filled-field chips */
+  .strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06); }
+  .strip > .chip { padding: 5px 12px; }
+  .progress {
+    flex: 1; min-width: 160px; height: 8px; background: rgba(255,255,255,0.05); border-radius: 99px; overflow: hidden; position: relative;
+  }
+  .progress .bar { position: absolute; inset: 0 35% 0 0; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-blue) 100%); box-shadow: 0 0 10px rgba(6,182,212,0.5); }
+  .progress-label { font-size: 9px; color: var(--text-tertiary); letter-spacing: 1px; text-transform: uppercase; font-weight: 800; }
+  .progress-num { font-family: 'Outfit'; font-weight: 850; font-size: 11px; color: var(--text-primary); margin-right: 8px; }
+
+  /* Quick-presets row */
+  .presets {
+    display: flex; gap: 8px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06); margin-top: 12px;
+  }
+  .preset {
+    flex: 1; padding: 9px 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 10px; cursor: pointer; transition: all 0.15s ease;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .preset:hover { background: rgba(6,182,212,0.06); border-color: rgba(6,182,212,0.25); transform: translateY(-1px); }
+  .preset .pi { font-size: 16px; }
+  .preset .pn { font-family: 'Outfit'; font-weight: 800; font-size: 10px; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-primary); }
+  .preset .pd { font-size: 9px; color: var(--text-tertiary); font-weight: 600; }
+  .preset.active { background: rgba(167,139,250,0.10); border-color: rgba(167,139,250,0.35); }
+  .preset.active .pn { color: var(--accent-purple); }
+
+  /* ── Rail ────────────────────────────────────────────────────────── */
+  .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .rail-icon {
+    width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: var(--text-secondary); cursor: pointer; transition: all 0.15s ease;
+    position: relative;
+  }
+  .rail-icon:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+  .rail-icon.active { background: linear-gradient(135deg, rgba(167,139,250,0.18) 0%, rgba(6,182,212,0.05) 100%); color: var(--accent-purple); box-shadow: inset 0 0 0 1px rgba(167,139,250,0.35); }
+  .rail-icon.active::before { content: ''; position: absolute; left: -8px; top: 10px; bottom: 10px; width: 3px; border-radius: 99px; background: var(--accent-purple); box-shadow: 0 0 8px rgba(167,139,250,0.6); }
+  .rail-spacer { flex: 1; }
+  .rail-tooltip {
+    position: absolute; left: 50px; top: 50%; transform: translateY(-50%);
+    background: rgba(15,23,42,0.96); border: 1px solid rgba(255,255,255,0.12);
+    padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5); z-index: 100;
+  }
+  .rail-icon:hover .rail-tooltip { opacity: 1; }
+
+  /* ── Form canvas (left + middle) ─────────────────────────────────── */
+  .canvas { grid-area: canvas; padding: 14px 14px 14px 12px; overflow-y: auto; }
+  .form-section {
+    background: rgba(15,23,42,0.4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(16px);
+    margin-bottom: 12px;
+    position: relative;
+  }
+  .form-section .sec-h { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .form-section .sec-h .num { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent) 100%); color: #fff; font-family: 'Outfit'; font-weight: 850; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+  .form-section .sec-h .title { font-family: 'Outfit'; font-weight: 800; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-primary); }
+  .form-section .sec-h .badge { margin-left: auto; font-size: 9px; font-weight: 800; letter-spacing: 0.8px; padding: 2px 7px; border-radius: 99px; background: rgba(167,139,250,0.10); border: 1px solid rgba(167,139,250,0.30); color: var(--accent-purple); text-transform: uppercase; }
+  .form-section .sec-h .badge.complete { background: rgba(16,185,129,0.10); border-color: rgba(16,185,129,0.30); color: var(--success); }
+  .form-section .sec-h .badge.optional { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.08); color: var(--text-secondary); }
+
+  /* Forecast Source radios */
+  .radio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .radio-opt {
+    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px; padding: 14px 12px; text-align: center; cursor: pointer; transition: all 0.15s ease;
+    position: relative;
+  }
+  .radio-opt:hover { border-color: rgba(255,255,255,0.15); }
+  .radio-opt.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); box-shadow: 0 0 0 1px rgba(6,182,212,0.40), inset 0 1px 1px rgba(255,255,255,0.04); }
+  .radio-opt .ri { font-size: 22px; margin-bottom: 4px; }
+  .radio-opt .rn { font-weight: 800; font-size: 12px; color: var(--text-primary); }
+  .radio-opt .rd { font-size: 9.5px; color: var(--text-secondary); margin-top: 3px; line-height: 1.4; }
+  .plugin-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.05); color: var(--text-secondary); border: 1px solid rgba(255,255,255,0.10); margin-top: 8px; }
+
+  /* Location input (collapsed badge pattern from Phase 116) */
+  .location-input-wrap { display: flex; gap: 8px; align-items: center; }
+  .location-input {
+    flex: 1; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 10px; padding: 12px 14px; color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none;
+    display: flex; align-items: center; gap: 10px; min-height: 44px;
+  }
+  .location-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(6,182,212,0.10); }
+  .location-input .li-ico { font-size: 16px; flex-shrink: 0; }
+  .location-input .li-val { flex: 1; font-weight: 600; }
+  .location-input .li-val.placeholder { color: var(--text-tertiary); font-weight: 500; }
+  .location-input .li-check { font-size: 14px; color: var(--success); }
+  .icon-btn {
+    width: 44px; height: 44px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px;
+    cursor: pointer; transition: all 0.15s ease; flex-shrink: 0;
+  }
+  .icon-btn:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.30); }
+
+  /* Activity picker grid */
+  .activity-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .activity-opt {
+    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px; padding: 12px 8px; text-align: center; cursor: pointer; transition: all 0.15s ease;
+  }
+  .activity-opt:hover { border-color: rgba(255,255,255,0.15); }
+  .activity-opt.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); box-shadow: inset 0 1px 1px rgba(255,255,255,0.04); }
+  .activity-opt .ai { font-size: 24px; margin-bottom: 4px; }
+  .activity-opt .an { font-weight: 800; font-size: 12px; }
+  .activity-opt .al { font-size: 9px; font-weight: 800; letter-spacing: 1px; margin-top: 3px; }
+  .al.low { color: #34d399; }
+  .al.mod { color: #fbbf24; }
+  .al.high { color: #f87171; }
+
+  /* Crew picker */
+  .crew-row { display: flex; gap: 10px; align-items: center; }
+  .crew-row .crew-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .crew-opt {
+    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px; padding: 14px; text-align: center; cursor: pointer; transition: all 0.15s ease;
+    font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .crew-opt:hover { border-color: rgba(255,255,255,0.15); }
+  .crew-opt.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); }
+
+  /* Date + duration */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-field label { display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px; }
+  .form-input {
+    width: 100%; height: 44px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 10px; color: var(--text-primary); font-size: 12px; font-weight: 600; padding: 0 12px;
+    font-family: inherit; outline: none;
+  }
+  .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(6,182,212,0.10); }
+  .duration-row { display: flex; align-items: center; gap: 12px; height: 44px; }
+  .slider {
+    flex: 1; height: 6px; background: rgba(255,255,255,0.06); border-radius: 99px; position: relative;
+  }
+  .slider .thumb { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(6,182,212,0.18), 0 0 12px rgba(6,182,212,0.5); cursor: grab; }
+  .slider .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-blue) 100%); border-radius: 99px; }
+  .slider-days { display: flex; justify-content: space-between; margin-top: 6px; font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-tertiary); }
+  .duration-val { font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: var(--accent); min-width: 60px; text-align: right; }
+  .duration-lbl { font-size: 9px; color: var(--text-tertiary); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+
+  /* Mock scenario picker */
+  .mock-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .mock-opt {
+    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; padding: 10px 4px; text-align: center; cursor: pointer; transition: all 0.15s ease;
+  }
+  .mock-opt:hover { border-color: rgba(255,255,255,0.15); }
+  .mock-opt.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); }
+  .mock-opt .mi { font-size: 18px; display: block; margin-bottom: 2px; }
+  .mock-opt .mn { font-weight: 700; font-size: 11px; }
+
+  /* Validation hint */
+  .hint {
+    background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-radius: 8px;
+    padding: 8px 11px; font-size: 11px; color: var(--text-secondary); display: flex; gap: 8px; align-items: center;
+  }
+  .hint .h-ico { font-size: 14px; }
+  .hint.warning { background: rgba(245,158,11,0.06); border-color: rgba(245,158,11,0.20); }
+  .hint.warning .h-ico { color: var(--warning); }
+  .hint.success { background: rgba(16,185,129,0.06); border-color: rgba(16,185,129,0.20); }
+
+  /* ── Inspector / Live Preview ─────────────────────────────────────── */
+  .inspector { grid-area: inspector; padding: 14px 14px 14px 6px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .insp-card {
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(16px);
+  }
+  .insp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .insp-head .h { display: flex; align-items: center; gap: 8px; }
+  .insp-head .h .emoji { font-size: 16px; }
+  .insp-head .h .title { font-family: 'Outfit'; font-weight: 800; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; }
+  .insp-head .ic { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); padding: 3px 9px; border-radius: 99px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-secondary); }
+
+  /* Live summary list */
+  .summary-list { display: flex; flex-direction: column; gap: 8px; }
+  .summary-row {
+    display: flex; align-items: center; justify-content: space-between; padding: 9px 11px;
+    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04); border-radius: 10px;
+  }
+  .summary-row.complete { background: rgba(16,185,129,0.05); border-color: rgba(16,185,129,0.15); }
+  .summary-row.incomplete { border-style: dashed; }
+  .summary-row .sr-l { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+  .summary-row .sr-ico { font-size: 14px; width: 18px; text-align: center; }
+  .summary-row .sr-name { font-weight: 700; color: var(--text-primary); }
+  .summary-row .sr-val { font-size: 11px; color: var(--text-secondary); font-family: 'Outfit'; font-weight: 600; }
+  .summary-row.complete .sr-name { color: var(--text-primary); }
+  .summary-row .sr-status { font-size: 11px; }
+
+  /* Map preview */
+  .map-preview {
+    height: 180px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);
+    background:
+      linear-gradient(135deg, rgba(6,182,212,0.06) 0%, transparent 70%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 40px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 40px),
+      radial-gradient(ellipse at 50% 50%, rgba(16,185,129,0.10) 0%, transparent 60%),
+      #0b0f19;
+    position: relative; overflow: hidden;
+  }
+  .map-pin {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -100%);
+    width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+    box-shadow: 0 4px 16px rgba(6,182,212,0.5), 0 0 0 4px rgba(6,182,212,0.15);
+    display: flex; align-items: center; justify-content: center; font-size: 14px; color: white;
+  }
+  .map-pin::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: 2px; height: 16px; background: linear-gradient(to bottom, var(--accent), transparent); }
+  .map-overlay { position: absolute; bottom: 8px; left: 8px; right: 8px; background: rgba(15,23,42,0.85); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 6px 10px; font-size: 10px; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; }
+  .map-overlay .mo-l { font-weight: 700; color: var(--text-primary); }
+
+  /* Forecast glance */
+  .forecast-glance {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .forecast-cell {
+    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 10px; padding: 10px; text-align: center;
+  }
+  .forecast-cell .fc-k { font-size: 9px; color: var(--text-tertiary); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+  .forecast-cell .fc-v { font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--accent); margin-top: 2px; }
+  .forecast-cell .fc-u { font-size: 11px; color: var(--text-secondary); font-weight: 700; }
+
+  /* ── Footer status bar ───────────────────────────────────────────── */
+  .footer { grid-area: footer; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-top: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.35); font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-secondary); font-family: 'Outfit'; }
+  .footer .left, .footer .right { display: flex; align-items: center; gap: 14px; }
+  .footer .sep { opacity: 0.3; }
+  .footer .live { display: flex; align-items: center; gap: 5px; }
+  .footer .live .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-purple); animation: pulse 2s infinite ease-in-out; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
+
+  /* ── Misc ────────────────────────────────────────────────────────── */
+  .corr { color: var(--accent); }
+  .warn-text { color: var(--warning); }
+  .help-key { font-family: 'JetBrains Mono', monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 3px; font-size: 9px; color: var(--text-primary); }
+
+  @media (max-width: 1180px) {
+    .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
+    .inspector { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- ── Top bar ──────────────────────────────────────────────── -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">🏔️</div>
+        <span>TRIP DIALED</span>
+        <span class="badge-pro">PRO</span>
+      </div>
+      <div class="topbar-right">
+        <span class="draft-pill"><span>📝</span> Draft auto-saved 12s ago</span>
+        <span>·</span>
+        <span>📡 Live</span>
+        <span>·</span>
+        <div class="user-pill"><div class="av">A</div><span class="name">Alex</span></div>
+      </div>
+    </header>
+
+    <!-- ── Trip Designer Card Header ────────────────────────────── -->
+    <section class="designer-header">
+      <div class="designer-card">
+        <div class="row1">
+          <div class="peak">🗺️</div>
+          <div style="flex: 1; min-width: 0;">
+            <h1>PLAN YOUR NEXT ADVENTURE</h1>
+            <div class="sub">Tell us where, when, and how — we'll dial in the rest.</div>
+          </div>
+          <div class="quick-acts">
+            <button class="qa-btn">🌟 Favourites</button>
+            <button class="qa-btn">📂 Saved Drafts</button>
+            <button class="qa-btn">✏️ Save as Preset</button>
+            <button class="qa-btn qa-primary" aria-disabled="true">🚀 CREATE TRIP</button>
+          </div>
+        </div>
+
+        <!-- Status strip -->
+        <div class="strip" role="status" aria-live="polite">
+          <span class="chip complete"><span class="dot"></span>Origin set</span>
+          <span class="chip incomplete"><span class="dot"></span>Destination optional</span>
+          <span class="chip complete"><span class="dot"></span>Activity set</span>
+          <span class="chip complete"><span class="dot"></span>Dates set</span>
+          <span class="chip complete"><span class="dot"></span>Duration set</span>
+          <span class="chip complete"><span class="dot"></span>Forecast source</span>
+          <span class="chip incomplete"><span class="dot"></span>API key check</span>
+          <div class="progress" style="margin-left: auto;">
+            <div class="bar"></div>
+          </div>
+          <span class="progress-num">5/6</span>
+          <span class="progress-label">REQ'D · 1 OPTIONAL</span>
+        </div>
+
+        <!-- Quick presets row -->
+        <div class="presets" role="group" aria-label="Quick trip presets">
+          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Day hike preset">
+            <span class="pi">🥾</span>
+            <span class="pn">Day Hike</span>
+            <span class="pd">8h · Light pack</span>
+          </div>
+          <div class="preset active" role="button" tabindex="0" aria-pressed="true" aria-label="Weekend backcountry preset">
+            <span class="pi">⛺</span>
+            <span class="pn">Weekend</span>
+            <span class="pd">2d · Tent + bag</span>
+          </div>
+          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Backcountry loop preset">
+            <span class="pi">🏔️</span>
+            <span class="pn">Backcountry Loop</span>
+            <span class="pd">4–7d · Full kit</span>
+          </div>
+          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Thru-hike section preset">
+            <span class="pi">🥾</span>
+            <span class="pn">Thru-hike Section</span>
+            <span class="pd">5–14d · Resupply</span>
+          </div>
+          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Custom from scratch preset">
+            <span class="pi">✨</span>
+            <span class="pn">Custom</span>
+            <span class="pd">Build from scratch</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Rail ─────────────────────────────────────────────────── -->
+    <aside class="rail" role="navigation" aria-label="Trip Designer workspace rail">
+      <div class="rail-icon active" role="button" tabindex="0" aria-current="page">
+        🗺️
+        <span class="rail-tooltip">Trip Designer<span class="help-key" style="margin-left:6px;">D</span></span>
+      </div>
+      <div class="rail-icon">
+        🌟
+        <span class="rail-tooltip">Favourites</span>
+      </div>
+      <div class="rail-icon">
+        📦
+        <span class="rail-tooltip">Gear Closet</span>
+      </div>
+      <div class="rail-icon">
+        🧥
+        <span class="rail-tooltip">Crew</span>
+      </div>
+      <div class="rail-spacer"></div>
+      <div class="rail-icon">
+        ⬅️
+        <span class="rail-tooltip">Back to Dashboard</span>
+      </div>
+    </aside>
+
+    <!-- ── Form Canvas ─────────────────────────────────────────── -->
+    <main class="canvas">
+
+      <!-- Section 1: Where -->
+      <section class="form-section" role="region" aria-labelledby="sec-where" id="sec-where">
+        <div class="sec-h">
+          <span class="num">1</span>
+          <span class="title" id="sec-where-title">Where</span>
+          <span class="badge complete">✓ Set</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <label for="loc-origin" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Origin</label>
+            <div class="location-input-wrap">
+              <div class="location-input" role="combobox" aria-label="Origin location" id="loc-origin">
+                <span class="li-ico">📍</span>
+                <span class="li-val">Mt. Whitney Trailhead, Lone Pine, CA</span>
+                <span class="li-check" aria-label="Verified">✓</span>
+              </div>
+              <button class="icon-btn" type="button" aria-label="Open favourite locations">🌟</button>
+            </div>
+          </div>
+          <div>
+            <label for="loc-dest" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Destination <span style="opacity:0.6; font-weight:600;">(optional, requires Map plugin)</span></label>
+            <div class="location-input-wrap">
+              <div class="location-input" role="combobox" aria-label="Destination location" id="loc-dest">
+                <span class="li-ico">🏁</span>
+                <span class="li-val placeholder">Add a destination to compute route</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: What -->
+      <section class="form-section" role="region" aria-labelledby="sec-what" id="sec-what">
+        <div class="sec-h">
+          <span class="num">2</span>
+          <span class="title" id="sec-what-title">What</span>
+          <span class="badge complete">✓ Set</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div>
+            <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px;">Activity & Intensity</label>
+            <div class="activity-grid" role="radiogroup" aria-label="Activity and intensity">
+              <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
+                <div class="ai">🚶</div>
+                <div class="an">Walk</div>
+                <div class="al low">Low</div>
+              </div>
+              <div class="activity-opt active" role="radio" aria-checked="true" tabindex="0">
+                <div class="ai">🏔️</div>
+                <div class="an">Hike</div>
+                <div class="al mod">Mod</div>
+              </div>
+              <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
+                <div class="ai">🚴</div>
+                <div class="an">Cycle</div>
+                <div class="al high">High</div>
+              </div>
+              <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
+                <div class="ai">🏃</div>
+                <div class="an">Run</div>
+                <div class="al high">High</div>
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 12px; font-size: 9px; color: var(--text-tertiary); margin-top: 10px; letter-spacing: 1px; font-weight: 800;">
+              <span style="text-transform: uppercase;">Intensity</span>
+              <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #34d399;">●</span> Low</span>
+              <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #fbbf24;">●</span> Moderate</span>
+              <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #f87171;">●</span> High</span>
+            </div>
+          </div>
+          <div>
+            <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px;">Adventure Crew</label>
+            <div class="crew-row">
+              <div class="crew-grid" role="radiogroup" aria-label="Adventure crew">
+                <div class="crew-opt active" role="radio" aria-checked="true" tabindex="0">
+                  <span>👤</span> Solo
+                </div>
+                <div class="crew-opt" role="radio" aria-checked="false" tabindex="0">
+                  <span>👥</span> Team
+                </div>
+              </div>
+              <button class="icon-btn" type="button" aria-label="Crew configuration" style="width: 44px;">⚙️</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: When -->
+      <section class="form-section" role="region" aria-labelledby="sec-when" id="sec-when">
+        <div class="sec-h">
+          <span class="num">3</span>
+          <span class="title" id="sec-when-title">When</span>
+          <span class="badge complete">✓ Set</span>
+        </div>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="start-date">Trip Start Date & Time</label>
+            <input type="datetime-local" id="start-date" class="form-input" value="2026-08-14T06:00" aria-describedby="date-hint">
+            <div id="date-hint" style="font-size: 10px; color: var(--text-tertiary); margin-top: 6px;">⛅ Sunrise 06:20 · sunset 19:46 (auto)</div>
+          </div>
+          <div class="form-field">
+            <label for="duration">Trip Duration</label>
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 0 12px; height: 44px;">
+              <div class="duration-row">
+                <div class="slider" role="slider" aria-valuemin="1" aria-valuemax="7" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0">
+                  <div class="fill"></div>
+                  <div class="thumb"></div>
+                </div>
+              </div>
+            </div>
+            <div class="slider-days">
+              <span>1d</span><span>2d</span><span>3d</span><span>4d</span><span>5d</span><span>6d</span><span>7d</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 4px;">
+              <span style="font-size: 9px; color: var(--text-tertiary); font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">Range</span>
+              <div>
+                <span class="duration-val">4d</span>
+                <span class="duration-lbl">Overnight Loop</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 4: Conditions -->
+      <section class="form-section" role="region" aria-labelledby="sec-cond" id="sec-cond">
+        <div class="sec-h">
+          <span class="num">4</span>
+          <span class="title" id="sec-cond-title">Conditions</span>
+          <span class="badge complete">✓ Set</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div>
+            <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px;">Forecast Source</label>
+            <div class="radio-grid" role="radiogroup" aria-label="Forecast source">
+              <div class="radio-opt active" role="radio" aria-checked="true" tabindex="0">
+                <div class="ri">📡</div>
+                <div class="rn">Live Data</div>
+                <div class="rd">Real weather for your dates from OpenWeather</div>
+                <span class="plugin-badge">🌤️ Weather</span>
+              </div>
+              <div class="radio-opt" role="radio" aria-checked="false" tabindex="0">
+                <div class="ri">🧪</div>
+                <div class="rn">Mock Simulator</div>
+                <div class="rd">Test your kit against a synthetic scenario</div>
+                <span class="plugin-badge">🧪 Mock</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mock scenarios — only shown when Mock is selected, but visible in mockup for layout demo -->
+          <div style="opacity: 0.5; pointer-events: none;" aria-hidden="true">
+            <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px;">Mock Scenario <span style="opacity:0.6; font-weight:600;">(shown when Mock selected)</span></label>
+            <div class="mock-grid" role="radiogroup" aria-label="Mock scenario" aria-disabled="true">
+              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">☀️</span><span class="mn">Clear</span></div>
+              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">🚨</span><span class="mn">Alert</span></div>
+              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">⛈️</span><span class="mn">Extreme</span></div>
+              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">🔥</span><span class="mn">Heat</span></div>
+              <div class="mock-opt" role="radio" aria-checked="false"><span class="mi">🌙</span><span class="mn">Night</span></div>
+            </div>
+          </div>
+
+          <div class="hint warning">
+            <span class="h-ico">🔑</span>
+            <span><strong style="color: var(--warning);">OpenWeather API key required</strong> — your Live forecast will use the cached key from Preferences → Integrations. <button type="button" class="corr" aria-label="Add OpenWeather API key in Preferences → Integrations" style="font-weight: 700; background: transparent; border: none; padding: 0; cursor: pointer; font-family: inherit; font-size: inherit; text-decoration: underline; text-underline-offset: 2px;">Add key →</button></span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ── Inspector / Live Preview ─────────────────────────────── -->
+    <aside class="inspector" role="complementary" aria-label="Trip Designer live preview">
+
+      <!-- Map preview -->
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">🗺️</span>
+            <span class="title">Map Preview</span>
+          </div>
+          <span class="ic">📍 Lone Pine</span>
+        </div>
+        <div class="map-preview" role="img" aria-label="Map preview showing Mt. Whitney area">
+          <div class="map-pin">📍</div>
+          <div class="map-overlay">
+            <span class="mo-l">36.5786°N · -118.2923°W</span>
+            <span>Zoom 11</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trip Summary checklist -->
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">📋</span>
+            <span class="title">Trip Summary</span>
+          </div>
+          <span class="ic corr">5/6 required</span>
+        </div>
+        <div class="summary-list">
+          <div class="summary-row complete">
+            <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name">Origin</span></span>
+            <span class="sr-val">Lone Pine, CA</span>
+          </div>
+          <div class="summary-row incomplete">
+            <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name">Destination</span></span>
+            <span class="sr-status" style="color: var(--text-tertiary);">Optional</span>
+          </div>
+          <div class="summary-row complete">
+            <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name">Activity</span></span>
+            <span class="sr-val">Hiking · Moderate</span>
+          </div>
+          <div class="summary-row complete">
+            <span class="sr-l"><span class="sr-ico">👤</span><span class="sr-name">Crew</span></span>
+            <span class="sr-val">Solo · 68 kg</span>
+          </div>
+          <div class="summary-row complete">
+            <span class="sr-l"><span class="sr-ico">📅</span><span class="sr-name">Start</span></span>
+            <span class="sr-val">Aug 14, 06:00</span>
+          </div>
+          <div class="summary-row complete">
+            <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name">Duration</span></span>
+            <span class="sr-val">4 days</span>
+          </div>
+          <div class="summary-row complete">
+            <span class="sr-l"><span class="sr-ico">📡</span><span class="sr-name">Forecast</span></span>
+            <span class="sr-val">Live (OpenWeather)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Forecast glance -->
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">🌡</span>
+            <span class="title">Forecast Glance</span>
+          </div>
+          <span class="ic">Aug 14–17</span>
+        </div>
+        <div class="forecast-glance">
+          <div class="forecast-cell">
+            <div class="fc-k">High</div>
+            <div class="fc-v">18<span class="fc-u">°C</span></div>
+          </div>
+          <div class="forecast-cell">
+            <div class="fc-k">Low</div>
+            <div class="fc-v">-2<span class="fc-u">°C</span></div>
+          </div>
+          <div class="forecast-cell">
+            <div class="fc-k">Wind</div>
+            <div class="fc-v">32<span class="fc-u">km/h</span></div>
+          </div>
+          <div class="forecast-cell">
+            <div class="fc-k">Rain</div>
+            <div class="fc-v">30<span class="fc-u">%</span></div>
+          </div>
+          <div class="forecast-cell">
+            <div class="fc-k">Sunrise</div>
+            <div class="fc-v mono" style="font-size: 13px;">06:20</div>
+          </div>
+          <div class="forecast-cell">
+            <div class="fc-k">Sunset</div>
+            <div class="fc-v mono" style="font-size: 13px;">19:46</div>
+          </div>
+        </div>
+        <div class="hint" style="margin-top: 12px;">
+          <span class="h-ico">💡</span>
+          <span><strong class="corr">Context preview:</strong> Sat cold snap to -4°C — your kit will auto-flag a 20°F quilt when we generate the plan.</span>
+        </div>
+      </div>
+
+      <!-- Weight hint -->
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">⚖</span>
+            <span class="title">Est. Carry Weight</span>
+          </div>
+          <span class="ic corr">~6.4 kg</span>
+        </div>
+        <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.5;">
+          Based on your saved gear closet + this trip profile. Final weight locks at <strong style="color: var(--text-primary);">CREATE TRIP</strong> when we generate the full pack list.
+        </div>
+        <div style="height: 6px; background: rgba(255,255,255,0.05); border-radius: 99px; overflow: hidden; margin-top: 10px; position: relative;">
+          <div style="position: absolute; inset: 0 0 0 0; width: 100%; background: linear-gradient(90deg, var(--success) 0%, var(--success) 78%, var(--warning) 78%, var(--warning) 90%, var(--critical) 90%);"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 4px; font-size: 9px; color: var(--text-tertiary); letter-spacing: 0.8px; text-transform: uppercase; font-weight: 700;">
+          <span>Base</span><span>UL 5kg</span><span>Heavy</span>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ── Footer status bar ───────────────────────────────────── -->
+    <footer class="footer">
+      <div class="left">
+        <span class="live"><span class="pulse"></span> DRAFT MODE</span>
+        <span class="sep">·</span>
+        <span>⌘S Save preset</span>
+      </div>
+      <div class="right">
+        <span style="color: var(--text-tertiary);">⌘1 Where  ·  ⌘2 What  ·  ⌘3 When  ·  ⌘4 Conditions  ·  ⌘↩ Deploy</span>
+      </div>
+    </footer>
+
+  </div>
+</body>
+</html>
