@@ -28,7 +28,16 @@
  *  - globalMountShell: feature-flag off ⇒ no-op; on ⇒ mounts + dispatches
  */
 
-import { globalShellRegistry } from './registry.mjs';
+// P1.1 dev-mode fix: ESM `import './registry.mjs'` survives the GAS
+// include() pipeline as a literal `import` statement in the inlined
+// <script type="module"> block. The browser resolves `./registry.mjs`
+// relative to public/index.html → http://host/registry.mjs, which the
+// local Express server doesn't serve, so the browser fetches the SPA
+// fallback (text/html) and blocks the module. Reference via window
+// instead — registry.mjs mirrors its singleton to window.globalShellRegistry
+// at the bottom of the file, and index-shell.html inlines registry.mjs
+// BEFORE globalMountShell.mjs so the window global is set by the time
+// globalMountShell() runs.
 
 /** localStorage key for the persisted flag (matches project convention of `td_*`). */
 const SHELL_FLAG_KEY = 'td_shell_v2';
@@ -92,7 +101,7 @@ export function globalMountShell() {
   // by default; we toggle `active-new-shell` to flip it to `display: grid`.
   shellEl.classList.add('active-new-shell');
   // Dispatch every registered mount function to its slot.
-  const result = globalShellRegistry.executeAll();
+  const result = window.globalShellRegistry.executeAll();
   return { mounted: true, ...result };
 }
 

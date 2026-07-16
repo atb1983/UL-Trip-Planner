@@ -909,6 +909,7 @@
        window.globalMountShell(). Mount is no-op if ?shell=new isn't set
        (or persisted via localStorage.td_shell_v2). -->
   <script type="module">
+  <?!= include('src/shell/registry.mjs'); ?>
   <?!= include('src/shell/globalMountShell.mjs'); ?>
   if (typeof document !== 'undefined') {
     const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')
