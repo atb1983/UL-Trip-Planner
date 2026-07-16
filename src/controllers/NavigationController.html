@@ -352,6 +352,15 @@
     var exitSection = document.getElementById('sidebar-exit-designer-section');
     if (exitSection) { exitSection.classList.remove('hidden'); exitSection.style.display = 'block'; }
 
+    // Ensure TimeOfDayBackdrop stays visible in trip mode. Without this,
+    // the 'setup' tab path triggers globalChangeStep(1) via
+    // globalSwitchMainTab, which hides the backdrop; the 'briefing' path
+    // does not, creating an inconsistent background between Create New Trip
+    // and Return to Trip.
+    if (typeof window.globalRenderTimeOfDayBackdrop === 'function') {
+      window.globalRenderTimeOfDayBackdrop(new Date().getHours(), true);
+    }
+
     // Activate the requested trip tab (repaints result view + sidebar + header).
     if (typeof window.globalSwitchMainTab === 'function') {
       try { window.globalSwitchMainTab(tabId); } catch (e) { /* tab switch is best-effort */ }
