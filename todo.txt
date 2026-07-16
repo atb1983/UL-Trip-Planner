@@ -12,6 +12,9 @@ Trip_ Step 3. where we sow teh ADVENTURE TIME text as the trip has started. we c
 
 add
 
+
+
+
 perhaps if the user is a basic user we should have some kind of wizard where we ask teh user for permissions for the location, another one for the api keys explaining everything etc. before we let the user create a new trip
 
 
