@@ -1,0 +1,593 @@
+# Implementation Roadmap — Workspace Redesign
+
+**Status:** Draft v3 · 2026-07-16
+**Owner:** Trip Dialed engineering
+
+**Companion docs (read together):**
+- `proposal/active_trip_workspace_mockup.html` · `proposal/trip_designer_mockup.html` · `proposal/dashboard_mockup.html` · `proposal/panels_overview_mockup.html` — the visual source of truth for what we're building
+- `ARCHITECTURE.md` — master plan with the existing phase taxonomy (Phase 6a–6h, Phase 41–47, Phase 95+, Phase 130, Phase 151) + per-page compliance audit (§17)
+- `AGENTS.md` — **source of truth for AI agents**: strict rules (no `public/` edits, Apps-Script includes, inline i18n, build-pipeline gotchas) + the per-page Production Standard Checklist + the Self-check before commit. **Read this before touching anything.**
+
+**Documentation alignment:**
+- **Phase numbering — INDEPENDENT convention.** This roadmap uses `P0`–`P8` as a new sub-system focused on converting the 4 mockups to real code. The existing `Phase 41–47` / `Phase 6a–6h` / `Phase 95+` / `Phase 130` / `Phase 151` taxonomy in `ARCHITECTURE.md §11.1` is unaffected. Where this roadmap picks up an existing phase (e.g., P0 continues `Phase 6b–6c` theme work; P7 accelerates `Phase 47` SRP extractions), the cross-reference is explicit in that phase's scope.
+- **Self-check — AGENTS.md wins.** The acceptance gates in §8 of this roadmap are a strict subset of the Self-check in `AGENTS.md`. If a rule exists in `AGENTS.md` (e.g., "no inline `<script>`", "no known gotcha", "no `public/*` edits") it governs; if it's only here (e.g., "tests added for behavior changes") it's roadmap-specific.
+- **Build pipeline — unchanged.** We keep the Google-Apps-Script `<?!= include('X'); ?>` include syntax + Vite + `server/build-legacy-pipeline.js#FRAGMENTS`. No build-system rewrite in any roadmap phase. Source files use the include chain; `public/` is build output (never edited, per `AGENTS.md`).
+- **PR numbering — cross-reference.** This roadmap's `P0.1`–`P8.6` PRs are scoped to this conversion work. They can map 1:1 to existing `PR-N` series (preferred) or live as a new `PR-W` (workspace) series — decision in §10 open question #11.
+- **Where this roadmap conflicts with `AGENTS.md` or `ARCHITECTURE.md`:** `AGENTS.md` + `ARCHITECTURE.md` win. The roadmap is the implementation schedule for the mockup conversion, not a replacement for either.
+
+**Current mockup state (as of roadmap v3):**
+- `dashboard_mockup.html` (v1, green mode) ✅ stable
+- `trip_designer_mockup.html` (v1, purple mode) ✅ stable
+- `active_trip_workspace_mockup.html` (v1, cyan mode) ✅ stable
+- `panels_overview_mockup.html` (v3, 10 panels shipped) ✅ v3 landed; v4 in progress adding User Profile + Import Data Wizard (panels 11–12)
+- Plus 4 panel updates requested on v3: Gear Closet card view + pagination, Gear Optimizer list view + bulk actions, Adventure Crew 3D perspective, Widget Gallery card view — CSS additions shipped; HTML content updates in v4
+
+---
+
+## 0. Executive summary
+
+The four mockups describe **one product surface** rendered in three modes (dashboard, designing, deployed) plus ten pluggable inner panels. The current codebase has all the domain logic but spreads it across 58K LOC, 13 god files, and three different chrome patterns (Dashboard panels, setup wizard, result tabs). The plan converts the mockups into real code **without rewriting the build pipeline** — we keep the Google-Apps-Script include system, swap the chrome for a single shell, and refactor along SRP lines that already started in Phase 47.
+
+**Total effort estimate:** 8 phases · ~14-20 weeks (revised up after v1 review) · shippable each phase.
+
+**Top-level bet:** the chrome (topbar + rail + footer + grid frame) is **one shell component**, but the header zone inside the shell is pluggable per view (greeting hero in Dashboard, designer-card in Trip Designer, trip-card in Active Trip). Every "view" is just different content mounted into the shell. This is the central OCP bet — new views open as subclasses / configuration, not new code.
+
+**Top-level risk:** the 13 god files (`Component_AllGearManager.html` 4,107L, `Dialog_SavedLocation.html` 3,365L, `Component_Preferences.html` 1,974L, etc.) must be split BEFORE the mockup views can mount their inner panels. Phase 47 already started this; the roadmap accelerates it. **Honest effort estimate after Phase 47 history:** the top 3 god files alone (`AllGearManager`, `Dialog_SavedLocation`, `Preferences`) realistically need 30-45 days combined (the AllGearManager has broken multiple prior split attempts per `ARCHITECTURE.md §10.4` notes). The remaining 10 files are 2-4 days each.
+
+**End-to-end success criterion (the user-facing "done"):** *A user can complete first-run → design a trip → deploy → check briefing → pack gear → mark ready → add a journal entry → complete the trip, all through the new shell, with zero god-tier files (`audit:god-files` clean) and Lighthouse a11y ≥ 95 on every view.*
+
+### 0.1 Phase 47 status — what's already shipping
+
+The roadmap assumes Phase 47 extractions per `ARCHITECTURE.md §10.4` are in flight. Before PR work begins, audit `git log` for completed 47a-47h work and adjust P7 scope to only the gap:
+
+- ✅ Likely shipped: `gearValidator.js` + `filterEngine.js` from `Component_AllGearManager.html` (47a)
+- ✅ Likely shipped: `Global_Animation_Effects.html` modal-opener extractions to `Global_UI_Renderers.html` (47h)
+- ⏳ Pending: 47b (Journal split), 47c (AllGearManager remaining), 47d (LogicTuner split), 47e (Dialog_SavedLocation), 47f (test companions)
+
+**Action item before P7 starts:** produce a gap-analysis PR-list per god file.
+
+---
+
+## 1. What the mockups describe
+
+| Mode | File | Accent | Canvas | Inspector | Footer pulse |
+|---|---|---|---|---|---|
+| **Dashboard** (idle, ready-to-plan) | `dashboard_mockup.html` | green → cyan → blue | Greeting hero + widget grid | (none in v1 — widgets live in canvas) | 🟢 READY TO PLAN |
+| **Trip Designer** (planning) | `trip_designer_mockup.html` | purple → cyan → blue | 4-section form (Where · What · When · Conditions) | Live preview (map pin + summary + forecast + weight) | 🟣 DRAFT MODE |
+| **Active Trip** (deployed) | `active_trip_workspace_mockup.html` | cyan → blue → purple | Trip-card header + briefing cards + persistent journal sidebar | Gear Pack + Weight Breakdown | 🔵 TRIP ACTIVE |
+| **10 Inner Panels** (any mode) | `panels_overview_mockup.html` | n/a | Preferences · Map · Favourites · Gear Closet · Gear Optimizer · Crew · Widget Gallery · Celestial Outlook · Lunar Forecast · History | n/a | n/a |
+
+All three views share:
+- **Same `:root` design tokens** (colors, radii, shadows, glass surfaces)
+- **Same 6-region grid:** `topbar | header | rail | canvas | inspector | footer`
+- **Same chrome components:** topbar (28px) + rail (56px, icons-only) + footer (28px)
+- **Same typography:** Inter (body) + Outfit (display)
+- **Mode-only deltas:** top-line gradient direction · rail active color · footer pulse label
+
+The inner panels are **mode-agnostic** — they're meant to mount in the inspector slot of any view, OR open as a full-screen modal from the rail. This is the central architectural primitive.
+
+---
+
+## 2. SOLID mapping for this codebase
+
+Each principle maps to a concrete refactor we owe the codebase. The principles aren't decoration — they tell us **how** to split the god files and where to draw new component boundaries.
+
+| Principle | What it means here | Where the violation lives today | What we change |
+|---|---|---|---|
+| **S — Single Responsibility** | Each module renders ONE thing, mutates ONE store, or computes ONE algorithm. | `Component_AllGearManager.html` (4,107L) does rendering + filtering + validation + importing + storage. `Client_Journal.html` (2,663L) does wizard + draft + share + history. | Phase 47 split into `gearLibraryStore.js` · `gearValidator.js` · `gearImporter.js` · `filterEngine.js` (already named in `ARCHITECTURE.md §8.4`). Continue the pattern. |
+| **O — Open/Closed** | Add a new view (e.g., "Past Trips" or "Inspiration") without modifying the shell. Add a new inspector panel without forking the inspector. | The 5-tab result view, the 4-step setup wizard, and the 10 inner panels all have their own bespoke entry points. | Introduce a **View Registry** (`src/views/registry.mjs`) — adding a view = one config object + one mount function. Introduce an **Inspector Slot** — adding a panel = one mount function. New views/panels don't fork the shell. |
+| **L — Liskov Substitution** | A "Card" is a card — any briefing card variant (weather/lunar/advice/sky/trends/pitches/gear) renders through a common interface. **Honest call:** the 7 cards have substantially different shapes (Weather is data-dense, Lunar is calendar-like, Advice is list, Sky is timeline, Trends is chart, Pitches is gallery, Gear is table) — forcing them through one contract will leak. Use the **Strategy pattern** (each card is a strategy with `summary()` + `render()` + optional `getInspectorSummary()`) rather than claiming textbook LSP conformance. | The 7 briefing cards in the active-trip mockup each have bespoke HTML+JS in the existing `Tab_Briefing.html`, `WeatherCard.html`, `LunarPhaseDialog.html`, etc. | Introduce `CardRegistry.mjs` with a strategy interface (`label`, `icon`, `summary()`, `render(slotEl, data)`, `getInspectorSummary()`). Each variant declares only what it needs. The briefing canvas iterates the registry. |
+| **I — Interface Segregation** | The inspector pane shouldn't depend on fields it doesn't show. A card shouldn't get the whole trip object if it only needs `trip.weather`. | `Tab_Briefing.html` passes the entire trip object to every card. Each card depends on the full trip shape even when it only reads one slice. | Each card declares its data slice: `<briefing-card data="trip.weather" preview="rain-risk">`. The briefing canvas slices the trip before passing it down. |
+| **D — Dependency Inversion** | Services depend on **interfaces**, not concrete classes. `WeatherService` shouldn't import `OpenWeatherProvider` directly — it should depend on an `IWeatherProvider`. | `WeatherService.mjs` directly imports provider-specific URL builders. Mock vs Live is a runtime toggle on a concrete object. | Introduce `IWeatherProvider` (interface contract) with `OpenWeatherProvider` + `MockWeatherProvider` implementations. `WeatherService` receives the provider via dependency injection (`new WeatherService(provider)`). The Trip Designer's "Forecast Source" preset becomes a choice of provider implementation, not a boolean flag. |
+
+**The Inspector Slot is the highest-leverage OCP win.** Today, every view hand-rolls its own right pane. With a slot, mounting a new panel = one registration. Without a slot, every new panel = shell change.
+
+---
+
+## 3. Target architecture
+
+```
+                       ┌───────────────────────────────────────────────────────┐
+                       │                       SHELL                            │
+                       │  (one component, owns chrome + routing + mode state)   │
+                       ├───────────────────────────────────────────────────────┤
+                       │  Topbar  │  Header  │  Rail  │  Canvas  │  Inspector  │
+                       │   28px   │   auto   │  56px  │   flex   │   320-420px │
+                       ├───────────────────────────────────────────────────────┤
+                       │                       Footer (28px)                    │
+                       └───────────────────────────────────────────────────────┘
+
+         ┌─────────────────┐   ┌──────────────────┐   ┌───────────────────┐
+         │   DashboardView │   │ TripDesignerView │   │  ActiveTripView   │
+         │   (green mode)  │   │  (purple mode)   │   │   (cyan mode)     │
+         └─────────────────┘   └──────────────────┘   └───────────────────┘
+
+         ┌──────────────────────────────────────────────────────────┐
+         │                  InnerPanel Interface                     │
+         │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐      │
+         │  │   Map    │ │  Crew    │ │ Celestial│ │  ... ×6  │      │
+         │  └──────────┘ └──────────┘ └──────────┘ └──────────┘      │
+         │  Each implements: mount(slotEl, props), unmount(),       │
+         │                    refresh(data), getInspectorSummary()?    │
+         └──────────────────────────────────────────────────────────┘
+
+         ┌──────────────────────────────────────────────────────────┐
+         │                    Service Layer (DIP)                    │
+         │   WeatherService(provider) · TripService · GearService   │
+         └──────────────────────────────────────────────────────────┘
+```
+
+**Three layers, clear direction of dependency:**
+
+1. **Shell** depends on nothing (it's a registry consumer)
+2. **Views + Panels** depend on the shell (they mount into slots)
+3. **Services** depend only on interfaces (DIP — no concrete provider imports)
+
+**Mode switch** = a single state value (`'dashboard' | 'designing' | 'deployed'`) on `window.__shellMode`. Views register themselves keyed by mode. The shell re-renders the chrome (accent color, rail active, footer pulse) when the mode changes.
+
+---
+
+## 4. Phases
+
+Each phase is shippable independently. Phases are numbered `P0`–`P8`. Each has: **Goal**, **Scope**, **SOLID alignments**, **Acceptance criteria**, **Estimated effort**, **Risks**, **Dependencies**.
+
+---
+
+### P0 — Foundation · ~3-4 days
+
+**Goal:** Establish the design-token + theme CSS layer that all later phases need. Stop the inline-`rgba()` bleeding.
+
+**Scope:**
+- `src/utils/Theme.mjs` already exports PALETTE/SEMANTIC/GEAR_CATEGORIES/ATMOSPHERE — write `src/styles/theme.css` from it (`ARCHITECTURE.md §3.4`).
+- Add `theme-tokens.mjs` helper: `const style = tokens('gear-environment', { alpha: 0.15 })`.
+- Sweep **only the 3 mockup-target files** (`MainHeader.html`, `Footer.html`, the eventual shell) to use CSS variables. Don't sweep the whole codebase yet.
+- Add `prefers-color-scheme: dark` overrides in `theme.css` (the app is dark-only today, but the variables make light mode a 1-day follow-up).
+- Add `prefers-reduced-motion` block per `AGENTS.md §5.7`.
+
+**SOLID alignments:** n/a (foundation).
+
+**Acceptance criteria:**
+- `theme.css` defines `--color-*`, `--radius-*`, `--shadow-*` for the full mockup palette.
+- The 3 mockup-target files reference tokens, not `rgba()`.
+- `npm run build` produces `public/styles/theme.css` with the tokens baked in.
+- Dark-mode flip works via `@media`.
+
+**Risks:** token name collisions with existing inline literals. Mitigation: `grep` for each token name before sweeping.
+
+**Dependencies:** none.
+
+---
+
+### P1 — The Shell · ~5-6 days
+
+**Goal:** Build the chrome component that all 3 mockup views will mount into. This is the biggest single bet of the whole roadmap.
+
+**Scope:**
+- New file: `src/shell/Shell.html` — defines the 6-region grid, owns mode state, renders topbar + rail + footer.
+- New file: `src/shell/Shell.mjs` — `globalMountShell({ initialMode })`, `globalSwitchMode(mode)`, `globalGetSlot(name)` (returns a DOM ref to the named region for child views to mount into).
+- New files: `src/shell/chrome/Topbar.html`, `src/shell/chrome/Rail.html`, `src/shell/chrome/Footer.html`, `src/shell/chrome/ModeBadge.html` — extracted from current `MainHeader.html` + `Footer.html` + the rail items in `Component_SystemOptions.html`.
+- New file: `src/shell/registry.mjs` — `registerView(mode, mountFn, accentGradient)` and `registerPanel(id, mountFn)`.
+- Wire shell into `Dialog.html` so it loads on app boot, replacing the current topbar + footer + floating-widgets setup.
+
+**SOLID alignments:**
+- **OCP:** add a new view = `registerView('past-trips', mountPastTrips, '...')`. Zero shell changes.
+- **SRP:** `Shell.mjs` knows chrome + mode. `Topbar.html` knows only topbar rendering. `registry.mjs` knows only the lookup table.
+
+**Acceptance criteria:**
+- `globalMountShell({ initialMode: 'dashboard' })` paints topbar + rail + footer with green accents.
+- `globalSwitchMode('designing')` swaps to purple accents + 🟣 footer pulse WITHOUT re-rendering the canvas.
+- `globalGetSlot('canvas').appendChild(viewEl)` mounts a custom view into the canvas.
+- All 3 mockup chrome patterns (topbar + rail + footer) match the existing `dashboard_mockup.html` / `trip_designer_mockup.html` / `active_trip_workspace_mockup.html` when rendered side-by-side.
+- `npm run audit:god-files` shows no regressions.
+
+**Risks:**
+- **HIGH** — this touches the app shell, which everything renders through. Mitigation: feature-flag the shell on a per-route basis first (`?shell=new`). Keep the old chrome live until the new shell is verified.
+- **HIGH — floating widgets integration (added per v1 review).** `FloatingWidget.html` is 1,502 LOC and `FloatingGearChecklist.html`, `FloatingRecentLocations.html`, `FloatingMissionTips.html`, `FloatingQuickActions.html`, etc. (~15 floating widgets per `ARCHITECTURE.md §8.1`) currently overlay the canvas with hardcoded `position: fixed` coords. They will fight the shell's grid. P1 keeps them rendering, but ships them as **conditional** (feature-flagged off by default) until P7's `FloatingWidget.html` split lands.
+- **MEDIUM — feature flag infrastructure is unaccounted work.** `vite.config.mjs` + `Config.mjs` do not show a feature-flag system. P1.1 ships the minimum viable flag infra (`?shell=new` query param → read in `globalMountShell` → conditional chrome). The same infra is reused by P3 + P4.
+- **MEDIUM — build pipeline interaction.** `vite.config.mjs` + `server/build-legacy-pipeline.js#FRAGMENTS` currently enumerates the include chain by name. New files in `src/shell/`, `src/shell/chrome/`, `src/views/` need entries. P1 ships the FRAGMENTS update in the same PR.
+
+**Dependencies:** P0 (tokens).
+
+---
+
+### P2 — Dashboard View · ~3-4 days
+
+**Goal:** Port `dashboard_mockup.html` into a real `DashboardView.mjs` that mounts into the shell's canvas slot.
+
+**Scope:**
+- New file: `src/views/DashboardView.html` — the hero + widget grid markup, using shell tokens.
+- New file: `src/views/DashboardView.mjs` — `mount(canvasEl, props)`, `unmount()`, `refresh(data)`. Reads `window.STORAGE.user_profile` + `localStorage.trip_dialed_*` for greeting.
+- New file: `src/views/widgets/WelcomeHero.html` + `Achievements.html` + `LastAdventure.html` + `LifetimeStats.html` + `InspirationCard.html` — each widget as its own component.
+- Wire `registerView('dashboard', mountDashboardView, 'green→cyan→blue')`.
+
+**SOLID alignments:**
+- **SRP:** each widget is one file. `DashboardView.mjs` orchestrates, doesn't render.
+- **OCP:** adding a new widget = dropping a new file + 1-line registration in `DashboardView.mjs`.
+
+**Acceptance criteria:**
+- Dashboard renders the same hero + widgets as `dashboard_mockup.html`.
+- Time-of-day greeting updates correctly (`morning` / `afternoon` / `evening`).
+- All 5 status badges from `Onboarding/Client_Onboarding.html#globalUpdateStatusBadges` work (location · API · data · sunset · connection).
+- `aria-current="page"` on Dashboard rail icon when mode is `'dashboard'`.
+
+**Risks:**
+- Welcome hero gradient text + screen-reader access (`-webkit-text-fill-color: transparent`) is a known issue — ship with `.visually-hidden` fallback for the heading per the mockup review notes.
+
+**Dependencies:** P1.
+
+---
+
+### P3 — Trip Designer View · ~4-5 days
+
+**Goal:** Port `trip_designer_mockup.html` into a real `TripDesignerView.mjs`. Reorganize the existing 4-step setup wizard into the new 4-section form.
+
+**Scope:**
+- New file: `src/views/TripDesignerView.html` — 4-section form (Where · What · When · Conditions).
+- New file: `src/views/TripDesignerView.mjs` — `mount(canvasEl, props)`. Owns the form state machine.
+- Refactor `src/onboarding/Step_Environment.html` + `Step_TripProfile.html` + `Step_Duration.html` — extract their fields into 4 sections (currently the fields are interleaved across 3 steps; mockup proposes a cleaner Where→What→When→Conditions order).
+- New file: `src/views/designer/inspector/LivePreviewPanel.html` + `Inspector.html` — the right-pane live preview.
+- Wire `registerView('designing', mountTripDesignerView, 'purple→cyan→blue')`.
+- Wire `globalRequestHomeLocation()` from `Onboarding/Client_Onboarding.html` (Phase 104) into the Where section.
+
+**SOLID alignments:**
+- **SRP:** `TripDesignerView.mjs` owns form state. Each section is its own component. `LivePreviewPanel` is decoupled.
+- **OCP:** adding a new form section = new file + registration. Existing sections untouched.
+- **DIP:** the "Forecast Source" choice is now `MockWeatherProvider` vs `OpenWeatherProvider` (both implement `IWeatherProvider`). The dropdown selects the implementation, not a boolean.
+
+**Acceptance criteria:**
+- Trip Designer renders the same form + live preview as `trip_designer_mockup.html`.
+- Preset chips (Day Hike / Weekend / Backcountry / Thru-hike / Custom) work — filling the form from a preset is one click.
+- Live preview updates as the user types (debounced 250ms).
+- `aria-disabled="true"` on `CREATE TRIP` button until all 6 required fields are filled.
+
+**Risks:**
+- Field reorganization is a UX behavior change. Existing users may have muscle memory. Mitigation: ship behind a feature flag (`?designer=new`) first; A/B test.
+- The mockup's "5/6 REQ'D · 1 OPTIONAL" progress count is a new UX pattern — needs user validation.
+
+**Dependencies:** P1, P2 (for chrome parity).
+
+---
+
+### P4 — Active Trip Workspace · ~5-6 days
+
+**Goal:** Port `active_trip_workspace_mockup.html` into a real `ActiveTripView.mjs`. Unify the 5-tab result view into a single workspace with the briefing canvas + inspector.
+
+**Scope:**
+- New file: `src/views/ActiveTripView.html` — trip-card header + briefing canvas + inspector shell.
+- New file: `src/views/ActiveTripView.mjs` — owns mission state. Listens to `MissionPlanner.mjs` events.
+- Refactor the 7 briefing cards (Weather · Lunar · Advice · Sky · Trends · Pitches · Gear) into `src/views/active/cards/<Name>.html` — each implements the `<briefing-card>` contract (`summary()` + `render()` + `getInspectorSummary()`).
+- New file: `src/views/active/cards/CardRegistry.mjs` — `registerCard('weather', { label, icon, summary, render, getInspectorSummary })`. Briefing canvas iterates the registry.
+- New file: `src/views/active/GearInspectorPanel.html` + `JournalSidebar.html` — inspector contents.
+- Wire `registerView('deployed', mountActiveTripView, 'cyan→blue→purple')`.
+- Implement `globalSwitchMainTab('gear')` to switch from briefing canvas to the Gear Inspector Panel within the same view (NOT a full mode change).
+
+**SOLID alignments:**
+- **LSP:** every briefing card conforms to the same contract. The briefing canvas treats them uniformly.
+- **ISP:** each card declares its data slice (e.g., `<weather-card data="trip.weather">`). The view slices the trip before passing.
+- **OCP:** adding a new briefing card = drop a file + register. No canvas changes.
+- **SRP:** the briefing canvas iterates and mounts. Each card renders itself. The view owns state.
+
+**Acceptance criteria:**
+- Active Trip renders the same as `active_trip_workspace_mockup.html`.
+- All 7 briefing cards work (Weather + Lunar pre-expanded; others collapsed with previews).
+- `aria-labelledby` correctly references the `<h3 id="...">` for each card.
+- Inspector switches between Gear Pack / Weight Breakdown / Latest Note.
+- Sticky CTA bar at the bottom of briefing canvas works.
+
+**Risks:**
+- **HIGH** — the 5-tab result view is the app's core loop. Refactoring it is risky. Mitigation: feature flag (`?tripview=new`). Keep the old tabs live as a fallback.
+- The briefing cards currently live in 5+ different files (`WeatherCard.html`, `LunarPhaseDialog.html`, etc.). Consolidating them changes a lot of include points.
+
+**Dependencies:** P1, P2, P3.
+
+---
+
+### P5 — Inspector Slot + Inner Panels · ~8-12 days
+
+**Goal:** Make the inspector slot a generic container that any panel can mount into. Port the 12 inner panels from `panels_overview_mockup.html` (10 shipped + User Profile + Import Data Wizard in v4).
+
+**YAGNI check (added after v1 review):** today, users open most of these panels as full-screen modals. Forcing all 12 to mount in the inspector slot is an architectural commitment that pays off only if users actually want multi-panel workflows. **P5.1 ships the slot with just Preferences as proof.** The "all 12 panels use it" requirement is deferred until usage data shows it's wanted; until then, panels can opt-in to slot-mode or stay modal-only.
+
+**v4 panel updates (per user feedback 2026-07-16):** Gear Closet adds card view + per-item "View specs" link to product page + proper pagination. Gear Optimizer adds list/table view with bulk-enable/disable + bulk-delete. Adventure Crew uses the existing `src/components/CrewQuickEditor.html` 3D-perspective pattern. Widget Gallery adds card view with mini-preview per widget. CSS for these shipped in `panels_overview_mockup.html` v3; HTML content updates ship in P5.1 (Preferences) + P5.2 (Map) + P5.3–P5.4 (the rest).
+
+**Scope:**
+- New file: `src/shell/InspectorSlot.mjs` — `globalMountPanel(panelId, slotEl, props)`. Reads the panel registry.
+- New directory: `src/panels/` — one folder per panel.
+- New files (10): `src/panels/Preferences/Preferences.html` + `.mjs`, `Map/`, `Favourites/`, `GearCloset/`, `GearOptimizer/`, `Crew/`, `Widget/`, `CelestialOutlook/`, `LunarForecast/`, `History/`.
+- Each panel implements: `mount(slotEl, props)`, `unmount()`, `refresh(data)`, optional `getInspectorSummary()` (returns a 1-line summary for the rail tooltip).
+- Wire into the rail: clicking a rail icon mounts the panel in the inspector slot. The view's own inspector content takes priority when present.
+- Wire the modal opener: `globalShowPanel(panelId, mode='fullscreen')` opens any panel as a full-screen modal (preserves the 17+ shared-modal pattern).
+
+**SOLID alignments:**
+- **OCP:** adding a new panel = new folder + registration. Inspector slot unchanged.
+- **LSP:** every panel conforms to the same contract. Inspector doesn't care which panel it is.
+- **ISP:** each panel declares what props it needs. The shell passes only the requested slice.
+
+**Acceptance criteria:**
+- All 10 panels from `panels_overview_mockup.html` work as inspector-mounted AND as full-screen-modal.
+- `registerPanel('map', mountMapPanel)` makes `globalMountPanel('map', slot)` work.
+- A panel can declare `getInspectorSummary()` and it appears in the rail tooltip.
+- Click-outside / Escape / × button close paths each work for every panel.
+
+**Risks:**
+- **CRITICAL** — `Component_AllGearManager.html` (4,107L) MUST be split before the Gear Closet panel can be extracted. This phase depends on P7's Gear Closet extraction.
+- **CRITICAL** — `Component_Preferences.html` (1,974L) MUST be split before the Preferences panel can be extracted.
+- **CRITICAL** — `Component_MapView.html` (1,179L) MUST be split before the Map panel can be extracted.
+
+**Dependencies:** P1, P4 (for inspector slot reuse). **Block on P7 for the 3 large panels.**
+
+---
+
+### P6 — DI Refactor for Weather/Provider chain · ~3-4 days
+
+**Goal:** Convert the Live/Mock toggle from a runtime boolean to a proper provider injection.
+
+**Note (sequencing fix from v1 review):** the original P3 ↔ P6 ordering was circular — P3.3 (Forecast Source radio) needs the providers from P6.1 to work, and P6.2 needs P3.3 to wire the radio. Resolved by splitting P6 into:
+- **P6.0** (early, parallel with P1): extract `OpenWeatherProvider` + `MockWeatherProvider` as standalone classes (no DI yet, no constructor change to `WeatherService`). The current Live/Mock boolean remains, but the implementation lives in the provider files. **Ships first.**
+- **P6.1** (after P3.3): refactor `WeatherService` to constructor-inject the provider. Wire the radio. Depends on P6.0 + P3.3.
+
+**Scope:**
+- New file: `src/services/providers/IWeatherProvider.mjs` — interface contract (`async getForecast(lat, lon, dates)` returns normalized shape).
+- New file: `src/services/providers/OpenWeatherProvider.mjs` — current OpenWeatherMap impl, extracted from `WeatherService.mjs`.
+- New file: `src/services/providers/MockWeatherProvider.mjs` — current mock impl.
+- Refactor `src/services/WeatherService.mjs` to take a provider in its constructor: `new WeatherService(provider)`.
+- Wire the Trip Designer's "Forecast Source" radio to construct the right provider at trip-creation time.
+- Repeat for `AstroEventsService.mjs` (celestial) + `LunarPhaseService` if those also have Live/Mock.
+- **P6.0 deliverables:** `src/services/providers/IWeatherProvider.mjs` (interface doc + jsdoc only) · `OpenWeatherProvider.mjs` · `MockWeatherProvider.mjs`. `WeatherService.mjs` is **NOT** modified in P6.0 — only the provider classes are extracted into files. Existing call sites continue to call the provider directly.
+- **P6.1 deliverables:** `WeatherService.mjs` constructor takes a provider. Call sites updated. `WeatherService.tests.js` covers both providers.
+
+**SOLID alignments:**
+- **DIP:** `WeatherService` no longer imports provider classes directly. It depends on the interface.
+- **OCP:** adding a new provider (e.g., `NWSProvider`, `TomorrowIoProvider`) = new file + factory entry. `WeatherService` unchanged.
+- **SRP:** each provider class has one job.
+
+**Acceptance criteria:**
+- `new WeatherService(new OpenWeatherProvider(apiKey)).getForecast(...)` works.
+- `new WeatherService(new MockWeatherProvider()).getForecast(...)` works.
+- The Mock/Live radio in Trip Designer selects the provider at trip-creation time.
+- All existing API call sites continue to work (refactor is internal).
+
+**Risks:** API shape mismatch between providers. Mitigation: define the normalized output shape in `IWeatherProvider`; both providers must conform. Tests verify shape.
+
+**Dependencies:** P3.3 (Trip Designer wires the radio). P6.0 is unblocked.
+
+---
+
+### P7 — God-File Decomposition (Phase 47 acceleration) · ~30-45 days (realistic, revised up from v1's optimistic 10-14)
+
+**Goal:** Split the 13 god files into focused modules so P5's panel extraction can consume them.
+
+This phase runs **in parallel** with P3-P5 (different teams, different files) but is a hard prerequisite for P5's 3 large panels (Gear Closet, Preferences, Map).
+
+**Scope (per file, in order of dependency):**
+
+| # | File | Lines | Extract targets | Effort |
+|---|---|---:|---|---:|
+| 1 | `Component_AllGearManager.html` | 4,107 | `gearLibraryStore.js` · `gearValidator.js` · `gearImporter.js` · `filterEngine.js` | 4d |
+| 2 | `Dialog_SavedLocation.html` | 3,365 | `savedLocationView.js` · `locationGeocoder.js` | 3d |
+| 3 | `Component_Preferences.html` | 1,974 | `userPreferencesStore.js` · `themeToggle.js` · `pluginManager.js` | 3d |
+| 4 | `Component_MapView.html` | 1,179 | `mapLeaflet.js` · `mapLayers.js` · `mapControls.js` | 2d |
+| 5 | `Client_Journal.html` | 2,663 | `journalWizard.js` · `journalDraft.js` · `journalShare.js` · `journalHistory.js` | 4d |
+| 6 | `Component_LogicTuner/Component_LogicTuner.html` | 3,303 | `logicRuleStore.js` · `tuningRuleEditor.js` · `bulkOpsEngine.js` | 4d |
+| 7 | `Client_Modals.html` | 2,079 | modal-opener sub-concerns (extracted per modal) | 3d |
+| 8 | `Styles.html` | 3,344 | CSS split by concern (theme / layout / components / animations / briefings) | 3d |
+| 9 | `FloatingWidget.html` | 1,502 | per-widget extractions (8+ widgets inside) | 3d |
+| 10 | `Component_Inspiration.html` | 1,555 | `inspirationCatalog.js` · `inspirationFilters.js` | 2d |
+| 11 | `GearLogicManagerComponent.mjs` | 2,726 | `gearRuleEngine.js` · `gearRuleContext.js` · `gearRuleIO.js` | 3d |
+| 12 | `SituationReportView.mjs` | 1,945 | split rendering from scoring math | 2d |
+| 13 | `Component_GearEditDialog.html` | 1,624 | `gearEditForm.js` · `gearEditValidator.js` | 2d |
+
+**SOLID alignments:** SRP throughout. Every extraction follows `ARCHITECTURE.md §10.1` pre-extraction checklist (no `window.*` reads beyond allowlist, no DOM access in extracted units, no top-level state mutation).
+
+**Acceptance criteria:**
+- Each god file < 1,500 LOC (per `eslint.config.mjs` per-file limits).
+- Each extracted module ships with a `.tests.js` companion.
+- `npm run audit:god-files` shows 0 god-tier files.
+- All existing functionality continues to work (no behavior change).
+
+**Risks:**
+- **HIGH** — these are the files that have been accumulating for years. Touching them is risky. v1's 10-14 day estimate is unrealistic — see revised `~30-45 days` above.
+- Mitigation: ship one file at a time behind a feature flag if possible; run the full test suite after each. Budget extra time for: (a) merge conflicts with in-flight Phase 47 work, (b) regression debugging when hidden coupling surfaces, (c) reviewer churn on large PRs.
+- Some extractions will surface hidden coupling (e.g., `Component_AllGearManager` reads from `window.GEAR_DATA` in many places). The Phase 47 §10.1 checklist catches this.
+- **HIGH — test infrastructure gap.** `scripts/audit-test-coverage.mjs` reports 6% coverage across the codebase per `ARCHITECTURE.md §10.2`. The codebase can't unit-test the monolithic HTML files that produce most behavior. The "cardinal rule" for extractions (no DOM, no `window.*` beyond allowlist) is correct for **new** code but ignores that most existing modules are impure. P7 ships extraction tests for new modules; existing impure modules stay untested until Phase 47's later rounds.
+- **MEDIUM — i18n key churn.** New files introduce ~30-50 new strings per view (the mockups use ~30-50 user-facing labels). Each gets a flat-key entry in the inline `i18nDict` (en + es) per `AGENTS.md §i18n pattern`. Estimate 0.5-1 day per view for i18n sweep.
+
+**Dependencies:** none (parallelizable).
+
+---
+
+### P8 — Polish · ~3-4 days
+
+**Goal:** Tie up loose ends, sweep for inline `onclick` → `addEventListener`, add the remaining a11y bits.
+
+**Scope:**
+- Add `aria-live="polite"` region for async toasts (per `AGENTS.md §5.3`).
+- Add skip-to-content link in every page (per `ARCHITECTURE.md §5.4`).
+- Standardize toast position bottom-right globally (per `ARCHITECTURE.md P23`).
+- Sweep remaining inline `rgba()` literals to token references.
+- Wire `npm run audit:god-files` + `npm run check:html-orphans` into the pre-commit hook.
+
+**SOLID alignments:** n/a (polish).
+
+**Acceptance criteria:**
+- `scripts/audit-html-orphans.mjs` passes.
+- `scripts/audit-god-files.mjs` reports 0 god-tier files.
+- `scripts/audit-localstorage-namespace.mjs` reports 0 violators (down from 4).
+- Lighthouse a11y score ≥ 95 on all 3 views.
+
+**Risks:** none significant.
+
+**Dependencies:** P1-P7.
+
+---
+
+## 5. Effort & timeline summary
+
+| Phase | Title | Effort | Calendar (1 eng) | Calendar (2 eng) | Dependencies |
+|---|---|---|---|---|---|
+| **P0** | Foundation (tokens) | 3-4 days | W1 | W1 | — |
+| **P1** | The Shell | 5-6 days | W1-W2 | W1-W2 | P0 |
+| **P2** | Dashboard View | 3-4 days | W3 | W3 | P1 |
+| **P3** | Trip Designer View | 4-5 days | W3-W4 | W3 | P1 |
+| **P4** | Active Trip Workspace | 5-6 days | W4-W5 | W4-W5 | P1, P2, P3 |
+| **P5** | Inspector Slot + 10 Panels | 6-8 days | W6-W8 | W5-W6 | P1, P4, P7 (3 large) |
+| **P6** | DI for Weather Provider | 3-4 days | W6-W7 | W5 | P6.0 unblocked; P6.1 needs P3.3 |
+| **P7** | God-File Decomposition | 30-45 days | W3-W12 (parallel) | W2-W7 (parallel) | — |
+| **P8** | Polish | 3-4 days | W8-W9 | W6-W7 | P1-P7 |
+
+**1-engineer critical path:** P0 → P1 → P4 → P5 → P8 = **~10-12 weeks** (revised up from v1's 6-7 to reflect realistic P7 effort).
+**2-engineer critical path:** P0 → P1 → P4 → P5 → P8 = **~7-9 weeks** (P7 parallelizes on engineer 2 throughout, P3 + P6 can run in parallel with P5 on engineer 1).
+**3-engineer critical path (recommended):** P0 → P1 → P4 → P5 → P8 = **~6-7 weeks** (engineer 1: views; engineer 2: services + DI; engineer 3: god-file extraction dedicated).
+**LOC delta estimate:** +6,000 LOC (new files) · -3,000 LOC (extractions net) · net **+3,000 LOC**, mostly in `src/shell/`, `src/views/`, `src/panels/`, and the extracted modules.
+
+---
+
+## 6. Risk register
+
+| # | Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|---|
+| **R1** | Shell refactor breaks the app shell — everything renders through it. **Compounded by floating widgets** (~15 `Floating*.html` files with hardcoded `position: fixed` coords that fight the shell grid). | High | Critical | Feature flag `?shell=new`. Keep old chrome live. Roll out per-view. Floating widgets feature-flagged off by default until `FloatingWidget.html` split lands (P7). |
+| **R2** | Active Trip refactor changes the 5-tab UX (the app's core loop). | High | Critical | Feature flag `?tripview=new`. A/B test for 2 weeks before sunsetting old tabs. |
+| **R3** | Trip Designer field reorganization breaks muscle memory. | Medium | Medium | Feature flag `?designer=new`. Gradual rollout. |
+| **R4** | 13 god files have hidden coupling that's not visible until we split them. **Worsened by 6% test coverage** — most existing modules can't be unit-tested. | High | High | Phase 47 §10.1 pre-extraction checklist (no `window.*` reads, no DOM access). Per-file extraction behind a flag. Full integration test suite after each. New extracted modules ship with `.tests.js` companions from day 1. |
+| **R5** | Inspector slot is too generic — panels don't fit cleanly into one slot pattern. | Medium | Medium | Phase P5 ships a single panel (Preferences) first as proof. Iterate the interface based on real panels. |
+| **R6** | P3 ↔ P6 sequencing was originally circular (Forecast Source radio needs providers; providers need radio to wire DI). **Resolved** by splitting P6 into P6.0 (extract providers, no DI) + P6.1 (constructor-inject after P3.3). | Low | Medium | Resolved. P6.0 ships early (parallel with P1); P6.1 ships after P3.3. |
+| **R7** | Mode-switch animation/transition jank on slow devices. | Low | Low | Honor `prefers-reduced-motion`. Test on mid-tier Android. |
+| **R10** | Feature flag infrastructure doesn't exist; building it is unaccounted work. **Mitigated** by shipping the minimum flag infra in P1.1. | Medium | Medium | P1.1 ships `?shell=new` / `?designer=new` / `?tripview=new` query-param flag. Reused by P3 + P4. |
+| **R9** | 10 inner panels reveal duplication of logic that should be shared. **Mitigated by P5.1 = single panel (Preferences) first**, not all 10 at once. | Medium | Medium | Expect to find: location pickers (4 panels), list+filter+search (6 panels), toast/error patterns. Extract shared `panel-primitives/` library in P5.1 (mid-phase, only after Preferences proves the slot pattern works). |
+
+---
+
+## 7. PR sequence (recommended)
+
+Each phase splits into atomic PRs. **One PR = one shippable concern.** Suggested sequence (engineer 1 = view-layer, engineer 2 = service/god-file):
+
+**Sprint 1 (W1):**
+- `P0.1` — `theme.css` emitted from `Theme.mjs`. Builds + works.
+- `P0.2` — `prefers-reduced-motion` + `prefers-color-scheme: dark` blocks.
+- `P1.1` — `src/shell/registry.mjs` + `InspectorSlot.mjs` skeletons (no real chrome yet) + minimum feature flag infra (`?shell=new` query-param reader in `globalMountShell`).
+- `P6.0` — extract `OpenWeatherProvider` + `MockWeatherProvider` into standalone classes (no DI yet — `WeatherService` is NOT modified). Foundation for P6.1.
+- `P7.1` — `gearValidator.js` + `gearLibraryStore.js` extracted from `Component_AllGearManager.html` (proof-of-pattern).
+
+> **Sprint timeline note:** the W1-W9 sprint table below represents the **3-engineer critical path** (6-7 weeks). The 2-engineer path adds ~2 weeks of buffer (W10-W11). The 1-engineer path adds ~5-6 weeks of buffer (W10-W15), primarily because P7 (god-file decomposition) runs alone on engineer 1's plate.
+
+**Sprint 2 (W2):**
+- `P1.2` — `Shell.html` + `Topbar.html` + `Footer.html` shipped behind `?shell=new`. Default mode = `dashboard` (green).
+- `P1.3` — `Rail.html` shipped. Rail icons route to the existing modals (no behavior change yet).
+- `P7.2` — `gearImporter.js` + `filterEngine.js` extracted. `Component_AllGearManager.html` < 2,000 LOC.
+- `P7.3` — Start `savedLocationView.js` extraction from `Dialog_SavedLocation.html`.
+
+**Sprint 3 (W3):**
+- `P2.1` — `DashboardView.html` + `DashboardView.mjs` mounted into the shell. Welcome hero + 3 widgets.
+- `P2.2` — Remaining dashboard widgets ported.
+- `P3.1` — `TripDesignerView.html` + `TripDesignerView.mjs` mounted. 4-section form.
+- `P7.4` — `Preferences.html` split start (`userPreferencesStore.js` first).
+
+**Sprint 4 (W4):**
+- `P3.2` — Trip Designer inspector (live preview) wired.
+- `P3.3` — Preset chips + forecast source radio wired to the P6.0 providers (still using boolean toggle internally — DI lands in P6.1).
+- `P6.1` — `WeatherService.mjs` refactored to constructor-inject the provider (`new WeatherService(provider)`). All call sites updated. Trip Designer radio now selects the provider implementation, not a boolean.
+- `P7.5` — `MapView.html` split (`mapLeaflet.js` first).
+- `P7.6` — `Inspiration.html` split.
+
+**Sprint 5 (W5):**
+- `P4.1` — `ActiveTripView.html` + trip-card header + briefing canvas shell.
+- `P4.2` — Card registry + 3 cards (Weather, Lunar, Advice).
+- `P4.3` — Remaining 4 cards (Sky, Trends, Pitches, Gear).
+- `P6.2` — `WeatherService` refactored to constructor injection. All call sites updated.
+- `P7.7` — `LogicTuner.html` split.
+
+**Sprint 6 (W6):**
+- `P4.4` — Inspector contents (Gear Pack + Weight Breakdown + Latest Note).
+- `P4.5` — Journal sidebar persistence + sticky CTA bar.
+- `P5.1` — `InspectorSlot.mjs` finalized. Preferences panel extracted (depends on P7.4).
+- `P5.2` — Map panel extracted (depends on P7.5).
+- `P7.8` — `FloatingWidget.html` split.
+
+**Sprint 7 (W7):**
+- `P5.3` — Favourites + Crew + CelestialOutlook panels.
+- `P5.4` — LunarForecast + History + Widget + GearOptimizer panels.
+- `P7.9` — `Journal.html` split + `Modals.html` extractions.
+
+**Sprint 8 (W8):**
+- `P5.5` — Panel-to-rail wiring (rail icons mount panels into the inspector slot).
+- `P5.6` — Panel-as-modal path (`globalShowPanel`).
+- `P8.1` — A11y sweep (live regions, skip link, focus traps).
+- `P8.2` — Toast position + skeleton loaders standardized.
+- `P8.3` — `npm run audit:god-files` shows 0 violations.
+
+**Sprint 9 (W9) — buffer + rollout:**
+- `P8.4` — Roll out new shell as default. Old shell behind `?shell=old` for rollback.
+- `P8.5` — Roll out new Active Trip view. Old tabs behind `?tabs=old` for rollback.
+- `P8.6` — Update `ARCHITECTURE.md §11.1` status board.---
+## 8. Acceptance gates (per phase)
+
+**AGENTS.md governs the universal rules** — every PR in this roadmap must pass the `AGENTS.md §Self-check before commit` checklist in full (no `public/*` edits, no known build-pipeline gotcha, no inline `<script>` violations, a11y baseline, i18n flat-key pattern, etc.). The items below are **roadmap-specific additions** that AGENTS.md does not cover:
+
+- [ ] **Tests added** — every behavior change has a test in the matching `.tests.js` companion (e.g., new `src/views/DashboardView.mjs` → `src/views/DashboardView.tests.js`). Closes the 6%-coverage gap over time per `ARCHITECTURE.md §10.2`.
+- [ ] **Mode-aware tests** — when adding a view, test both the `dashboard` / `designing` / `deployed` mode switches (per §3 Target architecture).
+- [ ] **SOLID-aligned PR shape** — the PR touches either one module (SRP) or adds a registration without forking the shell (OCP). No "drive-by" refactors inside a feature PR.
+- [ ] **Panel interface conformance** — every new panel mounts via `registerPanel(id, mountFn)` and implements the `InnerPanel` interface (§3 Target architecture).
+- [ ] **Source regenerated** — `npm run build` rebuilds `public/` and `grep` for the edit marker confirms it landed.
+- [ ] **ARCHITECTURE.md §11.1 updated** — new architectural patterns add a row to the status board (e.g., "P1 Shell shipped", "P3 Trip Designer shipped").
+- [ ] **No regressions** — `npm test`, `npm run check:all`, `npm run audit:god-files` all pass. God file count must stay flat or drop (per `audit:god-files`).
+
+---
+
+## 9. What is NOT in this roadmap
+
+These are explicitly **out of scope** for this conversion:
+
+- **Service worker / PWA** — Phase 6h in `ARCHITECTURE.md §6`. Deferred.
+- **i18n module + 2nd locale** — Phase 6e in `ARCHITECTURE.md §4`. Inline flat-key i18n remains.
+- **Light mode toggle** — Phase 7a in `ARCHITECTURE.md §7.9`. The token system makes this a 1-day follow-up.
+- **Push notifications** — Phase 6h Phase 2. Deferred.
+- **Performance budgets** — Phase 46 in `ARCHITECTURE.md §9`. P0-P1 lay the groundwork (split `Styles.html`, dynamic imports for heavy fragments) but explicit budgets are deferred to Phase 46 proper.
+
+These can each be tackled after this roadmap ships without re-architecting.
+
+---
+
+## 10. Open questions for the user
+
+These decisions are blocking and need answers before PR work starts:
+
+**UX decisions:**
+
+1. **Mode switch = state change or route change?** State change is faster (no URL change, no reload). Route change enables deep-linking to `/designing`. Default recommendation: state change for v1, route change in v2.
+2. **Which Inspector panel is the "default" for each mode?** Dashboard: none (widgets in canvas). Designer: Live Preview. Active Trip: Gear Pack. Confirm?
+3. **Trip Designer field reorganization** — keep current 4-step wizard as fallback, or fully replace? Recommendation: keep fallback behind feature flag.
+4. **Active Trip UX change** — the 5-tab → workspace refactor is the biggest UX behavior change. Is the user OK with this?
+5. **Backward compatibility** — how long do we keep the old chrome / old tabs / old wizard live? Recommendation: 4 weeks after the new views ship, then deprecate.
+
+**Engineering decisions (added per v1 review) — moved to `AGENTS.md §Implementation blockers`:**
+
+6. **Feature flag infrastructure exists?** The codebase needs a minimal `?shell=new` / `?designer=new` / `?tripview=new` feature-flag system. Confirm whether to ship this as part of P1.1 (recommended) or assume it already exists.
+7. **Auth → Landing → App boot path.** Where does the new shell mount? Today the boot is `Landing.html` (marketing) → `Dialog.html` (app). Does the shell mount inside `Dialog.html` only, or does `Landing.html` get a shell-light variant for consistency? Recommendation: app-only for v1; Landing stays as-is.
+8. **Test runner for new `.mjs` modules.** Confirm `npm test` covers `.mjs` modules in `src/views/`, `src/shell/`, `src/panels/`, `src/services/`. If not, P7 ships test-runner wiring alongside the first extraction.
+9. **i18n migration plan.** New strings get inline `i18nDict` entries. Existing strings stay inline (Phase 6e deferred). Confirm scope is "new strings only" vs "sweep existing during the rewrite".
+10. **Floating widgets sunset path.** When do the `Floating*.html` widgets get retired vs ported to the inspector slot? Recommendation: port the highest-value 3-4 first (FloatingGearChecklist, FloatingMissionTips, FloatingStatusChecklist), retire the rest with their float-positioning.
+
+> **Open questions only this roadmap owns** (move cross-cutting ones to `AGENTS.md`):
+> 11. **PR-N vs PR-W numbering.** Should roadmap PRs (`P0.1` etc.) map to existing `PR-N` series in `AGENTS.md`, or live as a new `PR-W` (workspace) series? AGENTS.md uses PR-N10, PR-N11, PR-N12, PR-N13, PR-N14 for current work — collision risk is real.
+> 12. **Mockup → source repo split.** When the views land in real code, do we delete the mockup HTML files or archive them under `proposal/_archive/` for reference?
+
+---
+
+## 11. Appendix — Quick reference for AI agents picking up a task
+
+**"Pick up P2.1"** — read this doc + `dashboard_mockup.html` + `src/shell/registry.mjs` + `src/shell/InspectorSlot.mjs` (both shipped in P1). Implement `src/views/DashboardView.html` + `.mjs`. Mount via `registerView('dashboard', mountDashboardView, 'green→cyan→blue')`. Test with `?shell=new&mode=dashboard`.
+
+**"Pick up P4.2"** — read this doc + `active_trip_workspace_mockup.html` + the briefing card list in §1 of this doc. Implement `src/views/active/cards/CardRegistry.mjs` + 3 card files. Each card conforms to `<briefing-card>` contract (see §2 LSP).
+
+**"Pick up P6.0"** — read this doc + `src/services/WeatherService.mjs` (find the Live/Mock branch) + `ARCHITECTURE.md §2` (DI principles). Extract `OpenWeatherProvider.mjs` + `MockWeatherProvider.mjs` as standalone classes that both implement the `IWeatherProvider` interface (defined in P6.0 as jsdoc only). Do NOT modify `WeatherService.mjs` in this PR — keep the existing boolean branch live. Ship `WeatherService.tests.js` covering both providers independently.
+
+**"Pick up P6.1"** — depends on P3.3 + P6.0. Refactor `WeatherService.mjs` to take a provider in its constructor (`new WeatherService(provider)`). Update all call sites to construct the right provider. Wire the Trip Designer radio to instantiate the chosen provider. Verify the existing tests still pass; add new tests for the constructor injection path.
+
+**"Pick up P7.4"** — read this doc + `Component_Preferences.html` + `ARCHITECTURE.md §10.1`. Extract `userPreferencesStore.js` first (no DOM, no `window.*` beyond allowlist). Add `Component_Preferences.tests.js`. Confirm `Component_Preferences.html` < 1,500 LOC after.
+
+**The cardinal rule for any extraction:** the extracted module is **pure** — no DOM, no `window.*` reads, no top-level mutation. Injected refs only. If you can't make it pure, leave it in the HTML file and flag it.
+
+---
+
+**End of roadmap. Next step: pick a PR from §7 and start.**
