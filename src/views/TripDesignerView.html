@@ -37,19 +37,69 @@
 
 <style>
   /* ── Canvas Map Preview placeholder ────────────────────────── */
-  /* Compact card mounted into the canvas (between header + first form
-     section) so the user sees a visible Map Preview even when the
-     inspector-slot wiring is closed. Sized at 380px max-width to match
-     the mockup's 420px inspector column proportions. */
+  /* Compact card now mounted in the .td-canvas-side column of the
+     2-col mirror of the mockup's app-shell layout. Caps at 420px so
+     proportions match the mockup's 420px inspector column exactly.
+     In 2-col mode the column itself is ~420px so it fills naturally. */
   .td-canvas-map-card {
-    max-width: 380px;
-    margin-left: auto;
-    margin-right: auto;
+    max-width: 420px;
   }
-  /* On narrow viewports, let the placeholder fill the canvas like a
-     normal card. Center alignment also collapses gracefully. */
-  @media (max-width: 720px) {
+  /* 1-col collapse at <1180px fills the canvas — covers every viewport
+     below 1180px including the narrow-mobile belt, so a separate
+     @media (max-width: 720px) is no longer needed. */
+  @media (max-width: 1180px) {
     .td-canvas-map-card { max-width: 100%; }
+  }
+
+  /* ── Canvas Trip Summary placeholder ────────────────────────── */
+  /* Mirror of the inspector-side summary card mounted in the
+     .td-canvas-side column. Same column-fill behavior as map card. */
+  .td-canvas-summary-card {
+    max-width: 420px;
+  }
+  @media (max-width: 1180px) {
+    .td-canvas-summary-card { max-width: 100%; }
+  }
+
+  /* ── 2-column canvas grid (mirror of mockup .canvas + .inspector) ── */
+  /* Hosts the form sections on the left + the canvas-side Map Preview
+     + Trip Summary on the right. The .tripdesigner-view wrapper above
+     keeps its 12px gap so the header sits ~12px above this grid. The
+     form column uses flex-column + gap:12px so 4 sections stack with
+     the same 12px rhythm they had in the single-column version. min-width:0
+     on both columns is required so flex/grid children don't overflow
+     on long intrinsic content (activity names, location strings).
+     The 420px side column matches proposal/trip_designer_mockup.html
+     line 57's `grid-template-columns: 56px 1fr 420px` so the inspector
+     column proportion is preserved 1:1. */
+  .td-canvas-grid {
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    gap: 16px;
+    align-items: start;
+  }
+  .td-canvas-forms {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  /* position: sticky keeps the side panel visible while the user scrolls
+     long forms. Top offset 14px matches the wrapper's top padding. */
+  .td-canvas-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    position: sticky;
+    top: 14px;
+  }
+  /* Below 1180px the mockup collapses to 1 column — forms stack on top,
+     side panel flows below. Sticky positioning becomes irrelevant
+     (whole layout scrolls linearly) so we drop it. */
+  @media (max-width: 1180px) {
+    .td-canvas-grid { grid-template-columns: 1fr; }
+    .td-canvas-side { position: static; }
   }
 
   /* ── Trip Designer view wrapper + scoped design tokens ────────── */
