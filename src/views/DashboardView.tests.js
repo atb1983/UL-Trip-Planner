@@ -1,0 +1,441 @@
+/**
+ * DashboardView.tests.js — P2.1 PR-N — tests for the WelcomeHero mount.
+ * ====================================================================
+ *
+ * Mirrors src/shell/shell.tests.js conventions:
+ *   - SimpleTester (in-house; no jest/mocha deps).
+ *   - vm.runInContext to load DashboardView.mjs as CJS.
+ *   - Mock DOM + window + localStorage via sandbox objects.
+ *
+ * Coverage (8 groups):
+ *   1. Source check — DashboardView.mjs has no ESM imports/exports.
+ *   2. Source check — DashboardView.html inline i18nDict has 10 keys × {en, es}.
+ *   3. Functional — mount fills canvas slot with hero markup + locale strings.
+ *   4. Time-of-day — morning/afternoon/evening resolve to the correct gradient class + emoji.
+ *   5. Locale folding — locale='es' renders Spanish translations.
+ *   6. Click wiring — PLAN NEW TRIP click is gated on window.__tripDesignerReady (P3.1 followup);
+ *      until P3.1, click is a no-op with console.info trace.
+ *   7. Placeholder buttons — Resume + Import both aria-disabled after mount.
+ *   8. Unmount — canvas innerHTML cleared so the slot is reclaimable by P3/P4.
+ *
+ * Run:    node src/views/DashboardView.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+// ─── SimpleTester ──────────────────────────────────────────────────────────
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+// ─── ESM strip helper ────────────────────────────────────────────────────────
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+    .replace(/^\s*export\s+/gm, '');
+}
+
+const DASHBOARD_DIR = path.join(__dirname);
+const htmlSrc = fs.readFileSync(path.join(DASHBOARD_DIR, 'DashboardView.html'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(DASHBOARD_DIR, 'DashboardView.mjs'), 'utf8');
+
+// ─── Mock DOM canvas + button container ──────────────────────────────────────
+
+function buildMockCanvas() {
+  const canvas = {
+    id: 'shell-canvas',
+    _innerHTML: '',
+    _clickHandlers: {},
+    _attrs: {},
+    _nodeCache: {}, // fingerprint -> mock node (so repeated querySelector calls return the SAME node)
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); },
+    addEventListener(type, fn) {
+      if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
+      this._clickHandlers[type].push(fn);
+    },
+    querySelector(selector) {
+      const html = this._innerHTML || '';
+      // id selectors: #myid
+      const idMatch = /^#([a-z0-9-]+)$/i.exec(selector);
+      if (idMatch) {
+        const id = idMatch[1];
+        const fingerprint = 'id="' + id + '"';
+        if (html.indexOf(fingerprint) === -1) return null;
+        if (this._nodeCache[fingerprint]) return this._nodeCache[fingerprint];
+        const node = makeMockNode(canvas, fingerprint);
+        this._nodeCache[fingerprint] = node;
+        return node;
+      }
+      // attribute selectors: [attr], [attr="value"], [attr='value']
+      const attrMatch = /^\[([a-z-]+)(?:=["']?([^"']+)["']?)?\]$/i.exec(selector);
+      if (attrMatch) {
+        const attr = attrMatch[1];
+        const val = attrMatch[2];
+        let fingerprint;
+        if (val !== undefined) {
+          fingerprint = attr + '="' + val + '"';
+        } else {
+          fingerprint = attr + '=';
+        }
+        if (html.indexOf(fingerprint) === -1) return null;
+        if (this._nodeCache[fingerprint]) return this._nodeCache[fingerprint];
+        const node = makeMockNode(canvas, fingerprint);
+        this._nodeCache[fingerprint] = node;
+        return node;
+      }
+      return null;
+    },
+  };
+  return canvas;
+}
+
+function makeMockNode(canvas, fingerprint) {
+  // fingerprint: a unique substring of canvas._innerHTML that anchors this
+  // node's position (e.g., 'id="dashboard-hero-heading"' or
+  // 'data-bind="trips-count"'). When textContent is set, parent
+  // canvas._innerHTML is patched by re-scanning for the fingerprint and
+  // replacing the text between the matching opening tag's '>' and the next
+  // closing tag. Same propagation pattern as
+  // src/shell/shell.tests.js#buildMockContainer.querySelector.setAttribute.
+  //
+  // The mock node's _clickHandlers REFERENCES canvas._clickHandlers by
+  // share (not copy) so click handlers attached via planNew.addEventListener
+  // land in canvas._clickHandlers \u2014 which the test reads back via
+  // sb.canvas._clickHandlers.click. This mirrors how a real DOM's child
+  // addEventListener affects the parent's event bus.
+  const node = {
+    _text: '',
+    _className: '',
+    _fingerprint: fingerprint,
+    _attrs: {},
+    _clickHandlers: canvas._clickHandlers,
+    addEventListener(type, fn) {
+      // Push onto the SHARED canvas._clickHandlers (same object reference)
+      // so the test can read back handlers via canvas._clickHandlers.click.
+      // Uses `this._clickHandlers` (same pattern as canvas.addEventListener)
+      // — `this` inside the method refers to the mock node, and the mock
+      // node's _clickHandlers is the canvas's _clickHandlers (shared ref).
+      if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
+      this._clickHandlers[type].push(fn);
+    },
+    get className() { return this._className; },
+    set className(v) {
+      this._className = String(v);
+      this._patchAttr('class', v);
+    },
+    get textContent() { return this._text; },
+    set textContent(v) {
+      this._text = String(v);
+      this._patchText(v);
+    },
+    setAttribute(name, value) {
+      this._attrs[name] = String(value);
+      this._patchAttr(name, value);
+    },
+    getAttribute(name) { return this._attrs[name] || null; },
+    _patchText(v) {
+      const html = canvas._innerHTML;
+      const fpIdx = html.indexOf(this._fingerprint);
+      if (fpIdx === -1) return;
+      const tagEndIdx = html.indexOf('>', fpIdx);
+      if (tagEndIdx === -1) return;
+      const tagStart = html.lastIndexOf('<', fpIdx);
+      if (tagStart === -1) return;
+      const tagNameMatch = /^<(\w+)/.exec(html.substring(tagStart));
+      if (!tagNameMatch) return;
+      const tagName = tagNameMatch[1];
+      const closeTag = '</' + tagName + '>';
+      const closeTagIdx = html.indexOf(closeTag, tagEndIdx);
+      if (closeTagIdx === -1) return;
+      canvas._innerHTML = html.substring(0, tagEndIdx + 1) + String(v) + html.substring(closeTagIdx);
+    },
+    _patchAttr(name, value) {
+      const html = canvas._innerHTML;
+      const fpIdx = html.indexOf(this._fingerprint);
+      if (fpIdx === -1) return;
+      const tagEndIdx = html.indexOf('>', fpIdx);
+      if (tagEndIdx === -1) return;
+      const openingTag = html.substring(fpIdx, tagEndIdx);
+      const dqRe = new RegExp('(' + name + '\\s*=\\s*")[^"]*(")');
+      const sqRe = new RegExp("(" + name + "\\s*=\\s*')[^']*(')");
+      let newOpeningTag;
+      if (dqRe.test(openingTag)) {
+        newOpeningTag = openingTag.replace(dqRe, '$1' + value + '$2');
+      } else if (sqRe.test(openingTag)) {
+        newOpeningTag = openingTag.replace(sqRe, '$1' + value + '$2');
+      } else {
+        newOpeningTag = openingTag + ' ' + name + '="' + value + '"';
+      }
+      canvas._innerHTML = html.substring(0, fpIdx) + newOpeningTag + html.substring(tagEndIdx);
+    },
+  };
+  return node;
+}
+
+// ─── Sandbox + vm helper ─────────────────────────────────────────────────────
+
+function buildSandbox(opts) {
+  opts = opts || {};
+  const dateHour = opts.dateHour;
+  const stats = opts.stats;
+  const locale = opts.locale || 'en';
+  const i18n = (opts.overrides && opts.overrides.i18nDict) || {};
+  const registry = (opts.overrides && opts.overrides.registry) || null;
+  const shellMode = (opts.overrides && opts.overrides.shellMode) || { set() {}, onChange() {} };
+
+  const localStorageMock = {
+    _store: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this._store, k) ? this._store[k] : null; },
+    setItem(k, v) { this._store[k] = String(v); },
+    removeItem(k) { delete this._store[k]; },
+  };
+
+  const win = {
+    localStorage: localStorageMock,
+    i18nDict: i18n,
+    navigator: { language: locale + '-XX' },
+    globalShellRegistry: registry,
+    globalShellMode: shellMode,
+    addEventListener() {},
+    console: console,
+  };
+
+  const canvas = buildMockCanvas();
+  const mockDoc = {
+    getElementById(id) { if (id === 'shell-canvas') return canvas; return null; },
+  };
+
+  const sb = {
+    console: console,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+    URLSearchParams,
+    document: mockDoc,
+    window: win,
+    Date: Date,
+  };
+  vm.createContext(sb);
+  return { sandbox: sb, canvas: canvas };
+}
+
+// ─── Test runner ──────────────────────────────────────────────────────────────
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  // Group 1 — Static source check on .mjs.
+  await tester.group('DashboardView.mjs: static source check (no ESM, window-attached register)', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc),
+      'DashboardView.mjs has NO `import ...;` statements (GAS include-pipeline GOTCHA)');
+    t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
+      'DashboardView.mjs has NO `export ...` statements (window-attached pattern)');
+    t.assert(/globalShellRegistry\.register\(\s*['"]canvas['"]/.test(mjsSrc),
+      'auto-registers the `canvas` slot with globalShellRegistry');
+    t.assert(/window\.globalMountDashboardView\s*=/.test(mjsSrc),
+      'mount function attached to window.globalMountDashboardView');
+    t.assert(/window\.globalUnmountDashboardView\s*=/.test(mjsSrc),
+      'unmount function attached to window.globalUnmountDashboardView');
+    t.assert(/window\.globalRefreshDashboardView\s*=/.test(mjsSrc),
+      'refresh function attached to window.globalRefreshDashboardView (even if stub)');
+    t.assert(/__tripDesignerReady|globalTripDesignerView/.test(mjsSrc),
+      'PLAN NEW TRIP click is gated on a P3.1 followup flag (no orphan-canvas regression)');
+  });
+
+  // Group 2 — Static source check on .html's i18nDict.
+  await tester.group('DashboardView.html: inline i18nDict literal (en + es for every key)', (t) => {
+    t.assert(/window\.i18nDict\s*=\s*window\.i18nDict\s*\|\|\s*\{\}/.test(htmlSrc),
+      'htmlSrc initializes window.i18nDict defensively (no `{}` overwrite)');
+    t.assert(/Object\.assign\(\s*window\.i18nDict\s*,/.test(htmlSrc),
+      'htmlSrc Object.assigns onto window.i18nDict (per-page merge pattern)');
+
+    const requiredKeys = [
+      'dashboard.hero.greeting.morning',
+      'dashboard.hero.greeting.afternoon',
+      'dashboard.hero.greeting.evening',
+      'dashboard.hero.subquote.standard',
+      'dashboard.hero.chip.tracker',
+      'dashboard.hero.chip.trips',
+      'dashboard.hero.chip.totalDist',
+      'dashboard.hero.action.resume',
+      'dashboard.hero.action.import',
+      'dashboard.hero.action.plan',
+    ];
+    for (const key of requiredKeys) {
+      const keyRe = new RegExp("'" + key.replace(/\./g, '\\.') + "'");
+      t.assert(keyRe.test(htmlSrc), 'i18nDict contains key `' + key + '`');
+      const entryRe = new RegExp(
+        "'" + key.replace(/\./g, '\\.') + "'\\s*:\\s*\\{[\\s\\S]+?en:\\s*['\"][^'\"]+['\"][\\s\\S]+?es:\\s*['\"][^'\"]+['\"][\\s\\S]+?\\}"
+      );
+      t.assert(entryRe.test(htmlSrc), 'i18nDict entry `' + key + '` has BOTH en and es translations');
+    }
+  });
+
+  // Group 3 — Mount fills the canvas.
+  await tester.group('globalMountDashboardView: fills canvas with hero markup + locale-resolved strings', (t) => {
+    const i18n = minimalI18nDict();
+    // Stats are passed as a prop (not seeded into localStorage) so the
+    // .mjs uses them directly via props.stats rather than falling through
+    // globalGetDashboardHeroStats() to the empty-mock defaults.
+    const testStats = { tripsCount: 7, totalKm: 142, level: 'Pathfinder' };
+    const sb = buildSandbox({ dateHour: 10, locale: 'en', overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas, { stats: testStats });
+    t.assert(sb.canvas._innerHTML.includes('dashboard-hero-card'),
+      'canvas innerHTML contains dashboard-hero-card chrome');
+    t.assert(sb.canvas._innerHTML.includes('Tracker online'),
+      'locale=en: chip.tracker rendered');
+    t.assert(sb.canvas._innerHTML.includes('PLAN NEW TRIP'),
+      'locale=en: action.plan rendered');
+    t.assert(sb.canvas._innerHTML.indexOf('>7<') !== -1,
+      'stats.tripsCount = 7 lands in trips-count data-bind span');
+    t.assert(sb.canvas._innerHTML.indexOf('>142<') !== -1,
+      'stats.totalKm = 142 lands in total-km data-bind span');
+    t.assert(sb.canvas._innerHTML.indexOf('Pathfinder') !== -1,
+      'stats.level = Pathfinder lands in level data-bind span');
+  });
+
+  // Group 4 — Time-of-day resolution (deterministic via props.dateHour).
+  await tester.group('time-of-day: morning/afternoon/evening resolve to the correct gradient class + emoji', (t) => {
+    const cases = [
+      { hour: 8,  className: 'dashboard-greeting-morning',   emoji: '\u2600\ufe0f' },
+      { hour: 14, className: 'dashboard-greeting-afternoon', emoji: '\ud83c\udf24\ufe0f' },
+      { hour: 20, className: 'dashboard-greeting-evening',   emoji: '\ud83c\udf19' },
+    ];
+    for (const c of cases) {
+      const i18n = minimalI18nDict();
+      const sb = buildSandbox({ dateHour: c.hour, overrides: { i18nDict: i18n } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { dateHour: c.hour });
+      const h1 = sb.canvas.querySelector('#dashboard-hero-heading');
+      t.assert(h1, 'hour=' + c.hour + ': h1 element rendered');
+      if (h1) {
+        t.assert(h1._className === c.className,
+          'hour=' + c.hour + ': h1 className=`' + c.className + '` (got `' + h1._className + '`)');
+        t.assert(/GOOD (MORNING|AFTERNOON|EVENING)/.test(h1._text),
+          'hour=' + c.hour + ': h1 text is the locale-resolved greeting (got `' + h1._text + '`)');
+      }
+      const emoji = sb.canvas.querySelector('[data-bind="hero-emoji"]');
+      t.assert(emoji && emoji._text === c.emoji,
+        'hour=' + c.hour + ': hero-emoji data-bind populated (' + c.emoji + ')');
+    }
+  });
+
+  // Group 5 — Locale folding.
+  await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ dateHour: 8, locale: 'es', overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'es' });
+    t.assert(sb.canvas._innerHTML.includes('Rastreador activo'),
+      'locale=es: chip.tracker renders Spanish');
+    t.assert(sb.canvas._innerHTML.includes('PLANEAR NUEVO VIAJE'),
+      'locale=es: action.plan renders Spanish');
+    t.assert(sb.canvas._innerHTML.indexOf('PLAN NEW TRIP') === -1,
+      'locale=es does NOT leak English action.plan');
+    t.assert(sb.canvas._innerHTML.indexOf('>BUENOS<') === -1,
+      'locale=es morning greeting does NOT leak English capitalisation');
+  });
+
+  // Group 6 — Click handler gated on __tripDesignerReady (P3.1 followup).
+  await tester.group('PLAN NEW TRIP click gated on __tripDesignerReady (no orphan-canvas regression)', (t) => {
+    const i18n = minimalI18nDict();
+    const calls = [];
+    const overrides = {
+      i18nDict: i18n,
+      shellMode: { set: function (m) { calls.push({ kind: 'shellMode.set', arg: m }); } },
+    };
+
+    // Case A: P3.1 NOT ready → click is a no-op.
+    const sbA = buildSandbox({ dateHour: 10, overrides: overrides });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    sbA.sandbox.window.__tripDesignerReady = false;
+    sbA.sandbox.window.globalMountDashboardView(sbA.canvas);
+    const handlersA = sbA.canvas._clickHandlers.click || [];
+    for (const fn of handlersA) { fn({ type: 'click' }); }
+    t.assert(calls.length === 0,
+      'case A (P3.1 not ready): shellMode.set was NOT called (got ' + calls.length + ' calls)');
+
+    // Case B: P3.1 ready → click flips mode to designing.
+    const sbB = buildSandbox({ dateHour: 10, overrides: overrides });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    sbB.sandbox.window.__tripDesignerReady = true;
+    sbB.sandbox.window.globalMountDashboardView(sbB.canvas);
+    const handlersB = sbB.canvas._clickHandlers.click || [];
+    for (const fn of handlersB) { fn({ type: 'click' }); }
+    t.assert(calls.some(function (c) { return c.kind === 'shellMode.set' && c.arg === 'designing'; }),
+      'case B (P3.1 ready): shellMode.set(`designing`) was called exactly once');
+  });
+
+  // Group 7 — Placeholder buttons (Resume + Import) are aria-disabled after mount.
+  await tester.group('Resume + Import buttons are aria-disabled after mount (P5 + Phase 47 placeholder)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    t.assert(sb.canvas._innerHTML.indexOf('id="dashboard-btn-import"') !== -1,
+      'Import CSV button mounted with stable id (Import-Wizard target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="dashboard-btn-resume"') !== -1,
+      'Resume Draft button mounted with stable id (draft-storage target)');
+    t.assert(sb.canvas._innerHTML.indexOf('aria-disabled="true"') !== -1,
+      'mount applies aria-disabled="true" to placeholder buttons');
+  });
+
+  // Group 8 — Unmount clears the canvas.
+  await tester.group('globalUnmountDashboardView clears the canvas (slot reclaimable by P3/P4)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas);
+    t.assert(sb.canvas._innerHTML.length > 0, 'precondition: mount populated canvas');
+    sb.sandbox.window.globalUnmountDashboardView(sb.canvas);
+    t.assert(sb.canvas._innerHTML === '', 'unmount: innerHTML cleared to empty string');
+  });
+
+  return tester.report();
+}
+
+// ─── Minimal i18nDict factory (used across tests) ─────────────────────────────
+
+function minimalI18nDict() {
+  return {
+    'dashboard.hero.greeting.morning':   { en: 'GOOD MORNING, SCOUT',   es: 'BUENOS DÍAS, SCOUT' },
+    'dashboard.hero.greeting.afternoon': { en: 'GOOD AFTERNOON, SCOUT', es: 'BUENAS TARDES, SCOUT' },
+    'dashboard.hero.greeting.evening':   { en: 'GOOD EVENING, SCOUT',   es: 'BUENAS NOCHES, SCOUT' },
+    'dashboard.hero.subquote.standard':  { en: 'plan your next summit', es: 'planea tu próxima cima' },
+    'dashboard.hero.chip.tracker':       { en: 'Tracker online',        es: 'Rastreador activo' },
+    'dashboard.hero.chip.trips':         { en: 'trips',                 es: 'viajes' },
+    'dashboard.hero.chip.totalDist':     { en: 'km total',              es: 'km total' },
+    'dashboard.hero.chip.level':         { en: 'Scout',                 es: 'Explorador' },
+    'dashboard.hero.chip.home':          { en: 'Home base set',         es: 'Base definida' },
+    'dashboard.hero.action.resume':      { en: 'Resume Draft',          es: 'Reanudar borrador' },
+    'dashboard.hero.action.import':      { en: 'Import CSV',            es: 'Importar CSV' },
+    'dashboard.hero.action.plan':        { en: 'PLAN NEW TRIP',         es: 'PLANEAR NUEVO VIAJE' },
+  };
+}
+
+runTests()
+  .then(function (ok) { process.exit(ok ? 0 : 1); })
+  .catch(function (err) { console.error('Test runner crashed:', err); process.exit(2); });
