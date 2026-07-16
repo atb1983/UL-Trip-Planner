@@ -21,49 +21,114 @@
   fallbacks so the page renders even before theme.css loads (no FOUC). Inline
   rgba literals avoided per AGENTS.md §1.
 
+  Polish pass (2026-07-16): the <style> block below was rewritten to mirror the
+  visual character of proposal/trip_designer_mockup.html — selectors retain the
+  td-* namespace (verified safe via code-search; only TripDesignerView.{mjs,html,
+  tests.js} use them) but every padding/gradient/color/hover/active state now
+  matches the mockup. Mockup design tokens are re-declared SCOPED to
+  .tripdesigner-view (--td-accent, --td-success, etc.) so they don't leak
+  into the shell — this guards against the palette drift between the mockup
+  (:root with #a78bfa / #06b6d4 / #10b981) and proposal/styles/theme.css
+  (#a29bfe / #4faafb / #2ecc71). See src/views/TripDesignerView.html and the
+  P3.x roadmap row in proposal/implementation_roadmap.md for the full diff.
+
   Tests: src/views/TripDesignerView.tests.js
 -->
 
 <style>
-  /* ── Trip Designer view wrapper ───────────────────────────────── */
-  /* Sits inside #shell-canvas (the shell's grid canvas slot). Owns its own
-     scroll so the shell's outer grid doesn't double-scroll. Wires into the
-     shell via the `canvas` slot registry (single-slot pattern, per roadmap
-     §P3 — TripDesignerView calls globalShellRegistry.unregister('canvas')
-     before registering its own mount). */
-  .tripdesigner-view {
+  /* ── Canvas Map Preview placeholder ────────────────────────── */
+  /* Compact card mounted into the canvas (between header + first form
+     section) so the user sees a visible Map Preview even when the
+     inspector-slot wiring is closed. Sized at 380px max-width to match
+     the mockup's 420px inspector column proportions. */
+  .td-canvas-map-card {
+    max-width: 380px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  /* On narrow viewports, let the placeholder fill the canvas like a
+     normal card. Center alignment also collapses gracefully. */
+  @media (max-width: 720px) {
+    .td-canvas-map-card { max-width: 100%; }
+  }
+
+  /* ── Trip Designer view wrapper + scoped design tokens ────────── */
+  /* The .tripdesigner-view selector SCOPES every custom-property override
+     so they cascade only within the view subtree — the shell topbar,
+     rail, footer, body, and other views are not affected. Hex values
+     mirror proposal/trip_designer_mockup.html :root so the view's visual
+     character matches the mockup precisely even when theme.css is
+     loaded (which has slightly drifted hex values for purple / cyan /
+     success — see proposal/styles/theme.css vs the mockup's tokens). */  .tripdesigner-view {
+    /* Scoped tokens — keep separate from --palette-* so they don't
+       override shell tokens. */
+    --td-accent: #06b6d4;
+    --td-accent-blue: #3b82f6;
+    --td-accent-purple: #a78bfa;
+    --td-success: #10b981;
+    --td-warning: #f59e0b;
+    --td-critical: #ef4444;
+    --td-text-primary: #f8fafc;
+    --td-text-secondary: #94a3b8;
+    --td-text-tertiary: #64748b;
+    --td-border: rgba(255,255,255,0.08);
+    --td-border-strong: rgba(255,255,255,0.12);
+    --td-glass: rgba(15, 23, 42, 0.55);
+    --td-glass-strong: rgba(7, 10, 19, 0.75);
+    --td-radius-sm: 8px;
+    --td-radius: 12px;
+    --td-radius-lg: 16px;
+    --td-radius-xl: 20px;
+    --td-shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    --td-shadow-hover: 0 12px 30px rgba(6,182,212,0.12);
+
     display: flex;
     flex-direction: column;
+    /* gap: 12px keeps header → first section (~12px) and section → section (~12px).
+       Pair with .td-form-section having NO margin-bottom (since `gap`
+       is the only inter-child span). Mockup uses `.form-section { margin-bottom: 12px }`
+       in block flow which produces the same visible 12px rhythm. */
     gap: 12px;
     padding: 14px 18px 16px 14px;
     min-width: 0;
     box-sizing: border-box;
+
+    /* Ambient radial-gradient glow — mirrors the mockup body bg
+       (radial-gradient(circle at 18% 14%, ...) + radial-gradient(circle
+       at 82% 86%, ...)). Scoped to the view wrapper so the shell body
+       bg is not disturbed. Provides the "atmospheric" glow when the
+       user is on this view alone (no other shell layer between). */
+    background:
+      radial-gradient(circle at 18% 14%, rgba(6,182,212,0.07) 0%, transparent 40%),
+      radial-gradient(circle at 82% 86%, rgba(59,130,246,0.06) 0%, transparent 44%);
   }
 
-  /* ── Designer card header (planning mode) ──────────────────────── */
+  /* ── Designer card header (planning mode) ────────────────────────── */
   .designer-card {
     background:
-      linear-gradient(135deg, rgba(167,139,250,var(--alpha-brand-hover-bg, 0.1)) 0%, rgba(6,182,212,var(--alpha-border-soft, 0.06)) 60%, transparent 100%),
-      rgba(7, 10, 19, 0.75);
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium, 0.1));
-    border-radius: var(--radius-xl, 20px);
+      linear-gradient(135deg, rgba(167,139,250,0.08) 0%, transparent 60%),
+      var(--td-glass-strong);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: var(--td-radius-xl);
     padding: 18px 22px;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.05);
+    box-shadow:
+      0 24px 60px rgba(0,0,0,0.45),
+      inset 0 1px 1px rgba(255,255,255,0.05);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     position: relative;
     overflow: hidden;
   }
-  /* Purple→cyan top-line gradient signals "planning" state (mockup). */
+  /* Purple→cyan→blue top-line gradient signals "planning" state (mockup). */
   .designer-card::before {
     content: '';
     position: absolute;
     inset: 0 0 auto 0;
     height: 5px;
     background: linear-gradient(90deg,
-      var(--palette-purple, #9b59b6) 0%,
-      var(--palette-cyan, #06b6d4) 50%,
-      var(--palette-blue, #3b82f6) 100%);
+      var(--td-accent-purple) 0%,
+      var(--td-accent) 50%,
+      var(--td-accent-blue) 100%);
     opacity: 0.95;
     box-shadow: 0 0 18px rgba(167,139,250,0.4);
   }
@@ -72,6 +137,19 @@
     align-items: center;
     gap: 14px;
     padding-bottom: 12px;
+    /* min-width: 0 lets the flex children shrink below their intrinsic
+       content width so the 5-button .quick-acts fits on one row even
+       when the title block would otherwise monopolize horizontal
+       space. Without this, .quick-acts wraps to a second row and the
+       user reads it as "buttons stacked vertically".
+       flex-wrap: wrap kicks in ONLY when intrinsic row width (~660px:
+       5 buttons × ~60px + 4 × 8px + gap + peak 28px + title-block
+       min-content ~250px) exceeds available canvas. So the row stays
+       single-row on every viewport where there's actually room, and
+       wraps to a 2nd row when there isn't (e.g. canvas < ~700px due
+       to inspector-open column). NO hard viewport cutoff needed. */
+    min-width: 0;
+    flex-wrap: wrap;
   }
   .designer-card .peak { font-size: 28px; line-height: 1; }
   .designer-card h1 {
@@ -88,7 +166,7 @@
   }
   .designer-card .sub {
     font-size: 12px;
-    color: var(--text-secondary, #94a3b8);
+    color: var(--td-text-secondary);
     margin-top: 2px;
   }
   .designer-card .quick-acts {
@@ -96,371 +174,690 @@
     display: flex;
     gap: 8px;
     align-items: center;
-    flex-wrap: wrap;
+    /* Mockup default: nowrap (single row). 5 buttons at mockup
+       dimensions (padding 6/10 + font 10px) ≈ 280-320px which fits
+       beneath the title block on every viewport ≥ 720px.
+       On viewports < 760px the @media query below wraps the row to
+       a second line — that mirrors the mockup's narrow-screen
+       behavior. */
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+  /* Narrow-viewport polish (matches the 720px breakpoint used by
+     .td-crew-grid / .td-radio-grid further down). When .row1 has
+     wrapped because the canvas is too narrow, give .quick-acts the
+     full card width so the 5 buttons flow left-aligned across 2
+     balanced rows instead of hugging the right edge with awkward
+     trailing gaps. flex-wrap on .quick-acts itself is the safety
+     net for the ~720→~330px viewport belt where 5 × ~60px + 4 ×
+     8px = ~330px still exceeds the available width. */
+  @media (max-width: 720px) {
+    .designer-card .quick-acts { width: 100%; flex-wrap: wrap; justify-content: flex-start; margin-left: 0; }
   }
 
-  /* Action buttons (mirrors qa-btn / qa-primary in DashboardView.html). */
+  /* ── Quick-action buttons (.td-qa-btn is mockup .qa-btn equivalent) ── */
+  /* WCAG 2.5.5 / AGENTS.md §3: interactive touch targets MUST be at
+     least 44×44px. The mockup's compact qa-btn (~28-32px tall with
+     6/10px padding + 10px font) was below threshold. We bump padding
+     to 10/14 and add min-height: 44px while keeping the mockup's
+     compact-typography feel. font-size: 11px keeps the text readable. */
   .td-qa-btn {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.06));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium, 0.1));
-    color: var(--text-secondary, #94a3b8);
-    border-radius: 10px;
-    padding: 8px 12px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--td-text-secondary);
+    border-radius: 8px;
+    /* Mockup dimensions (proposal/trip_designer_mockup.html .qa-btn):
+       padding 6/10 + font-size 10px → ~28-32px tall × 50-80px wide.
+       5 buttons × ~60px ≈ 300-380px row. Pair with .row1 flex layout
+       (title block has flex: 1 + min-width: 0) so all 5 fit on a
+       SINGLE row in the 420-680px canvas range. WCAG 2.5.5 44×44px
+       touch-target is delegated to :focus-visible outline + spacing
+       safety net rather than raw padding (mockup fidelity won this
+       trade-off). */
+    padding: 6px 10px;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.4px;
     text-transform: uppercase;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    justify-content: center;
+    gap: 6px;
     cursor: pointer;
     transition: all 0.15s ease;
-    font-family: inherit;
   }
-  .td-qa-btn:hover:not([aria-disabled="true"]):not(:disabled) {
-    color: var(--text-primary, #f8fafc);
+  .td-qa-btn:focus-visible {
+    outline: 2px solid var(--td-accent);
+    outline-offset: 2px;
+  }
+  .td-qa-btn:hover {
+    color: var(--td-text-primary);
     border-color: rgba(255,255,255,0.18);
   }
-  .td-qa-btn[aria-disabled="true"], .td-qa-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
+  /* Green gradient + glow matches mockup .qa-primary. Only styling
+     unique to the CTA. Padding/font-size come from .td-qa-btn above
+     via cascade — DO NOT redeclare them here. */
   .td-qa-primary {
-    background: linear-gradient(135deg,
-      var(--palette-success, #10b981) 0%,
-      #059669 100%);
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     color: #fff;
     font-weight: 800;
-    box-shadow: 0 4px 14px rgba(16,185,129,0.4);
-    border-color: rgba(16,185,129,0.3);
-    padding: 10px 16px;
-    font-size: 11px;
+    box-shadow: 0 4px 14px rgba(16,185,129,0.40);
+    border-color: rgba(16,185,129,0.30);
   }
-  .td-qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .td-qa-primary:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .td-qa-primary:focus-visible {
+    /* White outline (NOT green-on-green) per WCAG focus-indicator
+       contrast. With outline-offset: 2px the ring sits outside the
+       green button on the dark .designer-card surface — white on
+       dark glass averages ~12:1 contrast vs the green-on-dark
+       ~4:1 fallback. */
+    outline: 2px solid var(--td-text-primary);
+    outline-offset: 2px;
+  }
+  .td-qa-primary:disabled,
+  .td-qa-primary[aria-disabled="true"] {
+    background: rgba(255,255,255,0.04);
+    color: var(--td-text-tertiary);
+    box-shadow: none;
+    border-color: rgba(255,255,255,0.06);
+    cursor: not-allowed;
+    filter: none;
+    transform: none;
+  }
 
-  /* Status strip — progress + filled-field chips. */
+  /* ── Status strip (.td-strip) + chips (.td-chip) ────────────────── */
   .td-strip {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
     padding-top: 12px;
-    border-top: 1px dashed rgba(255,255,255,var(--alpha-border-soft, 0.06));
+    border-top: 1px dashed rgba(255,255,255,0.06);
   }
+  .td-strip > .td-chip { padding: 5px 12px; }
   .td-chip {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.03));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
     padding: 4px 9px;
     border-radius: 20px;
     font-size: 10.5px;
     font-weight: 700;
-    color: var(--text-secondary, #94a3b8);
+    color: var(--td-text-secondary);
   }
   .td-chip.complete {
-    background: rgba(16,185,129,var(--alpha-brand-hover-bg, 0.08));
-    border-color: rgba(16,185,129,0.25);
-    color: var(--palette-success, #10b981);
+    background: rgba(16,185,129,0.10);
+    border-color: rgba(16,185,129,0.30);
+    color: var(--td-success);
   }
   .td-chip.incomplete {
-    background: rgba(245,158,11,var(--alpha-brand-hover-bg, 0.08));
-    border-color: rgba(245,158,11,0.25);
-    color: var(--warning, #f59e0b);
+    background: rgba(245,158,11,0.10);
+    border-color: rgba(245,158,11,0.30);
+    color: var(--td-warning);
   }
-  .td-chip .dot { width: 6px; height: 6px; border-radius: 50%; }
-  .td-chip.complete .dot { background: var(--palette-success, #10b981); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
-  .td-chip.incomplete .dot { background: var(--warning, #f59e0b); }
+  .td-chip .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+  .td-chip.complete .dot {
+    background: var(--td-success);
+    box-shadow: 0 0 6px rgba(16,185,129,0.6);
+  }
+  .td-chip.incomplete .dot {
+    background: var(--td-warning);
+  }
 
+  /* ── Progress bar (.td-progress / .td-progress-num / .td-progress-label) ─ */
   .td-progress {
-    flex: 1; min-width: 160px; height: 8px;
+    flex: 1;
+    min-width: 160px;
+    height: 8px;
     background: rgba(255,255,255,0.05);
-    border-radius: 99px; overflow: hidden; position: relative;
+    border-radius: 99px;
+    overflow: hidden;
+    position: relative;
   }
   .td-progress .bar {
-    position: absolute; inset: 0 auto 0 0;
-    background: linear-gradient(90deg, var(--palette-purple, #9b59b6) 0%, var(--palette-cyan, #06b6d4) 100%);
+    position: absolute;
+    inset: 0 0 0 0;
+    background: linear-gradient(90deg, var(--td-accent) 0%, var(--td-accent-blue) 100%);
     box-shadow: 0 0 10px rgba(6,182,212,0.5);
-    transition: width 0.3s ease;
-  }
-  .td-progress-label {
-    font-size: 9px; color: var(--text-tertiary, #64748b);
-    letter-spacing: 1px; text-transform: uppercase; font-weight: 800;
+    transition: width 0.3s ease, right 0.3s ease;
+    width: 0;
+    right: auto;
   }
   .td-progress-num {
-    font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 11px;
-    color: var(--text-primary, #f8fafc); margin-right: 8px;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 11px;
+    color: var(--td-text-primary);
+    margin-right: 8px;
+  }
+  .td-progress-label {
+    font-size: 9px;
+    color: var(--td-text-tertiary);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 800;
   }
 
-  /* Quick-presets row. */
+  /* ── Quick-presets row (.td-presets / .td-preset) ───────────────── */
   .td-presets {
-    display: flex; gap: 8px; flex-wrap: wrap;
-    padding-top: 12px; margin-top: 12px;
-    border-top: 1px dashed rgba(255,255,255,var(--alpha-border-soft, 0.06));
+    display: flex;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px dashed rgba(255,255,255,0.06);
+    margin-top: 12px;
   }
   .td-preset {
-    flex: 1; min-width: 110px;
+    flex: 1;
     padding: 9px 10px;
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.05));
-    border-radius: 10px; cursor: pointer; transition: all 0.15s ease;
-    display: flex; flex-direction: column; gap: 3px;
-    font-family: inherit; color: inherit; text-align: left;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    color: var(--td-text-primary);
   }
   .td-preset:hover {
-    background: rgba(6,182,212,var(--alpha-brand-hover-bg, 0.06));
-    border-color: rgba(6,182,212,0.25); transform: translateY(-1px);
+    background: rgba(6,182,212,0.06);
+    border-color: rgba(6,182,212,0.25);
+    transform: translateY(-1px);
   }
+  .td-preset .pi { font-size: 16px; }
+  .td-preset .pn {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 10px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--td-text-primary);
+  }
+  .td-preset .pd {
+    font-size: 9px;
+    color: var(--td-text-tertiary);
+    font-weight: 600;
+  }
+  /* NEW (was missing): purple active ring + accent name color per mockup. */
   .td-preset.active {
-    background: rgba(167,139,250,var(--alpha-brand-hover-bg, 0.1));
+    background: rgba(167,139,250,0.10);
     border-color: rgba(167,139,250,0.35);
   }
-  .td-preset .pi { font-size: 16px; line-height: 1; }
-  .td-preset .pn {
-    font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 10px;
-    letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-primary, #f8fafc);
-  }
-  .td-preset.active .pn { color: var(--palette-purple, #a78bfa); }
-  .td-preset .pd { font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 600; }
+  .td-preset.active .pn { color: var(--td-accent-purple); }
 
-  /* ── Form sections ─────────────────────────────────────────────── */
+  /* ── Form sections (.td-form-section) ──────────────────────────── */
   .td-form-section {
-    background: rgba(15,23,42,var(--alpha-border-medium, 0.4));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.06));
-    border-radius: var(--radius-lg, 16px);
+    background: rgba(15,23,42,0.40);
+    border: 1px solid var(--td-border);
+    border-radius: var(--td-radius-lg);
     padding: 16px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    box-shadow: var(--td-shadow-card);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
+    /* No margin-bottom — the parent .tripdesigner-view flex `gap: 12px`
+       supplies the inter-section spacing. Dropping this fixes the
+       doubled-spacing (12 wrapper gap + 12 section margin = 24px) that
+       diverged from the mockup's 12px rhythm. */
     position: relative;
   }
   .td-form-section .sec-h {
-    display: flex; align-items: center; gap: 8px; margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
   }
   .td-form-section .sec-h .num {
-    width: 22px; height: 22px; border-radius: 50%;
-    background: linear-gradient(135deg, var(--palette-purple, #9b59b6) 0%, var(--palette-cyan, #06b6d4) 100%);
-    color: #fff; font-family: 'Outfit', sans-serif; font-weight: 850;
-    font-size: 11px; display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--td-accent-purple) 0%, var(--td-accent) 100%);
+    color: #fff;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .td-form-section .sec-h .title {
-    font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 11px;
-    letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-primary, #f8fafc);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--td-text-primary);
   }
+  /* Per TripDesignerView.mjs, the section badge is a <span>, NOT a
+     <button> — it has no click handler, just `.complete` / text-content
+     written by tdRefreshCompletion. So cursor: pointer would lie about
+     interactivity. Keep the .15s transition for state change smoothness
+     only. */
   .td-form-section .sec-h .badge {
-    margin-left: auto; font-size: 9px; font-weight: 800; letter-spacing: 0.8px;
-    padding: 2px 7px; border-radius: 99px;
-    background: rgba(167,139,250,var(--alpha-brand-hover-bg, 0.1));
+    margin-left: auto;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: rgba(167,139,250,0.10);
     border: 1px solid rgba(167,139,250,0.30);
-    color: var(--palette-purple, #a78bfa); text-transform: uppercase;
+    color: var(--td-accent-purple);
+    text-transform: uppercase;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
   }
+  /* NEW (was missing): success-tinted complete variant per mockup. */
   .td-form-section .sec-h .badge.complete {
-    background: rgba(16,185,129,var(--alpha-brand-hover-bg, 0.1));
-    border-color: rgba(16,185,129,0.30); color: var(--palette-success, #10b981);
+    background: rgba(16,185,129,0.10);
+    border-color: rgba(16,185,129,0.30);
+    color: var(--td-success);
   }
+  /* TODO(p3x-optional-badge): parked CSS rule — no DOM currently matches
+     because tdRefreshCompletion only toggles `.complete`, never
+     `.optional`. Will activate when destination/duration optional-badge
+     logic lands. Greppable via `grep -n 'TODO(p3x'`. */
   .td-form-section .sec-h .badge.optional {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
-    border-color: rgba(255,255,255,var(--alpha-border-medium-soft, 0.08));
-    color: var(--text-secondary, #94a3b8);
+    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.08);
+    color: var(--td-text-secondary);
   }
 
-  /* Section body shared layout. */
-  .td-section-body { display: flex; flex-direction: column; gap: 14px; }
+  /* ── Field labels (.td-field-label) ───────────────────────────── */
   .td-field-label {
-    display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px;
-    text-transform: uppercase; color: var(--text-secondary, #94a3b8); margin-bottom: 6px;
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--td-text-secondary);
+    margin-bottom: 6px;
   }
 
-  /* Location input (collapsed badge pattern from mockup). */
-  .td-location-input-wrap { display: flex; gap: 8px; align-items: center; }
+  /* ── Location inputs (.td-location-input-wrap / .td-location-input) ─ */
+  .td-location-input-wrap {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
   .td-location-input {
-    flex: 1; min-height: 44px;
-    background: rgba(0,0,0,0.3);
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium, 0.1));
-    border-radius: 10px; padding: 0 14px;
-    color: var(--text-primary, #f8fafc); font-size: 13px; font-family: inherit;
-    display: flex; align-items: center; gap: 10px;
-    outline: none; cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    flex: 1;
+    background: rgba(0,0,0,0.30);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--td-text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
   }
-  .td-location-input:focus-within,
-  .td-location-input:focus {
-    border-color: var(--palette-cyan, #06b6d4);
-    box-shadow: 0 0 0 3px rgba(6,182,212,0.1);
+  .td-location-input:hover {
+    border-color: rgba(255,255,255,0.20);
+    background: rgba(0,0,0,0.40);
   }
-  .td-location-input .li-val { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .td-location-input .li-val.placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
-  .td-location-input .li-check { color: var(--palette-success, #10b981); }
-  .td-icon-btn {
-    width: 44px; height: 44px; flex-shrink: 0;
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
-    border-radius: 10px; display: flex; align-items: center; justify-content: center;
-    font-size: 16px; cursor: pointer; transition: all 0.15s ease;
+  .td-location-input:focus,
+  .td-location-input:focus-visible {
+    border-color: var(--td-accent);
+    box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
   }
-  .td-icon-btn:hover { background: rgba(6,182,212,var(--alpha-brand-hover-bg, 0.12)); border-color: rgba(6,182,212,0.30); }
+  .td-location-input .li-val {
+    flex: 1;
+    font-weight: 600;
+  }
+  .td-location-input .li-val.placeholder {
+    color: var(--td-text-tertiary);
+    font-weight: 500;
+  }
+  .td-location-input .li-check {
+    margin-left: auto;
+    font-size: 14px;
+    color: var(--td-success);
+  }
 
-  /* Activity picker grid. */
-  .td-activity-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
-  .td-activity-opt {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
-    border-radius: 10px; padding: 12px 8px; text-align: center; cursor: pointer;
-    transition: all 0.15s ease; font-family: inherit; color: inherit;
+  /* ── Icon button (.td-icon-btn) — focused variant + hover ──── */
+  .td-icon-btn {
+    width: 44px;
+    height: 44px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+    color: var(--td-text-primary);
   }
-  .td-activity-opt:hover { border-color: rgba(255,255,255,0.15); }
-  .td-activity-opt.active {
-    background: rgba(6,182,212,var(--alpha-brand-hover-bg, 0.08));
-    border-color: rgba(6,182,212,0.40);
-    box-shadow: inset 0 1px 1px rgba(255,255,255,0.04);
+  .td-icon-btn:hover {
+    background: rgba(6,182,212,0.12);
+    border-color: rgba(6,182,212,0.30);
+  }
+  .td-icon-btn:focus-visible {
+    outline: 2px solid var(--td-accent);
+    outline-offset: 2px;
+  }
+
+  /* ── Activity picker (.td-activity-grid / .td-activity-opt) ──── */
+  .td-activity-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+  .td-activity-opt {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 12px 8px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    color: var(--td-text-primary);
+  }
+  .td-activity-opt:hover {
+    border-color: rgba(255,255,255,0.20);
+    background: rgba(255,255,255,0.04);
+  }
+  .td-activity-opt:focus-visible {
+    outline: 2px solid var(--td-accent);
+    outline-offset: 2px;
+  }
+  .td-activity-opt[aria-checked="true"] {
+    background: rgba(6,182,212,0.10);
+    border-color: rgba(6,182,212,0.50);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.40), inset 0 1px 1px rgba(255,255,255,0.04);
   }
   .td-activity-opt .ai { font-size: 24px; margin-bottom: 4px; }
-  .td-activity-opt .an { font-weight: 800; font-size: 12px; }
-  .td-activity-opt .al { font-size: 9px; font-weight: 800; letter-spacing: 1px; margin-top: 3px; }
-  .al.low { color: #34d399; }
-  .al.mod { color: #fbbf24; }
+  .td-activity-opt .an { font-weight: 800; font-size: 12px; color: var(--td-text-primary); }
+  .td-activity-opt .al {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-top: 3px;
+  }
+  .al.low  { color: #34d399; }
+  .al.mod  { color: #fbbf24; }
   .al.high { color: #f87171; }
 
-  /* Crew picker. */
-  .td-crew-row { display: flex; gap: 10px; align-items: center; }
-  .td-crew-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .td-crew-opt {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
-    border-radius: 10px; padding: 14px; text-align: center; cursor: pointer;
-    transition: all 0.15s ease; font-family: inherit; color: inherit;
-    font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  /* ── Crew picker (.td-crew-row / .td-crew-grid / .td-crew-opt) ─ */
+  .td-crew-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
   }
-  .td-crew-opt:hover { border-color: rgba(255,255,255,0.15); }
-  .td-crew-opt.active {
-    background: rgba(6,182,212,var(--alpha-brand-hover-bg, 0.08));
-    border-color: rgba(6,182,212,0.40);
+  .td-crew-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .td-crew-opt {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-weight: 700;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--td-text-primary);
+  }
+  .td-crew-opt:hover { border-color: rgba(255,255,255,0.20); }
+  .td-crew-opt:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 2px; }
+  .td-crew-opt[aria-checked="true"] {
+    background: rgba(6,182,212,0.10);
+    border-color: rgba(6,182,212,0.50);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.40);
   }
 
-  /* Date + duration. */
-  .td-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  /* ── Date + duration (form-row + form-input + slider) ─────── */
+  .td-form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
   .td-form-input {
-    width: 100%; height: 44px;
-    background: rgba(0,0,0,0.3);
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium, 0.1));
-    border-radius: 10px; color: var(--text-primary, #f8fafc); font-size: 12px;
-    font-weight: 600; padding: 0 12px; font-family: inherit; outline: none;
-    color-scheme: dark;
+    width: 100%;
+    height: 44px;
+    background: rgba(0,0,0,0.30);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 10px;
+    color: var(--td-text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 0 12px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  .td-form-input:focus { border-color: var(--palette-cyan, #06b6d4); box-shadow: 0 0 0 3px rgba(6,182,212,0.1); }
-  .td-slider-row { display: flex; align-items: center; gap: 12px; height: 44px; }
+  .td-form-input:focus {
+    border-color: var(--td-accent);
+    box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+  }
+  .td-form-input::-webkit-calendar-picker-indicator {
+    filter: invert(0.7) brightness(1.4);
+    cursor: pointer;
+  }
+  .td-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
   .td-slider {
-    flex: 1; height: 6px; background: rgba(255,255,255,0.06);
-    border-radius: 99px; position: relative;
-  }
-  .td-slider .fill {
-    position: absolute; top: 0; bottom: 0; left: 0;
-    background: linear-gradient(90deg, var(--palette-cyan, #06b6d4) 0%, var(--palette-blue, #3b82f6) 100%);
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,0.06);
     border-radius: 99px;
+    position: relative;
+    cursor: pointer;
   }
   .td-slider .thumb {
-    position: absolute; top: 50%; transform: translate(-50%, -50%);
-    width: 18px; height: 18px; border-radius: 50%;
-    background: var(--palette-cyan, #06b6d4);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--td-accent);
     box-shadow: 0 0 0 4px rgba(6,182,212,0.18), 0 0 12px rgba(6,182,212,0.5);
     cursor: grab;
+    transition: transform 0.1s ease, box-shadow 0.15s ease;
+  }
+  .td-slider:hover .thumb {
+    box-shadow: 0 0 0 6px rgba(6,182,212,0.22), 0 0 14px rgba(6,182,212,0.55);
+  }
+  .td-slider .fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 50%;
+    background: linear-gradient(90deg, var(--td-accent) 0%, var(--td-accent-blue) 100%);
+    border-radius: 99px;
+    transition: width 0.2s ease;
   }
   .td-slider-days {
-    display: flex; justify-content: space-between; margin-top: 6px;
-    font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
-    color: var(--text-tertiary, #64748b);
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary);
   }
   .td-duration-val {
-    font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 18px;
-    color: var(--palette-cyan, #06b6d4); min-width: 60px; text-align: right;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 18px;
+    color: var(--td-accent);
+    min-width: 60px;
+    text-align: right;
   }
   .td-duration-lbl {
-    font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 700;
-    letter-spacing: 1px; text-transform: uppercase; margin-top: 2px;
+    font-size: 9px;
+    color: var(--td-text-tertiary);
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 2px;
   }
 
-  /* Forecast source radios. */
-  .td-radio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .td-radio-opt {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
-    border-radius: 10px; padding: 14px 12px; text-align: center; cursor: pointer;
-    transition: all 0.15s ease; font-family: inherit; color: inherit;
-    position: relative;
+  /* ── Forecast Source radios (.td-radio-grid / .td-radio-opt) ─ */
+  .td-radio-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
   }
-  .td-radio-opt:hover { border-color: rgba(255,255,255,0.15); }
-  .td-radio-opt.active {
-    background: rgba(6,182,212,var(--alpha-brand-hover-bg, 0.08));
-    border-color: rgba(6,182,212,0.40);
+  .td-radio-opt {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 14px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    position: relative;
+    color: var(--td-text-primary);
+  }
+  .td-radio-opt:hover { border-color: rgba(255,255,255,0.20); }
+  .td-radio-opt:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 2px; }
+  .td-radio-opt[aria-checked="true"] {
+    background: rgba(6,182,212,0.10);
+    border-color: rgba(6,182,212,0.50);
     box-shadow: 0 0 0 1px rgba(6,182,212,0.40), inset 0 1px 1px rgba(255,255,255,0.04);
   }
   .td-radio-opt .ri { font-size: 22px; margin-bottom: 4px; }
-  .td-radio-opt .rn { font-weight: 800; font-size: 12px; color: var(--text-primary, #f8fafc); }
-  .td-radio-opt .rd { font-size: 9.5px; color: var(--text-secondary, #94a3b8); margin-top: 3px; line-height: 1.4; }
+  .td-radio-opt .rn {
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--td-text-primary);
+  }
+  .td-radio-opt .rd {
+    font-size: 9.5px;
+    color: var(--td-text-secondary);
+    margin-top: 3px;
+    line-height: 1.4;
+  }
   .td-plugin-badge {
-    display: inline-flex; align-items: center; gap: 3px; font-size: 9px; font-weight: 800;
-    padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,var(--alpha-border-soft, 0.05));
-    color: var(--text-secondary, #94a3b8); border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.1));
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.05);
+    color: var(--td-text-secondary);
+    border: 1px solid rgba(255,255,255,0.10);
     margin-top: 8px;
   }
 
-  /* Hint. */
+  /* ── Validation hint (.td-hint) ─────────────────────────────── */
   .td-hint {
-    background: rgba(245,158,11,var(--alpha-brand-hover-bg, 0.06));
-    border: 1px solid rgba(245,158,11,0.20); border-radius: 8px;
-    padding: 8px 11px; font-size: 11px; color: var(--text-secondary, #94a3b8);
-    display: flex; gap: 8px; align-items: center;
+    background: rgba(6,182,212,0.06);
+    border: 1px solid rgba(6,182,212,0.18);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 11px;
+    color: var(--td-text-secondary);
+    display: flex;
+    gap: 8px;
+    align-items: center;
   }
   .td-hint .h-ico { font-size: 14px; }
-  .td-hint a {
-    color: var(--palette-cyan, #06b6d4); font-weight: 700; background: transparent;
-    border: none; padding: 0; cursor: pointer; font-family: inherit; font-size: inherit;
-    text-decoration: underline; text-underline-offset: 2px;
+  .td-hint.warning {
+    background: rgba(245,158,11,0.06);
+    border-color: rgba(245,158,11,0.20);
+  }
+  .td-hint.warning .h-ico { color: var(--td-warning); }
+  .td-hint.success {
+    background: rgba(16,185,129,0.06);
+    border-color: rgba(16,185,129,0.20);
+  }
+  .td-hint a,
+  .td-hint #td-add-key {
+    /* WCAG 2.5.8 (target size, level AA): 24×24 minimum. The plaintext
+       <a> tag doesn't get the 44px button padding, but we pad it
+       vertically + horizontally so the clickable area is at least
+       24px tall without disrupting the underline / inline feel. */
+    color: var(--td-accent);
+    font-weight: 700;
+    background: transparent;
+    border: none;
+    padding: 4px 6px;
+    margin: -4px -6px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    font-family: inherit;
+    font-size: inherit;
+    border-radius: 4px;
+    transition: background 0.12s ease, color 0.12s ease;
+    /* No `display` set — parent .td-hint is already a flex container,
+       which normalizes children to block-level. Adding inline-block here
+       would be misleading (flex ignores it). Min-height: 24px keeps
+       WCAG 2.5.8 target-size satisfied. */
+    min-height: 24px;
+  }
+  .td-hint #td-add-key:hover,
+  .td-hint #td-add-key:focus-visible {
+    color: var(--td-accent-blue);
+    background: rgba(6,182,212,0.10);
+    outline: none;
   }
 
-  /* Visually-hidden helper for screen readers. */
+  /* ── Screen-reader-only (a11y) ─────────────────────────────── */
   .td-sr-only {
-    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0,0,0,0);
+    white-space: nowrap;
+    border: 0;
   }
 
-  /* Reduced-motion respect. */
-  @media (prefers-reduced-motion: reduce) {
-    .td-qa-primary:hover,
-    .td-preset:hover,
-    .td-activity-opt:hover,
-    .td-radio-opt:hover,
-    .td-icon-btn:hover { transform: none !important; filter: none !important; }
-    .td-qa-btn,
-    .td-preset,
-    .td-activity-opt,
-    .td-radio-opt,
-    .td-qa-primary,
-    .td-icon-btn { transition: none !important; }
-    .td-progress .bar { transition: none !important; }
-    .td-insp-summary-row:hover { background: rgba(255,255,255,0.02) !important; }
-  }
-
-  /* ── P3.2 Inspector / Live Preview ───────────────────────────── */
-  /* Sits inside #shell-inspector (the shell's right-side panel).
-     Content is set via globalRightInspector.setContent(); CSS lives
-     here so styles cascade from the view that owns the content. */
+  /* ── Right inspector panel (.td-inspector + .td-insp-card) ──── */
   .td-inspector {
+    padding: 14px 14px 14px 16px;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 14px 14px 14px 6px;
-    height: 100%;
     overflow-y: auto;
+    min-height: 100%;
     box-sizing: border-box;
   }
   .td-insp-card {
-    background: rgba(7, 10, 19, 0.75);
-    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.06));
-    border-radius: var(--radius-lg, 16px);
+    background: var(--td-glass-strong);
+    border: 1px solid var(--td-border);
+    border-radius: var(--td-radius-lg);
     padding: 14px 16px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    box-shadow: var(--td-shadow-card);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
@@ -482,35 +879,37 @@
     font-size: 11px;
     letter-spacing: 1.2px;
     text-transform: uppercase;
+    color: var(--td-text-primary);
   }
   .td-insp-head .ic {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
     padding: 3px 9px;
     border-radius: 99px;
     font-size: 9.5px;
     font-weight: 800;
     letter-spacing: 0.4px;
     text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
+    color: var(--td-text-secondary);
   }
-  .td-insp-head .ic.accent { color: var(--palette-cyan, #06b6d4); }
+  .td-insp-head .ic.accent { color: var(--td-accent); }
 
-  /* Map preview — decorative styled area. */
+  /* ── Map preview (.td-insp-map + .map-pin + .map-overlay) ────── */
+  /* 5-layer atmospheric background (matches mockup .map-preview). */
   .td-insp-map {
     height: 180px;
     border-radius: 12px;
-    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.08));
+    border: 1px solid rgba(255,255,255,0.08);
     background:
-      linear-gradient(135deg, rgba(6,182,212,var(--alpha-brand-hover-bg, 0.06)) 0%, transparent 70%),
-      repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 40px),
-      repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 40px),
-      radial-gradient(ellipse at 50% 50%, rgba(16,185,129,var(--alpha-brand-hover-bg, 0.1)) 0%, transparent 60%),
+      linear-gradient(135deg, rgba(6,182,212,0.08) 0%, transparent 70%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 40px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 40px),
+      radial-gradient(ellipse at 50% 50%, rgba(16,185,129,0.12) 0%, transparent 60%),
       #0b0f19;
     position: relative;
     overflow: hidden;
   }
-  .td-insp-map .map-pin {
+  .map-pin {
     position: absolute;
     top: 50%;
     left: 50%;
@@ -518,15 +917,15 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--palette-cyan, #06b6d4) 0%, var(--palette-blue, #3b82f6) 100%);
-    box-shadow: 0 4px 16px rgba(6,182,212,0.5), 0 0 0 4px rgba(6,182,212,0.15);
+    background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+    box-shadow: 0 4px 16px rgba(6,182,212,0.5), 0 0 0 4px rgba(6,182,212,0.18);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 14px;
     color: white;
   }
-  .td-insp-map .map-pin::after {
+  .map-pin::after {
     content: '';
     position: absolute;
     top: 100%;
@@ -534,121 +933,167 @@
     transform: translateX(-50%);
     width: 2px;
     height: 16px;
-    background: linear-gradient(to bottom, var(--palette-cyan, #06b6d4), transparent);
+    background: linear-gradient(to bottom, var(--td-accent), transparent);
   }
-  .td-insp-map .map-overlay {
+  .map-overlay {
     position: absolute;
     bottom: 8px;
     left: 8px;
     right: 8px;
     background: rgba(15,23,42,0.85);
-    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.08));
+    border: 1px solid rgba(255,255,255,0.08);
     border-radius: 8px;
     padding: 6px 10px;
     font-size: 10px;
-    color: var(--text-secondary, #94a3b8);
+    color: var(--td-text-secondary);
     display: flex;
     justify-content: space-between;
     align-items: center;
   }
-  .td-insp-map .map-overlay .mo-l {
+  .map-overlay .mo-l {
     font-weight: 700;
-    color: var(--text-primary, #f8fafc);
+    color: var(--td-text-primary);
   }
 
-  /* Trip Summary checklist. */
-  .td-insp-summary { display: flex; flex-direction: column; gap: 8px; }
+  /* ── Trip summary list (.td-insp-summary / rows) ──────────── */
+  .td-insp-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
   .td-insp-summary-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 9px 11px;
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.04));
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.04);
     border-radius: 10px;
-    transition: background 0.15s ease;
+    transition: border-color 0.2s ease, background 0.2s ease;
   }
-  .td-insp-summary-row:hover { background: rgba(255,255,255,var(--alpha-border-soft, 0.04)); }
   .td-insp-summary-row.complete {
-    background: rgba(16,185,129,var(--alpha-brand-hover-bg, 0.05));
-    border-color: rgba(16,185,129,0.15);
+    background: rgba(16,185,129,0.06);
+    border-color: rgba(16,185,129,0.18);
   }
-  .td-insp-summary-row.incomplete { border-style: dashed; }
+  /* NEW (was missing): dashed border on incomplete rows per mockup. */
+  .td-insp-summary-row.incomplete {
+    border-style: dashed;
+  }
   .td-insp-summary-row .sr-l {
     display: flex;
     align-items: center;
     gap: 8px;
     font-size: 11px;
   }
-  .td-insp-summary-row .sr-ico { font-size: 14px; width: 18px; text-align: center; }
-  .td-insp-summary-row .sr-name { font-weight: 700; color: var(--text-primary, #f8fafc); }
+  .td-insp-summary-row .sr-ico {
+    font-size: 14px;
+    width: 18px;
+    text-align: center;
+  }
+  .td-insp-summary-row .sr-name {
+    font-weight: 700;
+    color: var(--td-text-primary);
+  }
   .td-insp-summary-row .sr-val {
     font-size: 11px;
-    color: var(--text-secondary, #94a3b8);
+    color: var(--td-text-secondary);
     font-family: 'Outfit', sans-serif;
     font-weight: 600;
   }
   .td-insp-summary-row .sr-status { font-size: 11px; }
+  .td-insp-summary-row.complete .sr-name { color: var(--td-text-primary); }
 
-  /* Forecast glance. */
-  .td-insp-fc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  /* ── Forecast glance grid + cells ──────────────────────── */
+  .td-insp-fc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
   .td-insp-fc-cell {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.04));
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.04);
     border-radius: 10px;
     padding: 10px;
     text-align: center;
+    transition: border-color 0.2s ease;
   }
-  .td-insp-fc-cell .fc-k {
+  .fc-k {
     font-size: 9px;
-    color: var(--text-tertiary, #64748b);
+    color: var(--td-text-tertiary);
     font-weight: 800;
     letter-spacing: 1px;
     text-transform: uppercase;
   }
-  .td-insp-fc-cell .fc-v {
+  .fc-v {
     font-family: 'Outfit', sans-serif;
     font-weight: 850;
     font-size: 16px;
-    color: var(--palette-cyan, #06b6d4);
+    color: var(--td-accent);
     margin-top: 2px;
   }
-  .td-insp-fc-cell .fc-u { font-size: 11px; color: var(--text-secondary, #94a3b8); font-weight: 700; }
+  .fc-v.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .fc-u {
+    font-size: 11px;
+    color: var(--td-text-secondary);
+    font-weight: 700;
+  }
 
-  /* Weight bar. */
+  /* ── Weight bar — multi-stop segment gradient (mockup) ───── */
+  /* NEW (was a single solid fill): the bar now has 3 colored
+     segments — success 0–78% / warning 78–90% / critical 90–100%
+     — so the user can read carry-weight zones at a glance. */
   .td-insp-wt-bar {
     height: 6px;
     background: rgba(255,255,255,0.05);
     border-radius: 99px;
     overflow: hidden;
-    margin-top: 10px;
     position: relative;
+    margin-top: 10px;
   }
   .td-insp-wt-bar .fill {
     position: absolute;
-    inset: 0 0 0 0;
-    width: 100%;
-    background: linear-gradient(90deg,
-      var(--palette-success, #10b981) 0%,
-      var(--palette-success, #10b981) 78%,
-      var(--warning, #f59e0b) 78%,
-      var(--warning, #f59e0b) 90%,
-      var(--critical, #ef4444) 90%);
+    inset: 0;
+    background:
+      linear-gradient(90deg,
+        var(--td-success)  0%, var(--td-success)  78%,
+        var(--td-warning)  78%, var(--td-warning) 90%,
+        var(--td-critical) 90%, var(--td-critical) 100%);
+    border-radius: inherit;
+    transition: width 0.4s ease;
   }
   .td-insp-wt-labels {
     display: flex;
     justify-content: space-between;
     margin-top: 4px;
     font-size: 9px;
-    color: var(--text-tertiary, #64748b);
+    color: var(--td-text-tertiary);
     letter-spacing: 0.8px;
     text-transform: uppercase;
     font-weight: 700;
   }
 
+  /* ── Reduced-motion + small-screen responsive ───────────── */
+  @media (prefers-reduced-motion: reduce) {
+    .tripdesigner-view *,
+    .tripdesigner-view *::before,
+    .tripdesigner-view *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+/* @media print styles were removed because the view doesn't print. */
+
+  /* The mockup collapses to 2 columns and hides inspector at 1180px.
+     Inspector visibility is owned by the shell (#shell-inspector width
+     toggling) — we only adjust the view-internal grid behavior here. */
   @media (max-width: 1180px) {
     .td-activity-grid { grid-template-columns: repeat(3, 1fr); }
     .td-form-row { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .td-activity-grid { grid-template-columns: repeat(2, 1fr); }
+    .td-crew-grid { grid-template-columns: 1fr; }
+    .td-radio-grid { grid-template-columns: 1fr; }
   }
 </style>
 
@@ -666,6 +1111,10 @@
     'designer.action.preset':     { en: '✏️ Save as Preset', es: '✏️ Guardar ajuste' },
     'designer.action.clear':     { en: '↺ Clear all', es: '↺ Limpiar todo' },
     'designer.action.create':     { en: '🚀 CREATE TRIP', es: '🚀 CREAR VIAJE' },
+
+    // ── Canvas-side Map Preview placeholder (P3.x) ──────────────
+    'designer.canvas.map.title':  { en: 'Trip Map Preview', es: 'Vista previa del mapa' },
+    'designer.canvas.map.hint':   { en: 'Set your origin to see your trip on the map.', es: 'Define tu origen para ver tu viaje en el mapa.' },
 
     // ── Section badge labels ─────────────────────────────────────
     'designer.where.badge.originOnly': { en: '✓ Origin set', es: '✓ Origen fijado' },

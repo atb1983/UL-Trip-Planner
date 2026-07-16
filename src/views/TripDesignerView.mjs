@@ -404,10 +404,39 @@ var INSPECTOR_TEMPLATE =
     WEIGHT_TEMPLATE +
   '</div>';
 
-// Root template — header + 4 sections, wrapped in the view container.
+// P3.x placeholder — canvas-side Trip Map Preview card. Reuses the
+// already-styled .td-insp-card / .td-insp-map / .map-overlay selectors so
+// the user sees a visible Map Preview regardless of inspector-slot wiring
+// (`#shell-inspector` is width:0 by default, expands to 420px only when
+// InspectorSlot.open() fires). Lives between the header card and the
+// first form section so it acts as a top-of-form anchor visible while
+// the user taps through Where/What/When/Conditions. Uses data-i18n keys
+// `designer.canvas.map.title` + `designer.canvas.map.hint` from
+// TripDesignerView.html so it can stay localized via the same walker.
+var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
+<div class="td-insp-card td-canvas-map-card">
+  <div class="td-insp-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">📍</span>
+      <span class="title" data-i18n="designer.canvas.map.title">Trip Map Preview</span>
+    </div>
+    <span class="ic" data-bind="canvas-map-pill">⏳ Set origin</span>
+  </div>
+  <div class="td-insp-map" role="img" aria-label="Map preview placeholder">
+    <div class="map-pin" data-bind="canvas-map-pin" style="display: none;">📍</div>
+    <div class="map-overlay">
+      <span class="mo-l" data-bind="canvas-map-hint" data-i18n="designer.canvas.map.hint">Set your origin to see your trip on the map.</span>
+      <span data-bind="canvas-map-coords">—</span>
+    </div>
+  </div>
+</div>
+`;
+
+// Root template — header + canvas map placeholder + 4 sections, wrapped in view container.
 var TRIPDESIGNER_TEMPLATE =
   '<div class="tripdesigner-view" id="tripdesigner-view">' +
     HEADER_TEMPLATE +
+    MAP_PREVIEW_CANVAS_PLACEHOLDER +
     WHERE_TEMPLATE +
     WHAT_TEMPLATE +
     WHEN_TEMPLATE +
