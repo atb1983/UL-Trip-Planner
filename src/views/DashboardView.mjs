@@ -5,13 +5,16 @@
  * Owns the shell's canvas slot via globalShellRegistry. Mounts:
  *   1. The WelcomeHero block from proposal/dashboard_mockup.html
  *      (time-of-day greeting + sub-quote + 5 meta chips + 3 actions).
- *   2. A 3-col responsive widget grid containing:
- *      - QuickActionWidget (CTA card — opens Trip Designer)
- *      - ConditionsWidget   (live weather preview + empty state)
+ *   2. A 3-col responsive widget grid containing (6 widgets total):
+ *      - QuickActionWidget   (CTA card — opens Trip Designer)
+ *      - ConditionsWidget    (live weather preview + empty state)
  *      - LastAdventureWidget (most recent trip card + empty state)
+ *      - InspirationWidget   (curated featured gradient card · span 2)
+ *      - LifetimeStatsWidget (4 stat rows: distance/elevation/longest/weight)
+ *      - RecentActivityWidget (activity feed with empty-state CTA)
  *
  * Widget SRP: each widget is its own file (SRP + OCP per roadmap line
- * 223-228). Adding a 4th widget = drop a new .mjs file + 1-line call
+ * 223-228). Adding a 7th widget = drop a new .mjs file + 1-line call
  * in the orchestrator below + 1 include in index-shell.html.
  *
  * Mount contract:
@@ -32,7 +35,9 @@
  *   - NO `export` statements (window-attached; the .tests.js uses vm.runInContext).
  *   - Auto-registers itself with globalShellRegistry at module init.
  *
- * Tests: src/views/DashboardView.tests.js (8 → 10 groups after P2.1 closeout).
+ * Tests: src/views/DashboardView.tests.js
+ *         src/views/widgets/{QuickActionWidget,ConditionsWidget,LastAdventureWidget,
+ *                            InspirationWidget,LifetimeStatsWidget,RecentActivityWidget}.tests.js
  */
 
 // ─── Templates ──────────────────────────────────────────────────────────────
@@ -85,11 +90,26 @@ const HERO_TEMPLATE = `
 
 // Empty slot divs — each widget's mount() fills its slot's innerHTML.
 // IDs are stable so future test mocks (and P3.x hot-reload) can target them.
+//
+// Row wrappers (added in P2.2 closeout). Row 1 carries the 3 P2.1 widgets
+// in equal columns (1fr 1fr 1fr). Row 2 carries the 3 P2.2 widgets with
+// Inspiration as the featured card (2fr 1fr 1fr — Inspiration gets 50%
+// width, Stats + Activity get 25% each). The .feature-row modifier class
+// tells the row to use the fractional-width spec instead of the equal
+// spec, so we don't need a per-slot grid-column: span 2 — which would
+// strand the Activity slot on a 2nd sub-row inside the row's auto-flow.
 const WIDGET_GRID_TEMPLATE = `
 <div class="dashboard-widget-grid" id="dashboard-widget-grid">
-  <div id="slot-quick-action"></div>
-  <div id="slot-conditions"></div>
-  <div id="slot-last-adventure"></div>
+  <div class="dashboard-widget-row">
+    <div id="slot-quick-action"></div>
+    <div id="slot-conditions"></div>
+    <div id="slot-last-adventure"></div>
+  </div>
+  <div class="dashboard-widget-row feature-row">
+    <div id="slot-inspiration"></div>
+    <div id="slot-stats"></div>
+    <div id="slot-activity"></div>
+  </div>
 </div>
 `;
 
@@ -402,6 +422,43 @@ function globalMountDashboardView(canvasEl, props) {
       }
     }
   }
+  // ── P2.2 closeout — 3 more widgets (Inspiration, Stats, Activity) ───
+  if (typeof window.mountInspirationWidget === 'function') {
+    try {
+      window.mountInspirationWidget(
+        canvasEl.querySelector('#slot-inspiration'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] InspirationWidget mount failed:', e && e.message);
+      }
+    }
+  }
+  if (typeof window.mountLifetimeStatsWidget === 'function') {
+    try {
+      window.mountLifetimeStatsWidget(
+        canvasEl.querySelector('#slot-stats'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] LifetimeStatsWidget mount failed:', e && e.message);
+      }
+    }
+  }
+  if (typeof window.mountRecentActivityWidget === 'function') {
+    try {
+      window.mountRecentActivityWidget(
+        canvasEl.querySelector('#slot-activity'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] RecentActivityWidget mount failed:', e && e.message);
+      }
+    }
+  }
 }
 
 /**
@@ -424,6 +481,15 @@ function globalUnmountDashboardView(canvasEl) {
   }
   if (typeof window.unmountLastAdventureWidget === 'function') {
     try { window.unmountLastAdventureWidget(canvasEl.querySelector('#slot-last-adventure')); } catch (_) {}
+  }
+  if (typeof window.unmountInspirationWidget === 'function') {
+    try { window.unmountInspirationWidget(canvasEl.querySelector('#slot-inspiration')); } catch (_) {}
+  }
+  if (typeof window.unmountLifetimeStatsWidget === 'function') {
+    try { window.unmountLifetimeStatsWidget(canvasEl.querySelector('#slot-stats')); } catch (_) {}
+  }
+  if (typeof window.unmountRecentActivityWidget === 'function') {
+    try { window.unmountRecentActivityWidget(canvasEl.querySelector('#slot-activity')); } catch (_) {}
   }
   canvasEl.innerHTML = '';
 }

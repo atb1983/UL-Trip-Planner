@@ -53,12 +53,24 @@
     background: var(--bg, #0b0f19);
     color: var(--text, #f8fafc);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    /* Defensive reset (P2 closeout): shell is display:none by default
+       but its margin/padding/border can still affect layout calculations
+       of siblings. Zero them out defensively. */
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-sizing: border-box;
   }
 
   /* ── Active grid layout — mirrors proposal/active_trip_workspace_mockup.html */
   /* When globalMountShell adds `.active-new-shell`, the grid flips on
-     and the chrome claims the full viewport. The 6 area names map to
-     the 6 stable slot IDs above. */
+     and the chrome claims the FULL VIEWPORT (no max-width, no auto
+     margin). Was `max-width: 1440px; margin: 0 auto;` in P1.1 — the user
+     reported side gaps + a top gap on wider viewports (the shell was
+     centering itself inside the viewport instead of spanning edge-to-
+     edge). Now spans the entire viewport; width is bounded only by the
+     6-region grid spec itself. `box-sizing: border-box` so any future
+     inner padding still stays inside the 100vw boundary. */
   #shell.active-new-shell {
     display: grid !important;
     grid-template-rows: 28px auto 1fr 28px;
@@ -68,10 +80,21 @@
       "header  header  header"
       "rail    canvas  inspector"
       "footer  footer  footer";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
     height: 100vh;
-    max-width: 1440px;
-    margin: 0 auto;
+    box-sizing: border-box;
     overflow: hidden;
+    /* P2 closeout (code-review): explicit z-index anchors the shell's
+       stacking context. Per P1's risk register, ~15 Floating*.html files
+       use hardcoded position:fixed with various z-index values. P1.6
+       hides them via #setup-view { display: none !important }, but the
+       shell still needs z-index: 1 so any future fixed element (the
+       bmc-corner-btn has its own inline z-index, etc.) layers above
+       it predictably. */
+    z-index: 1;
   }
 
   /* ── Slot placements (always-on, even when inactive) ────────────── */
@@ -105,10 +128,20 @@
   #shell.shell-mode-designing { --shell-chroma: var(--palette-purple, #9b59b6); }
   #shell.shell-mode-deployed  { --shell-chroma: var(--palette-cyan, #06b6d4); }
 
-  /* When the shell is active, suppress the legacy wizard region. The class
-     is added by globalMountShell() and can be removed to bring the legacy
-     view back without a page reload (useful for ?shell=old toggle). */
-  #setup-view.shell-active-suppressed { display: none !important; }
+  /* Legacy wizard/dashboard region — P1.6 SHELL DECOMMISSION.
+     The new workspace shell is now the SINGLE canonical shell for all
+     users. There is no opt-out, no kill-switch, no feature flag — the
+     legacy Onboarding_Home flow is permanently hidden via this rule.
+     The shell feature flag system (P1.1–P1.4 — `?shell=new|old`,
+     `localStorage.td_shell_v2`) is removed in P1.6. Existing users with
+     `td_shell_v2 = 'false'` stored see no behavior change (their flag is
+     no longer read); they get the new shell automatically.
+     The conditional `.shell-active-suppressed` class (pre-P1.6) is
+     removed entirely — the unconditional `display: none` below applies
+     regardless of any state. The DOM element itself is preserved because
+     ~10 floating components reference it as a mount parent; the elements
+     exist but are never visible. */
+  #setup-view { display: none !important; }
 </style>
 
 <div id="shell" aria-label="Workspace shell (experimental)">

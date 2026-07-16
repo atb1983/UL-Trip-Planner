@@ -268,7 +268,10 @@
     if (typeof updateActiveMissionSummaryCard === 'function') updateActiveMissionSummaryCard(lastApiResult);
 
     if (lastApiResult) {
-      localStorage.setItem('show_dashboard_on_load', 'true');
+      // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` removed — the
+      // legacy Onboarding_Home is unreachable; no need to flag a "go to
+      // dashboard" intent on the next load.
+      // localStorage.setItem('show_dashboard_on_load', 'true');
     }
     document.getElementById('result-view').classList.add('hidden');
     document.getElementById('setup-view').classList.remove('hidden');

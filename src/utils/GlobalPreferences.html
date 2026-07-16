@@ -7,8 +7,12 @@ const globalPreferenceManager = {
   KEYS: {
     VERSION: 'app_deployment_version',
     LAST_TAB: 'last_active_tab',
-    DASHBOARD_LOAD: 'show_dashboard_on_load',
-    DASHBOARD_STICKY: 'dashboard_sticky_mode',
+    // P1.6 SHELL DECOMMISSION: DASHBOARD_LOAD removed — the legacy
+    // Onboarding_Home dashboard is unreachable (CSS-hidden in
+    // src/shell/chrome/Shell.html), so there's no "show dashboard on
+    // load" intent to persist. Existing users with this key in
+    // localStorage see no behavior change (the key is just dead data).
+    // DASHBOARD_STICKY: 'dashboard_sticky_mode',
     MISSION_LOCKED: 'is_mission_locked',
     MISSION_COMPLETED: 'is_mission_completed',
     MISSION_RESULT: 'lastApiResult',

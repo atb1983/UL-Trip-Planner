@@ -86,9 +86,42 @@
     box-shadow: 0 0 6px var(--palette-success, #2ecc71) !important;
   }
 
+  /* Shell version pill — confirms the new workspace shell is loaded.
+     Sits between brand and mode-badge in the topbar left zone.
+     Uses --shell-chroma (mode-aware green/cyan/purple) so the pill
+     harmonizes with the active mode accent. P1.5 ship.
+     P1.5 closeout: dropped the hardcoded box-shadow glow (#2ecc71) so
+     the pill's visual accent tracks --shell-chroma across all 3 modes
+     (dashboard=green, designing=purple, deployed=cyan). Background now
+     uses the alpha-tier pattern (--alpha-text-soft) to mirror the
+     sibling .topbar-mode-badge in this same file. */
+  #shell-topbar .topbar-shell-version {
+    display: inline-flex !important;
+    align-items: center !important;
+    padding: 3px 8px !important;
+    border-radius: 8px !important;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.8px !important;
+    text-transform: uppercase !important;
+    background: rgba(255, 255, 255, var(--alpha-text-soft, 0.06)) !important;
+    border: 1px solid var(--shell-chroma, #2ecc71) !important;
+    color: var(--shell-chroma, #2ecc71) !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    animation: shell-version-pulse 3s ease-in-out infinite !important;
+  }
+
+  @keyframes shell-version-pulse {
+    0%, 100% { opacity: 0.78; }
+    50%      { opacity: 1; }
+  }
+
   /* Reduced motion respect — kill the badge transition for users who
      prefer reduced motion (AGENTS.md §6 checklist item). */
   @media (prefers-reduced-motion: reduce) {
-    #shell-topbar .topbar-mode-badge { transition: none !important; }
+    #shell-topbar .topbar-mode-badge,
+    #shell-topbar .topbar-shell-version { transition: none !important; animation: none !important; }
   }
 </style>

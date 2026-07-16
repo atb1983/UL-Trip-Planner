@@ -1636,8 +1636,11 @@
             // sign-in via this browser. The clearLocalStoragePreservingLocale
             // wrapper above preserves any prior `td_signed_in_once` value
             // across the wipe, so the flag survives future login cycles.
+            // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` removed —
+            // the legacy Onboarding_Home dashboard is unreachable, so
+            // there's nothing to "show on load". The new workspace shell
+            // mounts unconditionally on every page load.
             localStorage.setItem('td_signed_in_once', 'true');
-            localStorage.setItem('show_dashboard_on_load', 'true');
             window.location.href = '/';
             return { ok: true, needsVerification: false };
           }
@@ -1765,8 +1768,8 @@
       // performAuthAction success branch — Google sign-in counts as a
       // sign-in for the welcome dialog's auth gate, so the dashboard
       // doesn't re-fire the welcome wizard on subsequent Google logins).
+      // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` removed.
       localStorage.setItem('td_signed_in_once', 'true');
-      localStorage.setItem('show_dashboard_on_load', 'true');
       btn.classList.add('loading');
     }
     // ── Resend verification email ─────────────────────────────────────────

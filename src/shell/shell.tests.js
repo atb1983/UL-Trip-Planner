@@ -5,7 +5,7 @@
  * Covers the 4 core artifacts:
  *  - src/shell/registry.mjs          (ShellRegistry + globalShellRegistry)
  *  - src/shell/InspectorSlot.mjs     (InspectorSlot + globalRightInspector)
- *  - src/shell/globalMountShell.mjs  (checkShellFeatureFlag + globalMountShell)
+ *  - src/shell/globalMountShell.mjs  (globalMountShell — P1.6 decommissioned checkShellFeatureFlag)
  *  - src/shell/chrome/Shell.html     (DOM skeleton — verified by static check)
  *
  * Strategy mirrors src/services/WeatherProcessingService.tests.js:
@@ -20,8 +20,8 @@
  *    mountFn (catches future refactors that add `|| defaultFn`).
  *  - Functional: register/get/list/executeAll dispatch correctly.
  *  - InspectorSlot: open/close/setContent lifecycle + state guards.
- *  - checkShellFeatureFlag: URL + localStorage matrix (4 branches).
- *  - globalMountShell: feature-flag off ⇒ no-op; on ⇒ mounts + dispatches.
+ *  - globalMountShell: ALWAYS mounts (no flag check — P1.6 decommission).
+ *  - Decommission invariants: source has no `td_shell_v2` / `?shell=new|old` references.
  *  - RailMounts (P1.3): static-source + render-tablist + duplicate-throw
  *    + keyboard-nav (ArrowDown/ArrowUp/Home/End) + last_active_tab
  *    legacy fallback in resolveActiveTab.
@@ -98,7 +98,6 @@ const combined =
   ';globalThis.globalShellMode = globalShellMode;\n' +
   ';globalThis.InspectorSlot = InspectorSlot;\n' +
   ';globalThis.globalRightInspector = globalRightInspector;\n' +
-  ';globalThis.checkShellFeatureFlag = checkShellFeatureFlag;\n' +
   ';globalThis.globalMountShell = globalMountShell;\n';
 
 // ─── Mock DOM + Window for sandbox ──────────────────────────────────────────
@@ -484,157 +483,108 @@ async function runTests() {
     t.assert(result === false, 'setContent returns false when container missing');
   });
 
-  // ─── 7. checkShellFeatureFlag: URL + localStorage matrix ────────────────
-  await tester.group('checkShellFeatureFlag: URL + localStorage matrix', (t) => {
-    // No URL param + no localStorage → true (default ON post-P2.1)
-    {
-      const sb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: {} }) });
-      vm.runInContext(combined, sb);
-      const { checkShellFeatureFlag } = sb;
-      t.assert(checkShellFeatureFlag() === true, 'no flag, no localStorage ⇒ true (default ON after P2.1 flip)');
-    }
+  // ─── 7. globalMountShell: ALWAYS mounts (P1.6 shell decommission) ─────
+  await tester.group('globalMountShell: ALWAYS mounts (P1.6 — no flag check)', (t) => {
+    // P1.6 SHELL DECOMMISSION: The feature flag system (P1.1–P1.4) is
+    // removed. globalMountShell() now mounts unconditionally when #shell
+    // is in the DOM — regardless of ?shell=new|old URL param or stored
+    // td_shell_v2 localStorage value. These tests assert the new contract.
 
-    // ?shell=new → true (and sets localStorage)
+    // 1. Bare boot (no URL, no localStorage) → mounted=true
     {
-      const store = {};
+      const containers = { 'shell': buildMockContainer('shell') };
       const sb = buildSandbox({
-        window: buildMockWindow({ search: '?shell=new', localStorageState: store }),
+        document: buildMockDocument(containers),
+        window: buildMockWindow({ search: '', localStorageState: {} }),
       });
       vm.runInContext(combined, sb);
-      const { checkShellFeatureFlag } = sb;
-      t.assert(checkShellFeatureFlag() === true, '?shell=new ⇒ true');
-      t.assert(store['td_shell_v2'] === 'true', '?shell=new persists td_shell_v2=true');
+      const { globalMountShell } = sb;
+      const result = globalMountShell();
+      t.assert(result.mounted === true, 'mounted=true on bare boot (no URL, no localStorage)');
+      t.assert(result.reason === undefined, 'no reason on success');
+      t.assert(containers.shell._classes.has('active-new-shell'), 'shell activated with .active-new-shell');
     }
 
-    // ?shell=old → false (and writes explicit 'false' to localStorage so opt-out persists)
+    // 2. ?shell=old URL param is now a NO-OP (legacy opt-out is decommissioned)
     {
-      const store = { 'td_shell_v2': 'true' };
+      const containers = { 'shell': buildMockContainer('shell') };
       const sb = buildSandbox({
-        window: buildMockWindow({ search: '?shell=old', localStorageState: store }),
+        document: buildMockDocument(containers),
+        window: buildMockWindow({ search: '?shell=old', localStorageState: {} }),
       });
       vm.runInContext(combined, sb);
-      const { checkShellFeatureFlag } = sb;
-      t.assert(checkShellFeatureFlag() === false, '?shell=old ⇒ false');
-      t.assert(store['td_shell_v2'] === 'false', '?shell=old writes td_shell_v2=false (NOT removeItem — opt-out must persist)');
+      const { globalMountShell } = sb;
+      const result = globalMountShell();
+      t.assert(result.mounted === true, 'mounted=true even with ?shell=old (flag is decommissioned)');
+      t.assert(containers.shell._classes.has('active-new-shell'), 'shell activated even with ?shell=old');
     }
 
-    // localStorage alone (no URL param) reads persisted value
+    // 3. td_shell_v2='false' in localStorage is now a NO-OP
     {
-      const store = { 'td_shell_v2': 'true' };
+      const containers = { 'shell': buildMockContainer('shell') };
       const sb = buildSandbox({
-        window: buildMockWindow({ search: '', localStorageState: store }),
+        document: buildMockDocument(containers),
+        window: buildMockWindow({ search: '', localStorageState: { 'td_shell_v2': 'false' } }),
       });
       vm.runInContext(combined, sb);
-      const { checkShellFeatureFlag } = sb;
-      t.assert(checkShellFeatureFlag() === true, 'persisted localStorage=true ⇒ true');
+      const { globalMountShell } = sb;
+      const result = globalMountShell();
+      t.assert(result.mounted === true, 'mounted=true even with td_shell_v2=false stored (flag is decommissioned)');
+      t.assert(containers.shell._classes.has('active-new-shell'), 'shell activated despite stored opt-out');
     }
 
-    // localStorage=false (explicit) + no URL ⇒ false (the opt-out survives a reload)
+    // 4. setupView.shell-active-suppressed class is NOT added (decommissioned)
     {
-      const store = { 'td_shell_v2': 'false' };
+      const containers = {
+        'shell': buildMockContainer('shell'),
+        'setup-view': buildMockContainer('setup-view'),
+      };
       const sb = buildSandbox({
-        window: buildMockWindow({ search: '', localStorageState: store }),
+        document: buildMockDocument(containers),
+        window: buildMockWindow({ search: '', localStorageState: {} }),
       });
       vm.runInContext(combined, sb);
-      const { checkShellFeatureFlag } = sb;
-      t.assert(checkShellFeatureFlag() === false, 'persisted localStorage=false ⇒ false (opt-out persists across reloads)');
-    }
-
-    // Idempotency flip: ?shell=old then ?shell=new on the same store flips back
-    {
-      const store = {};
-      // First: ?shell=new
-      const sbFlip1 = buildSandbox({ window: buildMockWindow({ search: '?shell=new', localStorageState: store }) });
-      vm.runInContext(combined, sbFlip1);
-      sbFlip1.checkShellFeatureFlag();
-      t.assert(store['td_shell_v2'] === 'true', '?shell=new writes td_shell_v2=true');
-      // Then: ?shell=old on same store
-      const sbFlip2 = buildSandbox({ window: buildMockWindow({ search: '?shell=old', localStorageState: store }) });
-      vm.runInContext(combined, sbFlip2);
-      sbFlip2.checkShellFeatureFlag();
-      t.assert(store['td_shell_v2'] === 'false', '?shell=old after ?shell=new flips to false');
-      // Then: ?shell=new again — should flip back to true
-      const sbFlip3 = buildSandbox({ window: buildMockWindow({ search: '?shell=new', localStorageState: store }) });
-      vm.runInContext(combined, sbFlip3);
-      sbFlip3.checkShellFeatureFlag();
-      t.assert(store['td_shell_v2'] === 'true', '?shell=new after ?shell=old flips back to true (idempotent flip-flop)');
-    }
-
-    // Catch branch: localStorage.getItem throws (private browsing / sandbox / SecurityError)
-    // ⇒ default ON. The reader's defensive fallback changed from `return false` to
-    // `return true` in the P2.2 default-flip; this test guards the regression so a
-    // future refactor can't silently drop users back into legacy when storage is
-    // unavailable.
-    {
-      const sb = buildSandbox({
-        window: {
-          location: { search: '' },
-          localStorage: {
-            getItem: () => { throw new Error('SecurityError: localStorage disabled'); },
-            setItem: () => {},
-            removeItem: () => {},
-          },
-        },
-      });
-      vm.runInContext(combined, sb);
-      t.assert(sb.checkShellFeatureFlag() === true,
-        'localStorage.getItem throws (private browsing) ⇒ true (defensive default ON)');
-    }
-
-    // Catch branch: URLSearchParams throws (rare sandbox env) → falls through to
-    // localStorage. If localStorage ALSO throws, the outer catch returns true.
-    {
-      const sb = buildSandbox({
-        window: {
-          location: { search: '' },
-          localStorage: {
-            getItem: () => { throw new Error('SecurityError'); },
-            setItem: () => {},
-            removeItem: () => {},
-          },
-        },
-      });
-      // Override URLSearchParams to throw so the URL branch is skipped.
-      sb.URLSearchParams = function () { throw new Error('URLSearchParams blocked'); };
-      vm.runInContext(combined, sb);
-      t.assert(sb.checkShellFeatureFlag() === true,
-        'URLSearchParams throws + localStorage throws ⇒ true (both catches default ON)');
+      const { globalMountShell } = sb;
+      globalMountShell();
+      t.assert(!containers['setup-view']._classes.has('shell-active-suppressed'),
+        'setup-view does NOT get .shell-active-suppressed class (P1.6: CSS hides it unconditionally)');
     }
   });
 
-  // ─── 8. globalMountShell: feature-flag off ⇒ no-op ──────────────────────
-  await tester.group('globalMountShell: feature-flag off returns no-op (?shell=old is the kill-switch)', (t) => {
-    // Post-P2.1 the default is ON; the only way to opt out is `?shell=old`.
-    // This test exercises the off-path explicitly so the no-op contract is
-    // covered even when the default flips.
-    const containers = { 'shell': buildMockContainer('shell'), 'setup-view': buildMockContainer('setup-view') };
+  // ─── 7b. Decommission invariants: source has no legacy flag references ───
+  await tester.group('Decommission invariants: no flag references in globalMountShell.mjs', (t) => {
+    const src = mountShellSrc;
+
+    t.assert(!/td_shell_v2/.test(src), 'globalMountShell.mjs has NO td_shell_v2 references');
+    t.assert(!/\?shell=new/.test(src) && !/shell\s*===\s*['"]new['"]/.test(src),
+      'globalMountShell.mjs has NO ?shell=new URL param handling');
+    t.assert(!/\?shell=old/.test(src) && !/shell\s*===\s*['"]old['"]/.test(src),
+      'globalMountShell.mjs has NO ?shell=old URL param handling');
+    t.assert(!/SHELL_FLAG_KEY/.test(src), 'globalMountShell.mjs has NO SHELL_FLAG_KEY constant');
+    t.assert(!/checkShellFeatureFlag/.test(src), 'globalMountShell.mjs has NO checkShellFeatureFlag function');
+    t.assert(!/shell-active-suppressed/.test(src),
+      'globalMountShell.mjs does NOT add .shell-active-suppressed class (CSS hides #setup-view unconditionally)');
+  });
+
+  // ─── 8. globalMountShell: graceful no-op when #shell missing from DOM ────
+  await tester.group('globalMountShell: no-op when #shell missing from DOM', (t) => {
+    // P1.6: The function still no-ops cleanly if the Shell.html include didn't ship
+    // (or got stripped by a future bundler bug). The reason string is the single
+    // contract callers can introspect.
+    const containers = { 'setup-view': buildMockContainer('setup-view') };
     const sb = buildSandbox({
       document: buildMockDocument(containers),
-      window: buildMockWindow({ search: '?shell=old', localStorageState: {} }),
+      window: buildMockWindow({ search: '', localStorageState: {} }),
     });
     vm.runInContext(combined, sb);
     const { globalMountShell } = sb;
 
     const result = globalMountShell();
-    t.assert(result.mounted === false, 'mounted=false when ?shell=old flips flag off');
-    t.assert(result.reason === 'feature flag off', 'reason="feature flag off"');
-    t.assert(!containers.shell._classes.has('active-new-shell'), 'shell NOT activated');
-    t.assert(containers['setup-view'].style.display === '', 'setup-view NOT hidden');
-  });
-
-  // ─── 9. globalMountShell: feature-flag on + #shell missing ⇒ no-op ──────
-  await tester.group('globalMountShell: flag on + #shell missing returns no-op', (t) => {
-    const sb = buildSandbox({
-      document: buildMockDocument({}), // no #shell, no #setup-view
-      window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
-    });
-    vm.runInContext(combined, sb);
-    const { globalMountShell } = sb;
-
-    const result = globalMountShell();
-    t.assert(result.mounted === false, 'mounted=false when #shell missing');
+    t.assert(result.mounted === false, 'mounted=false when #shell not in DOM');
     t.assert(result.reason === '#shell not in DOM', 'reason="#shell not in DOM"');
   });
+
+;
 
   // ─── 10. globalMountShell: happy path mounts + dispatches ───────────────
   await tester.group('globalMountShell: happy path mounts + dispatches registry', (t) => {
@@ -669,7 +619,6 @@ async function runTests() {
     t.assert(headerCalls === 1, 'header mount fn called');
     t.assert(railCalls === 1, 'rail mount fn called');
     t.assert(containers.shell._classes.has('active-new-shell'), 'shell got .active-new-shell class');
-    t.assert(containers['setup-view'].classList.contains('shell-active-suppressed'), 'setup-view got .shell-active-suppressed class');
   });
 
   // ─── 11. static source check: no defensive fallbacks (P0.2 pattern) ─────
@@ -880,6 +829,9 @@ async function runTests() {
     const topbarHtml = containers['shell-topbar']._innerHTML;
     t.assert(topbarHtml.includes('topbar-brand'), 'topbar has brand markup');
     t.assert(topbarHtml.includes('topbar-mode-badge'), 'topbar has mode-badge element');
+    t.assert(topbarHtml.includes('topbar-shell-version'), 'topbar has SHELL v2 badge (P1.5)');
+    t.assert(topbarHtml.includes('SHELL v2'), 'topbar SHELL v2 badge renders the version string');
+    t.assert(topbarHtml.includes('data-shell-version="v2"'), 'topbar SHELL v2 badge carries the data-shell-version attr for testability');
     t.assert(topbarHtml.includes('topbar-status-dot'), 'topbar has status dot');
     t.assert(topbarHtml.includes('TRIP DIALED'), 'topbar brand text = TRIP DIALED');
 

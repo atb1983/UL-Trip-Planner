@@ -105,11 +105,11 @@
       <div class="error-box" id="smc-error-box" style="max-width:600px; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
         <h3 id="error-msg" style="margin-top:0; color:#ff7675;">🚨 ${escapeHtml(errMsg)}</h3>
 
-        <!-- Developer-only technical detail block. Toggled by the
+        /* Developer-only technical detail block. Toggled by the
              visibility style below (defaults to visible so
              pre-auth-bootstrap errors surface the diagnostic even
              when window.currentUser.isDeveloper is undefined).
-             Stack trace + snippet live in DOM only in dev mode. -->
+             Stack trace + snippet live in DOM only in dev mode. */
         <div id="error-dev-details" style="${isDev ? '' : 'display:none;'}">
           <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;">${escapeHtml(locTxt)}</span></div>
           <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
