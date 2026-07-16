@@ -45,7 +45,8 @@
   //     or
   // (b) accept the silent-fallback behavior and remove the
   //     `Storage?.agm?.X?.()` calls that imply a persistent state.
-  (function globalStorageDiagnostic() {
+  // P7.1: extracted to gearLibraryStore.js — skip if already loaded
+  !window.__storageDiagnosticEmitted && (function globalStorageDiagnostic() {
     if (window.__storageDiagnosticEmitted) return;
     window.__storageDiagnosticEmitted = true;
     var nativeStorageType = typeof Storage;
@@ -181,7 +182,7 @@
   /**
    * Returns the active document context (main document or sandbox iframe).
    */
-  window.globalGetActiveDocument = function () {
+  window.globalGetActiveDocument = window.globalGetActiveDocument || function () {
     if (document.getElementById('all-gear-manager-root')) {
       return document;
     }
@@ -586,7 +587,7 @@
   /**
    * Clears all filters.
    */
-  window.globalClearAllGearFilters = function () {
+  window.globalClearAllGearFilters = window.globalClearAllGearFilters || function () {
     const doc = window.globalGetActiveDocument();
 
     const searchInput = doc.getElementById('agm-gear-search');
@@ -688,7 +689,7 @@
   /**
    * Toggles the visibility of the settings panel.
    */
-  window.globalToggleAllGearSettingsPanel = function () {
+  window.globalToggleAllGearSettingsPanel = window.globalToggleAllGearSettingsPanel || function () {
     const doc = window.globalGetActiveDocument();
     const panel = doc.getElementById('agm-settings-column');
     const toggleBtn = doc.querySelector('button[onclick*="globalToggleAllGearSettingsPanel"]');
@@ -703,7 +704,7 @@
   /**
    * Toggles a column's visibility by class name.
    */
-  window.globalToggleColumnVisibility = function (colClass, show) {
+  window.globalToggleColumnVisibility = window.globalToggleColumnVisibility || function (colClass, show) {
     const doc = window.globalGetActiveDocument();
     const elements = doc.querySelectorAll(`.${colClass}`);
     elements.forEach(el => {
@@ -720,7 +721,7 @@
     if (checkbox) checkbox.checked = show;
   };
 
-  window.globalApplySavedColumnVisibilities = function () {
+  window.globalApplySavedColumnVisibilities = window.globalApplySavedColumnVisibilities || function () {
     const cols = ['col-gear-img', 'col-gear-brand', 'col-gear-category', 'col-gear-weight', 'col-gear-desc', 'col-gear-wtype'];
     cols.forEach(col => {
       const saved = localStorage.getItem(`agm-col-visible-${col}`);
@@ -733,7 +734,7 @@
   /**
    * Shows or hides all PackWizard-related UI based on the plugin_packwizard localStorage flag.
    */
-  window.globalApplyPackWizardVisibility = function () {
+  window.globalApplyPackWizardVisibility = window.globalApplyPackWizardVisibility || function () {
     const doc = window.globalGetActiveDocument();
     const tier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
     const userIsPro = tier === 'pro';
@@ -751,7 +752,7 @@
   /**
    * Triggers the file selection dialog.
    */
-  window.globalClickSelectFile = function () {
+  window.globalClickSelectFile = window.globalClickSelectFile || function () {
     const openFn = window.globalOpenOnboardingImportDialog ||
       (window.parent && window.parent.globalOpenOnboardingImportDialog) ||
       (window.top && window.top.globalOpenOnboardingImportDialog);
@@ -780,7 +781,7 @@
   /**
    * Imports the default gear list (atb1983's Pack.csv) into MongoDB and IndexedDB.
    */
-  window.globalImportDefaultGear = async function () {
+  window.globalImportDefaultGear = window.globalImportDefaultGear || async function () {
     try {
       if (typeof globalShowToast === 'function') globalShowToast("Fetching sample gear library...", "info");
       const res = await fetch("/fixtures/atb1983%27s%20Pack.csv");
@@ -961,7 +962,7 @@
   /**
    * RFC 4180 compliant CSV parser.
    */
-  window.globalParseCSV = function (text) {
+  window.globalParseCSV = window.globalParseCSV || function (text) {
     const lines = [];
     let row = [""];
     let inQuotes = false;
@@ -1111,7 +1112,7 @@
     }, 20);
   };
 
-  window.globalCloseImportDialog = function () {
+  window.globalCloseImportDialog = window.globalCloseImportDialog || function () {
     const topDoc = window.parent?.document || document;
     const overlay = topDoc.getElementById('gear-import-modal-overlay');
     if (overlay) {
@@ -1120,7 +1121,7 @@
     }
   };
 
-  window.globalCloseImportDialogAndReload = function () {
+  window.globalCloseImportDialogAndReload = window.globalCloseImportDialogAndReload || function () {
     window.globalCloseImportDialog();
     if (typeof window.invalidateAllGearCache === 'function') window.invalidateAllGearCache();
     if (typeof window.loadAllGearManager === 'function') window.loadAllGearManager();
@@ -1552,7 +1553,7 @@
   /**
    * Sets weight units and converts the display values.
    */
-  window.globalSetWeightUnit = function (unit) {
+  window.globalSetWeightUnit = window.globalSetWeightUnit || function (unit) {
     currentWeightUnit = unit;
     Storage?.agm?.setWeightUnit?.(unit);
 

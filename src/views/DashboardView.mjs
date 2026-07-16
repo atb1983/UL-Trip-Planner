@@ -44,25 +44,44 @@
 // Hero block lives at the top of the canvas (grid-area: header via .dashboard-hero
 // class). Widget grid lives below (3-col responsive).
 
-// --- P2.5 polish: placeholder data + accessors ----------------------
-// Hardcoded for v1. Replace with AchievementRepository.getAll() + a real
-// tips rotation in a later phase. Exposed on window for tests + future
-// consumers to introspect without re-importing this file.
-const ACHIEVEMENTS = [
-  { id: 'first_trip',      emoji: '\uD83E\uDD7E', titleKey: 'dashboard.inspector.achievements.badges.first_trip',      earned: true  },
-  { id: 'ten_trips',       emoji: '\uD83D\uDD1F', titleKey: 'dashboard.inspector.achievements.badges.ten_trips',       earned: true  },
-  { id: 'hundred_km',      emoji: '\uD83D\uDCAF', titleKey: 'dashboard.inspector.achievements.badges.hundred_km',       earned: true  },
-  { id: 'ul_pioneer',      emoji: '\u26A1',       titleKey: 'dashboard.inspector.achievements.badges.ul_pioneer',       earned: true  },
-  { id: 'pathfinder',      emoji: '\uD83E\uDDED', titleKey: 'dashboard.inspector.achievements.badges.pathfinder',      earned: true  },
-  { id: 'multi_day',       emoji: '\uD83C\uDF19', titleKey: 'dashboard.inspector.achievements.badges.multi_day',       earned: true  },
-  { id: 'storm_watcher',   emoji: '\u26C8\uFE0F', titleKey: 'dashboard.inspector.achievements.badges.storm_watcher',   earned: true  },
-  { id: 'pioneer',         emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.pioneer',         earned: false },
-  { id: 'five_hundred_km', emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.five_hundred_km', earned: false },
-  { id: 'summit_master',   emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.summit_master',   earned: false },
-  { id: 'year_round',      emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.year_round',      earned: false },
-  { id: 'legend',          emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.legend',          earned: false },
-];
-function globalGetDashboardAchievements() { return ACHIEVEMENTS.slice(); }
+// --- P2.7 PR-N: delegate achievements to AchievementRepository ---------
+// Before P2.7, the 12 badges were hardcoded with 7 earned / 5 locked.
+// Now AchievementRepository.computeFromLogs(logs) evaluates each badge
+// against the user's actual trip history. The emoji + titleKey metadata
+// still lives here for the grid renderer (keeps display separate from
+// business logic).
+function globalGetDashboardAchievements() {
+  // Default emoji + titleKey map — used when AchievementRepository is
+  // not available (pre-load, test sandbox, build failure).
+  var DEFAULTS = [
+    { id: 'first_trip',      emoji: '\uD83E\uDD7E', titleKey: 'dashboard.inspector.achievements.badges.first_trip'      },
+    { id: 'ten_trips',       emoji: '\uD83D\uDD1F', titleKey: 'dashboard.inspector.achievements.badges.ten_trips'       },
+    { id: 'hundred_km',      emoji: '\uD83D\uDCAF', titleKey: 'dashboard.inspector.achievements.badges.hundred_km'       },
+    { id: 'ul_pioneer',      emoji: '\u26A1',       titleKey: 'dashboard.inspector.achievements.badges.ul_pioneer'       },
+    { id: 'pathfinder',      emoji: '\uD83E\uDDED', titleKey: 'dashboard.inspector.achievements.badges.pathfinder'      },
+    { id: 'multi_day',       emoji: '\uD83C\uDF19', titleKey: 'dashboard.inspector.achievements.badges.multi_day'       },
+    { id: 'storm_watcher',   emoji: '\u26C8\uFE0F', titleKey: 'dashboard.inspector.achievements.badges.storm_watcher'   },
+    { id: 'pioneer',         emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.pioneer'         },
+    { id: 'five_hundred_km', emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.five_hundred_km' },
+    { id: 'summit_master',   emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.summit_master'   },
+    { id: 'year_round',      emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.year_round'      },
+    { id: 'legend',          emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.legend'          },
+  ];
+
+  if (typeof window === 'undefined') {
+    return DEFAULTS.map(function (d) { return { id: d.id, emoji: d.emoji, titleKey: d.titleKey, earned: false }; });
+  }
+
+  try {
+    var repo = window.AchievementRepository;
+    if (repo && typeof repo.getAll === 'function') {
+      var badges = repo.getAll();
+      if (Array.isArray(badges) && badges.length > 0) return badges;
+    }
+  } catch (_) { /* fall through to defaults */ }
+
+  return DEFAULTS.map(function (d) { return { id: d.id, emoji: d.emoji, titleKey: d.titleKey, earned: false }; });
+}
 
 const TIPS = [
   { id: 'preset',  ico: '\uD83E\uDD7E', bodyKey: 'dashboard.inspector.tips.preset.body'  },
@@ -240,48 +259,33 @@ function resolveTimeOfDay(hour) {
 }
 
 /**
- * Read aggregate hero stats from localStorage with safe fallbacks. The
- * canonical storage keys aren't yet settled for v1 (P2.x closes), so we
- * accept multiple shapes and return zero defaults for missing data —
- * the hero never throws on missing storage.
+ * P2.6 PR-N: delegate hero-stats reads to UserStatsRepository.
  *
- * Tries in order: 'td_user_stats' (already aggregated) → 'td_trips'
- * (array, count + km aggregate) → 'td_trip_logs' (alternate array key)
- * → mockup zeros.
+ * Before P2.6 this function iterated localStorage keys (td_user_stats →
+ * td_trips → td_trip_logs) and produced a minimal {tripsCount, totalKm,
+ * level} shape. Now it delegates to UserStatsRepository.get() which does
+ * the same localStorage-cascade internally (plus the MongoDB-refresh path)
+ * and returns the full aggregate shape. The subset extraction here keeps
+ * the existing hero contract stable so no consumer code changes are needed.
  *
  * @returns {{tripsCount: number, totalKm: number, level: string}}
  */
 function globalGetDashboardHeroStats() {
   const defaults = { tripsCount: 0, totalKm: 0, level: 'Scout' };
-  if (typeof window === 'undefined' || !window.localStorage) return defaults;
+  if (typeof window === 'undefined') return defaults;
   try {
-    const stored = window.localStorage.getItem('td_user_stats');
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      if (parsed && typeof parsed === 'object') {
+    const repo = window.UserStatsRepository;
+    if (repo && typeof repo.get === 'function') {
+      const full = repo.get();
+      if (full && typeof full === 'object') {
         return {
-          tripsCount: Number(parsed.tripsCount) || 0,
-          totalKm: Number(parsed.totalKm) || 0,
-          level: typeof parsed.level === 'string' ? parsed.level : defaults.level,
+          tripsCount: Number(full.tripsCount) || 0,
+          totalKm: Number(full.totalKm) || 0,
+          level: typeof full.level === 'string' ? full.level : defaults.level,
         };
       }
     }
-    // Fallback to counting trips in td_trips / td_trip_logs aggregately.
-    for (const key of ['td_trips', 'td_trip_logs']) {
-      const raw = window.localStorage.getItem(key);
-      if (raw) {
-        const logs = JSON.parse(raw);
-        if (Array.isArray(logs) && logs.length > 0) {
-          const tripsCount = logs.length;
-          const totalKm = logs.reduce(function (acc, log) {
-            const km = Number(log && (log.km || log.distance || log.distanceKm)) || 0;
-            return acc + km;
-          }, 0);
-          return { tripsCount: tripsCount, totalKm: totalKm, level: 'Scout' };
-        }
-      }
-    }
-  } catch (_) { /* JSON parse errors, quota errors — fall through to defaults */ }
+  } catch (_) { /* fall through to defaults */ }
   return defaults;
 }
 
@@ -652,18 +656,24 @@ function globalMountDashboardView(canvasEl, props) {
     }
   } catch (_) { /* swallow */ }
 
-  // Lifetime stats inspector values — pull from localStorage (same defensive
-  // pattern as the hero stats). Elevation / longest / UL base / active-since
-  // are still placeholders; trips + distance get the real values.
+  // P2.6 PR-N: Lifetime stats inspector — populate all 6 stat rows from
+  // UserStatsRepository. Before P2.6 only trips + distance were filled
+  // (from heroStats); elevation / longest / UL base / active-since were
+  // template defaults. Now the full repo shape drives every row.
   try {
-    const ls = window.localStorage;
-    if (ls) {
-      const heroStats = stats;
-      const inspTrips = canvasEl.querySelector('[data-bind="insp-stats-trips"]');
-      if (inspTrips) inspTrips.textContent = String(heroStats.tripsCount);
-      const inspDist = canvasEl.querySelector('[data-bind="insp-stats-distance"]');
-      if (inspDist) inspDist.textContent = String(heroStats.totalKm);
-      // Other stats stay at their template default content (0 / --).
+    const repo = window.UserStatsRepository;
+    const full = (repo && typeof repo.get === 'function') ? repo.get() : null;
+    const setIns = function (bind, val) {
+      const el = canvasEl.querySelector('[data-bind="' + bind + '"]');
+      if (el) el.textContent = String(val != null ? val : (bind === 'insp-stats-active-since' ? '--' : '0'));
+    };
+    if (full) {
+      setIns('insp-stats-trips',        full.tripsCount);
+      setIns('insp-stats-distance',     full.totalKm);
+      setIns('insp-stats-elevation',    full.totalElevation);
+      setIns('insp-stats-longest',      full.longestTripDays);
+      setIns('insp-stats-ul-base',      full.avgBaseWeight);
+      setIns('insp-stats-active-since', full.activeSince ? full.activeSince.slice(0, 10) : '--');
     }
   } catch (_) { /* swallow */ }
 
@@ -744,7 +754,14 @@ function globalRefreshDashboardView(data) {
     ? window.document.getElementById('shell-canvas')
     : null;
   if (!canvasEl) return;
-  // Re-mount the hero (stats will refresh from data.stats || localStorage).
+  // P2.6: trigger a fresh aggregation from MongoDB before re-mounting.
+  // Non-blocking — the mount uses the existing cache (get()) while
+  // refresh() updates the cache for the NEXT mount.
+  const repo = window.UserStatsRepository;
+  if (repo && typeof repo.refresh === 'function') {
+    try { repo.refresh(); } catch (_) { /* best-effort */ }
+  }
+  // Re-mount the hero (stats will refresh from data.stats || UserStatsRepository).
   const props = {};
   if (data && data.stats) props.stats = data.stats;
   globalMountDashboardView(canvasEl, props);
