@@ -103,6 +103,22 @@ app.use('/fragments', express.static(
   { maxAge: '1y', immutable: true }
 ));
 
+// Phase 168 PR-N P1.2 closeout — serve /styles. The Phase 0.
+// 1 emit (proposal/styles/theme.css → public/styles/theme.css via
+// vite.config.mjs#htmlEmitPlugin) put the file on disk, but
+// Express had no `app.use('/styles', ...)` mount, so the dev
+// server returned the SPA-fallback index.html (text/html) for
+// /styles/theme.css. The X-Content-Type-Options: nosniff header
+// then blocked the link tag, painting the shell unstyled.
+// 1-day max-age is conservative (theme tokens change rarely)
+// and matches the dev iteration loop (full restart picks up
+// edit). The /styles route is mounted BEFORE passport.session
+// below so the static middleware short-circuits without
+// touching the auth stack.
+app.use('/styles', express.static(
+  path.join(__dirname, '..', 'public', 'styles')
+));
+
 // Passport (Auth) Middleware
 app.use(passport.initialize());
 app.use(passport.session());

@@ -1,0 +1,94 @@
+<!--
+  Topbar.html — P1.2 PR-N — topbar chrome styles.
+  ================================================
+  Included by src/views/index-shell.html in <head> so the styles
+  parse before body mount. Pairs with ChromeMounts.mjs#globalMountTopbar()
+  which sets #shell-topbar.innerHTML. The outer #shell-topbar slot
+  placement CSS (grid-area: topbar) lives in src/shell/chrome/Shell.html.
+  Consumes var(--shell-chroma) from Shell.html's mode overrides —
+  no inline rgba() literals (P0.2 alpha-tier system in use).
+-->
+<style>
+  #shell-topbar {
+    display: flex !important;
+    align-items: center !important;
+    padding: 0 16px !important;
+    height: 100% !important;
+    border-bottom: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.5) 0%, rgba(15, 23, 42, 0.2) 100%) !important;
+    color: var(--palette-fg, #f8fafc) !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 12px !important;
+    overflow: hidden !important;
+  }
+
+  #shell-topbar .topbar-inner {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  #shell-topbar .topbar-brand {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+    color: var(--palette-fg, #f8fafc) !important;
+    flex-shrink: 0 !important;
+  }
+
+  #shell-topbar .topbar-brand-icon {
+    font-size: 16px !important;
+    line-height: 1 !important;
+  }
+
+  #shell-topbar .topbar-mode-badge {
+    display: inline-flex !important;
+    align-items: center !important;
+    padding: 3px 12px !important;
+    border-radius: 12px !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.8px !important;
+    text-transform: uppercase !important;
+    background: rgba(255, 255, 255, var(--alpha-text-soft, 0.06)) !important;
+    border: 1px solid var(--shell-chroma, #06b6d4) !important;
+    color: var(--shell-chroma, #06b6d4) !important;
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  #shell-topbar .topbar-status-dot {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
+    flex-shrink: 0 !important;
+  }
+
+  #shell-topbar .topbar-status-dot-led {
+    display: inline-block !important;
+    width: 8px !important;
+    height: 8px !important;
+    border-radius: 50% !important;
+    background: var(--palette-success, #2ecc71) !important;
+    box-shadow: 0 0 6px var(--palette-success, #2ecc71) !important;
+  }
+
+  /* Reduced motion respect — kill the badge transition for users who
+     prefer reduced motion (AGENTS.md §6 checklist item). */
+  @media (prefers-reduced-motion: reduce) {
+    #shell-topbar .topbar-mode-badge { transition: none !important; }
+  }
+</style>

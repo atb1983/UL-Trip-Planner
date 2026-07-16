@@ -1,6 +1,6 @@
 <!--
-  Shell.html — P1.1 PR-N — workspace shell skeleton.
-  =================================================
+  Shell.html — P1.1 + P1.2 PR-N — workspace shell skeleton.
+  =========================================================
   Source file included by src/views/index-shell.html via
     <?!= include('src/shell/chrome/Shell'); ?>
   Resolves at build time via server/build-legacy-pipeline.js#resolveBundleFromString.
@@ -8,8 +8,8 @@
   State machine
   -------------
   - Default: `#shell { display: none }` (hidden). The legacy wizard/result
-    flow stays the canonical user experience until P1.2/P1.3 ship the
-    actual chrome (rail nav, trip card, inspector panels).
+    flow stays the canonical user experience until P2/P3/P4 ship the
+    real mode views (Dashboard / Trip Designer / Active Trip).
   - On `?shell=new` (or persisted localStorage flag), globalMountShell()
     toggles `.active-new-shell` which flips to `display: grid`. The grid
     layout mirrors proposal/active_trip_workspace_mockup.html:
@@ -17,17 +17,27 @@
       rail (56px) | canvas (1fr) | inspector (0 → 420px when .inspector-open)
 
   Slots — every named slot has a stable id and is reserved by
-  src/shell/registry.mjs's slot-name contract:
-    #shell-header   ← header slot (trip-card-as-header mount point)
-    #shell-rail     ← left rail (briefing/gear/journal/ready nav, P1.2)
-    #shell-canvas   ← center canvas (legacy wizard/result content; P1.3)
-    #shell-inspector← right inspector (gear/log panels, P1.3)
-    #shell-footer   ← footer slot
+  src/shell/registry.mjs's slot-name contract (verified by
+  src/shell/shell.tests.js group 11):
+    #shell-topbar   ← topbar slot (brand + mode badge + status dot, P1.2)
+    #shell-header   ← header slot (trip-card-as-header mount point, P4)
+    #shell-rail     ← left rail (briefing/gear/journal/ready nav, P1.3)
+    #shell-canvas   ← center canvas (legacy wizard/result content; P2/P3/P4)
+    #shell-inspector← right inspector (gear/log panels, P1.3/P5)
+    #shell-footer   ← footer slot (mode pulse + build info, P1.2)
 
-  All slots are EMPTY in P1.1 — the registry's executeAll() dispatches
-  any registered mount functions into them, but nothing registers yet
-  (that's P1.2/P1.3 territory). The empty DOM is enough to prove the
-  grid layout + slot-id contract + feature-flag gating work end-to-end.
+  P1.2 updates
+  ------------
+  - Added `<div id="shell-topbar">` slot (was a `::before` pseudo in P1.1)
+    so the topbar can be populated via the registry like every other slot.
+  - Added `--shell-chroma` mode override cascade. Default = green (P1.2
+    ships dashboard mode = green per roadmap §P1.2 spec). Topbar.html
+    + Footer.html chrome consume `var(--shell-chroma)` so they re-theme
+    automatically when `globalShellMode.set()` flips the mode CSS class.
+
+  Tests: src/shell/shell.tests.js
+    - Group 11: static check (5 slot IDs present, no slide in P1.1 patterns)
+    - Group 16: shell-mode-* classes override --shell-chroma
 -->
 
 <style>
@@ -44,11 +54,11 @@
     color: var(--text, #f8fafc);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   }
-  
+
   /* ── Active grid layout — mirrors proposal/active_trip_workspace_mockup.html */
   /* When globalMountShell adds `.active-new-shell`, the grid flips on
-     and the chrome claims the full viewport. The 5 area names map to
-     the 5 stable slot IDs above. */
+     and the chrome claims the full viewport. The 6 area names map to
+     the 6 stable slot IDs above. */
   #shell.active-new-shell {
     display: grid !important;
     grid-template-rows: 28px auto 1fr 28px;
@@ -63,15 +73,9 @@
     margin: 0 auto;
     overflow: hidden;
   }
-  /* Stub topbar — P1.2 will fill in the brand + user pill + status badges.
-     For P1.1 it's an empty row that proves the grid layout works. */
-  #shell.active-new-shell::before {
-    content: '';
-    grid-area: topbar;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  }
 
   /* ── Slot placements (always-on, even when inactive) ────────────── */
+  #shell-topbar    { grid-area: topbar; }
   #shell-header    { grid-area: header; }
   #shell-rail      { grid-area: rail;   }
   #shell-canvas    { grid-area: canvas; overflow: auto; }
@@ -89,6 +93,18 @@
     #shell-inspector { transition: none !important; }
   }
 
+  /* ── Mode-dependent accent override — single source of truth. ─────
+     The chrome in Topbar.html + Footer.html consumes
+     `var(--shell-chroma)` so it re-themes automatically on
+     `globalShellMode.set()`. Default = green (dashboard mode). The
+     three mode classes are added/removed by ShellMode._applyClass()
+     in src/shell/shellMode.mjs. Only PALETTE-color tokens from the
+     P0.1 theme are used — falls back to hex literals if theme.css
+     hasn't loaded (defensive floor). */
+  #shell.shell-mode-dashboard { --shell-chroma: var(--palette-success, #2ecc71); }
+  #shell.shell-mode-designing { --shell-chroma: var(--palette-purple, #9b59b6); }
+  #shell.shell-mode-deployed  { --shell-chroma: var(--palette-cyan, #06b6d4); }
+
   /* When the shell is active, suppress the legacy wizard region. The class
      is added by globalMountShell() and can be removed to bring the legacy
      view back without a page reload (useful for ?shell=old toggle). */
@@ -96,6 +112,7 @@
 </style>
 
 <div id="shell" aria-label="Workspace shell (experimental)">
+  <div id="shell-topbar" data-slot="topbar" role="banner" aria-label="Workspace topbar"></div>
   <header id="shell-header" data-slot="header"></header>
   <nav id="shell-rail" data-slot="rail"></nav>
   <main id="shell-canvas" data-slot="canvas"></main>

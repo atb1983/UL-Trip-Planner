@@ -39,6 +39,11 @@ export class ShellRegistry {
         `ShellRegistry.register('${slotName}'): mountFn must be a function, got ${typeof mountFn}`
       );
     }
+    if (this.slots.has(slotName)) {
+      throw new Error(
+        `ShellRegistry.register('${slotName}'): slot already registered (call executeAll or unregister() first)`
+      );
+    }
     this.slots.set(slotName, mountFn);
   }
 
@@ -63,7 +68,13 @@ export class ShellRegistry {
    *
    * @returns {{dispatched: string[], missing: string[], errored: string[]}}
    */
-  executeAll() {
+  has(slotName) { return this.slots.has(slotName); }
+  unregister(slotName) {
+    const existed = this.slots.delete(slotName);
+    return existed;
+  }
+
+    executeAll() {
     const dispatched = [];
     const missing = [];
     const errored = [];

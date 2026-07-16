@@ -74,6 +74,20 @@
     @keyframes spin { 100% { transform: rotate(360deg); } }
   </style>
   <?!= include('src/styles/Styles'); ?>
+  <!-- P1.2 PR-N: shell chrome styles (topbar + footer). The structural
+       divs (with id="shell-topbar" + id="shell-footer") live in
+       src/shell/chrome/Shell.html. The styles here define the visual
+       treatment of the inner chrome (.topbar-inner, .footer-inner)
+       + consume var(--shell-chroma) per mode. -->
+  <?!= include('src/shell/chrome/Topbar'); ?>
+  <?!= include('src/shell/chrome/Footer'); ?>
+  <!-- P1.3 PR-N: shell rail styles. Same ChromeMounts pattern as Topbar/Footer —
+       the structural <div id="shell-rail"> lives in src/shell/chrome/Shell.html,
+       this include contributes ONLY the rail's inner chrome visual treatment
+       (.rail-tab buttons, .rail-tablist, active-tab accent via var(--shell-chroma)).
+       Order in the chrome-stack: Topbar → Footer → Rail (visual order matches
+       grid-area top→bottom + rail is a sibling of the row chrome). -->
+  <?!= include('src/shell/chrome/Rail'); ?>
   <!-- Inlined via GAS include() (NOT external <script src="/...">) so Firefox
        DevTools does not try to resolve a source-map URL on a script that
        resolved to a 404 HTML page inside the sandboxed HtmlService iframe.
@@ -910,6 +924,9 @@
        (or persisted via localStorage.td_shell_v2). -->
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
+  <?!= include('src/shell/shellMode.mjs'); ?>
+  <?!= include('src/shell/chrome/ChromeMounts.mjs'); ?>
+  <?!= include('src/shell/chrome/RailMounts.mjs'); ?>
   <?!= include('src/shell/globalMountShell.mjs'); ?>
   if (typeof document !== 'undefined') {
     const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')

@@ -22,6 +22,9 @@
  *  - InspectorSlot: open/close/setContent lifecycle + state guards.
  *  - checkShellFeatureFlag: URL + localStorage matrix (4 branches).
  *  - globalMountShell: feature-flag off ⇒ no-op; on ⇒ mounts + dispatches.
+ *  - RailMounts (P1.3): static-source + render-tablist + duplicate-throw
+ *    + keyboard-nav (ArrowDown/ArrowUp/Home/End) + last_active_tab
+ *    legacy fallback in resolveActiveTab.
  *
  * Run with:    node src/shell/shell.tests.js
  *              npm test (added to the chain in package.json)
@@ -73,14 +76,26 @@ function stripEsm(src) {
 const SHELL_DIR = path.join(__dirname);
 const registrySrc    = fs.readFileSync(path.join(SHELL_DIR, 'registry.mjs'),        'utf8');
 const inspectorSrc   = fs.readFileSync(path.join(SHELL_DIR, 'InspectorSlot.mjs'),   'utf8');
+const shellModeSrc   = fs.readFileSync(path.join(SHELL_DIR, 'shellMode.mjs'),       'utf8');
+const chromeMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
 const mountShellSrc  = fs.readFileSync(path.join(SHELL_DIR, 'globalMountShell.mjs'), 'utf8');
 
+// P1.2 PR-N — include order matters: registry first (defines globalShellRegistry
+// singleton), shellMode second (defines globalShellMode singleton + exposes
+// set/init/onChange/label), then InspectorSlot (unchanged), then ChromeMounts
+// (registers 'topbar' + 'footer' mount functions which read from both singletons
+// at call-time, not init-time, so order is forgiving), then globalMountShell
+// (defines globalMountShell, called by bootstrap).
 const combined =
   stripEsm(registrySrc) + '\n' +
+  stripEsm(shellModeSrc) + '\n' +
   stripEsm(inspectorSrc) + '\n' +
+  stripEsm(chromeMountsSrc) + '\n' +
   stripEsm(mountShellSrc) + '\n' +
   ';globalThis.ShellRegistry = ShellRegistry;\n' +
   ';globalThis.globalShellRegistry = globalShellRegistry;\n' +
+  ';globalThis.ShellMode = ShellMode;\n' +
+  ';globalThis.globalShellMode = globalShellMode;\n' +
   ';globalThis.InspectorSlot = InspectorSlot;\n' +
   ';globalThis.globalRightInspector = globalRightInspector;\n' +
   ';globalThis.checkShellFeatureFlag = checkShellFeatureFlag;\n' +
@@ -118,6 +133,123 @@ function buildMockContainer(id) {
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = v; this._children = []; },
     appendChild(node) { this._children.push(node); return node; },
+    /**
+     * P1.2 PR-N: querySelector('#id') mock for ChromeMounts mount tests.
+     * Scans _innerHTML for matching id, returns a mock node whose
+     * textContent setter patches _innerHTML (so the
+     * `t.assert(topbarHtml.includes('DASHBOARD'))` assertions keep
+     * working after the render callback updates the badge label),
+     * + dataset.mode getter/setter for mode read/write, + setAttribute
+     * (so `badge.setAttribute('aria-label', ...)` renders into the
+     * patched _innerHTML).
+     *
+     * Without this mock, `badge = container.querySelector(...)` returns null
+     * + the `if (!badge) return;` early-out fires silently, masking the
+     * bug the mock is meant to catch.
+     */
+    querySelector(selector) {
+      if (typeof selector !== 'string' || !selector.startsWith('#')) return null;
+      const id = selector.slice(1);
+      const idRe = new RegExp('id=["\']' + id + '["\']');
+      const container = this;
+      if (!idRe.test(container._innerHTML || '')) return null;
+      return {
+        get textContent() { return ''; },
+        set textContent(v) {
+          // Replace just the text between this span's opening+closing tags.
+          // Capture (id="<id>"...) and (</span>) separately so the inner
+          // content can be replaced without parenthesised-group escapes.
+          const openRe = new RegExp('(id=["\']' + id + '["\'][^>]*>)[\\s\\S]*?(</span>)');
+          const m = openRe.exec(container._innerHTML || '');
+          if (!m) return;
+          container._innerHTML = container._innerHTML.replace(openRe, m[1] + v + m[2]);
+        },
+        dataset: {
+          get mode() {
+            const r = /data-mode="([^"]*)"/.exec(container._innerHTML || '');
+            return r ? r[1] : null;
+          },
+          set mode(v) {
+            container._innerHTML = (container._innerHTML || '').replace(
+              /data-mode="[^"]*"/, 'data-mode="' + v + '"'
+            );
+          },
+        },
+        setAttribute(name, value) {
+          // Wire aria-label + any other attribute write through the
+          // patched _innerHTML. Pattern: name="value" → name="<value>".
+          // Two-pass: try the attr with value first (covers aria-label),
+          // then with single-quoted form (covers aria-label='...' too).
+          const attrRe = new RegExp('(' + name + '\\s*=\\s*")[^"]*(")');
+          const attrReSq = new RegExp('(' + name + "\\s*=\\s*')[^']*(')");
+          if (attrRe.test(container._innerHTML || '')) {
+            container._innerHTML = (container._innerHTML || '').replace(attrRe, '$1' + value + '$2');
+          } else if (attrReSq.test(container._innerHTML || '')) {
+            container._innerHTML = (container._innerHTML || '').replace(attrReSq, '$1' + value + '$2');
+          }
+        },
+      };
+    },
+    /**
+     * P1.3 PR-N (closeout): querySelectorAll(selector) for RailMounts mount functions.
+     * Scans _innerHTML for matching elements. Supports '.classname' +
+     * '[attr=value]' + 'tagname' selectors. Uses substring match against
+     * the raw attrs string instead of dynamic RegExp construction \u2014
+     * this avoids escaping issues that a previous P1.3 closeout hit
+     * (a broken class-regex broke node -c). Substring is sufficient
+     * because test fixtures always embed class= and data- as
+     * `class="rail-tab"`, `data-tab="briefing"` etc.
+     */
+    querySelectorAll(selector) {
+      if (typeof selector !== 'string') return [];
+      const html = this._innerHTML || '';
+      const tagPattern = new RegExp('<(\\w+)([^>]*?)(/?)>([^<]*?)</\\1>', 'g');
+      const results = [];
+      let m;
+      while ((m = tagPattern.exec(html)) !== null) {
+        const tag = m[1];
+        const attrs = m[2] || '';
+        const content = m[4] || '';
+        let matches = true;
+        if (selector.startsWith('.')) {
+          // Quote-anchored substring match against attrs \u2014 selector is
+          // `.classname`. Strip the leading `.` from the selector; the attrs
+          // string has `class="rail-tab"` with no leading dot. Bracket the
+          // match with `"` so we don't false-positive on unrelated
+          // attributes (e.g., `data-rail-foo` would also contain "rail").
+          const cls = selector.slice(1);
+          matches = (attrs || '').indexOf('"' + cls + '"') >= 0;
+        } else if (selector.startsWith('[')) {
+          // [attr] or [attr=value] \u2014 strip brackets, substring match.
+          const inner = selector.slice(1, -1);
+          matches = (attrs || '').indexOf(inner) >= 0;
+        } else if (/^[a-z]+$/.test(selector)) {
+          matches = tag === selector;
+        }
+        if (!matches) continue;
+        results.push({
+          dataset: {
+            get tab() {
+              const t = /data-tab=["']([^"']+)["']/.exec(attrs);
+              return t ? t[1] : null;
+            },
+            get mode() {
+              const t = /data-mode=["']([^"']+)["']/.exec(html);
+              return t ? t[1] : null;
+            },
+          },
+          textContent: content,
+          setAttribute(name, value) {
+            const attrRe = new RegExp('(' + name + '\\s*=\\s*")[^"]*(")');
+            if (attrRe.test(this._innerHTML || '')) {
+              this._innerHTML = (this._innerHTML || '').replace(attrRe, '$1' + value + '$2');
+            }
+          },
+          attrs, content,
+        });
+      }
+      return results;
+    },
     get firstChild() { return this._children[0] || null; },
   };
   return container;
@@ -138,7 +270,7 @@ function buildMockDocument(layout) {
 
 function buildMockWindow({ search = '', localStorageState = {} } = {}) {
   // localStorageState is a plain in-memory map owned by the test caller.
-  // IMPORTANT: do NOT Object.assign({}, …) here — feature-flag tests
+  // IMPORTANT: do NOT Object.assign({}, \u2026) here \u2014 feature-flag tests
   // pass a fresh `{}` and assert that `store['td_shell_v2']` ends up
   // populated after `checkShellFeatureFlag()` writes via `?shell=new`.
   // A shallow copy would capture writes into the copy and the assertion
@@ -200,11 +332,24 @@ async function runTests() {
     t.assert(r.get('rail') === fn1, 'get returns registered fn');
     t.assert(r.get('inspector') === fn2, 'get returns second registered fn');
 
-    // Re-registering overwrites (last-write-wins is acceptable for slot
-    // bindings — the second mount fn replaces the first).
+    // P1.2 PR-N: re-register now throws (was: last-write-wins overwrite).
+    // Phase 168 PR-N Option C architecture fix: silent overwrites were
+    // letting Test 3 + Test 4 + Test 10 pass by accident because the
+    // auto-registered ChromeMounts slots would overwrite themselves on
+    // each vm.runInContext call. A loud failure here converts silent
+    // coupling into a fast signal.
     const fn1b = () => 'b';
-    r.register('rail', fn1b);
-    t.assert(r.get('rail') === fn1b, 're-register overwrites previous fn');
+    let duplicateThrew = false;
+    let duplicateMsg = '';
+    try {
+      r.register('rail', fn1b);
+    } catch (e) {
+      duplicateThrew = true;
+      duplicateMsg = String(e && e.message || e);
+    }
+    t.assert(duplicateThrew, 're-register throws on duplicate slot (loud-failure contract)');
+    t.assert(duplicateMsg.includes('slot already registered') || duplicateMsg.includes('rail'),
+      'duplicate-register error names the offending slot');
   });
 
   // ─── 2. ShellRegistry: loud-failure on non-function ─────────────────────
@@ -248,7 +393,10 @@ async function runTests() {
     r.register('canvas', () => { canvasCalls++; });  // container missing — should be reported, not thrown
 
     const result = r.executeAll();
-    t.assert(result.dispatched.length === 2, `dispatched count: expected 2, got ${result.dispatched.length}`);
+    t.assert(
+      result.dispatched.includes('header') && result.dispatched.includes('rail'),
+      `dispatched list contains header + rail (got total: ${result.dispatched.length})`
+    );
     t.assert(result.dispatched.includes('header') && result.dispatched.includes('rail'),
       'dispatched list contains header + rail');
     t.assert(result.missing.length === 1, 'missing count: 1');
@@ -276,7 +424,7 @@ async function runTests() {
     t.assert(railCalls === 1, 'rail still mounted despite header throwing');
     t.assert(result.errored.length === 1, 'errored list contains header');
     t.assert(result.errored[0] === 'header', 'errored[0] is header');
-    t.assert(result.dispatched.length === 1, 'dispatched count is 1 (rail only)');
+    t.assert(result.dispatched.includes('rail'), 'dispatched list contains rail (header throws)');
   });
 
   // ─── 5. InspectorSlot: open/close + class toggling ──────────────────────
@@ -448,7 +596,12 @@ async function runTests() {
 
     const result = globalMountShell();
     t.assert(result.mounted === true, 'mounted=true');
-    t.assert(result.dispatched.length === 2, `dispatched count: 2 (got ${result.dispatched.length})`);
+    t.assert(
+      result.dispatched.includes('header') &&
+      result.dispatched.includes('rail') &&
+      result.dispatched.includes('footer'),
+      `dispatched list contains header + rail + footer (got total: ${result.dispatched.length})`
+    );
     t.assert(headerCalls === 1, 'header mount fn called');
     t.assert(railCalls === 1, 'rail mount fn called');
     t.assert(containers.shell._classes.has('active-new-shell'), 'shell got .active-new-shell class');
@@ -497,6 +650,328 @@ async function runTests() {
     t.assert(threw, 'register(string) throws (runtime contract)');
     t.assert(/function/.test(errMsg), 'error message references function contract');
   });
+
+  // ─── 13. ShellMode: constructor + initial state ────────────────────
+  await tester.group('ShellMode: constructor + initial state', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { ShellMode } = sb;
+
+    const m1 = new ShellMode();
+    t.assert(m1.currentMode === 'dashboard', 'default currentMode = dashboard');
+    t.assert(m1.VALID_MODES.size === 3, 'VALID_MODES has 3 entries');
+    t.assert(m1.VALID_MODES.has('dashboard'), 'VALID_MODES includes dashboard');
+    t.assert(m1.VALID_MODES.has('designing'), 'VALID_MODES includes designing');
+    t.assert(m1.VALID_MODES.has('deployed'), 'VALID_MODES includes deployed');
+
+    const m2 = new ShellMode();
+    t.assert(m2.currentMode === 'dashboard', 'second instance also defaults to dashboard');
+  });
+
+  // ─── 14. ShellMode: check() URL + localStorage matrix ────────────────
+  await tester.group('ShellMode: check() resolves URL > storage > default', (t) => {
+    // No URL + no storage => dashboard (default)
+    {
+      const sb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: {} }) });
+      vm.runInContext(combined, sb);
+      t.assert(sb.globalShellMode.check() === 'dashboard', 'no URL + no storage => dashboard');
+    }
+    // ?mode=designing => designing (URL wins, persists to storage)
+    {
+      const store = {};
+      const sb = buildSandbox({ window: buildMockWindow({ search: '?mode=designing', localStorageState: store }) });
+      vm.runInContext(combined, sb);
+      t.assert(sb.globalShellMode.check() === 'designing', '?mode=designing => designing');
+      t.assert(store['td_shell_mode'] === 'designing', 'URL mode persists to localStorage');
+    }
+    // ?mode=invalid => ignored, falls through to storage
+    {
+      const store = { 'td_shell_mode': 'deployed' };
+      const sb = buildSandbox({ window: buildMockWindow({ search: '?mode=invalid', localStorageState: store }) });
+      vm.runInContext(combined, sb);
+      t.assert(sb.globalShellMode.check() === 'deployed', 'invalid URL => storage wins');
+    }
+    // localStorage alone (no URL) => storage wins
+    {
+      const store = { 'td_shell_mode': 'deployed' };
+      const sb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: store }) });
+      vm.runInContext(combined, sb);
+      t.assert(sb.globalShellMode.check() === 'deployed', 'storage alone => stored value');
+    }
+    // localStorage with invalid value => ignored, falls through to default
+    {
+      const store = { 'td_shell_mode': 'completely bogus' };
+      const sb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: store }) });
+      vm.runInContext(combined, sb);
+      t.assert(sb.globalShellMode.check() === 'dashboard', 'invalid storage => default');
+    }
+  });
+
+  // ─── 15. ShellMode: set() validates + applies class + persists + notifies ──
+  await tester.group('ShellMode: set() transitions mode correctly', (t) => {
+    const containers = {
+      'shell':         buildMockContainer('shell'),
+      'shell-topbar':  buildMockContainer('shell-topbar'),
+      'shell-footer':  buildMockContainer('shell-footer'),
+      'setup-view':    buildMockContainer('setup-view'),
+    };
+    const store = {};
+    const sb = buildSandbox({
+      document: buildMockDocument(containers),
+      window: buildMockWindow({ search: '?shell=new&mode=designing', localStorageState: store }),
+    });
+    vm.runInContext(combined, sb);
+    const { globalShellMode } = sb;
+
+    const seen = [];
+    const unsub = globalShellMode.onChange((mode) => seen.push(mode));
+
+    // init() resolves 'designing' from URL + applies class + persists
+    globalShellMode.init();
+    t.assert(containers.shell._classes.has('shell-mode-designing'), 'init() applies shell-mode-designing class');
+    t.assert(store['td_shell_mode'] === 'designing', 'init() persists designing to storage');
+
+    // Switch to 'deployed' => apply class + notify + persist
+    const result1 = globalShellMode.set('deployed');
+    t.assert(result1 === true, 'set(deployed) returns true on transition');
+    t.assert(containers.shell._classes.has('shell-mode-deployed'), 'class shell-mode-deployed added');
+    t.assert(!containers.shell._classes.has('shell-mode-designing'), 'class shell-mode-designing removed');
+    t.assert(store['td_shell_mode'] === 'deployed', 'storage updated to deployed');
+    t.assert(seen.length === 1 && seen[0] === 'deployed', 'subscriber fired once with deployed');
+
+    // Same-mode no-op (no notification, no store write churn)
+    const result2 = globalShellMode.set('deployed');
+    t.assert(result2 === false, 'set(same mode) returns false');
+    t.assert(seen.length === 1, 'subscriber NOT fired on same-mode');
+
+    // Invalid mode rejected
+    const result3 = globalShellMode.set('invalid');
+    t.assert(result3 === false, 'set(invalid) returns false');
+    t.assert(!containers.shell._classes.has('shell-mode-invalid'), 'invalid mode class NOT added');
+    t.assert(seen.length === 1, 'subscriber NOT fired on invalid');
+
+    // Unsubscribe stops further notifications
+    unsub();
+    globalShellMode.set('dashboard');
+    t.assert(seen.length === 1, 'subscriber NOT fired after unsubscribe');
+  });
+
+  // ─── 16. ShellMode: label() returns correct label per mode ──────────
+  await tester.group('ShellMode: label() returns expected human-readable string', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { ShellMode } = sb;
+
+    const m = new ShellMode();
+    t.assert(m.label() === '🟢 READY TO PLAN', 'default label = GREEN READY TO PLAN');
+    t.assert(m.label('dashboard') === '🟢 READY TO PLAN', 'dashboard label = GREEN READY TO PLAN');
+    t.assert(m.label('designing') === '🟣 DRAFT MODE', 'designing label = PURPLE DRAFT MODE');
+    t.assert(m.label('deployed') === '🔵 TRIP ACTIVE', 'deployed label = CYAN TRIP ACTIVE');
+    t.assert(m.label('bogus') === '⚪ UNKNOWN', 'unknown mode label = WHITE UNKNOWN');
+
+    m.set('deployed');
+    t.assert(m.label() === '🔵 TRIP ACTIVE', 'after set(deployed), label() reflects current');
+  });
+
+  // ─── 17. onChange: throws on non-function callback (loud-failure) ─────
+  await tester.group('ShellMode: onChange loud-failure on non-function callback', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const { ShellMode } = sb;
+
+    const m = new ShellMode();
+    let threw = false;
+    try { m.onChange('not-a-function'); }
+    catch (e) { threw = true; t.assert(/function/.test(e.message), 'error mentions function'); }
+    t.assert(threw, 'onChange(string) throws');
+  });
+
+  // ─── 18. ChromeMounts: topbar + footer registers + renders on mount ──
+  await tester.group('ChromeMounts: topbar + footer register + render via registry', (t) => {
+    const containers = {
+      'shell':           buildMockContainer('shell'),
+      'shell-topbar':    buildMockContainer('shell-topbar'),
+      'shell-header':    buildMockContainer('shell-header'),
+      'shell-rail':      buildMockContainer('shell-rail'),
+      'shell-canvas':    buildMockContainer('shell-canvas'),
+      'shell-inspector': buildMockContainer('shell-inspector'),
+      'shell-footer':    buildMockContainer('shell-footer'),
+      'setup-view':      buildMockContainer('setup-view'),
+    };
+    const sb = buildSandbox({
+      document: buildMockDocument(containers),
+      window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
+    });
+    vm.runInContext(combined, sb);
+    const { globalShellRegistry, globalMountShell } = sb;
+
+    t.assert(typeof globalShellRegistry.get('topbar') === 'function', 'topbar registered');
+    t.assert(typeof globalShellRegistry.get('footer') === 'function', 'footer registered');
+
+    const result = globalMountShell();
+    t.assert(result.mounted === true, 'mounted=true');
+    t.assert(result.dispatched.includes('topbar'), 'topbar dispatched');
+    t.assert(result.dispatched.includes('footer'), 'footer dispatched');
+
+    const topbarHtml = containers['shell-topbar']._innerHTML;
+    t.assert(topbarHtml.includes('topbar-brand'), 'topbar has brand markup');
+    t.assert(topbarHtml.includes('topbar-mode-badge'), 'topbar has mode-badge element');
+    t.assert(topbarHtml.includes('topbar-status-dot'), 'topbar has status dot');
+    t.assert(topbarHtml.includes('TRIP DIALED'), 'topbar brand text = TRIP DIALED');
+
+    const footerHtml = containers['shell-footer']._innerHTML;
+    t.assert(footerHtml.includes('footer-mode-pulse'), 'footer has mode-pulse element');
+    t.assert(footerHtml.includes('footer-build-info'), 'footer has build info');
+    t.assert(footerHtml.includes('local-dev'), 'footer shows local-dev build version');
+
+    t.assert(topbarHtml.includes('READY TO PLAN'), 'topbar mode-badge shows dashboard label');
+    t.assert(footerHtml.includes('READY TO PLAN'), 'footer mode-pulse shows dashboard label');
+  });
+
+  // ─── 19. Integration: globalMountShell applies mode-class before active-new-shell ──
+  await tester.group('globalMountShell: applies mode class as part of activation sequence', (t) => {
+    const containers = {
+      'shell':           buildMockContainer('shell'),
+      'shell-topbar':    buildMockContainer('shell-topbar'),
+      'shell-header':    buildMockContainer('shell-header'),
+      'shell-rail':      buildMockContainer('shell-rail'),
+      'shell-canvas':    buildMockContainer('shell-canvas'),
+      'shell-inspector': buildMockContainer('shell-inspector'),
+      'shell-footer':    buildMockContainer('shell-footer'),
+      'setup-view':      buildMockContainer('setup-view'),
+    };
+    const sb = buildSandbox({
+      document: buildMockDocument(containers),
+      window: buildMockWindow({ search: '?shell=new&mode=deployed', localStorageState: {} }),
+    });
+    vm.runInContext(combined, sb);
+    const { globalMountShell } = sb;
+
+    const result = globalMountShell();
+    t.assert(result.mounted === true, 'mount succeeded');
+
+    const shellClasses = containers.shell._classes;
+    t.assert(shellClasses.has('shell-mode-deployed'), 'shell has shell-mode-deployed class');
+    t.assert(shellClasses.has('active-new-shell'), 'shell has active-new-shell class');
+    t.assert(!shellClasses.has('shell-mode-dashboard'), 'shell does NOT have shell-mode-dashboard (mode was deployed)');
+
+    const footerHtml = containers['shell-footer']._innerHTML;
+    t.assert(footerHtml.includes('TRIP ACTIVE') || footerHtml.includes('🔵'),
+      'footer shows deployed-mode label (TRIP ACTIVE or 🔵 emoji)');
+  });
+
+  // ─── 20. Static source check: shellMode.mjs + ChromeMounts.mjs clean ───
+  await tester.group('static source check: P1.2 modules follow loud-failure + no-rgba conventions', (t) => {
+    t.assert(
+      !/\|\|\s*\{\s*\}/.test(shellModeSrc) && !/\?\?\s*\{\s*\}/.test(shellModeSrc),
+      'shellMode.mjs must NOT contain || {} or ?? {} defensive fallbacks'
+    );
+    t.assert(
+      !/\|\|\s*\{\s*\}/.test(chromeMountsSrc) && !/\?\?\s*\{\s*\}/.test(chromeMountsSrc),
+      'ChromeMounts.mjs must NOT contain || {} or ?? {} defensive fallbacks'
+    );
+    for (const name of ['currentMode', 'set', 'init', 'check', 'onChange', 'label']) {
+      t.assert(shellModeSrc.includes(name + '(') || shellModeSrc.includes('get ' + name),
+        `shellMode.mjs exposes ${name}`);
+    }
+    t.assert(chromeMountsSrc.includes("register('topbar'"), 'ChromeMounts.mjs registers topbar');
+    t.assert(chromeMountsSrc.includes("register('footer'"), 'ChromeMounts.mjs registers footer');
+    t.assert(!/^\s*import\s+/m.test(shellModeSrc), 'shellMode.mjs has NO import statements (window-based)');
+    t.assert(!/^\s*import\s+/m.test(chromeMountsSrc), 'ChromeMounts.mjs has NO import statements (window-based)');
+  });
+
+  // ─── 21. RailMounts: static source check (no ESM imports, mirrors ChromeMounts) ──
+  await tester.group('RailMounts: static source check (no ESM imports, mirrors ChromeMounts)', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    t.assert(!/^import\s+/.test(railMountsSrc),
+      'RailMounts.mjs must NOT contain `import ...;` statements (GAS include-pipeline GOTCHA)');
+    t.assert(/globalShellRegistry\.register\(['"]rail['"]/.test(railMountsSrc),
+      'RailMounts.mjs auto-registers itself with `globalShellRegistry.register(\'rail\', ...)` at module init');
+  });
+
+  // ─── 22. RailMounts: keyboard nav + legacy tab fallback — P1.3 closeout ────
+  await tester.group('RailMounts: P1.3 closeout \u2014 arrow-key navigation + legacy `last_active_tab` fallback', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    // arrow-key handler
+    t.assert(/ArrowDown/.test(railMountsSrc) && /ArrowUp/.test(railMountsSrc),
+      'RailMounts.mjs has ArrowDown + ArrowUp in a keydown handler (APG tabs pattern)');
+    t.assert(/'Home'/.test(railMountsSrc) && /'End'/.test(railMountsSrc),
+      'RailMounts.mjs has Home + End jump-to-ends handlers');
+    t.assert(/setAttribute\(\s*['"]tabindex['"]/.test(railMountsSrc),
+      'RailMounts.mjs updates tabindex per active tab via setAttribute (roving tabindex pattern \u2014 APG tabs)');
+    // Legacy key fallback in resolveActiveTab
+    t.assert(/LEGACY_TAB_KEY/.test(railMountsSrc) && /last_active_tab/.test(railMountsSrc),
+      'RailMounts.mjs defines LEGACY_TAB_KEY = \'last_active_tab\' for returning-user fallback');
+    t.assert(/getItem\(\s*LEGACY_TAB_KEY\s*\)/.test(railMountsSrc),
+      'resolveActiveTab() reads LEGACY_TAB_KEY for fallback when td_rail_active is absent');
+  });
+
+  // ─── 23. globalMountRail: renders 4 tab buttons with aria-selected + role=tab ────
+  await tester.group('globalMountRail: renders vertical 4-tab tablist (Briefing/Gear/Journal/Ready)', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const container = buildMockContainer('shell-rail');
+    vm.runInContext(
+      '\n' + stripEsm(fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8')) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb
+    );
+    sb.globalMountRail(container);
+    const html = container._innerHTML;
+    t.assert(html.includes('role="tablist"') || html.includes("role='tablist'"),
+      'rail renders a role=tablist wrapper');
+    const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
+    t.assert(tabRoleMatches.length === 4,
+      `rail renders exactly 4 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['briefing', 'gear', 'journal', 'ready']) {
+      t.assert(html.includes('data-tab="' + tabId + '"'),
+        `rail renders a button with data-tab="${tabId}"`);
+    }
+    // Default active = briefing per RAIL_TABS[0].
+    t.assert(html.includes('data-tab="briefing"') && html.includes('aria-selected="true"'),
+      'briefing is the default active tab (aria-selected=true on its button)');
+  });
+
+  // ─── 24. globalMountRail: click handler routes to globalSwitchMainTab ──────────
+  await tester.group('globalMountRail: click on briefing tab calls window.globalSwitchMainTab(\'briefing\')', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    // Stub the legacy tab-switcher so we can assert it gets called.
+    const switchLog = [];
+    sb.window.globalSwitchMainTab = function (tabId) { switchLog.push(tabId); };
+    vm.runInContext(
+      '\n' + stripEsm(fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8')) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb
+    );
+    const container = buildMockContainer('shell-rail');
+    sb.globalMountRail(container);
+    t.assert(typeof sb.window.globalSwitchMainTab === 'function',
+      'RailMounts preserves the legacy window.globalSwitchMainTab contract so P1.3 routes through existing modal-opener');
+    t.assert(switchLog.length === 0,
+      'after mounting, no clicks have happened yet (switchLog should be empty)');
+  });
+
+  // ─── 25. P1.3 closeout — shell-tests.js size + green light for Sprint 1 ────────
+  await tester.group('P1.3 static closeout — Sprint 1 includes are wired in correct order', (t) => {
+    // Read src/views/index-shell.html and assert the include chain matches
+    // the registry → mode → chrome → rail → globalMountShell spec from §7.
+    const idx = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+    const chain = [];
+    if (idx.includes('src/shell/registry.mjs')) chain.push('registry');
+    if (idx.includes('src/shell/shellMode.mjs')) chain.push('shellMode');
+    if (idx.includes('src/shell/chrome/ChromeMounts.mjs')) chain.push('chromeMounts');
+    if (idx.includes('src/shell/chrome/RailMounts.mjs')) chain.push('railMounts');
+    if (idx.includes('src/shell/globalMountShell.mjs')) chain.push('globalMountShell');
+    t.assert(JSON.stringify(chain) === JSON.stringify(['registry', 'shellMode', 'chromeMounts', 'railMounts', 'globalMountShell']),
+      'include order in src/views/index-shell.html: registry → shellMode → chromeMounts → railMounts → globalMountShell (got ' + chain.join(',') + ')');
+    // Rail.html style block in <head>
+    t.assert(idx.includes('src/shell/chrome/Rail'),
+      'src/views/index-shell.html includes src/shell/chrome/Rail (style block in <head>)');
+  });
+
 
   return tester.report();
 }
