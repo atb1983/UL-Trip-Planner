@@ -16,7 +16,7 @@
         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalReturnToDashboard();}"
         title="Return to Dashboard" aria-label="Return to Dashboard"
         style="font-size: 14px; padding: 4px 6px; background: transparent; border: 1px solid transparent; opacity: 0.45; transition: opacity 0.2s, background 0.2s, border-color 0.2s;"
-        onmouseover="this.style.opacity='1'; this.style.background='rgba(231,76,60,0.1)'; this.style.borderColor='rgba(231,76,60,0.3)';"
+        onmouseover="this.style.opacity='1'; this.style.background='rgba(231,76,60, var(--alpha-brand-hover-bg))'; this.style.borderColor='rgba(231,76,60, var(--alpha-brand-hover-border))';"
         onmouseout="this.style.opacity='0.45'; this.style.background='transparent'; this.style.borderColor='transparent';">🏠
         <div class="custom-tooltip" style="width: 100px; top: 125%; bottom: auto;">Return to Dashboard</div>
       </div>
@@ -33,18 +33,18 @@
       </div>
     </div>
     <div style="flex: 2 1 0; text-align: center; padding: 0 5px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
-      <h2 id="out-head" style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, 0.3); display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; line-height: 1.2;">
+      <h2 id="out-head" style="margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 900; color: #fff; text-shadow: 0 0 10px rgba(52, 152, 219, var(--alpha-brand-text-glow)); display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; line-height: 1.2;">
         <span id="out-location-name"></span>
         <span id="out-location-weather"></span>
       </h2>
-      <div id="trip-context-breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 9px; font-weight: 700; color: rgba(255,255,255,0.6); text-transform: uppercase; letter-spacing: 0.5px; line-height: 1;">
+      <div id="trip-context-breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 9px; font-weight: 700; color: rgba(255,255,255, var(--alpha-text-soft)); text-transform: uppercase; letter-spacing: 0.5px; line-height: 1;">
         <span id="trip-context-tab" data-i18n="tabs.briefing" style="color: var(--accent);">Briefing</span>
         <span style="opacity: 0.4;">•</span>
         <span id="trip-context-day" data-i18n="tripContext.day">Day 1 of 3</span>
       </div>
     </div>
     <div style="flex: 1 1 0; display: flex; align-items: center; gap: 10px; justify-content: flex-end;">
-      <div class="header-user-info-container has-tooltip" style="display: none; align-items: center; gap: 6px; background: rgba(255,255,255,0.05); padding: 4px 10px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;" onclick="globalOpenProfileModal()" title="Account options">
+      <div class="header-user-info-container has-tooltip" style="display: none; align-items: center; gap: 6px; background: var(--semantic-border-light); padding: 4px 10px; border-radius: 15px; border: 1px solid rgba(255,255,255, var(--alpha-border-medium)); cursor: pointer;" onclick="globalOpenProfileModal()" title="Account options">
         <div class="header-user-avatar" style="width: 20px; height: 20px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: white;">U</div>
         <span class="header-user-name" style="font-size: 10px; font-weight: 700; color: #fff; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">User</span>
       </div>
@@ -63,17 +63,17 @@
     </div>
   </div>
   <!-- Unified Telemetry Bar -->
-  <div id="glm-telemetry-hud" style="display: flex; justify-content: center; gap: 24px; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; flex-wrap: wrap;">
-    <div style="display: flex; align-items: center; gap: 6px; color: rgba(255,255,255,0.5);">
+  <div id="glm-telemetry-hud" style="display: flex; justify-content: center; gap: 24px; margin-top: 10px; border-top: 1px solid rgba(255,255,255, var(--alpha-border-soft)); padding-top: 10px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; flex-wrap: wrap;">
+    <div style="display: flex; align-items: center; gap: 6px; color: rgba(255,255,255, var(--alpha-text-muted));">
       🎒 Carry: <strong id="hud-carry-weight" style="color: #06b6d4; font-family: monospace; font-size: 11px;">0.00 kg</strong>
     </div>
-    <div style="display: flex; align-items: center; gap: 6px; color: rgba(255,255,255,0.5);">
+    <div style="display: flex; align-items: center; gap: 6px; color: rgba(255,255,255, var(--alpha-text-muted));">
       👕 Worn: <strong id="hud-worn-weight" style="color: #94a3b8; font-family: monospace; font-size: 11px;">0.00 kg</strong>
     </div>
-    <div style="display: flex; align-items: center; gap: 6px; color: rgba(255,255,255,0.5);">
+    <div style="display: flex; align-items: center; gap: 6px; color: rgba(255,255,255, var(--alpha-text-muted));">
       🍶 Food/Water: <strong id="hud-consumable-weight" style="color: #f59e0b; font-family: monospace; font-size: 11px;">0.00 kg</strong>
     </div>
-    <div style="display: flex; align-items: center; gap: 6px; color: rgba(255,255,255,0.5);">
+    <div style="display: flex; align-items: center; gap: 6px; color: rgba(255,255,255, var(--alpha-text-muted));">
       🌡️ Forecast: <strong id="hud-weather-severity" style="color: #10b981; font-family: monospace; font-size: 11px;">Mild ☀️</strong>
     </div>
   </div>

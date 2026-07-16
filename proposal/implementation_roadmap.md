@@ -1,6 +1,6 @@
 # Implementation Roadmap — Workspace Redesign
 
-**Status:** Draft v3 · 2026-07-16
+**Status:** Draft v3 · 2026-07-16 (P0.1 + P0.2 + P0.3 shipped)
 **Owner:** Trip Dialed engineering
 
 **Companion docs (read together):**
@@ -45,6 +45,25 @@ The roadmap assumes Phase 47 extractions per `ARCHITECTURE.md §10.4` are in fli
 - ⏳ Pending: 47b (Journal split), 47c (AllGearManager remaining), 47d (LogicTuner split), 47e (Dialog_SavedLocation), 47f (test companions)
 
 **Action item before P7 starts:** produce a gap-analysis PR-list per god file.
+
+---
+
+### 0.2 Delivered — P0.1 + P0.2 + P0.3 ship log (2026-07-16)
+
+**First two PRs from the roadmap shipped together.** The Plan A scope for P0.2 was `prefers-reduced-motion + prefers-color-scheme: dark` blocks; the actual ship pivoted to alpha-tier tokens + the MainHeader sweep because the user-requested P0.1 follow-up ("start P0.2 — add alpha-tier tokens") outranked the dark-mode work for the first ship. Reduced motion shipped in P0.2 anyway (it's a one-line block). Dark mode became P0.3.
+
+| PR | Status | What landed | Key metrics | Files changed |
+|---|---|---|---|---|
+| **`P0.1`** | ✅ Shipped 2026-07-16 | `theme.css` emitted from `Theme.mjs` + wired into `vite.config.mjs` (`htmlEmitPlugin.buildStart` injects `<link rel="stylesheet" href="styles/theme.css">` into every HTML entry's `<head>`; `staticFilesPlugin.closeBundle` mirrors `proposal/styles/theme.css` → `public/styles/theme.css`). Added `npm run build:theme` + prepended to prebuild chain. 19-test suite (`scripts/build-theme-css.tests.js`) added to `npm test`. | **88 tokens emitted** (24 PALETTE + 15 SEMANTIC + 36 GEAR + 4 ATMOSPHERE + 9 VIZ). **MainHeader sweep: 1 literal tokenized** → `var(--semantic-border-light)` (7 more deferred to P0.2). | `scripts/build-theme-css.mjs` (new) · `scripts/build-theme-css.tests.js` (new) · `proposal/styles/theme.css` (generated) · `vite.config.mjs` (link injection + copy + warn-on-missing guard) · `package.json` (`build:theme` script + npm test chain). |
+| **`P0.2`** | ✅ Shipped 2026-07-16 | New `THEME.ALPHA` section (7 composable translucency tiers: `BORDER_SOFT: 0.06`, `BORDER_MEDIUM: 0.1`, `TEXT_MUTED: 0.5`, `TEXT_SOFT: 0.6`, `BRAND_HOVER_BG: 0.1`, `BRAND_HOVER_BORDER: 0.3`, `BRAND_TEXT_GLOW: 0.3`). Emitter extended to loop `THEME.ALPHA` (loud-failure contract — no `|| {}` defensive fallback, verified by static source check + runtime TypeError test). Swept all **7 remaining inline `rgba()`** literals in `src/components/MainHeader.html` to `rgba(R, G, B, var(--alpha-X))` composition. `prefers-reduced-motion` baseline shipped in `theme.css` (kills `animation-duration` / `transition-duration` / `scroll-behavior`). | **95 tokens emitted** (was 88; +7 alpha). **MainHeader sweep: 8 of 8** inline `rgba()` literals tokenized. **28/28 tests pass** (P0.1's 19 + 7 alpha spot checks + 1 static-fallback check + 1 runtime loud-failure test). **Three-layer contract**: static check (direct fallback) + runtime test (indirection fallback) + floor (silent drop). | `src/utils/Theme.mjs` (`ALPHA:` section) · `scripts/build-theme-css.mjs` (alpha loop + `export function buildThemeCss`) · `scripts/build-theme-css.tests.js` (9 new tests) · `src/components/MainHeader.html` (7 sweeps). |
+| **`P0.3`** | ✅ Shipped 2026-07-16 | `prefers-color-scheme: dark` override scaffold in `theme.css`. Emits `@media (prefers-color-scheme: dark) { :root { --palette-*: …; --semantic-*: …; --alpha-*: …; } }` re-using P0.2's alpha tier system. For P0.3 the dark block is a **structural no-op** (shallow clones of baseline PALETTE/SEMANTIC/ALPHA = 46 declarations re-emitted). Establishes the mechanism so a future PR can vary per-token by mutating `THEME.DARK.*` entries — e.g. `THEME.DARK.PALETTE = { ...THEME.DARK.PALETTE, BLACK_GLASS: 'rgba(0,0,0,0.4)' }`. GEAR_CATEGORIES/ATMOSPHERE/VISUALIZATION intentionally not re-emitted (mode-agnostic). 95 base tokens unchanged (28→35 tests). | +1709 chars in `build-theme-css.mjs`, dark block in `proposal/styles/theme.css` | Theme.mjs top-level consts + DARK section; 7 dark-block tests (existence, PALETTE/SEMANTIC/ALPHA spot checks, 46-decl parity, static-source no-`\|\| {}` check, runtime TypeError contract) |
+
+**Why the P0.2 pivot matters:** the user's stated goal for P0.1 was "design tokens become real CSS variables instead of inline `rgba()` literals." Shipping just the mechanism (88 tokens emitted but no sweeping) would have left 7 inline literals in MainHeader unchanged — the alpha-tier system is what closes that gap. P0.3 then added the dark-mode flips on top of the now-stable alpha + semantic layers.
+
+**What did NOT ship yet (counted in P0):**
+- Footer.html sweep — Footer.html has zero `rgba()` literals per current source (verified 2026-07-16), so there's nothing to sweep. Considered done.
+- Shell sweep — the new shell ships in P1; CSS tokens flow through automatically because `<link rel="stylesheet" href="styles/theme.css">` is now in every HTML entry's `<head>` (P0.1).
+- `theme-tokens.mjs` helper (the `tokens('gear-environment', { alpha: 0.15 })` ergonomic wrapper from P0 plan §Scope). Still useful, still deferred; can land with P5 panel work as part of `CardRegistry.mjs`.
 
 ---
 
@@ -140,17 +159,17 @@ Each phase is shippable independently. Phases are numbered `P0`–`P8`. Each has
 **Scope:**
 - `src/utils/Theme.mjs` already exports PALETTE/SEMANTIC/GEAR_CATEGORIES/ATMOSPHERE — write `src/styles/theme.css` from it (`ARCHITECTURE.md §3.4`).
 - Add `theme-tokens.mjs` helper: `const style = tokens('gear-environment', { alpha: 0.15 })`.
-- Sweep **only the 3 mockup-target files** (`MainHeader.html`, `Footer.html`, the eventual shell) to use CSS variables. Don't sweep the whole codebase yet.
-- Add `prefers-color-scheme: dark` overrides in `theme.css` (the app is dark-only today, but the variables make light mode a 1-day follow-up).
-- Add `prefers-reduced-motion` block per `AGENTS.md §5.7`.
+- Sweep **only the 3 mockup-target files** (`MainHeader.html`, `Footer.html`, the eventual shell) to use CSS variables. Don't sweep the whole codebase yet. **P0.2 progress:** `MainHeader.html` 8 of 8 literals tokenized; `Footer.html` has none; shell ships in P1.
+- Add `prefers-color-scheme: dark` overrides in `theme.css` (the app is dark-only today, but the variables make light mode a 1-day follow-up). **Shipped in P0.3** — structural no-op; per-token variation deferred to a follow-up PR.
+- Add `prefers-reduced-motion` block per `AGENTS.md §5.7`. **Shipped in P0.2.**
 
 **SOLID alignments:** n/a (foundation).
 
 **Acceptance criteria:**
-- `theme.css` defines `--color-*`, `--radius-*`, `--shadow-*` for the full mockup palette.
-- The 3 mockup-target files reference tokens, not `rgba()`.
-- `npm run build` produces `public/styles/theme.css` with the tokens baked in.
-- Dark-mode flip works via `@media`.
+- `theme.css` defines `--color-*`, `--radius-*`, `--shadow-*` for the full mockup palette. **P0.1+P0.2 status:** `--palette-*`, `--semantic-*`, `--gear-*-color/alpha/label`, `--atmosphere-*`, `--viz-*-*`, `--alpha-*` all emitted (88 + 7 = 95 tokens). `--radius-*` / `--shadow-*` deferred to P5 (per mockup design tokens).
+- The 3 mockup-target files reference tokens, not `rgba()`. **P0.2 status:** `MainHeader.html` ✅ (8 of 8). `Footer.html` had no literals (✅ trivially). Shell sweep lands in P1.
+- `npm run build` produces `public/styles/theme.css` with the tokens baked in. **P0.1 status:** ✅ — `<link>` injected into every HTML entry, `public/styles/theme.css` mirrored from `proposal/styles/`.
+- Dark-mode flip works via `@media`. **Shipped in P0.3** (structural scaffold) — per-token variation deferred to a follow-up PR that mutates `THEME.DARK.*` entries. See §7 PR sequence for the shipped entry.
 
 **Risks:** token name collisions with existing inline literals. Mitigation: `grep` for each token name before sweeping.
 
@@ -463,8 +482,9 @@ This phase runs **in parallel** with P3-P5 (different teams, different files) bu
 Each phase splits into atomic PRs. **One PR = one shippable concern.** Suggested sequence (engineer 1 = view-layer, engineer 2 = service/god-file):
 
 **Sprint 1 (W1):**
-- `P0.1` — `theme.css` emitted from `Theme.mjs`. Builds + works.
-- `P0.2` — `prefers-reduced-motion` + `prefers-color-scheme: dark` blocks.
+- `P0.1` ✅ Shipped 2026-07-16 — `theme.css` emitted from `Theme.mjs`. Builds + works. 88 tokens, 19 tests.
+- `P0.2` ✅ Shipped 2026-07-16 — alpha-tier tokens + MainHeader sweep + reduced-motion baseline. 95 tokens, 28 tests. Dark-mode blocks → `P0.3`.
+- `P0.3` ✅ Shipped 2026-07-16 — `prefers-color-scheme: dark` overrides in `theme.css` (re-emit PALETTE/SEMANTIC/ALPHA inside `@media (prefers-color-scheme: dark) { :root { … } }`). Structural no-op scaffold (46 declarations, 95 base tokens unchanged, 28→35 tests); per-token variation (e.g. deepen `BLACK_GLASS` for dark UA) deferred to a follow-up PR that mutates `THEME.DARK.*`.
 - `P1.1` — `src/shell/registry.mjs` + `InspectorSlot.mjs` skeletons (no real chrome yet) + minimum feature flag infra (`?shell=new` query-param reader in `globalMountShell`).
 - `P6.0` — extract `OpenWeatherProvider` + `MockWeatherProvider` into standalone classes (no DI yet — `WeatherService` is NOT modified). Foundation for P6.1.
 - `P7.1` — `gearValidator.js` + `gearLibraryStore.js` extracted from `Component_AllGearManager.html` (proof-of-pattern).
