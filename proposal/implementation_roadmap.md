@@ -1,6 +1,6 @@
 # Implementation Roadmap — Workspace Redesign
 
-**Status:** Draft v4 · 2026-07-16 (P0.1 + P0.2 + P0.3 + P6.0 + P1.1 + P1.2 + P1.3 + P1.4 + P1.5 + P1.6 + P1.8 + P1.9 + P2.1 + P2.2 + P2 closeout + P2.4 + P2.5 + P2.8 shipped — dashboard visually + functionally complete with canvas head + 4-card inspector pane, Resume Draft + Import CSV buttons wired to real code paths; P2.6 (UserStatsRepository) + P2.7 (AchievementRepository) scoped but not yet implemented)
+**Status:** Draft v5 · 2026-07-16 (P0.1 + P0.2 + P0.3 + P6.0 + P1.1 + P1.2 + P1.3 + P1.4 + P1.5 + P1.6 + P1.8 + P1.9 + P2.1 + P2.2 + P2 closeout + P2.4 + P2.5 + P2.8 + P2.9 polish shipped — dashboard visually + functionally complete with canvas head + 4-card inspector pane, Resume Draft + Import CSV buttons wired to real code paths, QuickActionWidget typography + padding polish landed; P2.6 (UserStatsRepository) + P2.7 (AchievementRepository) scoped but not yet implemented)
 **Owner:** Trip Dialed engineering
 
 **Companion docs (read together):**
