@@ -357,7 +357,107 @@
   .gc-cards { grid-template-columns: repeat(2, 1fr); }
   .widget-cards { grid-template-columns: repeat(2, 1fr); }
   .crew-composition { grid-template-columns: repeat(2, 1fr); }
+  .up-grid { grid-template-columns: 1fr; }
+  .up-connected-grid { grid-template-columns: repeat(2, 1fr); }
+  .wiz-methods { grid-template-columns: 1fr; }
 }
+
+/* ============================================================== */
+/* v4 — User Profile (Panel 11) + Import Data Wizard (Panel 12)    */
+/* ============================================================== */
+
+/* Panel 11 — User Profile */
+.up-hero { display: flex; align-items: center; gap: 20px; padding: 22px; background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(167,139,250,0.06)); border: 1px solid rgba(6,182,212,0.25); border-radius: 16px; margin-bottom: 20px; }
+.up-avatar-wrap { position: relative; flex-shrink: 0; }
+.up-avatar-lg { width: 84px; height: 84px; border-radius: 50%; background: linear-gradient(135deg, #06b6d4, #a78bfa); display: flex; align-items: center; justify-content: center; font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 30px; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,0.40), inset 0 1px 1px rgba(255,255,255,0.10); border: 3px solid rgba(255,255,255,0.15); }
+.up-tier-badge { position: absolute; bottom: -4px; right: -8px; font-size: 9px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; padding: 4px 8px; border-radius: 99px; box-shadow: 0 4px 12px rgba(0,0,0,0.50); border: 2px solid var(--bg-dark); }
+.up-tier-badge.pro { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #1a1a1a; }
+.up-tier-badge.dev { background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; }
+.up-tier-badge.basic { background: rgba(255,255,255,0.10); color: var(--text-secondary); border: 1px solid rgba(255,255,255,0.15); }
+.up-meta { flex: 1; min-width: 0; }
+.up-name { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 22px; color: var(--text-primary); letter-spacing: -0.2px; }
+.up-handle { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+.up-stats { display: flex; gap: 22px; margin-top: 12px; flex-wrap: wrap; }
+.up-stat { font-size: 11px; }
+.up-stat .v { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; color: var(--accent); display: block; line-height: 1; }
+.up-stat .l { color: var(--text-tertiary); font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 4px; font-weight: 700; }
+.up-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.up-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.up-section { background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 18px; }
+.up-section-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.up-section-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+.up-section-action { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; cursor: pointer; }
+.up-field { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.04); font-size: 12px; }
+.up-field:first-of-type { border-top: none; padding-top: 0; }
+.up-field .label { color: var(--text-secondary); }
+.up-field .value { color: var(--text-primary); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.up-link-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.04); }
+.up-link-row:first-of-type { border-top: none; padding-top: 0; }
+.up-link-icon { width: 32px; height: 32px; border-radius: 9px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.up-link-info { flex: 1; min-width: 0; }
+.up-link-name { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+.up-link-desc { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; }
+.up-connected-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.up-connected { padding: 14px 10px; background: rgba(0,0,0,0.20); border: 1px solid rgba(255,255,255,0.04); border-radius: 10px; text-align: center; transition: all 0.15s ease; }
+.up-connected:hover { border-color: rgba(6,182,212,0.30); }
+.up-connected-icon { font-size: 22px; margin-bottom: 6px; }
+.up-connected-name { font-size: 10px; color: #cbd5e1; font-weight: 700; }
+.up-connected-status { font-size: 9px; color: var(--success); margin-top: 4px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; }
+.up-connected-status.off { color: var(--text-tertiary); }
+.up-danger { background: rgba(239,68,68,0.04); border-color: rgba(239,68,68,0.20); margin-top: 18px; }
+.up-danger .up-section-title { color: #fca5a5; }
+.up-danger .btn { color: #fca5a5; border-color: rgba(239,68,68,0.30); }
+.up-danger .btn:hover { background: rgba(239,68,68,0.10); }
+
+/* Panel 12 — Import Data Wizard */
+.wiz-steps { display: flex; gap: 0; padding: 6px; background: rgba(0,0,0,0.25); border-radius: 12px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.04); }
+.wiz-step { flex: 1; padding: 10px 14px; border-radius: 8px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.15s ease; }
+.wiz-step.on { background: rgba(6,182,212,0.15); box-shadow: inset 0 0 0 1px rgba(6,182,212,0.30); }
+.wiz-step.done { background: rgba(16,185,129,0.10); }
+.wiz-step-num { width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: var(--text-secondary); flex-shrink: 0; }
+.wiz-step.on .wiz-step-num { background: var(--accent); color: var(--bg-dark); }
+.wiz-step.done .wiz-step-num { background: var(--success); color: #fff; }
+.wiz-step-name { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.wiz-step.on .wiz-step-name, .wiz-step.done .wiz-step-name { color: var(--text-primary); }
+.wiz-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+.wiz-method { padding: 20px; background: rgba(15, 23, 42, 0.4); border: 1.5px solid rgba(255,255,255,0.06); border-radius: 14px; cursor: pointer; transition: all 0.15s ease; position: relative; }
+.wiz-method:hover { border-color: rgba(6,182,212,0.30); transform: translateY(-2px); }
+.wiz-method.on { border-color: var(--accent); background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(167,139,250,0.04)); box-shadow: 0 8px 24px rgba(6,182,212,0.18); }
+.wiz-method-icon { width: 48px; height: 48px; border-radius: 12px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 12px; }
+.wiz-method.on .wiz-method-icon { background: linear-gradient(135deg, #06b6d4, #0891b2); box-shadow: 0 6px 16px rgba(6,182,212,0.30); }
+.wiz-method-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 15px; color: var(--text-primary); }
+.wiz-method-desc { font-size: 11px; color: var(--text-secondary); margin-top: 6px; line-height: 1.5; }
+.wiz-method-meta { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.wiz-method-check { position: absolute; top: 14px; right: 14px; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; color: transparent; transition: all 0.15s ease; font-size: 12px; font-weight: 900; }
+.wiz-method.on .wiz-method-check { background: var(--accent); color: #fff; }
+
+.drop-zone { border: 2px dashed rgba(255,255,255,0.15); border-radius: 14px; padding: 36px 20px; text-align: center; background: rgba(0,0,0,0.20); transition: all 0.2s ease; cursor: pointer; margin-bottom: 20px; }
+.drop-zone:hover, .drop-zone.over { border-color: var(--accent); background: rgba(6,182,212,0.05); }
+.drop-zone-icon { font-size: 44px; margin-bottom: 8px; }
+.drop-zone-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; color: var(--text-primary); }
+.drop-zone-desc { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.drop-zone-or { font-size: 9px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 1px; margin: 14px 0; font-weight: 700; }
+.drop-zone-formats { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+
+.wiz-progress { padding: 12px 16px; background: rgba(0,0,0,0.25); border-radius: 12px; margin-bottom: 18px; display: flex; align-items: center; gap: 14px; border: 1px solid rgba(255,255,255,0.04); }
+.wiz-progress-bar { flex: 1; height: 6px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; }
+.wiz-progress-fill { height: 100%; background: linear-gradient(90deg, #06b6d4, #10b981); border-radius: 3px; transition: width 0.3s ease; }
+.wiz-progress-label { font-size: 10px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; font-weight: 800; }
+.wiz-progress-text { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; color: var(--accent); min-width: 36px; text-align: right; }
+
+.wiz-preview { padding: 18px; background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; margin-bottom: 18px; }
+.wiz-preview-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+.wiz-preview-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; color: var(--text-primary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wiz-preview-table { width: 100%; font-size: 11px; border-collapse: collapse; }
+.wiz-preview-table th { text-align: left; padding: 8px 10px; font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-tertiary); border-bottom: 1px solid rgba(255,255,255,0.06); }
+.wiz-preview-table td { padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.wiz-preview-table tr:last-child td { border-bottom: none; }
+.wiz-preview-table .ok { color: var(--success); font-weight: 700; }
+.wiz-preview-table .warn-cell { background: rgba(245,158,11,0.06); }
+.wiz-preview-table .warn { color: var(--warning); font-weight: 700; }
+
+.wiz-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.06); flex-wrap: wrap; gap: 10px; }
+.wiz-footer-info { font-size: 11px; color: var(--text-secondary); }
 </style>
 </head>
 <body>
@@ -367,7 +467,7 @@
 <!-- ╚════════════════════════════════════════════════════════════════╝ -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 1 of 10</div>
+    <div class="sh-tag">Inner Panel · 1 of 12</div>
     <h2>⚙️ Preferences</h2>
     <p>Workspace configuration · plugins, API keys, notifications, account. 6-tab layout with per-tab save.</p>
   </div>
@@ -460,7 +560,7 @@
 <!-- ╚════════════════════════════════════════════════════════════════╝ -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 2 of 10</div>
+    <div class="sh-tag">Inner Panel · 2 of 12</div>
     <h2>🗺️ Map</h2>
     <p>Leaflet-based map · saved locations, route lines, layer toggles, search.</p>
   </div>
@@ -533,7 +633,7 @@
 <!-- ╚════════════════════════════════════════════════════════════════╝ -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 3 of 10</div>
+    <div class="sh-tag">Inner Panel · 3 of 12</div>
     <h2>🌟 Favourites</h2>
     <p>Starred locations · searchable list with category filters + map preview per item.</p>
   </div>
@@ -595,7 +695,7 @@
 <!-- ╚════════════════════════════════════════════════════════════════╝ -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 4 of 10</div>
+    <div class="sh-tag">Inner Panel · 4 of 12</div>
     <h2>📦 Gear Closet</h2>
     <p>Master gear inventory · category tabs, search, table view with weight per item.</p>
   </div>
@@ -660,7 +760,7 @@
 <!-- ╚════════════════════════════════════════════════════════════════╝ -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 5 of 10</div>
+    <div class="sh-tag">Inner Panel · 5 of 12</div>
     <h2>⚡ Gear Optimizer</h2>
     <p>Pack-optimizer rules engine · scenario sliders + bulk rule operations + advisory simulator.</p>
   </div>
@@ -765,7 +865,7 @@
 <!-- =========================== Panel 6 — Adventure Crew =========================== -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 6 of 10</div>
+    <div class="sh-tag">Inner Panel · 6 of 12</div>
     <h2 class="sh-title">Adventure Crew</h2>
     <p class="sh-desc">Your teammates, gear preferences, and recent shared trips.</p>
   </div>
@@ -821,7 +921,7 @@
 <!-- =========================== Panel 7 — Widget Gallery =========================== -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 7 of 10</div>
+    <div class="sh-tag">Inner Panel · 7 of 12</div>
     <h2 class="sh-title">Widget Gallery</h2>
     <p class="sh-desc">Customize your dashboard by enabling the widgets you actually use.</p>
   </div>
@@ -918,7 +1018,7 @@
 <!-- =========================== Panel 8 — Celestial Outlook =========================== -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 8 of 10</div>
+    <div class="sh-tag">Inner Panel · 8 of 12</div>
     <h2 class="sh-title">Celestial Outlook</h2>
     <p class="sh-desc">Upcoming astronomical events that affect trip planning and night photography.</p>
   </div>
@@ -972,7 +1072,7 @@
 <!-- =========================== Panel 9 — Lunar Forecast =========================== -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 9 of 10</div>
+    <div class="sh-tag">Inner Panel · 9 of 12</div>
     <h2 class="sh-title">Lunar Forecast</h2>
     <p class="sh-desc">60-day moon phase forecast — bright nights vs dark nights for trip planning.</p>
   </div>
@@ -1026,7 +1126,7 @@
 <!-- =========================== Panel 10 — History =========================== -->
 <section>
   <div class="section-header">
-    <div class="sh-tag">Inner Panel · 10 of 10</div>
+    <div class="sh-tag">Inner Panel · 10 of 12</div>
     <h2 class="sh-title">Trip History</h2>
     <p class="sh-desc">Every trip you've logged — distance, elevation, and how long ago.</p>
   </div>
@@ -1135,6 +1235,226 @@
           <span class="history-stat">⛰️ 4.1 km</span>
           <span class="history-stat">⏱️ 42 hrs</span>
         </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== Panel 11 — User Profile =========================== -->
+<section>
+  <div class="section-header">
+    <div class="sh-tag">Inner Panel · 11 of 12</div>
+    <h2 class="sh-title">User Profile</h2>
+    <p class="sh-desc">Your account, subscription, connected services, and danger zone.</p>
+  </div>
+  <div class="panel" role="region" aria-labelledby="up-h">
+    <h3 id="up-h" style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden;">User Profile</h3>
+    <div class="up-hero">
+      <div class="up-avatar-wrap">
+        <div class="up-avatar-lg" aria-hidden="true">MA</div>
+        <div class="up-tier-badge pro" aria-label="Pro tier">⭐ PRO</div>
+      </div>
+      <div class="up-meta">
+        <div class="up-name">María Álvarez</div>
+        <div class="up-handle">@maria.trips · maria@example.com · 📍 Madrid, ES</div>
+        <div class="up-stats">
+          <div class="up-stat"><span class="v">28</span><span class="l">Trips</span></div>
+          <div class="up-stat"><span class="v">142</span><span class="l">Gear items</span></div>
+          <div class="up-stat"><span class="v">412 km</span><span class="l">Distance</span></div>
+          <div class="up-stat"><span class="v">Since 2023</span><span class="l">Member</span></div>
+        </div>
+      </div>
+      <div class="up-actions">
+        <button class="btn">✏️ Edit profile</button>
+        <button class="btn">🚪 Sign out</button>
+      </div>
+    </div>
+
+    <div class="up-grid">
+      <div class="up-section">
+        <div class="up-section-h">
+          <div class="up-section-title">🔑 Account</div>
+          <span class="up-section-action">Manage</span>
+        </div>
+        <div class="up-field"><span class="label">Email</span><span class="value">maria@example.com</span></div>
+        <div class="up-field"><span class="label">Password</span><span class="value">•••••••• <span class="pill">changed 14d ago</span></span></div>
+        <div class="up-field"><span class="label">Two-factor auth</span><span class="value">✅ Enabled</span></div>
+        <div class="up-field"><span class="label">Sessions</span><span class="value">3 active devices</span></div>
+      </div>
+
+      <div class="up-section">
+        <div class="up-section-h">
+          <div class="up-section-title">⭐ Subscription</div>
+          <span class="up-section-action">Manage plan</span>
+        </div>
+        <div class="up-field"><span class="label">Plan</span><span class="value">⭐ Pro · $4.99/mo</span></div>
+        <div class="up-field"><span class="label">Status</span><span class="value"><span class="pill" style="background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.30);">Active</span></span></div>
+        <div class="up-field"><span class="label">Renews on</span><span class="value">Sep 14, 2026</span></div>
+        <div class="up-field"><span class="label">Payment</span><span class="value">Visa •••• 4242</span></div>
+      </div>
+    </div>
+
+    <div class="up-section" style="margin-top: 18px;">
+      <div class="up-section-h">
+        <div class="up-section-title">🔗 Connected Services</div>
+        <span class="up-section-action">+ Connect more</span>
+      </div>
+      <div class="up-connected-grid">
+        <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">🌤️</div><div class="up-connected-name">OpenWeather</div><div class="up-connected-status">Connected</div></div>
+        <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">🗺️</div><div class="up-connected-name">Mapbox</div><div class="up-connected-status">Connected</div></div>
+        <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">📍</div><div class="up-connected-name">Strava</div><div class="up-connected-status off">Not connected</div></div>
+        <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">📸</div><div class="up-connected-name">Google Photos</div><div class="up-connected-status off">Not connected</div></div>
+        <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">☁️</div><div class="up-connected-name">iCloud</div><div class="up-connected-status">Connected</div></div>
+        <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">🏔️</div><div class="up-connected-name">AllTrails</div><div class="up-connected-status off">Not connected</div></div>
+        <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">📅</div><div class="up-connected-name">Google Calendar</div><div class="up-connected-status">Connected</div></div>
+        <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">💬</div><div class="up-connected-name">Discord</div><div class="up-connected-status off">Not connected</div></div>
+      </div>
+    </div>
+
+    <div class="up-section up-danger">
+      <div class="up-section-h">
+        <div class="up-section-title">⚠️ Danger Zone</div>
+      </div>
+      <div class="up-link-row">
+        <div class="up-link-icon" aria-hidden="true">📤</div>
+        <div class="up-link-info">
+          <div class="up-link-name">Export all data</div>
+          <div class="up-link-desc">Download a complete archive of trips, gear, journal entries, and preferences as JSON</div>
+        </div>
+        <button class="btn">Export</button>
+      </div>
+      <div class="up-link-row">
+        <div class="up-link-icon" aria-hidden="true">🗑️</div>
+        <div class="up-link-info">
+          <div class="up-link-name">Delete account</div>
+          <div class="up-link-desc">Permanently delete your account and all associated data. This action cannot be undone.</div>
+        </div>
+        <button class="btn">Delete</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================== Panel 12 — Import Data Wizard =========================== -->
+<section>
+  <div class="section-header">
+    <div class="sh-tag">Inner Panel · 12 of 12</div>
+    <h2 class="sh-title">Import Data Wizard</h2>
+    <p class="sh-desc">Bring your gear into Trip Dialed — 4 ways to start, depending on where your data lives.</p>
+  </div>
+  <div class="panel" role="region" aria-labelledby="wiz-h">
+    <div class="wiz-steps" role="list" aria-label="Wizard steps">
+      <div class="wiz-step on" role="listitem" aria-current="step">
+        <div class="wiz-step-num" aria-hidden="true">1</div>
+        <div>
+          <div class="wiz-step-name">Choose source</div>
+        </div>
+      </div>
+      <div class="wiz-step" role="listitem">
+        <div class="wiz-step-num" aria-hidden="true">2</div>
+        <div>
+          <div class="wiz-step-name">Preview &amp; map fields</div>
+        </div>
+      </div>
+      <div class="wiz-step" role="listitem">
+        <div class="wiz-step-num" aria-hidden="true">3</div>
+        <div>
+          <div class="wiz-step-name">Import</div>
+        </div>
+      </div>
+    </div>
+
+    <h3 id="wiz-h" style="font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 16px; margin: 6px 0 14px;">📥 Step 1 — How would you like to import?</h3>
+
+    <div class="wiz-methods" role="radiogroup" aria-label="Import source method">
+      <div class="wiz-method on" role="radio" aria-checked="true" tabindex="0">
+        <div class="wiz-method-check" aria-hidden="true">✓</div>
+        <div class="wiz-method-icon" aria-hidden="true">📄</div>
+        <div class="wiz-method-name">Upload CSV</div>
+        <div class="wiz-method-desc">Drag &amp; drop a CSV file from Pack Wizard, Lighter Pack, or any spreadsheet. We auto-detect columns.</div>
+        <div class="wiz-method-meta">
+          <span class="chip">📊 Spreadsheet</span>
+          <span class="chip">.csv .tsv</span>
+        </div>
+      </div>
+
+      <div class="wiz-method" role="radio" aria-checked="false" tabindex="-1">
+        <div class="wiz-method-check" aria-hidden="true">✓</div>
+        <div class="wiz-method-icon" aria-hidden="true">🎁</div>
+        <div class="wiz-method-name">Use default values</div>
+        <div class="wiz-method-desc">Start with our curated starter pack: shelter, sleep, cook, water essentials. Skip the setup.</div>
+        <div class="wiz-method-meta">
+          <span class="chip">⚡ One-click</span>
+          <span class="chip">32 items</span>
+        </div>
+      </div>
+
+      <div class="wiz-method" role="radio" aria-checked="false" tabindex="-1">
+        <div class="wiz-method-check" aria-hidden="true">✓</div>
+        <div class="wiz-method-icon" aria-hidden="true">🖱️</div>
+        <div class="wiz-method-name">Drag &amp; drop items</div>
+        <div class="wiz-method-desc">Drag gear cards from your favorites or recent gear into the import area. Build the closet piece by piece.</div>
+        <div class="wiz-method-meta">
+          <span class="chip">🎒 From favorites</span>
+          <span class="chip">Pick &amp; choose</span>
+        </div>
+      </div>
+
+      <div class="wiz-method" role="radio" aria-checked="false" tabindex="-1">
+        <div class="wiz-method-check" aria-hidden="true">✓</div>
+        <div class="wiz-method-icon" aria-hidden="true">➕</div>
+        <div class="wiz-method-name">Create from scratch</div>
+        <div class="wiz-method-desc">Build your closet manually with our guided 4-step setup wizard. Best for new users.</div>
+        <div class="wiz-method-meta">
+          <span class="chip">🧭 Guided</span>
+          <span class="chip">~5 min</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="drop-zone" tabindex="0" role="button" aria-label="Drop CSV file here or click to browse">
+      <div class="drop-zone-icon" aria-hidden="true">📥</div>
+      <div class="drop-zone-title">Drop your CSV file here</div>
+      <div class="drop-zone-desc">or click to browse — we'll detect columns automatically</div>
+      <div class="drop-zone-or">or</div>
+      <button class="btn primary" type="button" onclick="event.stopPropagation()">📂 Choose file</button>
+      <div class="drop-zone-formats">
+        <span class="chip">.csv</span>
+        <span class="chip">.tsv</span>
+        <span class="chip">.xlsx</span>
+      </div>
+    </div>
+
+    <div class="wiz-progress">
+      <span class="wiz-progress-label">Preview</span>
+      <div class="wiz-progress-bar"><div class="wiz-progress-fill" style="width: 86%;"></div></div>
+      <span class="wiz-progress-text">86%</span>
+    </div>
+
+    <div class="wiz-preview">
+      <div class="wiz-preview-h">
+        <div class="wiz-preview-title">📋 Detected <code style="color: var(--accent); font-size: 12px;">pack-wizard-export-2026-07-12.csv</code> · 47 rows · 8 columns</div>
+        <span class="chip ok"><span class="dot"></span> Format recognized</span>
+      </div>
+      <table class="wiz-preview-table" aria-label="CSV preview">
+        <thead>
+          <tr><th>✓ Name</th><th>✓ Category</th><th>✓ Weight (g)</th><th>✓ Notes</th><th>✓ Brand</th><th>✓ Price</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>ZPacks Plex Solo</td><td><span class="pill on">SHELTER</span></td><td>510</td><td>Trekking pole</td><td>ZPacks</td><td>$649</td></tr>
+          <tr><td>NeoAir XLite NXT</td><td><span class="pill on">SLEEP</span></td><td>354</td><td>R=4.5</td><td>Therm-a-Rest</td><td>$200</td></tr>
+          <tr><td>Aegismax 20°F quilt</td><td><span class="pill on">SLEEP</span></td><td>540</td><td>Down 850fp</td><td>Aegismax</td><td>$140</td></tr>
+          <tr><td>ULA Circuit 68L</td><td><span class="pill on">PACK</span></td><td>1200</td><td>Frameless</td><td>ULA</td><td>$345</td></tr>
+          <tr class="warn-cell"><td class="warn">⚠ MSR PocketRocket 2</td><td><span class="pill on">COOK</span></td><td>73</td><td>— (empty)</td><td>MSR</td><td>$60</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="wiz-footer">
+      <span class="wiz-footer-info">47 rows detected · 3 columns auto-mapped · 0 errors</span>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn">← Back</button>
+        <button class="btn primary">Next: Map fields →</button>
       </div>
     </div>
   </div>
