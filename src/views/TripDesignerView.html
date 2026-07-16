@@ -450,7 +450,13 @@
     background: rgba(15,23,42,0.40);
     border: 1px solid var(--td-border);
     border-radius: var(--td-radius-lg);
-    padding: 16px;
+    /* Card padding kept SYMMETRIC at 14px. The 12px-left asymmetry from
+       mockup `.canvas { padding: 14 14 14 12 }` belongs on the outer
+       wrapper (which has 56px rail adjacency), NOT on individual cards.
+       Inter-section rhythm: 14 (form bottom inside A) + 12 (parent gap)
+       + 14 (form top inside B) = 40px (was 16+12+16=44 before — the
+       doubled gap the user reported in the P3.x audit 2026-07-16). */
+    padding: 14px;
     box-shadow: var(--td-shadow-card);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -464,7 +470,22 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    /* SINGLE SOURCE OF TRUTH for the sec-h → body spacing (14px). The
+       .td-section-body wrapper inside this section relies on this
+       margin-bottom for its top gap; body itself has NO margin-top, so
+       adding/editing one rule can't accidentally double-spacing. */
     margin-bottom: 14px;
+  }
+  /* Section body wrapper — fixes the "missing gap" between field groups
+     inside each form section (WHERE / WHAT / CONDITIONS use this class
+     in TripDesignerView.mjs). Restores the 14px rhythm that was lost when
+     the rule was previously removed as dead code. Scoped to .td-form-
+     section descendants so accidental matches elsewhere in the codebase
+     don't pull in 14px gaps unexpectedly. */
+  .td-form-section > .td-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
   .td-form-section .sec-h .num {
     width: 22px;
