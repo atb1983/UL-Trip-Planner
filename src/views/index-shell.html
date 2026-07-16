@@ -927,6 +927,15 @@
   <?!= include('src/shell/shellMode.mjs'); ?>
   <?!= include('src/shell/chrome/ChromeMounts.mjs'); ?>
   <?!= include('src/shell/chrome/RailMounts.mjs'); ?>
+
+  <!-- P2.1 PR-N: DashboardView WelcomeHero. Registers the canvas slot with
+       globalShellRegistry so the dashboard hero renders on shell activation.
+       See src/views/DashboardView.html for the CSS + i18nDict (en + es per
+       AGENTS.md §i18n flat-key pattern), and src/views/DashboardView.mjs
+       for the mount/unmount/refresh contract. Test surface:
+       src/views/DashboardView.tests.js (8 groups, SimpleTester pattern). -->
+  <?!= include('src/views/DashboardView'); ?>
+  <?!= include('src/views/DashboardView.mjs'); ?>
   <?!= include('src/shell/globalMountShell.mjs'); ?>
   if (typeof document !== 'undefined') {
     const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')
