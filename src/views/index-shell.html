@@ -922,19 +922,31 @@
        Inter/Outfit FOUC flicker on activation) before calling
        window.globalMountShell(). Mount is no-op if ?shell=new isn't set
        (or persisted via localStorage.td_shell_v2). -->
+  <!-- P2.1 PR-N: DashboardView WelcomeHero HTML chrome. MUST be OUTSIDE any
+       <script> block — DashboardView.html contains its own inner <style>
+       + <script> tags (the inline i18nDict seed), and nested <script>
+       tags can't nest per HTML spec (the inner one closes the outer
+       module block prematurely, which is what caused the 'raw JS on page'
+       bug when these includes lived inside the chrome-mount script).
+       See src/views/DashboardView.html for the CSS + i18nDict (en + es
+       per AGENTS.md §i18n flat-key pattern). Test surface:
+       src/views/DashboardView.tests.js (10 groups, SimpleTester pattern). -->
+  <?!= include('src/views/DashboardView'); ?>
+
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
   <?!= include('src/shell/shellMode.mjs'); ?>
   <?!= include('src/shell/chrome/ChromeMounts.mjs'); ?>
   <?!= include('src/shell/chrome/RailMounts.mjs'); ?>
 
-  <!-- P2.1 PR-N: DashboardView WelcomeHero. Registers the canvas slot with
-       globalShellRegistry so the dashboard hero renders on shell activation.
-       See src/views/DashboardView.html for the CSS + i18nDict (en + es per
-       AGENTS.md §i18n flat-key pattern), and src/views/DashboardView.mjs
-       for the mount/unmount/refresh contract. Test surface:
-       src/views/DashboardView.tests.js (10 groups, SimpleTester pattern). -->
-  <?!= include('src/views/DashboardView'); ?>
+  <!-- P2.1 closeout: DashboardView orchestrator + 3 widget .mjs files. All
+       use the window-attached pattern (no ESM import/export) so they're
+       safe inside this classic <script> block. Order matters: the widget
+       .mjs files register window.mountXxxWidget on load; DashboardView.mjs
+       then registers itself with globalShellRegistry and calls each
+       widget's mount() into a stable slot id (#slot-quick-action,
+       #slot-conditions, #slot-last-adventure). Per-widget test surface:
+       src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. -->
   <?!= include('src/views/DashboardView.mjs'); ?>
   <!-- P2.1 closeout: 3 widget .mjs files (SRP + OCP per roadmap line
        223-228). DashboardView.mjs orchestrator calls each widget's
