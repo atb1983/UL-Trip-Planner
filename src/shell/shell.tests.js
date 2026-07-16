@@ -486,12 +486,12 @@ async function runTests() {
 
   // ─── 7. checkShellFeatureFlag: URL + localStorage matrix ────────────────
   await tester.group('checkShellFeatureFlag: URL + localStorage matrix', (t) => {
-    // No URL param + no localStorage → false
+    // No URL param + no localStorage → true (default ON post-P2.1)
     {
       const sb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: {} }) });
       vm.runInContext(combined, sb);
       const { checkShellFeatureFlag } = sb;
-      t.assert(checkShellFeatureFlag() === false, 'no flag, no localStorage ⇒ false');
+      t.assert(checkShellFeatureFlag() === true, 'no flag, no localStorage ⇒ true (default ON after P2.1 flip)');
     }
 
     // ?shell=new → true (and sets localStorage)
@@ -506,7 +506,7 @@ async function runTests() {
       t.assert(store['td_shell_v2'] === 'true', '?shell=new persists td_shell_v2=true');
     }
 
-    // ?shell=old → false (and removes localStorage)
+    // ?shell=old → false (and writes explicit 'false' to localStorage so opt-out persists)
     {
       const store = { 'td_shell_v2': 'true' };
       const sb = buildSandbox({
@@ -515,7 +515,7 @@ async function runTests() {
       vm.runInContext(combined, sb);
       const { checkShellFeatureFlag } = sb;
       t.assert(checkShellFeatureFlag() === false, '?shell=old ⇒ false');
-      t.assert(!('td_shell_v2' in store), '?shell=old clears td_shell_v2');
+      t.assert(store['td_shell_v2'] === 'false', '?shell=old writes td_shell_v2=false (NOT removeItem — opt-out must persist)');
     }
 
     // localStorage alone (no URL param) reads persisted value
@@ -529,7 +529,7 @@ async function runTests() {
       t.assert(checkShellFeatureFlag() === true, 'persisted localStorage=true ⇒ true');
     }
 
-    // localStorage=false (explicit) + no URL ⇒ false
+    // localStorage=false (explicit) + no URL ⇒ false (the opt-out survives a reload)
     {
       const store = { 'td_shell_v2': 'false' };
       const sb = buildSandbox({
@@ -537,22 +537,86 @@ async function runTests() {
       });
       vm.runInContext(combined, sb);
       const { checkShellFeatureFlag } = sb;
-      t.assert(checkShellFeatureFlag() === false, 'persisted localStorage=false ⇒ false');
+      t.assert(checkShellFeatureFlag() === false, 'persisted localStorage=false ⇒ false (opt-out persists across reloads)');
+    }
+
+    // Idempotency flip: ?shell=old then ?shell=new on the same store flips back
+    {
+      const store = {};
+      // First: ?shell=new
+      const sbFlip1 = buildSandbox({ window: buildMockWindow({ search: '?shell=new', localStorageState: store }) });
+      vm.runInContext(combined, sbFlip1);
+      sbFlip1.checkShellFeatureFlag();
+      t.assert(store['td_shell_v2'] === 'true', '?shell=new writes td_shell_v2=true');
+      // Then: ?shell=old on same store
+      const sbFlip2 = buildSandbox({ window: buildMockWindow({ search: '?shell=old', localStorageState: store }) });
+      vm.runInContext(combined, sbFlip2);
+      sbFlip2.checkShellFeatureFlag();
+      t.assert(store['td_shell_v2'] === 'false', '?shell=old after ?shell=new flips to false');
+      // Then: ?shell=new again — should flip back to true
+      const sbFlip3 = buildSandbox({ window: buildMockWindow({ search: '?shell=new', localStorageState: store }) });
+      vm.runInContext(combined, sbFlip3);
+      sbFlip3.checkShellFeatureFlag();
+      t.assert(store['td_shell_v2'] === 'true', '?shell=new after ?shell=old flips back to true (idempotent flip-flop)');
+    }
+
+    // Catch branch: localStorage.getItem throws (private browsing / sandbox / SecurityError)
+    // ⇒ default ON. The reader's defensive fallback changed from `return false` to
+    // `return true` in the P2.2 default-flip; this test guards the regression so a
+    // future refactor can't silently drop users back into legacy when storage is
+    // unavailable.
+    {
+      const sb = buildSandbox({
+        window: {
+          location: { search: '' },
+          localStorage: {
+            getItem: () => { throw new Error('SecurityError: localStorage disabled'); },
+            setItem: () => {},
+            removeItem: () => {},
+          },
+        },
+      });
+      vm.runInContext(combined, sb);
+      t.assert(sb.checkShellFeatureFlag() === true,
+        'localStorage.getItem throws (private browsing) ⇒ true (defensive default ON)');
+    }
+
+    // Catch branch: URLSearchParams throws (rare sandbox env) → falls through to
+    // localStorage. If localStorage ALSO throws, the outer catch returns true.
+    {
+      const sb = buildSandbox({
+        window: {
+          location: { search: '' },
+          localStorage: {
+            getItem: () => { throw new Error('SecurityError'); },
+            setItem: () => {},
+            removeItem: () => {},
+          },
+        },
+      });
+      // Override URLSearchParams to throw so the URL branch is skipped.
+      sb.URLSearchParams = function () { throw new Error('URLSearchParams blocked'); };
+      vm.runInContext(combined, sb);
+      t.assert(sb.checkShellFeatureFlag() === true,
+        'URLSearchParams throws + localStorage throws ⇒ true (both catches default ON)');
     }
   });
 
   // ─── 8. globalMountShell: feature-flag off ⇒ no-op ──────────────────────
-  await tester.group('globalMountShell: feature-flag off returns no-op', (t) => {
+  await tester.group('globalMountShell: feature-flag off returns no-op (?shell=old is the kill-switch)', (t) => {
+    // Post-P2.1 the default is ON; the only way to opt out is `?shell=old`.
+    // This test exercises the off-path explicitly so the no-op contract is
+    // covered even when the default flips.
     const containers = { 'shell': buildMockContainer('shell'), 'setup-view': buildMockContainer('setup-view') };
     const sb = buildSandbox({
       document: buildMockDocument(containers),
-      window: buildMockWindow({ search: '', localStorageState: {} }),
+      window: buildMockWindow({ search: '?shell=old', localStorageState: {} }),
     });
     vm.runInContext(combined, sb);
     const { globalMountShell } = sb;
 
     const result = globalMountShell();
-    t.assert(result.mounted === false, 'mounted=false when flag off');
+    t.assert(result.mounted === false, 'mounted=false when ?shell=old flips flag off');
     t.assert(result.reason === 'feature flag off', 'reason="feature flag off"');
     t.assert(!containers.shell._classes.has('active-new-shell'), 'shell NOT activated');
     t.assert(containers['setup-view'].style.display === '', 'setup-view NOT hidden');
