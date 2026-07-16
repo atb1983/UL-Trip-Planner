@@ -1,0 +1,133 @@
+<!--
+  Rail.html — P1.3 PR-N — left rail chrome styles.
+  ================================================
+  Included by src/views/index-shell.html in <head> so the styles parse
+  before body mount. Pairs with chrome/RailMounts.mjs#globalMountRail()
+  which sets #shell-rail.innerHTML. The outer #shell-rail slot
+  placement CSS (grid-area: rail) lives in chrome/Shell.html.
+
+  The rail is a 56px-wide vertical strip hosting 4 tab buttons (Briefing
+  · Gear · Journal · Ready). P1.3 ships visual + behavioural wiring ONLY;
+  the canvas re-mount per tab is deferred to P2.1 / P3.1 / P4.1 (the
+  view-layer phases that own each canvas body). Per the §7 spec:
+  "Rail icons route to the existing modals (no behavior change yet)".
+
+  Consumes var(--shell-chroma) from Shell.html's mode overrides — no
+  inline rgba() literals (P0.2 alpha-tier system in use).
+-->
+<style>
+  /* Container — vertical column in the 56px grid cell (Shell.html). */
+  #shell-rail {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    padding: 8px 0 !important;
+    gap: 4px !important;
+    height: 100% !important;
+    background: linear-gradient(90deg, rgba(15, 23, 42, 0.6) 0%, rgba(15, 23, 42, 0.2) 100%) !important;
+    border-right: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
+    color: var(--palette-fg, #f8fafc) !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Inner wrapper — keeps tab stack vertically centered when short,
+     pinned-top when overflowing (logical scroll). */
+  #shell-rail .rail-inner {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+  }
+
+  /* Tablist role — vertical pattern from APG tabs guidance. */
+  #shell-rail .rail-tablist {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 2px !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+  }
+
+  /* Each tab button — 44×44px min touch target per AGENTS.md §6.2 /
+     WCAG 2.5.5. Within the 56px column, padding gives a 4px gutter left
+     and right for the active-tab accent bar. */
+  #shell-rail .rail-tab {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    width: 100% !important;
+    height: 44px !important;
+    padding: 0 4px !important;
+    border: none !important;
+    border-left: 3px solid transparent !important;
+    background: transparent !important;
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
+    font-size: 20px !important;
+    line-height: 1 !important;
+    cursor: pointer !important;
+    transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease !important;
+    text-align: center !important;
+  }
+
+  /* Hover state — cursor over a tab lights it (hover-capable only). */
+  @media (hover: hover) {
+    #shell-rail .rail-tab:hover {
+      color: var(--palette-fg, #f8fafc) !important;
+      background: rgba(255, 255, 255, var(--alpha-brand-hover-bg, 0.1)) !important;
+    }
+  }
+
+  /* Focus ring — visible per AGENTS.md §6 "Focus Indicator Visibility".
+     distinct from hover state so keyboard users see the focused tab. */
+  #shell-rail .rail-tab:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4) !important;
+    outline-offset: -2px !important;
+    border-radius: 4px !important;
+  }
+
+  /* Active tab — chroma-tinted left bar + brighter icon color. The
+     aria-selected="true" attribute is the SR-accessible truth source. */
+  #shell-rail .rail-tab[aria-selected="true"] {
+    color: var(--shell-chroma, #06b6d4) !important;
+    border-left-color: var(--shell-chroma, #06b6d4) !important;
+    background: rgba(255, 255, 255, var(--alpha-brand-hover-bg, 0.1)) !important;
+  }
+
+  /* Inactive but tab-capable — explicit lower contrast so SR-paired
+     sighted users see the inactive rail consistently. */
+  #shell-rail .rail-tab[aria-selected="false"] {
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
+  }
+
+  /* Visually-hidden label — only SR-reachable. Sighted users rely on
+     the icon emoji + title attribute (browser tooltip). */
+  #shell-rail .rail-tab .rail-tab-label {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+
+  /* Mode-dependent accent override is inherited from #shell.shell-mode-*
+     in Shell.html — no per-mode blocks needed here.
+
+     Reduced motion respect — kill the tab transition when the user
+     prefers reduced motion (AGENTS.md §6 checklist item). */
+  @media (prefers-reduced-motion: reduce) {
+    #shell-rail .rail-tab { transition: none !important; }
+  }
+</style>

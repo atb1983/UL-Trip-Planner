@@ -1,6 +1,6 @@
 /**
- * globalMountShell — P1.1 PR-N — entry point for the workspace shell.
- * ===================================================================
+ * globalMountShell.mjs — P1.1 + P1.2 PR-N — entry point for the workspace shell.
+ * ============================================================================
  *
  * Reads the `?shell=new` feature flag (with localStorage persistence)
  * and conditionally mounts the new shell:
@@ -8,36 +8,60 @@
  *     localStorage.td_shell_v2 = 'true'.
  *   - `?shell=old` clears the flag + removes the localStorage entry.
  *   - localStorage alone (no URL param) reads the persisted flag.
- *   - When active, hides the legacy wizard region (#setup-view) and
- *     reveals the new shell (#shell, which starts with display:none
- *     in Shell.html's <style>).
+ *   - When active:
+ *     1. P1.2: initialize the shell mode (reads `?mode=` + localStorage,
+ *        applies `#shell.shell-mode-*` class so mode-aware chrome gets
+ *        the correct `--shell-chroma` accent on first paint).
+ *     2. Add `.shell-active-suppressed` to `#setup-view` (CSS hides it
+ *        via `#setup-view.shell-active-suppressed { display: none !important; }`).
+ *     3. Add `.active-new-shell` to `#shell` (CSS flips to `display: grid`).
+ *     4. Dispatch `globalShellRegistry.executeAll()` to mount every
+ *        registered chrome component (topbar, footer, future rail).
  *
  * Why opt-in? The legacy wizard/result flow is still the canonical
  * user experience; flipping the default would break every returning
  * user's boot path. The P1.x sprint ships the skeleton + feature flag;
- * P1.2/P1.3 fill in the actual chrome (rail nav, trip card meta,
- * inspector panels) — at that point we can flip to opt-out / default-on.
+ * P1.2 fills in the topbar + footer chrome (green = dashboard mode).
+ * P1.3 fills in the rail. P2/P3/P4 ship the actual views (Dashboard /
+ * Trip Designer / Active Trip) — at that point we can flip to
+ * opt-out / default-on.
  *
- * Usage:
- *   <script type="module">
- *     <?!= include('src/shell/globalMountShell.mjs'); ?>
- *   </script>
+ * Re: the GAS `import` gotcha — this module is inlined into a single
+ * `<script type="module">` block in src/views/index-shell.html via
+ * `<?!= include('src/shell/globalMountShell.mjs'); ?>`. Module imports
+ * survive the include as literal `import` statements the browser tries
+ * to resolve relative to public/index.html (returning text/html from
+ * the Express SPA fallback). The P1.1 dev-mode fix changed the registry
+ * import to a `window.globalShellRegistry` reference.
+ *
+ * `globalShellRegistry` (used below without a `window.` prefix) is
+ * in module scope because registry.mjs is included BEFORE this module
+ * in the same `<script type="module">` block — its `const` declaration
+ * is visible to subsequent top-level code in the same module.
  *
  * Tests: src/shell/shell.tests.js
  *  - checkShellFeatureFlag: URL + localStorage matrix (new/old/absent)
  *  - globalMountShell: feature-flag off ⇒ no-op; on ⇒ mounts + dispatches
+ *  - globalMountShell: applies shell-mode-* class BEFORE .active-new-shell (P1.2)
  */
 
-// P1.1 dev-mode fix: ESM `import './registry.mjs'` survives the GAS
-// include() pipeline as a literal `import` statement in the inlined
-// <script type="module"> block. The browser resolves `./registry.mjs`
-// relative to public/index.html → http://host/registry.mjs, which the
-// local Express server doesn't serve, so the browser fetches the SPA
-// fallback (text/html) and blocks the module. Reference via window
-// instead — registry.mjs mirrors its singleton to window.globalShellRegistry
-// at the bottom of the file, and index-shell.html inlines registry.mjs
-// BEFORE globalMountShell.mjs so the window global is set by the time
-// globalMountShell() runs.
+/**
+ * Re: the GAS `import` gotcha — this module is inlined into a single
+ * `<script type="module">` block in src/views/index-shell.html via
+ * `<?!= include('src/shell/globalMountShell.mjs'); ?>`. Module imports
+ * survive the include as literal `import` statements the browser tries
+ * to resolve relative to public/index.html — returning text/html from
+ * the Express SPA fallback (404 → index.html → text/html blocked by
+ * X-Content-Type-Options: nosniff). NO `import` statement above; we
+ * rely on registry.mjs being included BEFORE this file in the same
+ * `<script type="module">` block, putting `const globalShellRegistry`
+ * in module scope for `globalMountShell()` to reference directly.
+ *
+ * This is the same P1.1 dev-mode fix pattern that was used for the
+ * original registry import. The test infrastructure's `stripEsm()` no-ops
+ * on the absence of any `import` keyword (registry is still in scope
+ * because stripEsm keeps the const declarations).
+ */
 
 /** localStorage key for the persisted flag (matches project convention of `td_*`). */
 const SHELL_FLAG_KEY = 'td_shell_v2';
@@ -90,6 +114,19 @@ export function globalMountShell() {
   if (!shellEl) {
     return { mounted: false, dispatched: [], missing: [], errored: [], reason: '#shell not in DOM' };
   }
+
+  // P1.2: initialize the shell mode BEFORE activating the grid. The
+  // mode CSS class (shell-mode-dashboard | designing | deployed) must
+  // be on #shell before .active-new-shell flips display:grid — otherwise
+  // --shell-chroma is undefined on first paint and the mode-aware
+  // chrome (topbar badge border + footer pulse text) renders with the
+  // fallback default color (cyan), not the resolved mode accent.
+  // Reading order: `?mode=` flag > localStorage `td_shell_mode` > default.
+  if (typeof window !== 'undefined' && window.globalShellMode
+      && typeof window.globalShellMode.init === 'function') {
+    window.globalShellMode.init();
+  }
+
   // Hide the legacy wizard/dashboard so the new shell has the viewport.
   // The legacy `<div id="setup-view" data-region="mission-dashboard">` is the
   // visible container for the 5-step onboarding flow + dashboard + tabs.
@@ -101,7 +138,7 @@ export function globalMountShell() {
   // by default; we toggle `active-new-shell` to flip it to `display: grid`.
   shellEl.classList.add('active-new-shell');
   // Dispatch every registered mount function to its slot.
-  const result = window.globalShellRegistry.executeAll();
+  const result = globalShellRegistry.executeAll();
   return { mounted: true, ...result };
 }
 
@@ -114,5 +151,7 @@ if (typeof window !== 'undefined') {
 // NOTE: The auto-mount bootstrap (DOMContentLoaded + document.fonts.ready
 // + globalMountShell() call) lives in src/views/index-shell.html as a
 // sibling statement in the same <script type="module"> block. This module
-// is pure exports + window assignments — no side effects on import — so
-// test sandboxes (vm.runInContext) don't accidentally fire the mount.
+// is pure exports + window assignments + one import — no side effects on
+// import — so test sandboxes (vm.runInContext) don't accidentally fire
+// the mount. The import is preserved because the test's stripEsm() removes
+// it at eval-time, leaving `globalShellRegistry` in module scope.

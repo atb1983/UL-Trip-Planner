@@ -275,7 +275,7 @@ async function runTests() {
     // Also confirm IWeatherProvider.mjs is JSDoc-only — exports nothing at runtime.
     const ifaceSrc = fs.readFileSync(path.join(SHELL_DIR, 'IWeatherProvider.mjs'), 'utf8');
     t.assert(ifaceSrc.includes('export {}'), 'IWeatherProvider.mjs has `export {};` (JSDoc-only marker)');
-    t.assert(!ifaceSrc.includes('@typedef'), 'IWeatherProvider.mjs has @typedef declarations');
+    t.assert(ifaceSrc.includes('@typedef'), 'IWeatherProvider.mjs has @typedef declarations');
   });
 
   // ─── 10. Runtime contract: subclassing BaseWeatherProvider works ───────────
@@ -286,15 +286,10 @@ async function runTests() {
 
     // A future provider can extend BaseWeatherProvider without inheriting
     // the throw-on-unimplemented behavior for the methods it overrides.
-    const FakeProvider = (function () {
-      const Parent = BaseWeatherProvider;
-      function FakeProvider() { Parent.call(this); }
-      FakeProvider.prototype = Object.create(Parent.prototype);
-      FakeProvider.prototype.constructor = FakeProvider;
-      FakeProvider.prototype.fetch = function () { return { custom: true }; };
-      FakeProvider.prototype.formatSlot = function (m) { return { dt: m.dt, temp: 0, feel: '0°C', wind: 0, windDeg: 0, gust: null, rain: 0, clouds: 0, uvi: 0, humidity: 0, condition: 'Custom', thermalIcon: '🌡️' }; };
-      return FakeProvider;
-    })();
+    const FakeProvider = class extends BaseWeatherProvider {
+      fetch() { return { custom: true }; }
+      formatSlot(m) { return { dt: m.dt, temp: 0, feel: '0°C', wind: 0, windDeg: 0, gust: null, rain: 0, clouds: 0, uvi: 0, humidity: 0, condition: 'Custom', thermalIcon: '🌡️' }; }
+    };
 
     const p = new FakeProvider();
     t.assert(p.fetch().custom === true, 'subclass override of fetch works');
