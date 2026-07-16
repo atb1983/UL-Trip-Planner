@@ -1,13 +1,25 @@
 /**
- * globalMountShell.mjs — P1.1 + P1.2 PR-N — entry point for the workspace shell.
+ * globalMountShell.mjs — P1.1 + P1.2 + P1.3 + P1.4 PR-N — entry point for the workspace shell.
  * ============================================================================
  *
- * Reads the `?shell=new` feature flag (with localStorage persistence)
- * and conditionally mounts the new shell:
- *   - Default off (opt-in). `?shell=new` enables + persists to
- *     localStorage.td_shell_v2 = 'true'.
- *   - `?shell=old` clears the flag + removes the localStorage entry.
- *   - localStorage alone (no URL param) reads the persisted flag.
+ * Reads the shell feature flag (with localStorage persistence) and
+ * conditionally mounts the new shell.
+ *
+ * Default-on (opt-out) since the dashboard is now considered the canonical
+ * boot path. URL params + localStorage overrides:
+ *   - `?shell=new` enables + persists to localStorage.td_shell_v2 = 'true'.
+ *     (Equivalent to the legacy opt-in; preserved for backwards compat with
+ *     users who landed here via the old URL.)
+ *   - `?shell=old` writes localStorage.td_shell_v2 = 'false' (NOT removes
+ *     the key — we need the explicit 'false' so the next page load still
+ *     opts out). Returns false so the user lands in the legacy view.
+ *   - localStorage alone (no URL param): anything other than an explicit
+ *     'false' value enables the new shell. So:
+ *       - new users (no key)             → new shell ON
+ *       - existing 'true' users          → new shell ON (unchanged)
+ *       - users who visited `?shell=old` → legacy (explicit 'false')
+ *   - Kill-switch: any user hitting JS errors in the new shell can append
+ *     `?shell=old` to opt back to the legacy Onboarding_Home dashboard.
  *   - When active:
  *     1. P1.2: initialize the shell mode (reads `?mode=` + localStorage,
  *        applies `#shell.shell-mode-*` class so mode-aware chrome gets
@@ -63,7 +75,13 @@
  * because stripEsm keeps the const declarations).
  */
 
-/** localStorage key for the persisted flag (matches project convention of `td_*`). */
+/**
+ * localStorage key for the persisted flag (matches project convention of `td_*`).
+ * Possible values:
+ *   - `'true'`  — user explicitly enabled the new shell (or visited `?shell=new`)
+ *   - `'false'` — user explicitly opted out (visited `?shell=old`)
+ *   - absent    — new user, no preference recorded yet (defaults to enabled)
+ */
 const SHELL_FLAG_KEY = 'td_shell_v2';
 
 /**
@@ -83,16 +101,28 @@ export function checkShellFeatureFlag() {
       return true;
     }
     if (urlFlag === 'old') {
-      try { window.localStorage.removeItem(SHELL_FLAG_KEY); } catch (_) {}
+      // Write explicit 'false' (NOT removeItem) so the opt-out persists
+      // across subsequent reloads. Without this, a user who visits
+      // ?shell=old once would land in legacy, then a later reload (no
+      // URL param) would re-enable the shell because the key is gone.
+      try { window.localStorage.setItem(SHELL_FLAG_KEY, 'false'); } catch (_) {}
       return false;
     }
   } catch (_) {
     // URLSearchParams can throw in weird sandbox environments — fall through to localStorage.
   }
   try {
-    return window.localStorage.getItem(SHELL_FLAG_KEY) === 'true';
+    const stored = window.localStorage.getItem(SHELL_FLAG_KEY);
+    // Default ON. Only an explicit 'false' opts the user out. Absent key,
+    // 'true', null, or any other value all enable the shell. This is the
+    // post-P2.1 flip: P2.1 (welcome hero + 3 widgets) is the canonical
+    // dashboard, so the new shell should land by default; the legacy
+    // Onboarding_Home is opt-in via `?shell=old` as a kill-switch.
+    return stored !== 'false';
   } catch (_) {
-    return false;
+    // localStorage unavailable (private browsing, test sandbox) — default
+    // ON so the user gets the canonical dashboard rather than legacy.
+    return true;
   }
 }
 
