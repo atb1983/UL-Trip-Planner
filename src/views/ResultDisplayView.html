@@ -191,14 +191,14 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     _updateBasicUI(r);
 
     // 4. Data Staleness Check (Refresh Banner)
+    const STALE_DATA_THRESHOLD_HOURS = 2;
     const noticeEl = document.getElementById('stale-data-notice');
     if (noticeEl) {
       const now = Date.now();
       const ageMs = now - (r.timestamp || 0);
       const ageHours = ageMs / (1000 * 60 * 60);
 
-      // Threshold: 2 hours. Only show if mission is UNLOCKED (planning mode) and not completed.
-      if (ageHours >= 2 && !window.isMissionLocked) {
+      if (ageHours >= STALE_DATA_THRESHOLD_HOURS && !window.isMissionLocked) {
         noticeEl.classList.remove('hidden');
         const infoEl = document.getElementById('stale-data-info');
         const lastSync = new Date(r.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -397,80 +397,27 @@ function _updateBasicUI(r) { // Global function
 function globalHydrateBriefingGrid(r) {
   if (!r) return;
 
-  const placeholder = document.getElementById('weather-card-placeholder');
-  const weatherCard = document.getElementById('weather-card-id');
-  if (placeholder && weatherCard) {
-    placeholder.replaceWith(weatherCard);
-    const gridIcon = document.getElementById('weather-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[0] || '📡';
+  function swap(placeholderId, cardId, iconId, icon) {
+    const placeholder = document.getElementById(placeholderId);
+    const card = document.getElementById(cardId);
+    if (placeholder && card) {
+      card.classList.add('briefing-card-enter');
+      placeholder.replaceWith(card);
+      if (iconId) {
+        const gridIcon = document.getElementById(iconId);
+        if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[icon] || icon;
+      }
+    }
   }
 
-  const tacticalPulsePlaceholder = document.getElementById('insight-card-placeholder');
-  const tacticalPulseCard = document.getElementById('insight-card-id');
-  if (tacticalPulsePlaceholder && tacticalPulseCard) {
-    tacticalPulsePlaceholder.replaceWith(tacticalPulseCard);
-    const gridIcon = document.getElementById('insight-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[1] || '🛡️';
-  }
-
-  const envTrendsPlaceholder = document.getElementById('environmental-trends-card-placeholder');
-  const trendsCard = document.getElementById('trends-card-id');
-  if (envTrendsPlaceholder && trendsCard) {
-    envTrendsPlaceholder.replaceWith(trendsCard);
-    const gridIcon = document.getElementById('trends-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[2] || '📈';
-  }
-
-  const pitchAssistantPlaceholder = document.getElementById('pitch-assistant-card-placeholder');
-  const pitchAssistantCard = document.getElementById('pitch-assistant-card-id');
-  if (pitchAssistantPlaceholder && pitchAssistantCard) {
-    pitchAssistantPlaceholder.replaceWith(pitchAssistantCard);
-    const gridIcon = document.getElementById('pitch-assistant-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[3] || '🏕️';
-  }
-
-  const skyTimelinePlaceholder = document.getElementById('sky-timeline-card-placeholder');
-  const skyTimelineCard = document.getElementById('sky-timeline-card-id');
-  if (skyTimelinePlaceholder && skyTimelineCard) {
-    skyTimelinePlaceholder.replaceWith(skyTimelineCard);
-    const gridIcon = document.getElementById('sky-timeline-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[4] || '🌌';
-  }
-
-  const adviceTipsPlaceholder = document.getElementById('advice-tips-card-placeholder');
-  const adviceTipsCard = document.getElementById('advice-tips-card-id');
-  if (adviceTipsPlaceholder && adviceTipsCard) {
-    adviceTipsPlaceholder.replaceWith(adviceTipsCard);
-    const gridIcon = document.getElementById('advice-tips-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[5] || '💡';
-  }
-
-  // Phase 132 PR-N: 2 new inline-panel cards migrated from the
-  // full-screen shared-modal popups src/views/AstroEventsDialog.html +
-  // src/views/LunarPhaseDialog.html. Both ship inside
-  // #hidden-component-container (see TripMainView.html) and get swapped
-  // into #out-briefing-grid via this replaceWith pattern — matching
-  // the existing SkyTimeline / Insight / Weather / Trends / Pitch /
-  // Advice-Tips contract. sectionIcons indices 6 + 7 are reserved for
-  // these new cards (existing 6 cards use indices 0-5). The IconGrid
-  // span (`#celestial-outlook-icon-grid` etc.) is read by each panel's
-  // own <summary> for the closed-state badge — until replaced here, it
-  // shows the static-default emoji from the panel's <style>.
-  const celestialOutlookPlaceholder = document.getElementById('celestial-outlook-card-placeholder');
-  const celestialOutlookCard = document.getElementById('celestial-outlook-card-id');
-  if (celestialOutlookPlaceholder && celestialOutlookCard) {
-    celestialOutlookPlaceholder.replaceWith(celestialOutlookCard);
-    const gridIcon = document.getElementById('celestial-outlook-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[6] || '🔭';
-  }
-
-  const lunarForecastPlaceholder = document.getElementById('lunar-forecast-card-placeholder');
-  const lunarForecastCard = document.getElementById('lunar-forecast-card-id');
-  if (lunarForecastPlaceholder && lunarForecastCard) {
-    lunarForecastPlaceholder.replaceWith(lunarForecastCard);
-    const gridIcon = document.getElementById('lunar-forecast-icon-grid');
-    if (gridIcon && r.briefing.sectionIcons) gridIcon.innerText = r.briefing.sectionIcons[7] || '🌙';
-  }
+  swap('weather-card-placeholder', 'weather-card-id', 'weather-icon-grid', 0);
+  swap('insight-card-placeholder', 'insight-card-id', 'insight-icon-grid', 1);
+  swap('environmental-trends-card-placeholder', 'trends-card-id', 'trends-icon-grid', 2);
+  swap('pitch-assistant-card-placeholder', 'pitch-assistant-card-id', 'pitch-assistant-icon-grid', 3);
+  swap('sky-timeline-card-placeholder', 'sky-timeline-card-id', 'sky-timeline-icon-grid', 4);
+  swap('advice-tips-card-placeholder', 'advice-tips-card-id', 'advice-tips-icon-grid', 5);
+  swap('celestial-outlook-card-placeholder', 'celestial-outlook-card-id', 'celestial-outlook-icon-grid', 6);
+  swap('lunar-forecast-card-placeholder', 'lunar-forecast-card-id', 'lunar-forecast-icon-grid', 7);
 
   if (typeof window.globalSyncResponsiveLayout === 'function') {
     window.globalSyncResponsiveLayout();

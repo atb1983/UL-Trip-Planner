@@ -253,6 +253,10 @@
     window.isProcessing = false;
     globalCloseAllTooltips();
 
+    // Hide "Exit Trip Designer" from system sidebar.
+    var exitSection = document.getElementById('sidebar-exit-designer-section');
+    if (exitSection) { exitSection.classList.add('hidden'); exitSection.style.display = 'none'; }
+
     // Sync dashboard metrics (like the History counter) when returning
     if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
 
@@ -343,6 +347,10 @@
     if (sideNavOverview) { sideNavOverview.classList.add('hidden'); sideNavOverview.style.display = 'none'; }
     if (sideNavSetup) { sideNavSetup.classList.add('hidden'); sideNavSetup.style.display = 'none'; }
     if (sideNavTrip) { sideNavTrip.classList.remove('hidden'); sideNavTrip.style.display = 'flex'; }
+
+    // Show "Exit Trip Designer" in the system sidebar section.
+    var exitSection = document.getElementById('sidebar-exit-designer-section');
+    if (exitSection) { exitSection.classList.remove('hidden'); exitSection.style.display = 'block'; }
 
     // Activate the requested trip tab (repaints result view + sidebar + header).
     if (typeof window.globalSwitchMainTab === 'function') {
