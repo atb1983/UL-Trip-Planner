@@ -50,7 +50,7 @@
 // The status strip chips carry `data-field` so the mount() can flip
 // `.complete`/`.incomplete` as the form fills. `td-progress` width is set
 // from the completion count at mount + on every state change.
-const HEADER_TEMPLATE = `
+var HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
   <div class="row1">
     <div class="peak" aria-hidden="true">🗺️</div>
@@ -112,7 +112,7 @@ const HEADER_TEMPLATE = `
 `;
 
 // Section 1 — Where (origin + optional destination).
-const WHERE_TEMPLATE = `
+var WHERE_TEMPLATE = `
 <section class="td-form-section" role="region" aria-labelledby="td-where-title" id="td-sec-where">
   <div class="sec-h">
     <span class="num">1</span>
@@ -144,7 +144,7 @@ const WHERE_TEMPLATE = `
 `;
 
 // Section 2 — What (activity + intensity, crew).
-const WHAT_TEMPLATE = `
+var WHAT_TEMPLATE = `
 <section class="td-form-section" role="region" aria-labelledby="td-what-title" id="td-sec-what">
   <div class="sec-h">
     <span class="num">2</span>
@@ -196,7 +196,7 @@ const WHAT_TEMPLATE = `
 `;
 
 // Section 3 — When (start date + duration slider).
-const WHEN_TEMPLATE = `
+var WHEN_TEMPLATE = `
 <section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
   <div class="sec-h">
     <span class="num">3</span>
@@ -232,7 +232,7 @@ const WHEN_TEMPLATE = `
 `;
 
 // Section 4 — Conditions (forecast source radios).
-const CONDITIONS_TEMPLATE = `
+var CONDITIONS_TEMPLATE = `
 <section class="td-form-section" role="region" aria-labelledby="td-cond-title" id="td-sec-cond">
   <div class="sec-h">
     <span class="num">4</span>
@@ -271,7 +271,7 @@ const CONDITIONS_TEMPLATE = `
 // and then selectively updated by tdRefreshInspector via data-bind
 // selectors — no full re-render on each keystroke.
 
-const MAP_PREVIEW_TEMPLATE = `
+var MAP_PREVIEW_TEMPLATE = `
 <div class="td-insp-card">
   <div class="td-insp-head">
     <div class="h">
@@ -290,7 +290,7 @@ const MAP_PREVIEW_TEMPLATE = `
 </div>
 `;
 
-const SUMMARY_TEMPLATE = `
+var SUMMARY_TEMPLATE = `
 <div class="td-insp-card">
   <div class="td-insp-head">
     <div class="h">
@@ -332,7 +332,7 @@ const SUMMARY_TEMPLATE = `
 </div>
 `;
 
-const FORECAST_GLANCE_TEMPLATE = `
+var FORECAST_GLANCE_TEMPLATE = `
 <div class="td-insp-card">
   <div class="td-insp-head">
     <div class="h">
@@ -374,7 +374,7 @@ const FORECAST_GLANCE_TEMPLATE = `
 </div>
 `;
 
-const WEIGHT_TEMPLATE = `
+var WEIGHT_TEMPLATE = `
 <div class="td-insp-card">
   <div class="td-insp-head">
     <div class="h">
@@ -396,7 +396,7 @@ const WEIGHT_TEMPLATE = `
 `;
 
 // Inspector root template — 4 cards in a scrollable column.
-const INSPECTOR_TEMPLATE =
+var INSPECTOR_TEMPLATE =
   '<div class="td-inspector">' +
     MAP_PREVIEW_TEMPLATE +
     SUMMARY_TEMPLATE +
@@ -405,7 +405,7 @@ const INSPECTOR_TEMPLATE =
   '</div>';
 
 // Root template — header + 4 sections, wrapped in the view container.
-const TRIPDESIGNER_TEMPLATE =
+var TRIPDESIGNER_TEMPLATE =
   '<div class="tripdesigner-view" id="tripdesigner-view">' +
     HEADER_TEMPLATE +
     WHERE_TEMPLATE +
@@ -416,18 +416,18 @@ const TRIPDESIGNER_TEMPLATE =
 
 // ─── Constants & defaults ───────────────────────────────────────────────────
 
-const REQUIRED_FIELDS = ['origin', 'activity', 'crew', 'startDate', 'durationDays', 'forecastSource'];
-const DURATION_MIN = 1;
-const DURATION_MAX = 7;
+var REQUIRED_FIELDS = ['origin', 'activity', 'crew', 'startDate', 'durationDays', 'forecastSource'];
+var DURATION_MIN = 1;
+var DURATION_MAX = 7;
 // Default start date — next Friday 06:00 (mockup uses Aug 14). Deterministic
 // in tests via props.startDateOverride.
-const DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
+var DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
 
 // ─── P3.3 Preset definitions ─────────────────────────────────────────────
 // Each preset fills the form with a known good starting point. Custom is
 // a no-op (user builds from scratch). Values chosen to match the mockup's
 // preset descriptions (Day Hike = 8h light, Weekend = 2d tent, etc.).
-const PRESETS = {
+var PRESETS = {
   dayhike:     { activity: 'walk',  intensity: 'low',  durationDays: 1, crew: 'solo', forecastSource: 'mock' },
   weekend:     { activity: 'hike',  intensity: 'mod',  durationDays: 2, crew: 'solo', forecastSource: 'live' },
   backcountry: { activity: 'hike',  intensity: 'mod',  durationDays: 4, crew: 'solo', forecastSource: 'live' },
@@ -437,7 +437,7 @@ const PRESETS = {
 
 // ─── P3.2 Debounce timer ─────────────────────────────────────────────────
 let _tdInspectorTimer = null;
-const INSPECTOR_DEBOUNCE_MS = 250;
+var INSPECTOR_DEBOUNCE_MS = 250;
 
 /**
  * Initialize (or read) the form state singleton on window. Returns the

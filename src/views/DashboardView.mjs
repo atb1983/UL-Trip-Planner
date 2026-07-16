@@ -83,7 +83,7 @@ function globalGetDashboardAchievements() {
   return DEFAULTS.map(function (d) { return { id: d.id, emoji: d.emoji, titleKey: d.titleKey, earned: false }; });
 }
 
-const TIPS = [
+var TIPS = [
   { id: 'preset',  ico: '\uD83E\uDD7E', bodyKey: 'dashboard.inspector.tips.preset.body'  },
   { id: 'home',    ico: '\uD83D\uDCCD', bodyKey: 'dashboard.inspector.tips.home.body'    },
   { id: 'weather', ico: '\uD83D\uDD11', bodyKey: 'dashboard.inspector.tips.weather.body' },
@@ -110,7 +110,7 @@ function globalHasOpenWeatherKey() {
   return false;
 }
 
-const HERO_TEMPLATE = `
+var HERO_TEMPLATE = `
 <section class="dashboard-hero" aria-labelledby="dashboard-hero-heading">
   <div class="dashboard-hero-card">
     <div class="dashboard-hero-greeting">
@@ -165,7 +165,7 @@ const HERO_TEMPLATE = `
 // tells the row to use the fractional-width spec instead of the equal
 // spec, so we don't need a per-slot grid-column: span 2 — which would
 // strand the Activity slot on a 2nd sub-row inside the row's auto-flow.
-const WIDGET_GRID_TEMPLATE = `
+var WIDGET_GRID_TEMPLATE = `
 <div class="dashboard-widget-grid" id="dashboard-widget-grid">
   <div class="dashboard-widget-row">
     <div id="slot-quick-action"></div>
@@ -188,24 +188,24 @@ const WIDGET_GRID_TEMPLATE = `
 // can show the dashboard title + filter pills above the welcome hero.
 // INSPECTOR_TEMPLATE is the 4-card right column (Lifetime Stats,
 // Achievements, Today's Tips, Sponsor).
-const CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2><div class="canvas-tools" id="dashboard-canvas-tools"><button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button><button type="button" class="pill" data-filter="cond" data-i18n="dashboard.canvas.filter.cond"></button><button type="button" class="pill" data-filter="gear" data-i18n="dashboard.canvas.filter.gear"></button><button type="button" class="pill" data-filter="activity" data-i18n="dashboard.canvas.filter.activity"></button><button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize"></button></div></div>';
-const LIFETIME_STATS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83c\udfc6</span><span class="title" data-i18n="dashboard.inspector.lifetimeStats.title"></span></div><span class="ic" data-i18n="dashboard.inspector.lifetimeStats.tier"></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.trips"></span><span class="val"><strong data-bind="insp-stats-trips">0</strong></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.distance"></span><span class="val"><strong data-bind="insp-stats-distance">0</strong><span class="u">km</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.elevation"></span><span class="val"><strong data-bind="insp-stats-elevation">0</strong><span class="u">m</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.longest"></span><span class="val"><strong data-bind="insp-stats-longest">0</strong><span class="u">d</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.ulBase"></span><span class="val"><strong data-bind="insp-stats-ul-base">0</strong><span class="u">kg</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.activeSince"></span><span class="val"><strong data-bind="insp-stats-active-since">--</strong></span></div></div>';
-const ACHIEVEMENTS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83c\udfc5</span><span class="title" data-i18n="dashboard.inspector.achievements.title"></span></div><span class="ic"><span data-bind="ach-count-earned">7</span> <span data-i18n="dashboard.inspector.achievements.counter"></span></span></div><div class="ach-grid" role="list" id="dash-ach-grid"></div></div>';
-const TIPS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83d\udca1</span><span class="title" data-i18n="dashboard.inspector.tips.title"></span></div><span class="ic" data-i18n="dashboard.inspector.tips.pill"></span></div><div class="tip" data-bind="tip-item" data-tip-id="preset"><span class="tip-ico">\ud83e\udd7e</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.preset.body"></div></div><div class="tip" data-bind="tip-item" data-tip-id="home"><span class="tip-ico">\ud83d\udccd</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.home.body"></div></div><div class="tip" data-bind="tip-item" data-tip-id="weather"><span class="tip-ico">\ud83d\udd11</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.weather.body"></div></div></div>';
-const SPONSOR_CARD_TEMPLATE = '<div class="insp-card sponsor-card"><div class="sponsor-row"><div class="sponsor-emoji">☕</div><div class="sponsor-body"><div class="sponsor-title" data-i18n="dashboard.inspector.sponsor.title"></div><p class="sponsor-sub" data-i18n="dashboard.inspector.sponsor.body"></p></div><a class="sponsor-cta" id="dash-sponsor-link" target="_blank" rel="noopener" data-i18n-href="dashboard.inspector.sponsor.url"><span data-i18n="dashboard.inspector.sponsor.cta"></span></a></div></div>';
-const INSPECTOR_TEMPLATE = LIFETIME_STATS_CARD_TEMPLATE + ACHIEVEMENTS_CARD_TEMPLATE + TIPS_CARD_TEMPLATE + SPONSOR_CARD_TEMPLATE;
+var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2><div class="canvas-tools" id="dashboard-canvas-tools"><button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button><button type="button" class="pill" data-filter="cond" data-i18n="dashboard.canvas.filter.cond"></button><button type="button" class="pill" data-filter="gear" data-i18n="dashboard.canvas.filter.gear"></button><button type="button" class="pill" data-filter="activity" data-i18n="dashboard.canvas.filter.activity"></button><button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize"></button></div></div>';
+var LIFETIME_STATS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83c\udfc6</span><span class="title" data-i18n="dashboard.inspector.lifetimeStats.title"></span></div><span class="ic" data-i18n="dashboard.inspector.lifetimeStats.tier"></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.trips"></span><span class="val"><strong data-bind="insp-stats-trips">0</strong></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.distance"></span><span class="val"><strong data-bind="insp-stats-distance">0</strong><span class="u">km</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.elevation"></span><span class="val"><strong data-bind="insp-stats-elevation">0</strong><span class="u">m</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.longest"></span><span class="val"><strong data-bind="insp-stats-longest">0</strong><span class="u">d</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.ulBase"></span><span class="val"><strong data-bind="insp-stats-ul-base">0</strong><span class="u">kg</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.activeSince"></span><span class="val"><strong data-bind="insp-stats-active-since">--</strong></span></div></div>';
+var ACHIEVEMENTS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83c\udfc5</span><span class="title" data-i18n="dashboard.inspector.achievements.title"></span></div><span class="ic"><span data-bind="ach-count-earned">7</span> <span data-i18n="dashboard.inspector.achievements.counter"></span></span></div><div class="ach-grid" role="list" id="dash-ach-grid"></div></div>';
+var TIPS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83d\udca1</span><span class="title" data-i18n="dashboard.inspector.tips.title"></span></div><span class="ic" data-i18n="dashboard.inspector.tips.pill"></span></div><div class="tip" data-bind="tip-item" data-tip-id="preset"><span class="tip-ico">\ud83e\udd7e</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.preset.body"></div></div><div class="tip" data-bind="tip-item" data-tip-id="home"><span class="tip-ico">\ud83d\udccd</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.home.body"></div></div><div class="tip" data-bind="tip-item" data-tip-id="weather"><span class="tip-ico">\ud83d\udd11</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.weather.body"></div></div></div>';
+var SPONSOR_CARD_TEMPLATE = '<div class="insp-card sponsor-card"><div class="sponsor-row"><div class="sponsor-emoji">☕</div><div class="sponsor-body"><div class="sponsor-title" data-i18n="dashboard.inspector.sponsor.title"></div><p class="sponsor-sub" data-i18n="dashboard.inspector.sponsor.body"></p></div><a class="sponsor-cta" id="dash-sponsor-link" target="_blank" rel="noopener" data-i18n-href="dashboard.inspector.sponsor.url"><span data-i18n="dashboard.inspector.sponsor.cta"></span></a></div></div>';
+var INSPECTOR_TEMPLATE = LIFETIME_STATS_CARD_TEMPLATE + ACHIEVEMENTS_CARD_TEMPLATE + TIPS_CARD_TEMPLATE + SPONSOR_CARD_TEMPLATE;
 // DASHBOARD_TEMPLATE wraps everything in `.dashboard-view-wrapper`
 // (2-col grid: 1fr 420px on desktop, collapses at @media max-width: 1180px
 // per the P2.4 CSS in DashboardView.html). Inspector lives in the right
 // column alongside the canvas zone (canvas-head + hero + widget grid).
-const DASHBOARD_TEMPLATE = '<div class="dashboard-view-wrapper">' +
+var DASHBOARD_TEMPLATE = '<div class="dashboard-view-wrapper">' +
   '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>' +
   '<aside class="dashboard-inspector">' + INSPECTOR_TEMPLATE + '</aside>' +
 '</div>';
 
 // ─── Constants & defaults ──────────────────────────────────────────────────
 
-const SUPPORTED_LOCALES = ['en', 'es'];
+var SUPPORTED_LOCALES = ['en', 'es'];
 
 // Default locale — align with src/views/index-shell.html <html lang="...">
 // decision (en is the dev locale; es folds in via the same Object.assign).
