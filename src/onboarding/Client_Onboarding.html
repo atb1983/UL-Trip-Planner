@@ -11,6 +11,21 @@
  * REORGANIZATION" or `src/onboarding/Client_Onboarding.html` lands there
  * directly (this docblock intentionally avoids the historical alias
  * verbatim to stay clean under future cleanup seds + regex sweeps).
+ *
+ * P2 closeout (2026-07-16): the inner `if (window.isMissionLocked) { ...
+ * globalDraw(cachedResult, target); }` block inside the `if (cachedResult)`
+ * resume path was missing its closing `}` (only the outer `if (cachedResult)`
+ * close at indent 2 existed). The cascade surfaced as a `SyntaxError:
+ * Unexpected token ')'` at script line 647. Inserted `    }` (indent 4)
+ * directly after `globalDraw(...)` so the inner-if close precedes the
+ * outer-if close; preserves the sibling statement
+ * `if (window.isMissionLocked) missionReadyToastFired = true;` and keeps
+ * the `.then(function(state) {}) .catch(function(err) { ... })` promise
+ * chain unbroken. The audit + fix scripts (P1.8 + P1.9) intentionally only
+ * flag HTML comments inside script blocks; structural JS bugs are surfaced
+ * by `node --check` / acorn only. P2.3 follow-up will add an acorn parse
+ * pass to scripts/audit-script-html-comments.mjs so this class of bug is
+ * caught by `audit --ci` instead of leaking into the runtime.
  */
 
 window.globalCompletedTabConfettiFired = false;
@@ -275,39 +290,21 @@ window.addEventListener('load', function() {
   window.isMissionLocked = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_LOCKED) === true;
   window.isMissionCompleted = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_COMPLETED) === true;
   const cachedResult = globalPreferenceManager.get(globalPreferenceManager.KEYS.MISSION_RESULT);
-  const showDashboardPref = globalPreferenceManager.get(globalPreferenceManager.KEYS.DASHBOARD_LOAD) === true;
+  // P1.6 SHELL DECOMMISSION: `showDashboardPref` (DASHBOARD_LOAD flag)
+  // removed — the legacy Onboarding_Home is unreachable, so the
+  // `else if (showDashboardPref) { ... }` legacy-render branch was
+  // deleted entirely. The cached-resume path now short-circuits: if
+  // not locked, fall through to the getLastMissionState RPC below
+  // (which handles the new shell's hydration).
 
   if (cachedResult) {
     console.log("> [SYSTEM] Instant-Resume: Drawing cached state...");
     lastApiResult = cachedResult;
     if (window.isMissionLocked) {
       const target = globalPreferenceManager.get(globalPreferenceManager.KEYS.JOURNAL_MODE) === true ? 'journal' : 'summary';
-      globalDraw(cachedResult, target);      } else if (showDashboardPref) {
-        // Phase 105 PR-N — HYDRATE FIRST, reveal LAST. The previous
-        // order called globalRevealAfterLoader() right after the
-        // summary card + step change, but BEFORE globalRefreshDashboardExtras
-        // (lifetime metrics) / globalUpdateDashboardDynamicGreeting /
-        // globalUpdateStatusBadges fired. The loader fade started
-        // before the dashboard chrome finished populating, producing
-        // a brief flash of "0km • 0 trips" + static "TRIP DASHBOARD"
-        // text. The enhanced globalRevealAfterLoader (see above)
-        // also waits for in-view images to decode + runs a 1500ms-capped
-        // rAF poll before fading — together the user now sees the
-        // fully populated dashboard cross-fade in instead of an
-        // empty shell.
-        updateActiveMissionSummaryCard(cachedResult);
-        globalChangeStep(0);
-        if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
-        if (typeof globalInitializeDashboardStickyState === 'function') globalInitializeDashboardStickyState();
-        if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
-        globalUpdateActiveMissionBadgeVisibility();
-        globalUpdateDashboardDynamicGreeting();
-        if (typeof globalDisplayMissionCompletedStatus === 'function') globalDisplayMissionCompletedStatus();
-        // Use the loader-aware reveal so the cached dashboard eases in
-        // instead of popping against the still-fading loader overlay.
-        globalRevealAfterLoader(document.getElementById('setup-view'));
-      }
-  }
+      globalDraw(cachedResult, target);
+    }    // closes inner `if (window.isMissionLocked)`
+  }      // closes outer `if (cachedResult)`
 
   if (window.isMissionLocked) missionReadyToastFired = true; // Suppress automatic success modal on reload
 
@@ -657,7 +654,7 @@ window.addEventListener('load', function() {
 
       // Update user info display if authenticated
       if (typeof globalUpdateUserInfo === 'function') globalUpdateUserInfo();
-    }) // No change here
+    })    // closes `.then(function(state) { ... })` — chained into the `.catch(function(err) { ... })` directly below. The `if (cachedResult) { ... }` close was relocated upstream of `window.API.rpc(...)` so the promise chain stays intact (P2 closeout fix).
     .catch(function(err) {
       clearInterval(tipCycle);
       clearInterval(bootInterval);
@@ -946,7 +943,7 @@ window.globalConfirmStartFreshTrip = function() {
   missionReadyToastFired = false; // Reset introductory gear dialog flag
   localStorage.removeItem('journal_draft');
   localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
-  localStorage.removeItem('show_dashboard_on_load'); // Clear dashboard preference
+  // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` flag removed.
   localStorage.removeItem('nearby_inspiration_cache');
   localStorage.removeItem('active_mission_photo_url');
 
@@ -996,8 +993,9 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
   if (isProcessing) return;
 
   if (!isSilent) {
-    // Starting a planning process clears the "show dashboard on load" preference
-    localStorage.removeItem('show_dashboard_on_load');
+    // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` flag removed —
+    // the legacy Onboarding_Home is unreachable; the new workspace
+    // shell mounts unconditionally on every reload.
 
     isProcessing = true;
     const setupView = document.getElementById('setup-view');

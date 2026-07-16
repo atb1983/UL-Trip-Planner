@@ -1740,7 +1740,7 @@
              The labels re-read because we render `locale.current | locale.target`
              as a literal pipe so the user sees the toggle target at a glance;
 -->
-        <!-- Phase 111 PR-N: Header button consolidation (5 → 3). Removed the BMC
+        /* Phase 111 PR-N: Header button consolidation (5 → 3). Removed the BMC
              + Sponsor pills — both duplicate dedicated sections lower on the
              page (.bmc-strip + #h-sponsors). The remaining 3 buttons (lang
              switch + Login + Get Started) all provide USER-ACCOUNT actions,
@@ -1759,7 +1759,7 @@
              "page-visible" with a documented rationale, OR (B) re-add
              a single low-prominence sticky pill (e.g. corner BMC) so
              fixed-position is restored. Decision deferred to user.
-             Cross-reference: ARCHITECTURE.md §17.1 row 15. -->
+             Cross-reference: ARCHITECTURE.md §17.1 row 15. */
         <button type="button" class="nav-lang-badge" data-locale-target="toggle"
           data-i18n-aria-label="locale.switch" aria-label="Switch interface language">
           <span aria-hidden="true">🌐</span>
@@ -1793,7 +1793,7 @@
           <a href="/login.html" class="btn btn-primary hero-cta-primary" data-i18n="hero.launch">Launch Web App</a>
           <a href="#features" class="btn btn-secondary hero-cta-secondary" data-i18n="hero.learn">Learn More</a>
         </div>
-        <!-- Phase 108 PR-N: Replaced the misleading App Store + Google Play
+        /* Phase 108 PR-N: Replaced the misleading App Store + Google Play
              badges (were 1.1 in ux_audit.md). The badges linked to "#"
              and fired a `alert('App coming soon!')` — which actively
              eroded visitor trust per the audit. The codebase has no
@@ -1805,9 +1805,9 @@
              future PWA PR can add the install button here. The
              .hero-web-hint is intentionally subtle (low opacity,
              small text) so it doesn't compete with the primary CTAs
--->
+*/
         <div class="hero-web-hint" data-i18n="hero.webHint">🌐 Web app — works on any device with a modern browser</div>
-        <!-- Phase 108 PR-N: Try Demo CTA (was 1.3 / feature-suggestion in
+        /* Phase 108 PR-N: Try Demo CTA (was 1.3 / feature-suggestion in
              ux_audit.md). The "no signup" tag differentiates it from the
              "Launch Web App" primary CTA — visitors who want to see the
              product without Google-auth can do so in one click. The
@@ -1819,7 +1819,7 @@
              a __td_demo_trip marker; the main app's existing bootup
              flow in src/onboarding/Client_Onboarding.html picks them
              up and lands the user on a pre-filled Yosemite sample trip.
--->
+*/
         <a href="#" onclick="globalStartDemoTrip(event)" class="hero-try-demo" role="button" tabindex="0"
           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalStartDemoTrip(event);}"
           title="Try a sample trip with no signup required" data-i18n-title="hero.tryDemo.ariaLabel"
@@ -2049,9 +2049,9 @@
   </section>
 
 
-    <!-- Basic vs Pro — explain the FREE dual-mode toggle philosophy.
+    /* Basic vs Pro — explain the FREE dual-mode toggle philosophy.
        Phase 108 PR-N: id="tiers" added so the Phase 108 nav-links
--->
+*/
   <section id="tiers" class="section-pad tiers" role="region" aria-labelledby="h-tiers">
     <div class="container">
       <div class="section-header">
@@ -2111,7 +2111,7 @@
         <h2 id="h-screenshots"><span data-i18n="screenshots.title">A Glimpse of the Interface</span></h2>
         <p data-i18n="screenshots.subtitle">Screenshots and live captures coming soon — placeholders below show the layout of each surface.</p>
       </div>
-      <!-- Phase 108 PR-N: 6 new detailed SVG mockups (was 1.2 in ux_audit.md).
+      /* Phase 108 PR-N: 6 new detailed SVG mockups (was 1.2 in ux_audit.md).
            The old placeholders were basic rectangles with labels — they
            actively erodes trust per the audit ("first-time visitors have
            no idea what the app looks like inside"). The new SVGs use
@@ -2125,7 +2125,7 @@
            placeholders — they're detailed mockups (slightly
            schematic, but realistic). When real product screenshots
            land (a future asset PR), replace each <svg> with an
--->
+*/
       <div class="screenshot-grid">
         <figure class="screenshot-tile" role="img" aria-label="Trip Dashboard — dashboard with greeting, action buttons, and active mission card">
           <svg class="screenshot-tile-svg" viewBox="0 0 320 200" xmlns="http://www.w3.org/2000/svg" role="presentation" aria-hidden="true">
@@ -2434,8 +2434,8 @@
       </div>
     </div>
   </section>
-  <!-- How It Works — Phase 108 PR-N: id="how-it-works" added so the
--->
+  /* How It Works — Phase 108 PR-N: id="how-it-works" added so the
+*/
   <section id="how-it-works" class="how-it-works" role="region" aria-labelledby="h-how">
     <div class="container">
       <div class="section-header">

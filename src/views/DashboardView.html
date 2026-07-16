@@ -5,17 +5,18 @@
     <?!= include('src/views/DashboardView.html'); ?>
   Resolves at build time via server/build-legacy-pipeline.js#resolveBundleFromString.
 
-  Scope (per user "continue with the 3 widgets" + closeout):
+  Scope (P2.1 + P2.2 closeout — 6 widgets total):
   - WelcomeHero chrome (.dashboard-hero-card, time-of-day gradient, chips, actions).
   - Widget grid chrome (.dashboard-widget-grid + per-widget styles).
   - Inline i18nDict literal (en + es) per AGENTS.md §i18n flat-key pattern —
-    includes hero keys + 12 new widget keys (3 widgets × ~4 keys each).
+    includes hero keys + 12 P2.1 widget keys + 15 P2.2 widget keys
+    (3 widgets × ~5 keys each).
 
   Markup lives in src/views/DashboardView.mjs as DASHBOARD_TEMPLATE (a JS
   string const) so tests can mock trivially without depending on DOM
   <template> cloning + jsdom. Each widget owns its own template inside its
-  .mjs file (QuickActionWidget.mjs, ConditionsWidget.mjs,
-  LastAdventureWidget.mjs) and its own CSS lives here so the styles
+  .mjs file (QuickAction, Conditions, LastAdventure, Inspiration,
+  LifetimeStats, RecentActivity) and its own CSS lives here so the styles
   cascade from the same <style> block as the hero.
 
   Re: tokens — uses var(--palette-success|warning|danger|cyan|blue|purple, hex)
@@ -195,19 +196,40 @@
     white-space: nowrap; border: 0;
   }
 
-  /* ── Widget grid (P2.1 closeout — 3 widgets) ──────────────────── */
+  /* ── Widget grid (P2.1 closeout — 3 widgets; P2.2 closeout grew to 6 in 2 rows) ── */
 
+  /* Outer container: vertical flex of row sub-grids.
+     Was a single grid in P2.1; P2.2 closeout split into 2 sub-rows so that
+     P2.1 widgets stay in their own row and P2.2 widgets stay in theirs. */
   .dashboard-widget-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    display: flex;
+    flex-direction: column;
     gap: 12px;
     padding: 14px 18px 16px 14px;
   }
+  .dashboard-widget-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  /* Row 2 (P2.2 widgets): Inspiration is the featured card (2fr width),
+     Stats + Activity are 1fr each. Fractional widths avoid the
+     grid-column: span 2 trap that would strand Activity on a 2nd sub-row
+     of the row's auto-flow. (See code-review P2.2 closeout, concern A.) */
+  .dashboard-widget-row.feature-row {
+    grid-template-columns: 2fr 1fr 1fr;
+  }
   @media (max-width: 1180px) {
-    .dashboard-widget-grid { grid-template-columns: repeat(2, 1fr); }
+    .dashboard-widget-row,
+    .dashboard-widget-row.feature-row {
+      grid-template-columns: repeat(2, 1fr);
+    }
   }
   @media (max-width: 767px) {
-    .dashboard-widget-grid { grid-template-columns: 1fr; }
+    .dashboard-widget-row,
+    .dashboard-widget-row.feature-row {
+      grid-template-columns: 1fr;
+    }
   }
 
   /* Base widget card chrome — mirrors proposal/dashboard_mockup.html .widget */
@@ -436,14 +458,189 @@
     margin: 0 0 14px;
   }
 
+  /* ── Inspiration widget (P2.2) — featured gradient card (span 2) ── */
+  .insp-widget {
+    background:
+      linear-gradient(135deg, rgba(167,139,250,var(--alpha-brand-hover-bg, 0.1)) 0%, rgba(6,182,212,var(--alpha-border-soft, 0.06)) 50%, rgba(16,185,129,var(--alpha-brand-hover-bg, 0.05)) 100%),
+      rgba(15,23,42,var(--alpha-border-medium, 0.4));
+    border-color: rgba(167,139,250,var(--alpha-brand-hover-border, 0.3));
+    display: flex;
+    flex-direction: column;
+  }
+  .insp-widget .w-title { color: var(--palette-purple, #a78bfa); }
+  /* Inspiration's width is set by the row's fractional template-columns
+     (2fr 1fr 1fr) — no per-slot span needed; that would strand Activity
+     in the row's auto-flow. Hero chrome lives below. */
+  .insp-hero {
+    flex: 1;
+    border-radius: var(--radius-md, 12px);
+    background:
+      linear-gradient(135deg, rgba(167,139,250,0.18) 0%, rgba(6,182,212,0.10) 70%, transparent 100%),
+      radial-gradient(ellipse at 80% 20%, rgba(255,255,255,var(--alpha-border-soft, 0.06)) 0%, transparent 60%),
+      #0f172a;
+    padding: 18px 20px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 124px;
+    position: relative;
+    overflow: hidden;
+  }
+  .insp-content { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+  .insp-tag {
+    font-size: 9.5px;
+    color: var(--palette-purple, #a78bfa);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    font-weight: 800;
+    opacity: 0.95;
+  }
+  .insp-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 22px;
+    line-height: 1.1;
+    margin: 0;
+    color: var(--text-primary, #f8fafc);
+    letter-spacing: -0.3px;
+  }
+  .insp-sub {
+    font-size: 12px;
+    color: var(--text-secondary, #94a3b8);
+    margin: 0;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+  .insp-cta {
+    margin-top: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg,
+      rgba(167,139,250,var(--alpha-brand-text-glow, 0.3)) 0%,
+      rgba(6,182,212,0.22) 100%);
+    border: 1px solid rgba(167,139,250,var(--alpha-brand-hover-border, 0.3));
+    color: var(--text-primary, #f8fafc);
+    font-weight: 800;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    align-self: flex-start;
+    padding: 0 16px;
+  }
+  .insp-cta:hover {
+    border-color: var(--palette-purple, #a78bfa);
+    background: linear-gradient(135deg,
+      rgba(167,139,250,var(--alpha-brand-hover-bg, 0.4)) 0%,
+      rgba(6,182,212,0.30) 100%);
+    transform: translateY(-1px);
+  }
+
+  /* ── Lifetime Stats widget (P2.2) — 4 stat rows ───────────── */
+  .lifetime-stats-widget .w-title { color: var(--palette-cyan, #06b6d4); }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 7px 0;
+    border-bottom: 1px dashed rgba(255,255,255,var(--alpha-border-soft, 0.06));
+  }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-row .lbl {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  .stat-row .val {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .stat-row .val strong {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 16px;
+    color: var(--text-primary, #f8fafc);
+    letter-spacing: -0.2px;
+  }
+  .stat-row .val .u {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Recent Activity widget (P2.2) — 4-item feed ───────────── */
+  .recent-activity-widget .w-title { color: var(--palette-warning, #f59e0b); }
+  .activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .activity-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
+    border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 10px;
+    padding: 8px 10px;
+    transition: background 0.15s ease;
+  }
+  .activity-item:hover {
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
+  }
+  .activity-item .ai-ico {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 8px;
+  }
+  .activity-item .ai-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .activity-item .ai-name {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .activity-item .ai-time {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 600;
+  }
+
   /* Reduced-motion respect — kill hover lift on the primary CTAs + widget cards */
   @media (prefers-reduced-motion: reduce) {
     .dashboard-qa-primary:hover,
     .qa-widget-cta:hover,
-    .widget:hover { transform: none !important; filter: none !important; }
+    .widget:hover,
+    .insp-cta:hover { transform: none !important; filter: none !important; }
     .dashboard-qa-btn,
     .qa-widget-cta,
-    .widget { transition: none !important; }
+    .widget,
+    .insp-cta { transition: none !important; }
   }
 </style>
 
@@ -501,5 +698,26 @@
     'dashboard.widget.lastAdventure.km':         { en: 'km',                      es: 'km' },
     'dashboard.widget.lastAdventure.elev':       { en: '↑',                       es: '↑' },
     'dashboard.widget.lastAdventure.weight':     { en: 'base',                    es: 'base' },
+
+    // ── Inspiration widget (P2.2 closeout) ────────────────────────
+    'dashboard.widget.inspiration.title': { en: 'Inspiration',          es: 'Inspiración' },
+    'dashboard.widget.inspiration.meta':  { en: 'Curated for you · PRO', es: 'Curado para ti · PRO' },
+    'dashboard.widget.inspiration.cta':   { en: 'View Trip Inspiration →', es: 'Ver Inspiración de Viaje →' },
+
+    // ── Lifetime Stats widget (P2.2 closeout) ─────────────────────
+    'dashboard.widget.stats.title':     { en: 'Lifetime Stats', es: 'Estadísticas de por vida' },
+    'dashboard.widget.stats.distance':  { en: 'Total distance', es: 'Distancia total' },
+    'dashboard.widget.stats.elevation': { en: 'Total elevation', es: 'Elevación total' },
+    'dashboard.widget.stats.longest':   { en: 'Longest trip',    es: 'Viaje más largo' },
+    'dashboard.widget.stats.weight':    { en: 'Avg base weight', es: 'Peso base prom.' },
+    'dashboard.widget.stats.unit.km':    { en: 'km',              es: 'km' },
+    'dashboard.widget.stats.unit.m':     { en: 'm',               es: 'm' },
+    'dashboard.widget.stats.unit.kg':    { en: 'kg',              es: 'kg' },
+
+    // ── Recent Activity widget (P2.2 closeout) ────────────────────
+    'dashboard.widget.activity.title':    { en: 'Recent Activity', es: 'Actividad Reciente' },
+    'dashboard.widget.activity.meta':     { en: 'Last 7 days',      es: 'Últimos 7 días' },
+    'dashboard.widget.activity.empty':    { en: 'Your activity will appear here once you log your first trip.', es: 'Tu actividad aparecerá aquí cuando registres tu primer viaje.' },
+    'dashboard.widget.activity.emptyCta': { en: '🚀 Plan Trip →',   es: '🚀 Planear Viaje →' },
   });
 </script>

@@ -41,6 +41,7 @@ function globalMountTopbar(container) {
         <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>
         <span class="topbar-brand-text">TRIP DIALED</span>
       </span>
+      <span class="topbar-shell-version" data-shell-version="v2" aria-label="Workspace shell version 2" title="New workspace shell — default since P1.5">SHELL v2</span>
       <span id="topbar-mode-badge" class="topbar-mode-badge" role="status" aria-live="polite" aria-atomic="true"></span>
       <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true">
         <span class="topbar-status-dot-led" aria-hidden="true"></span>

@@ -939,23 +939,25 @@
   <?!= include('src/shell/chrome/ChromeMounts.mjs'); ?>
   <?!= include('src/shell/chrome/RailMounts.mjs'); ?>
 
-  <!-- P2.1 closeout: DashboardView orchestrator + 3 widget .mjs files. All
+  /* P2.1 closeout: DashboardView orchestrator + 3 widget .mjs files. All
        use the window-attached pattern (no ESM import/export) so they're
        safe inside this classic <script> block. Order matters: the widget
        .mjs files register window.mountXxxWidget on load; DashboardView.mjs
        then registers itself with globalShellRegistry and calls each
        widget's mount() into a stable slot id (#slot-quick-action,
        #slot-conditions, #slot-last-adventure). Per-widget test surface:
-       src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. -->
+       src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. */
   <?!= include('src/views/DashboardView.mjs'); ?>
-  <!-- P2.1 closeout: 3 widget .mjs files (SRP + OCP per roadmap line
+  /* P2.1 closeout: 3 widget .mjs files (SRP + OCP per roadmap line
        223-228). DashboardView.mjs orchestrator calls each widget's
        mount(slotEl, props) into a stable slot id (#slot-quick-action,
        #slot-conditions, #slot-last-adventure). Per-widget test surface:
-       src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. -->
-  <?!= include('src/views/widgets/QuickActionWidget.mjs'); ?>
-  <?!= include('src/views/widgets/ConditionsWidget.mjs'); ?>
-  <?!= include('src/views/widgets/LastAdventureWidget.mjs'); ?>
+       src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. */   <?!= include('src/views/widgets/QuickActionWidget.mjs'); ?>
+   <?!= include('src/views/widgets/ConditionsWidget.mjs'); ?>
+   <?!= include('src/views/widgets/LastAdventureWidget.mjs'); ?>
+   <?!= include('src/views/widgets/InspirationWidget.mjs'); ?>
+   <?!= include('src/views/widgets/LifetimeStatsWidget.mjs'); ?>
+   <?!= include('src/views/widgets/RecentActivityWidget.mjs'); ?>
   <?!= include('src/shell/globalMountShell.mjs'); ?>
   if (typeof document !== 'undefined') {
     const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')

@@ -1681,7 +1681,10 @@
     localStorage.removeItem('mission_deployed_at');
     localStorage.removeItem('journal_draft');
     localStorage.removeItem('journal_mode');
-    localStorage.setItem('show_dashboard_on_load', 'true'); // Ensure we land on Dashboard on reload
+    // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` removed — the
+    // legacy Onboarding_Home is unreachable; the new workspace shell
+    // mounts unconditionally on every reload.
+    // localStorage.setItem('show_dashboard_on_load', 'true'); // Ensure we land on Dashboard on reload
 
     // MARK TRIP AS FINISHED
     window.isMissionCompleted = true;
@@ -2343,9 +2346,9 @@
 
       <div style="margin-top: 30px; display: flex; gap: 12px;">
         <button onclick="window.globalDownloadHistoryLogPdf(${index}, event)" style="flex: 2; margin: 0; background: var(--accent); color: #fff; font-weight: 800; border-radius: 10px; height: 50px; font-size: 13px;">📝 DOWNLOAD MISSION PDF</button>
-        <!-- Phase 51 PR-N8: close the DETAIL view, not the list view underneath.
+        /* Phase 51 PR-N8: close the DETAIL view, not the list view underneath.
              Pre-migration bug: the id 'past-trip-logs' is the list view's modal,
-             so closing the detail view inadvertently closed the list view. -->
+             so closing the detail view inadvertently closed the list view. */
         <button onclick="window.globalCloseSharedModal('log-detail')" style="flex: 1; margin: 0; background: rgba(255,255,255,0.05); border: 1px solid #444; color: #ccc; border-radius: 10px; height: 50px; font-size: 13px;">CLOSE</button>
       </div>
     </div>

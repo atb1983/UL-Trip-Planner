@@ -1,0 +1,164 @@
+/**
+ * LifetimeStatsWidget.mjs — P2.2 PR-N — dashboard Lifetime Stats widget.
+ * =====================================================================
+ *
+ * Single Responsibility: render the mini lifetime-stats panel (4 stat
+ * rows: total distance · total elevation · longest trip · avg base
+ * weight). Shows zeros when no data exists — always populated per the
+ * mockup.
+ *
+ * Mount contract (SRP, mirrors DashboardView + sibling widgets):
+ *   window.mountLifetimeStatsWidget(slotEl, props) → fills slot.innerHTML
+ *     props.data: override the stats object (for tests + manual injection)
+ *       shape: { totalDistance, totalElevation, longestTrip, avgBaseWeight, level }
+ *     props.locale: 'en' | 'es' (default: detectLocale())
+ *   window.unmountLifetimeStatsWidget(slotEl)        → clears slot
+ *   window.refreshLifetimeStatsWidget(slotEl, data)  → re-mounts with new data
+ *
+ * Empty state: NONE. The widget always shows the 4 stat rows; missing
+ * data renders as "0 km" / "0 m" / "0 km" / "0 kg" defaults.
+ *
+ * Service wiring (defensive):
+ *   - window.UserStatsRepository.get() → { totalDistance, totalElevation, longestTrip, avgBaseWeight, level }
+ *
+ * Conventions (mirrors DashboardView.mjs + sibling widgets + AGENTS.md):
+ *   - NO `import` statements (GAS include-pipeline gotcha).
+ *   - NO `export` statements (window-attached; tests use vm.runInContext).
+ *   - Auto-attaches to window at module init.
+ *
+ * Tests: src/views/widgets/LifetimeStatsWidget.tests.js
+ */
+
+(function () {
+  'use strict';
+
+  // ─── Template ────────────────────────────────────────────────────────
+  // 4 stat rows per the mockup. Mirrors proposal/dashboard_mockup.html
+  // .stat-row block (lines 533-553).
+  const TEMPLATE =
+    '<div class="widget lifetime-stats-widget" role="region" aria-labelledby="lifetime-stats-widget-title">' +
+      '<div class="w-h">' +
+        '<span class="w-emoji" aria-hidden="true">📊</span>' +
+        '<span class="w-title" id="lifetime-stats-widget-title" data-i18n="dashboard.widget.stats.title"></span>' +
+        '<span class="w-meta" data-bind="lifetime-stats-level">Scout</span>' +
+      '</div>' +
+      '<div class="stat-row">' +
+        '<span class="lbl" data-i18n="dashboard.widget.stats.distance"></span>' +
+        '<span class="val"><strong data-bind="lifetime-stats-dist">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km"></span></span>' +
+      '</div>' +
+      '<div class="stat-row">' +
+        '<span class="lbl" data-i18n="dashboard.widget.stats.elevation"></span>' +
+        '<span class="val"><strong data-bind="lifetime-stats-elev">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.m"></span></span>' +
+      '</div>' +
+      '<div class="stat-row">' +
+        '<span class="lbl" data-i18n="dashboard.widget.stats.longest"></span>' +
+        '<span class="val"><strong data-bind="lifetime-stats-long">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km"></span></span>' +
+      '</div>' +
+      '<div class="stat-row">' +
+        '<span class="lbl" data-i18n="dashboard.widget.stats.weight"></span>' +
+        '<span class="val"><strong data-bind="lifetime-stats-bw">0.0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.kg"></span></span>' +
+      '</div>' +
+    '</div>';
+
+  // ─── i18n walker (flat-only, mirrors sibling widgets) ────────────────
+  function applyI18n(rootHtml, locale) {
+    if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
+    if (typeof window === 'undefined' || !window.i18nDict) return rootHtml;
+    const dict = window.i18nDict;
+    let out = rootHtml;
+    out = out.replace(
+      /<([a-z0-9]+)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
+      function (_match, tag, attrsBefore, key, attrsAfter, inner) {
+        const value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
+        return '<' + tag + attrsBefore + attrsAfter + '>' + value + '</' + tag + '>';
+      }
+    );
+    return out;
+  }
+
+  function detectLocale() {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      const stored = window.localStorage && window.localStorage.getItem('td_locale');
+      if (stored === 'en' || stored === 'es') return stored;
+    } catch (_) {}
+    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+      const lang = String(navigator.language).slice(0, 2).toLowerCase();
+      if (lang === 'en' || lang === 'es') return lang;
+    }
+    return 'en';
+  }
+
+  // ─── Service accessors (defensive — fall back to zeros) ────────────
+  const ZERO_STATS = {
+    totalDistance: 0,
+    totalElevation: 0,
+    longestTrip: 0,
+    avgBaseWeight: 0,
+    level: 'Scout',
+  };
+
+  function getStats() {
+    if (typeof window === 'undefined') return ZERO_STATS;
+    try {
+      const repo = window.UserStatsRepository;
+      if (repo && typeof repo.get === 'function') {
+        const data = repo.get();
+        if (data && typeof data === 'object') return data;
+      }
+    } catch (_) { /* fall through */ }
+    return ZERO_STATS;
+  }
+
+  // ─── Format helpers ──────────────────────────────────────────────────
+  function formatInt(n) {
+    if (typeof n !== 'number' || !isFinite(n)) return '0';
+    return Math.round(n).toLocaleString();
+  }
+
+  function formatKg(kg) {
+    if (typeof kg !== 'number' || !isFinite(kg)) return '0.0';
+    return kg.toFixed(1);
+  }
+
+  // ─── Mount ─────────────────────────────────────────────────────────────
+  function mountLifetimeStatsWidget(slotEl, props) {
+    if (!slotEl) return;
+    props = props || {};
+    const locale = props.locale || detectLocale();
+    const data = props.data || getStats();
+
+    const localized = applyI18n(TEMPLATE, locale);
+    slotEl.innerHTML = localized;
+
+    // Post-render mutation: populate the data-bind spans.
+    const setText = function (sel, val) {
+      const el = slotEl.querySelector('[data-bind="' + sel + '"]');
+      if (el) el.textContent = String(val);
+    };
+
+    setText('lifetime-stats-level', data.level || ZERO_STATS.level);
+    setText('lifetime-stats-dist', formatInt(data.totalDistance));
+    setText('lifetime-stats-elev', formatInt(data.totalElevation));
+    setText('lifetime-stats-long', formatInt(data.longestTrip));
+    setText('lifetime-stats-bw', formatKg(data.avgBaseWeight));
+  }
+
+  function unmountLifetimeStatsWidget(slotEl) {
+    if (slotEl) slotEl.innerHTML = '';
+  }
+
+  function refreshLifetimeStatsWidget(slotEl, data) {
+    if (!slotEl) return;
+    const props = {};
+    if (data) props.data = data;
+    mountLifetimeStatsWidget(slotEl, props);
+  }
+
+  // ─── Window-attachment ────────────────────────────────────────────────
+  if (typeof window !== 'undefined') {
+    window.mountLifetimeStatsWidget = mountLifetimeStatsWidget;
+    window.unmountLifetimeStatsWidget = unmountLifetimeStatsWidget;
+    window.refreshLifetimeStatsWidget = refreshLifetimeStatsWidget;
+  }
+})();

@@ -142,13 +142,13 @@ async function globalOpenProfileModal() {
           <span style="opacity:0.35; font-size:13px;">›</span>
         </button>
 
-        <!-- Phase 108 PR-N: same stack-instead pattern as NetworkStats
+        /* Phase 108 PR-N: same stack-instead pattern as NetworkStats
              above. globalLogout triggers a /login.html redirect so
              the page is leaving anyway, but we drop the explicit
              close-then-open micro-task hop to keep the user-profile
              panel's closing semantics consistent with the rest of
              this row (and to avoid the layout-shift flash the panel
-             would briefly show during the close-then-redirect race). -->
+             would briefly show during the close-then-redirect race). */
         <button onclick="setTimeout(() => globalLogout(), 100);"
           style="width: 100%; display: flex; align-items: center; gap: 10px; background: #e74c3c; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: filter 0.2s; margin-top: 2px;"
           onmouseover="this.style.filter='brightness(0.88)'"
