@@ -1,4 +1,8 @@
 <script>
+  /* Hide mission-progress-bar per user request. */
+  var _mpbStyle = document.createElement('style');
+  _mpbStyle.textContent = '#mission-progress-bar { display: none !important; }';
+  document.head.appendChild(_mpbStyle);
   /**
    * src/controllers/NavigationController.html
    * Tab management, setup wizard transitions, and basic parameter setters.
