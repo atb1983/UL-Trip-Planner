@@ -492,6 +492,186 @@ async function runTests() {
       'LastAdventure props.locale = es (locale propagated from hero)');
   });
 
+
+  // ============================================================
+  // Group 11 — P2.5 polish: canvas head + 4-card inspector pane
+  // ============================================================
+  await tester.group('canvas head renders title + 5 pills (4 filters + customize)', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      const html = sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      const head = sb.canvas.querySelector('.canvas-head');
+      t.assert(head !== null, 'canvas-head element exists');
+      const title = sb.canvas.querySelector('.canvas-title');
+      t.assert(title !== null, 'canvas-title element exists');
+      const pills = sb.canvas.querySelectorAll('#dashboard-canvas-tools .pill');
+      t.assert(pills.length === 5, 'exactly 5 pills rendered (' + pills.length + ' found)');
+      const onPills = sb.canvas.querySelectorAll('#dashboard-canvas-tools .pill.on');
+      t.assert(onPills.length === 1, 'exactly 1 pill has .on class (' + onPills.length + ' found)');
+      const customize = sb.canvas.querySelector('#dashboard-btn-customize');
+      t.assert(customize !== null, 'customize button exists');
+      t.assert(customize.classList.contains('pill-customize'), 'customize button has pill-customize modifier');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  await tester.group('inspector pane renders 4 cards (Lifetime, Achievements, Tips, Sponsor)', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      const insp = sb.canvas.querySelector('.dashboard-inspector');
+      t.assert(insp !== null, 'inspector pane exists');
+      const cards = sb.canvas.querySelectorAll('.dashboard-inspector > .insp-card');
+      t.assert(cards.length === 4, '4 inspector cards rendered (' + cards.length + ' found)');
+      t.assert(sb.canvas.querySelector('.dashboard-inspector [data-bind="insp-stats-trips"]') !== null, 'lifetime stats trips data-bind exists');
+      t.assert(sb.canvas.querySelector('.dashboard-inspector [data-bind="insp-stats-distance"]') !== null, 'lifetime stats distance data-bind exists');
+      t.assert(sb.canvas.querySelector('.dashboard-inspector #dash-ach-grid') !== null, 'achievements grid container exists');
+      t.assert(sb.canvas.querySelector('.dashboard-inspector .tip[data-tip-id="weather"]') !== null, 'weather tip exists');
+      t.assert(sb.canvas.querySelector('.dashboard-inspector #dash-sponsor-link') !== null, 'sponsor link exists');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  await tester.group('achievements: 12 entries with 7 earned + 5 locked', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      const grid = sb.canvas.querySelector('#dash-ach-grid');
+      t.assert(grid !== null, 'achievements grid exists');
+      const items = grid.querySelectorAll('.ach');
+      t.assert(items.length === 12, '12 achievement badges rendered (' + items.length + ' found)');
+      const earned = grid.querySelectorAll('.ach.earned');
+      const locked = grid.querySelectorAll('.ach.locked');
+      t.assert(earned.length === 7, '7 earned badges (' + earned.length + ' found)');
+      t.assert(locked.length === 5, '5 locked badges (' + locked.length + ' found)');
+      const counterEl = sb.canvas.querySelector('[data-bind="ach-count-earned"]');
+      t.assert(counterEl !== null && counterEl.textContent === '7', 'earned counter shows 7');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  await tester.group('sponsor CTA has valid https href + target=_blank', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      const link = sb.canvas.querySelector('#dash-sponsor-link');
+      t.assert(link !== null, 'sponsor link exists');
+      const href = link.getAttribute('href');
+      t.assert(href !== null, 'sponsor link has href');
+      t.assert(href.indexOf('https://') === 0, 'sponsor href starts with https:// (got: ' + href + ')');
+      t.assert(link.getAttribute('target') === '_blank', 'sponsor link target=_blank');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  await tester.group('filter pill click toggles .on (only one pill on at a time)', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      const tools = sb.canvas.querySelector('#dashboard-canvas-tools');
+      t.assert(tools !== null, 'canvas tools container exists');
+      const pills = sb.canvas.querySelectorAll('#dashboard-canvas-tools .pill[data-filter]');
+      const condPill = Array.prototype.find.call(pills, function (p) { return p.getAttribute('data-filter') === 'cond'; });
+      t.assert(condPill !== null, 'cond pill exists');
+      // Simulate click on cond pill.
+      const click = new sb.sandbox.window.Event('click', { bubbles: true });
+      condPill.dispatchEvent(click);
+      const onPills = sb.canvas.querySelectorAll('#dashboard-canvas-tools .pill.on');
+      t.assert(onPills.length === 1, 'exactly 1 pill .on after click (' + onPills.length + ')');
+      t.assert(condPill.classList.contains('on'), 'cond pill got .on after click');
+      // Customize pill has no data-filter so click on it should NOT toggle .on.
+      const customize = sb.canvas.querySelector('#dashboard-btn-customize');
+      const customizeClick = new sb.sandbox.window.Event('click', { bubbles: true });
+      customize.dispatchEvent(customizeClick);
+      t.assert(!customize.classList.contains('on'), 'customize button does NOT get .on (no data-filter)');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  await tester.group('customize click fires warn-once (one warn across multiple clicks)', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      const warnCalls = [];
+      sb.sandbox.window.console.warn = function () {
+        warnCalls.push(Array.prototype.slice.call(arguments).join(' '));
+      };
+      const customize = sb.canvas.querySelector('#dashboard-btn-customize');
+      t.assert(customize !== null, 'customize button exists');
+      const click1 = new sb.sandbox.window.Event('click', { bubbles: true });
+      customize.dispatchEvent(click1);
+      const click2 = new sb.sandbox.window.Event('click', { bubbles: true });
+      customize.dispatchEvent(click2);
+      const click3 = new sb.sandbox.window.Event('click', { bubbles: true });
+      customize.dispatchEvent(click3);
+      const customizeWarns = warnCalls.filter(function (m) { return m.indexOf('Customize') !== -1; });
+      t.assert(customizeWarns.length === 1, 'exactly 1 warn fired across 3 clicks (' + customizeWarns.length + ')');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  await tester.group('weather tip body: noKey variant by default, hasKey when globalHasOpenWeatherKey returns true', async (t) => {
+    // Case 1: no key — body should reference "needs an OpenWeather API key"
+    const sb1 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb1.sandbox);
+    try {
+      sb1.sandbox.window.globalMountDashboardView(sb1.canvas, { locale: 'en' });
+      const body1 = sb1.canvas.querySelector('[data-tip-id="weather"] [data-bind="tip-body"]');
+      t.assert(body1 !== null, 'weather tip body exists');
+      const text1 = body1.textContent || body1.innerHTML || '';
+      t.assert(text1.indexOf('OpenWeather') !== -1, 'no-key body mentions OpenWeather (got: ' + text1.slice(0, 60) + '...)');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+    // Case 2: key set — body should reference "is on" / unlocked language
+    const sb2 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
+    try {
+      // Override the probe to return true.
+      sb2.sandbox.window.globalHasOpenWeatherKey = function () { return true; };
+      sb2.sandbox.window.globalMountDashboardView(sb2.canvas, { locale: 'en' });
+      const body2 = sb2.canvas.querySelector('[data-tip-id="weather"] [data-bind="tip-body"]');
+      t.assert(body2 !== null, 'weather tip body exists (hasKey case)');
+      const text2 = body2.textContent || body2.innerHTML || '';
+      t.assert(text2.indexOf('is on') !== -1 || text2.indexOf('unlocked') !== -1 || text2.indexOf('está activo') !== -1 || text2.indexOf('desbloqueado') !== -1, 'hasKey body shows unlocked language (got: ' + text2.slice(0, 60) + '...)');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  await tester.group('lifetime stats: 6 stat rows populated from globalGetDashboardHeroStats', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      // Seed localStorage with test stats.
+      sb.sandbox.window.localStorage.setItem('td_user_stats', JSON.stringify({ tripsCount: 12, totalKm: 348, level: 'Pathfinder' }));
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en', stats: { tripsCount: 12, totalKm: 348, level: 'Pathfinder' } });
+      const trips = sb.canvas.querySelector('[data-bind="insp-stats-trips"]');
+      const dist = sb.canvas.querySelector('[data-bind="insp-stats-distance"]');
+      const elev = sb.canvas.querySelector('[data-bind="insp-stats-elevation"]');
+      const longest = sb.canvas.querySelector('[data-bind="insp-stats-longest"]');
+      const ulBase = sb.canvas.querySelector('[data-bind="insp-stats-ul-base"]');
+      const activeSince = sb.canvas.querySelector('[data-bind="insp-stats-active-since"]');
+      t.assert(trips && trips.textContent === '12', 'trips row populated (12, got: ' + (trips && trips.textContent) + ')');
+      t.assert(dist && dist.textContent === '348', 'distance row populated (348, got: ' + (dist && dist.textContent) + ')');
+      t.assert(elev !== null, 'elevation row exists');
+      t.assert(longest !== null, 'longest row exists');
+      t.assert(ulBase !== null, 'ul-base row exists');
+      t.assert(activeSince !== null, 'active-since row exists');
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
+  await tester.group('i18n: each [data-i18n] in inspector resolves to non-empty locale string (en)', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      const i18nEls = sb.canvas.querySelectorAll('.dashboard-inspector [data-i18n]');
+      t.assert(i18nEls.length >= 8, 'at least 8 i18n elements in inspector (' + i18nEls.length + ' found)');
+      for (let i = 0; i < i18nEls.length; i++) {
+        const el = i18nEls[i];
+        const text = el.textContent || '';
+        t.assert(text.length > 0, 'inspector i18n element ' + i + ' has non-empty text (key=' + el.getAttribute('data-i18n') + ')');
+      }
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+  });
+
   return tester.report();
 }
 

@@ -631,16 +631,298 @@
     font-weight: 600;
   }
 
+  /* ── P2.4 polish — canvas head, inspector pane, QA stats strip ───────── */
+
+  /* Top-level 2-col wrapper (canvas zone + 420px inspector pane).
+     Lives inside #shell-canvas so the shell's grid spec (56px 1fr auto)
+     is untouched — only the dashboard view gets the inspector. The
+     inspector collapses to display:none under @media (max-width: 1180px). */
+  .dashboard-view-wrapper {
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    gap: 18px;
+    padding: 14px 18px 16px 14px;
+    align-items: start;
+    /* Defensive: prevent the wrapper from exceeding viewport height,
+     which would create a double-scrollbar. The .canvas zone and
+     .dashboard-inspector both own their own overflow-y: auto. */
+    min-height: 0;
+  }
+  @media (max-width: 1180px) {
+    .dashboard-view-wrapper { grid-template-columns: 1fr; }
+    .dashboard-inspector { display: none; }
+  }
+
+  /* ── Canvas head (DASHBOARD title + 5 filter pills + Customize button) ── */
+  .dashboard-canvas-zone { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .canvas-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 6px;
+    border-bottom: 1px dashed rgba(255,255,255,0.06);
+  }
+  .canvas-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+    margin: 0;
+  }
+  .canvas-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pill {
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
+    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .pill:hover { color: var(--text-primary, #f8fafc); }
+  .pill.on {
+    background: rgba(16,185,129,var(--alpha-brand-hover-bg, 0.15));
+    border-color: rgba(16,185,129,0.3);
+    color: var(--palette-success, #10b981);
+  }
+  .pill-customize {
+    margin-left: 8px;
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.06));
+    border-color: rgba(255,255,255,var(--alpha-border-medium, 0.1));
+  }
+
+  /* ── QuickAction bottom-strip stats (was missing; aligned with mockup) ── */
+  /* Already in QuickActionWidget.mjs template; only needs CSS for spacing. */
+  .qa-widget-stats {
+    display: flex;
+    gap: 16px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
+  }
+  .qa-widget-stat {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    line-height: 1.2;
+  }
+  .qa-widget-stat strong {
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 14px;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  /* ── Inspector pane (right column) — 4 cards stacked ──────────────── */
+  .dashboard-inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    position: sticky;
+    top: 14px;
+    /* Cap height so the inspector's own overflow-y: auto kicks in
+       rather than the page itself scrolling twice. */
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  /* Custom scrollbar — thin + themed (defensive fallback if browser
+     supports scrollbar-color; falls through to default otherwise). */
+  .dashboard-inspector::-webkit-scrollbar { width: 6px; }
+  .dashboard-inspector::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,var(--alpha-border-medium, 0.1));
+    border-radius: 99px;
+  }
+  .dashboard-inspector::-webkit-scrollbar-track { background: transparent; }
+
+  /* Shared inspector card chrome (mirrors .insp-card in mockup) */
+  .insp-card {
+    background: var(--glass-strong, rgba(7, 10, 19, 0.75));
+    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    border-radius: var(--radius-lg, 16px);
+    padding: 14px 16px;
+    box-shadow: var(--shadow-card, 0 8px 32px rgba(0,0,0,0.3));
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .insp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .insp-head .h {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .insp-head .emoji { font-size: 16px; }
+  .insp-head .title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--text-primary, #f8fafc);
+  }
+  .insp-head .ic {
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
+    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  /* Lifetime Stats (full — expanded 6-row version, reuses .stat-row) */
+  .insp-card .stat-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px dashed rgba(255,255,255,var(--alpha-border-medium-soft, 0.05));
+  }
+  .insp-card .stat-row:last-child { border-bottom: none; }
+  .insp-card .stat-row .lbl {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 600;
+  }
+  .insp-card .stat-row .val {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 16px;
+    color: var(--text-primary, #f8fafc);
+  }
+  .insp-card .stat-row .val .u {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 700;
+    margin-left: 2px;
+  }
+
+  /* Achievements grid (4-col, 12 entries: 7 earned + 5 locked) */
+  .ach-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .ach {
+    aspect-ratio: 1;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.03));
+    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
+    position: relative;
+    padding: 0;
+  }
+  .ach.earned {
+    background: linear-gradient(135deg, rgba(245,158,11,0.15) 0%, rgba(16,185,129,0.08) 100%);
+    border-color: rgba(245,158,11,0.30);
+    box-shadow: 0 0 12px rgba(245,158,11,0.15);
+  }
+  .ach.locked { opacity: 0.4; }
+  .ach:hover { transform: scale(1.05); }
+
+  /* Today's Tips stack */
+  .tip {
+    background: linear-gradient(135deg, rgba(6,182,212,var(--alpha-brand-hover-bg, 0.1)) 0%, transparent 100%);
+    border: 1px solid rgba(6,182,212,var(--alpha-border-medium, 0.2));
+    border-radius: 10px;
+    padding: 11px 13px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .tip + .tip { margin-top: 8px; }
+  .tip .tip-ico { font-size: 18px; flex-shrink: 0; }
+  .tip .tip-body {
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-primary, #f8fafc);
+  }
+  .tip .tip-body strong { color: var(--palette-cyan, #06b6d4); }
+
+  /* Sponsor card (cyan-tinted gradient variant of .insp-card) */
+  .insp-card.sponsor-card {
+    background: linear-gradient(135deg, rgba(16,185,129,var(--alpha-border-soft, 0.06)) 0%, transparent 100%);
+    border-color: rgba(16,185,129,0.20);
+  }
+  .sponsor-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .sponsor-emoji { font-size: 28px; flex-shrink: 0; }
+  .sponsor-body { flex: 1; min-width: 0; }
+  .sponsor-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    margin-bottom: 2px;
+    color: var(--text-primary, #f8fafc);
+  }
+  .sponsor-sub {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.4;
+    margin: 0;
+  }
+  .sponsor-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(241,196,15,var(--alpha-brand-hover-bg, 0.1));
+    border: 1px solid rgba(241,196,15,0.30);
+    color: #f1c40f;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .sponsor-cta:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
   /* Reduced-motion respect — kill hover lift on the primary CTAs + widget cards */
   @media (prefers-reduced-motion: reduce) {
     .dashboard-qa-primary:hover,
     .qa-widget-cta:hover,
     .widget:hover,
-    .insp-cta:hover { transform: none !important; filter: none !important; }
+    .insp-cta:hover,
+    .sponsor-cta:hover,
+    .ach:hover { transform: none !important; filter: none !important; }
     .dashboard-qa-btn,
     .qa-widget-cta,
     .widget,
-    .insp-cta { transition: none !important; }
+    .insp-cta,
+    .sponsor-cta,
+    .ach { transition: none !important; }
   }
 </style>
 
@@ -719,5 +1001,55 @@
     'dashboard.widget.activity.meta':     { en: 'Last 7 days',      es: 'Últimos 7 días' },
     'dashboard.widget.activity.empty':    { en: 'Your activity will appear here once you log your first trip.', es: 'Tu actividad aparecerá aquí cuando registres tu primer viaje.' },
     'dashboard.widget.activity.emptyCta': { en: '🚀 Plan Trip →',   es: '🚀 Planear Viaje →' },
+
+    // ── P2.4 polish — canvas head (title + 4 filter pills + Customize) ───
+    'dashboard.canvas.title':           { en: 'Dashboard',         es: 'Tablero' },
+    'dashboard.canvas.filter.all':      { en: 'All',               es: 'Todo' },
+    'dashboard.canvas.filter.cond':     { en: 'Conditions',        es: 'Condiciones' },
+    'dashboard.canvas.filter.gear':     { en: 'Gear',              es: 'Equipo' },
+    'dashboard.canvas.filter.activity': { en: 'Activity',          es: 'Actividad' },
+    'dashboard.canvas.customize':       { en: '⚙️ Customize',    es: '⚙️ Personalizar' },
+
+    // ── P2.4 polish — inspector pane (Lifetime Stats full + Achievements + Tips + Sponsor) ───
+    'dashboard.inspector.lifetimeStats.title': { en: 'Lifetime Stats',         es: 'Estadísticas' },
+    'dashboard.inspector.lifetimeStats.tier':  { en: 'Pathfinder',            es: 'Explorador Avanzado' },
+    'dashboard.inspector.lifetimeStats.trips':  { en: 'Trips completed',      es: 'Viajes completados' },
+    'dashboard.inspector.lifetimeStats.distance':{ en: 'Total distance',     es: 'Distancia total' },
+    'dashboard.inspector.lifetimeStats.elevation':{ en: 'Total elevation',    es: 'Elevación total' },
+    'dashboard.inspector.lifetimeStats.longest': { en: 'Longest trip',         es: 'Viaje más largo' },
+    'dashboard.inspector.lifetimeStats.ulBase':  { en: 'Best UL base',         es: 'Mejor base UL' },
+    'dashboard.inspector.lifetimeStats.activeSince':{ en: 'Active since',     es: 'Activo desde' },
+
+    'dashboard.inspector.achievements.title':   { en: 'Achievements',    es: 'Logros' },
+    'dashboard.inspector.achievements.counter': { en: '7 of 12',         es: '7 de 12' },
+    // Each achievement badge (12 total, 7 earned + 5 locked placeholders).
+    // The `earned` boolean controls .earned vs .locked CSS state.
+    // P2.4 ships these as hardcoded placeholders — a future AchievementRepository.getAll() will replace the static const.
+    'dashboard.inspector.achievements.badges.first_trip':      { en: 'First Trip',       es: 'Primer Viaje' },
+    'dashboard.inspector.achievements.badges.ten_trips':       { en: '10 Trips',         es: '10 Viajes' },
+    'dashboard.inspector.achievements.badges.hundred_km':       { en: '100km Club',       es: 'Club 100km' },
+    'dashboard.inspector.achievements.badges.ul_pioneer':       { en: 'UL Pioneer',       es: 'Pionero UL' },
+    'dashboard.inspector.achievements.badges.pathfinder':      { en: 'Pathfinder',       es: 'Explorador Avanzado' },
+    'dashboard.inspector.achievements.badges.multi_day':       { en: 'Multi-day',        es: 'Multidía' },
+    'dashboard.inspector.achievements.badges.storm_watcher':   { en: 'Storm Watcher',    es: 'Cazatormentas' },
+    'dashboard.inspector.achievements.badges.pioneer':         { en: 'Pioneer',          es: 'Pionero' },
+    'dashboard.inspector.achievements.badges.five_hundred_km': { en: '500km Club',       es: 'Club 500km' },
+    'dashboard.inspector.achievements.badges.summit_master':   { en: 'Summit Master',    es: 'Maestro de Cumbres' },
+    'dashboard.inspector.achievements.badges.year_round':      { en: 'Year-round',       es: 'Todo el Año' },
+    'dashboard.inspector.achievements.badges.legend':          { en: 'Legend',           es: 'Leyenda' },
+
+    'dashboard.inspector.tips.title':  { en: "Today's Tips",      es: 'Consejos de Hoy' },
+    'dashboard.inspector.tips.pill':   { en: 'Curated',           es: 'Seleccionado' },
+    // Tip bodies — each uses inline <strong> tags (handled by applyI18n's
+    // strip-i18n logic — the html fallback inside data-i18n elements).
+    'dashboard.inspector.tips.preset.body':  { en: '<strong>Try a quick preset.</strong> The Weekend preset covers tent + sleep setup in 2 clicks — fastest path to your first trip.', es: '<strong>Prueba un preajuste.</strong> El preajuste Weekend cubre tienda + sleeping en 2 clics — el camino más rápido a tu primer viaje.' },
+    'dashboard.inspector.tips.home.body':    { en: 'Your <strong>home base</strong> is set. You can change it any time via the status badge in the topbar.', es: 'Tu <strong>base</strong> está configurada. Puedes cambiarla en cualquier momento desde el estado en la barra superior.' },
+    'dashboard.inspector.tips.weather.body': { en: '<strong>Live weather</strong> needs an OpenWeather API key. Add one in Preferences → Integrations to unlock forecasts.', es: 'El <strong>clima en vivo</strong> requiere una API key de OpenWeather. Añade una en Preferencias → Integraciones para desbloquear pronósticos.' },
+    'dashboard.inspector.tips.weather.body.hasKey': { en: '<strong>Live weather</strong> is on. Today\'s forecast is unlocked — check the Conditions widget for the current readout.', es: 'El <strong>clima en vivo</strong> está activo. El pronóstico de hoy está desbloqueado — mira el widget de Condiciones para la lectura actual.' },
+
+    'dashboard.inspector.sponsor.title':    { en: 'Enjoying Trip Dialed?',                 es: '¿Disfrutas Trip Dialed?' },
+    'dashboard.inspector.sponsor.body':     { en: 'Buy me a coffee to keep the forecasts and gear logic running.', es: 'Cómprame un café para mantener los pronósticos y la lógica de equipo funcionando.' },
+    'dashboard.inspector.sponsor.cta':      { en: '☕ Support',                            es: '☕ Apoyar' },
+    'dashboard.inspector.sponsor.url':      { en: 'https://www.buymeacoffee.com/tripdialed', es: 'https://www.buymeacoffee.com/tripdialed' },
   });
 </script>
