@@ -43,6 +43,54 @@
 // ─── Templates ──────────────────────────────────────────────────────────────
 // Hero block lives at the top of the canvas (grid-area: header via .dashboard-hero
 // class). Widget grid lives below (3-col responsive).
+
+// --- P2.5 polish: placeholder data + accessors ----------------------
+// Hardcoded for v1. Replace with AchievementRepository.getAll() + a real
+// tips rotation in a later phase. Exposed on window for tests + future
+// consumers to introspect without re-importing this file.
+const ACHIEVEMENTS = [
+  { id: 'first_trip',      emoji: '\uD83E\uDD7E', titleKey: 'dashboard.inspector.achievements.badges.first_trip',      earned: true  },
+  { id: 'ten_trips',       emoji: '\uD83D\uDD1F', titleKey: 'dashboard.inspector.achievements.badges.ten_trips',       earned: true  },
+  { id: 'hundred_km',      emoji: '\uD83D\uDCAF', titleKey: 'dashboard.inspector.achievements.badges.hundred_km',       earned: true  },
+  { id: 'ul_pioneer',      emoji: '\u26A1',       titleKey: 'dashboard.inspector.achievements.badges.ul_pioneer',       earned: true  },
+  { id: 'pathfinder',      emoji: '\uD83E\uDDED', titleKey: 'dashboard.inspector.achievements.badges.pathfinder',      earned: true  },
+  { id: 'multi_day',       emoji: '\uD83C\uDF19', titleKey: 'dashboard.inspector.achievements.badges.multi_day',       earned: true  },
+  { id: 'storm_watcher',   emoji: '\u26C8\uFE0F', titleKey: 'dashboard.inspector.achievements.badges.storm_watcher',   earned: true  },
+  { id: 'pioneer',         emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.pioneer',         earned: false },
+  { id: 'five_hundred_km', emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.five_hundred_km', earned: false },
+  { id: 'summit_master',   emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.summit_master',   earned: false },
+  { id: 'year_round',      emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.year_round',      earned: false },
+  { id: 'legend',          emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.legend',          earned: false },
+];
+function globalGetDashboardAchievements() { return ACHIEVEMENTS.slice(); }
+
+const TIPS = [
+  { id: 'preset',  ico: '\uD83E\uDD7E', bodyKey: 'dashboard.inspector.tips.preset.body'  },
+  { id: 'home',    ico: '\uD83D\uDCCD', bodyKey: 'dashboard.inspector.tips.home.body'    },
+  { id: 'weather', ico: '\uD83D\uDD11', bodyKey: 'dashboard.inspector.tips.weather.body' },
+];
+function globalGetDashboardTips() { return TIPS.slice(); }
+
+// Best-effort probe for an OpenWeather API key. Mirrors the same defensive
+// pattern used by ConditionsWidget / globalGetDashboardHeroStats so a
+// missing surface (test sandbox, private browsing, localStorage quota
+// errors) doesn't throw.
+function globalHasOpenWeatherKey() {
+  if (typeof window === 'undefined') return false;
+  try {
+    const keys = window.localStorage && window.localStorage.getItem('td_api_keys');
+    if (keys) {
+      try {
+        const parsed = JSON.parse(keys);
+        if (parsed && typeof parsed === 'object' && parsed.openweather && String(parsed.openweather).trim()) return true;
+      } catch (_) { /* parse errors fall through to legacy */ }
+    }
+    const legacy = window.localStorage && window.localStorage.getItem('openweather_key');
+    if (legacy && String(legacy).trim()) return true;
+  } catch (_) { /* swallow */ }
+  return false;
+}
+
 const HERO_TEMPLATE = `
 <section class="dashboard-hero" aria-labelledby="dashboard-hero-heading">
   <div class="dashboard-hero-card">
@@ -116,7 +164,25 @@ const WIDGET_GRID_TEMPLATE = `
 // DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE (concatenated at
 // mount time). Kept as separate consts so the hero test surface remains
 // stable + widget slot IDs are visibly anchored in their own block.
-const DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE;
+// --- P2.5 polish: canvas head (filter pills + Customize) + 4-card inspector pane ---
+// CANVAS_HEAD_TEMPLATE is composed ABOVE the hero so the orchestrator
+// can show the dashboard title + filter pills above the welcome hero.
+// INSPECTOR_TEMPLATE is the 4-card right column (Lifetime Stats,
+// Achievements, Today's Tips, Sponsor).
+const CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2><div class="canvas-tools" id="dashboard-canvas-tools"><button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button><button type="button" class="pill" data-filter="cond" data-i18n="dashboard.canvas.filter.cond"></button><button type="button" class="pill" data-filter="gear" data-i18n="dashboard.canvas.filter.gear"></button><button type="button" class="pill" data-filter="activity" data-i18n="dashboard.canvas.filter.activity"></button><button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize"></button></div></div>';
+const LIFETIME_STATS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83c\udfc6</span><span class="title" data-i18n="dashboard.inspector.lifetimeStats.title"></span></div><span class="ic" data-i18n="dashboard.inspector.lifetimeStats.tier"></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.trips"></span><span class="val"><strong data-bind="insp-stats-trips">0</strong></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.distance"></span><span class="val"><strong data-bind="insp-stats-distance">0</strong><span class="u">km</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.elevation"></span><span class="val"><strong data-bind="insp-stats-elevation">0</strong><span class="u">m</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.longest"></span><span class="val"><strong data-bind="insp-stats-longest">0</strong><span class="u">d</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.ulBase"></span><span class="val"><strong data-bind="insp-stats-ul-base">0</strong><span class="u">kg</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.activeSince"></span><span class="val"><strong data-bind="insp-stats-active-since">--</strong></span></div></div>';
+const ACHIEVEMENTS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83c\udfc5</span><span class="title" data-i18n="dashboard.inspector.achievements.title"></span></div><span class="ic"><span data-bind="ach-count-earned">7</span> <span data-i18n="dashboard.inspector.achievements.counter"></span></span></div><div class="ach-grid" role="list" id="dash-ach-grid"></div></div>';
+const TIPS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83d\udca1</span><span class="title" data-i18n="dashboard.inspector.tips.title"></span></div><span class="ic" data-i18n="dashboard.inspector.tips.pill"></span></div><div class="tip" data-bind="tip-item" data-tip-id="preset"><span class="tip-ico">\ud83e\udd7e</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.preset.body"></div></div><div class="tip" data-bind="tip-item" data-tip-id="home"><span class="tip-ico">\ud83d\udccd</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.home.body"></div></div><div class="tip" data-bind="tip-item" data-tip-id="weather"><span class="tip-ico">\ud83d\udd11</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.weather.body"></div></div></div>';
+const SPONSOR_CARD_TEMPLATE = '<div class="insp-card sponsor-card"><div class="sponsor-row"><div class="sponsor-emoji">☕</div><div class="sponsor-body"><div class="sponsor-title" data-i18n="dashboard.inspector.sponsor.title"></div><p class="sponsor-sub" data-i18n="dashboard.inspector.sponsor.body"></p></div><a class="sponsor-cta" id="dash-sponsor-link" target="_blank" rel="noopener" data-i18n-href="dashboard.inspector.sponsor.url"><span data-i18n="dashboard.inspector.sponsor.cta"></span></a></div></div>';
+const INSPECTOR_TEMPLATE = LIFETIME_STATS_CARD_TEMPLATE + ACHIEVEMENTS_CARD_TEMPLATE + TIPS_CARD_TEMPLATE + SPONSOR_CARD_TEMPLATE;
+// DASHBOARD_TEMPLATE wraps everything in `.dashboard-view-wrapper`
+// (2-col grid: 1fr 420px on desktop, collapses at @media max-width: 1180px
+// per the P2.4 CSS in DashboardView.html). Inspector lives in the right
+// column alongside the canvas zone (canvas-head + hero + widget grid).
+const DASHBOARD_TEMPLATE = '<div class="dashboard-view-wrapper">' +
+  '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>' +
+  '<aside class="dashboard-inspector">' + INSPECTOR_TEMPLATE + '</aside>' +
+'</div>';
 
 // ─── Constants & defaults ──────────────────────────────────────────────────
 
@@ -459,6 +525,116 @@ function globalMountDashboardView(canvasEl, props) {
       }
     }
   }
+
+
+  // --- P2.5 polish --- canvas head filter pills + Customize + inspector pane wiring.
+
+  // Filter pills: click toggles `.on` on the clicked pill (clears siblings).
+  try {
+    const tools = canvasEl.querySelector('#dashboard-canvas-tools');
+    if (tools) {
+      tools.addEventListener('click', function (ev) {
+        const t = ev.target;
+        if (!t || !t.getAttribute) return;
+        const filter = t.getAttribute('data-filter');
+        if (!filter) return;
+        const allPills = tools.querySelectorAll('.pill[data-filter]');
+        for (let i = 0; i < allPills.length; i++) {
+          const p = allPills[i];
+          if (p === t) p.classList.add('on');
+          else p.classList.remove('on');
+        }
+      });
+    }
+  } catch (_) { /* swallow — non-blocking */ }
+
+  // Customize button: warn-once placeholder click handler (no behavior in v1).
+  const customizeBtn = canvasEl.querySelector('#dashboard-btn-customize');
+  if (customizeBtn && typeof customizeBtn.addEventListener === 'function') {
+    customizeBtn.addEventListener('click', function () {
+      if (typeof window !== 'undefined' && !window.__dashboardCustomizeWarnEmitted) {
+        window.__dashboardCustomizeWarnEmitted = true;
+        if (window.console && window.console.warn) {
+          window.console.warn('[DashboardView] Customize click is a placeholder in P2.5 — the widget Customizer modal ships in P5 alongside the widget registry.');
+        }
+      }
+    });
+  }
+
+  // Inspector pane post-mount: achievements grid + lifetime stats + tips
+  // + sponsor href. Defensive try/catch wraps so any DOM mutation failure
+  // doesn't crash the whole dashboard mount.
+
+  // Achievements grid: the grid container (#dash-ach-grid) is empty in
+  // ACHIEVEMENTS_CARD_TEMPLATE; we render the 12 badges here by walking
+  // ACHIEVEMENTS and assigning `.earned` vs `.locked` classes by data.
+  try {
+    const grid = canvasEl.querySelector('#dash-ach-grid');
+    if (grid) {
+      const items = globalGetDashboardAchievements();
+      let earnedCount = 0;
+      let html = '';
+      for (let i = 0; i < items.length; i++) {
+        const a = items[i];
+        if (a.earned) earnedCount++;
+        const cls = a.earned ? 'ach earned' : 'ach locked';
+        // Resolve title from i18nDict if present (defensive).
+        let titleText = a.id;
+        try {
+          if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[a.titleKey]) {
+            const dict = window.i18nDict[a.titleKey];
+            titleText = (dict && (dict[locale] || dict.en)) || a.id;
+          }
+        } catch (_) { /* ignore */ }
+        html += '<div class="' + cls + '" data-bind="ach-item" data-id="' + a.id + '" role="listitem" tabindex="0" aria-label="' + titleText + '" title="' + titleText + '">' + a.emoji + '</div>';
+      }
+      grid.innerHTML = html;
+      const earnedEl = canvasEl.querySelector('[data-bind="ach-count-earned"]');
+      if (earnedEl) earnedEl.textContent = String(earnedCount);
+    }
+  } catch (_) { /* swallow */ }
+
+  // Lifetime stats inspector values — pull from localStorage (same defensive
+  // pattern as the hero stats). Elevation / longest / UL base / active-since
+  // are still placeholders; trips + distance get the real values.
+  try {
+    const ls = window.localStorage;
+    if (ls) {
+      const heroStats = stats;
+      const inspTrips = canvasEl.querySelector('[data-bind="insp-stats-trips"]');
+      if (inspTrips) inspTrips.textContent = String(heroStats.tripsCount);
+      const inspDist = canvasEl.querySelector('[data-bind="insp-stats-distance"]');
+      if (inspDist) inspDist.textContent = String(heroStats.totalKm);
+      // Other stats stay at their template default content (0 / --).
+    }
+  } catch (_) { /* swallow */ }
+
+  // Tips — the applyI18n pass already filled each body with the locale-
+  // resolved string. The weather tip has 2 variants: one with the call-to-
+  // action ("needs OpenWeather key"), one for when the key IS set. We probe
+  // globalHasOpenWeatherKey() and swap the body variant when a key is set.
+  try {
+    if (globalHasOpenWeatherKey()) {
+      const weatherTipBody = canvasEl.querySelector('[data-tip-id="weather"] [data-bind="tip-body"]');
+      if (weatherTipBody && window.i18nDict) {
+        const variant = window.i18nDict['dashboard.inspector.tips.weather.body.hasKey'];
+        if (variant) {
+          weatherTipBody.innerHTML = (variant[locale] || variant.en || '');
+        }
+      }
+    }
+  } catch (_) { /* swallow */ }
+
+  // Sponsor CTA href — applyI18n doesn't process data-i18n-href, so we
+  // resolve the href manually here using the same i18n lookup pattern.
+  try {
+    const sponsorLink = canvasEl.querySelector('#dash-sponsor-link');
+    if (sponsorLink && window.i18nDict && window.i18nDict['dashboard.inspector.sponsor.url']) {
+      const urlDict = window.i18nDict['dashboard.inspector.sponsor.url'];
+      const url = urlDict[locale] || urlDict.en || '#';
+      sponsorLink.setAttribute('href', url);
+    }
+  } catch (_) { /* swallow */ }
 }
 
 /**
