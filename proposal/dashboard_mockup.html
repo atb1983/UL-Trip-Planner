@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1280" />
+<title>Trip Dialed — Dashboard Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;700;800;850;900&display=swap" rel="stylesheet">
+<style>
+  /* ── Project design tokens (shared with active-trip + trip-designer mockups) ── */
+  :root {
+    --bg-dark: hsl(210, 10%, 8%);
+    --bg-mid:  hsl(210, 15%, 12%);
+    --bg-card: hsl(210, 12%, 15%);
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-tertiary: #64748b;
+    --accent: #06b6d4;
+    --accent-blue: #3b82f6;
+    --accent-purple: #a78bfa;
+    --accent-green: #10b981;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --critical: #ef4444;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.12);
+    --glass: rgba(15, 23, 42, 0.55);
+    --glass-strong: rgba(7, 10, 19, 0.75);
+    --radius-sm: 8px;
+    --radius: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    --shadow-hover: 0 12px 30px rgba(6,182,212,0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg-dark); color: var(--text-primary); font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 14px; }
+  body {
+    background:
+      radial-gradient(circle at 18% 14%, rgba(16,185,129,0.08) 0%, transparent 38%),
+      radial-gradient(circle at 82% 86%, rgba(6,182,212,0.10) 0%, transparent 42%),
+      var(--bg-dark);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .display { font-family: 'Outfit', sans-serif; letter-spacing: -0.3px; }
+  .muted { color: var(--text-secondary); }
+  .dim { color: var(--text-tertiary); }
+
+  /* ── Layout grid (shared chrome with sibling mockups) ───────────── */
+  .app {
+    display: grid;
+    grid-template-rows: 28px auto 1fr 28px;
+    grid-template-columns: 56px 1fr 420px;
+    grid-template-areas:
+      "topbar topbar topbar"
+      "header  header  header"
+      "rail    canvas  inspector"
+      "footer  footer  footer";
+    height: 100vh;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+
+  /* ── Top bar ─────────────────────────────────────────────────────── */
+  .topbar { grid-area: topbar; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .brand { display: flex; align-items: center; gap: 8px; font-family: 'Outfit'; font-weight: 850; font-size: 14px; }
+  .brand-mark { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #4facfe 0%, #1d4ed8 100%); display: flex; align-items: center; justify-content: center; font-size: 12px; box-shadow: 0 2px 10px rgba(79,170,251,0.4); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 10px; color: var(--text-secondary); }
+  .badge-pro { background: rgba(241,196,15,0.15); color: #f1c40f; border: 1px solid rgba(241,196,15,0.35); padding: 1px 5px; border-radius: 3px; font-weight: 800; }
+  .user-pill { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 2px 8px 2px 2px; border-radius: 14px; }
+  .user-pill .av { width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900; color: white; }
+  .user-pill .name { font-size: 10px; font-weight: 700; }
+
+  /* ── Dashboard Hero Greeting ─────────────────────────────────────── */
+  .hero { grid-area: header; padding: 14px 18px 16px 14px; }
+  .hero-card {
+    background:
+      linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(6,182,212,0.04) 60%, transparent 100%),
+      var(--glass-strong);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: var(--radius-xl);
+    padding: 22px 24px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.05);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    position: relative;
+    overflow: hidden;
+    display: flex; align-items: center; gap: 20px;
+  }
+  /* Home/Ready top-line gradient — green→cyan→blue signals "fresh + ready" */
+  .hero-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 5px;
+    background: linear-gradient(90deg, var(--success) 0%, var(--accent) 50%, var(--accent-blue) 100%);
+    opacity: 0.95;
+    box-shadow: 0 0 18px rgba(16,185,129,0.4);
+  }
+  .hero-greeting { flex: 1; min-width: 0; }
+  .hero-emoji { font-size: 36px; line-height: 1; margin-bottom: 8px; }
+  .hero-card h1 {
+    margin: 0 0 6px; font-family: 'Outfit'; font-weight: 850; font-size: 26px; letter-spacing: -0.3px; line-height: 1.05;
+  }
+  /* Time-of-day gradient classes (lifted from Onboarding_Home.html) */
+  .greeting-morning { background: linear-gradient(135deg, #f6d365 0%, #fda085 50%, #f093fb 100%) !important; -webkit-background-clip: text !important; -webkit-text-fill-color: transparent !important; background-clip: text !important; }
+  .hero-card .sub {
+    font-size: 13px; color: var(--text-secondary); margin: 0;
+    font-weight: 500; font-style: italic;
+  }
+  .hero-meta { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .hero-actions { display: flex; gap: 8px; align-items: center; }
+  .qa-btn {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary); border-radius: 10px; padding: 9px 13px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .qa-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .qa-btn[aria-disabled="true"], .qa-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .qa-btn[aria-disabled="true"]:hover, .qa-btn:disabled:hover { color: var(--text-secondary); border-color: rgba(255,255,255,0.08); transform: none; filter: none; }
+  .qa-primary {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff; font-weight: 800; box-shadow: 0 4px 14px rgba(16,185,129,0.4);
+    border-color: rgba(16,185,129,0.3);
+    padding: 11px 16px; font-size: 11.5px;
+  }
+  .qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    padding: 5px 11px; border-radius: 20px; font-size: 10.5px; font-weight: 700; color: var(--text-secondary);
+  }
+  .chip.ok { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.25); color: var(--success); }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .chip.ok .dot { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
+  .chip .num { color: var(--accent); font-family: 'Outfit'; font-weight: 850; font-size: 11px; }
+
+  /* ── Rail (dashboard mode — green active accent) ─────────────────── */
+  .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .rail-icon {
+    width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: var(--text-secondary); cursor: pointer; transition: all 0.15s ease;
+    position: relative;
+  }
+  .rail-icon:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+  .rail-icon.active { background: linear-gradient(135deg, rgba(16,185,129,0.18) 0%, rgba(6,182,212,0.05) 100%); color: var(--success); box-shadow: inset 0 0 0 1px rgba(16,185,129,0.35); }
+  .rail-icon.active::before { content: ''; position: absolute; left: -8px; top: 10px; bottom: 10px; width: 3px; border-radius: 99px; background: var(--success); box-shadow: 0 0 8px rgba(16,185,129,0.6); }
+  .rail-spacer { flex: 1; }
+  .rail-tooltip {
+    position: absolute; left: 50px; top: 50%; transform: translateY(-50%);
+    background: rgba(15,23,42,0.96); border: 1px solid rgba(255,255,255,0.12);
+    padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5); z-index: 100;
+  }
+  .rail-icon:hover .rail-tooltip { opacity: 1; }
+  .help-key { font-family: 'JetBrains Mono', monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 3px; font-size: 9px; color: var(--text-primary); margin-left: 4px; }
+
+  /* ── Canvas: dashboard widget grid ───────────────────────────────── */
+  .canvas { grid-area: canvas; padding: 14px 14px 14px 12px; overflow-y: auto; }
+  .canvas-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 12px; }
+  .canvas-title { font-family: 'Outfit'; font-weight: 850; font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-secondary); }
+  .canvas-tools { display: flex; align-items: center; gap: 6px; }
+  .pill {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    padding: 4px 9px; border-radius: 99px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-secondary);
+    cursor: pointer;
+  }
+  .pill:hover { color: var(--text-primary); }
+  .pill.on { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.3); color: var(--success); }
+
+  /* 3-col widget grid */
+  .widget-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 1180px) { .widget-grid { grid-template-columns: 1fr 1fr; } }
+
+  .widget {
+    background: rgba(15,23,42,0.4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+    position: relative;
+    overflow: hidden;
+  }
+  .widget:hover { transform: translateY(-2px); border-color: rgba(16,185,129,0.25); box-shadow: 0 12px 30px rgba(16,185,129,0.10); }
+  .widget.featured { grid-column: span 2; min-height: 240px; }
+  .widget .w-h { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .widget .w-h .w-emoji { font-size: 16px; }
+  .widget .w-h .w-title { font-family: 'Outfit'; font-weight: 800; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); }
+  .widget .w-h .w-meta { margin-left: auto; font-size: 9.5px; color: var(--text-tertiary); font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; }
+
+  /* Quick-action card (big primary CTA in widget form) */
+  .qa-widget {
+    background:
+      linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(6,182,212,0.06) 100%),
+      rgba(15,23,42,0.4);
+    border-color: rgba(16,185,129,0.30);
+  }
+  .qa-widget .w-title { color: var(--success); }
+  .qa-widget-body { padding: 6px 0 4px; }
+  .qa-widget-title { font-family: 'Outfit'; font-weight: 850; font-size: 22px; line-height: 1.1; margin: 0 0 6px; }
+  .qa-widget-sub { font-size: 12px; color: var(--text-secondary); line-height: 1.45; margin: 0 0 14px; }
+  .qa-widget-cta {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; height: 44px; border-radius: 10px;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px;
+    border: none; cursor: pointer; box-shadow: 0 4px 14px rgba(16,185,129,0.35);
+    transition: all 0.15s ease;
+  }
+  .qa-widget-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .qa-widget-stats { display: flex; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06); }
+  .qa-widget-stat { font-size: 10px; color: var(--text-tertiary); }
+  .qa-widget-stat strong { color: var(--text-primary); font-family: 'Outfit'; font-weight: 850; font-size: 14px; display: block; margin-bottom: 2px; }
+
+  /* Today's conditions widget */
+  .cond-temp { font-family: 'Outfit'; font-weight: 850; font-size: 36px; line-height: 1; margin: 4px 0 6px; }
+  .cond-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .cond-cell { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04); border-radius: 8px; padding: 8px 10px; }
+  .cond-cell .k { font-size: 8.5px; color: var(--text-tertiary); font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; }
+  .cond-cell .v { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary); margin-top: 2px; }
+
+  /* Last adventure */
+  .adv-card { display: flex; gap: 10px; align-items: stretch; min-height: 130px; }
+  .adv-img {
+    width: 92px; flex-shrink: 0; border-radius: 10px;
+    background:
+      linear-gradient(135deg, rgba(16,185,129,0.20) 0%, rgba(59,130,246,0.20) 100%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 14px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 14px),
+      #1a2236;
+    display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+    font-size: 22px;
+  }
+  .adv-body { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .adv-name { font-family: 'Outfit'; font-weight: 800; font-size: 14px; color: var(--text-primary); margin: 0; line-height: 1.2; }
+  .adv-meta { font-size: 10.5px; color: var(--text-secondary); font-weight: 600; }
+  .adv-stats { display: flex; gap: 10px; margin-top: auto; padding-top: 8px; font-size: 10px; color: var(--text-tertiary); font-weight: 700; }
+  .adv-stats span strong { color: var(--text-primary); font-family: 'Outfit'; font-weight: 850; }
+
+  /* Inspiration (featured) */
+  .insp-hero {
+    height: 100%; min-height: 200px; border-radius: 12px; position: relative; overflow: hidden;
+    background:
+      linear-gradient(135deg, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.55) 100%),
+      radial-gradient(circle at 30% 30%, rgba(167,139,250,0.25) 0%, transparent 60%),
+      radial-gradient(circle at 80% 70%, rgba(6,182,212,0.25) 0%, transparent 60%),
+      #0b0f19;
+    display: flex; align-items: flex-end;
+    padding: 16px;
+  }
+  .insp-hero::before {
+    content: ''; position: absolute; inset: 0;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 28px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 28px);
+  }
+  .insp-content { position: relative; z-index: 1; }
+  .insp-tag { display: inline-block; padding: 3px 9px; border-radius: 99px; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.20); font-size: 9px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: #fff; margin-bottom: 8px; }
+  .insp-title { font-family: 'Outfit'; font-weight: 850; font-size: 22px; line-height: 1.15; margin: 0 0 6px; color: #fff; }
+  .insp-sub { font-size: 12px; color: rgba(255,255,255,0.78); margin: 0 0 14px; max-width: 380px; line-height: 1.4; }
+  .insp-cta { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; background: #fff; color: #0b0f19; font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; }
+
+  /* Lifetime mini summary (widget form) */
+  .stat-row { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,0.05); }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-row .lbl { font-size: 11px; color: var(--text-secondary); font-weight: 600; }
+  .stat-row .val { font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--text-primary); }
+  .stat-row .val .u { font-size: 11px; color: var(--text-secondary); font-weight: 700; margin-left: 2px; }
+  .stat-row .trend { font-size: 10px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; margin-left: 8px; }
+  .trend.up { color: var(--success); }
+  .trend.down { color: var(--critical); }
+
+  /* Recent activity */
+  .activity-list { display: flex; flex-direction: column; gap: 8px; }
+  .activity-item {
+    display: flex; gap: 10px; padding: 8px 10px; background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.04); border-radius: 8px;
+  }
+  .activity-item .ai-ico { font-size: 16px; }
+  .activity-item .ai-body { flex: 1; min-width: 0; }
+  .activity-item .ai-name { font-size: 11.5px; font-weight: 700; color: var(--text-primary); }
+  .activity-item .ai-time { font-size: 9.5px; color: var(--text-tertiary); font-weight: 600; margin-top: 2px; }
+
+  /* ── Inspector (right pane: lifetime stats + achievements + tips) ── */
+  .inspector { grid-area: inspector; padding: 14px 14px 14px 6px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .insp-card {
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(16px);
+  }
+  .insp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .insp-head .h { display: flex; align-items: center; gap: 8px; }
+  .insp-head .h .emoji { font-size: 16px; }
+  .insp-head .h .title { font-family: 'Outfit'; font-weight: 800; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; }
+  .insp-head .ic { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); padding: 3px 9px; border-radius: 99px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-secondary); }
+
+  /* Achievement badges */
+  .ach-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .ach {
+    aspect-ratio: 1; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; cursor: pointer; transition: all 0.15s ease;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    position: relative;
+  }
+  .ach.earned { background: linear-gradient(135deg, rgba(245,158,11,0.15) 0%, rgba(16,185,129,0.08) 100%); border-color: rgba(245,158,11,0.30); box-shadow: 0 0 12px rgba(245,158,11,0.15); }
+  .ach.locked { opacity: 0.4; }
+  .ach:hover { transform: scale(1.05); }
+
+  /* Tip card */
+  .tip { background: linear-gradient(135deg, rgba(6,182,212,0.08) 0%, transparent 100%); border: 1px solid rgba(6,182,212,0.18); border-radius: 10px; padding: 11px 13px; display: flex; gap: 10px; align-items: flex-start; }
+  .tip .tip-ico { font-size: 18px; flex-shrink: 0; }
+  .tip .tip-body { font-size: 11px; line-height: 1.5; color: var(--text-primary); }
+  .tip .tip-body strong { color: var(--accent); }
+
+  /* ── Footer ──────────────────────────────────────────────────────── */
+  .footer { grid-area: footer; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-top: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.35); font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-secondary); font-family: 'Outfit'; }
+  .footer .left, .footer .right { display: flex; align-items: center; gap: 14px; }
+  .footer .sep { opacity: 0.3; }
+  .footer .live { display: flex; align-items: center; gap: 5px; }
+  .footer .live .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite ease-in-out; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
+
+  .corr { color: var(--accent); }
+
+  @media (max-width: 1180px) {
+    .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
+    .inspector { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- ── Top bar ──────────────────────────────────────────────── -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">🏔️</div>
+        <span>TRIP DIALED</span>
+        <span class="badge-pro">PRO</span>
+      </div>
+      <div class="topbar-right">
+        <span>☀️ 6:20 sunrise</span>
+        <span>·</span>
+        <span>📍 Mt Whitney, CA · 18°C</span>
+        <span>·</span>
+        <span>synced 3s ago</span>
+        <div class="user-pill"><div class="av">A</div><span class="name">Alex</span></div>
+      </div>
+    </header>
+
+    <!-- ── Hero Greeting Card ───────────────────────────────────── -->
+    <section class="hero">
+      <div class="hero-card">
+        <div class="hero-greeting">
+          <div class="hero-emoji">☀️</div>
+          <h1 class="greeting-morning">GOOD MORNING, SCOUT</h1>
+          <p class="sub">"Long days, big ambitions. Plan your next summit."</p>
+          <div class="hero-meta">
+            <span class="chip ok"><span class="dot"></span>Tracker online</span>
+            <span class="chip"><span class="emoji">📊</span> <span class="num">14</span> trips</span>
+            <span class="chip"><span class="emoji">🏔️</span> <span class="num">287 km</span> total</span>
+            <span class="chip"><span class="emoji">🏆</span> Pathfinder</span>
+            <span class="chip"><span class="emoji">📍</span> Home base set</span>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button class="qa-btn" aria-disabled="true" title="No saved draft — start a new trip to begin">📂 Resume Draft</button>
+          <button class="qa-btn">📥 Import CSV</button>
+          <button class="qa-btn qa-primary">🚀 PLAN NEW TRIP</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Rail ─────────────────────────────────────────────────── -->
+    <aside class="rail" role="navigation" aria-label="Dashboard rail navigation">
+      <div class="rail-icon active" role="button" tabindex="0" aria-current="page">
+        🏠
+        <span class="rail-tooltip">Dashboard<span class="help-key">H</span></span>
+      </div>
+      <div class="rail-icon">
+        🗺️
+        <span class="rail-tooltip">Trip Designer<span class="help-key">D</span></span>
+      </div>
+      <div class="rail-icon">
+        🌟
+        <span class="rail-tooltip">Favourites</span>
+      </div>
+      <div class="rail-icon">
+        📦
+        <span class="rail-tooltip">Gear Closet</span>
+      </div>
+      <div class="rail-icon">
+        🧥
+        <span class="rail-tooltip">Crew</span>
+      </div>
+      <div class="rail-icon">
+        🌌
+        <span class="rail-tooltip">Celestial Outlook</span>
+      </div>
+      <div class="rail-icon">
+        🌙
+        <span class="rail-tooltip">Lunar Forecast</span>
+      </div>
+      <div class="rail-icon">
+        📋
+        <span class="rail-tooltip">Trip History</span>
+      </div>
+      <div class="rail-spacer"></div>
+      <div class="rail-icon">
+        ⚙️
+        <span class="rail-tooltip">Preferences</span>
+      </div>
+    </aside>
+
+    <!-- ── Canvas: 3-col widget grid ───────────────────────────── -->
+    <main class="canvas">
+      <div class="canvas-head">
+        <div class="canvas-title">Dashboard</div>
+        <div class="canvas-tools">
+          <span class="pill on">All</span>
+          <span class="pill">Conditions</span>
+          <span class="pill">Gear</span>
+          <span class="pill">Activity</span>
+          <span class="pill" style="margin-left: 8px;">⚙️ Customize</span>
+        </div>
+      </div>
+
+      <div class="widget-grid">
+
+        <!-- Quick Action / Plan New Trip -->
+        <div class="widget qa-widget" role="region" aria-labelledby="qa-title">
+          <div class="w-h">
+            <span class="w-emoji">🚀</span>
+            <span class="w-title" id="qa-title">Plan New Trip</span>
+          </div>
+          <div class="qa-widget-body">
+            <h2 class="qa-widget-title">Where to next?</h2>
+            <p class="qa-widget-sub">7 fields, 4 quick presets. We'll dial in the kit, weather window, and advisory.</p>
+            <button class="qa-widget-cta" aria-label="Open Trip Designer to plan new adventure">🚀 START PLANNING →</button>
+            <div class="qa-widget-stats">
+              <div class="qa-widget-stat"><strong>~2 min</strong>avg setup time</div>
+              <div class="qa-widget-stat"><strong>4 presets</strong>ready to use</div>
+              <div class="qa-widget-stat"><strong>0 trips</strong>in progress</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Today's Conditions -->
+        <div class="widget" role="region" aria-labelledby="cond-title">
+          <div class="w-h">
+            <span class="w-emoji">🌡</span>
+            <span class="w-title" id="cond-title">Today's Conditions</span>
+            <span class="w-meta">📍 Mt Whitney, CA</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: 10px;">
+            <span class="cond-temp">18°</span>
+            <span style="font-size: 11px; color: var(--text-secondary);">feels 14° · partly cloudy</span>
+          </div>
+          <div class="cond-grid">
+            <div class="cond-cell"><div class="k">Wind</div><div class="v">18 km/h</div></div>
+            <div class="cond-cell"><div class="k">Rain</div><div class="v">12%</div></div>
+            <div class="cond-cell"><div class="k">UV</div><div class="v">6</div></div>
+            <div class="cond-cell"><div class="k">Sun</div><div class="v mono">19:46</div></div>
+          </div>
+        </div>
+
+        <!-- Last Adventure -->
+        <div class="widget" role="region" aria-labelledby="adv-title">
+          <div class="w-h">
+            <span class="w-emoji">🥾</span>
+            <span class="w-title" id="adv-title">Last Adventure</span>
+            <span class="w-meta">3 weeks ago</span>
+          </div>
+          <div class="adv-card">
+            <div class="adv-img" aria-hidden="true">⛰️</div>
+            <div class="adv-body">
+              <h3 class="adv-name">Half Dome Day Hike</h3>
+              <div class="adv-meta">📅 Jul 27 · Yosemite NP</div>
+              <div class="adv-stats">
+                <span><strong>18 km</strong></span>
+                <span><strong>1,460m</strong>↑</span>
+                <span><strong>5.2 kg</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inspiration Featured -->
+        <div class="widget featured" role="region" aria-labelledby="insp-title">
+          <div class="w-h">
+            <span class="w-emoji">✨</span>
+            <span class="w-title" id="insp-title">Inspiration</span>
+            <span class="w-meta">Curated for you · PRO</span>
+          </div>
+          <div class="insp-hero">
+          <div class="insp-content">
+            <span class="insp-tag">Featured · North Cascades</span>
+            <h2 class="insp-title">The Maple Pass Loop</h2>
+            <p class="insp-sub">A 12km ridge traverse through golden larches and granite basins — peak color hits the second week of October.</p>
+            <button class="insp-cta">View Trip Inspiration →</button>
+          </div>
+          </div>
+        </div>
+
+        <!-- Lifetime Stats (mini) -->
+        <div class="widget" role="region" aria-labelledby="ls-title">
+          <div class="w-h">
+            <span class="w-emoji">📊</span>
+            <span class="w-title" id="ls-title">Lifetime Stats</span>
+            <span class="w-meta">Pathfinder</span>
+          </div>
+          <div class="stat-row">
+            <span class="lbl">Total distance</span>
+            <span class="val">287<span class="u">km</span><span class="trend up">+12%</span></span>
+          </div>
+          <div class="stat-row">
+            <span class="lbl">Total elevation</span>
+            <span class="val">18,420<span class="u">m</span><span class="trend up">+8%</span></span>
+          </div>
+          <div class="stat-row">
+            <span class="lbl">Longest trip</span>
+            <span class="val">5d<span class="u">/85km</span></span>
+          </div>
+          <div class="stat-row">
+            <span class="lbl">Avg base weight</span>
+            <span class="val">5.8<span class="u">kg</span><span class="trend up">−0.4kg</span></span>
+          </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="widget" role="region" aria-labelledby="act-title">
+          <div class="w-h">
+            <span class="w-emoji">⚡</span>
+            <span class="w-title" id="act-title">Recent Activity</span>
+            <span class="w-meta">Last 7 days</span>
+          </div>
+          <div class="activity-list">
+            <div class="activity-item">
+              <span class="ai-ico">✅</span>
+              <div class="ai-body">
+                <div class="ai-name">Completed: Half Dome Day Hike</div>
+                <div class="ai-time">3 weeks ago · 5.2kg · 18km</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <span class="ai-ico">📝</span>
+              <div class="ai-body">
+                <div class="ai-name">Draft started: Whitney Loop (4d)</div>
+                <div class="ai-time">2 weeks ago · auto-saved</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <span class="ai-ico">⭐</span>
+              <div class="ai-body">
+                <div class="ai-name">Favourited: Enchantments TH</div>
+                <div class="ai-time">3 weeks ago</div>
+              </div>
+            </div>
+            <div class="activity-item">
+              <span class="ai-ico">🎒</span>
+              <div class="ai-body">
+                <div class="ai-name">Gear updated: Aegismax quilt</div>
+                <div class="ai-time">4 weeks ago · weight -120g</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- ── Inspector (right pane) ───────────────────────────────── -->
+    <aside class="inspector" role="complementary" aria-label="Dashboard side panel — lifetime stats, achievements, tips">
+
+      <!-- Lifetime Stats (full view) -->
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">🏆</span>
+            <span class="title">Lifetime Stats</span>
+          </div>
+          <span class="ic">Pathfinder</span>
+        </div>
+
+        <div class="stat-row">
+          <span class="lbl">Trips completed</span>
+          <span class="val">14<span class="trend up">+3</span></span>
+        </div>
+        <div class="stat-row">
+          <span class="lbl">Total distance</span>
+          <span class="val">287<span class="u">km</span></span>
+        </div>
+        <div class="stat-row">
+          <span class="lbl">Total elevation</span>
+          <span class="val">18,420<span class="u">m</span></span>
+        </div>
+        <div class="stat-row">
+          <span class="lbl">Longest trip</span>
+          <span class="val">5<span class="u">d · 85km</span></span>
+        </div>
+        <div class="stat-row">
+          <span class="lbl">Best UL base</span>
+          <span class="val">4.1<span class="u">kg</span></span>
+        </div>
+        <div class="stat-row">
+          <span class="lbl">Active since</span>
+          <span class="val">2023<span class="u">· 2y</span></span>
+        </div>
+      </div>
+
+      <!-- Achievements -->
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">🏅</span>
+            <span class="title">Achievements</span>
+          </div>
+          <span class="ic">7 of 12</span>
+        </div>
+        <div class="ach-grid" role="list">
+          <div class="ach earned" role="listitem" aria-label="First Trip earned" title="First Trip">🥾</div>
+          <div class="ach earned" role="listitem" aria-label="10 Trips earned" title="10 Trips">🔟</div>
+          <div class="ach earned" role="listitem" aria-label="100km earned" title="100km Club">💯</div>
+          <div class="ach earned" role="listitem" aria-label="UL Pioneer earned" title="UL Pioneer · sub-5kg base">⚡</div>
+          <div class="ach earned" role="listitem" aria-label="Pathfinder earned" title="Pathfinder · 5+ trips">🧭</div>
+          <div class="ach earned" role="listitem" aria-label="Multi-day earned" title="Multi-day · 3+ day trip">🌙</div>
+          <div class="ach earned" role="listitem" aria-label="Storm Watcher earned" title="Storm Watcher · bad weather trip">⛈️</div>
+          <div class="ach locked" role="listitem" aria-label="Pioneer locked" title="Pioneer · 15+ trips">🔒</div>
+          <div class="ach locked" role="listitem" aria-label="500km locked" title="500km Club">🔒</div>
+          <div class="ach locked" role="listitem" aria-label="Summit Master locked" title="Summit Master">🔒</div>
+          <div class="ach locked" role="listitem" aria-label="Year-round locked" title="Year-round">🔒</div>
+          <div class="ach locked" role="listitem" aria-label="Legend locked" title="Legend · 30+ trips">🔒</div>
+        </div>
+      </div>
+
+      <!-- Tips -->
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">💡</span>
+            <span class="title">Today's Tips</span>
+          </div>
+          <span class="ic">Curated</span>
+        </div>
+        <div class="tip">
+          <span class="tip-ico">🥾</span>
+          <div class="tip-body"><strong>Try a quick preset.</strong> The Weekend preset covers tent + sleep setup in 2 clicks — fastest path to your first trip.</div>
+        </div>
+        <div class="tip" style="margin-top: 8px;">
+          <span class="tip-ico">📍</span>
+          <div class="tip-body">Your <strong>home base</strong> is set to Mt Whitney. You can change it any time via the status badge in the topbar.</div>
+        </div>
+        <div class="tip" style="margin-top: 8px;">
+          <span class="tip-ico">🔑</span>
+          <div class="tip-body"><strong>Live weather</strong> needs an OpenWeather API key. Add one in Preferences → Integrations to unlock forecasts.</div>
+        </div>
+      </div>
+
+      <!-- Sponsor / community -->
+      <div class="insp-card" style="background: linear-gradient(135deg, rgba(16,185,129,0.06) 0%, transparent 100%); border-color: rgba(16,185,129,0.20);">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div style="font-size: 28px;">☕</div>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-family: 'Outfit'; font-weight: 800; font-size: 12px; margin-bottom: 2px;">Enjoying Trip Dialed?</div>
+            <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.4;">Buy me a coffee to keep the forecasts and gear logic running.</div>
+          </div>
+          <button class="qa-btn" style="background: rgba(241,196,15,0.10); border-color: rgba(241,196,15,0.30); color: #f1c40f;">☕ Support</button>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ── Footer ───────────────────────────────────────────────── -->
+    <footer class="footer">
+      <div class="left">
+        <span class="live"><span class="pulse"></span> READY TO PLAN</span>
+      </div>
+      <div class="right">
+        <span style="color: var(--text-tertiary);">⌘N New Trip  ·  ⌘D Trip Designer  ·  ⌘F Favourites  ·  ⌘, Preferences</span>
+      </div>
+    </footer>
+
+  </div>
+</body>
+</html>
