@@ -388,6 +388,11 @@ function globalMountDashboardView(canvasEl, props) {
       window.globalRightInspector.setContent(DASH_INSPECTOR_TEMPLATE);
       window.globalRightInspector.open();
       inspectorRoot = window.globalRightInspector.container;
+      // Apply the dashboard-inspector class so the card + scrollbar CSS
+      // in DashboardView.html applies to the shell slot too.
+      if (inspectorRoot && typeof inspectorRoot.classList.add === 'function') {
+        inspectorRoot.classList.add('dashboard-inspector');
+      }
     } catch (_) { /* fall through to fallback query below */ }
   }
   // Query root for inspector wiring:
