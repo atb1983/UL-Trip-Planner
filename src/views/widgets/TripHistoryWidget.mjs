@@ -316,7 +316,12 @@
       var html = '';
       var max = Math.min(5, items.length);
       for (var idx = 0; idx < max; idx++) {
-        html += buildItem(items[idx], idx === 0);
+        // Featured treatment only applies to the most recent trip — drafts,
+        // favourites, and gear updates get the standard .thw-item styling
+        // even when they happen to be at index 0 (otherwise the warm-gradient
+        // + cyan-border treatment misleads on a non-trip row).
+        var isFeatured = (idx === 0 && items[idx].kind === 'trip');
+        html += buildItem(items[idx], isFeatured);
       }
       listEl.innerHTML = html;
     }

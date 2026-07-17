@@ -3888,7 +3888,11 @@ select option {
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(6, 182, 212, 0.04));
   border-color: rgba(245, 158, 11, 0.2);
   border-left: 3px solid var(--palette-warning, #f59e0b);
-  padding: 14px 14px 14px 12px;
+  /* padding-left: 9px (instead of 12px) so the 3px border-left + 9px padding
+     = 12px total chrome, matching regular .thw-item's 12px padding-left.
+     Without this compensation, featured content renders 3px right of
+     regular items. */
+  padding: 14px 14px 14px 9px;
 }
 .thw-item.featured .thw-name { font-weight: 700; font-size: 13px; }
 .thw-ico {
@@ -3923,7 +3927,9 @@ select option {
 .thw-empty-text {
   color: var(--text-secondary, #94a3b8);
   font-size: 12px;
-  margin: 0 0 16px;
+  line-height: 1.4;
+  margin: 0 auto 16px;
+  max-width: 320px;
 }
 @media (prefers-reduced-motion: reduce) {
   .thw-item { transition: none; }
