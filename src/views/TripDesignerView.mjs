@@ -114,40 +114,41 @@ var HEADER_TEMPLATE = `
 </section>
 `;
 
-// Section 1 — Where (origin + optional destination).
-var WHERE_TEMPLATE = `
-<section class="td-form-section" role="region" aria-labelledby="td-where-title" id="td-sec-where">
-  <div class="sec-h">
-    <span class="num">1</span>
-    <span class="title" id="td-where-title" data-i18n="designer.where.title">Where</span>
-    <span class="badge" data-badge="where">✓ Set</span>
-  </div>
-  <div class="td-section-body">
-    <div>
-      <label class="td-field-label" for="td-origin" data-i18n="designer.where.originLabel">Origin</label>
-      <div class="td-location-input-wrap">
-        <input type="text" class="td-location-input" id="td-origin" data-field="origin"
-          placeholder="City name or lat, lon"
-          aria-label="Origin location — type a city or coordinates"
-          autocomplete="off" spellcheck="false" />
-        <button type="button" class="td-loc-icon-btn" id="td-origin-geo" aria-label="Use my current location" title="Use my current location">📍</button>
-        <button type="button" class="td-loc-icon-btn" id="td-origin-map" aria-label="Pick on map" title="Pick on map">🗺️</button>
-        <button type="button" class="td-loc-icon-btn" id="td-origin-fav" aria-label="Open favourite locations" title="Favourite locations">🌟</button>
+  // Section 1 — Where (origin + optional destination).
+  var WHERE_TEMPLATE = `
+  <section class="td-form-section" role="region" aria-labelledby="td-where-title" id="td-sec-where">
+    <div class="sec-h">
+      <span class="num">1</span>
+      <span class="title" id="td-where-title" data-i18n="designer.where.title">Where</span>
+      <span class="badge" data-badge="where">✓ Set</span>
+    </div>
+    <div class="td-section-body">
+      <div>
+        <label class="td-field-label" for="td-origin" data-i18n="designer.where.originLabel">Origin</label>
+        <div class="td-location-input-wrap">
+          <input type="text" class="td-location-input" id="td-origin" data-field="origin"
+            placeholder="City name or lat, lon"
+            aria-label="Origin location — type a city or coordinates"
+            autocomplete="off" spellcheck="false" />
+          <span class="td-origin-check" id="td-origin-check" aria-hidden="true" style="display: none; color: var(--td-success); font-size: 14px; font-weight: 700;">✓</span>
+          <button type="button" class="td-loc-icon-btn" id="td-origin-geo" aria-label="Use my current location" title="Use my current location">📍</button>
+          <button type="button" class="td-loc-icon-btn" id="td-origin-map" aria-label="Pick on map" title="Pick on map">🗺️</button>
+          <button type="button" class="td-loc-icon-btn" id="td-origin-fav" aria-label="Open favourite locations" title="Favourite locations">🌟</button>
+        </div>
+      </div>
+      <div>
+        <label class="td-field-label" for="td-dest" data-i18n="designer.where.destLabel">Destination <span style="opacity:0.6; font-weight:600;" data-i18n="designer.where.dest.note">(optional, requires Map plugin)</span></label>
+        <div class="td-location-input-wrap">
+          <input type="text" class="td-location-input" id="td-dest" data-field="destination"
+            placeholder="City name or lat, lon"
+            aria-label="Destination location — type a city or coordinates"
+            autocomplete="off" spellcheck="false" />
+          <button type="button" class="td-loc-icon-btn" id="td-dest-map" aria-label="Pick destination on map" title="Pick destination on map">🗺️</button>
+        </div>
       </div>
     </div>
-    <div>
-      <label class="td-field-label" for="td-dest" data-i18n="designer.where.destLabel">Destination <span style="opacity:0.6; font-weight:600;" data-i18n="designer.where.dest.note">(optional, requires Map plugin)</span></label>
-      <div class="td-location-input-wrap">
-        <input type="text" class="td-location-input" id="td-dest" data-field="destination"
-          placeholder="City name or lat, lon"
-          aria-label="Destination location — type a city or coordinates"
-          autocomplete="off" spellcheck="false" />
-        <button type="button" class="td-loc-icon-btn" id="td-dest-map" aria-label="Pick destination on map" title="Pick destination on map">🗺️</button>
-      </div>
-    </div>
-  </div>
-</section>
-`;
+  </section>
+  `;
 
 // Section 2 — What (activity + intensity, crew).
 var WHAT_TEMPLATE = `
@@ -201,41 +202,42 @@ var WHAT_TEMPLATE = `
 </section>
 `;
 
-// Section 3 — When (start date + duration slider).
-var WHEN_TEMPLATE = `
-<section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
-  <div class="sec-h">
-    <span class="num">3</span>
-    <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
-    <span class="badge" data-badge="when">✓ Set</span>
-  </div>
-  <div class="td-form-row">
-    <div>
-      <label class="td-field-label" for="td-start" data-i18n="designer.when.startLabel">Trip Start Date & Time</label>
-      <input type="datetime-local" id="td-start" class="td-form-input" data-field="startDate" />
+  // Section 3 — When (start date + duration slider).
+  var WHEN_TEMPLATE = `
+  <section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
+    <div class="sec-h">
+      <span class="num">3</span>
+      <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
+      <span class="badge" data-badge="when">✓ Set</span>
     </div>
-    <div>
-      <label class="td-field-label" for="td-duration" data-i18n="designer.when.durationLabel">Trip Duration</label>
-      <div class="td-slider-row">
-        <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,var(--alpha-border-medium, 0.1)); border-radius: 10px; padding: 0 12px; height: 44px; display: flex; align-items: center; flex: 1;">
-          <div class="td-slider" id="td-duration" role="slider" aria-valuemin="1" aria-valuemax="7" aria-valuenow="4" aria-label="Trip duration in days" data-field="durationDays" tabindex="0">
-            <div class="fill" id="td-duration-fill" style="width: 50%;"></div>
-            <div class="thumb" id="td-duration-thumb" style="left: 50%;"></div>
+    <div class="td-form-row">
+      <div>
+        <label class="td-field-label" for="td-start" data-i18n="designer.when.startLabel">Trip Start Date & Time</label>
+        <input type="datetime-local" id="td-start" class="td-form-input" data-field="startDate" />
+        <div class="td-date-hint" id="td-date-hint" data-i18n="designer.when.dateHint">⛅ Sunrise 06:20 · sunset 19:46 (auto)</div>
+      </div>
+      <div>
+        <label class="td-field-label" for="td-duration" data-i18n="designer.when.durationLabel">Trip Duration</label>
+        <div class="td-slider-row">
+          <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,var(--alpha-border-medium, 0.1)); border-radius: 10px; padding: 0 12px; height: 44px; display: flex; align-items: center; flex: 1;">
+            <div class="td-slider" id="td-duration" role="slider" aria-valuemin="1" aria-valuemax="7" aria-valuenow="4" aria-label="Trip duration in days" data-field="durationDays" tabindex="0">
+              <div class="fill" id="td-duration-fill" style="width: 50%;"></div>
+              <div class="thumb" id="td-duration-thumb" style="left: 50%;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="td-slider-days"><span>1d</span><span>2d</span><span>3d</span><span>4d</span><span>5d</span><span>6d</span><span>7d</span></div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 4px;">
+          <span class="td-field-label" data-i18n="designer.when.range">Range</span>
+          <div>
+            <span class="td-duration-val" id="td-duration-val" data-bind="td-duration-val">4d</span>
+            <div class="td-duration-lbl" data-bind="td-duration-lbl" data-i18n="designer.when.duration.overnight">Overnight Loop</div>
           </div>
         </div>
       </div>
-      <div class="td-slider-days"><span>1d</span><span>2d</span><span>3d</span><span>4d</span><span>5d</span><span>6d</span><span>7d</span></div>
-      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 4px;">
-        <span class="td-field-label" data-i18n="designer.when.range">Range</span>
-        <div>
-          <span class="td-duration-val" id="td-duration-val" data-bind="td-duration-val">4d</span>
-          <div class="td-duration-lbl" data-bind="td-duration-lbl" data-i18n="designer.when.duration.overnight">Overnight Loop</div>
-        </div>
-      </div>
     </div>
-  </div>
-</section>
-`;
+  </section>
+  `;
 
 // Section 4 — Conditions (forecast source radios).
 var CONDITIONS_TEMPLATE = `
@@ -1097,6 +1099,13 @@ function tdSetField(canvasEl, field, value) {
     const input = canvasEl.querySelector(inputId);
     if (input) {
       input.value = value;
+    }
+    // Toggle origin checkmark (matches mockup .li-check).
+    if (field === 'origin') {
+      const check = canvasEl.querySelector('#td-origin-check');
+      if (check) {
+        check.style.display = (value && String(value).length > 0) ? 'inline-flex' : 'none';
+      }
     }
     // P6.1: extract and store lat/lon from the value string so
     // ActiveTripView's briefing cards (Pitches, Trends) can use

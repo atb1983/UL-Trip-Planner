@@ -187,19 +187,6 @@
     align-items: center;
     gap: 14px;
     padding-bottom: 12px;
-    /* min-width: 0 lets the flex children shrink below their intrinsic
-       content width so the 5-button .quick-acts fits on one row even
-       when the title block would otherwise monopolize horizontal
-       space. Without this, .quick-acts wraps to a second row and the
-       user reads it as "buttons stacked vertically".
-       flex-wrap: wrap kicks in ONLY when intrinsic row width (~660px:
-       5 buttons × ~60px + 4 × 8px + gap + peak 28px + title-block
-       min-content ~250px) exceeds available canvas. So the row stays
-       single-row on every viewport where there's actually room, and
-       wraps to a 2nd row when there isn't (e.g. canvas < ~700px due
-       to inspector-open column). NO hard viewport cutoff needed. */
-    min-width: 0;
-    flex-wrap: wrap;
   }
   .designer-card .peak { font-size: 28px; line-height: 1; }
   .designer-card h1 {
@@ -286,14 +273,16 @@
     border-color: rgba(255,255,255,0.18);
   }
   /* Green gradient + glow matches mockup .qa-primary. Only styling
-     unique to the CTA. Padding/font-size come from .td-qa-btn above
-     via cascade — DO NOT redeclare them here. */
+     unique to the CTA. Padding/font-size overrides base .td-qa-btn
+     to match mockup's larger primary button. */
   .td-qa-primary {
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     color: #fff;
     font-weight: 800;
     box-shadow: 0 4px 14px rgba(16,185,129,0.40);
     border-color: rgba(16,185,129,0.30);
+    padding: 8px 14px;
+    font-size: 11px;
   }
   .td-qa-primary:hover {
     filter: brightness(1.08);
@@ -450,20 +439,10 @@
     background: rgba(15,23,42,0.40);
     border: 1px solid var(--td-border);
     border-radius: var(--td-radius-lg);
-    /* Card padding kept SYMMETRIC at 14px. The 12px-left asymmetry from
-       mockup `.canvas { padding: 14 14 14 12 }` belongs on the outer
-       wrapper (which has 56px rail adjacency), NOT on individual cards.
-       Inter-section rhythm: 14 (form bottom inside A) + 12 (parent gap)
-       + 14 (form top inside B) = 40px (was 16+12+16=44 before — the
-       doubled gap the user reported in the P3.x audit 2026-07-16). */
-    padding: 14px;
+    padding: 16px;
     box-shadow: var(--td-shadow-card);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    /* No margin-bottom — the parent .tripdesigner-view flex `gap: 12px`
-       supplies the inter-section spacing. Dropping this fixes the
-       doubled-spacing (12 wrapper gap + 12 section margin = 24px) that
-       diverged from the mockup's 12px rhythm. */
     position: relative;
   }
   .td-form-section .sec-h {
@@ -585,6 +564,15 @@
   .td-location-input:focus-visible {
     border-color: var(--td-accent);
     box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+  }
+  /* Origin checkmark — shown when origin field is filled (matches mockup .li-check). */
+  .td-origin-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
   }
   /* ── Icon button (.td-icon-btn) — focused variant + hover ──── */
   .td-icon-btn {
@@ -743,6 +731,13 @@
   .td-form-input::-webkit-calendar-picker-indicator {
     filter: invert(0.7) brightness(1.4);
     cursor: pointer;
+  }
+  /* Date hint — sunrise/sunset under the start-date input (matches mockup). */
+  .td-date-hint {
+    font-size: 10px;
+    color: var(--td-text-tertiary);
+    margin-top: 6px;
+    letter-spacing: 0.3px;
   }
   .td-slider-row {
     display: flex;
@@ -1262,6 +1257,7 @@
     'designer.when.duration.multiday': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
     'designer.when.duration.extended': { en: 'Extended Trek', es: 'Travesía larga' },
     'designer.when.duration.overnight': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
+    'designer.when.dateHint': { en: '⛅ Sunrise 06:20 · sunset 19:46 (auto)', es: '⛅ Amanecer 06:20 · atardecer 19:46 (auto)' },
 
     // ── Section 4: Conditions ────────────────────────────────────
     'designer.cond.title':            { en: 'Conditions', es: 'Condiciones' },
