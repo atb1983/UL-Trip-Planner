@@ -110,6 +110,21 @@ function globalHasOpenWeatherKey() {
   return false;
 }
 
+// Read the in-progress Trip Designer draft from the canonical localStorage
+// key (td_shell_designer_draft, pinned by TripDesignerView P4.1). Returns
+// the parsed draft object, or null when none exists / unreadable. Used by
+// the hero Resume button + Quick Action "in progress" stat so they reflect
+// the real draft instead of a non-existent TripLogsRepository.getDrafts().
+function globalGetDesignerDraft() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem('td_shell_designer_draft');
+    if (!raw) return null;
+    const draft = JSON.parse(raw);
+    return (draft && typeof draft === 'object' && (draft.origin || draft.activity)) ? draft : null;
+  } catch (_) { return null; }
+}
+
 var HERO_TEMPLATE = `
 <section class="dashboard-hero" aria-labelledby="dashboard-hero-heading">
   <div class="dashboard-hero-card">
@@ -467,15 +482,10 @@ function globalMountDashboardView(canvasEl, props) {
     let draftsCount = 0;
     let mostRecentName = '';
     try {
-      const repo = (typeof window !== 'undefined') ? window.TripLogsRepository : null;
-      if (repo && typeof repo.getDrafts === 'function') {
-        const drafts = repo.getDrafts();
-        if (Array.isArray(drafts)) {
-          draftsCount = drafts.length;
-          if (draftsCount > 0 && drafts[0] && typeof drafts[0] === 'object') {
-            mostRecentName = drafts[0].name || drafts[0].title || drafts[0].id || '';
-          }
-        }
+      const draft = globalGetDesignerDraft();
+      if (draft) {
+        draftsCount = 1;
+        mostRecentName = draft.origin || draft.activity || '';
       }
     } catch (_) { /* swallow — fall through to disabled state */ }
     if (draftsCount > 0) {
@@ -585,11 +595,8 @@ function globalMountDashboardView(canvasEl, props) {
   let quickActionDrafts = props.quickActionDrafts;
   if (typeof quickActionDrafts !== 'number') {
     try {
-      const repo = window.TripLogsRepository;
-      if (repo && typeof repo.getDrafts === 'function') {
-        const drafts = repo.getDrafts();
-        if (Array.isArray(drafts)) quickActionDrafts = drafts.length;
-      }
+      const draft = globalGetDesignerDraft();
+      if (draft) quickActionDrafts = 1;
     } catch (_) { /* leave undefined → widget falls back to 0 */ }
   }
 

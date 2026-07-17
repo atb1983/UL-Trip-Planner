@@ -16,8 +16,13 @@
  *   window.refreshConditionsWidget(slotEl, data)  → re-fetches + re-renders
  *
  * Service wiring (defensive):
- *   - window.Preferences.get('homeLocation') → {lat, lng} | null
- *   - window.WeatherService.getForecast(lat, lng) → weather object | null
+ *   - Home location: canonical Phase 104 PR-N store —
+ *     localStorage.user_location_coords ({lat, lon}) + user_location_name.
+ *   - Weather: the server's getCurrentWeather RPC
+ *     (window.API.rpc('getCurrentWeather', {lat, lon, name}, 'live', false)),
+ *     the same slim payload FloatingWeatherWidget consumes. Falls back to
+ *     an empty state (with a CTA to set the home location) when no home
+ *     location / key / API bridge is available.
  *
  * Empty state: when homeLocation is missing, the widget renders a friendly
  * CTA pointing at the existing globalHandleLocationBadgeClick (Phase 104
@@ -103,28 +108,44 @@
   }
 
   // ─── Service accessors (defensive) ────────────────────────────────────
+  // Home location lives in the canonical Phase 104 PR-N store:
+  //   localStorage.user_location_coords → {lat, lon}
+  //   localStorage.user_location_name   → string
   function getHomeLocation() {
     if (typeof window === 'undefined') return null;
     try {
-      const prefs = window.Preferences;
-      if (prefs && typeof prefs.get === 'function') {
-        const loc = prefs.get('homeLocation');
-        if (loc && typeof loc.lat === 'number' && typeof loc.lng === 'number') return loc;
-        if (loc && typeof loc.latitude === 'number' && typeof loc.longitude === 'number') {
-          return { lat: loc.latitude, lng: loc.longitude, name: loc.name };
-        }
+      var coordsRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
+      var nameRaw = window.localStorage && window.localStorage.getItem('user_location_name');
+      var coords = null;
+      if (coordsRaw) {
+        try { coords = JSON.parse(coordsRaw); } catch (_) { coords = null; }
       }
+      if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
+        return { lat: coords.lat, lon: coords.lon, name: nameRaw || '' };
+      }
+      // Name-only fallback (no coords yet).
+      if (nameRaw) return { lat: null, lon: null, name: nameRaw };
     } catch (_) { /* fall through */ }
     return null;
   }
 
-  function getWeather(lat, lng) {
-    if (typeof window === 'undefined') return null;
-    try {
-      const svc = window.WeatherService;
-      if (svc && typeof svc.getForecast === 'function') return svc.getForecast(lat, lng);
-    } catch (_) { /* fall through */ }
-    return null;
+  // Fetch current conditions from the server's getCurrentWeather RPC — the
+  // same slim payload FloatingWeatherWidget consumes. Returns a Promise
+  // resolving to the weather object (or null when no key / API bridge).
+  function getWeather(loc) {
+    if (typeof window === 'undefined' || !loc) return Promise.resolve(null);
+    if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
+      return Promise.resolve(null);
+    }
+    var args = (typeof loc.lat === 'number' && typeof loc.lon === 'number')
+      ? { lat: loc.lat, lon: loc.lon, name: loc.name || '' }
+      : (loc.name || loc);
+    return Promise.resolve(
+      window.API.rpc('getCurrentWeather', args, 'live', false)
+    ).then(function (res) {
+      if (res === null || typeof res !== 'object' || res.error) return null;
+      return res;
+    }).catch(function () { return null; });
   }
 
   // ─── Render helpers ───────────────────────────────────────────────────
@@ -146,6 +167,8 @@
   }
 
   function formatTime(ts) {
+    // Accept either a UNIX timestamp (seconds or ms) or an "HH:MM" string.
+    if (typeof ts === 'string' && /^\d{1,2}:\d{2}/.test(ts)) return ts.slice(0, 5);
     if (typeof ts !== 'number' || !isFinite(ts) || ts <= 0) return '—';
     try {
       const d = new Date(ts * (ts > 1e11 ? 1 : 1000));
@@ -157,20 +180,29 @@
     }
   }
 
+  // The getCurrentWeather RPC returns `feel` as a string ("19°C") or number.
+  function formatFeel(feel) {
+    if (typeof feel === 'number' && isFinite(feel)) return formatTemp(feel);
+    if (typeof feel === 'string') {
+      const n = parseFloat(String(feel).replace(/°[CF]?/i, '').trim());
+      if (!isNaN(n)) return Math.round(n) + '°';
+    }
+    return '—';
+  }
+
   // ─── Mount ─────────────────────────────────────────────────────────────
   function mountConditionsWidget(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
     const locale = props.locale || detectLocale();
 
-    // Resolve home location + weather (props override defensively).
+    // Resolve home location (props override defensively).
     const homeLocation = props.homeLocation || getHomeLocation();
-    const weather = props.weather || (homeLocation ? getWeather(homeLocation.lat, homeLocation.lng) : null);
 
-    // Render: empty state OR populated state.
-    if (!homeLocation || !weather) {
+    // Empty state when no home location yet (CTA sets it via the
+    // existing Phase 104 PR-N location prompt).
+    if (!homeLocation || typeof homeLocation.lat !== 'number' || typeof homeLocation.lon !== 'number') {
       slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
-      // Wire the empty-state CTA → existing Phase 104 PR-N location prompt.
       const ctaBtn = slotEl.querySelector('#conditions-set-location-btn');
       if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
         ctaBtn.addEventListener('click', function () {
@@ -183,22 +215,32 @@
       return;
     }
 
+    // Render the populated shell immediately; weather fills in async.
     slotEl.innerHTML = applyI18n(POPULATED_TEMPLATE, locale);
 
-    // Post-render mutation: populate the data-bind spans.
     const setText = function (sel, val) {
       const el = slotEl.querySelector('[data-bind="' + sel + '"]');
       if (el) el.textContent = String(val);
     };
 
-    const locLabel = homeLocation.name || (homeLocation.lat.toFixed(2) + ', ' + homeLocation.lng.toFixed(2));
+    const locLabel = homeLocation.name || (homeLocation.lat.toFixed(2) + ', ' + homeLocation.lon.toFixed(2));
     setText('conditions-location', '📍 ' + locLabel);
-    setText('conditions-temp', formatTemp(weather.temp));
-    setText('conditions-feels', 'feels ' + formatTemp(weather.feelsLike || weather.temp));
-    setText('conditions-wind', formatWind(weather.wind));
-    setText('conditions-rain', formatPct(weather.rain || weather.precipProbability));
-    setText('conditions-uv', String(typeof weather.uv === 'number' ? weather.uv : '—'));
-    setText('conditions-sun', formatTime(weather.sunset));
+
+    const renderWeather = function (weather) {
+      if (!weather) { setText('conditions-temp', '—'); return; }
+      setText('conditions-temp', formatTemp(weather.temp));
+      setText('conditions-feels', 'feels ' + formatFeel(weather.feel != null ? weather.feel : weather.feelsLike || weather.temp));
+      setText('conditions-wind', formatWind(weather.wind));
+      setText('conditions-rain', formatPct(weather.rain != null ? weather.rain : weather.precipProbability));
+      setText('conditions-uv', String(typeof weather.uv === 'number' ? weather.uv : '—'));
+      setText('conditions-sun', formatTime(weather.sunset));
+    };
+
+    const weather = props.weather;
+    if (weather) renderWeather(weather);
+    else {
+      getWeather(homeLocation).then(renderWeather).catch(function () { /* swallow */ });
+    }
   }
 
   function unmountConditionsWidget(slotEl) {

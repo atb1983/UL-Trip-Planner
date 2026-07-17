@@ -592,4 +592,55 @@
     padding: 4px 0;
   }
   .at-empty-state strong { color: var(--shell-chroma, #06b6d4); }
+
+  /* ── Sticky CTA bar (P4.5) ───────────────────────────────────────────────
+     Fixed to the bottom of the active-trip canvas, providing quick
+     actions that remain visible while scrolling through briefing cards. */
+  .at-sticky-cta-bar {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    gap: 10px;
+    padding: 12px 14px;
+    background: rgba(7,10,19,0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(255,255,255,0.06);
+    z-index: 10;
+    margin: 0 14px 14px 12px;
+    border-radius: 0 0 16px 16px;
+  }
+  .at-cta-btn {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.04);
+    color: var(--text-secondary, #94a3b8);
+    transition: all 0.15s ease;
+    font-family: inherit;
+    text-align: center;
+  }
+  .at-cta-btn:hover {
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255,255,255,0.18);
+    transform: translateY(-1px);
+  }
+  .at-cta-btn-primary {
+    background: linear-gradient(135deg, var(--shell-chroma, #06b6d4) 0%, color-mix(in srgb, var(--shell-chroma, #06b6d4) 85%, transparent) 100%);
+    color: #fff;
+    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 30%, transparent);
+  }
+  .at-cta-btn-primary:hover {
+    filter: brightness(1.08);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .at-cta-btn { transition: none; }
+    .at-cta-btn:hover { transform: none; }
+  }
 </style>

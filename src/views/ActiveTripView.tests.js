@@ -81,6 +81,7 @@ function runOrchestratorInSandbox(customWindow) {
     window: sandboxWindow,
     document: sandboxWindow.__document__ || makeDefaultDocumentStub(),
     console: console,
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
   };
   vm.createContext(sandbox);
   vm.runInContext(cleaned, sandbox);
@@ -102,6 +103,7 @@ function makeDefaultSandboxWindow() {
     globalRightInspector: null,
     i18nDict: null,
     addEventListener: function () {},
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
   };
 }
 
@@ -883,6 +885,147 @@ tester.group('Group 26 — atHydratePitchesCard filters window.CURATED_LOCATIONS
   tester.assert(typeof writes['[data-bind="at-card-pitches-summary"]'] === 'string' && writes['[data-bind="at-card-pitches-summary"]'].indexOf('sites') !== -1, 'pitches summary written');
   tester.assert(typeof writes['[data-bind="at-card-pitches-1-name"]'] === 'string' && writes['[data-bind="at-card-pitches-1-name"]'].length > 0, 'pitches 1-name written');
   tester.assert(typeof writes['[data-bind="at-card-pitches-2-elevation"]'] === 'string' && writes['[data-bind="at-card-pitches-2-elevation"]'].indexOf('ft') !== -1, 'pitches 2-elevation ends with "ft"');
+});
+
+// ─── Group 27: Journal sidebar persistence ──────────────────────────────────
+
+tester.group('Group 27 — journal notes persist to localStorage + render latest note', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  tester.assertEq(sandbox.window.atReadJournalNotes().length, 0, 'atReadJournalNotes returns empty array when key missing');
+  sandbox.window.atWriteJournalNotes([{ text: 'First note', createdAt: '2026-08-14T10:00:00.000Z' }]);
+  tester.assertEq(sandbox.window.atReadJournalNotes().length, 1, 'note round-trips through localStorage');
+  tester.assertEq(sandbox.window.atReadJournalNotes()[0].text, 'First note', 'note text preserved');
+  sandbox.window.atWriteJournalNotes([
+    { text: 'First note', createdAt: '2026-08-14T10:00:00.000Z' },
+    { text: 'Second note', createdAt: '2026-08-14T11:00:00.000Z' },
+  ]);
+  tester.assertEq(sandbox.window.atReadJournalNotes()[1].text, 'Second note', 'latest note is last in array');
+  tester.assertEq(sandbox.window.atFormatJournalTime('2026-08-14T10:00:00.000Z'), 'Aug 14, 10:00', 'atFormatJournalTime formats ISO time');
+  tester.assertEq(sandbox.window.atFormatJournalTime('not-a-date'), 'not-a-date', 'atFormatJournalTime returns malformed input verbatim');
+  // atRenderLatestNote writes to the DOM.
+  const bodyHtml = [];
+  const timeWrites = [];
+  sandbox.document.querySelector = function (sel) {
+    if (sel === '[data-bind="at-latest-note-body"]') {
+      return {
+        _html: '',
+        set innerHTML(v) { this._html = v; bodyHtml.push(v); },
+        get innerHTML() { return this._html; },
+        set textContent(v) { bodyHtml.push(v); },
+        get textContent() { return bodyHtml[bodyHtml.length - 1] || ''; },
+      };
+    }
+    if (sel === '[data-bind="at-latest-note-time"]') {
+      return {
+        set textContent(v) { timeWrites.push(v); },
+        get textContent() { return timeWrites[timeWrites.length - 1] || ''; },
+      };
+    }
+    return null;
+  };
+  sandbox.window.atRenderLatestNote();
+  tester.assertContains(bodyHtml[bodyHtml.length - 1] || '', 'Second note', 'latest note body rendered from localStorage');
+  tester.assertContains(timeWrites[timeWrites.length - 1] || '', 'Aug 14, 11:00', 'latest note time rendered');
+  // Empty state path.
+  sandbox.window.atWriteJournalNotes([]);
+  sandbox.window.atRenderLatestNote();
+  tester.assertContains(bodyHtml[bodyHtml.length - 1] || '', 'No notes yet', 'empty state shown when no notes');
+  tester.assertEq(timeWrites[timeWrites.length - 1], 'Today', 'empty state time shows Today');
+});
+
+// ─── Group 28: Sticky CTA bar ───────────────────────────────────────────────
+
+tester.group('Group 28 — sticky CTA bar renders + wires click handlers', function () {
+  const sandbox = runOrchestratorInSandbox();
+  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'at-sticky-cta-bar', 'AT_CANVAS_TEMPLATE includes sticky CTA bar');
+  tester.assertContains(sandbox.window.AT_STICKY_CTA_TEMPLATE, 'id="at-cta-complete"', 'CTA bar has Mark Trip Complete button');
+  tester.assertContains(sandbox.window.AT_STICKY_CTA_TEMPLATE, 'id="at-cta-journal"', 'CTA bar has Open Full Journal button');
+  tester.assertContains(sandbox.window.AT_STICKY_CTA_TEMPLATE, 'id="at-cta-share"', 'CTA bar has Share button');
+  // atWireStickyCtaBar should not throw when the canvas stub lacks the buttons.
+  const sandbox2 = runOrchestratorInSandbox();
+  const canvas = sandbox2.document.getElementById('shell-canvas');
+  let threw = false;
+  try { sandbox2.window.atWireStickyCtaBar(canvas); } catch (e) { threw = true; }
+  tester.assert(!threw, 'atWireStickyCtaBar tolerates missing buttons');
+  // When buttons exist, the function attaches listeners without error.
+  const sandbox3 = runOrchestratorInSandbox();
+  sandbox3.window.globalShowToast = function (msg, type) {};
+  const canvas3 = sandbox3.document.getElementById('shell-canvas');
+  let wireThrew = false;
+  try { sandbox3.window.atWireStickyCtaBar(canvas3); } catch (e) { wireThrew = true; }
+  tester.assert(!wireThrew, 'atWireStickyCtaBar attaches listeners without throwing');
+});
+
+// ─── Group 29: End-to-end journal wiring in deployed mode ───────────────────
+
+tester.group('Group 29 — end-to-end journal wiring in deployed mode', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const inspCalls = [];
+  sandboxWindow.globalRightInspector = {
+    isOpen: false,
+    open: function () { this.isOpen = true; inspCalls.push('open'); },
+    close: function () { this.isOpen = false; inspCalls.push('close'); },
+    setContent: function (html) { inspCalls.push('setContent'); },
+  };
+  sandboxWindow.globalShellMode = { currentMode: 'designing', set: function () {}, onChange: function () { return function () {}; }, check: function () { return 'designing'; } };
+  // Provide a real-ish document stub that can capture the journal input/button.
+  const elementById = {};
+  const inputState = { value: '' };
+  const addBtnState = { textContent: '📓 Add Note', clickHandlers: [] };
+  function getElementById(id) {
+    if (!elementById[id]) {
+      if (id === 'at-journal-input') {
+        elementById[id] = {
+          id: id, value: '',
+          addEventListener: function (type, fn) { if (type === 'keydown') { this._keydownHandlers = this._keydownHandlers || []; this._keydownHandlers.push(fn); } },
+        };
+      } else if (id === 'at-journal-add') {
+        elementById[id] = {
+          id: id, textContent: '📓 Add Note',
+          addEventListener: function (type, fn) { if (type === 'click') addBtnState.clickHandlers.push(fn); },
+        };
+      } else {
+        elementById[id] = { id: id, innerHTML: '', value: '', textContent: '', classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } }, addEventListener: function () {}, querySelector: function () { return null; }, querySelectorAll: function () { return []; } };
+      }
+    }
+    return elementById[id];
+  }
+  const latestNoteBody = { innerHTML: '' };
+  const latestNoteTime = { textContent: '' };
+  sandboxWindow.__document__ = {
+    getElementById: getElementById,
+    querySelector: function (sel) {
+      if (sel === '[data-bind="at-latest-note-body"]') return latestNoteBody;
+      if (sel === '[data-bind="at-latest-note-time"]') return latestNoteTime;
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+    addEventListener: function () {},
+    body: {}, head: {},
+  };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.globalActiveTripOnModeChange('deployed');
+  tester.assert(addBtnState.clickHandlers.length > 0, 'Add Note click handler attached in deployed mode');
+  // Simulate typing a note and clicking Add.
+  const input = getElementById('at-journal-input');
+  input.value = 'Saw three marmots at camp';
+  addBtnState.clickHandlers[0]();
+  const notes = sandbox.window.atReadJournalNotes();
+  tester.assertEq(notes.length, 1, 'one note persisted after Add Note click');
+  tester.assertEq(notes[0].text, 'Saw three marmots at camp', 'persisted note text matches input');
+  tester.assertContains(latestNoteBody.innerHTML, 'Saw three marmots at camp', 'latest note body rendered after Add Note click');
+  tester.assert(input.value === '', 'input cleared after save');
+  // Enter key also saves.
+  input.value = 'Enter-key note';
+  if (input._keydownHandlers && input._keydownHandlers[0]) {
+    input._keydownHandlers[0]({ key: 'Enter' });
+    const notesAfterEnter = sandbox.window.atReadJournalNotes();
+    tester.assertEq(notesAfterEnter.length, 2, 'Enter key persists a second note');
+    tester.assertEq(notesAfterEnter[1].text, 'Enter-key note', 'Enter-key note text matches');
+  } else {
+    tester.assert(false, 'Enter keydown handler attached');
+  }
 });
 
 const out = tester.report();

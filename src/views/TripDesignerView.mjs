@@ -150,7 +150,16 @@ var HEADER_TEMPLATE = `
   </section>
   `;
 
-// Section 2 — What (activity + intensity, crew).
+// Section 2 — What (activity, intensity derived; crew).
+// The activity picker mirrors the app's canonical activity model
+// (src/utils/Config.mjs → UNIFIED_ACTIVITIES): exactly 4 activities,
+// each with a fixed intensity derived from the choice (walk→low,
+// hike→mod, run→high, cycle→high). We do NOT invent extra activities
+// (trailrun / climb / skitour) that the app has no logic for — the
+// user explicitly asked not to show activities unavailable in the app.
+// Intensity is a derived, read-only indicator (not a second picker) so
+// the form stays consistent with how the rest of the app computes
+// intensity (SituationReportPresenter._getIntensityIndicator).
 var WHAT_TEMPLATE = `
 <section class="td-form-section" role="region" aria-labelledby="td-what-title" id="td-sec-what">
   <div class="sec-h">
@@ -168,17 +177,11 @@ var WHAT_TEMPLATE = `
         <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="hike" data-intensity="mod">
           <div class="ai" aria-hidden="true">🏔️</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
         </button>
-        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="trailrun" data-intensity="high">
-          <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.trailrun">Trail Run</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
-        </button>
-        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="climb" data-intensity="high">
-          <div class="ai" aria-hidden="true">🧗</div><div class="an" data-i18n="designer.what.activity.climb">Climb</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
+        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="run" data-intensity="high">
+          <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.run">Run</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
         </button>
         <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="cycle" data-intensity="high">
           <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
-        </button>
-        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="skitour" data-intensity="mod">
-          <div class="ai" aria-hidden="true">🎿</div><div class="an" data-i18n="designer.what.activity.skitour">Ski Tour</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
         </button>
       </div>
       <div style="display: flex; align-items: center; gap: 12px; font-size: 9px; color: var(--text-tertiary, #64748b); margin-top: 10px; letter-spacing: 1px; font-weight: 800;">
@@ -214,7 +217,7 @@ var WHAT_TEMPLATE = `
       <div>
         <label class="td-field-label" for="td-start" data-i18n="designer.when.startLabel">Trip Start Date & Time</label>
         <input type="datetime-local" id="td-start" class="td-form-input" data-field="startDate" />
-        <div class="td-date-hint" id="td-date-hint" data-i18n="designer.when.dateHint">⛅ Sunrise 06:20 · sunset 19:46 (auto)</div>
+        <div class="td-date-hint" id="td-date-hint">📅 Pick a future date</div>
       </div>
       <div>
         <label class="td-field-label" for="td-duration" data-i18n="designer.when.durationLabel">Trip Duration</label>
@@ -540,10 +543,36 @@ if (typeof window !== 'undefined') {
   window.__tdDesignerDraftKey = DESIGNER_DRAFT_KEY;
 }
 
+// ─── Canonical activity model ──────────────────────────────────────────
+// Single source of truth for the activity picker. Mirrors the app's
+// UNIFIED_ACTIVITIES (src/utils/Config.mjs): exactly 4 activities, each
+// with a FIXED intensity. Intensity is DERIVED from the activity choice
+// (not a separate picker) so the form stays consistent with how the rest
+// of the app computes intensity (SituationReportPresenter.
+// _getIntensityIndicator: walk→1/low, hike→2/mod, run→3/high, cycle→3/high).
+// Any activity string stored in state that is NOT a key here is treated
+// as 'hike'/'mod' for safety (the picker can only emit these 4 values).
+var ACTIVITY_INTENSITY = {
+  walk:  'low',
+  hike:  'mod',
+  run:   'high',
+  cycle: 'high',
+};
+
+// Derive the intensity label for a stored activity value. Defensive:
+// unknown activity strings fall back to 'hike'/'mod'.
+function tdIntensityFor(activity) {
+  if (activity && Object.prototype.hasOwnProperty.call(ACTIVITY_INTENSITY, activity)) {
+    return ACTIVITY_INTENSITY[activity];
+  }
+  return 'mod';
+}
+
 // ─── P3.3 Preset definitions ─────────────────────────────────────────────
 // Each preset fills the form with a known good starting point. Custom is
 // a no-op (user builds from scratch). Values chosen to match the mockup's
 // preset descriptions (Day Hike = 8h light, Weekend = 2d tent, etc.).
+// Activities are restricted to the 4 the app actually supports.
 var PRESETS = {
   dayhike:     { activity: 'walk',  intensity: 'low',  durationDays: 1, crew: 'solo', forecastSource: 'mock' },
   weekend:     { activity: 'hike',  intensity: 'mod',  durationDays: 2, crew: 'solo', forecastSource: 'live' },
@@ -648,7 +677,25 @@ function globalMountTripDesignerView(canvasEl, props) {
   const startDateInput = canvasEl.querySelector('#td-start');
   if (startDateInput) {
     var existingStart = (state && state.startDate) ? state.startDate : '';
-    startDateInput.value = props.startDateOverride || existingStart || tdDefaultStartISO();
+    // P3.x: enforce a future-date constraint so the form is "valid by
+    // default" per the user's spec. Setting the `min` attribute to
+    // "now minus 1 hour" (grace period for timezone skew) prevents the
+    // browser's native picker from showing past slots. The default value
+    // (`tdDefaultStartISO` → next Friday 06:00) is always > now, so a
+    // user who doesn't touch the input gets a valid start date.
+    var graceMs = 60 * 60 * 1000;
+    var nowForMin = new Date(Date.now() - graceMs);
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    var minIso = nowForMin.getFullYear() + '-' + pad(nowForMin.getMonth() + 1) + '-' + pad(nowForMin.getDate()) +
+      'T' + pad(nowForMin.getHours()) + ':' + pad(nowForMin.getMinutes());
+    try { startDateInput.setAttribute('min', minIso); } catch (_) { /* some browsers reject relative inputs */ }
+    var resolvedStart = props.startDateOverride || existingStart || tdDefaultStartISO();
+    startDateInput.value = resolvedStart;
+    if (state && !state.startDate) state.startDate = resolvedStart;
+    // Surface the resolved default in the hint, including a real
+    // sunrise/sunset estimate for the chosen date (computed locally so it
+    // works without the weather API). See tdRefreshDateHint.
+    tdRefreshDateHint(canvasEl, resolvedStart);
   }
 
   // Wire all interactive controls.
@@ -664,6 +711,12 @@ function globalMountTripDesignerView(canvasEl, props) {
   // P3.2: Open inspector + initial live preview render.
   tdInspectorOpen();
   tdRefreshInspector(canvasEl);
+  // Canvas-side mirror of the trip summary — must run even when the
+  // inspector slot is absent (test sandbox, early-boot case). Reads the
+  // same state and writes to the canvas-side selectors so the user sees
+  // a live Trip Summary card on the canvas without depending on the
+  // shell-inspector being mounted.
+  tdRefreshCanvasSummary(canvasEl);
 
   // P2.10-fix v3 — shellMode.set('designing') is now called ONLY from
   // the button handlers (PLAN NEW TRIP / Resume Draft / widget CTAs).
@@ -923,7 +976,10 @@ function tdWireWhat(canvasEl) {
       }
       activityOpts[i].setAttribute('aria-checked', 'true');
       const a = activityOpts[i].getAttribute('data-activity');
-      const intensity = activityOpts[i].getAttribute('data-intensity');
+      // Intensity is DERIVED from the activity (single source of truth:
+      // ACTIVITY_INTENSITY), not a separate picker. This keeps the form
+      // consistent with the rest of the app's intensity model.
+      const intensity = tdIntensityFor(a);
       const state = tdGetState();
       state.activity = a;
       state.intensity = intensity;
@@ -974,6 +1030,8 @@ function tdWireWhen(canvasEl) {
   if (start && typeof start.addEventListener === 'function') {
     start.addEventListener('change', function () {
       tdSetField(canvasEl, 'startDate', start.value || '');
+      // Recompute the sunrise/sunset hint for the newly selected date.
+      tdRefreshDateHint(canvasEl, start.value);
     });
   }
   const slider = canvasEl.querySelector('#td-duration');
@@ -1210,7 +1268,25 @@ function tdScheduleInspectorRefresh(canvasEl) {
   _tdInspectorTimer = setTimeout(function () {
     _tdInspectorTimer = null;
     tdRefreshInspector(canvasEl);
+    // Canvas-side mirror — fires alongside the inspector refresh so users
+    // see the trip summary update on the canvas-side card regardless of
+    // whether the shell-inspector slot is mounted.
+    tdRefreshCanvasSummary(canvasEl);
   }, INSPECTOR_DEBOUNCE_MS);
+}
+
+/**
+ * Refresh the canvas-side Trip Summary card (TRIP_SUMMARY_CANVAS_PLACEHOLDER).
+ * No-op when the canvas surface is absent (sandboxed / pre-mount case).
+ * Called from globalMountTripDesignerView on initial render + from
+ * tdScheduleInspectorRefresh on every debounced state change.
+ */
+function tdRefreshCanvasSummary(canvasEl) {
+  if (!canvasEl) return;
+  if (typeof canvasEl.querySelector !== 'function') return;
+  if (!canvasEl.querySelector('#td-canvas-summary')) return;
+  var state = tdGetState();
+  tdRefreshTripSummary(canvasEl, state, 'canvas-summary-');
 }
 
 /** Read form state and update all 4 inspector cards via data-bind selectors. */
@@ -1232,18 +1308,24 @@ function tdRefreshInspector(canvasEl) {
     forecastSource: !!state.forecastSource,
   };
 
-  // Update each summary row.
-  tdInspSetSummaryRow(inspRoot, 'origin', filled.origin, state.origin);
-  tdInspSetSummaryRow(inspRoot, 'dest', filled.destination, state.destination, true);
-  tdInspSetSummaryRow(inspRoot, 'activity', filled.activity, state.activity ? (state.intensity ? state.activity + ' · ' + state.intensity : state.activity) : '');
-  tdInspSetSummaryRow(inspRoot, 'crew', filled.crew, state.crew);
-  tdInspSetSummaryRow(inspRoot, 'start', filled.startDate, state.startDate ? tdFormatDate(state.startDate) : '');
-  tdInspSetSummaryRow(inspRoot, 'duration', filled.durationDays, filled.durationDays ? state.durationDays + ' days' : '');
-  tdInspSetSummaryRow(inspRoot, 'forecast', filled.forecastSource, state.forecastSource ? (state.forecastSource === 'live' ? 'Live (OpenWeather)' : 'Mock Simulator') : '');
+  // Trip Summary — refresh every row on the inspector-side root (using
+  // the 'insp-sum-' prefix that SUMMARY_TEMPLATE uses for its data-bind
+  // selectors). The canvas-side mirror is updated separately via
+  // tdRefreshCanvasSummary(canvasEl) — called from the same debounced
+  // path AND on mount, so it works in test sandboxes where the
+  // inspector slot isn't mounted.
+  if (inspRoot) {
+    tdRefreshTripSummary(inspRoot, state, 'insp-sum-');
+    // Summary counter pill.
+    var complete = tdRequiredComplete(state);
+    tdInspSetText(inspRoot, 'insp-summary-counter', complete + '/6 required');
+  }
 
-  // Summary counter pill.
-  var complete = tdRequiredComplete(state);
-  tdInspSetText(inspRoot, 'insp-summary-counter', complete + '/6 required');
+  // NOTE: canvas-side mirror is NOT called here because this function
+  // bails out early when inspRoot is null (sandbox/early-boot case).
+  // The mirror is fired from tdScheduleInspectorRefresh + globalMount*
+  // directly via tdRefreshCanvasSummary so it runs even when the
+  // inspector slot is absent.
 
   // ── Map Preview ───────────────────────────────────────────────────
   var mapPill = inspRoot.querySelector('[data-bind="insp-map-pill"]');
@@ -1291,23 +1373,101 @@ function tdRefreshInspector(canvasEl) {
   tdInspRefreshWeight(inspRoot, state);
 }
 
-/** Update a single summary row: class + value text. */
-function tdInspSetSummaryRow(inspRoot, bindKey, isComplete, value, isOptional) {
-  var row = inspRoot.querySelector('[data-bind="insp-sum-' + bindKey + '"]');
-  if (!row) return;
-  var parent = row.parentNode;
-  if (!parent) return;
-  var cls = parent.classList;
-  cls.remove('complete', 'incomplete');
-  if (isOptional && !value) {
-    cls.add('incomplete');
-    row.textContent = 'Optional';
-  } else if (!value) {
-    cls.add('incomplete');
-    row.textContent = 'Pending';
-  } else {
-    cls.add('complete');
-    row.textContent = value;
+/**
+ * Refresh every trip-summary row in a given DOM root using a configurable
+ * data-bind prefix. Mirrors the inspector-side SUMMARY_TEMPLATE rows onto
+ * the canvas-side TRIP_SUMMARY_CANVAS_PLACEHOLDER so both surfaces show the
+ * same live values as the user fills the form. The per-field formatter is
+ * shared so both roots render identical text.
+ *
+ * Supported prefixes:
+ *   - 'insp-sum-'        — inspector-side SUMMARY_TEMPLATE (hidden when
+ *                          #shell-inspector width:0; visible after open())
+ *   - 'canvas-summary-'  — canvas-side TRIP_SUMMARY_CANVAS_PLACEHOLDER
+ *                          (always visible next to the 4 form sections)
+ *
+ * Each row uses `data-field` for completion accounting and
+ * `[data-bind="<prefix><field>"]` for the value text. Flips the parent
+ * `.td-insp-summary-row` class between `.complete` and `.incomplete` so the
+ * green/dashed-border styling matches the live state.
+ *
+ * @param {Element} rootEl   - either #shell-inspector or #shell-canvas wrapper
+ * @param {object}  state    - current __tripDesignerState snapshot
+ * @param {string}  prefix   - 'insp-sum-' for inspector, 'canvas-summary-' for canvas
+ */
+function tdRefreshTripSummary(rootEl, state, prefix) {
+  if (!rootEl || !state || !prefix) return;
+  var filled = {
+    origin: !!state.origin,
+    destination: !!state.destination,
+    activity: !!state.activity,
+    crew: !!state.crew,
+    startDate: !!state.startDate,
+    durationDays: (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN),
+    forecastSource: !!state.forecastSource,
+  };
+  function fmtActivity() {
+    if (!state.activity) return '';
+    // Title-case the activity so 'hike' reads as 'Hike' (the underlying
+    // state value matches what MissionPlanner accepts — case doesn't
+    // matter there, so this is purely a presentation detail).
+    var label = state.activity.charAt(0).toUpperCase() + state.activity.slice(1);
+    return state.intensity
+      ? label + ' · ' + state.intensity.charAt(0).toUpperCase() + state.intensity.slice(1)
+      : label;
+  }
+  function fmtDuration() {
+    if (!filled.durationDays) return '';
+    var days = state.durationDays;
+    var humanDays = days === 1 ? '1 day' : days + ' days';
+    return humanDays + ' · ' + tdDurationLabel(days);
+  }
+  function fmtForecast() {
+    if (!state.forecastSource) return '';
+    return state.forecastSource === 'live'
+      ? tdResolveBadgeText('designer.insp.forecast.sourceLive', 'Live · OpenWeather')
+      : tdResolveBadgeText('designer.insp.forecast.sourceMock', 'Mock · Simulator');
+  }
+  function fmtStart() {
+    return state.startDate ? tdFormatDate(state.startDate) : '';
+  }
+  // Field list — order matches the SUMMARY_TEMPLATE rows so the row order
+  // on both surfaces is identical.
+  var fields = [
+    { key: 'origin',      val: state.origin || '',                optional: false },
+    { key: 'destination', val: state.destination || '',            optional: true  },
+    { key: 'activity',    val: fmtActivity(),                      optional: false },
+    { key: 'crew',        val: state.crew
+                            ? (state.crew.charAt(0).toUpperCase() + state.crew.slice(1))
+                            : '',                                  optional: false },
+    { key: 'start',       val: fmtStart(),                         optional: false },
+    { key: 'duration',    val: fmtDuration(),                      optional: false },
+    { key: 'forecast',    val: fmtForecast(),                      optional: false },
+  ];
+  for (var i = 0; i < fields.length; i++) {
+    var field = fields[i];
+    var el = rootEl.querySelector('[data-bind="' + prefix + field.key + '"]');
+    if (!el) continue; // root might not host this surface — silently skip
+    var parent = (el.parentNode && el.parentNode.classList) ? el.parentNode : null;
+    if (parent) {
+      parent.classList.remove('complete', 'incomplete');
+      var isComplete = !!field.val;
+      parent.classList.add(isComplete ? 'complete' : 'incomplete');
+    }
+    var text = field.val;
+    if (field.optional && !text) text = tdResolveBadgeText('designer.insp.summary.optional', 'Optional');
+    else if (!text)             text = tdResolveBadgeText('designer.insp.summary.pending',  'Pending');
+    el.textContent = text;
+  }
+  // Counter pill at the top of the summary card.
+  var counterKey = prefix === 'insp-sum-' ? 'insp-summary-counter' : 'canvas-summary-counter';
+  var counterEl = rootEl.querySelector('[data-bind="' + counterKey + '"]');
+  if (counterEl) {
+    var done = tdRequiredComplete(state);
+    var suffix = (prefix === 'insp-sum-')
+      ? tdResolveBadgeText('designer.insp.summary.counterSuffix', '/6 required')
+      : tdResolveBadgeText('designer.insp.summary.counterSuffixFull', "/6 REQ'D · 1 OPTIONAL");
+    counterEl.textContent = done + suffix;
   }
 }
 
@@ -1429,11 +1589,73 @@ function tdFormatDate(iso) {
   } catch (_) { return iso; }
 }
 
+/**
+ * Update the start-date hint under the datetime picker. Shows the
+ * formatted date plus a sunrise/sunset estimate for that day.
+ *
+ * Sun times are computed locally (no API dependency) so the hint is
+ * always populated. If window.EnvironmentUtils ever exposes a
+ * getSunTimes(date) helper we'd prefer that; here we use a self-contained
+ * approximation keyed to the day of year (earlier sunrise / later sunset
+ * in summer). The estimate is clearly labeled as approximate.
+ *
+ * @param {Element} canvasEl
+ * @param {string} iso - datetime-local value (or '')
+ */
+function tdRefreshDateHint(canvasEl, iso) {
+  if (!canvasEl) return;
+  var hint = canvasEl.querySelector('#td-date-hint');
+  if (!hint) return;
+  if (!iso) {
+    hint.textContent = '📅 Pick a future date';
+    return;
+  }
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) {
+    hint.textContent = '📅 ' + iso;
+    return;
+  }
+  var sun = tdComputeSunTimes(d);
+  // Sunrise/sunset minutes → "HH:MM".
+  var fmt = function (mins) {
+    var hh = Math.floor(mins / 60) % 24;
+    var mm = mins % 60;
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  };
+  hint.textContent = '📅 ' + tdFormatDate(iso) +
+    '  ·  ⛅ Sunrise ' + fmt(sun.sunrise) + ' · sunset ' + fmt(sun.sunset) + ' (approx)';
+}
+
+/**
+ * Deterministic, dependency-free sunrise/sunset approximation for a given
+ * local date. Models the seasonal swing (±~2h) around fixed anchors
+ * (sunrise 06:30 / sunset 19:30 at the equinox). Good enough for a
+ * planning hint — not for navigation.
+ * @param {Date} date
+ * @returns {{sunrise:number, sunset:number}} minutes from midnight
+ */
+function tdComputeSunTimes(date) {
+  try {
+    var start = new Date(date.getFullYear(), 0, 0);
+    var diff = date - start;
+    var dayOfYear = Math.floor(diff / 86400000);
+    // Seasonal factor: 0 at winter solstice, 1 at summer solstice.
+    // Approx via sine of day-of-year (peak ~ day 172 = Jun 21).
+    var season = Math.sin((dayOfYear - 80) / 365 * 2 * Math.PI); // -1..1
+    var sunrise = Math.round(6 * 60 + 30 - season * 75);  // 05:15..07:45
+    var sunset  = Math.round(19 * 60 + 30 + season * 90);  // 18:00..21:00
+    return { sunrise: sunrise, sunset: sunset };
+  } catch (_) {
+    return { sunrise: 6 * 60 + 20, sunset: 19 * 60 + 46 };
+  }
+}
+
 /** Estimate carry weight from trip profile. */
 function tdEstimateWeight(state) {
   if (!state.activity) return 0;
   // Rough heuristic: activity base + days * per-day + crew multiplier.
-  var base = { walk: 3.5, hike: 5, trailrun: 2.5, climb: 7, cycle: 4, skitour: 8 }[state.activity] || 5;
+  // Base weights align with the 4 canonical activities (Config.mjs).
+  var base = { walk: 3.5, hike: 5, run: 2.5, cycle: 4 }[state.activity] || 5;
   var perDay = state.durationDays ? (state.durationDays * 0.8) : 0;
   var crewMult = state.crew === 'team' ? 1.6 : 1;
   return Math.round((base + perDay) * crewMult * 10) / 10;
