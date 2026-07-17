@@ -102,14 +102,31 @@
   }
 
   // ─── Service accessors (defensive) ────────────────────────────────────
-  // Read the real client-side trip cache (localStorage
-  // 'trip_dialed_pastLogs_cache'); the latest entry is the most recent trip.
+  // D.7 PR-N: Try TripLogsRepository.getAll() first (canonical source from
+  // MongoDB), then fall back to the localStorage cache.
   function getRecentLog() {
     if (typeof window === 'undefined') return null;
+    // Priority 1: TripLogsRepository (canonical, MongoDB-backed)
     try {
-      const raw = window.localStorage && window.localStorage.getItem('trip_dialed_pastLogs_cache');
+      var repo = window.TripLogsRepository;
+      if (repo && typeof repo.getAll === 'function') {
+        var all = repo.getAll().slice();
+        if (Array.isArray(all) && all.length > 0) {
+          // Sort by endTs/startTs/date descending, return most recent.
+          all.sort(function (a, b) {
+            var ta = a.endTs || a.startTs || a.date || 0;
+            var tb = b.endTs || b.startTs || b.date || 0;
+            return tb - ta;
+          });
+          return all[0];
+        }
+      }
+    } catch (_) { /* fall through to localStorage */ }
+    // Priority 2: localStorage cache (legacy path)
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('trip_dialed_pastLogs_cache');
       if (!raw) return null;
-      const logs = JSON.parse(raw);
+      var logs = JSON.parse(raw);
       if (Array.isArray(logs) && logs.length > 0) return logs[0];
     } catch (_) { /* fall through */ }
     return null;

@@ -749,15 +749,6 @@
         window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, updatedParams);
       }
 
-      // Navigate to wizard step 1 (Trip Profile) if not already there
-      if (typeof window.globalChangeStep === 'function') {
-        const setupView = document.getElementById('setup-view');
-        if (setupView) {
-          setupView.classList.remove('hidden');
-        }
-        window.globalChangeStep(1);
-        window.globalDisplayMissionCompletedStatus(); // Clear any completion status
-
         // Focus the location input and scroll it into view so the user lands
         // right on the field they just set. Mirrors the empty-state basecamp
         // CTA pattern in src/components/Inspiration.html.
@@ -773,7 +764,6 @@
             }
           }, 220);
         }
-      }
 
       // Trigger mission data refresh with new location. Skipped when the
       // caller wants to land the user on step 1 of the wizard (e.g. the

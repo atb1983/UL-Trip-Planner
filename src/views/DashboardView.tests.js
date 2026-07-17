@@ -777,25 +777,39 @@ async function runTests() {
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
-  await tester.group('customize click fires warn-once (one warn across multiple clicks)', async (t) => {
+  await tester.group('customize click calls globalShowPanel or fallback (D.4 wiring)', async (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     try {
+      // Track which function was called.
+      var panelCalls = [];
+      var modalCalls = [];
+      sb.sandbox.window.globalShowPanel = function (id, props) { panelCalls.push({ id: id, props: props }); };
+      sb.sandbox.window.globalOpenPreferencesModal = function (section) { modalCalls.push(section); };
       sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
-      const warnCalls = [];
-      sb.sandbox.window.console.warn = function () {
-        warnCalls.push(Array.prototype.slice.call(arguments).join(' '));
-      };
       const customize = sb.canvas.querySelector('#dashboard-btn-customize');
       t.assert(customize !== null, 'customize button exists');
+      // Click 1 — should call globalShowPanel (primary path).
       const click1 = new sb.sandbox.window.Event('click', { bubbles: true });
       customize.dispatchEvent(click1);
+      t.assert(panelCalls.length === 1, 'first click calls globalShowPanel (got ' + panelCalls.length + ')');
+      if (panelCalls.length >= 1) {
+        t.assert(panelCalls[0].id === 'preferences', 'globalShowPanel called with preferences (got ' + panelCalls[0].id + ')');
+      }
+      // Click 2 + 3 — still calls each time (no warn-once gating).
       const click2 = new sb.sandbox.window.Event('click', { bubbles: true });
       customize.dispatchEvent(click2);
       const click3 = new sb.sandbox.window.Event('click', { bubbles: true });
       customize.dispatchEvent(click3);
-      const customizeWarns = warnCalls.filter(function (m) { return m.indexOf('Customize') !== -1; });
-      t.assert(customizeWarns.length === 1, 'exactly 1 warn fired across 3 clicks (' + customizeWarns.length + ')');
+      t.assert(panelCalls.length === 3, 'all 3 clicks call globalShowPanel (got ' + panelCalls.length + ')');
+      // Fallback: when globalShowPanel is missing, uses globalOpenPreferencesModal.
+      delete sb.sandbox.window.globalShowPanel;
+      panelCalls.length = 0;
+      modalCalls.length = 0;
+      const click4 = new sb.sandbox.window.Event('click', { bubbles: true });
+      customize.dispatchEvent(click4);
+      t.assert(panelCalls.length === 0, 'no globalShowPanel call when function missing');
+      t.assert(modalCalls.length === 1, 'fallback: globalOpenPreferencesModal called (got ' + modalCalls.length + ')');
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 

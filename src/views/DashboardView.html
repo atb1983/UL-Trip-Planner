@@ -169,6 +169,70 @@
   }
   .dashboard-qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
+  /* D.5 PR-N — Active trip indicator banner */
+  .dashboard-active-trip-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 20px;
+    margin-bottom: 16px;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(6, 182, 212, 0.04));
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    border-radius: 12px;
+    color: #e2e8f0;
+    font-size: 13px;
+    line-height: 1.4;
+    animation: atBannerSlideIn 0.4s ease-out;
+  }
+  @keyframes atBannerSlideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .dashboard-active-trip-banner .atb-emoji {
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+  .dashboard-active-trip-banner .atb-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .dashboard-active-trip-banner .atb-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: #f8fafc;
+  }
+  .dashboard-active-trip-banner .atb-sub {
+    font-size: 12px;
+    color: rgba(255,255,255,0.6);
+    margin-top: 2px;
+  }
+  .dashboard-active-trip-banner .atb-cta {
+    flex-shrink: 0;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #06b6d4, #0891b2);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 0.2s, transform 0.2s;
+    white-space: nowrap;
+  }
+  .dashboard-active-trip-banner .atb-cta:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+  }
+  .dashboard-active-trip-banner .atb-cta:focus-visible {
+    outline: 2px solid #06b6d4;
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dashboard-active-trip-banner { animation: none; }
+    .dashboard-active-trip-banner .atb-cta { transition: none; }
+    .dashboard-active-trip-banner .atb-cta:hover { transform: none; }
+  }
+
   /* Meta chips — surface mini-stats below the greeting */
   .dashboard-chip {
     display: inline-flex;
@@ -977,6 +1041,10 @@
     'dashboard.hero.action.plan':      { en: '🚀 PLAN NEW TRIP',   es: '🚀 PLANEAR NUEVO VIAJE' },
     'dashboard.hero.action.resumeTip': { en: 'No saved draft — start a new trip to begin',
                                          es: 'No hay borrador — empieza un nuevo viaje' },
+    'dashboard.activeTrip.title':    { en: '🗺️ Trip in progress',     es: '🗺️ Viaje en curso' },
+    'dashboard.activeTrip.sub':      { en: 'Your trip is active — check the briefing, pack your gear, or add journal entries.',
+                                       es: 'Tu viaje está activo — revisa el briefing, prepara tu equipo o añade entradas al diario.' },
+    'dashboard.activeTrip.cta':      { en: 'Resume Trip',              es: 'Reanudar Viaje' },
 
     // ── Quick Action widget (P2.1 closeout) ─────────────────────────
     'dashboard.widget.quickAction.title':           { en: 'Plan New Trip',            es: 'Planear Nuevo Viaje' },

@@ -183,14 +183,14 @@ var HERO_TEMPLATE = `
 var WIDGET_GRID_TEMPLATE = `
 <div class="dashboard-widget-grid" id="dashboard-widget-grid">
   <div class="dashboard-widget-row">
-    <div id="slot-quick-action"></div>
-    <div id="slot-conditions"></div>
-    <div id="slot-last-adventure"></div>
+    <div id="slot-quick-action" data-widget-cat="gear activity"></div>
+    <div id="slot-conditions" data-widget-cat="cond"></div>
+    <div id="slot-last-adventure" data-widget-cat="cond activity"></div>
   </div>
   <div class="dashboard-widget-row feature-row">
-    <div id="slot-inspiration"></div>
-    <div id="slot-stats"></div>
-    <div id="slot-activity"></div>
+    <div id="slot-inspiration" data-widget-cat="activity"></div>
+    <div id="slot-stats" data-widget-cat="gear activity"></div>
+    <div id="slot-activity" data-widget-cat="activity"></div>
   </div>
 </div>
 `;
@@ -441,6 +441,52 @@ function globalMountDashboardView(canvasEl, props) {
   const levelEl = canvasEl.querySelector('[data-bind="level"]');
   if (levelEl) levelEl.textContent = stats.level;
 
+  // D.5 PR-N — Active-trip indicator banner.
+  // Shows when a trip draft exists (user created a trip via CREATE TRIP).
+  // The CTA switches from dashboard back to deployed (active trip) mode.
+  try {
+    const draft = globalGetDesignerDraft();
+    if (draft) {
+      const heroCard = canvasEl.querySelector('.dashboard-hero-card');
+      if (heroCard && heroCard.parentNode) {
+        const banner = document.createElement('div');
+        banner.className = 'dashboard-active-trip-banner';
+        banner.setAttribute('role', 'status');
+        banner.setAttribute('aria-live', 'polite');
+        const tripName = draft.origin || draft.activity || 'Your trip';
+        let titleText = 'Trip in progress';
+        let subText = 'Your trip is active — check the briefing, pack your gear, or add journal entries.';
+        let ctaText = 'Resume Trip';
+        try {
+          if (window.i18nDict) {
+            const t1 = window.i18nDict['dashboard.activeTrip.title'];
+            if (t1) titleText = (t1[locale] || t1.en || titleText);
+            const t2 = window.i18nDict['dashboard.activeTrip.sub'];
+            if (t2) subText = (t2[locale] || t2.en || subText);
+            const t3 = window.i18nDict['dashboard.activeTrip.cta'];
+            if (t3) ctaText = (t3[locale] || t3.en || ctaText);
+          }
+        } catch (_) { /* use English defaults */ }
+        banner.innerHTML = '<span class="atb-emoji" aria-hidden="true">🗺️</span>' +
+          '<div class="atb-body"><div class="atb-title">' + titleText + '</div>' +
+          '<div class="atb-sub">' + subText + '</div></div>' +
+          '<button type="button" class="atb-cta">' + ctaText + '</button>';
+        // Wire the CTA to switch back to deployed mode.
+        const ctaBtn = banner.querySelector('.atb-cta');
+        if (ctaBtn) {
+          ctaBtn.addEventListener('click', function () {
+            try {
+              if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+                window.globalShellMode.set('deployed');
+              }
+            } catch (_) { /* best-effort */ }
+          });
+        }
+        heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+      }
+    }
+  } catch (_) { /* swallow — non-blocking */ }
+
   // Wire hero action buttons.
   // Wire action buttons. Use planNew.addEventListener (NOT the global
   // typeof addEventListener === 'function' check) — the latter fails in
@@ -677,9 +723,13 @@ function globalMountDashboardView(canvasEl, props) {
 
   // --- P2.5 polish --- canvas head filter pills + Customize + inspector pane wiring.
 
-  // Filter pills: click toggles `.on` on the clicked pill (clears siblings).
+  // D.3 PR-N — Filter pills: click toggles `.on` + filters widget grid.
+  // Each widget slot has a `data-widget-cat` attribute listing its categories
+  // (space-separated). The filter pill's `data-filter` value matches against
+  // these categories. "all" shows everything.
   try {
     const tools = canvasEl.querySelector('#dashboard-canvas-tools');
+    const grid = canvasEl.querySelector('#dashboard-widget-grid');
     if (tools) {
       tools.addEventListener('click', function (ev) {
         const t = ev.target;
@@ -692,20 +742,37 @@ function globalMountDashboardView(canvasEl, props) {
           if (p === t) p.classList.add('on');
           else p.classList.remove('on');
         }
+        // Filter widget slots by category.
+        if (grid) {
+          const slots = grid.querySelectorAll('[data-widget-cat]');
+          for (let j = 0; j < slots.length; j++) {
+            const slot = slots[j];
+            if (filter === 'all') {
+              slot.style.display = '';
+            } else {
+              const cats = slot.getAttribute('data-widget-cat') || '';
+              slot.style.display = cats.indexOf(filter) !== -1 ? '' : 'none';
+            }
+          }
+        }
       });
     }
   } catch (_) { /* swallow — non-blocking */ }
 
-  // Customize button: warn-once placeholder click handler (no behavior in v1).
+  // D.4 PR-N — Customize button: opens the Preferences panel in the
+  // inspector slot (or falls back to the legacy preferences modal).
   const customizeBtn = canvasEl.querySelector('#dashboard-btn-customize');
   if (customizeBtn && typeof customizeBtn.addEventListener === 'function') {
     customizeBtn.addEventListener('click', function () {
-      if (typeof window !== 'undefined' && !window.__dashboardCustomizeWarnEmitted) {
-        window.__dashboardCustomizeWarnEmitted = true;
-        if (window.console && window.console.warn) {
-          window.console.warn('[DashboardView] Customize click is a placeholder in P2.5 — the widget Customizer modal ships in P5 alongside the widget registry.');
+      try {
+        if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('preferences', { section: 'dashboard' });
+        } else if (typeof window.globalOpenPreferencesModal === 'function') {
+          window.globalOpenPreferencesModal('general');
+        } else if (typeof window.globalOpenPreferencesInline === 'function') {
+          window.globalOpenPreferencesInline('general');
         }
-      }
+      } catch (_) { /* best-effort */ }
     });
   }
 
@@ -900,5 +967,54 @@ if (typeof window !== 'undefined') {
       // eslint-disable-next-line no-console
       console.warn('[DashboardView] canvas slot already registered, skipping', e && e.message);
     }
+  }
+
+  // I.2 PR-N — Dashboard↔Active Trip round-trip.
+  // When the shell mode changes back to 'dashboard' (e.g. user clicks
+  // Back in ActiveTripView), re-register the dashboard as the canvas
+  // mount + refresh stats from MongoDB + re-mount.
+  // Without this listener, the canvas stays empty after ActiveTripView
+  // clears it (globalActiveTripOnModeChange clears #shell-canvas on
+  // non-deployed modes but nothing re-mounts the dashboard).
+  // I.2 PR-N — Dashboard↔Active Trip round-trip.
+  // When the shell mode changes back to 'dashboard' (e.g. user clicks
+  // Back in ActiveTripView), re-register the dashboard as the canvas
+  // mount + refresh stats from MongoDB + re-mount.
+  // Without this listener, the canvas stays empty after ActiveTripView
+  // clears it (globalActiveTripOnModeChange clears #shell-canvas on
+  // non-deployed modes but nothing re-mounts the dashboard).
+  //
+  // CRITICAL: setTimeout(fn, 0) defers re-mount to run AFTER all
+  // onChange listeners. ActiveTripView's listener clears the canvas on
+  // non-deployed modes — if we mount synchronously, our mount fires
+  // first (DashboardView registered before ActiveTripView) and then
+  // ActiveTripView wipes it. Deferring ensures the clear runs first.
+  if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
+    window.globalShellMode.onChange(function (mode) {
+      if (mode !== 'dashboard') return;
+      setTimeout(function () {
+        try {
+          var canvasEl = (typeof document !== 'undefined' && document.getElementById)
+            ? document.getElementById('shell-canvas') : null;
+          if (!canvasEl) return;
+          // Re-register the dashboard as the canvas owner.
+          // ActiveTripView / TripDesignerView may have unregistered us.
+          try { window.globalShellRegistry.unregister('canvas'); } catch (_) {}
+          try { window.globalShellRegistry.register('canvas', globalMountDashboardView); } catch (_) {}
+          // Refresh stats from MongoDB before re-mounting so the hero
+          // chips + lifetime stats reflect the latest trip data.
+          var repo = window.UserStatsRepository;
+          if (repo && typeof repo.refresh === 'function') {
+            try { repo.refresh(); } catch (_) { /* best-effort */ }
+          }
+          // Also refresh achievements from the latest trip logs.
+          var achRepo = window.AchievementRepository;
+          if (achRepo && typeof achRepo.refresh === 'function') {
+            try { achRepo.refresh(); } catch (_) { /* best-effort */ }
+          }
+          globalMountDashboardView(canvasEl);
+        } catch (_) { /* best-effort */ }
+      }, 0);
+    });
   }
 }
