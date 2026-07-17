@@ -139,6 +139,15 @@ export class InspectorSlot {
   get activePanelId() {
     return this._activePanelId;
   }
+
+  /**
+   * Look up a registered panel by id (public API — avoids reaching into _panels).
+   * @param {string} panelId
+   * @returns {{ mount: Function, unmount?: Function, refresh?: Function, getContent?: Function } | null}
+   */
+  getPanel(panelId) {
+    return this._panels.get(panelId) || null;
+  }
 }
 
 /**
@@ -151,4 +160,46 @@ export const globalRightInspector = new InspectorSlot('shell-inspector');
 if (typeof window !== 'undefined') {
   window.globalRightInspector = globalRightInspector;
   window.InspectorSlot = InspectorSlot;
+
+  // P5.6 — Panel-as-modal path. Opens any registered panel as a
+  // full-screen shared-modal overlay via globalShowSharedModal.
+  // Usage: globalShowPanel('preferences') / globalShowPanel('map', { lat, lon })
+  window.globalShowPanel = function globalShowPanel(panelId, props) {
+    if (!panelId) return;
+    var insp = window.globalRightInspector;
+    if (!insp) return;
+    var panel = insp.getPanel(panelId);
+    if (!panel) {
+      console.warn('[globalShowPanel] panel not registered: ' + panelId);
+      return;
+    }
+    // Get the panel content HTML via getContent() (panels that render
+    // pure HTML should implement this). We do NOT fall back to calling
+    // mount(tmp) because some panels (MapPanel, CrewPanel) have side
+    // effects in mount() that would fire as a byproduct.
+    var bodyHtml = '';
+    if (typeof panel.getContent === 'function') {
+      try { bodyHtml = panel.getContent(props) || ''; } catch (_) { bodyHtml = ''; }
+    }
+    if (!bodyHtml) bodyHtml = '<div style="padding:24px;color:#888;text-align:center;">This panel opens in its own view. Use the rail tab to access it.</div>';
+    // Map panel ids to icons for the modal header.
+    var ICONS = {
+      preferences: '⚙️', map: '🗺️', favourites: '⭐', crew: '👥',
+      celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
+      widgets: '🧩', 'gear-optimizer': '⚖️',
+    };
+    var ICON = ICONS[panelId] || '📋';
+    if (typeof window.globalShowSharedModal !== 'function') {
+      console.warn('[globalShowPanel] globalShowSharedModal unavailable — cannot open modal for: ' + panelId);
+      return;
+    }
+    try {
+      window.globalShowSharedModal({
+        id: 'smc-panel-' + panelId,
+        icon: ICON,
+        title: panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' '),
+        bodyHtml: bodyHtml,
+      });
+    } catch (_) { /* best-effort */ }
+  };
 }
