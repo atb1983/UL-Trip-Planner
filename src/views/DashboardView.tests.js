@@ -474,8 +474,8 @@ async function runTests() {
       'unmount function attached to window.globalUnmountDashboardView');
     t.assert(/window\.globalRefreshDashboardView\s*=/.test(mjsSrc),
       'refresh function attached to window.globalRefreshDashboardView (even if stub)');
-    t.assert(/__tripDesignerReady|globalTripDesignerView/.test(mjsSrc),
-      'PLAN NEW TRIP click is gated on a P3.1 followup flag (no orphan-canvas regression)');
+    t.assert(/__tripDesignerReady|globalMountTripDesignerView/.test(mjsSrc),
+      'PLAN NEW TRIP click handler references globalMountTripDesignerView (mount-guard removed in P2.10)');
   });
 
   // Group 2 — Static source check on .html's i18nDict.
