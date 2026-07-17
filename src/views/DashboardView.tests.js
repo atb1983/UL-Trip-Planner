@@ -873,11 +873,10 @@ async function runTests() {
   // ============================================================
   // Group 12 — P2.8 polish: Resume Draft + Import CSV click handlers
   // ============================================================
-  await tester.group('Resume Draft button: starts disabled when no drafts, enabled when drafts exist', async (t) => {
-    // Case A: no drafts — button should keep aria-disabled.
+  await tester.group('Resume Draft button: starts disabled when no draft, enabled when a designer draft exists', async (t) => {
+    // Case A: no draft — button should keep aria-disabled.
     const sb1 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb1.sandbox);
-    sb1.sandbox.window.TripLogsRepository = { getDrafts() { return []; } };
     try {
       sb1.sandbox.window.globalMountDashboardView(sb1.canvas, { locale: 'en' });
       const btn = sb1.canvas._innerHTML && sb1.canvas.querySelector ? sb1.canvas.querySelector('#dashboard-btn-resume') : null;

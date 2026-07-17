@@ -34,6 +34,7 @@
 
 var AT_DRAFT_KEY = 'td_shell_designer_draft';
 var AT_BRIEFING_STATE_KEY = 'td_active_trip_briefing_expanded';
+var AT_JOURNAL_KEY = 'td_active_trip_journal';
 
 // Trip-card header — pulls trip state from localStorage on mount.
 var AT_HEADER_TEMPLATE = `
@@ -262,7 +263,15 @@ var AT_JOURNAL_SIDEBAR_TEMPLATE = `
 </div>
 `;
 
-var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_BRIEFING_TEMPLATE;
+var AT_STICKY_CTA_TEMPLATE = `
+<div class="at-sticky-cta-bar" role="toolbar" aria-label="Trip actions">
+  <button type="button" class="at-cta-btn at-cta-primary" id="at-cta-complete">✅ Mark Trip Complete</button>
+  <button type="button" class="at-cta-btn at-cta-secondary" id="at-cta-journal">📓 Open Full Journal</button>
+  <button type="button" class="at-cta-btn at-cta-secondary" id="at-cta-share">↗ Share</button>
+</div>
+`;
+
+var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_BRIEFING_TEMPLATE + AT_STICKY_CTA_TEMPLATE;
 
 // ─── P4.2 briefing card state helpers ────────────────────────────────────────
 //
@@ -891,6 +900,116 @@ function atHydratePitchesCard(canvas, draft) {
   }
 }
 
+// ─── P4.5 journal sidebar persistence ─────────────────────────────────────────
+//
+// Quick-add notes are persisted to localStorage under AT_JOURNAL_KEY so
+// they survive reloads while the trip is active. The shape is an array of
+// { text, createdAt } objects; the latest entry is rendered in the
+// Latest Note card. This is the honest MVP — future P5/P6 work can sync
+// the same array to JournalService via window.API.rpc without changing
+// the helper contract.
+
+function atReadJournalNotes() {
+  try {
+    const raw = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem(AT_JOURNAL_KEY)
+      : null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (_) { /* malformed JSON or no localStorage — fall through */ }
+  return [];
+}
+
+function atWriteJournalNotes(notes) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(AT_JOURNAL_KEY, JSON.stringify(notes));
+    }
+  } catch (_) { /* localStorage may be unavailable */ }
+}
+
+function atFormatJournalTime(iso) {
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return months[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' +
+      d.getUTCHours().toString().padStart(2, '0') + ':' +
+      d.getUTCMinutes().toString().padStart(2, '0');
+  } catch (_) { return iso; }
+}
+
+function atRenderLatestNote() {
+  const notes = atReadJournalNotes();
+  const body = document.querySelector('[data-bind="at-latest-note-body"]');
+  const time = document.querySelector('[data-bind="at-latest-note-time"]');
+  if (!body) return;
+  if (notes.length === 0) {
+    body.innerHTML = '<div class="empty"><strong>No notes yet.</strong> Add your first observation from the field above or use the <strong>📓 Journal</strong> panel later.</div>';
+    if (time) time.textContent = 'Today';
+    return;
+  }
+  const latest = notes[notes.length - 1];
+  body.innerHTML = '<div style="font-size: 12px; line-height: 1.5;">' +
+    escapeHtml(String(latest.text || '')) +
+    '<div class="meta">— ' + atFormatJournalTime(latest.createdAt) + '</div></div>';
+  if (time) time.textContent = atFormatJournalTime(latest.createdAt);
+}
+
+function atWireJournalSidebar() {
+  // The journal sidebar lives in the inspector slot, not the canvas, so
+  // we query document for the input/button. Defensive: bail if either
+  // element is missing (test sandbox, inspector not yet mounted, etc.).
+  const addBtn = (typeof document !== 'undefined') ? document.getElementById('at-journal-add') : null;
+  const input = (typeof document !== 'undefined') ? document.getElementById('at-journal-input') : null;
+  if (!addBtn || !input) return;
+  function saveNote() {
+    const text = input.value.trim();
+    if (!text) return;
+    const notes = atReadJournalNotes();
+    notes.push({ text: text, createdAt: new Date().toISOString() });
+    atWriteJournalNotes(notes);
+    atRenderLatestNote();
+    input.value = '';
+    addBtn.textContent = '✓ Saved';
+    setTimeout(function () { addBtn.textContent = '📓 Add Note'; }, 1500);
+  }
+  addBtn.addEventListener('click', saveNote);
+  input.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') saveNote();
+  });
+}
+
+function atWireStickyCtaBar(canvas) {
+  if (!canvas) return;
+  const completeBtn = canvas.querySelector('#at-cta-complete');
+  const journalBtn = canvas.querySelector('#at-cta-journal');
+  const shareBtn = canvas.querySelector('#at-cta-share');
+  if (completeBtn) {
+    completeBtn.addEventListener('click', function () {
+      if (window.globalShowToast && typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast('Trip marked complete', 'success'); } catch (_) {}
+      }
+    });
+  }
+  if (journalBtn) {
+    journalBtn.addEventListener('click', function () {
+      if (window.globalShowToast && typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast('Full journal panel opens in P5.1', 'info'); } catch (_) {}
+      }
+    });
+  }
+  if (shareBtn) {
+    shareBtn.addEventListener('click', function () {
+      if (window.globalShowToast && typeof window.globalShowToast === 'function') {
+        try { window.globalShowToast('Share sheet opens in P5.x', 'info'); } catch (_) {}
+      }
+    });
+  }
+}
+
 // ─── Mode-change listener ───────────────────────────────────────────────────
 
 function globalActiveTripOnModeChange(mode) {
@@ -926,31 +1045,18 @@ function globalActiveTripOnModeChange(mode) {
       }
     });
   }
-  // Wire the journal input + Add button (P4.1 placeholder; P4.3 will
-  // route through JournalService).
-  const addBtn = canvas.querySelector('#at-journal-add');
-  if (addBtn && typeof addBtn.addEventListener === 'function') {
-    addBtn.addEventListener('click', function () {
-      const input = document.getElementById('at-journal-input');
-      if (!input || !input.value || !input.value.trim()) return;
-      addBtn.disabled = true;
-      addBtn.textContent = '✓ Saved (P4.3 wires real persistence)';
-      const body = document.querySelector('[data-bind="at-latest-note-body"]');
-      if (body) {
-        body.innerHTML = '<div style="font-size: 12px; line-height: 1.5;">' +
-          escapeHtml(input.value.trim()) +
-          '<div class="meta">— just now · in-session (persists in P4.3)</div></div>';
-      }
-      if (input) input.value = '';
-    });
-  }
-  // Open the inspector with the persistent journal sidebar.
+  // Wire the sticky CTA bar (lives in the canvas).
+  atWireStickyCtaBar(canvas);
+  // Open the inspector with the persistent journal sidebar, THEN wire the
+  // input/button (they live in the inspector DOM, not the canvas).
   if (window.globalRightInspector) {
     try {
       window.globalRightInspector.setContent(AT_JOURNAL_SIDEBAR_TEMPLATE);
       window.globalRightInspector.open();
     } catch (_) {}
   }
+  atWireJournalSidebar();
+  atRenderLatestNote();
 }
 
 // ─── Trip-designer draft hydration (unchanged from P4.1) ─────────────────────
@@ -1111,5 +1217,14 @@ if (typeof window !== 'undefined') {
   window.AT_SUN_TIMES = AT_SUN_TIMES;
   window.AT_UV_BY_MONTH = AT_UV_BY_MONTH;
   window.AT_LUNAR_PHASE_NAMES = AT_LUNAR_PHASE_NAMES;
+  // P4.5 — journal persistence + sticky CTA helpers.
+  window.AT_JOURNAL_KEY = AT_JOURNAL_KEY;
+  window.AT_STICKY_CTA_TEMPLATE = AT_STICKY_CTA_TEMPLATE;
+  window.atReadJournalNotes = atReadJournalNotes;
+  window.atWriteJournalNotes = atWriteJournalNotes;
+  window.atFormatJournalTime = atFormatJournalTime;
+  window.atRenderLatestNote = atRenderLatestNote;
+  window.atWireJournalSidebar = atWireJournalSidebar;
+  window.atWireStickyCtaBar = atWireStickyCtaBar;
   atInit();
 }

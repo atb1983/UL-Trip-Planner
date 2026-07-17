@@ -14,7 +14,8 @@
  *   window.refreshLastAdventureWidget(slotEl, data)  → re-fetches + re-renders
  *
  * Service wiring (defensive):
- *   - window.TripLogsRepository.getRecentLogs({limit: 1}) → [trip] | []
+ *   - Reads the real client-side trip cache localStorage
+ *     'trip_dialed_pastLogs_cache' (latest entry = most recent trip).
  *
  * Empty state CTA: same gate as the hero + Quick Action — uses
  * window.__tripDesignerReady + window.globalShellMode.set('designing')
@@ -101,14 +102,15 @@
   }
 
   // ─── Service accessors (defensive) ────────────────────────────────────
+  // Read the real client-side trip cache (localStorage
+  // 'trip_dialed_pastLogs_cache'); the latest entry is the most recent trip.
   function getRecentLog() {
     if (typeof window === 'undefined') return null;
     try {
-      const repo = window.TripLogsRepository;
-      if (repo && typeof repo.getRecentLogs === 'function') {
-        const logs = repo.getRecentLogs({ limit: 1 });
-        if (Array.isArray(logs) && logs.length > 0) return logs[0];
-      }
+      const raw = window.localStorage && window.localStorage.getItem('trip_dialed_pastLogs_cache');
+      if (!raw) return null;
+      const logs = JSON.parse(raw);
+      if (Array.isArray(logs) && logs.length > 0) return logs[0];
     } catch (_) { /* fall through */ }
     return null;
   }

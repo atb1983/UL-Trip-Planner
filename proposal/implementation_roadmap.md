@@ -1,6 +1,6 @@
 # Implementation Roadmap — Workspace Redesign
 
-**Status:** Draft v7 · 2026-07-17 (P0.1 + P0.2 + P0.3 + P6.0 + P1.1 + P1.2 + P1.3 + P1.4 + P1.5 + P1.6 + P1.8 + P1.9 + P2.1 + P2.2 + P2 closeout + P2.4 + P2.5 + P2.8 + P2.9 + P3.1 + P3.2 + P3.3 + P2.6 + P2.7 + P7.1 + P7.2 + P7.4 + P7.5 + P7.6 + P4.1 + P4.2 + P4.3 + P4.4 + P5.5 + P5.6 + P5.7 + P6.1 + P2.10 + P2.11 polish shipped; ⚠️ P7.3 rolled back)
+**Status:** Draft v7 · 2026-07-17 (P0.1 + P0.2 + P0.3 + P6.0 + P1.1 + P1.2 + P1.3 + P1.4 + P1.5 + P1.6 + P1.8 + P1.9 + P2.1 + P2.2 + P2 closeout + P2.4 + P2.5 + P2.8 + P2.9 + P3.1 + P3.2 + P3.3 + P2.6 + P2.7 + P7.1 + P7.2 + P7.4 + P7.5 + P7.6 + P4.1 + P4.2 + P4.3 + P4.4 + P4.5 + P5.5 + P5.6 + P5.7 + P6.1 + P2.10 + P2.11 polish shipped; ⚠️ P7.3 rolled back)
 **Owner:** Trip Dialed engineering
 
 **Companion docs (read together):**

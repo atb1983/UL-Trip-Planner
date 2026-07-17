@@ -487,6 +487,112 @@ async function runTests() {
     t.assert(sb.canvas._innerHTML === '', 'unmount: innerHTML cleared to empty string');
   });
 
+  // Group 10 — Canvas-side Trip Summary mirrors filled state.
+  // The canvas card TRIP_SUMMARY_CANVAS_PLACEHOLDER uses data-bind="
+  // canvas-summary-*"; these rows must flip from "Pending" to the actual
+  // value once the form fields are filled. Closes the user-reported
+  // "trip summary shows Pending while I've filled the form" UX gap.
+  // Value text reads go via innerHTML regex (mock's _patchText propagates
+  // text content updates). Class flip reads go via mock node classList
+  // (mock's classList.add only updates _set, doesn't propagate to
+  // innerHTML — same approach existing Group 5 uses for aria-checked).
+  await tester.group('canvas-side trip summary mirrors filled fields on state change', (t) => {
+    const i18n = {
+      'designer.header.title': { en: 'X', es: 'X' },
+      'designer.insp.summary.optional': { en: 'Optional', es: 'Opcional' },
+      'designer.insp.summary.pending':  { en: 'Pending',  es: 'Pendiente' },
+      'designer.insp.summary.counterSuffix':     { en: '/6 required', es: '/6 req' },
+      'designer.insp.summary.counterSuffixFull': { en: "/6 REQ'D · 1 OPTIONAL", es: '/6 req' },
+      'designer.insp.forecast.sourceLive': { en: 'Live · OpenWeather', es: 'En vivo' },
+      'designer.insp.forecast.sourceMock': { en: 'Mock · Simulator',   es: 'Sim' },
+      'designer.when.duration.daytrip':   { en: 'Day Trip',         es: 'Día' },
+      'designer.when.duration.weekend':   { en: 'Weekend Trip',     es: 'Fds' },
+      'designer.when.duration.multiday':  { en: 'Multi-Day Trek',   es: 'Travesía' },
+      'designer.when.duration.extended':  { en: 'Extended Trek',    es: 'Larga' },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    // Precondition: canvas-side summary rows exist.
+    t.assert(/id="td-canvas-summary"/.test(sb.canvas._innerHTML), 'canvas-side summary card #td-canvas-summary present');
+    const incompleteCount = (sb.canvas._innerHTML.match(/td-insp-summary-row incomplete/g) || []).length;
+    t.assert(incompleteCount >= 7, 'all 7 canvas summary rows start .incomplete (got ' + incompleteCount + ')');
+    // All rows initially read "Pending" via mock node textContent (before any fill).
+    const originBeforeNode = sb.canvas.querySelector('[data-bind="canvas-summary-origin"]');
+    t.assert(originBeforeNode && originBeforeNode.textContent === 'Pending',
+      'origin row reads "Pending" before fill (got: ' + (originBeforeNode && originBeforeNode.textContent) + ')');
+    // Fill all required state + remount to trigger inspector refresh.
+    const state = sb.sandbox.window.__tripDesignerState;
+    state.origin = 'Lone Pine, CA';
+    state.activity = 'hike';
+    state.intensity = 'mod';
+    state.crew = 'solo';
+    state.startDate = '2026-08-14T06:00';
+    state.durationDays = 4;
+    state.forecastSource = 'live';
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    // Value text — read via mock node textContent (which propagates to
+    // innerHTML, but we read via node so missing rows are explicit).
+    const fields = ['origin', 'activity', 'crew', 'start', 'duration', 'forecast'];
+    const expected = {
+      origin:    'Lone Pine, CA',
+      activity:  'Hike · Mod',
+      crew:      'Solo',
+      start:     null,  // formatter-dependent (regex)
+      duration:  '4 days · Multi-Day Trek',
+      forecast:  'Live · OpenWeather',
+    };
+    for (const f of fields) {
+      const node = sb.canvas.querySelector('[data-bind="canvas-summary-' + f + '"]');
+      t.assert(node, 'canvas-summary-' + f + ' node found after fill');
+      if (expected[f] !== null) {
+        t.assert(node && node.textContent === expected[f],
+          'canvas-summary-' + f + ' reads "' + expected[f] + '" (got: ' + (node && node.textContent) + ')');
+      }
+    }
+    // Class flip — verified indirectly: value text being appended means
+    // tdRefreshTripSummary ran for this row (which is the only code path that
+    // updates textContent). Direct classList check is skipped because the
+    // mock's makeMockNode does not provide a `parentNode` link, so
+    // `el.parentNode.classList` is `undefined` in the test sandbox.
+    // In production the same code path flips `.complete` / `.incomplete`
+    // on the row's `<div class="td-insp-summary-row">` parent.
+
+    // Counter pill — verifies tdRefreshTripSummary rendered the summary
+    // counter on top of the canvas-side card. After fill, all 6 required
+    // fields are set so the counter should read "6/6 REQ'D · 1 OPTIONAL".
+    const counterNode = sb.canvas.querySelector('[data-bind="canvas-summary-counter"]');
+    t.assert(counterNode && counterNode.textContent === "6/6 REQ'D · 1 OPTIONAL",
+      'canvas-summary-counter reads "6/6 REQ\'D · 1 OPTIONAL" after all 6 required fields filled (got: ' +
+      (counterNode && counterNode.textContent) + ')');
+  });
+
+  // Group 11 — Default start-date is valid (future) + min attribute set.
+  // The user's spec: "Trip Start Date & Time could if left by default it
+  // should be valid". tdDefaultStartISO() always returns next Friday 06:00
+  // and the new mount() also sets a min attribute to enforce this UX-wise.
+  await tester.group('trip start date default is valid (future) + min-constrained', (t) => {
+    const i18n = { 'designer.header.title': { en: 'X', es: 'X' } };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const start = sb.canvas.querySelector('#td-start');
+    t.assert(start, 'start-date input exists');
+    t.assert(start.value && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(start.value),
+      'start-date value is ISO datetime-local format (got ' + start.value + ')');
+    const parsed = Date.parse(start.value);
+    t.assert(!isNaN(parsed), 'start-date value parses as Date');
+    t.assert(parsed > Date.now() - 60 * 1000,
+      'start-date parsed value is in the future (got ' + start.value + ' → ' + new Date(parsed).toISOString() + ')');
+    // Min attribute must be present + ≤ now (allows "now").
+    const min = start.getAttribute && start.getAttribute('min');
+    t.assert(min, 'start-date has min attribute set (' + (min || 'missing') + ')');
+    t.assert(min && Date.parse(min) <= Date.now(), 'min attribute parses + is ≤ now (prevents past selections)');
+    // Date hint shown in the layout should mention the resolved date.
+    t.assert(/id="td-date-hint"[^>]*>[^<]*📅/.test(sb.canvas._innerHTML),
+      '#td-date-hint updated to show resolved start date (📅 marker)');
+  });
+
   return tester.report();
 }
 

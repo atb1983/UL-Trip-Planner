@@ -19,7 +19,11 @@
  * (drives the user back to the Trip Designer — same gate as P2.1 widgets).
  *
  * Service wiring (defensive):
- *   - window.ActivityFeedService.get({limit: 4}) → [{icon, name, time, kind}, ...]
+ *   - Reads the real client-side trip cache localStorage
+ *     'trip_dialed_pastLogs_cache' (the same source FloatingRecentActivities
+ *     + Onboarding_Home use). Builds the feed from each log's activity /
+ *     location / distance / completedAt. Falls back to an empty array so
+ *     the friendly empty-state CTA renders when the user has no trips yet.
  *
  * Conventions (mirrors DashboardView.mjs + sibling widgets + AGENTS.md):
  *   - NO `import` statements (GAS include-pipeline gotcha).
@@ -88,16 +92,45 @@
   }
 
   // ─── Service accessors (defensive — fall back to empty array) ────────
+  // Read the real client-side trip cache (localStorage
+  // 'trip_dialed_pastLogs_cache') — the same source FloatingRecentActivities
+  // + Onboarding_Home use. Each entry maps to one activity row.
   function getActivity() {
     if (typeof window === 'undefined') return [];
     try {
-      const svc = window.ActivityFeedService;
-      if (svc && typeof svc.get === 'function') {
-        const items = svc.get({ limit: 4 });
-        if (Array.isArray(items)) return items;
-      }
+      const raw = window.localStorage && window.localStorage.getItem('trip_dialed_pastLogs_cache');
+      if (!raw) return [];
+      const logs = JSON.parse(raw);
+      if (!Array.isArray(logs)) return [];
+      return logs.slice(0, 4).map(function (log) {
+        const metaParts = [];
+        if (log.locationName) metaParts.push(log.locationName);
+        if (log.distance) metaParts.push(log.distance + ' km');
+        const name = (log.activity || 'Past trip') + (metaParts.length ? (' · ' + metaParts.join(' · ')) : '');
+        const time = formatWhen(log.completedAt || log.endTs || log.startTs || log.date);
+        return { icon: '🏕️', name: name, time: time, kind: 'trip' };
+      });
     } catch (_) { /* fall through */ }
     return [];
+  }
+
+  function formatWhen(ts) {
+    if (typeof ts !== 'number' && typeof ts !== 'string') return '';
+    let ms;
+    try {
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return '';
+      ms = d.getTime();
+    } catch (_) { return ''; }
+    try {
+      const diff = Date.now() - ms;
+      const day = 24 * 60 * 60 * 1000;
+      if (diff < day) return 'Today';
+      if (diff < 2 * day) return 'Yesterday';
+      if (diff < 7 * day) return Math.floor(diff / day) + ' days ago';
+      if (diff < 30 * day) return Math.floor(diff / (7 * day)) + ' weeks ago';
+      return Math.floor(diff / (30 * day)) + ' months ago';
+    } catch (_) { return ''; }
   }
 
   // ─── Render helpers ──────────────────────────────────────────────────

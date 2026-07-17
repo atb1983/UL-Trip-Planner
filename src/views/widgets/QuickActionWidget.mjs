@@ -21,8 +21,10 @@
  *
  * Service wiring (defensive — gracefully degrades when services aren't
  * registered yet):
- *   - window.TripLogsRepository.getDrafts() — count of in-progress trips
- *     for the "0 in progress" stat. Falls back to 0.
+ *   - Reads the real Trip Designer localStorage keys:
+ *       td_shell_designer_draft     (in-progress trip draft, 0 or 1)
+ *       td_shell_designer_presets  (saved presets array)
+ *     for the "in progress" stat. Falls back to 0.
  *
  * Conventions (mirrors src/views/DashboardView.mjs + AGENTS.md):
  *   - NO `import` statements (GAS include-pipeline gotcha).
@@ -99,14 +101,29 @@
   }
 
   // ─── Service accessors (defensive — fall back to sensible defaults) ───
+  // Count in-progress trips from the real Trip Designer localStorage keys:
+  // an in-flight draft (td_shell_designer_draft) + any saved presets.
   function getDraftsCount() {
     if (typeof window === 'undefined') return 0;
     try {
-      const repo = window.TripLogsRepository;
-      if (repo && typeof repo.getDrafts === 'function') {
-        const drafts = repo.getDrafts();
-        if (Array.isArray(drafts)) return drafts.length;
+      const ls = window.localStorage;
+      if (!ls) return 0;
+      let count = 0;
+      const draftRaw = ls.getItem('td_shell_designer_draft');
+      if (draftRaw) {
+        try {
+          const draft = JSON.parse(draftRaw);
+          if (draft && typeof draft === 'object' && (draft.origin || draft.activity)) count += 1;
+        } catch (_) { /* malformed draft — ignore */ }
       }
+      const presetsRaw = ls.getItem('td_shell_designer_presets');
+      if (presetsRaw) {
+        try {
+          const presets = JSON.parse(presetsRaw);
+          if (Array.isArray(presets)) count += presets.length;
+        } catch (_) { /* malformed presets — ignore */ }
+      }
+      return count;
     } catch (_) { /* fall through */ }
     return 0;
   }
