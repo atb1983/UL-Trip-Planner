@@ -19,8 +19,14 @@ function _escCele(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function celestialPanelMount(slotEl, props) {
-  if (!slotEl) return;
+/**
+ * Build the panel body HTML string. Extracted from mount() so `getContent()`
+ * (called by `globalShowPanel('celestial')`) can return the same markup
+ * without mutating any DOM node.
+ * @param {object} [props]
+ * @returns {string} HTML markup
+ */
+function _celestialPanelBuildBodyHtml(props) {
   var html = '<div style="padding:16px 20px 8px">'
     + '<div style="font-size:22px;margin-bottom:6px">🌌</div>'
     + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Celestial Outlook</div>'
@@ -68,7 +74,17 @@ function celestialPanelMount(slotEl, props) {
     + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
     + 'id="celestial-panel-open-full">Open Full Outlook</button>';
-  slotEl.innerHTML = html;
+  return html;
+}
+
+/**
+ * Mount the Celestial Outlook panel into the inspector slot.
+ * @param {HTMLElement} slotEl
+ * @param {object} [props]
+ */
+function celestialPanelMount(slotEl, props) {
+  if (!slotEl) return;
+  slotEl.innerHTML = _celestialPanelBuildBodyHtml(props);
   var cta = slotEl.querySelector('#celestial-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
@@ -81,7 +97,7 @@ function celestialPanelMount(slotEl, props) {
 }
 
 function celestialPanelUnmount() { /* no-op */ }
-function celestialPanelRefresh(slotEl, props) { celestialPanelMount(slotEl, props); }var CelestialOutlookPanel = { mount: celestialPanelMount, unmount: celestialPanelUnmount, refresh: celestialPanelRefresh, getContent: function (props) { var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null; if (!tmp) return ''; try { celestialPanelMount(tmp, props); } catch (_) {} return tmp.innerHTML || ''; } };
+function celestialPanelRefresh(slotEl, props) { celestialPanelMount(slotEl, props); }var CelestialOutlookPanel = { mount: celestialPanelMount, unmount: celestialPanelUnmount, refresh: celestialPanelRefresh, getContent: function (props) { return _celestialPanelBuildBodyHtml(props); } };
 
 if (typeof window !== 'undefined') {
   window.CelestialOutlookPanel = CelestialOutlookPanel;

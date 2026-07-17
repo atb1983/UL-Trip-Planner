@@ -30,19 +30,25 @@
     height: 100% !important;
   }
 
+  /* Footer mode-pulse — "ready to plan" badge.
+     UX fix: was always green via --palette-success, reading as a
+     bland gray-white chip on dark. Now: chroma-tinted bg + mode-aware
+     border + color so it matches the active shell mode (dashboard=green,
+     designing=purple, deployed=cyan). */
   #shell-footer .footer-mode-pulse {
     display: inline-flex !important;
     align-items: center !important;
-    padding: 2px 10px !important;
-    border-radius: 10px !important;
+    padding: 3px 12px !important;
+    border-radius: 12px !important;
     font-size: 9px !important;
     font-weight: 800 !important;
     letter-spacing: 0.8px !important;
     text-transform: uppercase !important;
-    color: var(--palette-success, #2ecc71) !important;
-    background: rgba(255, 255, 255, var(--alpha-text-soft, 0.06)) !important;
-    border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
+    color: var(--shell-chroma, #2ecc71) !important;
+    background: color-mix(in srgb, var(--shell-chroma, #2ecc71) 12%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--shell-chroma, #2ecc71) 45%, transparent) !important;
     flex-shrink: 0 !important;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease !important;
   }
 
   /* Keyboard shortcut hints — P2.10 gap fix. Compact inline row

@@ -20,8 +20,14 @@ function _esc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function favouritesPanelMount(slotEl, props) {
-  if (!slotEl) return;
+/**
+ * Build the panel body HTML string. Extracted from mount() so `getContent()`
+ * (called by `globalShowPanel('favourites')`) can return the same markup
+ * without mutating any DOM node.
+ * @param {object} [props]
+ * @returns {string} HTML markup
+ */
+function _favouritesPanelBuildBodyHtml(props) {
   var locale = (props && props.locale) || 'en';
   var html = '<div style="padding:16px 20px 8px">'
     + '<div style="font-size:22px;margin-bottom:6px">⭐</div>'
@@ -66,7 +72,17 @@ function favouritesPanelMount(slotEl, props) {
     + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
     + 'id="fav-panel-open-full">Open Full Panel</button>';
-  slotEl.innerHTML = html;
+  return html;
+}
+
+/**
+ * Mount the Favourites panel into the inspector slot.
+ * @param {HTMLElement} slotEl
+ * @param {object} [props]
+ */
+function favouritesPanelMount(slotEl, props) {
+  if (!slotEl) return;
+  slotEl.innerHTML = _favouritesPanelBuildBodyHtml(props);
   var cta = slotEl.querySelector('#fav-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
@@ -86,12 +102,7 @@ var FavouritesPanel = {
   unmount: favouritesPanelUnmount,
   refresh: favouritesPanelRefresh,
   // A.1 — see PreferencesPanel.getContent comment for the rationale.
-  getContent: function (props) {
-    var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null;
-    if (!tmp) return '';
-    try { favouritesPanelMount(tmp, props); } catch (_) { /* best-effort */ }
-    return tmp.innerHTML || '';
-  }
+  getContent: function (props) { return _favouritesPanelBuildBodyHtml(props); }
 };
 
 if (typeof window !== 'undefined') {

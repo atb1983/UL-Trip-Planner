@@ -19,8 +19,14 @@ function _escC(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function crewPanelMount(slotEl, props) {
-  if (!slotEl) return;
+/**
+ * Build the panel body HTML string. Extracted from mount() so `getContent()`
+ * (called by `globalShowPanel('crew')`) can return the same markup
+ * without mutating any DOM node.
+ * @param {object} [props]
+ * @returns {string} HTML markup
+ */
+function _crewPanelBuildBodyHtml(props) {
   var html = '<div style="padding:16px 20px 8px">'
     + '<div style="font-size:22px;margin-bottom:6px">👥</div>'
     + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Adventure Crew</div>'
@@ -55,7 +61,17 @@ function crewPanelMount(slotEl, props) {
     + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
     + 'id="crew-panel-open-full">Open Crew Editor</button>';
-  slotEl.innerHTML = html;
+  return html;
+}
+
+/**
+ * Mount the Crew panel into the inspector slot.
+ * @param {HTMLElement} slotEl
+ * @param {object} [props]
+ */
+function crewPanelMount(slotEl, props) {
+  if (!slotEl) return;
+  slotEl.innerHTML = _crewPanelBuildBodyHtml(props);
   var cta = slotEl.querySelector('#crew-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
@@ -75,12 +91,7 @@ var CrewPanel = {
   unmount: crewPanelUnmount,
   refresh: crewPanelRefresh,
   // A.1 — see PreferencesPanel.getContent comment for the rationale.
-  getContent: function (props) {
-    var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null;
-    if (!tmp) return '';
-    try { crewPanelMount(tmp, props); } catch (_) { /* best-effort */ }
-    return tmp.innerHTML || '';
-  }
+  getContent: function (props) { return _crewPanelBuildBodyHtml(props); }
 };
 
 if (typeof window !== 'undefined') {
