@@ -77,15 +77,22 @@ const DEPLOYED_TABS = [
 // RAIL_TABS that legacy consumers (window.RAIL_TABS) expect.
 const RAIL_TABS = DEPLOYED_TABS;
 
+// Canonical panel registry — single source of truth for every panel
+// exposed via globalRightInspector. Hoisted to module scope so both
+// the dashboard-mode click handler AND any test/audit consumer can
+// reference it without redeclaring. Includes panels WITHOUT rail tabs
+// too (e.g. 'widgets' is opened from the widgets sub-panel).
+// Synced with src/views/index-shell.html registerPanel(...) calls.
+const PANEL_TABS = ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer'];
+
 // A.2 PR-N — Rail panel-as-modal IDs.
-// Subset of DASHBOARD_TABS that are panel IDs (registered with
-// globalRightInspector via window.XxxPanel). When one of these tabs
-// is clicked, the dashboard rail's click handler dispatches to
-// globalRightInspector.mountPanel(tab.id) instead of scrolling to a
-// (non-existent) DOM section. The remaining DASHBOARD_TABS
+// Subset of PANEL_TABS ∩ DASHBOARD_TABS. The dashboard-mode click
+// handler dispatches to globalRightInspector.mountPanel(tab.id) for
+// any tab.id in PANEL_TABS (above). The designing-mode click handler
+// uses this RAIL_PANEL_IDS list to short-circuit scrollIntoView for
+// rail tabs that are panels. The remaining DASHBOARD_TABS
 // (overview, trip-designer, trips, gear) keep their scrollIntoView
 // fallback for non-panel interactions.
-// Synced with src/views/index-shell.html registerPanel(...) calls.
 const RAIL_PANEL_IDS = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences'];
 
 // Default active tab — used when no persistence is present (matches
@@ -246,13 +253,13 @@ function globalMountRail(container) {
       // Dashboard tabs: route through the legacy globalChangeStep which
       // drives the existing modal/panel system (same contract as the
       // legacy db-sidebar-nav-overview items).
+      // stepMap: legacy fallback for non-panel tabs. After P5.x panel
+      // extraction + the gear fix (this PR), only 'overview' + 'trips'
+      // remain reachable. crew/favourites/gear/trip-history all have
+      // dedicated early-return paths or PANEL_TABS dispatch above.
       const stepMap = {
-        overview:      0,
-        crew:          'crew',
-        favourites:    'saved-routes',
-        trips:         'trips',
-        gear:          'gear-closet',
-        'trip-history': 'trips',
+        overview: 0,
+        trips:    'trips',
       };
       for (const tab of tabList) {
         const btn = container.querySelector(`.rail-tab[data-tab="${tab.id}"]`);
@@ -281,9 +288,7 @@ function globalMountRail(container) {
               }
             }
             return;
-          }// PANEL_TABS includes 'celestial' + 'lunar' — no separate placeholder
-// guard above (a stale "future phase" guard was removed once panels shipped).
-          var PANEL_TABS = ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer'];
+          }// PANEL_TABS (hoisted to module scope) covers celestial + lunar + 7 others.
           if (PANEL_TABS.indexOf(tab.id) >= 0) {
             if (typeof window !== 'undefined' && window.globalRightInspector &&
                 typeof window.globalRightInspector.mountPanel === 'function') {

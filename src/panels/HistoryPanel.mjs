@@ -24,6 +24,8 @@
  * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
  */
 
+var HISTORY_PANEL_ID = 'trip-history';
+
 function _escH(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
