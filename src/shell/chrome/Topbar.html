@@ -194,18 +194,73 @@
     outline: none !important;
   }
 
+  /* D.2 PR-N — Bumped from 16px → 22px so the Pro/Dev corner pills
+     (7px font + padding 1px 3px ≈ 12×8px) fit visually without
+     overflowing more than ~4px on each side. The avatar is now a
+     layered container: optional <img class="topbar-user-avatar-img">
+     on z-index 1, <span class="topbar-user-avatar-initial"> letter
+     fallback on z-index 2, and Pro/Dev pills on z-index 3 (direct
+     children of the avatar, matching the ModalsController.html
+     pattern so globalUpdateProDevPills() picks them up too). */
   #shell-topbar .topbar-user-avatar {
+    position: relative !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    width: 16px !important;
-    height: 16px !important;
+    width: 22px !important;
+    height: 22px !important;
     border-radius: 50% !important;
     background: var(--shell-chroma, #2ecc71) !important;
     color: var(--bg, #0b0f19) !important;
-    font-size: 8px !important;
+    font-size: 10px !important;
     font-weight: 800 !important;
     line-height: 1 !important;
+    overflow: visible !important;
+    flex-shrink: 0 !important;
+  }
+  #shell-topbar .topbar-user-avatar-img {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 50% !important;
+    object-fit: cover !important;
+    z-index: 1 !important;
+  }
+  #shell-topbar .topbar-user-avatar-initial {
+    position: relative !important;
+    z-index: 2 !important;
+  }
+  /* Pro / Dev corner pills — scaled-down variants of the
+     ModalsController.html pill pattern (L3080-3190), scoped to the
+     topbar avatar so the topbar pill chrome doesn't inherit the
+     larger 28px sidebar avatar sizing. Same gold/purple gradient
+     identity so users learn one visual vocabulary across all pills. */
+  #shell-topbar .topbar-user-avatar .user-avatar-pro-pill,
+  #shell-topbar .topbar-user-avatar .user-avatar-dev-pill {
+    position: absolute !important;
+    font-size: 7px !important;
+    font-weight: 900 !important;
+    padding: 1px 3px !important;
+    border-radius: 5px !important;
+    letter-spacing: 0.3px !important;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.7) !important;
+    border: 1px solid #1a1a1a !important;
+    line-height: 1 !important;
+    z-index: 3 !important;
+    pointer-events: none !important;
+  }
+  #shell-topbar .topbar-user-avatar .user-avatar-pro-pill {
+    top: -4px !important;
+    right: -4px !important;
+    background: linear-gradient(135deg, #f1c40f, #e67e22) !important;
+    color: #000 !important;
+  }
+  #shell-topbar .topbar-user-avatar .user-avatar-dev-pill {
+    bottom: -4px !important;
+    left: -4px !important;
+    background: linear-gradient(135deg, #9b59b6, #6c5ce7) !important;
+    color: #fff !important;
   }
 
   @keyframes shell-version-pulse {

@@ -138,12 +138,19 @@ function globalRefreshTopbarData(cfg) {
         else syncSpan.textContent = Math.round(ago / 86400) + 'd ago';
       }
     }
-    // Refresh user from auth
+    // Refresh user from auth (avatar image + initial + Pro/Dev pills).
+    // Delegates to _renderTopbarUserPill so the refresh path and the
+    // mount path produce identical DOM. Falls back to reading the live
+    // identity cache when cfg.user is missing required fields.
     if (cfg.user) {
-      var avatar = document.querySelector('.topbar-user-avatar');
-      var name = document.querySelector('.topbar-user-name');
-      if (avatar && cfg.user.initial) avatar.textContent = cfg.user.initial;
-      if (name && cfg.user.name) name.textContent = cfg.user.name;
+      var id = _resolveUserIdentity();
+      if (cfg.user.name) id.displayName = cfg.user.name;
+      if (cfg.user.initial) id.initial = cfg.user.initial;
+      if (cfg.user.avatarUrl) id.avatarUrl = cfg.user.avatarUrl;
+      if (typeof cfg.user.isPro === 'boolean') id.isPro = cfg.user.isPro;
+      if (typeof cfg.user.isDeveloper === 'boolean') id.isDeveloper = cfg.user.isDeveloper;
+      var refreshUserEl = document.getElementById('topbar-user');
+      if (refreshUserEl) _renderTopbarUserPill(refreshUserEl, id);
     }
   } catch (_) { /* best-effort */ }
 }
@@ -189,7 +196,7 @@ function globalMountTopbar(container) {
           <span data-i18n="shell.topbar.synced">synced</span> <span data-i18n="shell.topbar.justNow">just now</span>
         </span>
         <span class="topbar-user-pill" id="topbar-user" title="User profile">
-          <span class="topbar-user-avatar" aria-hidden="true">?</span>
+          <span class="topbar-user-avatar" aria-hidden="true"><span class="topbar-user-avatar-initial">?</span></span>
           <span class="topbar-user-name" data-i18n="shell.topbar.guest">Guest</span>
         </span>
       </div>
@@ -274,35 +281,30 @@ function globalMountTopbar(container) {
       if (span) span.textContent = 'just now';
     }
   } catch (_) { /* swallow */ }
-  // D.2 PR-N: User avatar — try window.currentUser (auth system) first,
-  // then localStorage.td_user_profile, then "Guest".
+  // D.2 PR-N — Real user identity wiring. Tries multiple sources in
+  // priority order and renders the avatar image + initial letter +
+  // Pro/Dev pills into the topbar user pill. Also subscribes to
+  // globalUpdateUserInfo() so a cold-start load (auth resolves AFTER
+  // topbar mount) re-renders with the real values without requiring
+  // a page reload.
   try {
-    const userEl = container.querySelector('#topbar-user');
-    if (userEl) {
-      const avatar = userEl.querySelector('.topbar-user-avatar');
-      const name = userEl.querySelector('.topbar-user-name');
-      let displayName = 'Guest';
-      let initial = '?';
-      // Priority 1: window.currentUser (set by auth system)
+    const userPillEl = container.querySelector('#topbar-user');
+    if (userPillEl) {
+      _renderTopbarUserPill(userPillEl, _resolveUserIdentity());
+      // Cold-start subscription: if no identity cache is populated,
+      // fire globalUpdateUserInfo() and re-render on resolve.
       try {
-        const cu = window.currentUser;
-        if (cu && (cu.displayName || cu.email)) {
-          displayName = cu.displayName || cu.email.split('@')[0] || 'User';
-          initial = (cu.displayName || cu.email || 'U').charAt(0).toUpperCase();
-        } else {
-          // Priority 2: localStorage fallback
-          const raw = window.localStorage && window.localStorage.getItem('td_user_profile');
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.name) {
-              displayName = parsed.name;
-              initial = String(parsed.name).charAt(0).toUpperCase();
-            }
-          }
+        const cached = (typeof window.__userIdentity === 'object' && window.__userIdentity) ||
+                       window.currentUser || null;
+        if (!cached && typeof window.globalUpdateUserInfo === 'function') {
+          try {
+            const maybePromise = window.globalUpdateUserInfo();
+            Promise.resolve(maybePromise).then(function () {
+              try { _renderTopbarUserPill(userPillEl, _resolveUserIdentity()); } catch (_) {}
+            }).catch(function () { /* best-effort */ });
+          } catch (_) { /* best-effort */ }
         }
       } catch (_) { /* best-effort */ }
-      if (avatar) avatar.textContent = initial;
-      if (name) name.textContent = displayName;
       // UX polish — make the user pill a click target that opens the
       // existing `globalOpenProfileModal` so the user can set their
       // displayName / initial instead of being stuck on "Guest" until
@@ -312,26 +314,160 @@ function globalMountTopbar(container) {
       // Defensive: typeof guard so a missing opener (test sandbox) doesn't
       // throw — silently not-clickable is preferable to a hard error.
       try {
-        var alreadyWired = userEl.getAttribute('data-td-profile-wired') === 'true';
+        var alreadyWired = userPillEl.getAttribute('data-td-profile-wired') === 'true';
         if (!alreadyWired) {
-          userEl.setAttribute('role', 'button');
-          userEl.setAttribute('tabindex', '0');
-          userEl.setAttribute('title', 'Open profile');
+          userPillEl.setAttribute('role', 'button');
+          userPillEl.setAttribute('tabindex', '0');
+          userPillEl.setAttribute('title', 'Open profile');
           if (typeof window !== 'undefined' && typeof window.globalOpenProfileModal === 'function') {
-            userEl.addEventListener('click', function () {
+            userPillEl.addEventListener('click', function () {
               try { window.globalOpenProfileModal(); } catch (_) { /* best-effort */ }
             });
-            userEl.addEventListener('keydown', function (ev) {
+            userPillEl.addEventListener('keydown', function (ev) {
               if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
               ev.preventDefault();
               try { window.globalOpenProfileModal(); } catch (_) {}
             });
           }
-          userEl.setAttribute('data-td-profile-wired', 'true');
+          userPillEl.setAttribute('data-td-profile-wired', 'true');
         }
       } catch (_) { /* best-effort: don't break mount if DOM odd */ }
     }
   } catch (_) { /* swallow */ }
+}
+
+/**
+ * D.2 PR-N — Resolve the topbar user's identity from the canonical
+ * auth caches. Returns `{ displayName, initial, avatarUrl, isPro,
+ * isDeveloper }`. Any field may be empty/false when no user is loaded.
+ *
+ * Priority chain (mirrors Preferences.html#globalResolveAvatarUrl +
+ * src/controllers/ModalsController.html#globalUpdateUserInfo):
+ *   1. window.__userIdentity (auth check cache — has avatarUrl,
+ *      isDeveloper, isPro, tier)
+ *   2. window.currentUser (legacy auth shape — has photoURL, isPro,
+ *      isDeveloper)
+ *   3. localStorage.td_user_profile.name (displayName fallback only)
+ *   4. 'Guest' / '?' defaults
+ *
+ * Tier check uses window.globalGetUserTier() (canonical Pro gate) +
+ * window.globalIsUserDeveloper() (canonical Dev gate) so any source
+ * that flips tier/dev (auth check, profile edit, plugin toggle)
+ * automatically updates on the next topbar re-render.
+ */
+function _resolveUserIdentity() {
+  var out = {
+    displayName: 'Guest',
+    initial: '?',
+    avatarUrl: '',
+    isPro: false,
+    isDeveloper: false
+  };
+  try {
+    if (typeof window === 'undefined') return out;
+    var src = null;
+    // Priority 1: __userIdentity (canonical auth cache, populated by
+    // globalUpdateUserInfo in ModalsController.html).
+    if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
+      src = window.__userIdentity;
+    } else if (window.currentUser) {
+      // Priority 2: legacy currentUser (set by /api/rpc dispatcher).
+      src = window.currentUser;
+    }
+    if (src) {
+      var name = src.displayName || src.name || src.email || '';
+      if (name) out.displayName = String(name);
+      if (src.initial) {
+        out.initial = String(src.initial).charAt(0).toUpperCase();
+      } else if (out.displayName && out.displayName !== 'Guest') {
+        out.initial = out.displayName.charAt(0).toUpperCase();
+      }
+      out.avatarUrl = src.avatarUrl || src.photoURL || src.photo || '';
+      out.isPro = !!(src.isPro || src.tier === 'pro');
+      out.isDeveloper = !!src.isDeveloper;
+    }
+    // Tier / Dev canonical overrides — wins even if the cache disagrees
+    // (the canonical helpers handle the undefined-isDeveloper case).
+    if (typeof window.globalGetUserTier === 'function' &&
+        window.globalGetUserTier() === 'pro') {
+      out.isPro = true;
+    }
+    if (typeof window.globalIsUserDeveloper === 'function' &&
+        window.globalIsUserDeveloper()) {
+      out.isDeveloper = true;
+    }
+    // Priority 3: localStorage fallback for displayName only.
+    if (out.displayName === 'Guest') {
+      try {
+        var raw = window.localStorage && window.localStorage.getItem('td_user_profile');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.name) {
+            out.displayName = String(parsed.name);
+            out.initial = out.displayName.charAt(0).toUpperCase();
+          }
+        }
+      } catch (_) { /* fall through */ }
+    }
+  } catch (_) { /* best-effort */ }
+  return out;
+}
+
+/**
+ * D.2 PR-N — Render the topbar user pill (avatar image + initial
+ * fallback + Pro/Dev pills + display name). Pure DOM mutation against
+ * the `#topbar-user` element passed in. Idempotent — safe to call
+ * multiple times for live updates (e.g. tier change).
+ *
+ * Pill layout (matches ModalsController.html pattern at L3080):
+ *   <span class="topbar-user-avatar">
+ *     <img class="topbar-user-avatar-img">      (only if avatarUrl)
+ *     <span class="topbar-user-avatar-initial">?</span>
+ *     <span class="user-avatar-pro-pill">PRO</span>   (only if isPro)
+ *     <span class="user-avatar-dev-pill">DEV</span>   (only if isDeveloper)
+ *   </span>
+ *
+ * The Pro/Dev pills are direct children of the avatar element so the
+ * existing `:scope > .user-avatar-pro-pill` query in ModalsController's
+ * globalUpdateProDevPills() also picks them up when those badges are
+ * toggled by other flows (subscription change, dev flag flip).
+ */
+function _renderTopbarUserPill(userPillEl, identity) {
+  if (!userPillEl || !identity) return;
+  try {
+    var name = userPillEl.querySelector('.topbar-user-name');
+    if (name) name.textContent = identity.displayName || 'Guest';
+    var avatar = userPillEl.querySelector('.topbar-user-avatar');
+    if (avatar) {
+      // Reset children so we don't accumulate across re-renders.
+      avatar.replaceChildren();
+      if (identity.avatarUrl) {
+        var img = document.createElement('img');
+        img.className = 'topbar-user-avatar-img';
+        img.src = identity.avatarUrl;
+        img.alt = '';
+        img.setAttribute('aria-hidden', 'true');
+        img.onerror = function () { this.style.display = 'none'; };
+        avatar.appendChild(img);
+      }
+      var initialSpan = document.createElement('span');
+      initialSpan.className = 'topbar-user-avatar-initial';
+      initialSpan.textContent = identity.initial || '?';
+      avatar.appendChild(initialSpan);
+      if (identity.isPro) {
+        var proPill = document.createElement('span');
+        proPill.className = 'user-avatar-pro-pill';
+        proPill.textContent = 'PRO';
+        avatar.appendChild(proPill);
+      }
+      if (identity.isDeveloper) {
+        var devPill = document.createElement('span');
+        devPill.className = 'user-avatar-dev-pill';
+        devPill.textContent = 'DEV';
+        avatar.appendChild(devPill);
+      }
+    }
+  } catch (_) { /* best-effort */ }
 }
 
 /**
