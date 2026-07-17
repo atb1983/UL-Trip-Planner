@@ -88,7 +88,14 @@ function lunarForecastPanelRefresh(slotEl, props) { lunarForecastPanelMount(slot
 var LunarForecastPanel = {
   mount: lunarForecastPanelMount,
   unmount: lunarForecastPanelUnmount,
-  refresh: lunarForecastPanelRefresh
+  refresh: lunarForecastPanelRefresh,
+  // A.1 — see PreferencesPanel.getContent comment for the rationale.
+  getContent: function (props) {
+    var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null;
+    if (!tmp) return '';
+    try { lunarForecastPanelMount(tmp, props); } catch (_) {}
+    return tmp.innerHTML || '';
+  }
 };
 
 if (typeof window !== 'undefined') {

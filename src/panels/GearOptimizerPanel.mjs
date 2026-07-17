@@ -90,7 +90,13 @@ function gearOptimizerPanelRefresh(slotEl, props) { gearOptimizerPanelMount(slot
 var GearOptimizerPanel = {
   mount: gearOptimizerPanelMount,
   unmount: gearOptimizerPanelUnmount,
-  refresh: gearOptimizerPanelRefresh
+  refresh: gearOptimizerPanelRefresh,
+  getContent: function (props) {
+    var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null;
+    if (!tmp) return '';
+    try { gearOptimizerPanelMount(tmp, props); } catch (_) {}
+    return tmp.innerHTML || '';
+  }
 };
 
 if (typeof window !== 'undefined') {

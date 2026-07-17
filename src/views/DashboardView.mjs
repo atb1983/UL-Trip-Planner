@@ -984,15 +984,19 @@ if (typeof window !== 'undefined') {
   // clears it (globalActiveTripOnModeChange clears #shell-canvas on
   // non-deployed modes but nothing re-mounts the dashboard).
   //
-  // CRITICAL: setTimeout(fn, 0) defers re-mount to run AFTER all
-  // onChange listeners. ActiveTripView's listener clears the canvas on
-  // non-deployed modes — if we mount synchronously, our mount fires
-  // first (DashboardView registered before ActiveTripView) and then
-  // ActiveTripView wipes it. Deferring ensures the clear runs first.
+  // CRITICAL: Promise.resolve().then(fn) defers re-mount onto the
+  // microtask queue so it runs AFTER all registered onChange listeners
+  // have fired their synchronous work for this mode flip. ActiveTripView's
+  // listener clears #shell-canvas on non-deployed modes — if we mount
+  // synchronously, our mount fires first (DashboardView registered
+  // before ActiveTripView) and then ActiveTripView wipes it. Microtask
+  // scheduling (Promise) is preferred over setTimeout(0) for determinism:
+  // microtasks always run before the next macrotask, vs setTimeout(0)'s
+  // 4ms minimum delay on nested timers in browsers.
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     window.globalShellMode.onChange(function (mode) {
       if (mode !== 'dashboard') return;
-      setTimeout(function () {
+      Promise.resolve().then(function () {
         try {
           var canvasEl = (typeof document !== 'undefined' && document.getElementById)
             ? document.getElementById('shell-canvas') : null;

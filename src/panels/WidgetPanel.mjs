@@ -62,7 +62,14 @@ function widgetPanelRefresh(slotEl, props) { widgetPanelMount(slotEl, props); }
 var WidgetPanel = {
   mount: widgetPanelMount,
   unmount: widgetPanelUnmount,
-  refresh: widgetPanelRefresh
+  refresh: widgetPanelRefresh,
+  // A.1 — see PreferencesPanel.getContent comment for the rationale.
+  getContent: function (props) {
+    var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null;
+    if (!tmp) return '';
+    try { widgetPanelMount(tmp, props); } catch (_) {}
+    return tmp.innerHTML || '';
+  }
 };
 
 if (typeof window !== 'undefined') {
