@@ -132,39 +132,45 @@ var HERO_TEMPLATE = `
       <div class="dashboard-hero-emoji" data-bind="hero-emoji">☀️</div>
       <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder">GOOD DAY, SCOUT</h1>
       <p class="dashboard-hero-sub" data-i18n="dashboard.hero.subquote.standard"></p>
-      <div class="dashboard-hero-meta" role="list">
-        <span class="dashboard-chip ok" role="listitem" aria-label="Tracker online">
+      <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
+        <span class="dashboard-chip ok" aria-label="Tracker online">
           <span class="dot" aria-hidden="true"></span>
           <span data-i18n="dashboard.hero.chip.tracker"></span>
         </span>
-        <span class="dashboard-chip" role="listitem">
-          <span class="num" data-bind="trips-count">0</span>
-          <span data-i18n="dashboard.hero.chip.trips"></span>
-        </span>
-        <span class="dashboard-chip" role="listitem">
+        <span class="dashboard-chip">
           <span class="num" data-bind="total-km">0</span>
           <span data-i18n="dashboard.hero.chip.totalDist"></span>
         </span>
-        <span class="dashboard-chip" role="listitem">
+        <button type="button" class="dashboard-chip dashboard-chip-toggle" id="dashboard-hero-details-toggle" aria-expanded="false" aria-controls="dashboard-hero-details-row">
+          <span data-i18n="dashboard.hero.toggle.details">Details</span>
+          <span class="caret" aria-hidden="true">▾</span>
+        </button>
+      </div>
+      <div class="hero-details-row" id="dashboard-hero-details-row" hidden aria-hidden="true">
+        <span class="dashboard-chip">
+          <span class="num" data-bind="trips-count">0</span>
+          <span data-i18n="dashboard.hero.chip.trips"></span>
+        </span>
+        <span class="dashboard-chip">
           <span class="num" data-bind="level">Scout</span>
         </span>
-        <span class="dashboard-chip" role="listitem" data-i18n-chip="home">
+        <span class="dashboard-chip" data-i18n-chip="home">
           <span data-i18n="dashboard.hero.chip.home"></span>
         </span>
       </div>
     </div>
     <div class="dashboard-hero-actions">
-      <button type="button" class="dashboard-qa-btn" id="dashboard-btn-resume" aria-disabled="true"
-              title="No saved draft — start a new trip to begin">
-        <span data-i18n="dashboard.hero.action.resume"></span>
-      </button>
-      <button type="button" class="dashboard-qa-btn" id="dashboard-btn-import">
-        <span data-i18n="dashboard.hero.action.import"></span>
-      </button>
       <button type="button" class="dashboard-qa-btn dashboard-qa-primary" id="dashboard-btn-plan-new"
               aria-label="Plan new trip — opens Trip Designer">
         <span data-i18n="dashboard.hero.action.plan"></span>
       </button>
+      <div class="dashboard-hero-more">
+        <button type="button" class="dashboard-qa-btn dashboard-hero-more-btn" id="dashboard-hero-more-btn" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">⋯</button>
+        <div class="dashboard-dropdown-menu" id="dashboard-hero-more-menu" role="menu" hidden>
+          <button type="button" class="dashboard-dropdown-item" role="menuitem" id="dashboard-btn-resume"><span data-i18n="dashboard.hero.action.resume"></span></button>
+          <button type="button" class="dashboard-dropdown-item" role="menuitem" id="dashboard-btn-import"><span data-i18n="dashboard.hero.action.import"></span></button>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -185,12 +191,11 @@ var WIDGET_GRID_TEMPLATE = `
   <div class="dashboard-widget-row">
     <div id="slot-quick-action" data-widget-cat="gear activity"></div>
     <div id="slot-conditions" data-widget-cat="cond"></div>
-    <div id="slot-last-adventure" data-widget-cat="cond activity"></div>
+    <div id="slot-history" data-widget-cat="cond activity"></div>
   </div>
   <div class="dashboard-widget-row feature-row">
     <div id="slot-inspiration" data-widget-cat="activity"></div>
     <div id="slot-stats" data-widget-cat="gear activity"></div>
-    <div id="slot-activity" data-widget-cat="activity"></div>
   </div>
 </div>
 `;
@@ -198,7 +203,217 @@ var WIDGET_GRID_TEMPLATE = `
 // DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE (concatenated at
 // mount time). Kept as separate consts so the hero test surface remains
 // stable + widget slot IDs are visibly anchored in their own block.
-// --- P2.5 polish: canvas head (filter pills + Customize) + 4-card inspector pane ---
+
+// D.9 PR-N — Hero Details toggle handler. Self-invoking; uses
+// MutationObserver to detect when the toggle button is added to the DOM
+// (handles SPA view swaps correctly). The `dataset.d9Wired` flag prevents
+// double-wiring on repeated observer triggers. Always persists to
+// localStorage regardless of viewport (mobile still forces-collapsed on
+// initial load via checkMobile()).
+(function tdWireHeroDetailsToggle() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  var STORAGE_KEY = 'dashboard_hero_details_expanded';
+  function checkMobile() {
+    return (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+      ? window.matchMedia('(max-width: 600px)').matches
+      : false;
+  }
+  function applyInitialState(btn, row) {
+    var mobile = checkMobile();
+    var stored = false;
+    if (!mobile) {
+      try { stored = window.localStorage && window.localStorage.getItem(STORAGE_KEY) === 'true'; } catch (_) {}
+    }
+    btn.setAttribute('aria-expanded', stored ? 'true' : 'false');
+    row.hidden = !stored;
+    row.setAttribute('aria-hidden', stored ? 'false' : 'true');
+  }
+  function wireToggle(btn) {
+    if (!btn || btn.dataset.d9Wired === 'true') return;
+    var row = document.getElementById('dashboard-hero-details-row');
+    if (!row) return;
+    applyInitialState(btn, row);
+    btn.addEventListener('click', function () {
+      var expanded = btn.getAttribute('aria-expanded') === 'true';
+      var next = !expanded;
+      btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      row.hidden = !next;
+      row.setAttribute('aria-hidden', next ? 'false' : 'true');
+      // Always persist — the toggle remembers its state regardless of viewport.
+      try { window.localStorage.setItem(STORAGE_KEY, next ? 'true' : 'false'); } catch (_) {}
+    });
+    btn.dataset.d9Wired = 'true';
+  }
+  // Initial pass (in case the dashboard is already mounted when the IIFE runs).
+  var initialBtn = document.getElementById('dashboard-hero-details-toggle');
+  if (initialBtn) wireToggle(initialBtn);
+  // MutationObserver: detect when the button is added to DOM (SPA view swap).
+  if (typeof MutationObserver !== 'undefined') {
+    var observer = new MutationObserver(function () {
+      var btn = document.getElementById('dashboard-hero-details-toggle');
+      if (btn && btn.dataset.d9Wired !== 'true') wireToggle(btn);
+    });
+    observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+  } else {
+    // Fallback: poll (older browsers without MutationObserver).
+    var attempts = 0;
+    var interval = setInterval(function () {
+      attempts++;
+      var btn = document.getElementById('dashboard-hero-details-toggle');
+      if (btn) wireToggle(btn);
+      if (attempts > 50) clearInterval(interval);
+    }, 100);
+  }
+})();
+
+// D.10 PR-N — Hero More-actions dropdown handler. Self-invoking; uses
+// MutationObserver to detect when the ⋯ button is added to the DOM
+// (handles SPA view swaps correctly). The `dataset.d10Wired` flag prevents
+// double-wiring on the button; the `document.__d10DocWired` flag prevents
+// document-level listener stacking across HMR / re-include. Tab/Escape/
+// ArrowUp/Down/Home/End follow the WAI-ARIA menu pattern. Focus management:
+// open() only steals focus to the first menuitem when the trigger was
+// activated via keyboard (mouse clicks leave focus alone, WCAG 2.4.3).
+(function tdWireHeroMoreDropdown() {
+  // Early-return in non-DOM environments (vm.runInContext test sandboxes
+  // mock document with only getElementById — no body tree, no events).
+  // The IIFE observes document.body for new mount nodes + attaches document
+  // event listeners; both are useless without a real DOM surface. Per-button
+  // wiring is a no-op until the button is added to a real DOM (the test
+  // doesn't trigger any user interaction that requires the listener).
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  if (!document.body || typeof document.body.appendChild !== 'function') return;
+  var DRAFT_KEY = 'td_shell_designer_draft';
+  function hasDraft() {
+    try { return !!(window.localStorage && window.localStorage.getItem(DRAFT_KEY)); } catch (_) { return false; }
+  }
+  function getBtn() { return document.getElementById('dashboard-hero-more-btn'); }
+  function getMenu() { return document.getElementById('dashboard-hero-more-menu'); }
+  function visibleMenuItems() {
+    var menu = getMenu();
+    if (!menu) return [];
+    return Array.prototype.filter.call(
+      menu.querySelectorAll('.dashboard-dropdown-item'),
+      function (it) { return !it.hidden; }
+    );
+  }
+  function open(stealFocus) {
+    var btn = getBtn(), menu = getMenu();
+    if (!btn || !menu) return;
+    // Pre-open state: hide Resume Draft item if no draft saved BEFORE
+    // unhiding the menu (avoids the brief flicker of "both items then
+    // Resume hides" the previous version had).
+    var resumeItem = menu.querySelector('#dashboard-btn-resume');
+    if (resumeItem) resumeItem.hidden = !hasDraft();
+    btn.setAttribute('aria-expanded', 'true');
+    menu.hidden = false;
+    // Focus first visible menuitem only on keyboard activation (WCAG 2.4.3:
+    // mouse activation should not change focus). The flag is set by the
+    // btn keydown handler and cleared after the click.
+    if (stealFocus) {
+      var first = visibleMenuItems()[0];
+      if (first) try { first.focus(); } catch (_) {}
+    }
+  }
+  function close(returnFocus) {
+    var btn = getBtn(), menu = getMenu();
+    if (!btn || !menu) return;
+    btn.setAttribute('aria-expanded', 'false');
+    menu.hidden = true;
+    if (returnFocus) try { btn.focus(); } catch (_) {}
+  }
+  function wireDropdown(btn) {
+    if (!btn || btn.dataset.d10Wired === 'true') return;
+    var menu = document.getElementById('dashboard-hero-more-menu');
+    if (!menu) return;
+    btn.dataset.d10Wired = 'true';
+    // Mark keyboard activation BEFORE the click fires. Browsers dispatch
+    // click on Enter/Space; the keydown handler fires first so the flag
+    // is set in time for the click handler to read it.
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar' ||
+          e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        btn.dataset.activateViaKbd = 'true';
+      }
+    });
+    // Toggle on trigger click. No e.stopPropagation — the outside-click
+    // listener already guards on btn.contains(target).
+    btn.addEventListener('click', function () {
+      var viaKbd = btn.dataset.activateViaKbd === 'true';
+      btn.dataset.activateViaKbd = '';
+      if (btn.getAttribute('aria-expanded') === 'true') close();
+      else open(viaKbd);
+    });
+    // Clicking a menu item closes the menu + returns focus to trigger.
+    menu.addEventListener('click', function (e) {
+      var t = e.target;
+      if (t && typeof t.closest === 'function') {
+        var item = t.closest('.dashboard-dropdown-item');
+        if (item && !item.hidden) close(true);
+      }
+    });
+  }
+  // Initial pass (in case dashboard is already mounted when IIFE runs).
+  var initialBtn = getBtn();
+  if (initialBtn) wireDropdown(initialBtn);
+  // Document-level listeners — attached ONCE per page load via the
+  // document.__d10DocWired flag. Prevents HMR / re-include stacking.
+  // Each fire re-queries the latest btn/menu refs so SPA view swaps
+  // with new mount nodes Just Work.
+  if (!document.__d10DocWired) {
+    document.__d10DocWired = true;
+    document.addEventListener('click', function (e) {
+      var btn = getBtn(), menu = getMenu();
+      if (!btn || !menu) return;
+      if (btn.getAttribute('aria-expanded') !== 'true') return;
+      if (menu.contains(e.target) || btn.contains(e.target)) return;
+      close();
+    });
+    document.addEventListener('keydown', function (e) {
+      var btn = getBtn(), menu = getMenu();
+      if (!btn || !menu) return;
+      // Tab closes the menu (returns focus to trigger) when open —
+      // WAI-ARIA menu pattern. Shift+Tab also closes.
+      if (e.key === 'Tab' && btn.getAttribute('aria-expanded') === 'true') {
+        close(true);
+        return;
+      }
+      if (btn.getAttribute('aria-expanded') !== 'true') return;
+      if (e.key === 'Escape') { close(true); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        var items = visibleMenuItems();
+        if (!items.length) return;
+        var idx = items.indexOf(document.activeElement);
+        // Linear clamp at both ends (no wrap — matches ARIA Authoring
+        // Practices for menubar / menu patterns). ArrowDown at last stays;
+        // ArrowUp at first stays.
+        if (e.key === 'ArrowDown') idx = (idx < 0 ? 0 : Math.min(idx + 1, items.length - 1));
+        else if (e.key === 'ArrowUp') idx = (idx <= 0 ? 0 : idx - 1);
+        else if (e.key === 'Home') idx = 0;
+        else if (e.key === 'End') idx = items.length - 1;
+        try { items[idx].focus(); } catch (_) {}
+      }
+    });
+  }
+  // MutationObserver: detect when the button is added to DOM (SPA view swap).
+  if (typeof MutationObserver !== 'undefined') {
+    var observer = new MutationObserver(function () {
+      var btn = getBtn();
+      if (btn && btn.dataset.d10Wired !== 'true') wireDropdown(btn);
+    });
+    observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+  } else {
+    // Fallback: poll (older browsers without MutationObserver).
+    var attempts = 0;
+    var interval = setInterval(function () {
+      attempts++;
+      var btn = getBtn();
+      if (btn) wireDropdown(btn);
+      if (attempts > 50) clearInterval(interval);
+    }, 100);
+  }
+})();// --- P2.5 polish: canvas head (filter pills + Customize) + 4-card inspector pane ---
 // CANVAS_HEAD_TEMPLATE is composed ABOVE the hero so the orchestrator
 // can show the dashboard title + filter pills above the welcome hero.
 // DASH_INSPECTOR_TEMPLATE is the 4-card right column (Lifetime Stats,
@@ -595,8 +810,12 @@ function globalMountDashboardView(canvasEl, props) {
         } catch (_) { /* swallow */ }
       });
     } else {
-      // No drafts — keep aria-disabled (default state from template) +
-      // reinforce the explanatory title so hover users see why.
+      // No drafts — set aria-disabled + reinforce the explanatory title.
+      // The D.10 IIFE's open() hides the menu item the first time the
+      // user clicks ⋯ (via the hasDraft() pre-open check), so no
+      // mount-time visibility tweak is needed. Keeping this branch
+      // minimal ensures mount() and the IIFE don't double-manage state.
+      resumeBtn.setAttribute('aria-disabled', 'true');
       resumeBtn.setAttribute('title', 'No saved draft — start a new trip to begin');
     }
   }
@@ -670,15 +889,15 @@ function globalMountDashboardView(canvasEl, props) {
       }
     }
   }
-  if (typeof window.mountLastAdventureWidget === 'function') {
+  if (typeof window.mountTripHistoryWidget === 'function') {
     try {
-      window.mountLastAdventureWidget(
-        canvasEl.querySelector('#slot-last-adventure'),
+      window.mountTripHistoryWidget(
+        canvasEl.querySelector('#slot-history'),
         { locale: locale }
       );
     } catch (e) {
       if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] LastAdventureWidget mount failed:', e && e.message);
+        window.console.warn('[DashboardView] TripHistoryWidget mount failed:', e && e.message);
       }
     }
   }
@@ -704,18 +923,6 @@ function globalMountDashboardView(canvasEl, props) {
     } catch (e) {
       if (window.console && window.console.warn) {
         window.console.warn('[DashboardView] LifetimeStatsWidget mount failed:', e && e.message);
-      }
-    }
-  }
-  if (typeof window.mountRecentActivityWidget === 'function') {
-    try {
-      window.mountRecentActivityWidget(
-        canvasEl.querySelector('#slot-activity'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] RecentActivityWidget mount failed:', e && e.message);
       }
     }
   }
@@ -877,8 +1084,8 @@ function globalUnmountDashboardView(canvasEl) {
   if (typeof window.unmountConditionsWidget === 'function') {
     try { window.unmountConditionsWidget(canvasEl.querySelector('#slot-conditions')); } catch (_) {}
   }
-  if (typeof window.unmountLastAdventureWidget === 'function') {
-    try { window.unmountLastAdventureWidget(canvasEl.querySelector('#slot-last-adventure')); } catch (_) {}
+  if (typeof window.unmountTripHistoryWidget === 'function') {
+    try { window.unmountTripHistoryWidget(canvasEl.querySelector('#slot-history')); } catch (_) {}
   }
   if (typeof window.unmountInspirationWidget === 'function') {
     try { window.unmountInspirationWidget(canvasEl.querySelector('#slot-inspiration')); } catch (_) {}
@@ -886,9 +1093,7 @@ function globalUnmountDashboardView(canvasEl) {
   if (typeof window.unmountLifetimeStatsWidget === 'function') {
     try { window.unmountLifetimeStatsWidget(canvasEl.querySelector('#slot-stats')); } catch (_) {}
   }
-  if (typeof window.unmountRecentActivityWidget === 'function') {
-    try { window.unmountRecentActivityWidget(canvasEl.querySelector('#slot-activity')); } catch (_) {}
-  }
+
   // --- P2.11: Close the inspector slot so it doesn't retain stale content ---
   if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
     try { window.globalRightInspector.close(); } catch (_) { /* best-effort */ }
@@ -926,9 +1131,6 @@ function globalRefreshDashboardView(data) {
   // Push data to widgets via their own refresh hooks (defensive).
   if (data && data.weather && typeof window.refreshConditionsWidget === 'function') {
     try { window.refreshConditionsWidget(canvasEl.querySelector('#slot-conditions'), { weather: data.weather }); } catch (_) {}
-  }
-  if (data && data.trip && typeof window.refreshLastAdventureWidget === 'function') {
-    try { window.refreshLastAdventureWidget(canvasEl.querySelector('#slot-last-adventure'), { trip: data.trip }); } catch (_) {}
   }
 }
 
