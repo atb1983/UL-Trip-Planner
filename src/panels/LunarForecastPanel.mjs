@@ -8,14 +8,24 @@
  * P.1: Removed auto-call to globalOpenLunarForecastInline (opens in the
  * permanently hidden #setup-view). Content now renders in the inspector slot.
  *
+ * A.1: Unified with the other panel adapters — extract `_lunarForecastPanelBuildBodyHtml()`
+ * so `mount()` and `getContent()` both reuse the same HTML builder. Mirrors
+ * CelestialOutlookPanel / PreferencesPanel / FavouritesPanel / CrewPanel pattern.
+ *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
  */
 
 var LUNAR_FORECAST_PANEL_ID = 'lunar';
 
-function lunarForecastPanelMount(slotEl, props) {
-  if (!slotEl) return;
+/**
+ * Build the panel body HTML string. Extracted from mount() so `getContent()`
+ * (called by `globalShowPanel('lunar')`) can return the same markup without
+ * mutating any DOM node.
+ * @param {object} [props]
+ * @returns {string} HTML markup
+ */
+function _lunarForecastPanelBuildBodyHtml(props) {
   var html = '<div style="padding:16px 20px 8px">'
     + '<div style="font-size:22px;margin-bottom:6px">🌙</div>'
     + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Lunar Forecast</div>'
@@ -70,7 +80,17 @@ function lunarForecastPanelMount(slotEl, props) {
     + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
     + 'id="lunar-panel-open-full">Open Full Forecast</button>';
-  slotEl.innerHTML = html;
+  return html;
+}
+
+/**
+ * Mount the Lunar Forecast panel into the inspector slot.
+ * @param {HTMLElement} slotEl
+ * @param {object} [props]
+ */
+function lunarForecastPanelMount(slotEl, props) {
+  if (!slotEl) return;
+  slotEl.innerHTML = _lunarForecastPanelBuildBodyHtml(props);
   var cta = slotEl.querySelector('#lunar-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
@@ -89,13 +109,8 @@ var LunarForecastPanel = {
   mount: lunarForecastPanelMount,
   unmount: lunarForecastPanelUnmount,
   refresh: lunarForecastPanelRefresh,
-  // A.1 — see PreferencesPanel.getContent comment for the rationale.
-  getContent: function (props) {
-    var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null;
-    if (!tmp) return '';
-    try { lunarForecastPanelMount(tmp, props); } catch (_) {}
-    return tmp.innerHTML || '';
-  }
+  // A.1 — unified pattern. Same HTML as mount(), just no DOM mutation.
+  getContent: function (props) { return _lunarForecastPanelBuildBodyHtml(props); }
 };
 
 if (typeof window !== 'undefined') {

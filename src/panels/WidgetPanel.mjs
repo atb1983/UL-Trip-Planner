@@ -8,14 +8,24 @@
  * P.1: Removed auto-call to globalOpenWidgetsPanelInline (opens in the
  * permanently hidden #setup-view). Content now renders in the inspector slot.
  *
+ * A.1: Unified with the other panel adapters — extract `_widgetPanelBuildBodyHtml()`
+ * so `mount()` and `getContent()` both reuse the same HTML builder. Mirrors
+ * CelestialOutlookPanel / PreferencesPanel / FavouritesPanel / CrewPanel pattern.
+ *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
  */
 
 var WIDGET_PANEL_ID = 'widgets';
 
-function widgetPanelMount(slotEl, props) {
-  if (!slotEl) return;
+/**
+ * Build the panel body HTML string. Extracted from mount() so `getContent()`
+ * (called by `globalShowPanel('widgets')`) can return the same markup without
+ * mutating any DOM node.
+ * @param {object} [props]
+ * @returns {string} HTML markup
+ */
+function _widgetPanelBuildBodyHtml(props) {
   var html = '<div style="padding:16px 20px 8px">'
     + '<div style="font-size:22px;margin-bottom:6px">🧩</div>'
     + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Widget Gallery</div>'
@@ -44,7 +54,17 @@ function widgetPanelMount(slotEl, props) {
     + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
     + 'id="widget-panel-open-full">Open Widget Gallery</button>';
-  slotEl.innerHTML = html;
+  return html;
+}
+
+/**
+ * Mount the Widget Gallery panel into the inspector slot.
+ * @param {HTMLElement} slotEl
+ * @param {object} [props]
+ */
+function widgetPanelMount(slotEl, props) {
+  if (!slotEl) return;
+  slotEl.innerHTML = _widgetPanelBuildBodyHtml(props);
   var cta = slotEl.querySelector('#widget-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
@@ -63,13 +83,8 @@ var WidgetPanel = {
   mount: widgetPanelMount,
   unmount: widgetPanelUnmount,
   refresh: widgetPanelRefresh,
-  // A.1 — see PreferencesPanel.getContent comment for the rationale.
-  getContent: function (props) {
-    var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null;
-    if (!tmp) return '';
-    try { widgetPanelMount(tmp, props); } catch (_) {}
-    return tmp.innerHTML || '';
-  }
+  // A.1 — unified pattern. Same HTML as mount(), just no DOM mutation.
+  getContent: function (props) { return _widgetPanelBuildBodyHtml(props); }
 };
 
 if (typeof window !== 'undefined') {

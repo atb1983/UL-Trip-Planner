@@ -972,27 +972,23 @@ if (typeof window !== 'undefined') {
   // I.2 PR-N — Dashboard↔Active Trip round-trip.
   // When the shell mode changes back to 'dashboard' (e.g. user clicks
   // Back in ActiveTripView), re-register the dashboard as the canvas
-  // mount + refresh stats from MongoDB + re-mount.
-  // Without this listener, the canvas stays empty after ActiveTripView
-  // clears it (globalActiveTripOnModeChange clears #shell-canvas on
-  // non-deployed modes but nothing re-mounts the dashboard).
-  // I.2 PR-N — Dashboard↔Active Trip round-trip.
-  // When the shell mode changes back to 'dashboard' (e.g. user clicks
-  // Back in ActiveTripView), re-register the dashboard as the canvas
-  // mount + refresh stats from MongoDB + re-mount.
-  // Without this listener, the canvas stays empty after ActiveTripView
-  // clears it (globalActiveTripOnModeChange clears #shell-canvas on
-  // non-deployed modes but nothing re-mounts the dashboard).
+  // mount + refresh stats from MongoDB + re-mount. Without this
+  // listener, the canvas stays empty after ActiveTripView clears it
+  // (globalActiveTripOnModeChange clears #shell-canvas on non-deployed
+  // modes but nothing re-mounts the dashboard).
   //
-  // CRITICAL: Promise.resolve().then(fn) defers re-mount onto the
-  // microtask queue so it runs AFTER all registered onChange listeners
-  // have fired their synchronous work for this mode flip. ActiveTripView's
+  // CRITICAL: the re-mount is deferred via Promise.resolve().then(fn)
+  // (microtask) so it runs AFTER all registered onChange listeners have
+  // fired their synchronous work for this mode flip. ActiveTripView's
   // listener clears #shell-canvas on non-deployed modes — if we mount
   // synchronously, our mount fires first (DashboardView registered
   // before ActiveTripView) and then ActiveTripView wipes it. Microtask
-  // scheduling (Promise) is preferred over setTimeout(0) for determinism:
-  // microtasks always run before the next macrotask, vs setTimeout(0)'s
-  // 4ms minimum delay on nested timers in browsers.
+  // scheduling (Promise.resolve().then) is preferred over setTimeout(0)
+  // for determinism: microtasks always run before the next macrotask,
+  // vs setTimeout(0)'s 4ms minimum delay on nested timers in browsers.
+  // (A.1 — consolidated the previous duplicate docblock into this single
+  // canonical version; both occurrences previously said "Dashboard↔Active
+  // Trip round-trip" without the Promise.resolve().then reference.)
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     window.globalShellMode.onChange(function (mode) {
       if (mode !== 'dashboard') return;

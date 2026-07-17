@@ -1740,26 +1740,7 @@
              The labels re-read because we render `locale.current | locale.target`
              as a literal pipe so the user sees the toggle target at a glance;
 -->
-        /* Phase 111 PR-N: Header button consolidation (5 → 3). Removed the BMC
-             + Sponsor pills — both duplicate dedicated sections lower on the
-             page (.bmc-strip + #h-sponsors). The remaining 3 buttons (lang
-             switch + Login + Get Started) all provide USER-ACCOUNT actions,
-             so the header now reads as one coherent affordance cluster.
-             .bmc-badge + .sponsor-badge CSS kept untouched (cross-page
-             contract — index-shell.html uses .bmc-badge per Phase 97 PR-N).
-             KNOWN CONFLICT: ARCHITECTURE.md §17.1 row 15 mandates
-             "always-visible support affordances for B2C fund-me (BMC)
-             AND B2B partner-me (Sponsor)". Before this PR, the .bmc-badge
-             + .sponsor-badge header pills satisfied "always-visible"
-             because <header> is `position: fixed`. After this PR, the
-             BMC + Sponsor affordances live in .bmc-strip + #h-sponsors
-             (on-page, scroll-aware — visible after scroll) instead of
-             fixed-position. To resolve: open a follow-up to either
-             (A) update row 15's "always-visible" language to
-             "page-visible" with a documented rationale, OR (B) re-add
-             a single low-prominence sticky pill (e.g. corner BMC) so
-             fixed-position is restored. Decision deferred to user.
-             Cross-reference: ARCHITECTURE.md §17.1 row 15. */
+      
         <button type="button" class="nav-lang-badge" data-locale-target="toggle"
           data-i18n-aria-label="locale.switch" aria-label="Switch interface language">
           <span aria-hidden="true">🌐</span>
@@ -1793,33 +1774,9 @@
           <a href="/login.html" class="btn btn-primary hero-cta-primary" data-i18n="hero.launch">Launch Web App</a>
           <a href="#features" class="btn btn-secondary hero-cta-secondary" data-i18n="hero.learn">Learn More</a>
         </div>
-        /* Phase 108 PR-N: Replaced the misleading App Store + Google Play
-             badges (were 1.1 in ux_audit.md). The badges linked to "#"
-             and fired a `alert('App coming soon!')` — which actively
-             eroded visitor trust per the audit. The codebase has no
-             PWA manifest.json or service worker (verified via
-             code-search), so a beforeinstallprompt PWA install flow
-             is a much larger lift than this PR scope allows. The
-             honest replacement: a small "Web app" indicator that
-             tells visitors what they actually have access to. A
-             future PWA PR can add the install button here. The
-             .hero-web-hint is intentionally subtle (low opacity,
-             small text) so it doesn't compete with the primary CTAs
-*/
+       
         <div class="hero-web-hint" data-i18n="hero.webHint">🌐 Web app — works on any device with a modern browser</div>
-        /* Phase 108 PR-N: Try Demo CTA (was 1.3 / feature-suggestion in
-             ux_audit.md). The "no signup" tag differentiates it from the
-             "Launch Web App" primary CTA — visitors who want to see the
-             product without Google-auth can do so in one click. The
-             ghost/dashed-border treatment + the green "no signup" pill
-             visually deprioritise it relative to the 2 primary buttons
-             above (matches the audit's "primary CTA should be visually
-             2× heavier" rule from 1.3). The onclick seeds the standard
-             localStorage keys (user_location_*, last_mission_params) +
-             a __td_demo_trip marker; the main app's existing bootup
-             flow in src/onboarding/Client_Onboarding.html picks them
-             up and lands the user on a pre-filled Yosemite sample trip.
-*/
+        
         <a href="#" onclick="globalStartDemoTrip(event)" class="hero-try-demo" role="button" tabindex="0"
           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalStartDemoTrip(event);}"
           title="Try a sample trip with no signup required" data-i18n-title="hero.tryDemo.ariaLabel"
