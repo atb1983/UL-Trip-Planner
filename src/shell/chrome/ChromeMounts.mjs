@@ -300,6 +300,33 @@ function globalMountTopbar(container) {
       } catch (_) { /* best-effort */ }
       if (avatar) avatar.textContent = initial;
       if (name) name.textContent = displayName;
+      // UX polish — make the user pill a click target that opens the
+      // existing `globalOpenProfileModal` so the user can set their
+      // displayName / initial instead of being stuck on "Guest" until
+      // they discover the Profile dialog manually. Mirrors the
+      // MainHeader.html + Onboarding_Home.html patterns that already
+      // attach `globalOpenProfileModal()` to the legacy user pill.
+      // Defensive: typeof guard so a missing opener (test sandbox) doesn't
+      // throw — silently not-clickable is preferable to a hard error.
+      try {
+        var alreadyWired = userEl.getAttribute('data-td-profile-wired') === 'true';
+        if (!alreadyWired) {
+          userEl.setAttribute('role', 'button');
+          userEl.setAttribute('tabindex', '0');
+          userEl.setAttribute('title', 'Open profile');
+          if (typeof window !== 'undefined' && typeof window.globalOpenProfileModal === 'function') {
+            userEl.addEventListener('click', function () {
+              try { window.globalOpenProfileModal(); } catch (_) { /* best-effort */ }
+            });
+            userEl.addEventListener('keydown', function (ev) {
+              if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+              ev.preventDefault();
+              try { window.globalOpenProfileModal(); } catch (_) {}
+            });
+          }
+          userEl.setAttribute('data-td-profile-wired', 'true');
+        }
+      } catch (_) { /* best-effort: don't break mount if DOM odd */ }
     }
   } catch (_) { /* swallow */ }
 }
