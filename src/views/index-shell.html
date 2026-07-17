@@ -301,6 +301,10 @@
   <?!= include('src/components/component_stats'); ?>
   <?!= include('src/controllers/ModalsController'); ?>
   <?!= include('src/controllers/NavigationController'); ?>
+  <!-- P7.5 PR-N: mapLeaflet.js extracted Leaflet utilities from MapView.html.
+       Included BEFORE MapView.html so window.mapLeaflet is available when
+       MapView.html's IIFE runs. -->
+  <script><?!= include('src/components/mapLeaflet.js'); ?></script>
   <?!= include('src/components/MapView'); ?>
   <?!= include('src/views/EnvironmentView'); ?>
   <?!= include('src/controllers/QuickEditorsController'); ?>
