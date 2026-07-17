@@ -1723,7 +1723,51 @@ function tdInspRefreshWeight(inspRoot, state) {
     tdInspSetText(inspRoot, 'insp-wt-text', 'Select an activity to see an estimated carry weight.');
   }
 }
-n// T.8/T.9: Initialize a real Leaflet map in a .td-insp-map container whenn// origin coordinates are available. Falls back gracefully when Leaflet isn// not loaded (async dependency). Caches the map instance on the containern// element so repeated calls just update the marker + view.nfunction tdTryInitLeafletMap(rootEl, state) {n  if (!rootEl || typeof window === "undefined") return;n  // Need Leaflet + origin with coordinates.n  if (!window.L || !state || !state.origin) return;n  // Parse coordinates from origin ("lat, lon" or "lat,lon" format).n  var coordMatch = state.origin.match(/^(\-?\d+\.?\d*)\s*[,;\s]\s*(\-?\d+\.?\d*)$/);n  if (!coordMatch) return;n  var lat = parseFloat(coordMatch[1]);n  var lon = parseFloat(coordMatch[2]);n  if (isNaN(lat) || isNaN(lon)) return;n  // Find the .td-insp-map container.n  var mapContainer = rootEl.querySelector(".td-insp-map");n  if (!mapContainer) return;n  try {n    // Cache check — reuse existing map instance.n    if (mapContainer._leafletMap) {n      mapContainer._leafletMap.setView([lat, lon], 10);n      if (mapContainer._leafletMarker) {n        mapContainer._leafletMarker.setLatLng([lat, lon]);n      } else {n        mapContainer._leafletMarker = window.L.marker([lat, lon]).addTo(mapContainer._leafletMap);n      }n      return;n    }n    // First init — clear the decorative overlay content and create the map.n    mapContainer.innerHTML = "";n    mapContainer.style.background = "none";n    var map = window.L.map(mapContainer, {n      zoomControl: false,      attributionControl: true,      dragging: false,      scrollWheelZoom: false,      doubleClickZoom: false,      boxZoom: false,      keyboard: false,      tap: false,      touchZoom: falsen    });n    map.setView([lat, lon], 10);n    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {n      maxZoom: 18n    }).addTo(map);n    var marker = window.L.marker([lat, lon]).addTo(map);n    mapContainer._leafletMap = map;n    mapContaine
+// T.8/T.9: Initialize a real Leaflet map in a .td-insp-map container when
+// origin coordinates are available. Falls back gracefully when Leaflet is
+// not loaded (async dependency). Caches the map instance on the container
+// element so repeated calls just update the marker + view.
+function tdTryInitLeafletMap(rootEl, state) {
+  if (!rootEl || typeof window === "undefined") return;
+  // Need Leaflet + origin with coordinates.
+  if (!window.L || !state || !state.origin) return;
+  // Parse coordinates from origin ("lat, lon" or "lat,lon" format).
+  var coordMatch = state.origin.match(/^(\-?\d+\.?\d*)\s*[,;\s]\s*(\-?\d+\.?\d*)$/);
+  if (!coordMatch) return;
+  var lat = parseFloat(coordMatch[1]);
+  var lon = parseFloat(coordMatch[2]);
+  if (isNaN(lat) || isNaN(lon)) return;
+  // Find the .td-insp-map container.
+  var mapContainer = rootEl.querySelector(".td-insp-map");
+  if (!mapContainer) return;
+  try {
+    // Cache check — reuse existing map instance.
+    if (mapContainer._leafletMap) {
+      mapContainer._leafletMap.setView([lat, lon], 10);
+      if (mapContainer._leafletMarker) {
+        mapContainer._leafletMarker.setLatLng([lat, lon]);
+      } else {
+        mapContainer._leafletMarker = window.L.marker([lat, lon]).addTo(mapContainer._leafletMap);
+      }
+      return;
+    }
+    // First init — clear the decorative overlay content and create the map.
+    mapContainer.innerHTML = "";
+    mapContainer.style.background = "none";
+    var map = window.L.map(mapContainer, {
+      zoomControl: false, attributionControl: true, dragging: false,
+      scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false,
+      keyboard: false, tap: false, touchZoom: false
+    });
+    map.setView([lat, lon], 10);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18
+    }).addTo(map);
+    var marker = window.L.marker([lat, lon]).addTo(map);
+    mapContainer._leafletMap = map;
+    mapContainer._leafletMarker = marker;
+  } catch (_) { /* Leaflet may not be loaded — best-effort */ }
+}
 // Best-effort probe for an OpenWeather API key (mirrors DashboardView's
 // globalHasOpenWeatherKey so the status strip's apikey chip is coherent).
 function tdHasOpenWeatherKey() {
