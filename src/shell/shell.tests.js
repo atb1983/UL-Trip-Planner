@@ -934,6 +934,12 @@ async function runTests() {
       '\n;globalThis.globalMountRail = globalMountRail;\n',
       sb
     );
+    // P5.0-fix: RailMounts is mode-aware. Set mode to 'deployed' so the
+    // rail renders the deployed tab list (Briefing/Gear/Journal/Ready).
+    // In dashboard mode the rail renders empty (no tabs).
+    if (sb.globalShellMode && typeof sb.globalShellMode.set === 'function') {
+      sb.globalShellMode.set('deployed');
+    }
     sb.globalMountRail(container);
     const html = container._innerHTML;
     t.assert(html.includes('role="tablist"') || html.includes("role='tablist'"),
@@ -962,6 +968,10 @@ async function runTests() {
       '\n;globalThis.globalMountRail = globalMountRail;\n',
       sb
     );
+    // P5.0-fix: set mode to 'deployed' so the rail renders deployed tabs.
+    if (sb.globalShellMode && typeof sb.globalShellMode.set === 'function') {
+      sb.globalShellMode.set('deployed');
+    }
     const container = buildMockContainer('shell-rail');
     sb.globalMountRail(container);
     t.assert(typeof sb.window.globalSwitchMainTab === 'function',

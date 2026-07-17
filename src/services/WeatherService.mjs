@@ -393,3 +393,91 @@ export const WeatherInteractor = {
     return new OpenWeatherMapProvider().reverseGeocode(lat, lon);
   }
 };
+
+// ─── P6.1 PR-N: WeatherService — DI (constructor-injected provider) ─────────
+//
+// WeatherService wraps a single weather provider and delegates getWeatherData
+// to it. TripDesignerView creates `new WeatherService(provider)` when the
+// user selects a forecast source, and stores the instance on `window` so
+// ActiveTripView can call `.getWeatherData()` with real provider routing.
+//
+// WeatherInteractor (above) is the backwards-compat singleton — all existing
+// call sites continue to use it unchanged. P6.1 only introduces the DI seam;
+// a full migration to the new class is deferred to P6.2+.
+//
+// API:
+//   new WeatherService(provider)    — provider must implement IWeatherProvider
+//   .getWeatherData(loc, refresh, mode, dur, idx, manualT, scenario, win)
+//     → same signature as WeatherInteractor.getWeatherData, but routes
+//       through the injected provider instead of getProvider(mode)
+
+export class WeatherService {
+  constructor(provider) {
+    if (!provider || typeof provider.fetch !== 'function') {
+      throw new TypeError('WeatherService: provider must implement fetch(location, scenario)');
+    }
+    this._provider = provider;
+    // Per-instance TTL cache (same shape as the module-level _weatherDataCache).
+    this._cache = createTtlCache();
+  }
+
+  /**
+   * Fetch and normalize weather data through the injected provider.
+   * Signature matches WeatherInteractor.getWeatherData exactly so consumers
+   * can swap one for the other without changing their call sites.
+   */
+  getWeatherData(locationInfo, forceRefresh = false, weatherMode = 'live', duration = 'day', startIdx = 0, manualTemp = 'gt18', mockScenario = 'clear', missionWindow = null) {
+    const isObj = (typeof locationInfo === 'object' && locationInfo !== null);
+    const name = isObj ? locationInfo.name : locationInfo;
+    const lat = isObj ? (locationInfo.lat ?? null) : null;
+    const lon = isObj ? (locationInfo.lon ?? null) : null;
+
+    // For 'manual' mode we fall through to the WeatherInteractor (which has
+    // the full manual-temp synthesis path). DI'd providers don't duplicate that.
+    if (weatherMode === 'manual') {
+      return WeatherInteractor.getWeatherData(locationInfo, forceRefresh, weatherMode, duration, startIdx, manualTemp, mockScenario, missionWindow);
+    }
+
+    const searchSource = (lat !== null && lon !== null) ? `${lat},${lon}` : name;
+    const locKey = name ? name.toLowerCase().trim() : 'unknown';
+    const cacheKey = 'ws_' + locKey;
+
+    let data;
+    if (!forceRefresh && (data = this._cache.get(cacheKey))) {
+      data = JSON.parse(data);
+    } else {
+      const rawData = this._provider.fetch(searchSource, mockScenario);
+      if (!rawData) return null; // disabled provider (no API key)
+      data = WeatherInteractor._normalize(rawData, this._provider);
+      if (weatherMode !== 'mock') {
+        this._cache.put(cacheKey, JSON.stringify(data), (typeof APP_CONSTANTS !== 'undefined' && APP_CONSTANTS.WEATHER && APP_CONSTANTS.WEATHER.CACHE_TTL) || 900);
+      }
+    }
+
+    data.missionSlots = WeatherInteractor._extractMissionSlots(data, duration, startIdx);
+    return data;
+  }
+
+  /** Expose the wrapped provider so consumers can query its type. */
+  getProvider() {
+    return this._provider;
+  }
+}
+
+// ─── P6.1 window-attach block ──────────────────────────────────────────────
+// Expose the DI class + provider constructors on window so non-ESM consumers
+// (TripDesignerView, ActiveTripView — GAS include-pipeline) can construct
+// provider instances without import statements.
+if (typeof window !== 'undefined') {
+  window.WeatherService = WeatherService;
+  window.OpenWeatherMapProvider = OpenWeatherMapProvider;
+  window.MockWeatherProvider = MockWeatherProvider;
+  // P6.1 cross-module seam: WeatherService instance created by TripDesignerView
+  // is stored here so ActiveTripView can read it without an ESM import.
+  window.__tdWeatherService = null;
+}
+if (typeof globalThis !== 'undefined') {
+  globalThis.WeatherService = WeatherService;
+  globalThis.OpenWeatherMapProvider = OpenWeatherMapProvider;
+  globalThis.MockWeatherProvider = MockWeatherProvider;
+}

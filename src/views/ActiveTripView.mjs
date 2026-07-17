@@ -429,6 +429,18 @@ function atGetDraftMonth(draft) {
   } catch (_) { return null; }
 }
 
+// P6.1 helper: parse `feel` from the WeatherService response, which may
+// be a number (raw temp) or a string like "19°C" (formatted by formatSlot).
+// Returns the numeric portion or the fallback value if unparseable.
+function tdParseFeel(feel, fallback) {
+  if (typeof feel === 'number') return Math.round(feel);
+  if (typeof feel === 'string') {
+    var parsed = parseFloat(feel.replace(/°[CF]?/i, '').trim());
+    if (!isNaN(parsed)) return Math.round(parsed);
+  }
+  return fallback;
+}
+
 function atDeriveTemp(intensity) {
   if (intensity === 'low') return 21;
   if (intensity === 'high') return 10;
@@ -437,6 +449,37 @@ function atDeriveTemp(intensity) {
 
 function atHydrateWeatherCard(canvas, draft) {
   if (!canvas) return;
+  // P6.1 DI: try the injected WeatherService from TripDesignerView first.
+  // If the user selected a live provider, we get real weather data;
+  // if mock or no service, fall back to the deterministic heuristic.
+  if (typeof window !== 'undefined' && window.__tdWeatherService &&
+      typeof window.__tdWeatherService.getWeatherData === 'function') {
+    try {
+      const origin = (draft && draft.origin) || '';
+      if (origin) {
+        const svc = window.__tdWeatherService;
+        const forecastSource = (draft && draft.forecastSource) || 'live';
+        const data = svc.getWeatherData(origin, false, forecastSource);
+        if (data) {
+          // Write real weather data into the card's data-bind cells.
+          const nowTemp = data.current && typeof data.current.temp === 'number'
+            ? Math.round(data.current.temp) : 15;
+          atSetBind(canvas, 'at-card-weather-now-temp', nowTemp);
+          atSetBind(canvas, 'at-card-weather-range', (nowTemp + 5) + '°C / ' + (nowTemp - 8) + '°C');
+          atSetBind(canvas, 'at-card-weather-feels', 'feels like ' + tdParseFeel(data.current.feel, nowTemp - 4) + '°C');
+          atSetBind(canvas, 'at-card-weather-wind', (typeof data.current.wind === 'number' ? Math.round(data.current.wind) : 18) + ' km/h');
+          atSetBind(canvas, 'at-card-weather-rain', (data.current.rain != null ? data.current.rain : 'n/a') + '%');
+          atSetBind(canvas, 'at-card-weather-uv', (typeof data.current.uvi === 'number' ? data.current.uvi : 5));
+          atSetBind(canvas, 'at-card-weather-humidity', (typeof data.current.humidity === 'number' ? data.current.humidity : 42) + '%');
+          atSetBind(canvas, 'at-card-weather-visibility', '14 km');
+          atSetBind(canvas, 'at-card-weather-sun', (data.sunrise || '06:00'));
+          atSetBind(canvas, 'at-card-weather-summary', 'Wind ' + (typeof data.current.wind === 'number' ? Math.round(data.current.wind) : 18) + ' km/h');
+          atSetBind(canvas, 'at-card-weather-updated', 'Updated via WeatherService');
+          return; // Real data written — skip heuristic fallback.
+        }
+      }
+    } catch (_) { /* WeatherService call failed — fall through to heuristic */ }
+  }
   const intensity = (draft && draft.intensity) || 'mod';
   const forecast = (draft && draft.forecastSource) || 'live';
   const month = atGetDraftMonth(draft);
@@ -468,14 +511,15 @@ var AT_LUNAR_PHASE_NAMES = [
 ];
 
 /**
- * Compute lunar phase from a trip draft's startDate using a simple
- * synodic-month approximation (29.53059-day cycle from a known new-moon
- * reference on 2024-01-11 11:57 UTC). Returns { phaseName, illumination,
- * fraction } or null when the startDate is unparseable.
+ * Compute lunar phase from a trip draft's startDate.
  *
- * Illumination: (1 - cos(2π × fraction)) / 2 × 100%, which gives 0% at
- * new moon, 50% at quarters, 100% at full moon — matches the standard
- * astronomical convention.
+ * P6.1 DI: routes through the canonical EnvironmentUtils.calculateMoonPhase()
+ * when available on window (exposed via GlobalCore.html). Falls back to the
+ * hand-rolled synodic-month approximation (29.53059-day cycle) when
+ * EnvironmentUtils isn't wired (test sandbox, pre-load race).
+ *
+ * Returns { phaseName, illumination, fraction } or null when the startDate
+ * is unparseable.
  */
 function atComputeLunarPhase(draft) {
   if (!draft || !draft.startDate) return null;
@@ -483,9 +527,25 @@ function atComputeLunarPhase(draft) {
     const parts = String(draft.startDate).split('T');
     const ymd = (parts[0] || '').split('-').map(function (s) { return parseInt(s, 10); });
     if (!ymd[0] || !ymd[1] || !ymd[2]) return null;
+    const tripMs = Date.UTC(ymd[0], ymd[1] - 1, ymd[2]);
+    const tripUnix = Math.floor(tripMs / 1000);
+
+    // P6.1 DI: canonical path through EnvironmentUtils when available.
+    if (typeof window !== 'undefined' && window.EnvironmentUtils &&
+        typeof window.EnvironmentUtils.calculateMoonPhase === 'function') {
+      try {
+        const phase = window.EnvironmentUtils.calculateMoonPhase(tripUnix);
+        if (typeof phase === 'number') {
+          const idx = Math.round(phase * 8) % 8;
+          const illumination = Math.round(((1 - Math.cos(2 * Math.PI * phase)) / 2) * 100);
+          return { phaseName: AT_LUNAR_PHASE_NAMES[idx], illumination: illumination, fraction: phase };
+        }
+      } catch (_) { /* fall through to hand-rolled */ }
+    }
+
+    // Fallback: hand-rolled synodic approximation (P4.3 original).
     const ref = Date.UTC(2024, 0, 11, 11, 57, 0);
-    const trip = Date.UTC(ymd[0], ymd[1] - 1, ymd[2]);
-    const daysSince = (trip - ref) / 86400000;
+    const daysSince = (tripMs - ref) / 86400000;
     const cycle = 29.53059;
     const frac = ((daysSince / cycle) % 1 + 1) % 1;
     const illumination = Math.round(((1 - Math.cos(2 * Math.PI * frac)) / 2) * 100);
@@ -951,6 +1011,7 @@ if (typeof window !== 'undefined') {
   window.atSetBind = atSetBind;
   window.atReadTripDraft = atReadTripDraft;
   window.atComputeLunarPhase = atComputeLunarPhase;
+  window.tdParseFeel = tdParseFeel;
   window.AT_SUN_TIMES = AT_SUN_TIMES;
   window.AT_UV_BY_MONTH = AT_UV_BY_MONTH;
   window.AT_LUNAR_PHASE_NAMES = AT_LUNAR_PHASE_NAMES;

@@ -31,15 +31,36 @@
  * Tests: src/shell/shell.tests.js (groups 21–25)
  */
 
-// Tab catalogue — single source of truth for the rail's 4 icons.
-// Order matters: this is the vertical display order in the rail.
-// `id` matches the legacy globalSwitchMainTab(tabId) parameter.
-const RAIL_TABS = [
+// Tab catalogues — one per shell mode.
+//
+// Dashboard: high-level app nav (overview, crew, favourites, trips, gear).
+// Designing (trip planner): 4 form-section jump anchors.
+// Deployed (active trip):  the original 4 trip-level tabs.
+const DASHBOARD_TABS = [
+  { id: 'overview',   icon: '📊', label: 'Dashboard'  },
+  { id: 'crew',       icon: '👥', label: 'Crew'       },
+  { id: 'favourites', icon: '⭐', label: 'Favourites'  },
+  { id: 'trips',      icon: '📋', label: 'Trips'       },
+  { id: 'gear',       icon: '🎒', label: 'Gear'        },
+];
+
+const DESIGNING_TABS = [
+  { id: 'td-sec-where',  icon: '📍', label: 'Where'       },
+  { id: 'td-sec-what',   icon: '🏔️', label: 'What'        },
+  { id: 'td-sec-when',   icon: '📅', label: 'When'        },
+  { id: 'td-sec-cond',   icon: '🌡️', label: 'Conditions'  },
+];
+
+const DEPLOYED_TABS = [
   { id: 'briefing', icon: '📊', label: 'Briefing' },
   { id: 'gear',     icon: '🎒', label: 'Gear'     },
   { id: 'journal',  icon: '📓', label: 'Journal'  },
   { id: 'ready',    icon: '✅', label: 'Ready'    },
 ];
+
+// Backward-compat alias — deployed tabs are the canonical
+// RAIL_TABS that legacy consumers (window.RAIL_TABS) expect.
+const RAIL_TABS = DEPLOYED_TABS;
 
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no
@@ -121,24 +142,54 @@ function setActiveTab(container, tabId) {
 }
 
 /**
- * Rail mount: vertical 4-button tablist. Click handlers route to the
- * legacy globalSwitchMainTab(tabId) so P1.3 ships visual + wiring
- * without changing user-visible behavior.
+ * Rail mount: renders mode-appropriate tabs.
+ *   - deployed:  Briefing / Gear / Journal / Ready (trip-level actions)
+ *   - designing: Where / What / When / Conditions (form-section anchors)
+ *   - dashboard: rail hidden (no rail content applies to dashboard)
  */
 function globalMountRail(container) {
   if (!container) return;
 
-  // Build the inner tablist once via string template (greppable +
-  // testable + matches the ChromeMounts pattern).
-  const tabsHtml = RAIL_TABS.map((tab) => `
+  // ── Mode-aware rail visibility + content ────────────────────────────
+
+  /** Read the current shell mode (defensive — falls back to 'dashboard'). */
+  function railMode() {
+    if (typeof window !== 'undefined' && window.globalShellMode) {
+      return window.globalShellMode.currentMode;
+    }
+    return 'dashboard';
+  }
+
+  /** Return the tab list for the given mode. */
+  function tabsForMode(mode) {
+    if (mode === 'dashboard') return DASHBOARD_TABS;
+    if (mode === 'designing') return DESIGNING_TABS;
+    if (mode === 'deployed') return DEPLOYED_TABS;
+    return DASHBOARD_TABS; // fallback
+  }
+
+  /** Render the rail with the given tab list. Clearing it hides the rail. */
+  function renderRail(tabList) {
+    if (!tabList || tabList.length === 0) {
+      container.innerHTML = '';
+      container.style.display = 'none';
+      return;
+    }
+    container.style.display = '';
+
+    const isDashboard = tabList === DASHBOARD_TABS;
+    const isDeployed = tabList === DEPLOYED_TABS;
+    const defaultTab = isDeployed ? DEFAULT_ACTIVE_TAB : tabList[0].id;
+
+    const tabsHtml = tabList.map((tab) => `
     <li role="presentation">
       <button
         type="button"
         role="tab"
         class="rail-tab"
         data-tab="${tab.id}"
-        aria-selected="${tab.id === DEFAULT_ACTIVE_TAB ? 'true' : 'false'}"
-        tabindex="${tab.id === DEFAULT_ACTIVE_TAB ? '0' : '-1'}"
+        aria-selected="${tab.id === defaultTab ? 'true' : 'false'}"
+        tabindex="${tab.id === defaultTab ? '0' : '-1'}"
         title="${tab.label}"
       >
         <span aria-hidden="true">${tab.icon}</span>
@@ -147,105 +198,125 @@ function globalMountRail(container) {
     </li>
   `).join('');
 
-  container.innerHTML = `
+    container.innerHTML = `
     <div class="rail-inner">
-      <ul class="rail-tablist" role="tablist" aria-label="Workspace navigation (Briefing · Gear · Journal · Ready)">
+      <ul class="rail-tablist" role="tablist" aria-label="${isDeployed ? 'Trip workspace (Briefing · Gear · Journal · Ready)' : 'Trip planner sections (Where · What · When · Conditions)'}">
         ${tabsHtml}
       </ul>
     </div>
   `;
 
-  // Wire click handlers — route to the legacy tab-switcher so existing
-  // modal-opener behavior is preserved verbatim (the §7 "no behavior
-  // change yet" contract). Falls back to a no-op if globalSwitchMainTab
-  // is not on window (e.g., not on the page that holds the legacy
-  // handlers) — the rail's own aria-selected toggling still happens
-  // so the visual state stays coherent.
-  for (const tab of RAIL_TABS) {
-    const btn = container.querySelector(`.rail-tab[data-tab="${tab.id}"]`);
-    if (!btn) continue;
-    btn.addEventListener('click', () => {
-      persistActiveTab(tab.id);
-      setActiveTab(container, tab.id);
-      if (typeof window !== 'undefined' && typeof window.globalSwitchMainTab === 'function') {
-        try { window.globalSwitchMainTab(tab.id); } catch (err) {
-          // eslint-disable-next-line no-console
-          console.warn(`[RailMounts] globalSwitchMainTab(${tab.id}) threw:`, err);
-        }
-      }
-    });
-  }
-
-  // Wire keyboard navigation per the WAI-ARIA APG tabs pattern:
-  // https://www.w3.org/WAI/ARIA/apg/patterns/tabs/ — roving tabindex +
-  // ArrowDown / ArrowUp (with wrap) + Home / End. Each handler fires
-  // the SAME persist + setActiveTab + globalSwitchMainTab flow as a
-  // click so behavior is uniform across input modalities.
-  const tablist = container.querySelector('.rail-tablist');
-  if (tablist) {
-    tablist.addEventListener('keydown', (event) => {
-      const currentTab = resolveActiveTab();
-      const currentIdx = RAIL_TABS.findIndex(t => t.id === currentTab);
-      let nextIdx = currentIdx;
-      switch (event.key) {
-        case 'ArrowDown': nextIdx = (currentIdx + 1) % RAIL_TABS.length; break;
-        case 'ArrowUp':   nextIdx = (currentIdx - 1 + RAIL_TABS.length) % RAIL_TABS.length; break;
-        case 'Home':      nextIdx = 0; break;
-        case 'End':       nextIdx = RAIL_TABS.length - 1; break;
-        default: return; // not a handled key — let it propagate
-      }
-      event.preventDefault();
-      const nextTabId = RAIL_TABS[nextIdx].id;
-      // Roving tabindex: focus target gets 0, all siblings get -1.
-      for (const t of RAIL_TABS) {
-        const btn = container.querySelector(`.rail-tab[data-tab="${t.id}"]`);
-        if (btn) btn.setAttribute('tabindex', t.id === nextTabId ? '0' : '-1');
-      }
-      const nextBtn = container.querySelector(`.rail-tab[data-tab="${nextTabId}"]`);
-      if (nextBtn) nextBtn.focus();
-      persistActiveTab(nextTabId);
-      setActiveTab(container, nextTabId);
-      if (typeof window !== 'undefined' && typeof window.globalSwitchMainTab === 'function') {
-        try { window.globalSwitchMainTab(nextTabId); } catch (err) {
-          // eslint-disable-next-line no-console
-          console.warn(`[RailMounts] globalSwitchMainTab(${nextTabId}) threw:`, err);
-        }
-      }
-    });
-  }
-
-  // Resolve the initial active tab (URL > localStorage > default).
-  // P1.3 keeps this lightweight — the canvas-re-mount effect lands in
-  // P2.1 / P3.1 / P4.1 once the per-tab canvas bodies exist.
-  const initialTab = resolveActiveTab();
-  setActiveTab(container, initialTab);
-
-  // P5.0-fix: mode-aware rail visibility. The 4 rail tabs (Briefing /
-  // Gear / Journal / Ready) are trip-level actions that only make sense
-  // when a trip is active. On dashboard + designing modes the rail
-  // hides so it doesn't confuse users with irrelevant nav items.
-  // Deployed mode (cyan) shows the full rail.
-  function applyRailMode(mode) {
-    const rail = (typeof document !== 'undefined') ? document.getElementById('shell-rail') : null;
-    if (!rail) return;
-    if (mode === 'deployed') {
-      rail.style.display = '';
-    } else {
-      rail.style.display = 'none';
-    }
-  }
-  // Apply on init so the rail matches the resolved mode on first paint.
-  if (typeof window !== 'undefined' && window.globalShellMode) {
-    applyRailMode(window.globalShellMode.currentMode);
-    // Subscribe so future mode flips toggle visibility automatically.
-    if (typeof window.globalShellMode.onChange === 'function') {
-      try {
-        window.globalShellMode.onChange(function (mode) {
-          applyRailMode(mode);
+    // Wire click handlers — different per mode.
+    if (isDashboard) {
+      // Dashboard tabs: route through the legacy globalChangeStep which
+      // drives the existing modal/panel system (same contract as the
+      // legacy db-sidebar-nav-overview items).
+      const stepMap = {
+        overview:   0,
+        crew:       'crew',
+        favourites: 'saved-routes',
+        trips:      'trips',
+        gear:       'gear-closet',
+      };
+      for (const tab of tabList) {
+        const btn = container.querySelector(`.rail-tab[data-tab="${tab.id}"]`);
+        if (!btn) continue;
+        btn.addEventListener('click', () => {
+          setActiveTab(container, tab.id);
+          const step = stepMap[tab.id];
+          if (typeof window !== 'undefined' && typeof window.globalChangeStep === 'function') {
+            try { window.globalChangeStep(step); } catch (err) {
+              console.warn(`[RailMounts] globalChangeStep(${step}) threw:`, err);
+            }
+          }
         });
-      } catch (_) { /* best-effort */ }
+      }
+    } else if (isDeployed) {
+      // Deployed tabs: route to legacy globalSwitchMainTab (trip actions).
+      for (const tab of tabList) {
+        const btn = container.querySelector(`.rail-tab[data-tab="${tab.id}"]`);
+        if (!btn) continue;
+        btn.addEventListener('click', () => {
+          persistActiveTab(tab.id);
+          setActiveTab(container, tab.id);
+          if (typeof window !== 'undefined' && typeof window.globalSwitchMainTab === 'function') {
+            try { window.globalSwitchMainTab(tab.id); } catch (err) {
+              // eslint-disable-next-line no-console
+              console.warn(`[RailMounts] globalSwitchMainTab(${tab.id}) threw:`, err);
+            }
+          }
+        });
+      }
+
+      // Keyboard nav for deployed tabs.
+      wireDeployedKeyboardNav(container, tabList);
+
+      // Resolve the initial active tab.
+      const initialTab = resolveActiveTab();
+      setActiveTab(container, initialTab);
+    } else {
+      // Designing tabs: click scrolls to the form section in the canvas.
+      for (const tab of tabList) {
+        const btn = container.querySelector(`.rail-tab[data-tab="${tab.id}"]`);
+        if (!btn) continue;
+        btn.addEventListener('click', () => {
+          setActiveTab(container, tab.id);
+          const section = (typeof document !== 'undefined') ? document.getElementById(tab.id) : null;
+          if (section && typeof section.scrollIntoView === 'function') {
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      }
     }
   }
+
+  // Initial render.
+  const mode = railMode();
+  renderRail(tabsForMode(mode));
+
+  // Subscribe to mode changes so the rail re-renders on mode flip.
+  if (typeof window !== 'undefined' && window.globalShellMode &&
+      typeof window.globalShellMode.onChange === 'function') {
+    try {
+      window.globalShellMode.onChange(function (newMode) {
+        renderRail(tabsForMode(newMode));
+      });
+    } catch (_) { /* best-effort */ }
+  }
+}
+
+/** Keyboard navigation for deployed tabs (roving tabindex + arrows). */
+function wireDeployedKeyboardNav(container, tabList) {
+  const tablist = container.querySelector('.rail-tablist');
+  if (!tablist) return;
+  tablist.addEventListener('keydown', (event) => {
+    const currentTab = resolveActiveTab();
+    const currentIdx = tabList.findIndex(t => t.id === currentTab);
+    let nextIdx = currentIdx;
+    switch (event.key) {
+      case 'ArrowDown': nextIdx = (currentIdx + 1) % tabList.length; break;
+      case 'ArrowUp':   nextIdx = (currentIdx - 1 + tabList.length) % tabList.length; break;
+      case 'Home':      nextIdx = 0; break;
+      case 'End':       nextIdx = tabList.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    const nextTabId = tabList[nextIdx].id;
+    for (const t of tabList) {
+      const btn = container.querySelector(`.rail-tab[data-tab="${t.id}"]`);
+      if (btn) btn.setAttribute('tabindex', t.id === nextTabId ? '0' : '-1');
+    }
+    const nextBtn = container.querySelector(`.rail-tab[data-tab="${nextTabId}"]`);
+    if (nextBtn) nextBtn.focus();
+    persistActiveTab(nextTabId);
+    setActiveTab(container, nextTabId);
+    if (typeof window !== 'undefined' && typeof window.globalSwitchMainTab === 'function') {
+      try { window.globalSwitchMainTab(nextTabId); } catch (err) {
+        // eslint-disable-next-line no-console
+        console.warn(`[RailMounts] globalSwitchMainTab(${nextTabId}) threw:`, err);
+      }
+    }
+  });
 }
 
 // Auto-register with the shell registry when this module evaluates.

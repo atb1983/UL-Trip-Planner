@@ -954,15 +954,45 @@ function tdWireConditions(canvasEl) {
       opts[i].setAttribute('aria-checked', 'true');
       const state = tdGetState();
       state.forecastSource = opts[i].getAttribute('data-forecast');
-      // P3.3: expose provider choice so consumers (P6.1 DI, inspector) can
-      // select OpenWeatherProvider vs MockWeatherProvider at trip-generation time.
-      if (typeof window !== 'undefined') {
-        window.__tripDesignerForecastProvider = state.forecastSource;
-      }
+      // P6.1 DI: create the actual provider instance instead of a string flag.
+      // TripDesignerView is the source-of-truth for the WeatherService instance;
+      // ActiveTripView reads window.__tdWeatherService at mount time.
+      tdSetWeatherService(state.forecastSource);
       tdRefreshCompletion(canvasEl, state);
       // P3.2: debounced inspector refresh.
       tdScheduleInspectorRefresh(canvasEl);
     });
+  }
+}
+
+/**
+ * P6.1 DI: Create a WeatherService with the selected provider and store
+ * it on window.__tdWeatherService. Falls back gracefully if the providers
+ * aren't on window (tests, pre-load race, GAS env without ESM bridge).
+ * @param {string} source - 'live' | 'mock'
+ */
+function tdSetWeatherService(source) {
+  if (typeof window === 'undefined') return;
+  var Provider = null;
+  if (source === 'live') {
+    Provider = window.OpenWeatherMapProvider;
+  } else if (source === 'mock') {
+    Provider = window.MockWeatherProvider;
+  }
+  if (Provider && window.WeatherService) {
+    try {
+      window.__tdWeatherService = new window.WeatherService(new Provider());
+    } catch (_) {
+      // Provider constructor threw (missing API key config, etc.) — leave
+      // the old instance (or null) in place; the forecast glance falls
+      // back to pseudo-random via the existing tdFetchRealForecast path.
+      window.__tdWeatherService = null;
+    }
+  } else {
+    // Providers not on window yet (test sandbox, pre-load race).
+    // Keep the string flag for backwards compat — the existing
+    // tdFetchRealForecast / tdInspSetFakeForecast paths still work.
+    window.__tdWeatherService = null;
   }
 }
 
@@ -1128,7 +1158,10 @@ function tdRefreshInspector(canvasEl) {
   var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
   if (state.forecastSource === 'live') {
     if (fcSource) fcSource.textContent = 'Live · OpenWeather';
+    // P5.5: show pseudo-random instantly (no flicker), then replace with
+    // real weather from the server RPC when the Promise resolves.
     tdInspSetFakeForecast(inspRoot, state);
+    tdFetchRealForecast(inspRoot, state);
   } else if (state.forecastSource === 'mock') {
     if (fcSource) fcSource.textContent = 'Mock · Simulator';
     tdInspSetFakeForecast(inspRoot, state);
@@ -1174,6 +1207,71 @@ function tdInspSetSummaryRow(inspRoot, bindKey, isComplete, value, isOptional) {
 function tdInspSetText(inspRoot, bindKey, text) {
   var el = inspRoot.querySelector('[data-bind="' + bindKey + '"]');
   if (el) el.textContent = text;
+}
+
+/**
+ * Async fetch real weather for the Trip Designer inspector Forecast Glance.
+ * Calls window.API.rpc('getCurrentWeather', origin, 'live', false) — same
+ * contract as FloatingWeatherWidget. On success, writes real data into the
+ * forecast cells. On failure (no API key, network error, server unavailable),
+ * leaves the already-rendered pseudo-random values in place as a silent
+ * fallback — the user already sees something, no error flash.
+ *
+ * State mutation: sets window.__tdForecastFetched = true on completion
+ * so tests can await the flag instead of racing the Promise.
+ */
+function tdFetchRealForecast(inspRoot, state) {
+  if (typeof window === 'undefined') return;
+  if (!state.origin) return;
+  // Reset the fetched flag so tests can poll it.
+  window.__tdForecastFetched = false;
+  // Guard: API must be available (not all envs have the RPC bridge).
+  if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
+    window.__tdForecastFetched = true;
+    return;
+  }
+  // Fire the RPC — same signature as FloatingWeatherWidget._fetch().
+  window.API.rpc('getCurrentWeather', state.origin, 'live', false)
+    .then(function (res) {
+      if (res && typeof res === 'object' && !res.error) {
+        tdSetRealForecastCells(inspRoot, res);
+        // Update source pill to show it's real data.
+        var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
+        if (fcSource) fcSource.textContent = 'Live · Refreshed';
+      }
+      window.__tdForecastFetched = true;
+    })
+    .catch(function () {
+      // Silent fallback: pseudo-random values already rendered.
+      window.__tdForecastFetched = true;
+    });
+}
+
+/** Write real RPC weather data into the forecast glance cells.
+ *
+ * NOTE: getCurrentWeather returns current temp only (no forecast high/low),
+ * so high/low use ± heuristic offsets from current temp — same pattern
+ * as ActiveTripView's atHydrateWeatherCard. Rain% is NOT returned by the
+ * RPC; we set it to "n/a" to avoid showing pseudo-random data alongside
+ * real values (the user sees "Live · Refreshed" so every cell must be honest).
+ */
+function tdSetRealForecastCells(inspRoot, data) {
+  if (typeof data.temp === 'number') {
+    tdInspSetText(inspRoot, 'insp-fc-high', Math.round(data.temp + 5) + '°C');
+    tdInspSetText(inspRoot, 'insp-fc-low', Math.round(data.temp - 8) + '°C');
+  }
+  if (typeof data.wind === 'number') {
+    tdInspSetText(inspRoot, 'insp-fc-wind', Math.round(data.wind) + ' km/h');
+  }
+  // Rain% not in the slim RPC payload — overwrite the pseudo-random value
+  // so the user doesn't see fake data next to real cells.
+  tdInspSetText(inspRoot, 'insp-fc-rain', 'n/a');
+  if (data.sunrise && typeof data.sunrise === 'string') {
+    tdInspSetText(inspRoot, 'insp-fc-sunrise', data.sunrise);
+  }
+  if (data.sunset && typeof data.sunset === 'string') {
+    tdInspSetText(inspRoot, 'insp-fc-sunset', data.sunset);
+  }
 }
 
 /** Populate forecast glance cells with placeholder/estimated values. */
@@ -1313,10 +1411,8 @@ function tdApplyPreset(canvasEl, presetId) {
     }
   }
   state.forecastSource = preset.forecastSource;
-  // P3.3: expose provider choice on window.
-  if (typeof window !== 'undefined') {
-    window.__tripDesignerForecastProvider = preset.forecastSource;
-  }
+  // P6.1 DI: create actual provider instance instead of string flag.
+  tdSetWeatherService(preset.forecastSource);
 
   // Refresh completion state (chips + progress + CREATE button).
   tdRefreshCompletion(canvasEl, state);
@@ -1379,11 +1475,9 @@ function tdClearForm(canvasEl) {
   const customPreset = canvasEl.querySelector('#td-presets [data-preset="custom"]');
   if (customPreset) customPreset.setAttribute('aria-pressed', 'true');
 
-  // P3.3: reset forecast provider flag (clear-form should leave no
-  // stale provider selection from a previously applied preset).
-  if (typeof window !== 'undefined') {
-    window.__tripDesignerForecastProvider = null;
-  }
+  // P6.1 DI: clear the WeatherService instance (clear-form should leave no
+  // stale provider from a previously applied preset).
+  tdSetWeatherService(null);
 
   // Refresh completion UI.
   tdRefreshCompletion(canvasEl, state);
