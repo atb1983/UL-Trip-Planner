@@ -25,8 +25,14 @@ var PREFERENCES_PANEL_ID = 'preferences';
  * @param {HTMLElement} slotEl — the #shell-inspector container
  * @param {object} [props] — optional { section } to scroll to
  */
-function preferencesPanelMount(slotEl, props) {
-  if (!slotEl) return;
+/**
+ * Build the panel body HTML string. Extracted from mount() so `getContent()`
+ * (called by `globalShowPanel('preferences')`) can return the same markup
+ * without mutating any DOM node. Pure / side-effect-free.
+ * @param {object} [props]
+ * @returns {string} HTML markup
+ */
+function _preferencesPanelBuildBodyHtml(props) {
   // The global getMarkup() function (defined in Preferences.html)
   // returns the full HTML string for the Preferences hub.
   var html = '';
@@ -34,9 +40,19 @@ function preferencesPanelMount(slotEl, props) {
     try { html = window.getMarkup(); } catch (_) { html = ''; }
   }
   if (!html) {
-    slotEl.innerHTML = '<div style="padding:24px;color:#888;text-align:center;">Preferences unavailable.</div>';
-    return;
+    return '<div style="padding:24px;color:#888;text-align:center;">Preferences unavailable.</div>';
   }
+  return html;
+}
+
+/**
+ * Mount the Preferences panel into the inspector slot.
+ * @param {HTMLElement} slotEl — the #shell-inspector container
+ * @param {object} [props] — optional { section } to scroll to
+ */
+function preferencesPanelMount(slotEl, props) {
+  if (!slotEl) return;
+  var html = _preferencesPanelBuildBodyHtml(props);
   slotEl.innerHTML = html;
 
   // Wire event handlers — the global wirePreferenceHandlers(root, initialSection)
@@ -84,7 +100,13 @@ function preferencesPanelRefresh(slotEl, props) {
 var PreferencesPanel = {
   mount: preferencesPanelMount,
   unmount: preferencesPanelUnmount,
-  refresh: preferencesPanelRefresh
+  refresh: preferencesPanelRefresh,
+  // A.1 — returns body HTML without wiring side-effects, so
+  // `globalShowPanel('preferences')` opens a real summary card via
+  // shared-modal instead of the "This panel opens in its own view…"
+  // stub fallback. Renders into a detached node, captures innerHTML,
+  // discards the node (listeners GC'd with the detached DOM).
+  getContent: function (props) { return _preferencesPanelBuildBodyHtml(props); }
 };
 
 // ── Window exposure ────────────────────────────────────────────────────

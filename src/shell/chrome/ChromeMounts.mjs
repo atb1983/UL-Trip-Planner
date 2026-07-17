@@ -28,6 +28,46 @@
  */
 
 /**
+ * A.1 helper — resolve the user's home coords + name from the canonical
+ * Phase 104 PR-N localStorage pair (`user_location_coords`, `user_location_name`).
+ * Falls back to the legacy `td_home_location` shape `{lat, lon, city, name}`
+ * so users with cached legacy data see real values until they next hit
+ * the Set-Location CTA. Returns `{ lat, lon, name }` (any field may be null/empty).
+ * Pure / defensive — try/catch on every read.
+ */
+function _resolveHomeCoords() {
+  var out = { lat: null, lon: null, name: '' };
+  if (typeof window === 'undefined' || !window.localStorage) return out;
+  try {
+    var coordRaw = window.localStorage.getItem('user_location_coords');
+    if (coordRaw) {
+      var coord = JSON.parse(coordRaw);
+      if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
+        out.lat = coord.lat;
+        out.lon = coord.lon;
+      }
+    }
+    var nameRaw = window.localStorage.getItem('user_location_name');
+    if (nameRaw) out.name = String(nameRaw);
+    if (out.lat !== null && out.name) return out;
+  } catch (_) { /* fall through to legacy */ }
+  if (out.lat === null) {
+    try {
+      var locRaw = window.localStorage.getItem('td_home_location');
+      if (locRaw) {
+        var loc = JSON.parse(locRaw);
+        if (loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
+          out.lat = loc.lat;
+          out.lon = loc.lon;
+          if (!out.name) out.name = loc.city || loc.name || '';
+        }
+      }
+    } catch (_) { /* swallow */ }
+  }
+  return out;
+}
+
+/**
  * D.1 PR-N — Compute sunrise/sunset from lat/lon using the NOAA
  * solar declination algorithm. Self-contained, no API needed.
  * Returns { sunrise: 'HH:MM AM', sunset: 'HH:MM PM' } or nulls
@@ -169,17 +209,29 @@ function globalMountTopbar(container) {
   // Sunrise + sunset: compute from lat/lon using NOAA solar calculator.
   // Temperature + synced: populated when weather data becomes available
   // via globalRefreshTopbarData().
+  // A.1 fix — localStorage key unification. EVERY setter in the codebase
+  // (Phase 104 PR-N location prompt, MapView select, TripDesignerView
+  // location validator, ModalsController handlers, DialogSavedLocation,
+  // Login onboarding, FloatingWeatherWidget) writes to the canonical
+  // `user_location_coords` + `user_location_name` pair. The topbar was the
+  // only consumer to read the orphan `td_home_location` key, so the sun
+  // + location chips stayed stuck at `--:--`/fallback forever for real
+  // users. Read canonical first, fall back to legacy for cached users.
   try {
     let lat = null, lon = null;
     try {
-      const locRaw = window.localStorage && window.localStorage.getItem('td_home_location');
-      if (locRaw) {
-        const loc = JSON.parse(locRaw);
-        if (loc && typeof loc.lat === 'number') { lat = loc.lat; lon = loc.lon; }
+      var homed = _resolveHomeCoords();
+      if (homed && typeof homed.lat === 'number' && typeof homed.lon === 'number') {
+        lat = homed.lat; lon = homed.lon;
       }
     } catch (_) { /* best-effort */ }
     if (lat != null && lon != null) {
       const times = _computeSunTimes(lat, lon);
+      // Compute-and-write the sun chips + location chip on every topbar mount.
+      // Earlier the topbar mount only wrote these on a later `globalRefreshTopbarData`
+      // call (which never fired for users without OpenWeather key). Computing
+      // directly here keeps the chips in sync with whatever canonical location
+      // the user has set, even on cold-start.
       const sunEl = container.querySelector('#topbar-sunrise');
       const setEl = container.querySelector('#topbar-sunset');
       if (sunEl && times.sunrise) {
@@ -193,16 +245,19 @@ function globalMountTopbar(container) {
     }
   } catch (_) { /* swallow */ }
   try {
+    // Location chip — same canonical-keys fix as the sun chips above.
+    // Falls back to coordinates (lat,lon) so the user always sees
+    // SOMETHING matching their set location, not the orphan-key default.
     const locEl = container.querySelector('#topbar-location');
     if (locEl) {
       const span = locEl.querySelector('span:last-child');
       if (span) {
-        let loc = 'Location';
+        let loc = '\u2014';
         try {
-          const raw = window.localStorage && window.localStorage.getItem('td_home_location');
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.city) loc = parsed.city + ', ' + (parsed.region || '');
+          var homedLoc = _resolveHomeCoords();
+          if (homedLoc && homedLoc.name) loc = homedLoc.name;
+          else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
+            loc = homedLoc.lat.toFixed(2) + ', ' + homedLoc.lon.toFixed(2);
           }
         } catch (_) { /* best-effort */ }
         span.textContent = loc;

@@ -73,7 +73,14 @@ function crewPanelRefresh(slotEl, props) { crewPanelMount(slotEl, props); }
 var CrewPanel = {
   mount: crewPanelMount,
   unmount: crewPanelUnmount,
-  refresh: crewPanelRefresh
+  refresh: crewPanelRefresh,
+  // A.1 — see PreferencesPanel.getContent comment for the rationale.
+  getContent: function (props) {
+    var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null;
+    if (!tmp) return '';
+    try { crewPanelMount(tmp, props); } catch (_) { /* best-effort */ }
+    return tmp.innerHTML || '';
+  }
 };
 
 if (typeof window !== 'undefined') {

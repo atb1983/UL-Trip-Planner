@@ -81,13 +81,7 @@ function celestialPanelMount(slotEl, props) {
 }
 
 function celestialPanelUnmount() { /* no-op */ }
-function celestialPanelRefresh(slotEl, props) { celestialPanelMount(slotEl, props); }
-
-var CelestialOutlookPanel = {
-  mount: celestialPanelMount,
-  unmount: celestialPanelUnmount,
-  refresh: celestialPanelRefresh
-};
+function celestialPanelRefresh(slotEl, props) { celestialPanelMount(slotEl, props); }var CelestialOutlookPanel = { mount: celestialPanelMount, unmount: celestialPanelUnmount, refresh: celestialPanelRefresh, getContent: function (props) { var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null; if (!tmp) return ''; try { celestialPanelMount(tmp, props); } catch (_) {} return tmp.innerHTML || ''; } };
 
 if (typeof window !== 'undefined') {
   window.CelestialOutlookPanel = CelestialOutlookPanel;

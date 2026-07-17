@@ -82,6 +82,38 @@ All items below are **not yet wired** or are **placeholder/console.warn**. Each 
 
 ---
 
+## 3. Trip Designer mockup gap analysis (2026-07-17)
+
+Gap audit of `src/views/TripDesignerView.{mjs,html}` vs `proposal/trip_designer_mockup.html`.
+
+### 3.1 Intentional deltas (documented, accepted)
+
+| Gap | Mockup | Real code | Rationale |
+|-----|--------|-----------|-----------|
+| **Activity count** | 6 (Walk, Hike, Trail Run, Climb, Cycle, Ski Tour) | 4 (Walk, Hike, Run, Cycle) | Real code mirrors `UNIFIED_ACTIVITIES` in `src/utils/Config.mjs`. Trail Run / Climb / Ski Tour have no backend logic. TripDesignerView.mjs lines 156-164 explicitly document this. |
+| **"Trail Run" label** | Trail Run | Run | Shortened to match canonical activity name in Config.mjs. |
+| **Location input type** | `<div role="combobox">` with `.li-ico / .li-val / .li-check` children | `<input type="text">` | Native input chosen for accessibility + autofill support. Checkmark replaced by blur/enter validation. |
+| **Crew weight display** | "Solo · 68 kg" | "Solo" (no weight) | Weight is shown separately in the inspector card ("Est. Carry Weight"), not inline in the crew picker. |
+| **Topbar / Rail / Footer** | Mockup shows PRO badge, draft pill, Live indicator, specific rail icons, DRAFT MODE footer | Controlled by shell chrome (`ChromeMounts.mjs`, `RailMounts.mjs`), not TripDesignerView. TripDesignerView only owns the canvas + inspector. | Shell chrome is shared across all views; Trip Designer cannot unilaterally add topbar/rail/footer elements. |
+
+### 3.2 Missing features (not yet implemented)
+
+| # | Gap | Mockup spec | Real code status | Recommended PR |
+|---|-----|-------------|------------------|----------------|
+| G1 | **Status strip chips** | 8 chips (Origin, Destination optional, Activity, Crew, Dates, Duration, Forecast, API key) with completion dots + progress bar + "6/6 REQ'D · 1 OPTIONAL" label | **Partially present** — basic `data-badge` spans exist, but no dot indicators, no progress bar, no chip counts, no optional-label. `completeFields` Set is tracked in state but not surfaced visually. | T.10 — Status strip completion UI |
+| G2 | **Quick presets row** | 5 presets: Day Hike, Weekend, Backcountry Loop, Thru-hike Section, Custom (active). Clicking presets fills form + fires `aria-pressed`. | **Missing entirely** — no preset chips rendered, no `tdPresetClick` handler. | T.11 — Quick preset chips |
+| G3 | **Quick-actions buttons order** | Favourites, Saved Drafts, Save as Preset, Clear all, CREATE TRIP | **Partially present** — buttons exist but order may differ; Clear all and Save as Preset lack click handlers (T.4/T.5 wired for drafts/presets but not Clear all). | T.12 — Wire Clear all + reorder QA buttons |
+| G4 | **Inspector: Forecast Glance context hint** | "Sat cold snap to -4°C — your kit will auto-flag a 20°F quilt..." | **Missing** — `tdInspSetFakeForecast` + `tdSetRealForecastCells` populate numeric cells but emit no context hint. | T.13 — Forecast context hint |
+| G5 | **Inspector: Est. Carry Weight bar** | Gradient bar (Base → UL 5kg → Heavy) with threshold markers | **Missing** — weight is shown as text + description, no visual gradient bar. | T.14 — Carry weight gradient bar |
+| G6 | **Rail: Favourites / Gear Closet / Crew tabs** | 4 rail icons (Trip Designer, Favourites, Gear Closet, Crew) + Back to Dashboard | **Partially present** — Trip Designer rail tab exists; Favourites/Gear Closet/Crew tabs are in the shell rail but not wired to open their respective panels from Trip Designer context. | T.15 — Rail tab context wiring |
+| G7 | **Date/time auto-fill** | "⛅ Sunrise 06:20 · sunset 19:46 (auto)" hint below date input | **Missing** — date input has no auto-computed sunrise/sunset hint. NOAA solar calculator exists in DashboardView but not reused here. | T.16 — Sunrise/sunset hint in date field |
+
+### 3.3 Parity summary
+
+- **Mockup fidelity**: ~70% (core 4-section form + inspector cards + validation + real data wired)
+- **Remaining gaps**: 7 items (G1–G7), estimated 3–5 PRs
+- **Blocking issues**: None — all gaps are additive enhancements
+
 ## 3. Priority order (recommended)
 
 1. ✅ D.1–D.8 — Dashboard fully wired
@@ -91,10 +123,17 @@ All items below are **not yet wired** or are **placeholder/console.warn**. Each 
 5. ✅ A.1 partial — Skip link + aria-live + reduced-motion
 6. ✅ A.2 partial — Dead `globalChangeStep` removed from index-shell.html + GearOptimizerPanel
 7. ✅ A.3 — SHELL v2 badge removed
-8. **A.1** — Remaining: focus trap + WCAG AA contrast audit
-9. **A.2** — Remaining: 22 files still reference dead onboarding code in comments/fallbacks
-10. **A.4** — audit:god-files → 0 violations
-11. **A.5** — Update ARCHITECTURE.md §11.1
+8. **T.10** — Status strip completion UI (G1)
+9. **T.11** — Quick preset chips (G2)
+10. **T.12** — Wire Clear all + reorder QA buttons (G3)
+11. **T.13** — Forecast context hint (G4)
+12. **T.14** — Carry weight gradient bar (G5)
+13. **T.15** — Rail tab context wiring (G6)
+14. **T.16** — Sunrise/sunset hint in date field (G7)
+15. **A.1** — Remaining: focus trap + WCAG AA contrast audit
+16. **A.2** — Remaining: 22 files still reference dead onboarding code in comments/fallbacks
+17. **A.4** — audit:god-files → 0 violations
+18. **A.5** — Update ARCHITECTURE.md §11.1
 
 ---
 

@@ -264,6 +264,20 @@ function globalMountRail(container) {
               console.warn(`[RailMounts] globalChangeStep(${step}) threw:`, err);
             }
           }
+          // A.1 fix — for the 'overview' tab specifically, force a clean
+          // canvas remount via globalShellMode.set('dashboard'). The legacy
+          // globalChangeStep(0) hook was the cleaner path in earlier
+          // dashboards, but with the new shell-mounted ActiveTripView /
+          // TripDesignerView round-trip, a stale canvas (empty after the
+          // user backs out of an active trip) needs an explicit re-mount
+          // signal. globalShellMode.set('dashboard') fires the I.2
+          // listener in DashboardView.mjs, which now schedules the
+          // re-mount on a Promise microtask (vs the old setTimeout(0))
+          // so it deterministically runs after any sibling clears.
+          if (tab.id === 'overview' && typeof window.globalShellMode === 'object'
+              && typeof window.globalShellMode.set === 'function') {
+            try { window.globalShellMode.set('dashboard'); } catch (_) { /* best-effort */ }
+          }
         });
       }
     } else if (isDeployed) {
