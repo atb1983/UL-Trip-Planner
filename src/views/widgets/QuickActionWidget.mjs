@@ -140,20 +140,8 @@
     if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
       ctaBtn.addEventListener('click', function () {
         if (typeof window === 'undefined') return;
-        const tripDesignerReady = window.__tripDesignerReady === true;
-        if (!tripDesignerReady) {
-          // Warn-once (matches DashboardView's gate behavior).
-          if (!window.__qaGateWarnEmitted) {
-            window.__qaGateWarnEmitted = true;
-            if (window.console && window.console.warn) {
-              window.console.warn(
-                '[QuickActionWidget] Start-Planning click gated: ' +
-                'P3.1 TripDesignerView not yet registered — click is a no-op.'
-              );
-            }
-          }
-          return;
-        }
+        // P2.10: __tripDesignerReady gate removed — TripDesignerView is
+        // always loaded now. shellMode.onChange listener handles the mount.
         if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
           try { window.globalShellMode.set('designing'); } catch (_) { /* swallow */ }
         }

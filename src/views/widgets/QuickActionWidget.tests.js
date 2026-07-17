@@ -191,7 +191,7 @@ async function runTests() {
       'locale=es does NOT leak English heading');
   });
 
-  await tester.group('CTA click gated on window.__tripDesignerReady (no orphan-canvas regression)', (t) => {
+  await tester.group('CTA click calls shellMode.set(designing) (gate removed in P2.10)', (t) => {
     const i18n = minimalI18nDict();
     const calls = [];
     const overrides = {
@@ -199,27 +199,16 @@ async function runTests() {
       shellMode: { set: function (m) { calls.push({ kind: 'shellMode.set', arg: m }); } },
     };
 
-    // Case A: P3.1 NOT ready → click is a no-op.
-    const sbA = buildSandbox({ overrides: overrides });
-    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
-    sbA.sandbox.window.__tripDesignerReady = false;
-    const slotA = buildMockSlot();
-    sbA.sandbox.window.mountQuickActionWidget(slotA);
-    const handlersA = slotA._clickHandlers.click || [];
-    for (const fn of handlersA) { fn({ type: 'click' }); }
-    t.assert(calls.length === 0,
-      'case A (P3.1 not ready): shellMode.set was NOT called (got ' + calls.length + ' calls)');
-
-    // Case B: P3.1 ready → click flips mode to designing.
-    const sbB = buildSandbox({ overrides: overrides });
-    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
-    sbB.sandbox.window.__tripDesignerReady = true;
-    const slotB = buildMockSlot();
-    sbB.sandbox.window.mountQuickActionWidget(slotB);
-    const handlersB = slotB._clickHandlers.click || [];
-    for (const fn of handlersB) { fn({ type: 'click' }); }
+    // P2.10: the __tripDesignerReady gate is removed — ALL clicks
+    // call shellMode.set('designing') now.
+    const sb = buildSandbox({ overrides: overrides });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountQuickActionWidget(slot);
+    const handlers = slot._clickHandlers.click || [];
+    for (const fn of handlers) { fn({ type: 'click' }); }
     t.assert(calls.some(function (c) { return c.kind === 'shellMode.set' && c.arg === 'designing'; }),
-      'case B (P3.1 ready): shellMode.set(`designing`) was called');
+      'P2.10: shellMode.set(designing) called on CTA click (gate removed)');
   });
 
   await tester.group('unmountQuickActionWidget clears the slot (slot reclaimable)', (t) => {

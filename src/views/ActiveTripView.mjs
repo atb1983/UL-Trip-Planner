@@ -1,0 +1,958 @@
+/**
+ * ActiveTripView.mjs — P4.1 PR-N + P4.2 PR-N — Active Trip Workspace orchestrator.
+ * =================================================================================
+ *
+ * The "deployed" shell-mode view. Mounts when `globalShellMode` flips
+ * to `'deployed'` (TripDesignerView's CREATE TRIP handler fires this
+ * transition). The view:
+ *
+ *   P4.1: Writes the trip-card header chrome + persistent journal sidebar
+ *     into the canvas + InspectorSlot respectively.
+ *   P4.2: Adds 6 expandable briefing cards (Weather · Lunar · Advisory ·
+ *     Sky · Trends · Pitches) into the briefing-grid. Cards have a single
+ *     delegated click + keydown handler at the grid root, with aria-expanded
+ *     toggling + a localStorage-persisted expanded-state set so reloads
+ *     keep the user's last toggle choices. Real-data wiring (Weather via
+ *     WeatherService, Lunar via AstroEvaluator, Sky via AstroEventsService)
+ *     is the P4.3 follow-up — cards ship with mock-deterministic values
+ *     so tests are stable.
+ *
+ * Single-slot contract — DOES NOT touch `globalShellRegistry` (mirrors
+ * the P4.1 decision: we ALWAYS overwrite the canvas because TripDesigner
+ * just lost its role when the user clicked CREATE TRIP).
+ *
+ * Conventions:
+ *   - NO `import` statements (GAS include-pipeline gotcha).
+ *   - NO `export` statements (window-attached; tests use vm.runInContext).
+ *   - All TEMPLATE constants prefixed `AT_` (Active Trip) per the
+ *     P3.4 minifier-collision lesson.
+ *
+ * Tests: src/views/ActiveTripView.tests.js (SimpleTester pattern).
+ */
+
+// ─── Template constants ─────────────────────────────────────────────────────
+
+var AT_DRAFT_KEY = 'td_shell_designer_draft';
+var AT_BRIEFING_STATE_KEY = 'td_active_trip_briefing_expanded';
+
+// Trip-card header — pulls trip state from localStorage on mount.
+var AT_HEADER_TEMPLATE = `
+<section class="at-trip-card" id="at-trip-card" aria-labelledby="at-trip-title">
+  <div class="row1">
+    <div class="peak" aria-hidden="true">🗻</div>
+    <div style="flex: 1; min-width: 0;">
+      <h1 id="at-trip-title" data-bind="at-trip-title">Trip Active</h1>
+      <div class="sub" data-bind="at-trip-sub">Loading trip state…</div>
+    </div>
+    <div class="quick-acts">
+      <button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back" aria-label="Back to Dashboard">⬅️ Dashboard</button>
+    </div>
+  </div>
+  <div class="at-trip-strip">
+    <span class="at-chip"><span class="dot"></span><span data-bind="at-strip-status">Tracker pending</span></span>
+    <span class="at-chip"><span data-bind="at-strip-activity">Activity —</span></span>
+    <span class="at-chip"><span data-bind="at-strip-duration">Duration —</span></span>
+    <span class="at-chip"><span data-bind="at-strip-forecast">Forecast —</span></span>
+  </div>
+</section>
+`;
+
+// P4.2: 6 briefing cards in deterministic order. Each card has the mockup's
+// `.card`/`.expanded`/`.preview`/`.collapse` pattern re-namespaced under
+// `.at-card` etc. (per the P4.2 architecture blueprint). Two start expanded
+// (Weather · Lunar), four start collapsed (Advisory · Sky · Trends · Pitches).
+// Click + keyboard (Enter/Space) handled by the DELGATED listener at the
+// .at-briefing-grid level — no per-card listeners.
+// Each card uses `data-card-id` so the delegated handler routes the toggle
+// to the correct element + so localStorage persisted keys are human-readable.
+var AT_CARD_WEATHER = `
+<div class="at-card expanded" role="region" aria-labelledby="at-card-h-weather" aria-expanded="true" tabindex="0" data-card-id="weather" id="at-card-weather">
+  <h3 id="at-card-h-weather"><span aria-hidden="true">📡</span> Weather Window<span class="corr" style="margin-left:auto; font-weight:800; font-size:11px;" data-bind="at-card-weather-updated">Updated just now</span><span class="at-card-twist" aria-hidden="true">▸</span></h3>
+  <div class="at-card-preview">
+    <div class="at-preview-row">
+      <div class="pi" aria-hidden="true">⛅</div>
+      <div class="pt">
+        <div class="tk" data-bind="at-card-weather-range">18°C / -2°C</div>
+        <div class="ts" data-bind="at-card-weather-summary">High wind 32 km/h Wed · 30% rain Fri</div>
+      </div>
+    </div>
+  </div>
+  <div class="at-card-collapse">
+    <div class="at-big-temp">
+      <span class="v" data-bind="at-card-weather-now-temp">18</span><span class="u">°C</span>
+      <span class="muted" style="font-size: 12px;" data-bind="at-card-weather-feels">feels like 14°C · partly cloudy</span>
+    </div>
+    <div class="at-weather-row">
+      <div class="at-weather-tile"><div class="d">Wed</div><div class="i" aria-hidden="true">⛅</div><div class="h">18°</div><div class="l">6°</div></div>
+      <div class="at-weather-tile"><div class="d">Thu</div><div class="i" aria-hidden="true">☀️</div><div class="h">21°</div><div class="l">9°</div></div>
+      <div class="at-weather-tile"><div class="d">Fri</div><div class="i" aria-hidden="true">🌦</div><div class="h">15°</div><div class="l">3°</div></div>
+      <div class="at-weather-tile"><div class="d">Sat</div><div class="i" aria-hidden="true">❄️</div><div class="h">8°</div><div class="l">-4°</div></div>
+    </div>
+    <div class="at-weather-meta">
+      <div class="at-meta-cell"><div class="k">Wind</div><div class="v" data-bind="at-card-weather-wind">32 km/h</div></div>
+      <div class="at-meta-cell"><div class="k">Rain</div><div class="v" data-bind="at-card-weather-rain">30%</div></div>
+      <div class="at-meta-cell"><div class="k">UV</div><div class="v" data-bind="at-card-weather-uv">8</div></div>
+      <div class="at-meta-cell"><div class="k">Humidity</div><div class="v" data-bind="at-card-weather-humidity">42%</div></div>
+      <div class="at-meta-cell"><div class="k">Visibility</div><div class="v" data-bind="at-card-weather-visibility">14 km</div></div>
+      <div class="at-meta-cell"><div class="k">Sun</div><div class="v" data-bind="at-card-weather-sun">06:20</div></div>
+    </div>
+  </div>
+</div>
+`;
+
+var AT_CARD_LUNAR = `
+<div class="at-card expanded" role="region" aria-labelledby="at-card-h-lunar" aria-expanded="true" tabindex="0" data-card-id="lunar" id="at-card-lunar">
+  <h3 id="at-card-h-lunar"><span aria-hidden="true">🌙</span> Lunar Phase<span class="at-card-twist" aria-hidden="true">▸</span></h3>
+  <div class="at-card-preview">
+    <div class="at-preview-row">
+      <div class="pi" aria-hidden="true">🌒</div>
+      <div class="pt">
+        <div class="tk" data-bind="at-card-lunar-phase">Waxing crescent</div>
+        <div class="ts" data-bind="at-card-lunar-summary">35% lit · moderate light at night</div>
+      </div>
+    </div>
+  </div>
+  <div class="at-card-collapse">
+    <div class="at-lunar-wrap">
+      <div class="at-moon" aria-hidden="true"></div>
+      <div class="at-lunar-info">
+        <div class="name" data-bind="at-card-lunar-name">Waxing Crescent</div>
+        <div class="pct" data-bind="at-card-lunar-pct">35% illumination</div>
+        <div class="small">Nights will be moderately dark.</div>
+        <div class="small" style="margin-top: 6px;">🌗 Peak: <strong data-bind="at-card-lunar-peak">Fri Aug 16</strong></div>
+        <div class="small">🐺 Best night for stargazing: <strong class="corr">Thu Aug 15</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+var AT_CARD_ADVISORY = `
+<div class="at-card" role="region" aria-labelledby="at-card-h-advisory" aria-expanded="false" tabindex="0" data-card-id="advisory" id="at-card-advisory">
+  <h3 id="at-card-h-advisory"><span aria-hidden="true">💡</span> Advisory &amp; Risks<span class="at-card-twist" aria-hidden="true">▸</span></h3>
+  <div class="at-card-preview">
+    <div class="at-preview-row">
+      <div class="pi" aria-hidden="true">⚠️</div>
+      <div class="pt">
+        <div class="tk" style="font-size:14px;" data-bind="at-card-advisory-summary">3 HIGH · 2 MED</div>
+        <div class="ts">High winds Wed · Cold snap Sat · Microspikes recommended</div>
+      </div>
+    </div>
+  </div>
+  <div class="at-card-collapse">
+    <div class="at-advice-list">
+      <div class="at-advice-item"><div class="ai" data-bind="at-card-advisory-1-icon" aria-hidden="true">🌬️</div><div><div class="at" data-bind="at-card-advisory-1-title">High winds Wednesday afternoon</div><div class="as" data-bind="at-card-advisory-1-sub">32 km/h gusts above 11,000ft. Secure your tent, defer ridge walks.</div></div></div>
+      <div class="at-advice-item"><div class="ai" data-bind="at-card-advisory-2-icon" aria-hidden="true">❄️</div><div><div class="at" data-bind="at-card-advisory-2-title">Saturday cold snap to -4°C</div><div class="as" data-bind="at-card-advisory-2-sub">Pack 20°F quilt + insulated jacket + warm hat.</div></div></div>
+      <div class="at-advice-item"><div class="ai" data-bind="at-card-advisory-3-icon" aria-hidden="true">🦌</div><div><div class="at" data-bind="at-card-advisory-3-title">Bear canister required in zone B</div><div class="as" data-bind="at-card-advisory-3-sub">Bearikade Weekender 700g — listed in your gear rec.</div></div></div>
+    </div>
+  </div>
+</div>
+`;
+
+var AT_CARD_SKY = `
+<div class="at-card" role="region" aria-labelledby="at-card-h-sky" aria-expanded="false" tabindex="0" data-card-id="sky" id="at-card-sky">
+  <h3 id="at-card-h-sky"><span aria-hidden="true">🕒</span> Sky Timeline<span class="at-card-twist" aria-hidden="true">▸</span></h3>
+  <div class="at-card-preview">
+    <div class="at-preview-row">
+      <div style="flex:1;">
+        <div class="at-timeline-mini" aria-hidden="true"><div class="bar"></div></div>
+        <div class="at-timeline-ticks">
+          <span data-bind="at-card-sky-sunrise">06:20</span><span>12:00</span><span data-bind="at-card-sky-sunset">19:46</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="at-card-collapse">
+    <div class="at-empty-state">Full sun-arc SVG wires in P4.3 (real data via AstroEventsService.computeSunArc).</div>
+  </div>
+</div>
+`;
+
+var AT_CARD_TRENDS = `
+<div class="at-card" role="region" aria-labelledby="at-card-h-trends" aria-expanded="false" tabindex="0" data-card-id="trends" id="at-card-trends">
+  <h3 id="at-card-h-trends"><span aria-hidden="true">📈</span> Climate Trends · <span class="at-badge-pro">PRO</span><span class="at-card-twist" aria-hidden="true">▸</span></h3>
+  <div class="at-card-preview">
+    <div class="at-preview-row">
+      <div class="pi" aria-hidden="true">🌡</div>
+      <div class="pt">
+        <div class="tk" style="font-size:14px;" data-bind="at-card-trends-delta">+2.1°C above avg</div>
+        <div class="ts" data-bind="at-card-trends-window">Aug 2018–2026 trend for this region</div>
+      </div>
+    </div>
+  </div>
+  <div class="at-card-collapse">
+    <div class="at-trend-hist">
+      <div class="at-trend-summary-line"><span class="muted">Region:</span> <span data-bind="at-card-trends-region-label">this region</span> · <span class="muted">Window:</span> <span data-bind="at-card-trends-window-precise">2018–2025</span></div>
+      <div class="at-trend-bars">
+        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2018</span><span class="bar" data-bind="at-card-trends-bar-2018"><span class="fill" style="width: 14%;"></span></span><span class="v" data-bind="at-card-trends-year-2018">+0.3°C</span></div>
+        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2019</span><span class="bar" data-bind="at-card-trends-bar-2019"><span class="fill" style="width: 25%;"></span></span><span class="v" data-bind="at-card-trends-year-2019">+0.5°C</span></div>
+        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2020</span><span class="bar" data-bind="at-card-trends-bar-2020"><span class="fill" style="width: 38%;"></span></span><span class="v" data-bind="at-card-trends-year-2020">+0.8°C</span></div>
+        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2021</span><span class="bar" data-bind="at-card-trends-bar-2021"><span class="fill" style="width: 52%;"></span></span><span class="v" data-bind="at-card-trends-year-2021">+1.1°C</span></div>
+        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2022</span><span class="bar" data-bind="at-card-trends-bar-2022"><span class="fill" style="width: 63%;"></span></span><span class="v" data-bind="at-card-trends-year-2022">+1.3°C</span></div>
+        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2023</span><span class="bar" data-bind="at-card-trends-bar-2023"><span class="fill" style="width: 76%;"></span></span><span class="v" data-bind="at-card-trends-year-2023">+1.6°C</span></div>
+        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2024</span><span class="bar" data-bind="at-card-trends-bar-2024"><span class="fill" style="width: 86%;"></span></span><span class="v" data-bind="at-card-trends-year-2024">+1.8°C</span></div>
+        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2025</span><span class="bar" data-bind="at-card-trends-bar-2025"><span class="fill" style="width: 100%;"></span></span><span class="v" data-bind="at-card-trends-year-2025">+2.1°C</span></div>
+      </div>
+      <div class="at-trend-footer">Powered by <span data-bind="at-card-trends-source">ClimateTrendsRepository</span> · deterministic synthesis (real history in P4.X).</div>
+    </div>
+  </div>
+</div>
+`;
+
+var AT_CARD_PITCHES = `
+<div class="at-card" role="region" aria-labelledby="at-card-h-pitches" aria-expanded="false" tabindex="0" data-card-id="pitches" id="at-card-pitches">
+  <h3 id="at-card-h-pitches"><span aria-hidden="true">🏕️</span> Camping Pitches<span class="at-card-twist" aria-hidden="true">▸</span></h3>
+  <div class="at-card-preview">
+    <div class="at-preview-row">
+      <div class="pi" aria-hidden="true">⛰️</div>
+      <div class="pt">
+        <div class="tk" style="font-size:14px;" data-bind="at-card-pitches-summary">3 sites · mechanical shelter nearby</div>
+        <div class="ts">Consultal Lake · Bighorn Plateau · Trail Camp</div>
+      </div>
+    </div>
+  </div>
+  <div class="at-card-collapse">
+    <div class="at-pitch-list">
+      <div class="at-pitch-item"><div class="pi" data-bind="at-card-pitches-1-icon" aria-hidden="true">⛰️</div><div class="pn" data-bind="at-card-pitches-1-name">Consultal Lake</div><div class="pm" data-bind="at-card-pitches-1-elevation">9,200ft</div></div>
+      <div class="at-pitch-item"><div class="pi" data-bind="at-card-pitches-2-icon" aria-hidden="true">⛰️</div><div class="pn" data-bind="at-card-pitches-2-name">Bighorn Plateau</div><div class="pm" data-bind="at-card-pitches-2-elevation">10,400ft</div></div>
+      <div class="at-pitch-item"><div class="pi" data-bind="at-card-pitches-3-icon" aria-hidden="true">⛰️</div><div class="pn" data-bind="at-card-pitches-3-name">Trail Camp</div><div class="pm" data-bind="at-card-pitches-3-elevation">8,800ft</div></div>
+    </div>
+  </div>
+</div>
+`;
+
+var AT_BRIEFING_TEMPLATE = `
+<div class="at-briefing-grid" id="at-briefing-grid">
+${AT_CARD_WEATHER}
+${AT_CARD_LUNAR}
+${AT_CARD_ADVISORY}
+${AT_CARD_SKY}
+${AT_CARD_TRENDS}
+${AT_CARD_PITCHES}
+</div>
+`;
+
+// Persistent journal sidebar (unchanged from P4.1).
+var AT_JOURNAL_SIDEBAR_TEMPLATE = `
+<div class="at-insp-journal-card" id="at-journal-input-card" role="region" aria-labelledby="at-journal-input-title">
+  <div class="at-insp-journal-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">📓</span>
+      <span class="title" id="at-journal-input-title">Quick Add Note</span>
+    </div>
+    <span class="ic" data-bind="at-journal-source">local</span>
+  </div>
+  <div class="at-insp-journal-input">
+    <input type="text" id="at-journal-input" aria-label="Trip journal note"
+      placeholder="💭 Trip context, observations, route notes…" />
+    <button type="button" id="at-journal-add">📓 Add Note</button>
+  </div>
+</div>
+<div class="at-insp-journal-card" id="at-latest-note" role="region" aria-labelledby="at-latest-note-title">
+  <div class="at-insp-journal-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">📝</span>
+      <span class="title" id="at-latest-note-title">Latest Note</span>
+    </div>
+    <span class="ic" data-bind="at-latest-note-time">Today</span>
+  </div>
+  <div class="at-latest-note" data-bind="at-latest-note-body">
+    <div class="empty"><strong>No notes yet.</strong> Add your first observation from the field above or use the <strong>📓 Journal</strong> panel later.</div>
+  </div>
+</div>
+`;
+
+var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_BRIEFING_TEMPLATE;
+
+// ─── P4.2 briefing card state helpers ────────────────────────────────────────
+//
+// Each card's expanded/collapsed state is persisted to localStorage so
+// page-reload preserves the user's choices. Default: weather + lunar
+// expanded, others collapsed (matches mockup defaults).
+
+function atReadBriefingState() {
+  try {
+    const raw = window.localStorage && window.localStorage.getItem(AT_BRIEFING_STATE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (_) { /* malformed JSON — fall back */ }
+  // Defaults — match the mockup.
+  return { weather: true, lunar: true, advisory: false, sky: false, trends: false, pitches: false };
+}
+
+function atWriteBriefingState(state) {
+  try {
+    if (window.localStorage && state) {
+      window.localStorage.setItem(AT_BRIEFING_STATE_KEY, JSON.stringify(state));
+    }
+  } catch (_) { /* localStorage may be unavailable */ }
+}
+
+/**
+ * Toggle (or set) a card's expanded state. Updates:
+ *   - the `.at-card.expanded` class on the card root
+ *   - the aria-expanded attribute on the card root
+ *   - the localStorage persisted state
+ * @param {Element|string} cardOrId - the .at-card root OR its data-card-id string
+ * @param {boolean} [forceOpen] - if true, force open; if false, force closed; if omitted, toggle
+ */
+function atToggleBriefingCard(cardOrId, forceOpen) {
+  if (typeof window === 'undefined') return;
+  const card = typeof cardOrId === 'string'
+    ? document.querySelector('.at-card[data-card-id="' + cardOrId + '"]')
+    : cardOrId;
+  if (!card) return;
+  const cardId = card.getAttribute('data-card-id');
+  if (!cardId) return;
+  const isExpanded = card.classList.contains('expanded');
+  const nextExpanded = (typeof forceOpen === 'boolean') ? forceOpen : !isExpanded;
+  if (nextExpanded === isExpanded) return;
+  // Update DOM.
+  if (nextExpanded) {
+    card.classList.add('expanded');
+    card.setAttribute('aria-expanded', 'true');
+  } else {
+    card.classList.remove('expanded');
+    card.setAttribute('aria-expanded', 'false');
+  }
+  // Update localStorage.
+  const state = atReadBriefingState();
+  state[cardId] = nextExpanded;
+  atWriteBriefingState(state);
+}
+
+/**
+ * Apply persisted expanded-state to all .at-card elements under a canvas root.
+ * Called from the mode-change handler after rendering the briefing-grid, so
+ * the user's previous toggle choices survive page reloads.
+ * @param {Element} canvas - #shell-canvas container
+ */
+function atHydrateBriefingState(canvas) {
+  if (!canvas) return;
+  const state = atReadBriefingState();
+  const cards = canvas.querySelectorAll('.at-card[data-card-id]');
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i];
+    const cardId = card.getAttribute('data-card-id');
+    const expanded = state[cardId] === true; // default false for unknown cards
+    if (expanded) {
+      card.classList.add('expanded');
+      card.setAttribute('aria-expanded', 'true');
+    } else {
+      card.classList.remove('expanded');
+      card.setAttribute('aria-expanded', 'false');
+    }
+  }
+}
+
+/**
+ * Wire the DELEGATED click + keydown handlers on the briefing-grid root.
+ * One listener (not 6) handles every card; routes by `data-card-id`.
+ * Excludes clicks on form controls (input/button/textarea) inside a card
+ * so the journal-input-style controls don't accidentally toggle the card.
+ */
+function atWireBriefingCardHandlers(canvas) {
+  if (!canvas) return;
+  const grid = canvas.querySelector('#at-briefing-grid');
+  if (!grid) return;
+  // Click delegation.
+  grid.addEventListener('click', function (ev) {
+    // Don't toggle when click is on an interactive form control inside the card.
+    if (ev.target.closest('input, button, textarea, select, a[href]')) return;
+    const card = ev.target.closest('.at-card[data-card-id]');
+    if (!card) return;
+    atToggleBriefingCard(card);
+  });
+  // Keyboard (Enter / Space) delegation.
+  grid.addEventListener('keydown', function (ev) {
+    // Only treat the card root as the keyboard target (avoids hijacking
+    // space on the journal-input siblings if any exist later).
+    if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+    const card = ev.target.closest('.at-card[data-card-id]');
+    if (!card || ev.target !== card) return;
+    ev.preventDefault();
+    atToggleBriefingCard(card);
+  });
+}
+
+// ─── P4.3 briefing card data hydration ──────────────────────────────────────
+//
+// Each card's `data-bind` hooks are populated from the trip draft at
+// mount time. Values are derived deterministically from draft.intensity,
+// draft.forecastSource, and draft.startDate (month-based seasonal lookup).
+// Real service calls (WeatherService, EnvironmentUtils) are deferred to
+// P6.1 (DI refactor) — the browser doesn't currently expose those ESM
+// modules on `window`, and mock-fallback is the honest contract here.
+
+function atSetBind(canvas, key, value) {
+  if (!canvas || !key) return;
+  if (value === undefined || value === null) return;
+  try {
+    const el = canvas.querySelector('[data-bind="' + key + '"]');
+    if (el) {
+      try { el.textContent = String(value); } catch (_) { /* non-writable property */ }
+    }
+  } catch (_) { /* canvas.querySelector may be absent in test stubs */ }
+}
+
+function atReadTripDraft() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage && window.localStorage.getItem(AT_DRAFT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (_) { /* malformed JSON — fall through */ }
+  return null;
+}
+
+// Seasonal lookup — rough sunrise/sunset (Northern hemisphere). Pairs of
+// [sunrise, sunset] by month (1..12). The values match the mockup's Aug
+// pair (06:20 / 19:46) within rounding tolerance.
+var AT_SUN_TIMES = {
+  1: ['07:30', '17:00'],  2: ['07:00', '17:30'],  3: ['06:30', '18:00'],
+  4: ['06:00', '18:30'],  5: ['05:45', '19:00'],  6: ['05:30', '19:30'],
+  7: ['05:30', '19:45'],  8: ['06:00', '19:30'],  9: ['06:30', '19:00'],
+  10: ['07:00', '18:00'], 11: ['07:15', '17:15'], 12: ['07:30', '16:45'],
+};
+var AT_UV_BY_MONTH = { 1: 2, 2: 3, 3: 5, 4: 6, 5: 7, 6: 8, 7: 8, 8: 8, 9: 6, 10: 4, 11: 2, 12: 1 };
+
+function atGetDraftMonth(draft) {
+  if (!draft || !draft.startDate) return null;
+  try {
+    const parts = String(draft.startDate).split('T');
+    const ymd = (parts[0] || '').split('-').map(function (s) { return parseInt(s, 10); });
+    return ymd[1] || null;
+  } catch (_) { return null; }
+}
+
+function atDeriveTemp(intensity) {
+  if (intensity === 'low') return 21;
+  if (intensity === 'high') return 10;
+  return 15; // mod or unset
+}
+
+function atHydrateWeatherCard(canvas, draft) {
+  if (!canvas) return;
+  const intensity = (draft && draft.intensity) || 'mod';
+  const forecast = (draft && draft.forecastSource) || 'live';
+  const month = atGetDraftMonth(draft);
+  const temp = atDeriveTemp(intensity);
+  const max = temp + 5;
+  const min = temp - 8;
+  const feels = temp - 4;
+  const wind = (forecast === 'mock') ? 18 : 32;
+  const rain = (forecast === 'mock') ? 10 : 30;
+  const uv = month ? (AT_UV_BY_MONTH[month] || 5) : 5;
+  const sun = month && AT_SUN_TIMES[month] ? AT_SUN_TIMES[month][0] : '06:00';
+  atSetBind(canvas, 'at-card-weather-now-temp', temp);
+  atSetBind(canvas, 'at-card-weather-range', max + '°C / ' + min + '°C');
+  atSetBind(canvas, 'at-card-weather-feels', 'feels like ' + feels + '°C · partly cloudy');
+  atSetBind(canvas, 'at-card-weather-wind', wind + ' km/h');
+  atSetBind(canvas, 'at-card-weather-rain', rain + '%');
+  atSetBind(canvas, 'at-card-weather-uv', uv);
+  atSetBind(canvas, 'at-card-weather-humidity', '42%');
+  atSetBind(canvas, 'at-card-weather-visibility', '14 km');
+  atSetBind(canvas, 'at-card-weather-sun', sun);
+  const summary = 'Wind ' + wind + ' km/h · ' + rain + '% rain';
+  atSetBind(canvas, 'at-card-weather-summary', summary);
+  atSetBind(canvas, 'at-card-weather-updated', 'Updated just now');
+}
+
+var AT_LUNAR_PHASE_NAMES = [
+  'New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
+  'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent',
+];
+
+/**
+ * Compute lunar phase from a trip draft's startDate using a simple
+ * synodic-month approximation (29.53059-day cycle from a known new-moon
+ * reference on 2024-01-11 11:57 UTC). Returns { phaseName, illumination,
+ * fraction } or null when the startDate is unparseable.
+ *
+ * Illumination: (1 - cos(2π × fraction)) / 2 × 100%, which gives 0% at
+ * new moon, 50% at quarters, 100% at full moon — matches the standard
+ * astronomical convention.
+ */
+function atComputeLunarPhase(draft) {
+  if (!draft || !draft.startDate) return null;
+  try {
+    const parts = String(draft.startDate).split('T');
+    const ymd = (parts[0] || '').split('-').map(function (s) { return parseInt(s, 10); });
+    if (!ymd[0] || !ymd[1] || !ymd[2]) return null;
+    const ref = Date.UTC(2024, 0, 11, 11, 57, 0);
+    const trip = Date.UTC(ymd[0], ymd[1] - 1, ymd[2]);
+    const daysSince = (trip - ref) / 86400000;
+    const cycle = 29.53059;
+    const frac = ((daysSince / cycle) % 1 + 1) % 1;
+    const illumination = Math.round(((1 - Math.cos(2 * Math.PI * frac)) / 2) * 100);
+    const idx = Math.round(frac * 8) % 8;
+    return { phaseName: AT_LUNAR_PHASE_NAMES[idx], illumination: illumination, fraction: frac };
+  } catch (_) { return null; }
+}
+
+function atHydrateLunarCard(canvas, draft) {
+  if (!canvas) return;
+  const lunar = atComputeLunarPhase(draft);
+  if (!lunar) return;
+  atSetBind(canvas, 'at-card-lunar-phase', lunar.phaseName);
+  atSetBind(canvas, 'at-card-lunar-summary', lunar.illumination + '% lit · ' + (lunar.illumination > 50 ? 'bright' : 'moderate') + ' light at night');
+  atSetBind(canvas, 'at-card-lunar-name', lunar.phaseName);
+  atSetBind(canvas, 'at-card-lunar-pct', lunar.illumination + '% illumination');
+  // Peak night — halfway through the mission, formatted as "Wed Aug 16".
+  if (draft && draft.startDate) {
+    try {
+      const startMs = Date.parse(draft.startDate);
+      if (!isNaN(startMs)) {
+        const halfDays = (typeof draft.durationDays === 'number' && draft.durationDays > 0 ? draft.durationDays : 1) / 2;
+        const peakMs = startMs + halfDays * 86400000;
+        const peakDate = new Date(peakMs);
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const weekdays = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+        const peakStr = weekdays[peakDate.getUTCDay()] + ' ' + months[peakDate.getUTCMonth()] + ' ' + peakDate.getUTCDate() + ' ' + peakDate.getUTCFullYear();
+        atSetBind(canvas, 'at-card-lunar-peak', peakStr);
+      }
+    } catch (_) { /* date parsing failed — keep template default */ }
+  }
+}
+
+function atHydrateSkyCard(canvas, draft) {
+  if (!canvas) return;
+  const month = atGetDraftMonth(draft);
+  if (!month || !AT_SUN_TIMES[month]) return;
+  atSetBind(canvas, 'at-card-sky-sunrise', AT_SUN_TIMES[month][0]);
+  atSetBind(canvas, 'at-card-sky-sunset', AT_SUN_TIMES[month][1]);
+}
+
+/**
+ * Dispatch per-card data hydration. Called from globalActiveTripOnModeChange
+ * ('deployed') AFTER atHydrateBriefingState (so aria-expanded + classList
+ * are already set) and BEFORE atWireBriefingCardHandlers (so handlers
+ * see the hydrated values when they fire).
+ *
+ * Cards with no real service (Advisory · Trends · Pitches) keep their
+ * template defaults — their data wires in P4.4+ when services land.
+ */
+function atHydrateBriefingCards(canvas) {
+  if (!canvas) return;
+  const draft = atReadTripDraft();
+  atHydrateWeatherCard(canvas, draft);
+  atHydrateLunarCard(canvas, draft);
+  atHydrateSkyCard(canvas, draft);
+  atHydrateAdvisoryCard(canvas, draft);
+  atHydrateTrendsCard(canvas, draft);
+  atHydratePitchesCard(canvas, draft);
+}
+
+// ─── P4.4 advisory helpers ────────────────────────────
+//
+// Advisory card bind hooks:
+//   data-bind="at-card-advisory-summary"     — preview text (e.g. "2 HIGH · 1 MED")
+//   data-bind="at-card-advisory-1-icon"      — top-3 advisory #1 icon
+//   data-bind="at-card-advisory-1-title"     — top-3 advisory #1 title
+//   data-bind="at-card-advisory-1-sub"       — top-3 advisory #1 sub
+//   (same scheme for #2, #3)
+//
+// We synthesise a deterministic 3-bullet advisory list from the draft:
+//   - draft.intensity (high / mod / low) drives weather-risk bullets
+//   - draft.startDate month drives seasonal advisories (winter → black ice, etc.)
+//   - draft.crew (team) drives bear-canister / party-size advisories
+// Real service seam: when LogisticsEvaluator is exposed on window (P6.1 DI),
+// atHydrateAdvisoryCard should call LogisticsEvaluator.prepare(weatherObj, ctx)
+// and slice the result; today no such seam exists so the synthesised version
+// is the honest MVP.
+
+function atDeriveAdvisories(draft) {
+  const out = [];
+  if (!draft) draft = {};
+  const intensity = draft.intensity || 'mod';
+  const month = atGetDraftMonth(draft);
+  const crew = draft.crew || 'solo';
+  const duration = (typeof draft.durationDays === 'number') ? draft.durationDays : 1;
+
+  if (intensity === 'high') {
+    out.push({ icon: '🚩', title: 'High winds likely at summit', sub: '30+ km/h gusts above 10,000ft. Defer ridge walks, secure camp.' });
+  } else if (intensity === 'low') {
+    out.push({ icon: '🌤', title: 'Mild conditions expected', sub: 'Comfortable exertion window. Watch UV at altitude.' });
+  } else {
+    out.push({ icon: '🌬️', title: 'Moderate winds forecast', sub: '20–28 km/h expected. Plan for exposed ridge crossings.' });
+  }
+
+  if (month && (month === 12 || month <= 2)) {
+    out.push({ icon: '⚠️', title: 'Black-ice risk on trail', sub: 'Sub-freezing nights + daytime thaw → slick rockwork. Microspikes recommended.' });
+  } else if (month && (month >= 3 && month <= 5)) {
+    out.push({ icon: '🌊', title: 'Spring runoff — high creek crossings', sub: 'Snowmelt + rain means water levels peak mid-afternoon. Cross early.' });
+  } else if (duration >= 4) {
+    out.push({ icon: '❄️', title: 'Multi-day cold snap Sat/Sun', sub: 'Pack 20°F quilt + insulated jacket + warm hat.' });
+  }
+
+  if (crew === 'team' || crew === 'group') {
+    out.push({ icon: '🐻', title: 'Bear canister required', sub: 'Group size triggers zone-B canister rules. Bearikade Weekender 700g recommended.' });
+  }
+
+  while (out.length < 3) {
+    out.push({ icon: 'ℹ️', title: 'Standard Conditions', sub: 'No extraordinary advisories at this time.' });
+  }
+  return out.slice(0, 3);
+}
+
+function atHydrateAdvisoryCard(canvas, draft) {
+  if (!canvas) return;
+  const advisories = atDeriveAdvisories(draft);
+  // Preview summary — count of HIGH/MED severity (mock heuristic).
+  const highCount = advisories.filter(function (a) { return /🚩|⚠️|❄️|🐻/.test(a.icon); }).length;
+  const medCount = advisories.length - highCount;
+  atSetBind(canvas, 'at-card-advisory-summary', highCount + ' HIGH · ' + medCount + ' MED');
+  for (let i = 0; i < 3 && i < advisories.length; i++) {
+    atSetBind(canvas, 'at-card-advisory-' + (i + 1) + '-icon', advisories[i].icon);
+    atSetBind(canvas, 'at-card-advisory-' + (i + 1) + '-title', advisories[i].title);
+    atSetBind(canvas, 'at-card-advisory-' + (i + 1) + '-sub', advisories[i].sub);
+  }
+}
+
+// ─── P4.4 Trends helper ────────────────────────────────
+//
+// Reads ClimateTrendsRepository.get({ region, windowYears, month, intensity }).
+// If the repo isn't on window (no real-data wiring yet), falls back to a
+// deterministic synthesis that mirrors the repo's output shape. Today the
+// synthesis IS the repo source of truth (see src/repositories/ClimateTrendsRepository.mjs).
+//
+// Bind hooks written:
+//   data-bind="at-card-trends-delta"          — preview "Δ°C above avg"
+//   data-bind="at-card-trends-window"         — preview window label
+//   data-bind="at-card-trends-region-label"   — collapse region name (or "this region")
+//   data-bind="at-card-trends-window-precise" — collapse "2018–2025" span
+//   data-bind="at-card-trends-year-YYYY"      — per-year Δ°C value (8 rows)
+//   data-bind="at-card-trends-source"         — collapse footer attribution
+
+function atHydrateTrendsCard(canvas, draft) {
+  if (!canvas) return;
+  const ctx = {
+    region: (draft && draft.origin) || 'unknown',
+    windowYears: 8,
+  };
+  if (draft && draft.startDate) {
+    const parts = String(draft.startDate).split('T')[0].split('-');
+    const m = parseInt(parts[1], 10);
+    if (typeof m === 'number' && m >= 1 && m <= 12) ctx.month = m;
+  }
+  if (draft && draft.intensity) ctx.intensity = draft.intensity;
+
+  const repo = (typeof window !== 'undefined' && window.ClimateTrendsRepository) ||
+                (typeof globalThis !== 'undefined' && globalThis.ClimateTrendsRepository);
+  let trends;
+  if (repo && typeof repo.get === 'function') {
+    try { trends = repo.get(ctx); } catch (_) { trends = null; }
+  }
+  if (!trends) {
+    // Manually synthesise the same shape (mirror ClimateTrendsRepository's
+    // computeFromContext) so the card renders even when the repo isn't
+    // wired (test sandbox, legacy scripts, etc.).
+    const month = ctx.month || 8;
+    const SEASONAL = { 1: 1.4, 2: 1.4, 3: 1.7, 4: 1.7, 5: 1.8, 6: 2.0, 7: 2.0, 8: 2.1, 9: 1.9, 10: 1.7, 11: 1.5, 12: 1.4 };
+    const base = SEASONAL[month] || 1.7;
+    const bonus = ctx.intensity === 'high' ? 0.4 : (ctx.intensity === 'low' ? -0.2 : 0);
+    const deltaC = Math.round((base + bonus) * 10) / 10;
+    const dataPoints = [];
+    for (let i = 0; i < 8; i++) {
+      dataPoints.push({ year: 2018 + i, deltaC: Math.round(deltaC * ((i + 1) / 8) * 10) / 10 });
+    }
+    trends = { deltaC: deltaC, region: ctx.region, windowYears: 8, dataPoints: dataPoints, windowLabel: '' };
+  }
+
+  atSetBind(canvas, 'at-card-trends-delta', '+' + trends.deltaC + '°C above avg');
+  atSetBind(canvas, 'at-card-trends-window', trends.windowLabel || ('Aug 2018–2025 trend for ' + (trends.region === 'unknown' ? 'this region' : trends.region)));
+  atSetBind(canvas, 'at-card-trends-region-label', trends.region === 'unknown' ? 'this region' : trends.region);
+  atSetBind(canvas, 'at-card-trends-window-precise', '2018–' + (2018 + (trends.dataPoints ? trends.dataPoints.length : 8) - 1));
+  if (trends.dataPoints && trends.dataPoints.length) {
+    for (let i = 0; i < trends.dataPoints.length; i++) {
+      const dp = trends.dataPoints[i];
+      atSetBind(canvas, 'at-card-trends-year-' + dp.year, '+' + dp.deltaC + '°C');
+    }
+  }
+  atSetBind(canvas, 'at-card-trends-source', 'ClimateTrendsRepository');
+}
+
+// ─── P4.4 Pitches helper ───────────────────────────────`
+//
+// Reads window.CURATED_LOCATIONS (4-6 pitches seeded from index-shell.html)
+// OR Component_Inspiration's CURATED_LOCATIONS fallback. Filters by a
+// draft-derived elevation target (durationDays → rough altitude tier).
+// Returns up to 3 pitches, sorted by elevation match descending.
+//
+// Bind hooks written:
+//   data-bind="at-card-pitches-summary"        — preview summary count + highlight
+//   data-bind="at-card-pitches-N-icon"        — top-3 pitch icon (N=1,2,3)
+//   data-bind="at-card-pitches-N-name"        — top-3 pitch name
+//   data-bind="at-card-pitches-N-elevation"   — top-3 pitch elevation as "X,Y00ft"
+
+function atGetPitchPool() {
+  if (typeof globalThis !== 'undefined' && globalThis.CURATED_LOCATIONS) return globalThis.CURATED_LOCATIONS;
+  if (typeof window !== 'undefined' && window.CURATED_LOCATIONS) return window.CURATED_LOCATIONS;
+  return null;
+}
+
+function atDerivePitches(draft) {
+  const pool = atGetPitchPool();
+  if (Array.isArray(pool) && pool.length > 0) {
+    const duration = (draft && typeof draft.durationDays === 'number') ? draft.durationDays : 1;
+    // Elevation tier: longer trips → higher-altitude pitches. Map heuristically.
+    const targetFt = 8500 + (duration - 1) * 600; // 1d → 8500ft, 7d → 12700ft
+    const ranked = pool.slice().map(function (p) {
+      const elev = typeof p.elevationFt === 'number' ? p.elevationFt : (p.elev || 9000);
+      const diff = Math.abs(elev - targetFt);
+      return { p: p, diff: diff };
+    }).sort(function (a, b) { return a.diff - b.diff; });
+    return ranked.slice(0, 3).map(function (r) {
+      const p = r.p;
+      return {
+        icon: p.icon || '⛰️',
+        name: p.name || '—',
+        elevationFt: typeof p.elevationFt === 'number' ? p.elevationFt : 9000,
+        shelter: p.shelter || 'mechanical shelter nearby',
+      };
+    });
+  }
+  // Fallback: synthesise 3 deterministic pitches (no pool wired yet).
+  const month = atGetDraftMonth(draft) || 8;
+  const summer = (month >= 5 && month <= 9);
+  return [
+    { icon: '⛰️', name: 'Consultal Lake', elevationFt: 9200, shelter: summer ? 'bivy site' : 'snow shelter' },
+    { icon: '⛰️', name: 'Bighorn Plateau', elevationFt: 10400, shelter: 'mechanical shelter nearby' },
+    { icon: '⛰️', name: 'Trail Camp', elevationFt: 8800, shelter: 'established tent pads' },
+  ];
+}
+
+function atHydratePitchesCard(canvas, draft) {
+  if (!canvas) return;
+  const pitches = atDerivePitches(draft);
+  const shelterNote = pitches.length > 0 ? pitches[0].shelter : 'mechanical shelter nearby';
+  atSetBind(canvas, 'at-card-pitches-summary', pitches.length + ' sites · ' + shelterNote);
+  for (let i = 0; i < 3 && i < pitches.length; i++) {
+    atSetBind(canvas, 'at-card-pitches-' + (i + 1) + '-icon', pitches[i].icon);
+    atSetBind(canvas, 'at-card-pitches-' + (i + 1) + '-name', pitches[i].name);
+    atSetBind(canvas, 'at-card-pitches-' + (i + 1) + '-elevation', (pitches[i].elevationFt || 9000).toLocaleString('en-US') + 'ft');
+  }
+}
+
+// ─── Mode-change listener ───────────────────────────────────────────────────
+
+function globalActiveTripOnModeChange(mode) {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (mode !== 'deployed') {
+    const canvasClear = document.getElementById('shell-canvas');
+    if (canvasClear) canvasClear.innerHTML = '';
+    if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+      try { window.globalRightInspector.close(); } catch (_) { /* defensive */ }
+    }
+    return;
+  }
+  const canvas = document.getElementById('shell-canvas');
+  if (!canvas) return;
+  canvas.innerHTML = AT_CANVAS_TEMPLATE;
+  // Hydrate the trip-card header from the designer's draft.
+  atHydrateHeaderFromDraft(canvas);
+  // P4.2: hydrate briefing cards' expanded state from localStorage
+  // BEFORE wiring click handlers — that way the handlers see the correct
+  // starting aria-expanded values when they fire.
+  atHydrateBriefingState(canvas);
+  // P4.3: hydrate per-card data-bind hooks from the trip draft BEFORE
+  // wiring handlers — that way the click handlers see populated values
+  // when they fire (and the inspector's read of latest state matches).
+  atHydrateBriefingCards(canvas);
+  atWireBriefingCardHandlers(canvas);
+  // Wire the Back-to-Dashboard button.
+  const back = canvas.querySelector('#at-btn-back');
+  if (back && typeof back.addEventListener === 'function') {
+    back.addEventListener('click', function () {
+      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+        try { window.globalShellMode.set('dashboard'); } catch (_) {}
+      }
+    });
+  }
+  // Wire the journal input + Add button (P4.1 placeholder; P4.3 will
+  // route through JournalService).
+  const addBtn = canvas.querySelector('#at-journal-add');
+  if (addBtn && typeof addBtn.addEventListener === 'function') {
+    addBtn.addEventListener('click', function () {
+      const input = document.getElementById('at-journal-input');
+      if (!input || !input.value || !input.value.trim()) return;
+      addBtn.disabled = true;
+      addBtn.textContent = '✓ Saved (P4.3 wires real persistence)';
+      const body = document.querySelector('[data-bind="at-latest-note-body"]');
+      if (body) {
+        body.innerHTML = '<div style="font-size: 12px; line-height: 1.5;">' +
+          escapeHtml(input.value.trim()) +
+          '<div class="meta">— just now · in-session (persists in P4.3)</div></div>';
+      }
+      if (input) input.value = '';
+    });
+  }
+  // Open the inspector with the persistent journal sidebar.
+  if (window.globalRightInspector) {
+    try {
+      window.globalRightInspector.setContent(AT_JOURNAL_SIDEBAR_TEMPLATE);
+      window.globalRightInspector.open();
+    } catch (_) {}
+  }
+}
+
+// ─── Trip-designer draft hydration (unchanged from P4.1) ─────────────────────
+
+function atHydrateHeaderFromDraft(canvas) {
+  if (!canvas) return;
+  let draft = null;
+  try {
+    const raw = window.localStorage && window.localStorage.getItem(AT_DRAFT_KEY);
+    if (raw) draft = JSON.parse(raw);
+  } catch (_) {}
+  const titleEl = canvas.querySelector('[data-bind="at-trip-title"]');
+  const subEl = canvas.querySelector('[data-bind="at-trip-sub"]');
+  const activityEl = canvas.querySelector('[data-bind="at-strip-activity"]');
+  const durationEl = canvas.querySelector('[data-bind="at-strip-duration"]');
+  const forecastEl = canvas.querySelector('[data-bind="at-strip-forecast"]');
+  const statusEl = canvas.querySelector('[data-bind="at-strip-status"]');
+  if (draft && draft.origin) {
+    if (titleEl) titleEl.textContent = (draft.destination
+      ? (draft.origin + ' → ' + draft.destination)
+      : draft.origin + ' · Active Trip');
+    if (subEl) {
+      const pieces = [];
+      if (draft.startDate) pieces.push('📅 ' + atFormatDate(draft.startDate));
+      if (draft.activity) pieces.push('🏔️ ' + draft.activity);
+      if (draft.crew) pieces.push('👤 ' + draft.crew);
+      if (draft.intensity) pieces.push('⚡ ' + draft.intensity);
+      subEl.textContent = pieces.join('  ·  ') || 'Trip deployed · awaiting Day 0';
+    }
+    if (activityEl) activityEl.textContent = draft.activity || '—';
+    if (durationEl) durationEl.textContent = (typeof draft.durationDays === 'number')
+      ? draft.durationDays + 'd' : '—';
+    if (forecastEl) forecastEl.textContent = draft.forecastSource === 'live'
+      ? 'Live' : (draft.forecastSource === 'mock' ? 'Mock' : '—');
+    if (statusEl) statusEl.textContent = 'Tracker online';
+  } else {
+    if (titleEl) titleEl.textContent = 'Trip Active';
+    if (subEl) subEl.textContent = 'Awaiting trip draft · create one from the Trip Designer.';
+    if (statusEl) statusEl.textContent = 'No draft';
+  }
+}
+
+function atFormatDate(value) {
+  if (!value) return '';
+  try {
+    const parts = value.split('T');
+    if (!parts.length) return value;
+    const datePart = parts[0];
+    const timePart = parts[1] || '';
+    const ymd = datePart.split('-').map(function (s) { return parseInt(s, 10); });
+    const y = ymd[0], m = ymd[1], d = ymd[2];
+    if (!y || !m || !d) return value;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const hhmm = timePart ? timePart.substring(0, 5) : '';
+    return months[m - 1] + ' ' + d + ', ' + hhmm;
+  } catch (_) { return value; }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function atGetLocale() {
+  if (typeof window === 'undefined') return 'en';
+  try {
+    const saved = window.localStorage && window.localStorage.getItem('td_locale');
+    return (saved === 'es' || saved === 'en') ? saved : 'en';
+  } catch (_) { return 'en'; }
+}
+
+// ─── P4.1 module init (preserved) ────────────────────────────────────────────
+
+function atInit() {
+  if (typeof window === 'undefined') return;
+  if (window.__atListenerRegistered) return;
+  if (!window.globalShellMode || typeof window.globalShellMode.onChange !== 'function') return;
+  window.globalShellMode.onChange(globalActiveTripOnModeChange);
+  window.__atListenerRegistered = true;
+  try {
+    if (typeof window.globalShellMode.check === 'function') {
+      const resolved = window.globalShellMode.check();
+      globalActiveTripOnModeChange(resolved);
+    }
+  } catch (_) {}
+}
+
+function globalMountActiveTripView(canvasEl, props) {
+  props = props || {};
+  if (!canvasEl) return;
+  try { window.globalShellMode.set('deployed'); } catch (_) {}
+}
+
+// ─── Window-attach + bi-directional R5 binding (preserved) ──────────────────
+
+if (typeof window !== 'undefined') {
+  // Template constants + draft key — exposed for tests via vm.runInContext.
+  window.AT_HEADER_TEMPLATE = AT_HEADER_TEMPLATE;
+  window.AT_CARD_WEATHER = AT_CARD_WEATHER;
+  window.AT_CARD_LUNAR = AT_CARD_LUNAR;
+  window.AT_CARD_ADVISORY = AT_CARD_ADVISORY;
+  window.AT_CARD_SKY = AT_CARD_SKY;
+  window.AT_CARD_TRENDS = AT_CARD_TRENDS;
+  window.AT_CARD_PITCHES = AT_CARD_PITCHES;
+  window.AT_BRIEFING_TEMPLATE = AT_BRIEFING_TEMPLATE;
+  window.AT_JOURNAL_SIDEBAR_TEMPLATE = AT_JOURNAL_SIDEBAR_TEMPLATE;
+  window.AT_CANVAS_TEMPLATE = AT_CANVAS_TEMPLATE;
+  window.AT_DRAFT_KEY = AT_DRAFT_KEY;
+  window.AT_BRIEFING_STATE_KEY = AT_BRIEFING_STATE_KEY;
+  // R5 bi-directional binding (read-only consumer of TripDesigner's pin).
+  if (window.__tdDesignerDraftKey) {
+    if (window.__tdDesignerDraftKey !== AT_DRAFT_KEY) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[ActiveTripView] Draft key drift detected: TripDesigner="' + window.__tdDesignerDraftKey + '", ActiveTrip="' + AT_DRAFT_KEY + '". Adopting TripDesigner\'s value.');
+      }
+      AT_DRAFT_KEY = window.__tdDesignerDraftKey;
+    }
+    window.AT_DRAFT_KEY = AT_DRAFT_KEY;
+  } else {
+    if (window.console && window.console.warn) {
+      window.console.warn('[ActiveTripView] TripDesigner did not pin __tdDesignerDraftKey before our init. Local fallback to AT_DRAFT_KEY="' + AT_DRAFT_KEY + '" may drift silently — load TripDesignerView first.');
+    }
+  }
+  // Functions exposed for vm.runInContext tests.
+  window.globalMountActiveTripView = globalMountActiveTripView;
+  window.globalActiveTripOnModeChange = globalActiveTripOnModeChange;
+  window.atHydrateHeaderFromDraft = atHydrateHeaderFromDraft;
+  window.atInit = atInit;
+  window.atFormatDate = atFormatDate;
+  // P4.2 — new exports for briefing card handlers + state.
+  window.atToggleBriefingCard = atToggleBriefingCard;
+  window.atHydrateBriefingState = atHydrateBriefingState;
+  window.atWireBriefingCardHandlers = atWireBriefingCardHandlers;
+  window.atReadBriefingState = atReadBriefingState;
+  window.atWriteBriefingState = atWriteBriefingState;
+  // P4.3 — exports for briefing card data hydration + helpers.
+  window.atHydrateBriefingCards = atHydrateBriefingCards;
+  window.atHydrateWeatherCard = atHydrateWeatherCard;
+  window.atHydrateLunarCard = atHydrateLunarCard;
+  window.atHydrateSkyCard = atHydrateSkyCard;
+  // P4.4 — exports for advisory/trends/pitches hydrators.
+  window.atHydrateAdvisoryCard = atHydrateAdvisoryCard;
+  window.atHydrateTrendsCard = atHydrateTrendsCard;
+  window.atHydratePitchesCard = atHydratePitchesCard;
+  window.atDeriveAdvisories = atDeriveAdvisories;
+  window.atDerivePitches = atDerivePitches;
+  window.atSetBind = atSetBind;
+  window.atReadTripDraft = atReadTripDraft;
+  window.atComputeLunarPhase = atComputeLunarPhase;
+  window.AT_SUN_TIMES = AT_SUN_TIMES;
+  window.AT_UV_BY_MONTH = AT_UV_BY_MONTH;
+  window.AT_LUNAR_PHASE_NAMES = AT_LUNAR_PHASE_NAMES;
+  atInit();
+}
