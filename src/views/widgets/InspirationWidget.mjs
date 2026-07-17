@@ -126,15 +126,20 @@
     setText('insp-title', data.title || CURATED_DEFAULT.title);
     setText('insp-sub', data.sub || CURATED_DEFAULT.sub);
 
-    // Wire the CTA click — defensive (no behavior in P2.2 since P5.x
-    // handles the inspiration routing; for now it's a no-op + console.trace).
-    const ctaBtn = slotEl.querySelector('#insp-widget-cta');
+    // D.8 PR-N — Wire the CTA click to open the inspiration detail.
+    // Tries globalShowPanel('favourites') first (the favourites panel shows
+    // saved/curated locations), falls back to navigating via ctaHref.
+    var ctaBtn = slotEl.querySelector('#insp-widget-cta');
     if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
       ctaBtn.addEventListener('click', function () {
         if (typeof window === 'undefined') return;
-        if (window.console && window.console.info) {
-          window.console.info('[InspirationWidget] CTA clicked — routing deferred to P5.5 (curated-locations service). data:', data);
-        }
+        try {
+          if (typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('favourites');
+          } else if (data.ctaHref && data.ctaHref !== '#') {
+            window.location.hash = data.ctaHref.replace(/^#?\/?/, '');
+          }
+        } catch (_) { /* best-effort */ }
       });
     }
   }

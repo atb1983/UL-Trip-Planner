@@ -28,6 +28,87 @@
  */
 
 /**
+ * D.1 PR-N — Compute sunrise/sunset from lat/lon using the NOAA
+ * solar declination algorithm. Self-contained, no API needed.
+ * Returns { sunrise: 'HH:MM AM', sunset: 'HH:MM PM' } or nulls
+ * for polar edge cases.
+ */
+function _computeSunTimes(lat, lon) {
+  try {
+    var now = new Date();
+    var rad = Math.PI / 180;
+    var start = new Date(now.getFullYear(), 0, 0);
+    var dayOfYear = Math.floor((now - start) / 86400000);
+    // Solar declination
+    var decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
+    var latRad = lat * rad;
+    var declRad = decl * rad;
+    var cosHA = -Math.tan(latRad) * Math.tan(declRad);
+    if (cosHA < -1) return { sunrise: null, sunset: null, polarDay: true };
+    if (cosHA > 1)  return { sunrise: null, sunset: null, polarNight: true };
+    var ha = Math.acos(cosHA) / rad; // degrees
+    var haHours = ha / 15;
+    var tzOffset = -now.getTimezoneOffset() / 60;
+    var sunriseH = 12 - haHours + (tzOffset - lon / 15);
+    var sunsetH  = 12 + haHours + (tzOffset - lon / 15);
+    function fmt(h) {
+      if (h < 0) h += 24;
+      if (h >= 24) h -= 24;
+      var hrs = Math.floor(h);
+      var mins = Math.floor((h - hrs) * 60);
+      var ampm = hrs >= 12 ? 'PM' : 'AM';
+      var h12 = hrs % 12 || 12;
+      return h12 + ':' + (mins < 10 ? '0' : '') + mins + ' ' + ampm;
+    }
+    return { sunrise: fmt(sunriseH), sunset: fmt(sunsetH) };
+  } catch (_) { return { sunrise: null, sunset: null }; }
+}
+
+/**
+ * D.1 + D.2 PR-N — Refresh topbar weather + user data.
+ * Called by other modules when weather data or auth state changes.
+ * All parameters optional — only updates what's provided.
+ */
+function globalRefreshTopbarData(cfg) {
+  if (!cfg) return;
+  try {
+    if (cfg.temperature != null) {
+      var tempEl = document.querySelector('#topbar-temp span:last-child');
+      if (tempEl) tempEl.textContent = cfg.temperature;
+    }
+    if (cfg.syncTime != null) {
+      window.__topbarLastSync = cfg.syncTime;
+    }
+    // Refresh the relative sync label from persisted or in-memory timestamp.
+    var syncSpan = document.querySelector('#topbar-sync span:last-child');
+    if (syncSpan) {
+      var lastSync = window.__topbarLastSync || 0;
+      // Persist to localStorage so returning users see a real value
+      if (lastSync) {
+        try { localStorage.setItem('td_last_weather_sync', String(lastSync)); } catch (_) {}
+      } else {
+        // Read persisted sync time on first call
+        try { lastSync = parseInt(localStorage.getItem('td_last_weather_sync') || '0', 10) || 0; } catch (_) {}
+      }
+      if (lastSync) {
+        var ago = Math.round((Date.now() - lastSync) / 1000);
+        if (ago < 60) syncSpan.textContent = 'just now';
+        else if (ago < 3600) syncSpan.textContent = Math.round(ago / 60) + 'm ago';
+        else if (ago < 86400) syncSpan.textContent = Math.round(ago / 3600) + 'h ago';
+        else syncSpan.textContent = Math.round(ago / 86400) + 'd ago';
+      }
+    }
+    // Refresh user from auth
+    if (cfg.user) {
+      var avatar = document.querySelector('.topbar-user-avatar');
+      var name = document.querySelector('.topbar-user-name');
+      if (avatar && cfg.user.initial) avatar.textContent = cfg.user.initial;
+      if (name && cfg.user.name) name.textContent = cfg.user.name;
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+/**
  * Topbar mount: brand on the left, mode badge in the center, status
  * dot on the right. All three zones are read-only (no interactive
  * elements) — the 28px chrome strip has no room for 44×44px touch
@@ -42,7 +123,6 @@ function globalMountTopbar(container) {
           <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>
           <span class="topbar-brand-text">TRIP DIALED</span>
         </span>
-        <span class="topbar-shell-version" data-shell-version="v2" aria-label="Workspace shell version 2" title="New workspace shell — default since P1.5">SHELL v2</span>
       </div>
       <span id="topbar-mode-badge" class="topbar-mode-badge" role="status" aria-live="polite" aria-atomic="true"></span>
       <div class="topbar-right">
@@ -52,6 +132,12 @@ function globalMountTopbar(container) {
         </span>
         <span class="topbar-context-chip" id="topbar-sunrise" title="Sunrise time">
           <span aria-hidden="true">☀️</span> <span data-i18n="shell.topbar.sunrise">--:--</span>
+        </span>
+        <span class="topbar-context-chip" id="topbar-sunset" title="Sunset time">
+          <span aria-hidden="true">🌅</span> <span data-i18n="shell.topbar.sunset">--:--</span>
+        </span>
+        <span class="topbar-context-chip" id="topbar-temp" title="Temperature">
+          <span aria-hidden="true">🌡️</span> <span data-i18n="shell.topbar.temp">—°</span>
         </span>
         <span class="topbar-context-chip" id="topbar-location" title="Current location">
           <span aria-hidden="true">📍</span> <span data-i18n="shell.topbar.location">Location</span>
@@ -79,14 +165,31 @@ function globalMountTopbar(container) {
     window.globalShellMode.onChange(render);
   }
 
-  // --- P2.10: Populate topbar right-zone context chips (best-effort) ---
+  // --- D.1 PR-N: Populate topbar data from real sources ---
+  // Sunrise + sunset: compute from lat/lon using NOAA solar calculator.
+  // Temperature + synced: populated when weather data becomes available
+  // via globalRefreshTopbarData().
   try {
-    const sunEl = container.querySelector('#topbar-sunrise');
-    if (sunEl) {
-      const h = new Date().getHours();
-      const timeStr = (h < 12 ? h + ':00 AM' : h > 12 ? (h - 12) + ':00 PM' : '12:00 PM');
-      const span = sunEl.querySelector('span:last-child');
-      if (span) span.textContent = timeStr;
+    let lat = null, lon = null;
+    try {
+      const locRaw = window.localStorage && window.localStorage.getItem('td_home_location');
+      if (locRaw) {
+        const loc = JSON.parse(locRaw);
+        if (loc && typeof loc.lat === 'number') { lat = loc.lat; lon = loc.lon; }
+      }
+    } catch (_) { /* best-effort */ }
+    if (lat != null && lon != null) {
+      const times = _computeSunTimes(lat, lon);
+      const sunEl = container.querySelector('#topbar-sunrise');
+      const setEl = container.querySelector('#topbar-sunset');
+      if (sunEl && times.sunrise) {
+        const span = sunEl.querySelector('span:last-child');
+        if (span) span.textContent = times.sunrise;
+      }
+      if (setEl && times.sunset) {
+        const span = setEl.querySelector('span:last-child');
+        if (span) span.textContent = times.sunset;
+      }
     }
   } catch (_) { /* swallow */ }
   try {
@@ -113,6 +216,8 @@ function globalMountTopbar(container) {
       if (span) span.textContent = 'just now';
     }
   } catch (_) { /* swallow */ }
+  // D.2 PR-N: User avatar — try window.currentUser (auth system) first,
+  // then localStorage.td_user_profile, then "Guest".
   try {
     const userEl = container.querySelector('#topbar-user');
     if (userEl) {
@@ -120,13 +225,21 @@ function globalMountTopbar(container) {
       const name = userEl.querySelector('.topbar-user-name');
       let displayName = 'Guest';
       let initial = '?';
+      // Priority 1: window.currentUser (set by auth system)
       try {
-        const raw = window.localStorage && window.localStorage.getItem('td_user_profile');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.name) {
-            displayName = parsed.name;
-            initial = String(parsed.name).charAt(0).toUpperCase();
+        const cu = window.currentUser;
+        if (cu && (cu.displayName || cu.email)) {
+          displayName = cu.displayName || cu.email.split('@')[0] || 'User';
+          initial = (cu.displayName || cu.email || 'U').charAt(0).toUpperCase();
+        } else {
+          // Priority 2: localStorage fallback
+          const raw = window.localStorage && window.localStorage.getItem('td_user_profile');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.name) {
+              displayName = parsed.name;
+              initial = String(parsed.name).charAt(0).toUpperCase();
+            }
           }
         }
       } catch (_) { /* best-effort */ }
@@ -228,4 +341,5 @@ if (typeof window !== 'undefined') {
   }
   window.globalMountTopbar = globalMountTopbar;
   window.globalMountFooter = globalMountFooter;
+  window.globalRefreshTopbarData = globalRefreshTopbarData;
 }

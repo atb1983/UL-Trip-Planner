@@ -226,7 +226,7 @@
     const locLabel = homeLocation.name || (homeLocation.lat.toFixed(2) + ', ' + homeLocation.lon.toFixed(2));
     setText('conditions-location', '📍 ' + locLabel);
 
-    const renderWeather = function (weather) {
+    var renderWeather = function (weather) {
       if (!weather) { setText('conditions-temp', '—'); return; }
       setText('conditions-temp', formatTemp(weather.temp));
       setText('conditions-feels', 'feels ' + formatFeel(weather.feel != null ? weather.feel : weather.feelsLike || weather.temp));
@@ -234,6 +234,16 @@
       setText('conditions-rain', formatPct(weather.rain != null ? weather.rain : weather.precipProbability));
       setText('conditions-uv', String(typeof weather.uv === 'number' ? weather.uv : '—'));
       setText('conditions-sun', formatTime(weather.sunset));
+      // D.6 PR-N: push real temperature + sync time to the topbar so the
+      // temperature chip and "synced" label show real data.
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalRefreshTopbarData === 'function') {
+          window.globalRefreshTopbarData({
+            temperature: formatTemp(weather.temp),
+            syncTime: Date.now(),
+          });
+        }
+      } catch (_) { /* best-effort — topbar update is non-blocking */ }
     };
 
     const weather = props.weather;

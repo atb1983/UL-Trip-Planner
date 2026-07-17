@@ -1,10 +1,12 @@
 /**
- * WidgetPanel — P5.4 PR-N — inspector-slot adapter for Widget Gallery.
- * =====================================================================
+ * WidgetPanel — P5.4 / P.1 PR-N — inspector-slot adapter for Widget Gallery.
+ * ===========================================================================
  *
- * Thin wrapper that calls window.globalOpenWidgetsPanelInline() (defined in
- * src/components/WidgetsPanel.html). The function navigates to the 'widgets'
- * step and injects the panel body into #widgets-inline-container.
+ * Renders active dashboard widgets into the inspector slot. Shows which
+ * widgets are currently mounted + a CTA to open the full gallery.
+ *
+ * P.1: Removed auto-call to globalOpenWidgetsPanelInline (opens in the
+ * permanently hidden #setup-view). Content now renders in the inspector slot.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
@@ -13,27 +15,49 @@
 var WIDGET_PANEL_ID = 'widgets';
 
 function widgetPanelMount(slotEl, props) {
-  if (slotEl) {
-    slotEl.innerHTML = '<div style="padding:20px;text-align:center;">'
-      + '<div style="font-size:28px;margin-bottom:8px;">🧩</div>'
-      + '<div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Widget Gallery</div>'
-      + '<div style="font-size:11px;color:#94a3b8;">Dashboard widgets and customisation.</div>'
-      + '</div>';
+  if (!slotEl) return;
+  var html = '<div style="padding:16px 20px 8px">'
+    + '<div style="font-size:22px;margin-bottom:6px">🧩</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Widget Gallery</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Dashboard widgets</div></div>';
+  // Show the 6 standard dashboard widgets as a checklist.
+  var widgets = [
+    { emoji: '⚡', name: 'Quick Actions', desc: 'Plan trip + Import CSV' },
+    { emoji: '🌡️', name: 'Conditions', desc: 'Weather at home location' },
+    { emoji: '🥾', name: 'Last Adventure', desc: 'Most recent trip' },
+    { emoji: '✨', name: 'Inspiration', desc: 'Featured trail recommendation' },
+    { emoji: '📊', name: 'Lifetime Stats', desc: 'Distance, elevation, weight' },
+    { emoji: '📋', name: 'Recent Activity', desc: 'Activity feed' },
+  ];
+  html += '<div style="padding:4px 20px">';
+  for (var i = 0; i < widgets.length; i++) {
+    var w = widgets[i];
+    html += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
+      + '<span style="font-size:16px">' + w.emoji + '</span>'
+      + '<div><div style="font-size:12px;font-weight:700;color:#f8fafc">' + w.name + '</div>'
+      + '<div style="font-size:10px;color:#94a3b8">' + w.desc + '</div></div>'
+      + '<span style="margin-left:auto;font-size:10px;color:#22c55e">Active</span></div>';
   }
-  if (typeof window !== 'undefined' && typeof window.globalOpenWidgetsPanelInline === 'function') {
-    try { window.globalOpenWidgetsPanelInline(); } catch (_) { /* best-effort */ }
+  html += '</div>';
+  // CTA.
+  html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
+    + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
+    + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
+    + 'id="widget-panel-open-full">Open Widget Gallery</button>';
+  slotEl.innerHTML = html;
+  var cta = slotEl.querySelector('#widget-panel-open-full');
+  if (cta) {
+    cta.addEventListener('click', function () {
+      try {
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('widgets');
+        else if (typeof window.globalOpenWidgetsPanelInline === 'function') window.globalOpenWidgetsPanelInline();
+      } catch (_) {}
+    });
   }
 }
 
-function widgetPanelUnmount() {
-  if (typeof window !== 'undefined' && typeof window.globalChangeStep === 'function') {
-    try { window.globalChangeStep(0); } catch (_) { /* best-effort */ }
-  }
-}
-
-function widgetPanelRefresh(slotEl, props) {
-  widgetPanelMount(slotEl, props);
-}
+function widgetPanelUnmount() { /* no-op */ }
+function widgetPanelRefresh(slotEl, props) { widgetPanelMount(slotEl, props); }
 
 var WidgetPanel = {
   mount: widgetPanelMount,

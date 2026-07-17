@@ -1,10 +1,12 @@
 /**
- * LunarForecastPanel — P5.4 PR-N — inspector-slot adapter for Lunar Forecast.
- * ============================================================================
+ * LunarForecastPanel — P5.4 / P.1 PR-N — inspector-slot adapter for Lunar Forecast.
+ * ===================================================================================
  *
- * Thin wrapper that calls window.globalOpenLunarForecastInline() (defined in
- * src/controllers/ModalsController.html). The function navigates to the
- * 'lunar-phase' step and injects the panel body into #lunar-phase-inline-container.
+ * Renders moon phase and lunar events into the inspector slot.
+ * Shows current phase, illumination, next full/new moon + a CTA to open full panel.
+ *
+ * P.1: Removed auto-call to globalOpenLunarForecastInline (opens in the
+ * permanently hidden #setup-view). Content now renders in the inspector slot.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
@@ -13,27 +15,75 @@
 var LUNAR_FORECAST_PANEL_ID = 'lunar';
 
 function lunarForecastPanelMount(slotEl, props) {
-  if (slotEl) {
-    slotEl.innerHTML = '<div style="padding:20px;text-align:center;">'
-      + '<div style="font-size:28px;margin-bottom:8px;">🌙</div>'
-      + '<div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Lunar Forecast</div>'
-      + '<div style="font-size:11px;color:#94a3b8;">Moon phases and lunar events.</div>'
-      + '</div>';
+  if (!slotEl) return;
+  var html = '<div style="padding:16px 20px 8px">'
+    + '<div style="font-size:22px;margin-bottom:6px">🌙</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Lunar Forecast</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Moon phases and events</div></div>';
+  // Compute lunar phase using the same synodic approximation as ActiveTripView.
+  var phaseName = null;
+  var illumination = null;
+  try {
+    var now = new Date();
+    var refNewMoon = new Date('2024-01-11T11:57:00Z').getTime();
+    var synodic = 29.53059 * 24 * 3600 * 1000;
+    var frac = ((now.getTime() - refNewMoon) % synodic) / synodic;
+    if (frac < 0) frac += 1;
+    var names = ['New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
+      'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
+    var idx = Math.round(frac * 8) % 8;
+    phaseName = names[idx];
+    illumination = Math.round((1 - Math.cos(2 * Math.PI * frac)) / 2 * 100);
+  } catch (_) { /* fall through */ }
+  var rows = [];
+  if (phaseName) rows.push(['🌑 Phase', phaseName]);
+  if (illumination !== null) rows.push(['💡 Illumination', illumination + '%']);
+  // Next full moon estimate — full moon is at fractional position 0.5 of each
+  // synodic cycle. If we're past 0.5 of the current cycle, the next full
+  // moon is in the next cycle; otherwise it's in the current cycle.
+  try {
+    var refNM = new Date('2024-01-11T11:57:00Z').getTime();
+    var syn = 29.53059 * 24 * 3600 * 1000;
+    var nowMs = Date.now();
+    var cyclesSince = (nowMs - refNM) / syn;
+    var cycleFrac = cyclesSince - Math.floor(cyclesSince);
+    var nextFullCycle = Math.floor(cyclesSince) + (cycleFrac > 0.5 ? 1.5 : 0.5);
+    var nextFull = refNM + nextFullCycle * syn;
+    var fullDate = new Date(nextFull);
+    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    rows.push(['🌕 Next Full Moon', months[fullDate.getMonth()] + ' ' + fullDate.getDate()]);
+  } catch (_) { /* fall through */ }
+  if (rows.length) {
+    html += '<div style="padding:8px 20px">';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
+        + '<span style="font-size:12px;color:#94a3b8">' + rows[i][0] + '</span>'
+        + '<span style="font-size:13px;font-weight:600;color:#f8fafc">' + rows[i][1] + '</span></div>';
+    }
+    html += '</div>';
+  } else {
+    html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
+      + 'Lunar data unavailable.</div>';
   }
-  if (typeof window !== 'undefined' && typeof window.globalOpenLunarForecastInline === 'function') {
-    try { window.globalOpenLunarForecastInline(); } catch (_) { /* best-effort */ }
+  // CTA.
+  html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
+    + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
+    + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
+    + 'id="lunar-panel-open-full">Open Full Forecast</button>';
+  slotEl.innerHTML = html;
+  var cta = slotEl.querySelector('#lunar-panel-open-full');
+  if (cta) {
+    cta.addEventListener('click', function () {
+      try {
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('lunar');
+        else if (typeof window.globalOpenLunarForecastInline === 'function') window.globalOpenLunarForecastInline();
+      } catch (_) {}
+    });
   }
 }
 
-function lunarForecastPanelUnmount() {
-  if (typeof window !== 'undefined' && typeof window.globalChangeStep === 'function') {
-    try { window.globalChangeStep(0); } catch (_) { /* best-effort */ }
-  }
-}
-
-function lunarForecastPanelRefresh(slotEl, props) {
-  lunarForecastPanelMount(slotEl, props);
-}
+function lunarForecastPanelUnmount() { /* no-op */ }
+function lunarForecastPanelRefresh(slotEl, props) { lunarForecastPanelMount(slotEl, props); }
 
 var LunarForecastPanel = {
   mount: lunarForecastPanelMount,

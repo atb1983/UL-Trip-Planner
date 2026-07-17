@@ -1,10 +1,12 @@
 /**
- * CrewPanel — P5.3 PR-N — inspector-slot adapter for Crew editor.
- * ================================================================
+ * CrewPanel — P5.3 / P.1 PR-N — inspector-slot adapter for Crew editor.
+ * =====================================================================
  *
- * Thin wrapper that calls the existing window.globalOpenCrewQuickEditor()
- * function (defined in src/components/CrewQuickEditor.html). The function
- * opens a floating crew editor panel with member management.
+ * Renders crew members from localStorage into the inspector slot.
+ * Shows crew list + a CTA to open the full crew editor.
+ *
+ * P.1: Removed auto-call to globalOpenCrewQuickEditor (opens floating
+ * panel that may not be visible). Content now renders in the inspector slot.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
@@ -12,27 +14,61 @@
 
 var CREW_PANEL_ID = 'crew';
 
+function _escC(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 function crewPanelMount(slotEl, props) {
-  // Write a status card to the inspector slot.
-  if (slotEl) {
-    slotEl.innerHTML = '<div style="padding:20px;text-align:center;">'
-      + '<div style="font-size:28px;margin-bottom:8px;">👥</div>'
-      + '<div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Crew</div>'
-      + '<div style="font-size:11px;color:#94a3b8;">Crew editor panel opened.</div>'
-      + '</div>';
+  if (!slotEl) return;
+  var html = '<div style="padding:16px 20px 8px">'
+    + '<div style="font-size:22px;margin-bottom:6px">👥</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Adventure Crew</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Trip companions</div></div>';
+  // Read crew from localStorage.
+  var members = [];
+  try {
+    var raw = window.localStorage && window.localStorage.getItem('crew_explorers_list');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) members = parsed;
+    }
+  } catch (_) { /* fall through */ }
+  if (members.length) {
+    for (var i = 0; i < Math.min(members.length, 8); i++) {
+      var m = members[i];
+      var name = m.name || m.displayName || 'Member';
+      var role = m.role || m.type || '';
+      var emoji = m.emoji || '👤';
+      html += '<div style="padding:10px 20px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:10px">'
+        + '<span style="font-size:18px">' + emoji + '</span>'
+        + '<div><div style="font-size:13px;font-weight:700;color:#f8fafc">' + _escC(name) + '</div>';
+      if (role) html += '<div style="font-size:11px;color:#94a3b8">' + _escC(role) + '</div>';
+      html += '</div></div>';
+    }
+  } else {
+    html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
+      + 'No crew members added yet.<br>Add companions for your trips.</div>';
   }
-  if (typeof window !== 'undefined' && typeof window.globalOpenCrewQuickEditor === 'function') {
-    try { window.globalOpenCrewQuickEditor(); } catch (_) { /* best-effort */ }
+  // CTA to open full crew editor.
+  html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
+    + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
+    + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
+    + 'id="crew-panel-open-full">Open Crew Editor</button>';
+  slotEl.innerHTML = html;
+  var cta = slotEl.querySelector('#crew-panel-open-full');
+  if (cta) {
+    cta.addEventListener('click', function () {
+      try {
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('crew');
+        else if (typeof window.globalOpenCrewQuickEditor === 'function') window.globalOpenCrewQuickEditor();
+      } catch (_) {}
+    });
   }
 }
 
-function crewPanelUnmount() {
-  // No-op — the crew editor is a floating panel that self-closes.
-}
-
-function crewPanelRefresh(slotEl, props) {
-  crewPanelMount(slotEl, props);
-}
+function crewPanelUnmount() { /* no-op */ }
+function crewPanelRefresh(slotEl, props) { crewPanelMount(slotEl, props); }
 
 var CrewPanel = {
   mount: crewPanelMount,

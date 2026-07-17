@@ -130,6 +130,7 @@ var HEADER_TEMPLATE = `
             placeholder="City name or lat, lon"
             aria-label="Origin location — type a city or coordinates"
             autocomplete="off" spellcheck="false" />
+          <button type="button" class="td-validate-btn" id="td-origin-validate" data-i18n="designer.where.validate">✓ Validate</button>
           <span class="td-origin-check" id="td-origin-check" aria-hidden="true" style="display: none; color: var(--td-success); font-size: 14px; font-weight: 700;">✓</span>
           <button type="button" class="td-loc-icon-btn" id="td-origin-geo" aria-label="Use my current location" title="Use my current location">📍</button>
           <button type="button" class="td-loc-icon-btn" id="td-origin-map" aria-label="Pick on map" title="Pick on map">🗺️</button>
@@ -143,6 +144,7 @@ var HEADER_TEMPLATE = `
             placeholder="City name or lat, lon"
             aria-label="Destination location — type a city or coordinates"
             autocomplete="off" spellcheck="false" />
+          <button type="button" class="td-validate-btn" id="td-dest-validate" data-i18n="designer.where.validate">✓ Validate</button>
           <button type="button" class="td-loc-icon-btn" id="td-dest-map" aria-label="Pick destination on map" title="Pick destination on map">🗺️</button>
         </div>
       </div>
@@ -509,6 +511,7 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
 // 1-column collapse happens at <1180px via CSS @media.
 var TRIPDESIGNER_TEMPLATE =
   '<div class="tripdesigner-view" id="tripdesigner-view">' +
+    '<a href="#td-sec-where" class="td-skip-link" data-i18n="designer.a11y.skipLink">Skip to trip form</a>' +
     HEADER_TEMPLATE +
     '<div class="td-canvas-grid">' +
       '<div class="td-canvas-forms">' +
@@ -858,14 +861,19 @@ function tdWireWhere(canvasEl) {
   // ── Origin — text input for manual entry ────────────────────────────
   const origin = canvasEl.querySelector('#td-origin');
   if (origin && typeof origin.addEventListener === 'function') {
-    // On Enter or blur: validate the typed text and set the field.
+    // T.1: On Enter key — validate. No blur handler (user must click
+    // the Validate button to avoid excessive RPC calls).
     origin.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') {
         ev.preventDefault();
         tdValidateManualLocation(canvasEl, 'origin', origin.value);
       }
     });
-    origin.addEventListener('blur', function () {
+  }
+  // T.1: Validate button — explicit reverse-geocode on click.
+  const originValidate = canvasEl.querySelector('#td-origin-validate');
+  if (originValidate && typeof originValidate.addEventListener === 'function') {
+    originValidate.addEventListener('click', function () {
       tdValidateManualLocation(canvasEl, 'origin', origin.value);
     });
   }
@@ -894,13 +902,18 @@ function tdWireWhere(canvasEl) {
   // ── Destination — same pattern as origin (optional) ─────────────────
   const dest = canvasEl.querySelector('#td-dest');
   if (dest && typeof dest.addEventListener === 'function') {
+    // T.1: On Enter key only — no blur handler.
     dest.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') {
         ev.preventDefault();
         tdValidateManualLocation(canvasEl, 'destination', dest.value);
       }
     });
-    dest.addEventListener('blur', function () {
+  }
+  // T.1: Validate button — explicit reverse-geocode on click.
+  const destValidate = canvasEl.querySelector('#td-dest-validate');
+  if (destValidate && typeof destValidate.addEventListener === 'function') {
+    destValidate.addEventListener('click', function () {
       tdValidateManualLocation(canvasEl, 'destination', dest.value);
     });
   }
@@ -1008,16 +1021,18 @@ function tdWireWhat(canvasEl) {
       // CrewQuickEditor is opened via the shared-modal system.
       // The CrewQuickEditor.html component is included in index-shell.html
       // and exposes globalMountCrewQuickEditor on window.
-      if (typeof window !== 'undefined' && typeof window.globalMountCrewQuickEditor === 'function') {
+      // T.2 PR-N: open the Crew panel in the inspector slot.
+      if (typeof window !== 'undefined') {
         try {
-          var state = tdGetState();
-          window.globalMountCrewQuickEditor({ crew: state.crew || 'solo', name: state.origin || 'New Trip' });
-        } catch (_) {}
-      } else if (typeof window !== 'undefined' && !window.__tdCrewWarnEmitted) {
-        window.__tdCrewWarnEmitted = true;
-        if (window.console && window.console.warn) {
-          window.console.warn('[TripDesignerView] Crew configuration modal not loaded (CrewQuickEditor.html).');
-        }
+          if (typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('crew');
+          } else if (typeof window.globalMountCrewQuickEditor === 'function') {
+            var state = tdGetState();
+            window.globalMountCrewQuickEditor({ crew: state.crew || 'solo', name: state.origin || 'New Trip' });
+          } else if (typeof window.globalOpenCrewQuickEditor === 'function') {
+            window.globalOpenCrewQuickEditor();
+          }
+        } catch (_) { /* best-effort */ }
       }
     });
   }
@@ -1287,6 +1302,8 @@ function tdRefreshCanvasSummary(canvasEl) {
   if (!canvasEl.querySelector('#td-canvas-summary')) return;
   var state = tdGetState();
   tdRefreshTripSummary(canvasEl, state, 'canvas-summary-');
+  // T.8/T.9: init real Leaflet map in the canvas-side map preview.
+  tdTryInitLeafletMap(canvasEl, state);
 }
 
 /** Read form state and update all 4 inspector cards via data-bind selectors. */
@@ -1343,6 +1360,8 @@ function tdRefreshInspector(canvasEl) {
     if (mapCoords) mapCoords.textContent = '—';
     if (mapZoom) mapZoom.textContent = 'Set an origin to pin the map';
   }
+  // T.8/T.9: init real Leaflet map when origin has coordinates.
+  tdTryInitLeafletMap(inspRoot, state);
 
   // ── Forecast Glance ───────────────────────────────────────────────
   var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
@@ -1667,13 +1686,44 @@ function tdInspRefreshWeight(inspRoot, state) {
   if (hasActivity) {
     wt = tdEstimateWeight(state);
     tdInspSetText(inspRoot, 'insp-wt-val', '~' + wt + ' kg');
-    tdInspSetText(inspRoot, 'insp-wt-text', 'Based on your saved gear closet + this trip profile. Final weight locks at CREATE TRIP when we generate the full pack list.');
+    tdInspSetText(inspRoot, 'insp-wt-text', 'Estimated from trip profile. Refining with your gear closet…');
+    // T.7: fire-and-forget async fetch from GearRepository for real weight.
+    // Shows heuristic immediately, then overwrites when real data arrives.
+    // Race guard: snapshot the current activity+duration so the callback
+    // can bail if the user changed the form while the fetch was in flight.
+    var wtSnapActivity = state.activity;
+    var wtSnapDuration = state.durationDays;
+    try {
+      if (typeof window !== 'undefined' && window.GearRepository &&
+          typeof window.GearRepository.getMasterGearValues === 'function') {
+        window.GearRepository.getMasterGearValues().then(function (items) {
+          // Race guard: if the user changed activity/duration since we
+          // started the fetch, the callback is stale — skip the write.
+          var cur = (typeof window !== 'undefined') ? window.__tripDesignerState : null;
+          if (cur && (cur.activity !== wtSnapActivity || cur.durationDays !== wtSnapDuration)) return;
+          if (!items || !items.length) return;
+          var totalG = 0;
+          for (var i = 0; i < items.length; i++) {
+            totalG += (items[i].weight || 0);
+          }
+          var realKg = Math.round(totalG / 100) / 10;
+          if (realKg > 0) {
+            tdInspSetText(inspRoot, 'insp-wt-val', realKg + ' kg');
+            tdInspSetText(inspRoot, 'insp-wt-text', 'From your saved gear closet (' + items.length + ' items). Final weight locks at CREATE TRIP when we generate the full pack list.');
+          }
+        }).catch(function () {
+          tdInspSetText(inspRoot, 'insp-wt-text', 'Based on trip profile estimate. Add gear to your closet for a real weight.');
+        });
+      } else {
+        tdInspSetText(inspRoot, 'insp-wt-text', 'Based on trip profile estimate. Add gear to your closet for a real weight.');
+      }
+    } catch (_) { /* best-effort */ }
   } else {
     tdInspSetText(inspRoot, 'insp-wt-val', '— kg');
     tdInspSetText(inspRoot, 'insp-wt-text', 'Select an activity to see an estimated carry weight.');
   }
 }
-
+n// T.8/T.9: Initialize a real Leaflet map in a .td-insp-map container whenn// origin coordinates are available. Falls back gracefully when Leaflet isn// not loaded (async dependency). Caches the map instance on the containern// element so repeated calls just update the marker + view.nfunction tdTryInitLeafletMap(rootEl, state) {n  if (!rootEl || typeof window === "undefined") return;n  // Need Leaflet + origin with coordinates.n  if (!window.L || !state || !state.origin) return;n  // Parse coordinates from origin ("lat, lon" or "lat,lon" format).n  var coordMatch = state.origin.match(/^(\-?\d+\.?\d*)\s*[,;\s]\s*(\-?\d+\.?\d*)$/);n  if (!coordMatch) return;n  var lat = parseFloat(coordMatch[1]);n  var lon = parseFloat(coordMatch[2]);n  if (isNaN(lat) || isNaN(lon)) return;n  // Find the .td-insp-map container.n  var mapContainer = rootEl.querySelector(".td-insp-map");n  if (!mapContainer) return;n  try {n    // Cache check — reuse existing map instance.n    if (mapContainer._leafletMap) {n      mapContainer._leafletMap.setView([lat, lon], 10);n      if (mapContainer._leafletMarker) {n        mapContainer._leafletMarker.setLatLng([lat, lon]);n      } else {n        mapContainer._leafletMarker = window.L.marker([lat, lon]).addTo(mapContainer._leafletMap);n      }n      return;n    }n    // First init — clear the decorative overlay content and create the map.n    mapContainer.innerHTML = "";n    mapContainer.style.background = "none";n    var map = window.L.map(mapContainer, {n      zoomControl: false,      attributionControl: true,      dragging: false,      scrollWheelZoom: false,      doubleClickZoom: false,      boxZoom: false,      keyboard: false,      tap: false,      touchZoom: falsen    });n    map.setView([lat, lon], 10);n    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {n      maxZoom: 18n    }).addTo(map);n    var marker = window.L.marker([lat, lon]).addTo(map);n    mapContainer._leafletMap = map;n    mapContaine
 // Best-effort probe for an OpenWeather API key (mirrors DashboardView's
 // globalHasOpenWeatherKey so the status strip's apikey chip is coherent).
 function tdHasOpenWeatherKey() {
@@ -1938,9 +1988,16 @@ function tdOpenMapLocationPicker(canvasEl, field) {
  */
 function tdOpenFavouriteLocations() {
   if (typeof window === 'undefined') return;
-  if (typeof window.globalShowToast === 'function') {
-    window.globalShowToast('Saved Locations opens from Preferences → Favourites (P5 integration pending).', 'info');
-  }
+  // T.3 PR-N: open the Favourites panel in the inspector slot.
+  try {
+    if (typeof window.globalShowPanel === 'function') {
+      window.globalShowPanel('favourites');
+    } else if (typeof window.globalOpenFavouritesPanelInline === 'function') {
+      window.globalOpenFavouritesPanelInline();
+    } else if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Favourites panel not available.', 'info');
+    }
+  } catch (_) { /* best-effort */ }
 }
 
 /**
@@ -2061,6 +2118,17 @@ function tdSaveAsPreset(canvasEl) {
 function globalUnmountTripDesignerView(canvasEl) {
   if (!canvasEl) return;
   canvasEl.innerHTML = '';
+  // T.8/T.9: destroy Leaflet map instances before clearing DOM.
+  try {
+    var mapContainers = canvasEl.querySelectorAll(".td-insp-map");
+    for (var mi = 0; mi < mapContainers.length; mi++) {
+      if (mapContainers[mi]._leafletMap) {
+        mapContainers[mi]._leafletMap.remove();
+        mapContainers[mi]._leafletMap = null;
+        mapContainers[mi]._leafletMarker = null;
+      }
+    }
+  } catch (_) {}
   // P3.2: Close the inspector when the view unmounts.
   tdInspectorClose();
 }

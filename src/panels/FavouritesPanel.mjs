@@ -1,11 +1,13 @@
 /**
- * FavouritesPanel — P5.3 PR-N — inspector-slot adapter for Favourites.
- * ====================================================================
+ * FavouritesPanel — P5.3 / P.1 PR-N — inspector-slot adapter for Favourites.
+ * ===========================================================================
  *
- * Thin wrapper that calls the existing window.globalOpenFavouritesPanelInline()
- * function (defined in src/components/FavouritesPanel.html). The function
- * navigates to the 'favourites' step and injects the panel body into
- * #saved-routes-inline-container.
+ * Renders saved places from FavoritePlacesRepository into the inspector slot.
+ * Shows a list of favourite locations + a CTA to open the full panel via
+ * globalShowPanel('favourites').
+ *
+ * P.1: Removed auto-call to globalOpenFavouritesPanelInline (opens in the
+ * permanently hidden #setup-view). Content now renders in the inspector slot.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
@@ -13,30 +15,71 @@
 
 var FAVOURITES_PANEL_ID = 'favourites';
 
+function _esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 function favouritesPanelMount(slotEl, props) {
-  // Write a status card to the inspector slot.
-  if (slotEl) {
-    slotEl.innerHTML = '<div style="padding:20px;text-align:center;">'
-      + '<div style="font-size:28px;margin-bottom:8px;">⭐</div>'
-      + '<div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Favourites</div>'
-      + '<div style="font-size:11px;color:#94a3b8;">Favourite locations panel opened.</div>'
-      + '</div>';
+  if (!slotEl) return;
+  var locale = (props && props.locale) || 'en';
+  var html = '<div style="padding:16px 20px 8px">'
+    + '<div style="font-size:22px;margin-bottom:6px">⭐</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Favourites</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Saved locations</div></div>';
+  // Read from FavoritePlacesRepository if available.
+  var places = [];
+  try {
+    var repo = window.FavoritePlacesRepository;
+    if (repo && typeof repo.getAll === 'function') {
+      var all = repo.getAll();
+      if (Array.isArray(all)) places = all;
+    }
+  } catch (_) { /* fall through */ }
+  // Fallback: read from localStorage.
+  if (!places.length) {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_favourite_places');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) places = parsed;
+      }
+    } catch (_) { /* fall through */ }
   }
-  if (typeof window !== 'undefined' && typeof window.globalOpenFavouritesPanelInline === 'function') {
-    try { window.globalOpenFavouritesPanelInline(); } catch (_) { /* best-effort */ }
+  if (places.length) {
+    for (var i = 0; i < Math.min(places.length, 8); i++) {
+      var p = places[i];
+      var name = p.name || p.locationName || p.city || 'Location';
+      var sub = p.region || p.country || '';
+      html += '<div style="padding:10px 20px;border-bottom:1px solid rgba(255,255,255,.06)">'
+        + '<div style="font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'
+        + _esc(name) + '</div>';
+      if (sub) html += '<div style="font-size:11px;color:#94a3b8">' + _esc(sub) + '</div>';
+      html += '</div>';
+    }
+  } else {
+    html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
+      + 'No favourite locations yet.<br>Save locations from the map or trip planner.</div>';
+  }
+  // CTA to open full panel.
+  html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
+    + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
+    + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
+    + 'id="fav-panel-open-full">Open Full Panel</button>';
+  slotEl.innerHTML = html;
+  var cta = slotEl.querySelector('#fav-panel-open-full');
+  if (cta) {
+    cta.addEventListener('click', function () {
+      try {
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('favourites');
+        else if (typeof window.globalOpenFavouritesPanelInline === 'function') window.globalOpenFavouritesPanelInline();
+      } catch (_) {}
+    });
   }
 }
 
-function favouritesPanelUnmount() {
-  // Return to dashboard when unmounting.
-  if (typeof window !== 'undefined' && typeof window.globalChangeStep === 'function') {
-    try { window.globalChangeStep(0); } catch (_) { /* best-effort */ }
-  }
-}
-
-function favouritesPanelRefresh(slotEl, props) {
-  favouritesPanelMount(slotEl, props);
-}
+function favouritesPanelUnmount() { /* no-op */ }
+function favouritesPanelRefresh(slotEl, props) { favouritesPanelMount(slotEl, props); }
 
 var FavouritesPanel = {
   mount: favouritesPanelMount,
