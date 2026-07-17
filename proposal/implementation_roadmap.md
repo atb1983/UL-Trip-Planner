@@ -570,7 +570,7 @@ Each phase splits into atomic PRs. **One PR = one shippable concern.** Suggested
 
 **Sprint 8 (W8):**
 - `P5.5` — Panel-to-rail wiring (rail icons mount panels into the inspector slot). ✅ Shipped 2026-07-17 — Done incrementally across P5.1–P5.4. All 9 panel adapters registered with globalRightInspector in index-shell.html. RailMounts.mjs PANEL_TABS array (9 entries) routes all dashboard rail clicks through mountPanel(tabId). Each click: unmounts current panel → mounts new panel → auto-opens inspector slot. Deprecates legacy globalChangeStep routing for panel-backed tabs.
-- `P5.6` — Panel-as-modal path (`globalShowPanel`).
+- `P5.6` — Panel-as-modal path (`globalShowPanel`). ✅ Shipped 2026-07-17 — Added window.globalShowPanel(panelId, props) to InspectorSlot.mjs. Opens any registered panel as a full-screen shared-modal overlay via globalShowSharedModal. Uses panel.getContent(props) to get HTML (no temp-div mount fallback — side-effecting panels like MapPanel/CrewPanel would fire). Added public getPanel(panelId) method to InspectorSlot (avoids accessing private _panels Map). Icon map covers all 9 registered panels. Warns on missing panel or missing globalShowSharedModal. Files: src/shell/InspectorSlot.mjs. Tests: 285/0.
 - `P8.1` — A11y sweep (live regions, skip link, focus traps).
 - `P8.2` — Toast position + skeleton loaders standardized.
 - `P8.3` — `npm run audit:god-files` shows 0 violations.
