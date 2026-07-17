@@ -44,19 +44,19 @@
       '</div>' +
       '<div class="stat-row">' +
         '<span class="lbl" data-i18n="dashboard.widget.stats.distance"></span>' +
-        '<span class="val"><strong data-bind="lifetime-stats-dist">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km"></span></span>' +
+        '<span class="val"><strong data-bind="lifetime-stats-dist">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km"></span> <span class="trend" data-bind="lifetime-stats-trend-dist"></span></span>' +
       '</div>' +
       '<div class="stat-row">' +
         '<span class="lbl" data-i18n="dashboard.widget.stats.elevation"></span>' +
-        '<span class="val"><strong data-bind="lifetime-stats-elev">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.m"></span></span>' +
+        '<span class="val"><strong data-bind="lifetime-stats-elev">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.m"></span> <span class="trend" data-bind="lifetime-stats-trend-elev"></span></span>' +
       '</div>' +
       '<div class="stat-row">' +
         '<span class="lbl" data-i18n="dashboard.widget.stats.longest"></span>' +
-        '<span class="val"><strong data-bind="lifetime-stats-long">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km"></span></span>' +
+        '<span class="val"><strong data-bind="lifetime-stats-long">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km"></span> <span class="trend" data-bind="lifetime-stats-trend-long"></span></span>' +
       '</div>' +
       '<div class="stat-row">' +
         '<span class="lbl" data-i18n="dashboard.widget.stats.weight"></span>' +
-        '<span class="val"><strong data-bind="lifetime-stats-bw">0.0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.kg"></span></span>' +
+        '<span class="val"><strong data-bind="lifetime-stats-bw">0.0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.kg"></span> <span class="trend" data-bind="lifetime-stats-trend-bw"></span></span>' +
       '</div>' +
     '</div>';
 
@@ -96,6 +96,14 @@
     longestTrip: 0,
     avgBaseWeight: 0,
     level: 'Scout',
+    // Trend deltas vs previous period. 0 = "no trend yet" (graceful
+    // default — widget renders an empty pill instead of "+0%"). Real
+    // values come from props.data override; UserStatsRepository doesn't
+    // surface trends yet but the shape is reserved for when it does.
+    trendDistance: 0,
+    trendElevation: 0,
+    trendLongest: 0,
+    trendWeight: 0,
   };
 
   function getStats() {
@@ -142,6 +150,27 @@
     setText('lifetime-stats-elev', formatInt(data.totalElevation));
     setText('lifetime-stats-long', formatInt(data.longestTrip));
     setText('lifetime-stats-bw', formatKg(data.avgBaseWeight));
+
+    // Trend pills next to each stat row. 0 / null / NaN renders as empty
+    // (matches "no trend yet" graceful default). Positive → +N% in green
+    // (.up); negative → −Nkg in red (.down). Uses typographic minus
+    // (U+2212) for negatives to match the mockup's `−0.4kg` treatment.
+    function renderTrend(sel, val, unit) {
+      const el = slotEl.querySelector('[data-bind="' + sel + '"]');
+      if (!el) return;
+      if (typeof val !== 'number' || !isFinite(val) || val === 0) {
+        el.className = 'trend';
+        el.textContent = '';
+        return;
+      }
+      const sign = val > 0 ? '+' : '\u2212';
+      el.className = val > 0 ? 'trend up' : 'trend down';
+      el.textContent = sign + Math.abs(val) + unit;
+    }
+    renderTrend('lifetime-stats-trend-dist', data.trendDistance, '%');
+    renderTrend('lifetime-stats-trend-elev', data.trendElevation, '%');
+    renderTrend('lifetime-stats-trend-long', data.trendLongest, '%');
+    renderTrend('lifetime-stats-trend-bw',   data.trendWeight,   'kg');
   }
 
   function unmountLifetimeStatsWidget(slotEl) {

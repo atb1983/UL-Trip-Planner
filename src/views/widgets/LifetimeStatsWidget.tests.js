@@ -54,8 +54,9 @@ function buildMockSlot() {
     _innerHTML: '',
     _clickHandlers: {},
     _textByFingerprint: {},
+    _classNameByFingerprint: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._classNameByFingerprint = {}; },
     addEventListener(type, fn) {
       if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
       this._clickHandlers[type].push(fn);
@@ -77,6 +78,14 @@ function buildMockSlot() {
         _clickHandlers: self._clickHandlers,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
+        // className getter/setter — added for LifetimeStatsWidget trend
+        // indicators (and any future widget that toggles .up / .down classes
+        // via .className assignment). Storage mirrors _textByFingerprint so
+        // subsequent querySelector calls observe the mutation (each _mkNode
+        // returns a fresh node, so the per-node _className field would lose
+        // the value between renderTrend's write and the test's read).
+        set className(v) { self._classNameByFingerprint[fp] = String(v); },
+        get className() { return self._classNameByFingerprint[fp] || ''; },
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
@@ -154,6 +163,10 @@ async function runTests() {
         longestTrip: 85,
         avgBaseWeight: 5.8,
         level: 'Pathfinder',
+        trendDistance: 12,
+        trendElevation: 8,
+        trendLongest: 5,
+        trendWeight: -0.4,
       },
     });
     t.assert(slot._innerHTML.includes('lifetime-stats-widget'),
@@ -170,6 +183,32 @@ async function runTests() {
       'avgBaseWeight rendered as 5.8');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-level"]').textContent === 'Pathfinder',
       'level rendered as Pathfinder');
+    // Trend indicators — populated data: +12% / +8% / +5% / −0.4kg with
+    // correct .up / .down classes. Typographic minus (U+2212) for negatives.
+    var trendDistEl = slot.querySelector('[data-bind="lifetime-stats-trend-dist"]');
+    t.assert(trendDistEl, 'trendDistance pill exists in slot');
+    t.assert(trendDistEl && trendDistEl.textContent === '+12%',
+      'trendDistance text is +12%');
+    t.assert(trendDistEl && trendDistEl.className.indexOf('up') !== -1,
+      'trendDistance has .up class');
+    var trendElevEl = slot.querySelector('[data-bind="lifetime-stats-trend-elev"]');
+    t.assert(trendElevEl, 'trendElevation pill exists in slot');
+    t.assert(trendElevEl && trendElevEl.textContent === '+8%',
+      'trendElevation text is +8%');
+    t.assert(trendElevEl && trendElevEl.className.indexOf('up') !== -1,
+      'trendElevation has .up class');
+    var trendLongEl = slot.querySelector('[data-bind="lifetime-stats-trend-long"]');
+    t.assert(trendLongEl, 'trendLongest pill exists in slot');
+    t.assert(trendLongEl && trendLongEl.textContent === '+5%',
+      'trendLongest text is +5%');
+    t.assert(trendLongEl && trendLongEl.className.indexOf('up') !== -1,
+      'trendLongest has .up class');
+    var trendBwEl = slot.querySelector('[data-bind="lifetime-stats-trend-bw"]');
+    t.assert(trendBwEl, 'trendWeight pill exists in slot');
+    t.assert(trendBwEl && trendBwEl.textContent === '\u22120.4kg',
+      'trendWeight rendered as typographic-minus 0.4kg');
+    t.assert(trendBwEl && trendBwEl.className.indexOf('down') !== -1,
+      'trendWeight has .down class');
   });
 
   await tester.group('mount with no data (defensive fallback) shows zeros + default level', (t) => {
@@ -189,6 +228,16 @@ async function runTests() {
       'no data: avgBaseWeight shows 0.0');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-level"]').textContent === 'Scout',
       'no data: level defaults to Scout');
+    // Trend pills render empty when no trend data is supplied (graceful default).
+    var trendKeys = ['dist', 'elev', 'long', 'bw'];
+    trendKeys.forEach(function (k) {
+      var el = slot.querySelector('[data-bind="lifetime-stats-trend-' + k + '"]');
+      t.assert(el, 'no data: trend pill trend-' + k + ' exists in slot');
+      t.assert(el && el.textContent === '',
+        'no data: trend pill trend-' + k + ' text is empty');
+      t.assert(el && el.className === 'trend',
+        'no data: trend pill trend-' + k + ' has base .trend class (no .up / .down)');
+    });
   });
 
   await tester.group('locale="es" renders Spanish translations', (t) => {

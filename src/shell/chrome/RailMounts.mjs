@@ -44,11 +44,19 @@ const DASHBOARD_TABS = [
   { id: 'favourites',     icon: '⭐', label: 'Favourites'      },
   { id: 'trips',          icon: '📋', label: 'Trips'           },
   { id: 'gear',           icon: '🎒', label: 'Gear'            },
+  // 'gear-optimizer' id matches the panel id registered with
+  // globalRightInspector (src/panels/GearOptimizerPanel.mjs) — label
+  // uses the user-facing term "Pack Optimizer" to match the legacy
+  // Onboarding_Home.html sidebar (#sidebar-pack-optimizer).
+  { id: 'gear-optimizer', icon: '⚖️', label: 'Pack Optimizer'  },
   { id: 'celestial',      icon: '🌌', label: 'Celestial Outlook' },
   { id: 'lunar',          icon: '🌙', label: 'Lunar Forecast'  },
   { id: 'trip-history',   icon: '📜', label: 'Trip History'    },
-  { id: 'preferences',    icon: '⚙️', label: 'Preferences'    },
   { id: 'map',            icon: '🗺️', label: 'Map'             },
+  // separator:true renders a visual <li class="rail-separator"> divider
+  // before this tab, separating "content navigation" (overview–map) from
+  // the settings tab. Preferences is always last.
+  { id: 'preferences',    icon: '⚙️', label: 'Preferences', separator: true },
 ];
 
 const DESIGNING_TABS = [
@@ -200,7 +208,14 @@ function globalMountRail(container) {
     const isDeployed = tabList === DEPLOYED_TABS;
     const defaultTab = isDeployed ? DEFAULT_ACTIVE_TAB : tabList[0].id;
 
-    const tabsHtml = tabList.map((tab) => `
+    const tabsHtml = tabList.map((tab) => {
+      // Visual divider rendered BEFORE tabs marked with separator:true.
+      // role="separator" + aria-hidden (decorative — the tablist's own
+      // group label already conveys the visual grouping).
+      const sepHtml = tab.separator
+        ? '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>'
+        : '';
+      return sepHtml + `
     <li role="presentation">
       <button
         type="button"
@@ -215,7 +230,8 @@ function globalMountRail(container) {
         <span class="rail-tab-label">${tab.label}</span>
       </button>
     </li>
-  `).join('');
+  `;
+    }).join('');
 
     container.innerHTML = `
     <div class="rail-inner">
@@ -249,18 +265,24 @@ function globalMountRail(container) {
             }
             return;
           }
-          if (tab.id === 'celestial' || tab.id === 'lunar') {
-            if (typeof window !== 'undefined' && !window.__celestialLunarWarnEmitted) {
-              window.__celestialLunarWarnEmitted = true;
-              if (window.console && window.console.warn) {
-                window.console.warn('[RailMounts] ' + tab.id + ' rail tab is a placeholder — lands in a future phase.');
+          if (tab.id === 'gear') {
+            // Gear closet opens via the dedicated inline opener (defined in
+            // src/new_onboarding/Onboarding_Home.html line 3633). The
+            // previous stepMap['gear'] = 'gear-closet' fallback routed
+            // through globalChangeStep, which targets the permanently
+            // hidden #setup-view — broken since the Phase 105 shell
+            // decommission. Direct opener call mirrors the pattern used
+            // by Celestial/Lunar/Favourites/Crew/Map panels' CTA buttons.
+            if (typeof window !== 'undefined' && typeof window.globalOpenGearClosetInline === 'function') {
+              try { window.globalOpenGearClosetInline(); } catch (err) {
+                if (window.console && window.console.warn) {
+                  window.console.warn('[RailMounts] globalOpenGearClosetInline() threw:', err);
+                }
               }
             }
             return;
-          }
-          // P5.1–P5.3 — Panels mount via the inspector slot registry.
-          // Preferences (P5.1), Map (P5.2), Favourites (P5.3),
-          // Crew (P5.3), Celestial (P5.3).
+          }// PANEL_TABS includes 'celestial' + 'lunar' — no separate placeholder
+// guard above (a stale "future phase" guard was removed once panels shipped).
           var PANEL_TABS = ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer'];
           if (PANEL_TABS.indexOf(tab.id) >= 0) {
             if (typeof window !== 'undefined' && window.globalRightInspector &&
