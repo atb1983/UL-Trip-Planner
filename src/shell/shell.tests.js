@@ -865,7 +865,64 @@ async function runTests() {
     t.assert(footerHtml.includes('READY TO PLAN'), 'footer mode-pulse shows dashboard label');
   });
 
-  // ─── 19. Integration: globalMountShell applies mode-class before active-new-shell ──
+  // ─── 19. D.2 PR-N: Topbar user pill uses real identity + Pro/Dev badges ──
+  await tester.group('globalMountTopbar: D.2 PR-N — real identity resolver + avatar img + Pro/Dev pills', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    const topbarCssSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Topbar.html'), 'utf8');
+
+    // (a) Identity resolver helper exists (function declaration form).
+    t.assert(/function\s+_resolveUserIdentity\s*\(/.test(chromeSrc),
+      'ChromeMounts.mjs defines _resolveUserIdentity() helper');
+    // (b) Pill renderer helper exists (function declaration form).
+    t.assert(/function\s+_renderTopbarUserPill\s*\(/.test(chromeSrc),
+      'ChromeMounts.mjs defines _renderTopbarUserPill() helper');
+    // (c) Resolver reads __userIdentity first (canonical auth cache).
+    t.assert(/window\.__userIdentity/.test(chromeSrc),
+      '_resolveUserIdentity reads window.__userIdentity');
+    // (d) Resolver falls back to currentUser.
+    t.assert(/window\.currentUser/.test(chromeSrc),
+      '_resolveUserIdentity falls back to window.currentUser');
+    // (e) Resolver uses canonical tier + dev gates (handles undefined-isDeveloper).
+    t.assert(/globalGetUserTier/.test(chromeSrc),
+      '_resolveUserIdentity uses globalGetUserTier() canonical gate');
+    t.assert(/globalIsUserDeveloper/.test(chromeSrc),
+      '_resolveUserIdentity uses globalIsUserDeveloper() canonical gate');
+    // (f) Pill renderer creates Pro + Dev pills as direct children.
+    t.assert(/'user-avatar-pro-pill'/.test(chromeSrc) && /'user-avatar-dev-pill'/.test(chromeSrc),
+      '_renderTopbarUserPill creates Pro + Dev pill elements');
+    // (g) Pill renderer creates avatar img element when avatarUrl is set.
+    t.assert(/'topbar-user-avatar-img'/.test(chromeSrc),
+      '_renderTopbarUserPill creates img element when avatarUrl present');
+    // (h) HTML template wraps initial in a span for layered rendering.
+    t.assert(/topbar-user-avatar-initial/.test(chromeSrc),
+      'topbar HTML template wraps initial in .topbar-user-avatar-initial span');
+    // (i) Cold-start subscription: if no cache, call globalUpdateUserInfo + re-render.
+    t.assert(/globalUpdateUserInfo/.test(chromeSrc),
+      'topbar mount subscribes to globalUpdateUserInfo for cold-start refresh');
+    // (j) CSS supports avatar image + Pro/Dev pills scoped to topbar.
+    t.assert(/#shell-topbar\s+\.topbar-user-avatar-img/.test(topbarCssSrc),
+      'Topbar.html styles .topbar-user-avatar-img (image layer)');
+    t.assert(/#shell-topbar\s+\.topbar-user-avatar-initial/.test(topbarCssSrc),
+      'Topbar.html styles .topbar-user-avatar-initial (text layer)');
+    t.assert(/#shell-topbar\s+\.topbar-user-avatar\s+\.user-avatar-pro-pill/.test(topbarCssSrc),
+      'Topbar.html styles Pro pill scoped to #shell-topbar');
+    t.assert(/#shell-topbar\s+\.topbar-user-avatar\s+\.user-avatar-dev-pill/.test(topbarCssSrc),
+      'Topbar.html styles Dev pill scoped to #shell-topbar');
+    // (k) Bumped avatar size from 16px → 22px to fit Pro/Dev pills.
+    t.assert(/#shell-topbar\s+\.topbar-user-avatar\s*\{[^}]*?width:\s*22px/.test(topbarCssSrc),
+      'Topbar.html bumps .topbar-user-avatar width to 22px (was 16px)');
+    // (l) Avatar img class only appears inside _renderTopbarUserPill (dynamic),
+    // never in the static topbar template literal.
+    const imgFnIdx = chromeSrc.indexOf('function _renderTopbarUserPill');
+    const imgTplIdx = chromeSrc.indexOf('topbar-user-avatar-img');
+    t.assert(imgFnIdx !== -1 && imgTplIdx !== -1 && imgTplIdx > imgFnIdx,
+      'topbar-user-avatar-img class only appears inside _renderTopbarUserPill (not in template literal)');
+    // (m) Renderer uses modern replaceChildren() idiom (not while-loop).
+    t.assert(/avatar\.replaceChildren\(\)/.test(chromeSrc),
+      '_renderTopbarUserPill uses avatar.replaceChildren() to reset (modern idiom)');
+  });
+
+  // ─── 20. Integration: globalMountShell applies mode-class before active-new-shell ──
   await tester.group('globalMountShell: applies mode class as part of activation sequence', (t) => {
     const containers = {
       'shell':           buildMockContainer('shell'),

@@ -1103,6 +1103,117 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     tester.assert(arcContainer._innerHTML.indexOf('19:30') >= 0, 'August sunset (19:30) in integrated SVG');
   });
 
+  // ─── Group 31: D.3 PR-N — atSyncMissionLockState mirrors legacy mission-lock ────
+  //
+  // Regression test for the bug: clicking "Open Full Journal" (or any
+  // summary/journal/completed tab in the active-trip workspace) fired
+  // the toast `🔒 Complete gear checklist to proceed.` because
+  // `window.isMissionLocked` was never set on the new shell-mode flip
+  // path. The legacy `globalExecuteMissionReady` (NavigationController.html:1108-1120)
+  // sets it, but the new shell's CREATE TRIP → `globalShellMode.set('deployed')`
+  // never did. Fix: `atSyncMissionLockState(mode)` runs at the top of
+  // `globalActiveTripOnModeChange` and mirrors the legacy deploy/unlock
+  // contract exactly.
+  tester.group('Group 31 — D.3 atSyncMissionLockState syncs isMissionLocked + mission_deployed_at + lastApiResult.deployedAt', function () {
+    var fs = require('fs');
+    var path = require('path');
+    var src = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
+
+    // (a) Helper function exists (function declaration form).
+    tester.assert(/function\s+atSyncMissionLockState\s*\(\s*mode\s*\)/.test(src),
+      'atSyncMissionLockState(mode) function declaration exists in ActiveTripView.mjs');
+
+    // (b) Call site — wired from globalActiveTripOnModeChange BEFORE the canvas
+    // mount/clear branches so the lock state is set BEFORE any UI that reads it.
+    var matchFn = src.match(/function\s+globalActiveTripOnModeChange\s*\(\s*mode\s*\)\s*\{([\s\S]*?)\n\}/);
+    if (!matchFn) {
+      tester.assert(false, 'could not parse globalActiveTripOnModeChange body for call-site check');
+    } else {
+      var fnBody = matchFn[1];
+      tester.assert(/atSyncMissionLockState\s*\(\s*mode\s*\)/.test(fnBody),
+        'globalActiveTripOnModeChange calls atSyncMissionLockState(mode)');
+      tester.assert(fnBody.indexOf('if (mode === \'designing\') return') !== -1 && fnBody.indexOf('atSyncMissionLockState(mode)') > fnBody.indexOf('if (mode === \'designing\') return'),
+        'atSyncMissionLockState called AFTER the designing early-return (so it runs for deployed + non-deployed modes)');
+    }
+
+    // (c) Deployed branch sets the legacy contract flags exactly.
+    tester.assert(/isMissionLocked\s*=\s*true/.test(src), 'helper sets window.isMissionLocked = true in deployed branch');
+    tester.assert(/localStorage\.setItem\(\s*['"]is_mission_locked['"]/.test(src), 'helper persists is_mission_locked=true to localStorage');
+    tester.assert(/localStorage\.setItem\(\s*['"]mission_deployed_at['"]/.test(src), 'helper writes mission_deployed_at to localStorage');
+    tester.assert(/lastApiResult\.deployedAt\s*=\s*timestamp/.test(src), 'helper sets lastApiResult.deployedAt on the existing result');
+
+    // (d) Cleanup branch mirrors globalExecuteMissionUnlock.
+    tester.assert(/isMissionLocked\s*=\s*false/.test(src), 'helper sets window.isMissionLocked = false in non-deployed branch');
+    tester.assert(/localStorage\.removeItem\(\s*['"]is_mission_locked['"]/.test(src), 'helper removes is_mission_locked from localStorage');
+    tester.assert(/localStorage\.removeItem\(\s*['"]mission_deployed_at['"]/.test(src), 'helper removes mission_deployed_at from localStorage');
+
+    // (e) Idempotency guards prevent redundant localStorage churn.
+    tester.assert(/window\.isMissionLocked\s*===\s*true[\s\S]{0,80}return\s*;\s*\/\/\s*already locked/.test(src),
+      'deployed branch short-circuits when isMissionLocked already true');
+    tester.assert(/window\.isMissionLocked\s*===\s*false[\s\S]{0,80}return\s*;\s*\/\/\s*already unlocked/.test(src),
+      'non-deployed branch short-circuits when isMissionLocked already false');
+
+    // (f) Legacy globalSyncDeploymentUI fan-out so downstream UI
+    // (mission badge, stepper visibility, edit-details CTA) refreshes.
+    tester.assert(/globalSyncDeploymentUI\(\s*window\.lastApiResult\s*\)/.test(src),
+      'helper calls globalSyncDeploymentUI(window.lastApiResult) to sync legacy UI');
+
+    // (g) Runtime smoke check — load the helper into a vm sandbox and verify
+    // it actually mutates state the way the legacy contract expects. This is
+    // a thin integration check; the full end-to-end (mode flip → toast
+    // suppression) is verified manually in the browser.
+    var vm = require('vm');
+    // Flat sandbox — `globalThis` in vm contexts IS the sandbox itself,
+    // so the helper's `window.X` references need a `window = globalThis`
+    // alias injected at script-time (see vm.runInContext below). We expose
+    // localStorage / lastApiResult / globalSyncDeploymentUI at top level
+    // so the bare identifiers inside the helper also resolve.
+    var sandbox = {
+      localStorage: (function () {
+        var store = {};
+        return {
+          getItem: function (k) { return k in store ? store[k] : null; },
+          setItem: function (k, v) { store[k] = String(v); },
+          removeItem: function (k) { delete store[k]; }
+        };
+      })(),
+      lastApiResult: { activity: 'Hiking' },
+      globalSyncDeploymentUI: function () { /* stub */ },
+      console: { warn: function () {}, error: function () {} }
+    };
+    vm.createContext(sandbox);
+    vm.createContext(sandbox);
+    // Extract just the helper function from the source for the runtime test.
+    var helperMatch = src.match(/function\s+atSyncMissionLockState\s*\(\s*mode\s*\)\s*\{[\s\S]*?\n\}/);
+    tester.assert(helperMatch, 'extracted atSyncMissionLockState source for runtime test');
+    if (helperMatch) {
+      vm.runInContext(
+        'var window = globalThis;\n' +
+        helperMatch[0] +
+        '\n;globalThis.atSyncMissionLockState = atSyncMissionLockState;\n',
+        sandbox
+      );
+      // Initial state — not locked.
+      tester.assert(sandbox.isMissionLocked !== true, 'precondition: isMissionLocked is not true initially');
+      // Deploy path.
+      sandbox.atSyncMissionLockState('deployed');
+      tester.assert(sandbox.isMissionLocked === true, 'isMissionLocked=true after atSyncMissionLockState(\'deployed\')');
+      tester.assert(sandbox.localStorage.getItem('is_mission_locked') === 'true', 'is_mission_locked=true persisted');
+      tester.assert(typeof sandbox.localStorage.getItem('mission_deployed_at') === 'string' && sandbox.localStorage.getItem('mission_deployed_at').length > 0, 'mission_deployed_at timestamp persisted');
+      tester.assert(typeof sandbox.lastApiResult.deployedAt === 'string' && sandbox.lastApiResult.deployedAt.length > 0, 'lastApiResult.deployedAt set');
+      // Idempotent re-deploy — no throw, state unchanged.
+      var deployedAtBefore = sandbox.localStorage.getItem('mission_deployed_at');
+      sandbox.atSyncMissionLockState('deployed');
+      tester.assert(sandbox.localStorage.getItem('mission_deployed_at') === deployedAtBefore, 'idempotent re-deploy: timestamp unchanged');
+      // Cleanup path.
+      sandbox.atSyncMissionLockState('dashboard');
+      tester.assert(sandbox.isMissionLocked === false, 'isMissionLocked=false after atSyncMissionLockState(\'dashboard\')');
+      tester.assert(sandbox.localStorage.getItem('is_mission_locked') === null, 'is_mission_locked removed from localStorage');
+      tester.assert(sandbox.localStorage.getItem('mission_deployed_at') === null, 'mission_deployed_at removed from localStorage');
+      tester.assert(typeof sandbox.lastApiResult.deployedAt === 'undefined', 'lastApiResult.deployedAt deleted');
+    }
+  });
+
 const out = tester.report();
 process.stdout.write(out);
 const c = tester.counts();

@@ -1108,14 +1108,44 @@ function atWireStickyCtaBar(canvas) {
   }
   if (journalBtn) {
     journalBtn.addEventListener('click', function () {
-      // A.8 PR-N — wire the "Open Full Journal" CTA. The previous handler
-      // shipped a P5.1 placeholder toast that the user noticed and called
-      // out as a bug. Route to the existing Journal main tab via
-      // globalSwitchMainTab (same pattern as Tab_Summary.html
-      // btn-journal-ready + Onboarding sidebar).
-      // TODO(P5.x): open a Trip-Journal shared modal so the active-trip context isn't lost.
-      try { window.globalSwitchMainTab('journal'); }
-      catch (err) { console.warn('[ActiveTripView] open-full-journal click threw:', err); }
+      // D.3 PR-N — wire the "Open Full Journal" CTA to a real, shell-aware
+      // action. The legacy `globalSwitchMainTab('journal')` call routed
+      // through the legacy 5-tab result-view (`#view-journal-tab`), which
+      // is hidden in the new shell since the Phase 105 shell decommission.
+      // Now that `isMissionLocked` is set correctly (via atSyncMissionLockState),
+      // the gate passes — but the destination DOM is gone, so the click
+      // would silently no-op. The journal lives in the inspector slot
+      // (#shell-inspector) as the Quick Add Note + Latest Note cards, so
+      // "open full journal" scrolls to + focuses the inspector's input.
+      // TODO(P5.x): upgrade to a dedicated shared-modal (mirrors
+      // globalOpenAstroEventsInline pattern) for a true full-page journal.
+      try {
+        // Surface the limitation so the click isn't silently confusing —
+        // the user expected a full-page journal, we open the inspector's
+        // Quick Add Note instead. The toast is below the scroll/focus
+        // path so the inspector opens first, then the toast pops over
+        // it (visual flow: see journal, read toast, understand why).
+        if (typeof window.globalShowToast === 'function') {
+          try { window.globalShowToast('📓 Full journal panel coming soon — opening Quick Add for now', 'info'); }
+          catch (_) { /* toast is best-effort */ }
+        }
+        var insp = document.getElementById('shell-inspector');
+        var input = document.getElementById('at-journal-input');
+        if (insp) {
+          insp.classList.add('inspector-open');
+          try { insp.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
+        }
+        if (input && typeof input.focus === 'function') {
+          // 60ms delay = inspector scroll-settle + transitionend window.
+          // Magic number — bump to 120ms if focus races the smooth-scroll.
+          // preventScroll stops the focus() from re-scrolling the inspector
+          // back to top after we just smooth-scrolled it into view.
+          setTimeout(function () {
+            try { input.focus({ preventScroll: true }); }
+            catch (_) { try { input.focus(); } catch (_) {} }
+          }, 60);
+        }
+      } catch (err) { console.warn('[ActiveTripView] open-full-journal click threw:', err); }
     });
   }
   if (shareBtn) {
@@ -1141,6 +1171,14 @@ function globalActiveTripOnModeChange(mode) {
   // clear the canvas or fall through to the deployed-mode handler and mount
   // AT_CANVAS_TEMPLATE on top of the Trip Designer content.
   if (mode === 'designing') return;
+  // D.3 PR-N — sync legacy mission-lock state machine so the legacy tab-change
+  // gate at NavigationController.html:73-90 (which fires the
+  // "Complete gear checklist to proceed." / "Trip is started and locked."
+  // toasts when !window.isMissionLocked) doesn't fire incorrectly for users
+  // in the new active-trip workspace. Mirrors the legacy
+  // globalExecuteMissionReady / globalExecuteMissionUnlock blocks exactly.
+  // Idempotent: no-op when state already matches the target mode.
+  atSyncMissionLockState(mode);
   if (mode !== 'deployed') {
     const canvasClear = document.getElementById('shell-canvas');
     if (canvasClear) canvasClear.innerHTML = '';
@@ -1291,6 +1329,65 @@ function globalMountActiveTripView(canvasEl, props) {
   props = props || {};
   if (!canvasEl) return;
   try { window.globalShellMode.set('deployed'); } catch (_) {}
+}
+
+/**
+ * D.3 PR-N — Sync the legacy mission-lock state machine when the shell
+ * mode flips to/from 'deployed'. Sets `window.isMissionLocked` +
+ * `mission_deployed_at` + `lastApiResult.deployedAt` so every downstream
+ * consumer (e.g. the legacy tab-change gate at NavigationController.html:73-90,
+ * the dashboard active-trip banner, GlobalCore.html's `isLocked`
+ * derivation) sees the correct state without manual coupling per call site.
+ *
+ * Why not reuse the legacy `globalExecuteMissionReady()` directly? That
+ * function has UI side effects that the silent shell-mode flip should NOT
+ * trigger: it fires `globalFireMissionCommitSequence()` confetti, calls
+ * `globalSwitchMainTab('summary')` (which targets the legacy result-view
+ * hidden since Phase 105), sends a `NotificationCenter.tripReady()` toast,
+ * and writes via `API.rpc('setMissionLockState')`. Mirroring only the pure
+ * state-mutation lines here keeps the new shell path side-effect-free;
+ * the legacy deploy path stays the canonical entry for the legacy 5-tab
+ * result view.
+ *
+ * Idempotent: returns early when the state already matches the target
+ * mode so re-renders / mode re-broadcasts don't churn localStorage.
+ * Defensive try/catch — never break a mode flip on state-sync failure.
+ *
+ * @param {string} mode - the shell mode being transitioned to ('deployed' or anything else)
+ */
+function atSyncMissionLockState(mode) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (mode === 'deployed') {
+      if (window.isMissionLocked === true) return; // already locked — no-op
+      window.isMissionLocked = true;
+      try { window.localStorage.setItem('is_mission_locked', 'true'); } catch (_) {}
+      var now = new Date();
+      var datePart = now.toLocaleDateString('en-GB');
+      var timePart = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      var timestamp = datePart + ' ' + timePart;
+      try { window.localStorage.setItem('mission_deployed_at', timestamp); } catch (_) {}
+      if (window.lastApiResult && typeof window.lastApiResult === 'object') {
+        window.lastApiResult.deployedAt = timestamp;
+      }
+      // Sync any legacy UI components that watch the lock state (stepper
+      // visibility, "Edit Details" CTA, mission badge, etc).
+      if (typeof window.globalSyncDeploymentUI === 'function') {
+        try { window.globalSyncDeploymentUI(window.lastApiResult); } catch (_) {}
+      }
+    } else {
+      if (window.isMissionLocked === false) return; // already unlocked — no-op
+      window.isMissionLocked = false;
+      try { window.localStorage.removeItem('is_mission_locked'); } catch (_) {}
+      try { window.localStorage.removeItem('mission_deployed_at'); } catch (_) {}
+      if (window.lastApiResult && typeof window.lastApiResult === 'object') {
+        try { delete window.lastApiResult.deployedAt; } catch (_) {}
+      }
+      if (typeof window.globalSyncDeploymentUI === 'function') {
+        try { window.globalSyncDeploymentUI(window.lastApiResult); } catch (_) {}
+      }
+    }
+  } catch (_) { /* defensive — never break mount on state-sync failure */ }
 }
 
 // ─── Window-attach + bi-directional R5 binding (preserved) ──────────────────
