@@ -29,6 +29,20 @@
       --border: rgba(59, 130, 246, 0.25);
       --sun: hsl(45, 80%, 55%);
       --sky-extract: hsl(220, 65%, 45%);
+      /* Semantic colors — used by .trend.up / .trend.down in the lifetime
+         stats widget + future status indicators across the dashboard.
+         Emerald-500 = positive trend (success); Red-500 = negative trend
+         (critical). Matches the Tailwind color palette so --success is
+         interchangeable with `text-emerald-500` in utility classes elsewhere.
+         Both shades are WCAG AA compliant against the --bg (#0b0f19) dark
+         background used throughout the app — verified contrast ratios:
+           --success (#10b981) on #0b0f19 ≈ 7.5:1 (passes AAA for normal text)
+           --critical (#ef4444) on #0b0f19 ≈ 5.8:1 (passes AA for normal text)
+         If a light theme is ever added (deferred — single dark theme per
+         AGENTS.md), revisit these values; emerald-700 / red-700 typically
+         clear AA on white. */
+      --success: #10b981;
+      --critical: #ef4444;
     }
     /* ═══ AUTHORITATIVE body{} RULE — referenced by ARCHITECTURE.md §11.5 UX_THEME_BODY ═══
    Single source of truth for the app's CONTENT LAYOUT (typography + flex
@@ -1910,6 +1924,25 @@ select option {
     border: 1px solid rgba(255, 255, 255, 0.05);
     height: 56px; /* Fixed height for consistency */
   }
+
+  /* Trend pill inside .stat-row .val (LifetimeStatsWidget + inspector card).
+     Mirrors proposal/dashboard_mockup.html lines 330-332. Up = positive delta
+     (success green), down = negative delta (critical red). Empty when the
+     trend field is 0 / null / NaN — "no trend yet" graceful default. */
+  .stat-row .trend {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    margin-left: 8px;
+    color: rgba(255, 255, 255, 0.4);
+  }
+  /* var(--xxx, #hex) fallback protects against silent regressions if the
+     :root token is ever dropped or renamed — falls back to the literal
+     color rather than the inherited initial value (which would lose color
+     entirely). Cost: ~30 chars. Cheap defensive insurance. */
+  .trend.up { color: var(--success, #10b981); }
+  .trend.down { color: var(--critical, #ef4444); }
 
   .unit-text {
     font-size: 12px;

@@ -122,6 +122,22 @@
     border: 0 !important;
   }
 
+  /* Visual divider between content tabs and the settings (Preferences) tab.
+     Rendered as an empty <li class="rail-separator"> before tabs marked
+     with separator:true in DASHBOARD_TABS. role="separator" +
+     aria-orientation="horizontal" on the <li> tells screen readers this
+     is a horizontal divider (the role default would be vertical, which
+     misrepresents the orientation in a vertical tab list). pointer-events
+     none so the divider never intercepts clicks. */
+  #shell-rail .rail-separator {
+    list-style: none;
+    height: 1px;
+    margin: 8px 12px;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 0;
+    pointer-events: none;
+  }
+
   /* Mode-dependent accent override is inherited from #shell.shell-mode-*
      in Shell.html — no per-mode blocks needed here.
 
