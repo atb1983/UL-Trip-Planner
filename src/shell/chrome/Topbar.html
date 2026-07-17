@@ -26,17 +26,31 @@
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 16px !important;
+    gap: 12px !important;
     width: 100% !important;
     height: 100% !important;
+  }
+
+  #shell-topbar .topbar-left {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
+  }
+
+  #shell-topbar .topbar-right {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
   }
 
   #shell-topbar .topbar-brand {
     display: inline-flex !important;
     align-items: center !important;
-    gap: 8px !important;
+    gap: 6px !important;
     font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif !important;
-    font-size: 13px !important;
+    font-size: 12px !important;
     font-weight: 800 !important;
     letter-spacing: 0.5px !important;
     color: var(--palette-fg, #f8fafc) !important;
@@ -98,12 +112,12 @@
   #shell-topbar .topbar-shell-version {
     display: inline-flex !important;
     align-items: center !important;
-    padding: 3px 8px !important;
-    border-radius: 8px !important;
+    padding: 2px 6px !important;
+    border-radius: 6px !important;
     font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif !important;
-    font-size: 9px !important;
+    font-size: 8px !important;
     font-weight: 800 !important;
-    letter-spacing: 0.8px !important;
+    letter-spacing: 0.6px !important;
     text-transform: uppercase !important;
     background: rgba(255, 255, 255, var(--alpha-text-soft, 0.06)) !important;
     border: 1px solid var(--shell-chroma, #2ecc71) !important;
@@ -111,6 +125,60 @@
     white-space: nowrap !important;
     flex-shrink: 0 !important;
     animation: shell-version-pulse 3s ease-in-out infinite !important;
+  }
+
+  /* Context chips — compact inline pills for sunrise, location, etc.
+     P2.10: added to close the mockup gap (topbar contextual info). */
+  #shell-topbar .topbar-context-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    padding: 2px 6px !important;
+    border-radius: 4px !important;
+    font-size: 9px !important;
+    font-weight: 600 !important;
+    background: rgba(255, 255, 255, var(--alpha-text-soft, 0.06)) !important;
+    border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Sync status — small muted text. */
+  #shell-topbar .topbar-sync {
+    font-size: 9px !important;
+    font-weight: 600 !important;
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* User pill — avatar circle + name. */
+  #shell-topbar .topbar-user-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    padding: 2px 8px !important;
+    border-radius: 10px !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    background: rgba(255, 255, 255, var(--alpha-text-soft, 0.08)) !important;
+    border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.1)) !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  #shell-topbar .topbar-user-avatar {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 16px !important;
+    height: 16px !important;
+    border-radius: 50% !important;
+    background: var(--shell-chroma, #2ecc71) !important;
+    color: var(--bg, #0b0f19) !important;
+    font-size: 8px !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
   }
 
   @keyframes shell-version-pulse {

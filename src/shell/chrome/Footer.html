@@ -25,7 +25,7 @@
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 16px !important;
+    gap: 12px !important;
     width: 100% !important;
     height: 100% !important;
   }
@@ -43,6 +43,28 @@
     background: rgba(255, 255, 255, var(--alpha-text-soft, 0.06)) !important;
     border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
     flex-shrink: 0 !important;
+  }
+
+  /* Keyboard shortcut hints — P2.10 gap fix. Compact inline row
+     matching the mockup's footer shortcut strip. */
+  #shell-footer .footer-shortcuts {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+  }
+
+  #shell-footer .footer-shortcut {
+    font-size: 9px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.3px !important;
+    white-space: nowrap !important;
+    opacity: 0.7 !important;
+  }
+
+  #shell-footer .footer-shortcut-sep {
+    font-size: 9px !important;
+    opacity: 0.4 !important;
   }
 
   #shell-footer .footer-build-info {

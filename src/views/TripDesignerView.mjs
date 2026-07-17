@@ -1098,6 +1098,16 @@ function tdSetField(canvasEl, field, value) {
     if (input) {
       input.value = value;
     }
+    // P6.1: extract and store lat/lon from the value string so
+    // ActiveTripView's briefing cards (Pitches, Trends) can use
+    // trip-origin coordinates for distance-based ranking.
+    if (value && typeof value === 'string') {
+      var coordMatch = value.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+      if (coordMatch) {
+        state[field + 'Lat'] = parseFloat(coordMatch[1]);
+        state[field + 'Lon'] = parseFloat(coordMatch[2]);
+      }
+    }
   }
   tdRefreshCompletion(canvasEl, state);
   // P3.2: debounced inspector refresh.

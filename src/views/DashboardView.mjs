@@ -199,14 +199,19 @@ var SPONSOR_CARD_TEMPLATE = '<div class="insp-card sponsor-card"><div class="spo
 // which produces `SyntaxError: redeclaration of const DASH_INSPECTOR_TEMPLATE`
 // at console-load time. Scoping the name prevents the collision.
 var DASH_INSPECTOR_TEMPLATE = LIFETIME_STATS_CARD_TEMPLATE + ACHIEVEMENTS_CARD_TEMPLATE + TIPS_CARD_TEMPLATE + SPONSOR_CARD_TEMPLATE;
-// DASHBOARD_TEMPLATE wraps everything in `.dashboard-view-wrapper`
-// (2-col grid: 1fr 420px on desktop, collapses at @media max-width: 1180px
-// per the P2.4 CSS in DashboardView.html). Inspector lives in the right
-// column alongside the canvas zone (canvas-head + hero + widget grid).
-var DASHBOARD_TEMPLATE = '<div class="dashboard-view-wrapper">' +
-  '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>' +
-  '<aside class="dashboard-inspector">' + DASH_INSPECTOR_TEMPLATE + '</aside>' +
-'</div>';
+
+// --- P2.11: Inspector slot migration ---
+// When the shell's #shell-inspector slot is available, the dashboard renders
+// the canvas only (full width) and pushes the 4-card inspector into the
+// shell slot via globalRightInspector.setContent() + .open(). This matches
+// proposal/dashboard_mockup.html where the inspector is a shell-level grid
+// column (grid-template-columns: 56px 1fr 420px).
+//
+// When the slot is missing (test sandbox, minimal env), the fallback template
+// wraps the canvas + inspector in .dashboard-view-wrapper (the pre-P2.11
+// 2-col layout) so the dashboard never shows a blank right pane.
+var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
+var DASHBOARD_TEMPLATE_FALLBACK = '<div class="dashboard-view-wrapper">' + DASHBOARD_TEMPLATE + '<aside id="dashboard-inspector" class="dashboard-inspector">' + DASH_INSPECTOR_TEMPLATE + '</aside></div>';
 
 // ─── Constants & defaults ──────────────────────────────────────────────────
 
@@ -363,11 +368,34 @@ function globalMountDashboardView(canvasEl, props) {
   const stats = props.stats || globalGetDashboardHeroStats();
   const locale = props.locale || detectLocale();
 
+  // --- P2.11: Inspector slot migration ---
+  // Prefer the shell's #shell-inspector grid column. Fallback to inline
+  // rendering inside .dashboard-view-wrapper when the slot is missing.
+  const hasInspectorSlot = (typeof window !== 'undefined' && window.globalRightInspector && window.globalRightInspector.container);
+  const template = hasInspectorSlot ? DASHBOARD_TEMPLATE : DASHBOARD_TEMPLATE_FALLBACK;
+
   // Apply i18n first so the final innerHTML is locale-correct.
-  const localized = applyI18n(DASHBOARD_TEMPLATE, locale);
+  const localized = applyI18n(template, locale);
 
   // Insert into the canvas.
   canvasEl.innerHTML = localized;
+
+  // If the inspector slot is available, push the inspector content there
+  // and open the slot. The shell's CSS handles the 420px width transition.
+  let inspectorRoot = null;
+  if (hasInspectorSlot) {
+    try {
+      window.globalRightInspector.setContent(DASH_INSPECTOR_TEMPLATE);
+      window.globalRightInspector.open();
+      inspectorRoot = window.globalRightInspector.container;
+    } catch (_) { /* fall through to fallback query below */ }
+  }
+  // Query root for inspector wiring:
+  //   slot path    → #shell-inspector (full DOM, nested querySelector works)
+  //   fallback path → canvasEl (inspector is inline inside canvas, mock
+  //                   container supports nested selectors unlike the
+  //                   makeMockNode proxy returned by querySelector)
+  const inspectorQueryRoot = hasInspectorSlot ? inspectorRoot : canvasEl;
 
   // Mutate the post-render DOM:
   // - Add the time-of-day gradient class to the h1.
@@ -671,13 +699,14 @@ function globalMountDashboardView(canvasEl, props) {
 
   // Inspector pane post-mount: achievements grid + lifetime stats + tips
   // + sponsor href. Defensive try/catch wraps so any DOM mutation failure
-  // doesn't crash the whole dashboard mount.
+  // doesn't crash the whole dashboard mount. Queries target `inspectorQueryRoot`
+  // (either #shell-inspector or canvasEl in the fallback path).
 
   // Achievements grid: the grid container (#dash-ach-grid) is empty in
   // ACHIEVEMENTS_CARD_TEMPLATE; we render the 12 badges here by walking
   // ACHIEVEMENTS and assigning `.earned` vs `.locked` classes by data.
   try {
-    const grid = canvasEl.querySelector('#dash-ach-grid');
+    const grid = inspectorQueryRoot ? inspectorQueryRoot.querySelector('#dash-ach-grid') : null;
     if (grid) {
       const items = globalGetDashboardAchievements();
       let earnedCount = 0;
@@ -697,7 +726,7 @@ function globalMountDashboardView(canvasEl, props) {
         html += '<div class="' + cls + '" data-bind="ach-item" data-id="' + a.id + '" role="listitem" tabindex="0" aria-label="' + titleText + '" title="' + titleText + '">' + a.emoji + '</div>';
       }
       grid.innerHTML = html;
-      const earnedEl = canvasEl.querySelector('[data-bind="ach-count-earned"]');
+      const earnedEl = inspectorQueryRoot ? inspectorQueryRoot.querySelector('[data-bind="ach-count-earned"]') : null;
       if (earnedEl) earnedEl.textContent = String(earnedCount);
     }
   } catch (_) { /* swallow */ }
@@ -710,7 +739,7 @@ function globalMountDashboardView(canvasEl, props) {
     const repo = window.UserStatsRepository;
     const full = (repo && typeof repo.get === 'function') ? repo.get() : null;
     const setIns = function (bind, val) {
-      const el = canvasEl.querySelector('[data-bind="' + bind + '"]');
+      const el = inspectorQueryRoot ? inspectorQueryRoot.querySelector('[data-bind="' + bind + '"]') : null;
       if (el) el.textContent = String(val != null ? val : (bind === 'insp-stats-active-since' ? '--' : '0'));
     };
     if (full) {
@@ -729,7 +758,7 @@ function globalMountDashboardView(canvasEl, props) {
   // globalHasOpenWeatherKey() and swap the body variant when a key is set.
   try {
     if (globalHasOpenWeatherKey()) {
-      const weatherTipBody = canvasEl.querySelector('[data-tip-id="weather"] [data-bind="tip-body"]');
+      const weatherTipBody = inspectorQueryRoot ? inspectorQueryRoot.querySelector('[data-tip-id="weather"] [data-bind="tip-body"]') : null;
       if (weatherTipBody && window.i18nDict) {
         const variant = window.i18nDict['dashboard.inspector.tips.weather.body.hasKey'];
         if (variant) {
@@ -742,7 +771,7 @@ function globalMountDashboardView(canvasEl, props) {
   // Sponsor CTA href — applyI18n doesn't process data-i18n-href, so we
   // resolve the href manually here using the same i18n lookup pattern.
   try {
-    const sponsorLink = canvasEl.querySelector('#dash-sponsor-link');
+    const sponsorLink = inspectorQueryRoot ? inspectorQueryRoot.querySelector('#dash-sponsor-link') : null;
     if (sponsorLink && window.i18nDict && window.i18nDict['dashboard.inspector.sponsor.url']) {
       const urlDict = window.i18nDict['dashboard.inspector.sponsor.url'];
       const url = urlDict[locale] || urlDict.en || '#';
@@ -780,6 +809,10 @@ function globalUnmountDashboardView(canvasEl) {
   }
   if (typeof window.unmountRecentActivityWidget === 'function') {
     try { window.unmountRecentActivityWidget(canvasEl.querySelector('#slot-activity')); } catch (_) {}
+  }
+  // --- P2.11: Close the inspector slot so it doesn't retain stale content ---
+  if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+    try { window.globalRightInspector.close(); } catch (_) { /* best-effort */ }
   }
   canvasEl.innerHTML = '';
 }
