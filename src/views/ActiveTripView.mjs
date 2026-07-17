@@ -1098,23 +1098,35 @@ function atWireStickyCtaBar(canvas) {
   const shareBtn = canvas.querySelector('#at-cta-share');
   if (completeBtn) {
     completeBtn.addEventListener('click', function () {
-      if (window.globalShowToast && typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast('Trip marked complete', 'success'); } catch (_) {}
-      }
+      // A.8 PR-N — match the A.7/A.8 style for the 3 sticky-CTA handlers.
+      // Drops the legacy typeof-check + fallback pattern; trusts the boot
+      // order (globalShowToast is loaded by index-shell.html). console.warn
+      // instead of silent catch(_).
+      try { window.globalShowToast('Trip marked complete', 'success'); }
+      catch (err) { console.warn('[ActiveTripView] complete-trip click threw:', err); }
     });
   }
   if (journalBtn) {
     journalBtn.addEventListener('click', function () {
-      if (window.globalShowToast && typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast('Full journal panel opens in P5.1', 'info'); } catch (_) {}
-      }
+      // A.8 PR-N — wire the "Open Full Journal" CTA. The previous handler
+      // shipped a P5.1 placeholder toast that the user noticed and called
+      // out as a bug. Route to the existing Journal main tab via
+      // globalSwitchMainTab (same pattern as Tab_Summary.html
+      // btn-journal-ready + Onboarding sidebar).
+      // TODO(P5.x): open a Trip-Journal shared modal so the active-trip context isn't lost.
+      try { window.globalSwitchMainTab('journal'); }
+      catch (err) { console.warn('[ActiveTripView] open-full-journal click threw:', err); }
     });
   }
   if (shareBtn) {
-    shareBtn.addEventListener('click', function () {
-      if (window.globalShowToast && typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast('Share sheet opens in P5.x', 'info'); } catch (_) {}
-      }
+    shareBtn.addEventListener('click', function (ev) {
+      // A.8 PR-N — wire the "Share" CTA. The previous handler shipped a
+      // P5.x placeholder toast. globalShareTrip (src/views/TripMainView.html:190)
+      // is the canonical wrapper — it opens the SocialShareCard modal
+      // with a navigator.share() fallback for mobile-native share. Same
+      // pattern as Tab_Summary.html:101 btn-share-trip.
+      try { window.globalShareTrip(ev); }
+      catch (err) { console.warn('[ActiveTripView] share click threw:', err); }
     });
   }
 }

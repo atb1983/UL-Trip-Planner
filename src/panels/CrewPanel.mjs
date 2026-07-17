@@ -75,10 +75,15 @@ function crewPanelMount(slotEl, props) {
   var cta = slotEl.querySelector('#crew-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
+      // A.7 — call the real full-view opener directly. The previous
+      // A.6 fallback `globalShowPanel('crew')` was itself a self-loop
+      // (the panel ID matches the registerPanel ID) and is dead code in
+      // production (the opener always loads via CrewQuickEditor.html).
       try {
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('crew');
-        else if (typeof window.globalOpenCrewQuickEditor === 'function') window.globalOpenCrewQuickEditor();
-      } catch (_) {}
+        if (typeof window.globalOpenCrewQuickEditor === 'function') {
+          window.globalOpenCrewQuickEditor();
+        }
+      } catch (err) { console.warn('[CrewPanel] open-full click threw:', err); }
     });
   }
 }

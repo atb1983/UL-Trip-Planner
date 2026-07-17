@@ -3,16 +3,26 @@
  * ==========================================================================
  *
  * Renders recent trips from TripLogsRepository into the inspector slot.
- * Shows a list of past trips + a CTA to open the full panel.
+ * Shows a list of past trips.
  *
  * P.1: Removed auto-call to globalChangeStep('trip-logs') (opens in the
  * permanently hidden #setup-view). Content now renders in the inspector slot.
  *
+ * A.4: Unified with the other panel adapters — extract
+ * `_historyPanelBuildBodyHtml()` so `mount()` and `getContent()` both reuse
+ * the same HTML builder. Closes the missing-getContent gap.
+ *
+ * A.4 closeout: removed the "Open Full History" CTA — unlike the other 7
+ * panels (CrewEditor, MapView, CelestialDialog, LunarDialog, PreferencesDialog,
+ * etc.), HistoryPanel does NOT have a separate full-view destination. The
+ * inspector slot IS the full view. Adding a CTA that called globalShowPanel
+ * ('trip-history') would loop back to the same panel (a no-op), and no
+ * globalOpenPastTripsInline exists. The other panels' CTAs work because
+ * they each have a dedicated modal/dialog opener; this one doesn't.
+ *
  * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: src/shell/shell.tests.js
+ * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
  */
-
-var HISTORY_PANEL_ID = 'history';
 
 function _escH(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -28,27 +38,27 @@ function _formatWhenH(ts) {
   } catch (_) { return ''; }
 }
 
-function historyPanelMount(slotEl, props) {
-  if (!slotEl) return;
-  var html = '<div style="padding:16px 20px 8px">'
-    + '<div style="font-size:22px;margin-bottom:6px">📜</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Trip History</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Past trips and logs</div></div>';
-  // Read from TripLogsRepository if available.
+/**
+ * Read trips from TripLogsRepository (preferred) or localStorage cache
+ * (fallback). Pure function so `getContent()` can reuse without side effects.
+ * @returns {Array}
+ */
+function _historyPanelReadTrips() {
   var trips = [];
+  // Primary: TripLogsRepository (MongoDB-refreshed).
   try {
     var repo = window.TripLogsRepository;
     if (repo && typeof repo.getAll === 'function') {
       var all = repo.getAll();
       if (Array.isArray(all)) {
         all.sort(function (a, b) {
-          return (b.endTs || b.startTs || b.date || 0) - (a.endTs || a.startTs || a.date || 0);
+          return (b.endTs || a.startTs || a.date || 0) - (a.endTs || a.startTs || a.date || 0);
         });
         trips = all;
       }
     }
-  } catch (_) { /* fall through */ }
-  // Fallback: localStorage cache.
+  } catch (_) { /* fall through to cache */ }
+  // Fallback: localStorage cache (pre-Repository data).
   if (!trips.length) {
     try {
       var raw = window.localStorage && window.localStorage.getItem('trip_dialed_pastLogs_cache');
@@ -56,8 +66,24 @@ function historyPanelMount(slotEl, props) {
         var parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) trips = parsed;
       }
-    } catch (_) { /* fall through */ }
+    } catch (_) { /* fall through — empty array */ }
   }
+  return trips;
+}
+
+/**
+ * Build the panel body HTML string. Extracted from mount() so `getContent()`
+ * (called by `globalShowPanel('trip-history')` / globalShowPanel('history'))
+ * can return the same markup without mutating any DOM node.
+ * @param {object} [props]
+ * @returns {string} HTML markup
+ */
+function _historyPanelBuildBodyHtml(props) {
+  var html = '<div style="padding:16px 20px 8px">'
+    + '<div style="font-size:22px;margin-bottom:6px">📜</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Trip History</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Past trips and logs</div></div>';
+  var trips = _historyPanelReadTrips();
   if (trips.length) {
     for (var i = 0; i < Math.min(trips.length, 10); i++) {
       var t = trips[i];
@@ -77,7 +103,17 @@ function historyPanelMount(slotEl, props) {
     html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
       + 'No trips recorded yet.<br>Plan and complete a trip to see your history.</div>';
   }
-  slotEl.innerHTML = html;
+  return html;
+}
+
+/**
+ * Mount the Trip History panel into the inspector slot.
+ * @param {HTMLElement} slotEl
+ * @param {object} [props]
+ */
+function historyPanelMount(slotEl, props) {
+  if (!slotEl) return;
+  slotEl.innerHTML = _historyPanelBuildBodyHtml(props);
 }
 
 function historyPanelUnmount() { /* no-op */ }
@@ -86,7 +122,11 @@ function historyPanelRefresh(slotEl, props) { historyPanelMount(slotEl, props); 
 var HistoryPanel = {
   mount: historyPanelMount,
   unmount: historyPanelUnmount,
-  refresh: historyPanelRefresh
+  refresh: historyPanelRefresh,
+  // A.4 — unified with the other 7 panel adapters. Same HTML as mount(),
+  // no DOM mutation. Closes the missing-getContent gap that broke
+  // globalShowPanel('trip-history') modal fallback.
+  getContent: function (props) { return _historyPanelBuildBodyHtml(props); }
 };
 
 if (typeof window !== 'undefined') {

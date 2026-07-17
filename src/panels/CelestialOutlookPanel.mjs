@@ -88,10 +88,15 @@ function celestialPanelMount(slotEl, props) {
   var cta = slotEl.querySelector('#celestial-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
+      // A.7 — call the real full-view opener directly. The previous
+      // A.5 fallback `globalShowPanel('celestial')` was itself a self-loop
+      // (the panel ID matches the registerPanel ID) and is dead code in
+      // production (the opener always loads via ModalsController.html).
       try {
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('celestial');
-        else if (typeof window.globalOpenAstroEventsInline === 'function') window.globalOpenAstroEventsInline();
-      } catch (_) {}
+        if (typeof window.globalOpenAstroEventsInline === 'function') {
+          window.globalOpenAstroEventsInline();
+        }
+      } catch (err) { console.warn('[CelestialOutlookPanel] open-full click threw:', err); }
     });
   }
 }
