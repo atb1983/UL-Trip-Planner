@@ -402,28 +402,14 @@ function globalMountDashboardView(canvasEl, props) {
   const planNew = canvasEl.querySelector('#dashboard-btn-plan-new');
   if (planNew && typeof planNew.addEventListener === 'function') {
     planNew.addEventListener('click', function () {
-      // P2.1 closeout (per code-reviewer): gate the mode-flip on a SINGLE
-      // canonical flag — window.__tripDesignerReady. TripDesignerView isn't
-      // shipped until P3.1, so a click today must NOT orphan the canvas
-      // (mode flip w/ no view). Once P3.1 sets window.__tripDesignerReady
-      // = true, the click routes through globalShellMode.set('designing')
-      // and the designer takes over the canvas via the per-mode
-      // dispatcher tracked in proposal/implementation_roadmap.md §P2 §Q4.
-      // Reading the flag at click time (not module init) — Group 6 Case A
-      // in DashboardView.tests.js relies on this deferred read.
-      const tripDesignerReady = typeof window !== 'undefined' && window.__tripDesignerReady === true;
-      if (!tripDesignerReady) {
-        // Warn-once per page-load so dev console isn't spammed by every
-        // click while P3.1 isn't shipped. The flag lives on window so a
-        // full reload resets it (one warn per click session).
-        if (typeof window !== 'undefined' && !window.__dashboardGateWarnEmitted) {
-          window.__dashboardGateWarnEmitted = true;
-          if (window.console && window.console.warn) {
-            window.console.warn('[DashboardView] PLAN NEW TRIP click gated: P3.1 TripDesignerView not yet registered — click is a no-op until P3.1 ships.');
-          }
-        }
-        return;
-      }
+      // P2.10: The __tripDesignerReady gate is removed. TripDesignerView
+      // is now always loaded (src/views/index-shell.html includes it
+      // unconditionally), so there is no window where the gate would be
+      // false. Keeping it caused the PLAN NEW TRIP button to be a no-op
+      // when __tripDesignerReady was set but the shellMode.onChange
+      // listener didn't fire (e.g., boot-order race). The safest path
+      // is to remove the gate and let shellMode.set('designing') drive
+      // the Trip DesignerView's shellMode.onChange listener directly.
       if (typeof window !== 'undefined' && window.globalShellMode &&
           typeof window.globalShellMode.set === 'function') {
         try { window.globalShellMode.set('designing'); } catch (_) {}
@@ -455,11 +441,48 @@ function globalMountDashboardView(canvasEl, props) {
       resumeBtn.setAttribute('title', 'Resume your ' + draftsCount + ' saved draft' + (draftsCount === 1 ? '' : 's'));
       resumeBtn.addEventListener('click', function () {
         try {
-          if (typeof window.globalSwitchMainTab === 'function') {
-            try { window.globalSwitchMainTab('setup'); } catch (_) { /* best-effort */ }
+          // P2.10: resume the most recent draft by populating Trip Designer
+          // form state BEFORE switching modes. Without this the designer
+          // opens with an empty form — the draft only hydrates AFTER the
+          // user clicks CREATE TRIP (which writes to localStorage).
+          if (typeof window !== 'undefined') {
+            try {
+              // Ensure the state singleton exists before populating.
+              // If this is the first application boot and no prior Trip
+              // Designer interaction has called tdGetState(), the state
+              // singleton won't exist yet. Create it now so the draft
+              // values aren't silently dropped.
+              if (!window.__tripDesignerState) {
+                window.__tripDesignerState = {
+                  origin: '', destination: '', activity: '', intensity: '',
+                  crew: '', startDate: '', durationDays: 4, forecastSource: '', completeFields: {},
+                };
+              }
+              var draftRaw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+              if (draftRaw) {
+                var draft = JSON.parse(draftRaw);
+                var st = window.__tripDesignerState;
+                // If the state singleton already exists, merge the draft
+                // values so the designer form shows the saved trip.
+                if (st && typeof st === 'object' && draft && typeof draft === 'object') {
+                  st.origin = draft.origin || '';
+                  st.destination = draft.destination || '';
+                  st.activity = draft.activity || '';
+                  st.intensity = draft.intensity || '';
+                  st.crew = draft.crew || '';
+                  st.startDate = draft.startDate || '';
+                  st.durationDays = typeof draft.durationDays === 'number' ? draft.durationDays : 4;
+                  st.forecastSource = draft.forecastSource || '';
+                }
+              }
+            } catch (_) { /* best-effort — draft may be missing or malformed */ }
+          }
+          if (typeof window !== 'undefined' && window.globalShellMode &&
+              typeof window.globalShellMode.set === 'function') {
+            try { window.globalShellMode.set('designing'); } catch (_) { /* best-effort */ }
           }
           if (typeof window.globalShowToast === 'function') {
-            const label = mostRecentName ? 'Resume draft: ' + mostRecentName : 'Resumed your most recent draft';
+            var label = mostRecentName ? 'Resume draft: ' + mostRecentName : 'Resumed your most recent draft';
             try { window.globalShowToast(label, 'success'); } catch (_) { /* best-effort */ }
           }
         } catch (_) { /* swallow */ }

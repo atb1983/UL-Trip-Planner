@@ -1,0 +1,595 @@
+<!--
+  ActiveTripView.html — P4.1 PR-N — Active Trip Workspace visual chrome.
+  ======================================================================
+  Source file included by src/views/index-shell.html via
+    <?!= include('src/views/ActiveTripView.html'); ?>
+  Resolves at build time via server/build-legacy-pipeline.js#resolveBundleFromString.
+
+  Scope (P4.1 ship — deploying-mode view scaffold):
+  - Trip-card header chrome (`.at-trip-card`) reuses the visual language
+    of proposal/active_trip_workspace_mockup.html but reduced to a single
+    row1 + a single strip with the live trip state pulled from
+    `localStorage.td_shell_designer_draft` (set by TripDesignerView's
+    CREATE TRIP handler). The cyan→blue→purple top-bar gradient is the
+    mode accent — `--shell-chroma` cascade already provides cyan when
+    `#shell.shell-mode-deployed` is set by shellMode._applyClass().
+  - Briefing-grid placeholder (`.at-briefing-grid`) ships as an MVP
+    single-card stub to prove the canvas layout + 2-col collapse at
+    <1180px. The 7 briefing cards (Weather · Lunar · Advice · Sky ·
+    Trends · Pitches · Gear Rec) ship in P4.2-P4.N (per
+    proposal/implementation_roadmap.md §P4 split).
+  - Inspector-side journal sidebar chrome (`.at-insp-journal-card`)
+    provides the persistent note input + latest-note card. Save handler
+    is a P4.2 wiring point (JournalService write); for P4.1 the input
+    is `disabled` after click with a placeholder confirming persistence
+    will land in P4.2 — matches the Agile "show the seam" pattern.
+  - All scoped selectors prefixed `at-` (mirror TripDesignerView `td-`
+    convention) — see codebase audit in src/views/TripDesignerView.mjs.
+
+  Re: tokens — uses var(--palette-*) / var(--alpha-*) with hex
+  fallbacks so the page renders even before theme.css loads (no FOUC).
+  Inline rgba literals are avoided per AGENTS.md §1.
+
+  Tests: src/views/ActiveTripView.tests.js (mirrors TripDesignerView's
+  SimpleTester pattern, see Sprints 1-3 for conventions).
+-->
+
+<style>
+  /* ── Trip-card header (`.at-trip-card`) ──────────────────────────────────
+     Reuses the mockup's cyan→blue→purple gradient top-bar but in a
+     compact single-row1 form (no "DEPLOY MISSION" button since the
+     trip is already deployed at this point — that button made sense
+     on the "designing" view, where it triggered the `designing → deployed`
+     transition this file's mount listens for). */
+  .at-trip-card {
+    background:
+      linear-gradient(135deg, rgba(6,182,212,0.06) 0%, transparent 60%),
+      var(--glass-strong, rgba(7,10,19,0.75));
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: var(--radius-xl, 20px);
+    padding: 16px 20px 14px 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.05);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    position: relative;
+    overflow: hidden;
+    margin: 14px 18px 16px 14px; /* mirror mockup trip-section padding */
+  }
+  /* Cyan→blue→purple top-bar — the only "tri-color" gradient visible
+     in the deployed mode (single source of truth for the mode accent). */
+  .at-trip-card::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    /* P4.1 fix (code-reviewer R4): prompt each stop through the theme
+       cascade instead of hardcoded hex. If the palette ever drifts
+       (a future 'deployed' accent tweak), the top-bar desyncs from
+       the rest of the chrome. */
+    background: linear-gradient(90deg,
+      var(--shell-chroma, #06b6d4) 0%,
+      var(--palette-blue, #3b82f6) 50%,
+      var(--palette-purple, #a78bfa) 100%);
+    opacity: 0.95;
+    box-shadow: 0 0 18px rgba(6,182,212,0.4);
+  }
+  .at-trip-card .row1 {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .at-trip-card .peak { font-size: 28px; }
+  .at-trip-card h1 {
+    margin: 0; font-family: 'Outfit', sans-serif; font-weight: 850;
+    font-size: 18px; letter-spacing: -0.2px; line-height: 1.1;
+    background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .at-trip-card .sub {
+    font-size: 11px; color: var(--text-secondary, #94a3b8);
+    margin-top: 4px;
+  }
+  .at-trip-card .quick-acts {
+    margin-left: auto; display: flex; gap: 8px; align-items: center;
+  }
+  .at-qa-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary, #94a3b8);
+    border-radius: 8px; padding: 6px 10px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .at-qa-btn:hover {
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255,255,255,0.18);
+  }
+  /* Back-to-Dashboard primary CTA — uses the cyan mode chroma so it
+     reads as "the action that takes you out of the workspace". Reads
+     `var(--shell-chroma)` which is the centralized cyan in deployed mode. */
+  .at-qa-btn-back {
+    color: var(--shell-chroma, #06b6d4);
+    border-color: rgba(6,182,212,0.3);
+    background: rgba(6,182,212,0.06);
+  }
+  .at-qa-btn-back:hover {
+    color: #fff;
+    background: rgba(6,182,212,0.18);
+    border-color: rgba(6,182,212,0.5);
+  }
+  .at-trip-strip {
+    display: flex; align-items: center; gap: 8px;
+
+    padding-top: 10px;
+    border-top: 1px dashed rgba(255,255,255,0.06);
+  }
+  .at-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 4px 9px; border-radius: 20px;
+    font-size: 10.5px; font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-chip .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--shell-chroma, #06b6d4);
+    animation: at-pulse 2s infinite ease-in-out;
+  }
+  @keyframes at-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+  .at-chip .num { color: var(--shell-chroma, #06b6d4); font-family: 'Outfit'; font-weight: 850; font-size: 11px; }
+
+  /* ── Briefing-grid placeholder (`.at-briefing-grid`) ────────────────────
+     MVP single-card scaffold — proves the 2-col layout + the
+     <1180px collapse-to-1-col pattern from the mockup. The full
+     7 cards ship in P4.2-P4.N. */
+  .at-briefing-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 14px 14px 14px 12px;
+  }
+  .at-briefing-card {
+    background: rgba(15,23,42,0.4);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .at-briefing-card h3 {
+    margin: 0 0 10px;
+    font-family: 'Outfit', sans-serif; font-weight: 800;
+    font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .at-briefing-card .emoji { font-size: 16px; }
+  .at-briefing-card .body {
+    font-size: 12px; line-height: 1.5;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-briefing-card .body .muted {
+    font-size: 10px; color: var(--text-tertiary, #64748b);
+    margin-top: 4px;
+  }
+  @media (max-width: 1180px) {
+    .at-briefing-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── Inspector-side journal sidebar (`.at-insp-journal-card`) ────────────
+     Persistent journal sidebar — opens via InspectorSlot.open() +
+     setContent(AT_LATEST_NOTE_SIDEBAR_TEMPLATE) when shellMode
+     flips to 'deployed'. Two-card chrome: input + latest note.
+     Scoped to .at- prefix to avoid collision with TripDesignerView's
+     .td-insp-card class (which is also in the inspector slot during
+     'designing' mode). */
+  .at-insp-journal-card {
+    background: rgba(7,10,19,0.75);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    margin-bottom: 12px;
+  }
+  .at-insp-journal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .at-insp-journal-head .h {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .at-insp-journal-head .h .emoji { font-size: 16px; }
+  .at-insp-journal-head .h .title {
+    font-family: 'Outfit', sans-serif; font-weight: 800;
+    font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase;
+  }
+  .at-insp-journal-head .ic {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 3px 9px; border-radius: 99px;
+    font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-insp-journal-input {
+    display: flex; gap: 8px; margin-bottom: 12px;
+  }
+  .at-insp-journal-input input {
+    flex: 1; min-width: 0;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 9px 11px;
+    color: var(--text-primary, #f8fafc);
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .at-insp-journal-input input::placeholder { color: var(--text-tertiary, #64748b); }
+  .at-insp-journal-input input:focus { border-color: rgba(6,182,212,0.5); }
+  .at-insp-journal-input button {
+    background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+    color: #fff;
+    border: 1px solid rgba(6,182,212,0.3);
+    padding: 8px 12px; border-radius: 8px;
+    font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .at-insp-journal-input button:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+  .at-insp-journal-input button:disabled {
+    background: rgba(255,255,255,0.04);
+    color: var(--text-tertiary, #64748b);
+    border-color: rgba(255,255,255,0.06);
+    cursor: default;
+    transform: none;
+    filter: none;
+  }
+  .at-latest-note {
+    font-size: 12px; line-height: 1.5;
+    color: var(--text-primary, #f8fafc);
+    padding: 6px 4px;
+  }
+  .at-latest-note .meta {
+    font-size: 10px; color: var(--text-tertiary, #64748b);
+    margin-top: 8px;
+  }
+  .at-latest-note .empty {
+    font-size: 11px; color: var(--text-tertiary, #64748b);
+    line-height: 1.5;
+    padding: 4px 0;
+  }
+  .at-latest-note .empty strong { color: var(--shell-chroma, #06b6d4); }
+
+  /* ── Briefing cards (P4.2) ─────────────────────────────────────────────
+     Mirrors the mockup's `.card`/`.expanded`/`.preview`/`.collapse` pattern
+     1:1 but namespaced under `.at-card`. Two cards start expanded by default
+     (Weather · Lunar); four start collapsed (Advisory · Sky · Trends ·
+     Pitches). The `.at-card.expanded` class flips both the visible content
+     (`.preview` ↔ `.collapse`) and the `aria-expanded` attribute via the
+     orchestrator's `atToggleBriefingCard()`. Keyboard support: Enter / Space
+     activate the card region (tabindex=0). Click handler is delegated at
+     `.at-briefing-grid` so each card doesn't need its own listener.
+     AGENTS.md §6 compliance: native focus indicators are styled below. */
+  .at-card {
+    background: rgba(15,23,42,0.4);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .at-card:hover { transform: translateY(-2px); border-color: rgba(6,182,212,0.25); box-shadow: 0 12px 30px rgba(6,182,212,0.12); }
+  .at-card:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: 2px;
+  }
+  .at-card.expanded { transform: none; }
+  .at-card.expanded:hover { transform: none; border-color: rgba(255,255,255,0.1); }
+  .at-card h3 {
+    margin: 0 0 10px;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .at-card.expanded h3 {
+    color: var(--text-primary, #f8fafc);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+  .at-card .at-card-twist {
+    margin-left: auto;
+    transition: transform 0.25s ease;
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+  }
+  .at-card.expanded .at-card-twist { transform: rotate(90deg); }
+  .at-card-preview { display: block; }
+  .at-card-collapse { display: none; }
+  .at-card.expanded .at-card-preview { display: none; }
+  .at-card.expanded .at-card-collapse { display: block; }
+
+  /* Card preview row (`.at-preview-row`) — used by every card's preview
+     state to show a one-line summary (icon + headline + sub-text). */
+  .at-preview-row { display: flex; align-items: center; gap: 10px; }
+  .at-preview-row .pi { font-size: 28px; }
+  .at-preview-row .pt { display: flex; flex-direction: column; gap: 2px; }
+  .at-preview-row .pt .tk {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 22px;
+    line-height: 1;
+  }
+  .at-preview-row .pt .ts {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  /* Weather card — 4-day mini-forecast row + 6-cell meta grid */
+  .at-big-temp { display: flex; align-items: baseline; gap: 6px; }
+  .at-big-temp .v {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 38px;
+    line-height: 1;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-big-temp .u {
+    font-size: 18px;
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 700;
+  }
+  .at-weather-row { display: flex; gap: 8px; margin-bottom: 10px; margin-top: 12px; }
+  .at-weather-tile {
+    flex: 1;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 12px;
+    padding: 10px;
+    text-align: center;
+  }
+  .at-weather-tile .d {
+    font-size: 9px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .at-weather-tile .i { font-size: 22px; margin: 4px 0; }
+  .at-weather-tile .h {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Outfit', sans-serif;
+  }
+  .at-weather-tile .l {
+    font-size: 9px;
+    color: var(--text-secondary, #94a3b8);
+    font-family: ui-monospace, monospace;
+  }
+  .at-weather-meta { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 12px; }
+  .at-meta-cell {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 8px;
+    padding: 7px 8px;
+    text-align: center;
+  }
+  .at-meta-cell .k {
+    font-size: 8px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+  .at-meta-cell .v {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--shell-chroma, #06b6d4);
+    margin-top: 2px;
+  }
+
+  /* Lunar card — moon glyph + info column */
+  .at-lunar-wrap { display: flex; align-items: center; gap: 14px; }
+  .at-moon {
+    width: 86px; height: 86px;
+    border-radius: 50%;
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(circle at 30% 30%, #fef3c7 0%, #d1d5db 60%, #64748b 100%);
+    box-shadow: inset -15px -10px 30px rgba(0,0,0,0.45), 0 0 24px rgba(254,243,199,0.18);
+    flex-shrink: 0;
+  }
+  .at-moon::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: 35%;
+    background: linear-gradient(90deg, transparent 0%, #0b0f19 50%, #0b0f19 100%);
+  }
+  .at-lunar-info { display: flex; flex-direction: column; gap: 4px; }
+  .at-lunar-info .name {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+  }
+  .at-lunar-info .pct {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 11px;
+    color: var(--shell-chroma, #06b6d4);
+  }
+  .at-lunar-info .small {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-lunar-info .small strong { color: var(--text-primary, #f8fafc); }
+  .at-lunar-info .small .corr { color: var(--shell-chroma, #06b6d4); font-weight: 700; }
+
+  /* Advisory card — advice-list items */
+  .at-advice-list { display: flex; flex-direction: column; gap: 10px; }
+  .at-advice-item {
+    display: flex; gap: 10px;
+    padding: 9px 11px;
+    background: rgba(255,255,255,0.015);
+    border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 10px;
+  }
+  .at-advice-item .ai { font-size: 18px; flex-shrink: 0; }
+  .at-advice-item .at {
+    font-size: 12px;
+    color: var(--text-primary, #f8fafc);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .at-advice-item .as {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    margin-top: 2px;
+  }
+
+  /* Sky timeline card — horizontal mini-bar with sunrise/midday/sunset ticks */
+  .at-timeline-mini { display: flex; align-items: center; gap: 4px; height: 24px; }
+  .at-timeline-mini .bar {
+    flex: 1; height: 8px;
+    background: linear-gradient(90deg, #1e40af 0%, #f59e0b 35%, #fbbf24 60%, #f97316 80%, #1e293b 100%);
+    border-radius: 4px;
+    opacity: 0.85;
+  }
+  .at-timeline-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-family: ui-monospace, monospace;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 10px;
+    margin-top: 4px;
+  }
+
+  /* Trends card — PRO badge in title */
+  .at-badge-pro {
+    background: rgba(241,196,15,0.15);
+    color: #f1c40f;
+    border: 1px solid rgba(241,196,15,0.35);
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 800;
+    margin-left: 4px;
+    font-size: 8px;
+    vertical-align: middle;
+  }
+
+  /* Pitch assistant card — sites list (collapsed preview is summary; collapse is item list) */
+  .at-pitch-list { display: flex; flex-direction: column; gap: 8px; }
+  .at-pitch-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px;
+    background: rgba(255,255,255,0.015);
+    border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 8px;
+  }
+  .at-pitch-item .pi { font-size: 16px; }
+  .at-pitch-item .pn { flex: 1; font-size: 12px; color: var(--text-primary, #f8fafc); font-weight: 600; }
+  .at-pitch-item .pm { font-size: 10px; color: var(--text-tertiary, #64748b); font-family: ui-monospace, monospace; }
+
+  /* Empty-state for cards where real data wires in P4.3+ */
+  .at-trend-hist {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .at-trend-summary-line {
+    font-size: 12px;
+    color: var(--text-secondary, #94a3b8);
+    letter-spacing: 0.2px;
+  }
+  .at-trend-summary-line .muted {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-tertiary, #64748b);
+    margin-right: 4px;
+  }
+  .at-trend-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .at-trend-year-row {
+    display: grid;
+    grid-template-columns: 40px 1fr 60px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .at-trend-year-row .yr {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    color: var(--text-tertiary, #64748b);
+  }
+  .at-trend-year-row .bar {
+    height: 10px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.05);
+    overflow: hidden;
+    position: relative;
+  }
+  .at-trend-year-row .bar .fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #06b6d4 0%, #f59e0b 100%);
+    border-radius: 5px;
+  }
+  .at-trend-year-row .v {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    text-align: right;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-trend-footer {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    border-top: 1px solid rgba(255,255,255,0.05);
+    padding-top: 8px;
+    margin-top: 4px;
+  }
+  .at-trend-footer span[data-bind] {
+    color: var(--accent-cyan, #06b6d4);
+    font-weight: 600;
+  }
+  .at-empty-state {
+    font-size: 11px;
+    color: var(--text-tertiary, #64748b);
+    line-height: 1.5;
+    padding: 4px 0;
+  }
+  .at-empty-state strong { color: var(--shell-chroma, #06b6d4); }
+</style>

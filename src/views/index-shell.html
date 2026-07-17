@@ -960,6 +960,12 @@
         the `canvas` slot (single-slot pattern: unregister dashboard first).
         Test surface: src/views/TripDesignerView.tests.js. -->
    <?!= include('src/views/TripDesignerView'); ?>
+   <!-- P4.1 PR-N: Active Trip Workspace visual chrome (deploy-mode view). Same
+        ChromeMounts pattern as TripDesignerView/DashboardView — owns its
+        own inner <style> block. The orchestrator .mjs is included in the
+        type=module <script> block below. Test surface:
+        src/views/ActiveTripView.tests.js. -->
+   <?!= include('src/views/ActiveTripView'); ?>
 
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
@@ -974,6 +980,12 @@
      TripLogsRepository is unavailable (test sandbox, pre-auth). */
   <?!= include('src/repositories/UserStatsRepository.mjs'); ?>
   <?!= include('src/repositories/AchievementRepository.mjs'); ?>
+  /* P4.4 PR-N: ClimateTrendsRepository — 8-year climate-trend delta estimator.
+     IIFE attaches to window.ClimateTrendsRepository at module init. Loaded
+     BEFORE ActiveTripView.mjs so atHydrateTrendsCard finds the repo at
+     mount time. Falls back to deterministic synthesis when the repo is
+     unavailable (test sandbox, pre-auth). */
+  <?!= include('src/repositories/ClimateTrendsRepository.mjs'); ?>
 
   /* P2.1 closeout: DashboardView orchestrator + 3 widget .mjs files. All
        use the window-attached pattern (no ESM import/export) so they're
@@ -1001,6 +1013,13 @@
         Loaded BEFORE globalMountShell.mjs so the registration lands in
         module scope before mount dispatch. */
    <?!= include('src/views/TripDesignerView.mjs'); ?>
+   /* P4.1 PR-N: ActiveTripView orchestrator (deploy-mode view). Listens for
+       shellMode.onChange('deployed') to mount the canvas + open the
+       InspectorSlot with the persistent journal sidebar. Registered BEFORE
+       globalMountShell.mjs so the mode-change subscription fires on the
+       same code path as TripDesignerView's CREATE TRIP → set('deployed')
+       transition. Test surface: src/views/ActiveTripView.tests.js. */
+   <?!= include('src/views/ActiveTripView.mjs'); ?>
    <?!= include('src/shell/globalMountShell.mjs'); ?>
   if (typeof document !== 'undefined') {
     const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')

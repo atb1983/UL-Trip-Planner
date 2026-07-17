@@ -310,10 +310,10 @@ async function runTests() {
       'TripDesignerView.mjs has NO `import ...;` statements (GAS include-pipeline GOTCHA)');
     t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
       'TripDesignerView.mjs has NO `export ...` statements (window-attached pattern)');
-    t.assert(/globalShellRegistry\.register\(\s*['"]canvas['"]/.test(mjsSrc),
-      'auto-registers the `canvas` slot with globalShellRegistry');
-    t.assert(/globalShellRegistry\.unregister\(\s*['"]canvas['"]/.test(mjsSrc),
-      'unregisters the prior canvas owner before re-registering (single-slot pattern)');
+    t.assert(/globalShellMode\.onChange\(/.test(mjsSrc),
+      'P2.10: registers a shellMode.onChange listener instead of hijacking the canvas slot');
+    t.assert(/window\.globalMountDashboardView/.test(mjsSrc),
+      'P2.10: re-mounts DashboardView when mode transitions away from designing');
     t.assert(/window\.globalMountTripDesignerView\s*=/.test(mjsSrc),
       'mount function attached to window.globalMountTripDesignerView');
     t.assert(/window\.globalUnmountTripDesignerView\s*=/.test(mjsSrc),

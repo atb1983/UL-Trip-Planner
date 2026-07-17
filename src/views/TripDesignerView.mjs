@@ -39,7 +39,9 @@
  * Conventions (mirrors DashboardView.mjs + RailMounts.mjs):
  *   - NO `import` statements (GAS include-pipeline gotcha).
  *   - NO `export` statements (window-attached; tests use vm.runInContext).
- *   - Auto-registers itself with globalShellRegistry at module init.
+ *   - P2.10: listens for shellMode.onChange instead of auto-registering
+ *     the canvas slot. DashboardView owns the canvas by default; Trip
+ *     Designer mounts when shellMode flips to 'designing'.
  *
  * Tests: src/views/TripDesignerView.tests.js
  */
@@ -59,6 +61,7 @@ var HEADER_TEMPLATE = `
       <div class="sub" data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</div>
     </div>
     <div class="quick-acts">
+      <button type="button" class="td-qa-btn td-qa-btn-back" id="td-btn-back" aria-label="Back to Dashboard">⬅️ Dashboard</button>
       <button type="button" class="td-qa-btn" id="td-btn-favourites" data-i18n="designer.action.favourites">🌟 Favourites</button>
       <button type="button" class="td-qa-btn" id="td-btn-drafts" data-i18n="designer.action.drafts">📂 Saved Drafts</button>
       <button type="button" class="td-qa-btn" id="td-btn-preset" data-i18n="designer.action.preset">✏️ Save as Preset</button>
@@ -521,6 +524,16 @@ var DURATION_MAX = 7;
 // Default start date — next Friday 06:00 (mockup uses Aug 14). Deterministic
 // in tests via props.startDateOverride.
 var DESIGNER_DRAFT_KEY = 'td_shell_designer_draft';
+// P4.1 reviewer R5 (ActiveTripView Round-2): TripDesignerView is the
+// SOURCE OF TRUTH for the trip draft localStorage key. Pin the canonical
+// value on `window.__tdDesignerDraftKey` so ActiveTripView (and any
+// future view that needs to read the draft) can cross-check + adopt it
+// rather than redeclaring its own. Done at module-load because
+// TripDesignerView is included BEFORE ActiveTripView in index-shell.html,
+// guaranteeing the pin is in place before any consumer reads it.
+if (typeof window !== 'undefined') {
+  window.__tdDesignerDraftKey = DESIGNER_DRAFT_KEY;
+}
 
 // ─── P3.3 Preset definitions ─────────────────────────────────────────────
 // Each preset fills the form with a known good starting point. Custom is
@@ -619,11 +632,18 @@ function globalMountTripDesignerView(canvasEl, props) {
   const localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
   canvasEl.innerHTML = localized;
 
-  // Seed the start-date input with a deterministic default (next Friday
-  // 06:00) unless the caller overrides it (tests pass a fixed value).
+  // Read form state early so the start-date input can reflect a
+  // pre-populated value (P2.10: Resume draft populates state before
+  // mount fires).
+  const state = tdGetState();
+
+  // Seed the start-date input with the state's saved value, falling
+  // back to the deterministic default (next Friday 06:00) unless the
+  // caller overrides it (tests pass a fixed value).
   const startDateInput = canvasEl.querySelector('#td-start');
   if (startDateInput) {
-    startDateInput.value = props.startDateOverride || tdDefaultStartISO();
+    var existingStart = (state && state.startDate) ? state.startDate : '';
+    startDateInput.value = props.startDateOverride || existingStart || tdDefaultStartISO();
   }
 
   // Wire all interactive controls.
@@ -634,7 +654,6 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdWireConditions(canvasEl);
 
   // Recompute completion state + reflect it in the strip + CREATE button.
-  const state = tdGetState();
   tdRefreshCompletion(canvasEl, state);
 
   // P3.2: Open inspector + initial live preview render.
@@ -669,6 +688,17 @@ function tdDefaultStartISO() {
 // ─── Header wiring ──────────────────────────────────────────────────────────
 
 function tdWireHeader(canvasEl) {
+  // Back to Dashboard — close inspector + flip mode.
+  const backBtn = canvasEl.querySelector('#td-btn-back');
+  if (backBtn && typeof backBtn.addEventListener === 'function') {
+    backBtn.addEventListener('click', function () {
+      tdInspectorClose();
+      if (typeof window !== 'undefined' && window.globalShellMode &&
+          typeof window.globalShellMode.set === 'function') {
+        try { window.globalShellMode.set('dashboard'); } catch (_) {}
+      }
+    });
+  }
   // CREATE TRIP — P3.2: stores a trip draft + shows success toast.
   const createBtn = canvasEl.querySelector('#td-btn-create');
   if (createBtn && typeof createBtn.addEventListener === 'function') {
@@ -706,20 +736,27 @@ function tdWireHeader(canvasEl) {
       }
     });
   }
-  // Favourites / Saved Drafts / Save as Preset — placeholder n/o handlers.
-  ['#td-btn-favourites', '#td-btn-drafts', '#td-btn-preset'].forEach(function (sel) {
-    const b = canvasEl.querySelector(sel);
-    if (b && typeof b.addEventListener === 'function') {
-      b.addEventListener('click', function () {
-        if (typeof window !== 'undefined' && !window.__tdHeaderWarnEmitted) {
-          window.__tdHeaderWarnEmitted = true;
-          if (window.console && window.console.warn) {
-            window.console.warn('[TripDesignerView] Header action (' + sel + ') is a placeholder in P3.1.');
-          }
-        }
-      });
-    }
-  });
+  // ── P5.0: Favourites — open the saved-location picker dialog ────────
+  const favBtn = canvasEl.querySelector('#td-btn-favourites');
+  if (favBtn && typeof favBtn.addEventListener === 'function') {
+    favBtn.addEventListener('click', function () {
+      tdOpenFavouriteLocations();
+    });
+  }
+  // ── P5.0: Saved Drafts — load the most recent draft into the form ───
+  const draftsBtn = canvasEl.querySelector('#td-btn-drafts');
+  if (draftsBtn && typeof draftsBtn.addEventListener === 'function') {
+    draftsBtn.addEventListener('click', function () {
+      tdLoadMostRecentDraft(canvasEl);
+    });
+  }
+  // ── P5.0: Save as Preset — persist current form as a named preset ───
+  const presetBtn = canvasEl.querySelector('#td-btn-preset');
+  if (presetBtn && typeof presetBtn.addEventListener === 'function') {
+    presetBtn.addEventListener('click', function () {
+      tdSaveAsPreset(canvasEl);
+    });
+  }
   // P3.3: Quick presets — select one + fill form from preset data.
   const presets = canvasEl.querySelectorAll('#td-presets .td-preset');
   for (let i = 0; i < presets.length; i++) {
@@ -739,14 +776,18 @@ function tdWireHeader(canvasEl) {
       tdClearForm(canvasEl);
     });
   }
-  // Add key hint — warn-once placeholder (P5 Preferences panel owns it).
+  // Add key hint — opens Preferences → Integrations if the global
+  // handler exists (defined in src/new_onboarding/Onboarding_Home.html).
   const addKey = canvasEl.querySelector('#td-add-key');
   if (addKey && typeof addKey.addEventListener === 'function') {
     addKey.addEventListener('click', function () {
-      if (typeof window !== 'undefined' && !window.__tdAddKeyWarnEmitted) {
-        window.__tdAddKeyWarnEmitted = true;
-        if (window.console && window.console.warn) {
-          window.console.warn('[TripDesignerView] Add OpenWeather key → opens Preferences → Integrations (P5).');
+      if (typeof window !== 'undefined') {
+        if (typeof window.globalOpenPreferencesInline === 'function') {
+          try { window.globalOpenPreferencesInline('integrations'); } catch (_) {}
+        } else if (typeof window.globalOpenPreferencesModal === 'function') {
+          try { window.globalOpenPreferencesModal('integrations'); } catch (_) {}
+        } else if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Open Preferences → Integrations to add your API key.', 'info');
         }
       }
     });
@@ -756,34 +797,25 @@ function tdWireHeader(canvasEl) {
 // ─── Section 1: Where ───────────────────────────────────────────────────────
 
 function tdWireWhere(canvasEl) {
+  // ── Origin — geolocate + reverseGeocode (fallback: typed prompt) ───
   const origin = canvasEl.querySelector('#td-origin');
   if (origin && typeof origin.addEventListener === 'function') {
     origin.addEventListener('click', function () {
-      // P3.1: open the favourite-location picker is deferred; accept a typed
-      // value via window.prompt for now (functional, no orphan). The mockup
-      // wires this to globalRequestHomeLocation() — P3.3 wiring point.
-      const val = (typeof window !== 'undefined' && typeof window.prompt === 'function')
-        ? window.prompt('Origin location') : 'Origin';
-      if (val) tdSetField(canvasEl, 'origin', val);
+      tdRequestLocation(canvasEl, 'origin');
     });
   }
+  // ── Destination — same pattern as origin (optional) ─────────────────
   const dest = canvasEl.querySelector('#td-dest');
   if (dest && typeof dest.addEventListener === 'function') {
     dest.addEventListener('click', function () {
-      const val = (typeof window !== 'undefined' && typeof window.prompt === 'function')
-        ? window.prompt('Destination location (optional)') : '';
-      if (val) tdSetField(canvasEl, 'destination', val);
+      tdRequestLocation(canvasEl, 'destination');
     });
   }
+  // ── Favourite locations picker (opens saved-location dialog) ────────
   const fav = canvasEl.querySelector('#td-origin-fav');
   if (fav && typeof fav.addEventListener === 'function') {
     fav.addEventListener('click', function () {
-      if (typeof window !== 'undefined' && !window.__tdFavWarnEmitted) {
-        window.__tdFavWarnEmitted = true;
-        if (window.console && window.console.warn) {
-          window.console.warn('[TripDesignerView] Favourite locations picker opens in P5 (Favourites panel).');
-        }
-      }
+      tdOpenFavouriteLocations();
     });
   }
 }
@@ -825,10 +857,18 @@ function tdWireWhat(canvasEl) {
   const crewCfg = canvasEl.querySelector('#td-crew-config');
   if (crewCfg && typeof crewCfg.addEventListener === 'function') {
     crewCfg.addEventListener('click', function () {
-      if (typeof window !== 'undefined' && !window.__tdCrewWarnEmitted) {
+      // CrewQuickEditor is opened via the shared-modal system.
+      // The CrewQuickEditor.html component is included in index-shell.html
+      // and exposes globalMountCrewQuickEditor on window.
+      if (typeof window !== 'undefined' && typeof window.globalMountCrewQuickEditor === 'function') {
+        try {
+          var state = tdGetState();
+          window.globalMountCrewQuickEditor({ crew: state.crew || 'solo', name: state.origin || 'New Trip' });
+        } catch (_) {}
+      } else if (typeof window !== 'undefined' && !window.__tdCrewWarnEmitted) {
         window.__tdCrewWarnEmitted = true;
         if (window.console && window.console.warn) {
-          window.console.warn('[TripDesignerView] Crew configuration modal opens in P5 (Crew panel).');
+          window.console.warn('[TripDesignerView] Crew configuration modal not loaded (CrewQuickEditor.html).');
         }
       }
     });
@@ -1351,6 +1391,190 @@ function tdClearForm(canvasEl) {
   tdScheduleInspectorRefresh(canvasEl);
 }
 
+// ─── P5.0: Placeholder wiring helpers ───────────────────────────────────────
+
+/**
+ * Request a geolocated location name via the browser GPS + reverseGeocode
+ * RPC. Falls back to a typed prompt if geolocation is unavailable.
+ * @param {Element} canvasEl — the #shell-canvas container
+ * @param {string} field — 'origin' or 'destination'
+ */
+function tdRequestLocation(canvasEl, field) {
+  if (typeof window === 'undefined') return;
+  var label = field === 'origin' ? 'Origin' : 'Destination';
+
+  // Try the geolocation path first (same pattern as globalRequestHomeLocation).
+  if (typeof navigator !== 'undefined' && navigator.geolocation &&
+      typeof navigator.geolocation.getCurrentPosition === 'function') {
+    try {
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          var lat = pos.coords.latitude;
+          var lon = pos.coords.longitude;
+          // Reverse geocode via the existing RPC contract.
+          if (window.API && typeof window.API.rpc === 'function') {
+            window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
+              .then(function (name) {
+                if (name && typeof name === 'string') {
+                  tdSetField(canvasEl, field, name);
+                } else {
+                  // RPC returned empty — fall through to formatted coords.
+                  tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+                }
+              })
+              .catch(function () {
+                // RPC failed — use formatted coords as fallback.
+                tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+              });
+          } else {
+            tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+          }
+        },
+        function () {
+          // Geolocation denied or failed — fall back to typed prompt.
+          if (typeof window.prompt === 'function') {
+            var val = window.prompt(label + ' location');
+            if (val) tdSetField(canvasEl, field, val);
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+      return;
+    } catch (_) { /* fall through to prompt */ }
+  }
+  // Fallback: typed prompt (works in all environments including tests).
+  if (typeof window.prompt === 'function') {
+    var val = window.prompt(label + ' location');
+    if (val) tdSetField(canvasEl, field, val);
+  }
+}
+
+/**
+ * Open the saved-location picker. The DialogSavedLocation flow is a
+ * GAS HtmlService dialog — it opens via the legacy modal stack, not the
+ * new shared-modal. For the new shell, show a toast directing users to
+ * Preferences → Favourites until the dialog is ported to the shell.
+ */
+function tdOpenFavouriteLocations() {
+  if (typeof window === 'undefined') return;
+  if (typeof window.globalShowToast === 'function') {
+    window.globalShowToast('Saved Locations opens from Preferences → Favourites (P5 integration pending).', 'info');
+  }
+}
+
+/**
+ * Load the most recent draft from localStorage and populate the form
+ * without a full re-mount. Updates state + individual form elements.
+ * Mirrors the DashboardView Resume button logic (P2.10).
+ */
+function tdLoadMostRecentDraft(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined') return;
+  try {
+    var raw = window.localStorage && window.localStorage.getItem(DESIGNER_DRAFT_KEY);
+    if (!raw) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('No saved draft found. Fill out the form to create one!', 'info');
+      }
+      return;
+    }
+    var draft = JSON.parse(raw);
+    var st = tdGetState();
+    st.origin = draft.origin || '';
+    st.destination = draft.destination || '';
+    st.activity = draft.activity || '';
+    st.intensity = draft.intensity || '';
+    st.crew = draft.crew || '';
+    st.startDate = draft.startDate || '';
+    st.durationDays = typeof draft.durationDays === 'number' ? draft.durationDays : 4;
+    st.forecastSource = draft.forecastSource || '';
+
+    // Update individual form elements without a full re-mount.
+    // Reuse existing helpers to avoid duplication.
+    if (st.origin) tdSetField(canvasEl, 'origin', st.origin);
+    if (st.destination) tdSetField(canvasEl, 'destination', st.destination);
+    tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdRestoreRadioGroup(canvasEl, '#td-crew-grid .td-crew-opt', 'data-crew', st.crew);
+    tdRestoreRadioGroup(canvasEl, '#td-forecast-grid .td-radio-opt', 'data-forecast', st.forecastSource);
+    // Start date input.
+    var startInput = canvasEl.querySelector('#td-start');
+    if (startInput && st.startDate) startInput.value = st.startDate;
+    // Duration slider — reuse tdSetDuration (P5.0 dedup: was inline dup).
+    tdSetDuration(canvasEl, st.durationDays);
+    // Completion refresh.
+    tdRefreshCompletion(canvasEl, st);
+    tdScheduleInspectorRefresh(canvasEl);
+
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Draft loaded: ' + (st.origin || 'Unnamed trip') + ' (' + st.durationDays + 'd)', 'success');
+    }
+  } catch (_) {
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Failed to load draft (it may be corrupt).', 'error');
+    }
+  }
+}
+
+/** Restore a radio-group selection (activity, crew, forecast). */
+function tdRestoreRadioGroup(canvasEl, selector, attr, value) {
+  if (!value || !canvasEl) return;
+  var opts = canvasEl.querySelectorAll(selector);
+  if (!opts || !opts.length) return;
+  for (var i = 0; i < opts.length; i++) {
+    var opt = opts[i];
+    if (!opt || !opt.getAttribute) continue;
+    var v = opt.getAttribute(attr);
+    opt.setAttribute('aria-checked', v === value ? 'true' : 'false');
+  }
+}
+
+// P5.0: tdUpdateFieldDisplay and tdUpdateDurationDisplay removed —
+// tdSetField and tdSetDuration already handle the same logic.
+
+/**
+ * Save the current form state as a named preset in localStorage under
+ * the key `td_shell_designer_presets`. Appends to existing presets array.
+ */
+var TD_PRESETS_KEY = 'td_shell_designer_presets';
+function tdSaveAsPreset(canvasEl) {
+  if (!canvasEl || typeof window === 'undefined') return;
+  var st = tdGetState();
+  if (!st.origin) {
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Set an origin before saving as a preset.', 'error');
+    }
+    return;
+  }
+  var name = st.origin + ' · ' + st.durationDays + 'd ' + (st.activity || 'trip');
+  var preset = {
+    name: name,
+    origin: st.origin,
+    destination: st.destination,
+    activity: st.activity,
+    intensity: st.intensity,
+    crew: st.crew,
+    startDate: st.startDate,
+    durationDays: st.durationDays,
+    forecastSource: st.forecastSource,
+    savedAt: new Date().toISOString(),
+  };
+  try {
+    var existing = [];
+    var raw = window.localStorage && window.localStorage.getItem(TD_PRESETS_KEY);
+    if (raw) {
+      try { existing = JSON.parse(raw); } catch (_) {}
+    }
+    existing.push(preset);
+    window.localStorage.setItem(TD_PRESETS_KEY, JSON.stringify(existing));
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Preset saved: ' + name, 'success');
+    }
+  } catch (_) {
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Failed to save preset (storage full).', 'error');
+    }
+  }
+}
+
 // ─── Unmount ────────────────────────────────────────────────────────────────
 
 function globalUnmountTripDesignerView(canvasEl) {
@@ -1369,18 +1593,31 @@ if (typeof window !== 'undefined') {
   window.globalApplyTripDesignerI18n = tdApplyI18n;
   window.__tripDesignerReady = true;
 
-  // Register as the canvas slot owner. Single-slot pattern: unregister any
-  // prior owner (DashboardView) BEFORE registering — the registry throws on
-  // duplicate per src/shell/registry.mjs#Option C loud-failure contract.
-  if (window.globalShellRegistry && typeof window.globalShellRegistry.register === 'function') {
+  // P2.10 PR-N: Trip Designer no longer hijacks the canvas slot. DashboardView
+  // is the sole canvas owner. TripDesignerView listens for shellMode.onChange
+  // ('designing') and mounts its content into #shell-canvas when that mode
+  // fires (mirrors the ActiveTripView 'deployed' pattern). When mode changes
+  // away from 'designing', the canvas + inspector are cleared.
+  if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     try {
-      if (window.globalShellRegistry.has && window.globalShellRegistry.has('canvas')) {
-        window.globalShellRegistry.unregister('canvas');
-      }
-      window.globalShellRegistry.register('canvas', globalMountTripDesignerView);
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.warn('[TripDesignerView] canvas slot registration issue:', e && e.message);
-    }
+      window.globalShellMode.onChange(function (mode) {
+        if (mode === 'designing') {
+          var canvasEl = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
+          if (canvasEl) globalMountTripDesignerView(canvasEl);
+        } else {
+          tdInspectorClose();
+          var canvasClear = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
+          if (canvasClear) canvasClear.innerHTML = '';
+          // P2.10: re-mount DashboardView when transitioning back to
+          // dashboard mode. DashboardView only fires via the registry
+          // at boot; without this explicit re-mount the canvas stays
+          // blank after the Trip Designer is dismissed.
+          if (mode === 'dashboard' && canvasClear && typeof window !== 'undefined' &&
+              typeof window.globalMountDashboardView === 'function') {
+            try { window.globalMountDashboardView(canvasClear); } catch (_) {}
+          }
+        }
+      });
+    } catch (_) { /* best-effort */ }
   }
 }
