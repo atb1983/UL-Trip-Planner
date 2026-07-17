@@ -69,6 +69,17 @@ const DEPLOYED_TABS = [
 // RAIL_TABS that legacy consumers (window.RAIL_TABS) expect.
 const RAIL_TABS = DEPLOYED_TABS;
 
+// A.2 PR-N — Rail panel-as-modal IDs.
+// Subset of DASHBOARD_TABS that are panel IDs (registered with
+// globalRightInspector via window.XxxPanel). When one of these tabs
+// is clicked, the dashboard rail's click handler dispatches to
+// globalRightInspector.mountPanel(tab.id) instead of scrolling to a
+// (non-existent) DOM section. The remaining DASHBOARD_TABS
+// (overview, trip-designer, trips, gear) keep their scrollIntoView
+// fallback for non-panel interactions.
+// Synced with src/views/index-shell.html registerPanel(...) calls.
+const RAIL_PANEL_IDS = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences'];
+
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no
 // behavior change" spec, this is hard-coded for P1.3; P2.1 lifts it
@@ -310,6 +321,28 @@ function globalMountRail(container) {
         if (!btn) continue;
         btn.addEventListener('click', () => {
           setActiveTab(container, tab.id);
+          // A.2 PR-N — Rail panel-as-modal routing.
+          // Dashboard rail tabs include panel IDs (favourites, crew,
+          // map, celestial, lunar, trip-history, preferences). For
+          // these, mount via the new globalRightInspector — don't
+          // scroll to a (non-existent) DOM section. The legacy
+          // NavigationController's globalSwitchMainTab targets the
+          // removed #setup-view, so it can't reach the inspector
+          // panels. Falls through to scrollIntoView for non-panel
+          // tabs (overview, trip-designer, trips, gear).
+          // mountPanel returns false silently for unknown IDs.
+          if (RAIL_PANEL_IDS.indexOf(tab.id) !== -1 &&
+              typeof window !== 'undefined' &&
+              window.globalRightInspector &&
+              typeof window.globalRightInspector.mountPanel === 'function') {
+            try {
+              window.globalRightInspector.mountPanel(tab.id);
+            } catch (err) {
+              // eslint-disable-next-line no-console
+              console.warn(`[RailMounts] mountPanel(${tab.id}) threw:`, err);
+            }
+            return;
+          }
           const section = (typeof document !== 'undefined') ? document.getElementById(tab.id) : null;
           if (section && typeof section.scrollIntoView === 'function') {
             section.scrollIntoView({ behavior: 'smooth', block: 'start' });

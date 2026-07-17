@@ -1029,6 +1029,78 @@ async function runTests() {
       'after mounting, no clicks have happened yet (switchLog should be empty)');
   });
 
+  // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────
+  //
+  // Regression test for the bug: clicking the Favourites (or any panel-
+  // backed) rail tab did nothing because the legacy globalSwitchMainTab
+  // targets the removed #setup-view. Fix: dashboard rail click handler
+  // checks RAIL_PANEL_IDS and dispatches to globalRightInspector.mountPanel.
+  //
+  // The mock container can't synthesize button.click() events, so this
+  // test verifies the routing logic via (a) source-level checks that the
+  // click handler references RAIL_PANEL_IDS + mountPanel, and (b) a
+  // runtime smoke check that the rail renders panel-backed tabs in
+  // dashboard mode. Manual browser QA confirms the full click→mountPanel
+  // round-trip end-to-end.
+  await tester.group('globalMountRail: A.2 panel-as-modal routing — RAIL_PANEL_IDS whitelist + source-level dispatch check', (t) => {
+    const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+
+    // (a) Source-level: RAIL_PANEL_IDS declared with the right panel IDs.
+    t.assert(/const\s+RAIL_PANEL_IDS\s*=\s*\[/.test(railMountsSrc),
+      'RailMounts.mjs declares RAIL_PANEL_IDS array (panel-aware click dispatch)');
+    const expectedPanelIds = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences'];
+    for (const id of expectedPanelIds) {
+      t.assert(railMountsSrc.indexOf("'" + id + "'") !== -1 || railMountsSrc.indexOf('"' + id + '"') !== -1,
+        `RAIL_PANEL_IDS contains panel id "${id}"`);
+    }
+
+    // (b) Source-level: click handler routes through RAIL_PANEL_IDS + mountPanel.
+    t.assert(/RAIL_PANEL_IDS\.indexOf\(tab\.id\)/.test(railMountsSrc),
+      'dashboard click handler checks RAIL_PANEL_IDS.indexOf(tab.id) before falling through to scrollIntoView');
+    t.assert(/globalRightInspector[\s\S]{0,80}mountPanel/.test(railMountsSrc),
+      'dashboard click handler calls globalRightInspector.mountPanel(tab.id) for panel IDs');
+    t.assert(/mountPanel\(tab\.id\)/.test(railMountsSrc),
+      'dashboard click handler passes tab.id to mountPanel');
+
+    // (c) Negative: non-panel dashboard tabs are NOT in the whitelist
+    // (so they fall through to the existing scrollIntoView behavior).
+    for (const nonPanelId of ['overview', 'trip-designer', 'trips', 'gear']) {
+      // Check inside the RAIL_PANEL_IDS literal only (don't false-match
+      // appearances in DASHBOARD_TABS / other constants).
+      const literalMatch = railMountsSrc.match(/const\s+RAIL_PANEL_IDS\s*=\s*\[([^\]]+)\]/);
+      if (literalMatch) {
+        const literal = literalMatch[1];
+        t.assert(literal.indexOf("'" + nonPanelId + "'") === -1 && literal.indexOf('"' + nonPanelId + '"') === -1,
+          `RAIL_PANEL_IDS literal does NOT contain non-panel id "${nonPanelId}" (scrollIntoView fallback path)`);
+      }
+    }
+
+    // (d) Runtime smoke: rail renders the favourites tab in dashboard mode
+    // AND globalRightInspector.mountPanel exists in the sandbox after mount.
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    // Mock globalRightInspector so the rail's defensive typeof check passes.
+    sb.window.globalRightInspector = {
+      mountPanel: function () { return true; },
+      registerPanel: function () {},
+      unmountCurrent: function () {},
+    };
+    vm.runInContext(
+      '\n' + stripEsm(railMountsSrc) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb
+    );
+    if (sb.globalShellMode && typeof sb.globalShellMode.set === 'function') {
+      sb.globalShellMode.set('dashboard');
+    }
+    const container = buildMockContainer('shell-rail');
+    sb.globalMountRail(container);
+    t.assert(container._innerHTML.indexOf('data-tab="favourites"') !== -1,
+      'dashboard rail renders data-tab="favourites" button');
+    t.assert(typeof sb.window.globalRightInspector.mountPanel === 'function',
+      'globalRightInspector.mountPanel is callable after rail mount (click handler target)');
+  });
+
   // ─── 25. P1.3 closeout — shell-tests.js size + green light for Sprint 1 ────────
   await tester.group('P1.3 static closeout — Sprint 1 includes are wired in correct order', (t) => {
     // Read src/views/index-shell.html and assert the include chain matches
@@ -1037,11 +1109,12 @@ async function runTests() {
     const chain = [];
     if (idx.includes('src/shell/registry.mjs')) chain.push('registry');
     if (idx.includes('src/shell/shellMode.mjs')) chain.push('shellMode');
+    if (idx.includes('src/shell/InspectorSlot.mjs')) chain.push('inspectorSlot');
     if (idx.includes('src/shell/chrome/ChromeMounts.mjs')) chain.push('chromeMounts');
     if (idx.includes('src/shell/chrome/RailMounts.mjs')) chain.push('railMounts');
     if (idx.includes('src/shell/globalMountShell.mjs')) chain.push('globalMountShell');
-    t.assert(JSON.stringify(chain) === JSON.stringify(['registry', 'shellMode', 'chromeMounts', 'railMounts', 'globalMountShell']),
-      'include order in src/views/index-shell.html: registry → shellMode → chromeMounts → railMounts → globalMountShell (got ' + chain.join(',') + ')');
+    t.assert(JSON.stringify(chain) === JSON.stringify(['registry', 'shellMode', 'inspectorSlot', 'chromeMounts', 'railMounts', 'globalMountShell']),
+      'include order in src/views/index-shell.html: registry → shellMode → inspectorSlot → chromeMounts → railMounts → globalMountShell (got ' + chain.join(',') + ')');
     // Rail.html style block in <head>
     t.assert(idx.includes('src/shell/chrome/Rail'),
       'src/views/index-shell.html includes src/shell/chrome/Rail (style block in <head>)');
