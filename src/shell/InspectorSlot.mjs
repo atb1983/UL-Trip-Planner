@@ -125,14 +125,26 @@ export class InspectorSlot {
    * Calls the panel's unmount() lifecycle hook, then clears the container.
    */
   unmountCurrent() {
-    if (!this._activePanelId) return;
-    const panel = this._panels.get(this._activePanelId);
-    if (panel && typeof panel.unmount === 'function') {
-      try { panel.unmount(); } catch (_) { /* best-effort */ }
+    // A.3 PR-N — always clear the container, not just when _activePanelId
+    // is set. The DashboardView (and other views) inject static content
+    // into the inspector via setContent() WITHOUT setting _activePanelId
+    // — when the user then clicks a rail tab to mount a panel, the
+    // previous container contents (the dashboard's 4 inspector cards:
+    // Lifetime Stats / Achievements / Tips / Sponsor) would remain at
+    // the top while the new panel mounts BELOW them. Since the inspector
+    // is `overflow: hidden` with width transitioning 0→420px on open(),
+    // the new panel sits way below the visible viewport and appears to
+    // never mount. Removing the early return + always wiping innerHTML
+    // guarantees a blank slate for the next mount.
+    if (this._activePanelId) {
+      const panel = this._panels.get(this._activePanelId);
+      if (panel && typeof panel.unmount === 'function') {
+        try { panel.unmount(); } catch (_) { /* best-effort */ }
+      }
+      this._activePanelId = null;
     }
     const c = this.container;
     if (c) c.innerHTML = '';
-    this._activePanelId = null;
   }
 
   /** @returns {string|null} the active panel id, or null */
