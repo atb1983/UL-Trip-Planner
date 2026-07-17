@@ -402,6 +402,23 @@
     var _getGridColumns = _geo.getGridColumns;
     var _saveGridOrder = _geo.saveGridOrder;
     var _restoreGridOrder = _geo.restoreGridOrder;
+  } else {
+    // Defensive fallback: when FloatingWidget_Geometry.mjs hasn't loaded
+    // yet or window._fwGeo is null, provide no-op stubs so callers don't
+    // throw "TypeError: _restoreGridOrder is not a function".
+    var _restoreGridOrder = function () {};
+    var _saveGridOrder = function () {};
+    var _getGridColumns = function () { return 0; };
+    var _ensureCollapseButton = function () {};
+    var _getBoundsRect = function () { return {}; };
+    var _clampToBoundary = function (v) { return v; };
+    var _loadGeometry = function () {};
+    var _saveGeometry = function () {};
+    var _applyGeometry = function () {};
+    var _resetWidgetPosition = function () {};
+    var _loadCollapsed = function () { return false; };
+    var _saveCollapsed = function () {};
+    var clamp = function (v) { return v; };
   }
   // Phase 137 PR-N: debounce timer for grid order saves
   var _gridOrderSaveTimer = null;
