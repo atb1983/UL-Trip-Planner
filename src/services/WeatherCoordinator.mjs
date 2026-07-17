@@ -45,7 +45,7 @@ export const WeatherCoordinator = {
     return null;
   },
 
-  reverseGeocode(latOrInfo, lon = null, query = null) {
+  reverseGeocode(latOrInfo, lon = null, query = null, weatherService) {
     // Handle both legacy positional arguments and the new location object
     const isObject = (typeof latOrInfo === 'object' && latOrInfo !== null);
     const lat = isObject ? (latOrInfo.lat ?? null) : latOrInfo;
@@ -58,7 +58,7 @@ export const WeatherCoordinator = {
     if (effectiveQuery && (lat === null || lat === undefined) && (effectiveLon === null || effectiveLon === undefined)) {
       console.log('[REVGEO-COORD] name-only query, fetching via provider...');
       try {
-        const provider = WeatherInteractor.getProvider('live');
+        const provider = (weatherService && weatherService.getProvider) ? weatherService.getProvider() : WeatherInteractor.getProvider('live');
         const data = provider.fetch(effectiveQuery);
         if (data && data.current) {
           const result = {

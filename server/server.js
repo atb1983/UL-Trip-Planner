@@ -1226,7 +1226,14 @@ async function startServer() {
     // see the Phase 4 block above for the matching long-form comment.
     const ServiceRegistry = {
       getGearRepository: () => context.GearRepositoryInstance,
-      getMissionPlanner: (_opts) => context.MissionPlanner || { _getEstimatedWeight: (_name, _estimates) => ({ weight: 0 }) }
+      getMissionPlanner: (_opts) => context.MissionPlanner || { _getEstimatedWeight: (_name, _estimates) => ({ weight: 0 }) },
+      getWeatherService: () => {
+        if (!context._weatherServiceInstance) {
+          const Provider = context.OpenWeatherMapProvider || context.MockWeatherProvider;
+          context._weatherServiceInstance = new context.WeatherService(new Provider());
+        }
+        return context._weatherServiceInstance;
+      }
     };
     context.ServiceRegistry = ServiceRegistry;
     globalThis.ServiceRegistry = ServiceRegistry;
@@ -2267,11 +2274,11 @@ try {
             } else if (typeof input.lat === 'number' && typeof input.lon === 'number') {
               const lat = input.lat, lon = input.lon;
               console.log('[REVGEO-SERVER] attempting real geocode for lat=' + lat + ' lon=' + lon);
-              try {
-                const geocoded = globalThis.WeatherInteractor
-                  ? await globalThis.WeatherInteractor.reverseGeocode(lat, lon)
-                  : null;
-                console.log('[REVGEO-SERVER] WeatherInteractor result:', geocoded);
+               try {
+                 const weatherService = context.ServiceRegistry.getWeatherService();
+                 const provider = weatherService.getProvider();
+                 const geocoded = await provider.reverseGeocode(lat, lon);
+                 console.log('[REVGEO-SERVER] provider reverseGeocode result:', geocoded);
                 if (geocoded && typeof geocoded === 'string' && geocoded !== 'Unknown Location' && !geocoded.match(/^-?\d+\.\d{4}, -?\d+\.\d{4}$/)) {
                   label = geocoded;
                   console.log('[REVGEO-SERVER] real geocode succeeded ->', label);
@@ -2293,7 +2300,7 @@ try {
           success: true,
           cached: false,
           name: label,
-          note: 'Phase 133 PR-N6 delegate (delegates to WeatherInteractor; falls back to synthetic label on error)'
+          note: 'Phase 133 PR-N6 delegate (delegates to provider.reverseGeocode; falls back to synthetic label on error)'
         };
         console.log('[REVGEO-SERVER] returning name:', result.name);
         return result;
@@ -2618,7 +2625,7 @@ try {
     // the getAstroEventsData positional signature (locationInfo, mode,
     // forceRefresh) so the existing permissive z.tuple([z.any(),
     // z.any(), z.any()]) schema works without changes. Calls
-    // WeatherInteractor directly to skip the MissionPlanner overhead.
+    // WeatherService.getWeatherData directly to skip the MissionPlanner overhead.
     // Returns null when the live provider is disabled (no OPENWEATHER_KEY)
     // so the client can render the API-key CTA without throwing.
     if (typeof context.getCurrentWeather !== 'function') {
@@ -2626,7 +2633,8 @@ try {
         try {
           const effectiveMode = mode || 'live';
           const refresh = forceRefresh === true;
-          const data = context.WeatherInteractor.getWeatherData(
+          const weatherService = context.ServiceRegistry.getWeatherService();
+          const data = weatherService.getWeatherData(
             locationInfo, refresh, effectiveMode, 'day', 0
           );
           if (!data) return null;
@@ -3078,7 +3086,7 @@ try {
           if (typeof context.ErrorHandler !== 'object' || typeof context.ErrorHandler.format !== 'function') {
             throw new Error('ErrorHandler is not available on the server runtime. The migration may be incomplete.');
           }
-          const planner = new context.MissionPlanner(context.GearRepositoryInstance, {});
+           const planner = new context.MissionPlanner(context.GearRepositoryInstance, {}, context.ServiceRegistry.getWeatherService());
           const result = await planner.plan(safeParams, !!safeParams.forceRefresh);
           return result;
         } catch (e) {

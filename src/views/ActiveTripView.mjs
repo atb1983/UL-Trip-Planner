@@ -164,7 +164,12 @@ var AT_CARD_SKY = `
     </div>
   </div>
   <div class="at-card-collapse">
-    <div class="at-empty-state">Full sun-arc SVG wires in P4.3 (real data via AstroEventsService.computeSunArc).</div>
+    <div class="at-sun-arc-container" id="at-sky-arc-container" aria-label="Sun arc visualization"></div>
+    <div class="at-sky-meta">
+      <div class="at-meta-cell"><div class="k">Daylight</div><div class="v" data-bind="at-card-sky-daylen">—</div></div>
+      <div class="at-meta-cell"><div class="k">Solar Noon</div><div class="v" data-bind="at-card-sky-noon">12:00</div></div>
+      <div class="at-meta-cell"><div class="k">Golden Hour</div><div class="v" data-bind="at-card-sky-golden">—</div></div>
+    </div>
   </div>
 </div>
 `;
@@ -588,12 +593,116 @@ function atHydrateLunarCard(canvas, draft) {
   }
 }
 
+/**
+ * Parse HH:MM string to fractional hours (e.g. '06:20' → 6.333).
+ * Returns 0 on malformed input.
+ */
+function atParseHM(str) {
+  if (!str || typeof str !== 'string') return 0;
+  var parts = str.split(':');
+  var h = parseInt(parts[0], 10) || 0;
+  var m = parseInt(parts[1], 10) || 0;
+  return h + m / 60;
+}
+
+/**
+ * Format fractional hours to HH:MM string (e.g. 12.5 → '12:30').
+ */
+function atFormatSunHM(h) {
+  var hours = Math.floor(h);
+  var mins = Math.round((h - hours) * 60);
+  return (hours < 10 ? '0' : '') + hours + ':' + (mins < 10 ? '0' : '') + mins;
+}
+
+/**
+ * Render a sun-arc SVG into the Sky card's expanded container.
+ * Shows the sun's trajectory from sunrise to sunset as a semicircular arc
+ * with a glowing sun marker, time labels, and daylight metadata.
+ *
+ * @param {Element} canvas - #shell-canvas container
+ * @param {string} sunrise - HH:MM (e.g. '06:20')
+ * @param {string} sunset  - HH:MM (e.g. '19:46')
+ */
+function atRenderSunArcSVG(canvas, sunrise, sunset) {
+  if (!canvas) return;
+  var container = canvas.querySelector('#at-sky-arc-container');
+  if (!container) return;
+
+  var riseH = atParseHM(sunrise);
+  var setH = atParseHM(sunset);
+  var dayLen = setH - riseH;
+  if (dayLen <= 0) dayLen = 12;
+  var noonH = (riseH + setH) / 2;
+
+  // Map fractional hour → x on arc (sunrise=30, sunset=270)
+  function hourToX(h) {
+    var frac = (h - riseH) / dayLen;
+    return 30 + frac * 240;
+  }
+  // Map fractional hour → y on semicircular arc (center 150,130 radius 120)
+  function hourToY(h) {
+    var frac = Math.max(0, Math.min(1, (h - riseH) / dayLen));
+    var angle = Math.PI - frac * Math.PI;
+    return 130 - 120 * Math.sin(angle);
+  }
+
+  // Sun position — show at ~60% through the day for visual interest.
+  var sunFrac = 0.6;
+  var sunH = riseH + sunFrac * dayLen;
+  var sunX = hourToX(sunH);
+  var sunY = hourToY(sunH);
+
+  // Golden hour: ~1h after sunrise and ~1h before sunset.
+  var goldenStart = atFormatSunHM(riseH + 1);
+  var goldenEnd = atFormatSunHM(setH - 1);
+
+  var dayLenH = Math.floor(dayLen);
+  var dayLenM = Math.round((dayLen - dayLenH) * 60);
+  var dayLenStr = dayLenH + 'h ' + dayLenM + 'm';
+
+  var arcSvg =
+    '<svg viewBox="0 0 300 160" class="at-sun-arc-svg" role="img" aria-label="Sun arc: sunrise ' + sunrise + ', sunset ' + sunset + '">' +
+    '<defs>' +
+      '<linearGradient id="at-sky-bg" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="rgba(30,41,59,0.4)"/>' +
+        '<stop offset="100%" stop-color="rgba(15,23,42,0.2)"/>' +
+      '</linearGradient>' +
+      '<radialGradient id="at-sun-glow">' +
+        '<stop offset="0%" stop-color="rgba(251,191,36,0.5)"/>' +
+        '<stop offset="100%" stop-color="rgba(251,191,36,0)"/>' +
+      '</radialGradient>' +
+    '</defs>' +
+    '<rect x="0" y="0" width="300" height="160" fill="url(#at-sky-bg)" rx="8"/>' +
+    '<line x1="25" y1="130" x2="275" y2="130" stroke="rgba(148,163,184,0.3)" stroke-width="1" stroke-dasharray="4,4"/>' +
+    '<path d="M 30,130 A 120,120 0 0,1 270,130" fill="none" stroke="rgba(251,191,36,0.35)" stroke-width="1.5" stroke-dasharray="6,4"/>' +
+    '<path d="M 30,130 A 120,120 0 0,1 270,130 Z" fill="rgba(251,191,36,0.04)"/>' +
+    '<circle cx="' + sunX.toFixed(1) + '" cy="' + (sunY - 2).toFixed(1) + '" r="22" fill="url(#at-sun-glow)"/>' +
+    '<circle cx="' + sunX.toFixed(1) + '" cy="' + sunY.toFixed(1) + '" r="8" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.5"/>' +
+    '<circle cx="30" cy="130" r="3" fill="#f97316"/>' +
+    '<circle cx="270" cy="130" r="3" fill="#ef4444"/>' +
+    '<text x="30" y="150" text-anchor="middle" class="at-sun-arc-label">' + sunrise + '</text>' +
+    '<text x="150" y="150" text-anchor="middle" class="at-sun-arc-label">' + atFormatSunHM(noonH) + '</text>' +
+    '<text x="270" y="150" text-anchor="middle" class="at-sun-arc-label">' + sunset + '</text>' +
+    '<text x="150" y="18" text-anchor="middle" class="at-sun-arc-daylen">☀️ ' + dayLenStr + ' daylight</text>' +
+    '</svg>';
+
+  container.innerHTML = arcSvg;
+
+  // Update data-bind cells.
+  atSetBind(canvas, 'at-card-sky-daylen', dayLenStr);
+  atSetBind(canvas, 'at-card-sky-noon', atFormatSunHM(noonH));
+  atSetBind(canvas, 'at-card-sky-golden', goldenStart + '–' + goldenEnd);
+}
+
 function atHydrateSkyCard(canvas, draft) {
   if (!canvas) return;
   const month = atGetDraftMonth(draft);
   if (!month || !AT_SUN_TIMES[month]) return;
-  atSetBind(canvas, 'at-card-sky-sunrise', AT_SUN_TIMES[month][0]);
-  atSetBind(canvas, 'at-card-sky-sunset', AT_SUN_TIMES[month][1]);
+  var sunrise = AT_SUN_TIMES[month][0];
+  var sunset = AT_SUN_TIMES[month][1];
+  atSetBind(canvas, 'at-card-sky-sunrise', sunrise);
+  atSetBind(canvas, 'at-card-sky-sunset', sunset);
+  atRenderSunArcSVG(canvas, sunrise, sunset);
 }
 
 /**
@@ -1014,6 +1123,12 @@ function atWireStickyCtaBar(canvas) {
 
 function globalActiveTripOnModeChange(mode) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  // P4.6-fix: Skip entirely when mode is 'designing'. TripDesignerView's
+  // onChange listener fires BEFORE this one (index-shell.html include order)
+  // and has already mounted the Trip Designer form. Proceeding would either
+  // clear the canvas or fall through to the deployed-mode handler and mount
+  // AT_CANVAS_TEMPLATE on top of the Trip Designer content.
+  if (mode === 'designing') return;
   if (mode !== 'deployed') {
     const canvasClear = document.getElementById('shell-canvas');
     if (canvasClear) canvasClear.innerHTML = '';
@@ -1204,6 +1319,9 @@ if (typeof window !== 'undefined') {
   window.atHydrateWeatherCard = atHydrateWeatherCard;
   window.atHydrateLunarCard = atHydrateLunarCard;
   window.atHydrateSkyCard = atHydrateSkyCard;
+  window.atRenderSunArcSVG = atRenderSunArcSVG;
+  window.atParseHM = atParseHM;
+  window.atFormatSunHM = atFormatSunHM;
   // P4.4 — exports for advisory/trends/pitches hydrators.
   window.atHydrateAdvisoryCard = atHydrateAdvisoryCard;
   window.atHydrateTrendsCard = atHydrateTrendsCard;

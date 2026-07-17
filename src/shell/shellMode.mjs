@@ -53,11 +53,17 @@ export class ShellMode {
     }
     if (this._currentMode === mode) return false;
     this._currentMode = mode;
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(SHELL_MODE_KEY, mode);
-      }
-    } catch (_) { /* localStorage may be unavailable */ }
+    // P4.6: Only persist non-transient modes. 'designing' is a transient
+    // editing state that must NOT survive a page reload — the user should
+    // land on 'dashboard' (the default) and resume their draft from there.
+    // 'deployed' persists so active-trip chrome is correct on refresh.
+    if (mode !== 'designing') {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(SHELL_MODE_KEY, mode);
+        }
+      } catch (_) { /* localStorage may be unavailable */ }
+    }
     this._applyClass(mode);
     this._notify(mode);
     return true;
@@ -90,13 +96,17 @@ export class ShellMode {
       const urlParams = new URLSearchParams(window.location.search);
       const urlFlag = urlParams.get('mode');
       if (urlFlag && this.VALID_MODES.has(urlFlag)) {
-        try { window.localStorage.setItem(SHELL_MODE_KEY, urlFlag); } catch (_) {}
+        // P4.6: Don't persist 'designing' from URL param either — it's
+        // a transient state that should not survive a reload.
+        if (urlFlag !== 'designing') {
+          try { window.localStorage.setItem(SHELL_MODE_KEY, urlFlag); } catch (_) {}
+        }
         return urlFlag;
       }
     } catch (_) { /* URLSearchParams can throw in weird sandbox environments */ }
     try {
       const stored = window.localStorage.getItem(SHELL_MODE_KEY);
-      if (stored && this.VALID_MODES.has(stored)) return stored;
+      if (stored && this.VALID_MODES.has(stored) && stored !== 'designing') return stored;
     } catch (_) { /* localStorage may be unavailable */ }
     return DEFAULT_MODE;
   }
