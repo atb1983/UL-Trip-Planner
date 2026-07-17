@@ -81,7 +81,6 @@
   .td-canvas-forms {
     display: flex;
     flex-direction: column;
-    gap: 12px;
     min-width: 0;
   }
   /* position: sticky keeps the side panel visible while the user scrolls
@@ -134,12 +133,12 @@
 
     display: flex;
     flex-direction: column;
-    /* gap: 12px keeps header → first section (~12px) and section → section (~12px).
-       Pair with .td-form-section having NO margin-bottom (since `gap`
-       is the only inter-child span). Mockup uses `.form-section { margin-bottom: 12px }`
-       in block flow which produces the same visible 12px rhythm. */
-    gap: 12px;
-    padding: 14px 18px 16px 14px;
+     /* gap: 0 — sections self-space with margin-bottom: 12px (matches
+        mockup `.form-section { margin-bottom: 12px }`). This produces
+        the same 12px rhythm between sections AND trailing space after
+        the last section. */
+     gap: 0;
+     padding: 14px 18px 16px 14px;
     min-width: 0;
     box-sizing: border-box;
 
@@ -435,16 +434,17 @@
   .td-preset.active .pn { color: var(--td-accent-purple); }
 
   /* ── Form sections (.td-form-section) ──────────────────────────── */
-  .td-form-section {
-    background: rgba(15,23,42,0.40);
-    border: 1px solid var(--td-border);
-    border-radius: var(--td-radius-lg);
-    padding: 16px;
-    box-shadow: var(--td-shadow-card);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    position: relative;
-  }
+   .td-form-section {
+     background: rgba(15,23,42,0.40);
+     border: 1px solid var(--td-border);
+     border-radius: var(--td-radius-lg);
+     padding: 16px;
+     box-shadow: var(--td-shadow-card);
+     backdrop-filter: blur(16px);
+     -webkit-backdrop-filter: blur(16px);
+     position: relative;
+     margin-bottom: 12px;
+   }
   .td-form-section .sec-h {
     display: flex;
     align-items: center;
@@ -457,15 +457,15 @@
   }
   /* Section body wrapper — fixes the "missing gap" between field groups
      inside each form section (WHERE / WHAT / CONDITIONS use this class
-     in TripDesignerView.mjs). Restores the 14px rhythm that was lost when
+     in TripDesignerView.mjs). Restores the 12px rhythm that was lost when
      the rule was previously removed as dead code. Scoped to .td-form-
      section descendants so accidental matches elsewhere in the codebase
-     don't pull in 14px gaps unexpectedly. */
-  .td-form-section > .td-section-body {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
+     don't pull in 12px gaps unexpectedly. */
+   .td-form-section > .td-section-body {
+     display: flex;
+     flex-direction: column;
+     gap: 12px;
+   }
   .td-form-section .sec-h .num {
     width: 22px;
     height: 22px;
@@ -522,15 +522,15 @@
   }
 
   /* ── Field labels (.td-field-label) ───────────────────────────── */
-  .td-field-label {
-    display: block;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 1.2px;
-    text-transform: uppercase;
-    color: var(--td-text-secondary);
-    margin-bottom: 6px;
-  }
+   .td-field-label {
+     display: block;
+     font-size: 10px;
+     font-weight: 800;
+     letter-spacing: 1.2px;
+     text-transform: uppercase;
+     color: var(--td-text-secondary);
+     margin-bottom: 8px;
+   }
 
   /* ── Location inputs (.td-location-input-wrap / .td-location-input) ─ */
   .td-location-input-wrap {
