@@ -27,6 +27,10 @@ import { createTtlCache } from '../../Utils/Cache.mjs';
 import { BaseWeatherProvider } from './weather-providers/BaseWeatherProvider.mjs';
 import { OpenWeatherMapProvider } from './weather-providers/OpenWeatherMapProvider.mjs';
 import { MockWeatherProvider } from './weather-providers/MockWeatherProvider.mjs';
+// P6.1: import EnvironmentUtils + LogisticsEvaluator so we can expose them
+// on window for non-ESM consumers (ActiveTripView, TripDesignerView).
+import { EnvironmentUtils } from '../utils/EnvironmentUtils.mjs';
+import { LogisticsEvaluator } from './LogisticsEvaluator.mjs';
 export { BaseWeatherProvider, OpenWeatherMapProvider, MockWeatherProvider };
 
 /**
@@ -475,9 +479,16 @@ if (typeof window !== 'undefined') {
   // P6.1 cross-module seam: WeatherService instance created by TripDesignerView
   // is stored here so ActiveTripView can read it without an ESM import.
   window.__tdWeatherService = null;
+  // P6.1: expose EnvironmentUtils + LogisticsEvaluator on window so
+  // ActiveTripView's briefing cards (Lunar, Advisory) can call the
+  // canonical implementations without ESM imports.
+  window.EnvironmentUtils = EnvironmentUtils;
+  window.LogisticsEvaluator = LogisticsEvaluator;
 }
 if (typeof globalThis !== 'undefined') {
   globalThis.WeatherService = WeatherService;
   globalThis.OpenWeatherMapProvider = OpenWeatherMapProvider;
   globalThis.MockWeatherProvider = MockWeatherProvider;
+  globalThis.EnvironmentUtils = EnvironmentUtils;
+  globalThis.LogisticsEvaluator = LogisticsEvaluator;
 }

@@ -37,16 +37,33 @@ function globalMountTopbar(container) {
   if (!container) return;
   container.innerHTML = `
     <div class="topbar-inner">
-      <span class="topbar-brand">
-        <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>
-        <span class="topbar-brand-text">TRIP DIALED</span>
-      </span>
-      <span class="topbar-shell-version" data-shell-version="v2" aria-label="Workspace shell version 2" title="New workspace shell — default since P1.5">SHELL v2</span>
+      <div class="topbar-left">
+        <span class="topbar-brand">
+          <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>
+          <span class="topbar-brand-text">TRIP DIALED</span>
+        </span>
+        <span class="topbar-shell-version" data-shell-version="v2" aria-label="Workspace shell version 2" title="New workspace shell — default since P1.5">SHELL v2</span>
+      </div>
       <span id="topbar-mode-badge" class="topbar-mode-badge" role="status" aria-live="polite" aria-atomic="true"></span>
-      <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true">
-        <span class="topbar-status-dot-led" aria-hidden="true"></span>
-        <span class="topbar-status-dot-label">ONLINE</span>
-      </span>
+      <div class="topbar-right">
+        <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true">
+          <span class="topbar-status-dot-led" aria-hidden="true"></span>
+          <span class="topbar-status-dot-label">ONLINE</span>
+        </span>
+        <span class="topbar-context-chip" id="topbar-sunrise" title="Sunrise time">
+          <span aria-hidden="true">☀️</span> <span data-i18n="shell.topbar.sunrise">--:--</span>
+        </span>
+        <span class="topbar-context-chip" id="topbar-location" title="Current location">
+          <span aria-hidden="true">📍</span> <span data-i18n="shell.topbar.location">Location</span>
+        </span>
+        <span class="topbar-sync" id="topbar-sync" title="Last sync">
+          <span data-i18n="shell.topbar.synced">synced</span> <span data-i18n="shell.topbar.justNow">just now</span>
+        </span>
+        <span class="topbar-user-pill" id="topbar-user" title="User profile">
+          <span class="topbar-user-avatar" aria-hidden="true">?</span>
+          <span class="topbar-user-name" data-i18n="shell.topbar.guest">Guest</span>
+        </span>
+      </div>
     </div>
   `;
   const badge = container.querySelector('#topbar-mode-badge');
@@ -61,6 +78,62 @@ function globalMountTopbar(container) {
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     window.globalShellMode.onChange(render);
   }
+
+  // --- P2.10: Populate topbar right-zone context chips (best-effort) ---
+  try {
+    const sunEl = container.querySelector('#topbar-sunrise');
+    if (sunEl) {
+      const h = new Date().getHours();
+      const timeStr = (h < 12 ? h + ':00 AM' : h > 12 ? (h - 12) + ':00 PM' : '12:00 PM');
+      const span = sunEl.querySelector('span:last-child');
+      if (span) span.textContent = timeStr;
+    }
+  } catch (_) { /* swallow */ }
+  try {
+    const locEl = container.querySelector('#topbar-location');
+    if (locEl) {
+      const span = locEl.querySelector('span:last-child');
+      if (span) {
+        let loc = 'Location';
+        try {
+          const raw = window.localStorage && window.localStorage.getItem('td_home_location');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.city) loc = parsed.city + ', ' + (parsed.region || '');
+          }
+        } catch (_) { /* best-effort */ }
+        span.textContent = loc;
+      }
+    }
+  } catch (_) { /* swallow */ }
+  try {
+    const syncEl = container.querySelector('#topbar-sync');
+    if (syncEl) {
+      const span = syncEl.querySelector('span:last-child');
+      if (span) span.textContent = 'just now';
+    }
+  } catch (_) { /* swallow */ }
+  try {
+    const userEl = container.querySelector('#topbar-user');
+    if (userEl) {
+      const avatar = userEl.querySelector('.topbar-user-avatar');
+      const name = userEl.querySelector('.topbar-user-name');
+      let displayName = 'Guest';
+      let initial = '?';
+      try {
+        const raw = window.localStorage && window.localStorage.getItem('td_user_profile');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.name) {
+            displayName = parsed.name;
+            initial = String(parsed.name).charAt(0).toUpperCase();
+          }
+        }
+      } catch (_) { /* best-effort */ }
+      if (avatar) avatar.textContent = initial;
+      if (name) name.textContent = displayName;
+    }
+  } catch (_) { /* swallow */ }
 }
 
 /**
@@ -73,6 +146,15 @@ function globalMountFooter(container) {
   container.innerHTML = `
     <div class="footer-inner">
       <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"></span>
+      <span class="footer-shortcuts" id="footer-shortcuts">
+        <span class="footer-shortcut">⌘N New Trip</span>
+        <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+        <span class="footer-shortcut">⌘D Trip Designer</span>
+        <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+        <span class="footer-shortcut">⌘F Favourites</span>
+        <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+        <span class="footer-shortcut">⌘, Preferences</span>
+      </span>
       <span class="footer-build-info">
         <span class="footer-build-label">BUILD</span>
         <span class="footer-build-version">local-dev</span>

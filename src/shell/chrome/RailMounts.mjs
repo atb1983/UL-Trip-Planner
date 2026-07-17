@@ -33,15 +33,20 @@
 
 // Tab catalogues — one per shell mode.
 //
-// Dashboard: high-level app nav (overview, crew, favourites, trips, gear).
+// Dashboard: high-level app nav (overview, crew, favourites, trips, gear,
+//            trip-designer, celestial, lunar, trip-history).
 // Designing (trip planner): 4 form-section jump anchors.
 // Deployed (active trip):  the original 4 trip-level tabs.
 const DASHBOARD_TABS = [
-  { id: 'overview',   icon: '📊', label: 'Dashboard'  },
-  { id: 'crew',       icon: '👥', label: 'Crew'       },
-  { id: 'favourites', icon: '⭐', label: 'Favourites'  },
-  { id: 'trips',      icon: '📋', label: 'Trips'       },
-  { id: 'gear',       icon: '🎒', label: 'Gear'        },
+  { id: 'overview',       icon: '📊', label: 'Dashboard'       },
+  { id: 'trip-designer',  icon: '🗺️', label: 'Trip Designer'   },
+  { id: 'crew',           icon: '👥', label: 'Crew'            },
+  { id: 'favourites',     icon: '⭐', label: 'Favourites'      },
+  { id: 'trips',          icon: '📋', label: 'Trips'           },
+  { id: 'gear',           icon: '🎒', label: 'Gear'            },
+  { id: 'celestial',      icon: '🌌', label: 'Celestial Outlook' },
+  { id: 'lunar',          icon: '🌙', label: 'Lunar Forecast'  },
+  { id: 'trip-history',   icon: '📜', label: 'Trip History'    },
 ];
 
 const DESIGNING_TABS = [
@@ -141,12 +146,13 @@ function setActiveTab(container, tabId) {
   }
 }
 
-/**
- * Rail mount: renders mode-appropriate tabs.
- *   - deployed:  Briefing / Gear / Journal / Ready (trip-level actions)
- *   - designing: Where / What / When / Conditions (form-section anchors)
- *   - dashboard: rail hidden (no rail content applies to dashboard)
- */
+  /**
+   * Rail mount: renders mode-appropriate tabs.
+   *   - deployed:  Briefing / Gear / Journal / Ready (trip-level actions)
+   *   - designing: Where / What / When / Conditions (form-section anchors)
+   *   - dashboard: Dashboard / Trip Designer / Crew / Favourites / Trips /
+   *                Gear / Celestial Outlook / Lunar Forecast / Trip History
+   */
 function globalMountRail(container) {
   if (!container) return;
 
@@ -200,7 +206,7 @@ function globalMountRail(container) {
 
     container.innerHTML = `
     <div class="rail-inner">
-      <ul class="rail-tablist" role="tablist" aria-label="${isDeployed ? 'Trip workspace (Briefing · Gear · Journal · Ready)' : 'Trip planner sections (Where · What · When · Conditions)'}">
+      <ul class="rail-tablist" role="tablist" aria-label="${isDashboard ? 'Dashboard sections (Dashboard · Trip Designer · Crew · Favourites · Trips · Gear · Celestial · Lunar · Trip History)' : isDeployed ? 'Trip workspace (Briefing · Gear · Journal · Ready)' : 'Trip planner sections (Where · What · When · Conditions)'}">
         ${tabsHtml}
       </ul>
     </div>
@@ -212,17 +218,33 @@ function globalMountRail(container) {
       // drives the existing modal/panel system (same contract as the
       // legacy db-sidebar-nav-overview items).
       const stepMap = {
-        overview:   0,
-        crew:       'crew',
-        favourites: 'saved-routes',
-        trips:      'trips',
-        gear:       'gear-closet',
+        overview:      0,
+        crew:          'crew',
+        favourites:    'saved-routes',
+        trips:         'trips',
+        gear:          'gear-closet',
+        'trip-history': 'trips',
       };
       for (const tab of tabList) {
         const btn = container.querySelector(`.rail-tab[data-tab="${tab.id}"]`);
         if (!btn) continue;
         btn.addEventListener('click', () => {
           setActiveTab(container, tab.id);
+          if (tab.id === 'trip-designer') {
+            if (typeof window !== 'undefined' && typeof window.globalShellMode === 'object' && typeof window.globalShellMode.set === 'function') {
+              try { window.globalShellMode.set('designing'); } catch (_) { /* best-effort */ }
+            }
+            return;
+          }
+          if (tab.id === 'celestial' || tab.id === 'lunar') {
+            if (typeof window !== 'undefined' && !window.__celestialLunarWarnEmitted) {
+              window.__celestialLunarWarnEmitted = true;
+              if (window.console && window.console.warn) {
+                window.console.warn('[RailMounts] ' + tab.id + ' rail tab is a placeholder — lands in a future phase.');
+              }
+            }
+            return;
+          }
           const step = stepMap[tab.id];
           if (typeof window !== 'undefined' && typeof window.globalChangeStep === 'function') {
             try { window.globalChangeStep(step); } catch (err) {

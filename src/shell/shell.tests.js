@@ -834,11 +834,21 @@ async function runTests() {
     t.assert(topbarHtml.includes('data-shell-version="v2"'), 'topbar SHELL v2 badge carries the data-shell-version attr for testability');
     t.assert(topbarHtml.includes('topbar-status-dot'), 'topbar has status dot');
     t.assert(topbarHtml.includes('TRIP DIALED'), 'topbar brand text = TRIP DIALED');
+    // P2.10: new contextual elements in the topbar right zone.
+    t.assert(topbarHtml.includes('topbar-right'), 'topbar has right zone wrapper');
+    t.assert(topbarHtml.includes('topbar-context-chip'), 'topbar has context chip (sunrise/location)');
+    t.assert(topbarHtml.includes('topbar-sync'), 'topbar has sync status');
+    t.assert(topbarHtml.includes('topbar-user-pill'), 'topbar has user pill');
+    t.assert(topbarHtml.includes('topbar-user-avatar'), 'topbar user pill has avatar circle');
 
     const footerHtml = containers['shell-footer']._innerHTML;
     t.assert(footerHtml.includes('footer-mode-pulse'), 'footer has mode-pulse element');
     t.assert(footerHtml.includes('footer-build-info'), 'footer has build info');
     t.assert(footerHtml.includes('local-dev'), 'footer shows local-dev build version');
+    // P2.10: footer keyboard shortcuts.
+    t.assert(footerHtml.includes('footer-shortcuts'), 'footer has shortcuts zone');
+    t.assert(footerHtml.includes('⌘N'), 'footer shows ⌘N New Trip shortcut');
+    t.assert(footerHtml.includes('⌘D'), 'footer shows ⌘D Trip Designer shortcut');
 
     t.assert(topbarHtml.includes('READY TO PLAN'), 'topbar mode-badge shows dashboard label');
     t.assert(footerHtml.includes('READY TO PLAN'), 'footer mode-pulse shows dashboard label');
@@ -954,6 +964,34 @@ async function runTests() {
     // Default active = briefing per RAIL_TABS[0].
     t.assert(html.includes('data-tab="briefing"') && html.includes('aria-selected="true"'),
       'briefing is the default active tab (aria-selected=true on its button)');
+  });
+
+  // ─── 23b. globalMountRail: dashboard mode renders 9 tabs (P2.10 expansion) ────
+  await tester.group('globalMountRail: dashboard mode renders 9 tabs (P2.10 rail expansion)', (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(combined, sb);
+    const container = buildMockContainer('shell-rail');
+    vm.runInContext(
+      '\n' + stripEsm(fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8')) +
+      '\n;globalThis.globalMountRail = globalMountRail;\n',
+      sb
+    );
+    // Set mode to 'dashboard' so the rail renders the expanded dashboard tab list.
+    if (sb.globalShellMode && typeof sb.globalShellMode.set === 'function') {
+      sb.globalShellMode.set('dashboard');
+    }
+    sb.globalMountRail(container);
+    const html = container._innerHTML;
+    const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
+    t.assert(tabRoleMatches.length === 9,
+      `dashboard rail renders exactly 9 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'trips', 'gear', 'celestial', 'lunar', 'trip-history']) {
+      t.assert(html.includes('data-tab="' + tabId + '"'),
+        `dashboard rail renders a button with data-tab="${tabId}"`);
+    }
+    // Default active = overview (first tab in DASHBOARD_TABS).
+    t.assert(html.includes('data-tab="overview"') && html.includes('aria-selected="true"'),
+      'overview is the default active tab in dashboard mode');
   });
 
   // ─── 24. globalMountRail: click handler routes to globalSwitchMainTab ──────────

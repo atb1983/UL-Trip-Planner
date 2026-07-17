@@ -671,6 +671,8 @@ function atDeriveAdvisories(draft) {
     } catch (_) { /* LogisticsEvaluator call failed — fall through to heuristics */ }
   }
 
+  // Fallback: deterministic heuristics (pre-P6.1 honest MVP).
+  const out = [];
   if (intensity === 'high') {
     out.push({ icon: '🚩', title: 'High winds likely at summit', sub: '30+ km/h gusts above 10,000ft. Defer ridge walks, secure camp.' });
   } else if (intensity === 'low') {
@@ -823,33 +825,58 @@ function atGetPitchPool() {
 
 function atDerivePitches(draft) {
   const pool = atGetPitchPool();
-  if (Array.isArray(pool) && pool.length > 0) {
-    const duration = (draft && typeof draft.durationDays === 'number') ? draft.durationDays : 1;
-    // Elevation tier: longer trips → higher-altitude pitches. Map heuristically.
-    const targetFt = 8500 + (duration - 1) * 600; // 1d → 8500ft, 7d → 12700ft
-    const ranked = pool.slice().map(function (p) {
-      const elev = typeof p.elevationFt === 'number' ? p.elevationFt : (p.elev || 9000);
-      const diff = Math.abs(elev - targetFt);
-      return { p: p, diff: diff };
-    }).sort(function (a, b) { return a.diff - b.diff; });
-    return ranked.slice(0, 3).map(function (r) {
-      const p = r.p;
-      return {
-        icon: p.icon || '⛰️',
-        name: p.name || '—',
-        elevationFt: typeof p.elevationFt === 'number' ? p.elevationFt : 9000,
-        shelter: p.shelter || 'mechanical shelter nearby',
-      };
-    });
+  if (!Array.isArray(pool) || pool.length === 0) return [];
+
+  const duration = (draft && typeof draft.durationDays === 'number') ? draft.durationDays : 1;
+  // P4.4: extract trip origin coordinates from the draft so pitches are
+  // ranked by proximity to the trip's starting point, NOT the user's home
+  // location. The draft origin is a string like "Barcelona" or "41.38,2.17";
+  // we check for lat/lon in the pool entries for distance computation.
+  var originLat = null, originLon = null;
+  if (draft && draft.originLat != null && draft.originLon != null) {
+    originLat = draft.originLat;
+    originLon = draft.originLon;
+  } else if (draft && draft.origin) {
+    // Try to parse "lat, lon" from the origin string.
+    var coordMatch = String(draft.origin).match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+    if (coordMatch) {
+      originLat = parseFloat(coordMatch[1]);
+      originLon = parseFloat(coordMatch[2]);
+    }
   }
-  // Fallback: synthesise 3 deterministic pitches (no pool wired yet).
-  const month = atGetDraftMonth(draft) || 8;
-  const summer = (month >= 5 && month <= 9);
-  return [
-    { icon: '⛰️', name: 'Consultal Lake', elevationFt: 9200, shelter: summer ? 'bivy site' : 'snow shelter' },
-    { icon: '⛰️', name: 'Bighorn Plateau', elevationFt: 10400, shelter: 'mechanical shelter nearby' },
-    { icon: '⛰️', name: 'Trail Camp', elevationFt: 8800, shelter: 'established tent pads' },
-  ];
+
+  // Rank by combined score: elevation match (60%) + distance from origin (40%).
+  // When origin coords are available, closer pitches score higher.
+  var targetFt = 8500 + (duration - 1) * 600; // 1d → 8500ft, 7d → 12700ft
+  var maxElevDiff = 5000; // normalise elevation diff to [0,1]
+  var maxDistKm = 500;   // normalise distance to [0,1]
+
+  var ranked = pool.slice().map(function (p) {
+    var elev = typeof p.elevationFt === 'number' ? p.elevationFt : (p.elev || 9000);
+    var elevDiff = Math.abs(elev - targetFt);
+    var elevScore = 1 - Math.min(elevDiff / maxElevDiff, 1); // 0..1, higher = better
+
+    var distScore = 0.5; // neutral when no origin coords
+    if (originLat != null && originLon != null && typeof p.lat === 'number' && typeof p.lon === 'number') {
+      var dLat = (p.lat - originLat) * 111.32; // km per degree latitude
+      var dLon = (p.lon - originLon) * (111.32 * Math.cos(originLat * Math.PI / 180));
+      var distKm = Math.sqrt(dLat * dLat + dLon * dLon);
+      distScore = 1 - Math.min(distKm / maxDistKm, 1); // 0..1, closer = higher
+    }
+
+    var score = elevScore * 0.6 + distScore * 0.4;
+    return { p: p, score: score };
+  }).sort(function (a, b) { return b.score - a.score; });
+
+  return ranked.slice(0, 3).map(function (r) {
+    var p = r.p;
+    return {
+      icon: p.icon || '⛰️',
+      name: p.name || '—',
+      elevationFt: typeof p.elevationFt === 'number' ? p.elevationFt : 9000,
+      shelter: p.shelter || 'mechanical shelter nearby',
+    };
+  });
 }
 
 function atHydratePitchesCard(canvas, draft) {
