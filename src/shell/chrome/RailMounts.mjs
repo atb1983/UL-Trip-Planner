@@ -219,6 +219,33 @@ function globalMountRail(container) {
   // P2.1 / P3.1 / P4.1 once the per-tab canvas bodies exist.
   const initialTab = resolveActiveTab();
   setActiveTab(container, initialTab);
+
+  // P5.0-fix: mode-aware rail visibility. The 4 rail tabs (Briefing /
+  // Gear / Journal / Ready) are trip-level actions that only make sense
+  // when a trip is active. On dashboard + designing modes the rail
+  // hides so it doesn't confuse users with irrelevant nav items.
+  // Deployed mode (cyan) shows the full rail.
+  function applyRailMode(mode) {
+    const rail = (typeof document !== 'undefined') ? document.getElementById('shell-rail') : null;
+    if (!rail) return;
+    if (mode === 'deployed') {
+      rail.style.display = '';
+    } else {
+      rail.style.display = 'none';
+    }
+  }
+  // Apply on init so the rail matches the resolved mode on first paint.
+  if (typeof window !== 'undefined' && window.globalShellMode) {
+    applyRailMode(window.globalShellMode.currentMode);
+    // Subscribe so future mode flips toggle visibility automatically.
+    if (typeof window.globalShellMode.onChange === 'function') {
+      try {
+        window.globalShellMode.onChange(function (mode) {
+          applyRailMode(mode);
+        });
+      } catch (_) { /* best-effort */ }
+    }
+  }
 }
 
 // Auto-register with the shell registry when this module evaluates.

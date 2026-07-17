@@ -660,13 +660,13 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdInspectorOpen();
   tdRefreshInspector(canvasEl);
 
-  // Flip the shell mode to "designing" (purple accent + DRAFT MODE footer).
-  // Reading the flag at mount time (not module init) — mirrors the
-  // DashboardView PLAN-NEW click that calls globalShellMode.set('designing').
-  if (typeof window !== 'undefined' && window.globalShellMode &&
-      typeof window.globalShellMode.set === 'function') {
-    try { window.globalShellMode.set('designing'); } catch (_) {}
-  }
+  // P2.10-fix v3 — shellMode.set('designing') is now called ONLY from
+  // the button handlers (PLAN NEW TRIP / Resume Draft / widget CTAs).
+  // The onChange listener in TripDesignerView fires globalMountTripDesignerView
+  // when mode flips to 'designing' — calling set() inside mount() itself
+  // would be idempotent (mode already 'designing' at this point) so it's
+  // harmless, but removing it keeps the mount function pure (no side-
+  // effects beyond canvas rendering + inspector open).
 }
 
 // Compute next-Friday 06:00 local ISO (without seconds) for the start input.

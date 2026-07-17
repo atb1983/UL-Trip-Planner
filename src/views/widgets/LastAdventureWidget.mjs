@@ -162,10 +162,23 @@
       if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
         ctaBtn.addEventListener('click', function () {
           if (typeof window === 'undefined') return;
-          // P2.10: __tripDesignerReady gate removed — TripDesignerView is
-          // always loaded now. shellMode.onChange listener handles the mount.
+          // P2.10-fix v3 — SINGLE SOURCE OF TRUTH: flip the shell mode.
+          // The TripDesignerView.onChange listener handles the mount.
+          // Stale-mode guard: if mode was already 'designing', mount
+          // directly (the onChange listener was never invoked at init).
+          var changed = false;
           if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-            try { window.globalShellMode.set('designing'); } catch (_) { /* swallow */ }
+            try { changed = window.globalShellMode.set('designing'); } catch (e) {
+              if (window.console && window.console.warn) {
+                window.console.warn('[LastAdventureWidget] shellMode.set("designing") failed:', e && e.message);
+              }
+            }
+          }
+          if (!changed) {
+            var canvasEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById('shell-canvas') : null;
+            if (canvasEl && typeof window.globalMountTripDesignerView === 'function') {
+              window.globalMountTripDesignerView(canvasEl);
+            }
           }
         });
       }

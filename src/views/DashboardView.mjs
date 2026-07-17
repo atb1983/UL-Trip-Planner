@@ -402,17 +402,26 @@ function globalMountDashboardView(canvasEl, props) {
   const planNew = canvasEl.querySelector('#dashboard-btn-plan-new');
   if (planNew && typeof planNew.addEventListener === 'function') {
     planNew.addEventListener('click', function () {
-      // P2.10: The __tripDesignerReady gate is removed. TripDesignerView
-      // is now always loaded (src/views/index-shell.html includes it
-      // unconditionally), so there is no window where the gate would be
-      // false. Keeping it caused the PLAN NEW TRIP button to be a no-op
-      // when __tripDesignerReady was set but the shellMode.onChange
-      // listener didn't fire (e.g., boot-order race). The safest path
-      // is to remove the gate and let shellMode.set('designing') drive
-      // the Trip DesignerView's shellMode.onChange listener directly.
+      // P2.10-fix v3 — SINGLE SOURCE OF TRUTH: flip the shell mode.
+      // The onChange listener in TripDesignerView.mjs handles the
+      // actual mount so the Trip Designer never renders twice.
+      //
+      // Stale-mode guard: if a prior session left localStorage
+      // `td_shell_mode = 'designing'`, shellMode.set() returns false
+      // (idempotent no-op) and the onChange listener never fires.
+      // In that narrow case we mount directly — exactly once.
+      var changed = false;
       if (typeof window !== 'undefined' && window.globalShellMode &&
           typeof window.globalShellMode.set === 'function') {
-        try { window.globalShellMode.set('designing'); } catch (_) {}
+        try { changed = window.globalShellMode.set('designing'); } catch (e) {
+          if (window.console && window.console.warn) {
+            window.console.warn('[DashboardView] shellMode.set("designing") failed:', e && e.message);
+          }
+        }
+      }
+      if (!changed && typeof window !== 'undefined' &&
+          typeof window.globalMountTripDesignerView === 'function') {
+        window.globalMountTripDesignerView(canvasEl);
       }
     });
   }
@@ -477,9 +486,19 @@ function globalMountDashboardView(canvasEl, props) {
               }
             } catch (_) { /* best-effort — draft may be missing or malformed */ }
           }
+          // P2.10-fix v3 — SINGLE SOURCE OF TRUTH: flip shell mode.
+          // The TripDesignerView.onChange listener mounts the canvas.
+          // Stale-mode guard: if mode was already 'designing', mount
+          // directly (the onChange listener was never invoked at init).
+          var resumeChanged = false;
           if (typeof window !== 'undefined' && window.globalShellMode &&
               typeof window.globalShellMode.set === 'function') {
-            try { window.globalShellMode.set('designing'); } catch (_) { /* best-effort */ }
+            try { resumeChanged = window.globalShellMode.set('designing'); } catch (_) { /* best-effort */ }
+          }
+          if (!resumeChanged && typeof window !== 'undefined' &&
+              typeof window.globalMountTripDesignerView === 'function') {
+            var resumeCanvas = document.getElementById('shell-canvas');
+            if (resumeCanvas) window.globalMountTripDesignerView(resumeCanvas);
           }
           if (typeof window.globalShowToast === 'function') {
             var label = mostRecentName ? 'Resume draft: ' + mostRecentName : 'Resumed your most recent draft';
