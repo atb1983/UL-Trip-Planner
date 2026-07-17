@@ -4,9 +4,10 @@
 import { getThresholds, getGearEstimates } from '../../config-accessor.mjs';
 
 export var MissionPlanner = class MissionPlanner {
-  constructor(repo, userSettings = {}) {
+  constructor(repo, userSettings = {}, weatherService) {
     this.repo = repo;
     this.userSettings = userSettings;
+    this._weatherService = weatherService || null;
   }
 
   async plan(params, forceRefresh) {
@@ -28,7 +29,8 @@ export var MissionPlanner = class MissionPlanner {
     const userOverrides = clientOverrides; // Use client-provided overrides
 
     // Pass numeric duration to the weather service
-    let weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario, missionWindow);
+    const weatherService = this._weatherService || WeatherInteractor;
+    let weather = weatherService.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario, missionWindow);
     // Phase 13 — When the live forecast is unavailable (no OpenWeather
     // key on a non-dev user, or a downstream API key that was just
     // rotated out), WeatherInteractor returns null. We don't throw
@@ -42,7 +44,7 @@ export var MissionPlanner = class MissionPlanner {
     // synthesized` in the post-processor below too).
     if (!weather) {
       console.log("> [PLANNER] Live weather unavailable (" + weatherMode + " mode + no key). Falling back to manual bucket: " + manualTemp);
-      weather = WeatherInteractor.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, 'manual', durationHours, startIdx, manualTemp, mockScenario, missionWindow);
+      weather = weatherService.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, 'manual', durationHours, startIdx, manualTemp, mockScenario, missionWindow);
       if (weather) {
         weather.synthesized = true;
         weather.synthesisReason = weatherMode === 'live' ? 'no-openweather-key' : (weatherMode + '-unavailable');

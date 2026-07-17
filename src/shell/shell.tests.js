@@ -689,13 +689,14 @@ async function runTests() {
       vm.runInContext(combined, sb);
       t.assert(sb.globalShellMode.check() === 'dashboard', 'no URL + no storage => dashboard');
     }
-    // ?mode=designing => designing (URL wins, persists to storage)
+    // ?mode=designing => designing (URL wins, but 'designing' is NOT
+    // persisted to localStorage — it's a transient editing state, P4.6)
     {
       const store = {};
       const sb = buildSandbox({ window: buildMockWindow({ search: '?mode=designing', localStorageState: store }) });
       vm.runInContext(combined, sb);
       t.assert(sb.globalShellMode.check() === 'designing', '?mode=designing => designing');
-      t.assert(store['td_shell_mode'] === 'designing', 'URL mode persists to localStorage');
+      t.assert(store['td_shell_mode'] === undefined, 'designing is NOT persisted to localStorage (P4.6 transient-state fix)');
     }
     // ?mode=invalid => ignored, falls through to storage
     {
@@ -718,6 +719,15 @@ async function runTests() {
       vm.runInContext(combined, sb);
       t.assert(sb.globalShellMode.check() === 'dashboard', 'invalid storage => default');
     }
+    // P4.6 regression: 'designing' in storage is treated as transient and
+    // skipped — the exact bug the user reported (chrome showed DRAFT MODE
+    // on reload after visiting Trip Designer).
+    {
+      const store = { 'td_shell_mode': 'designing' };
+      const sb = buildSandbox({ window: buildMockWindow({ search: '', localStorageState: store }) });
+      vm.runInContext(combined, sb);
+      t.assert(sb.globalShellMode.check() === 'dashboard', 'stale designing in storage => default dashboard (P4.6 regression)');
+    }
   });
 
   // ─── 15. ShellMode: set() validates + applies class + persists + notifies ──
@@ -739,10 +749,11 @@ async function runTests() {
     const seen = [];
     const unsub = globalShellMode.onChange((mode) => seen.push(mode));
 
-    // init() resolves 'designing' from URL + applies class + persists
+    // init() resolves 'designing' from URL + applies class but does NOT
+    // persist 'designing' to localStorage (P4.6: transient-state fix).
     globalShellMode.init();
     t.assert(containers.shell._classes.has('shell-mode-designing'), 'init() applies shell-mode-designing class');
-    t.assert(store['td_shell_mode'] === 'designing', 'init() persists designing to storage');
+    t.assert(store['td_shell_mode'] === undefined, 'init() does NOT persist designing to storage (P4.6)');
 
     // Switch to 'deployed' => apply class + notify + persist
     const result1 = globalShellMode.set('deployed');

@@ -137,15 +137,48 @@ function globalMountTopbar(container) {
 }
 
 /**
- * Footer mount: mode pulse on the left, build version on the right.
- * Mirrors the topbar center label so the user always sees the current
- * mode regardless of which chrome strip they're scanning.
+ * Footer mount: mode pulse on the left, mode-aware shortcuts in the
+ * center, build version on the right. Shortcuts mirror the mockups:
+ *   - Dashboard: ⌘N New Trip · ⌘D Trip Designer · ⌘F Favourites · ⌘, Preferences
+ *   - Designing: (left) ⌘S Save preset | (right) ⌘1 Where · ⌘2 What · ⌘3 When · ⌘4 Conditions · ⌘↩ Deploy
+ *   - Deployed:  ⌘G Gear · ⌘J Journal · ⌘B Briefing · ⌘D Deploy
  */
 function globalMountFooter(container) {
   if (!container) return;
-  container.innerHTML = `
-    <div class="footer-inner">
-      <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"></span>
+
+  function shortcutsHtml(mode) {
+    if (mode === 'designing') {
+      return `
+        <span class="footer-shortcuts" id="footer-shortcuts">
+          <span class="footer-shortcut" style="margin-right:auto;">⌘S Save preset</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘1 Where</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘2 What</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘3 When</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘4 Conditions</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘↩ Deploy</span>
+        </span>
+      `;
+    }
+    if (mode === 'deployed') {
+      return `
+        <span class="footer-shortcuts" id="footer-shortcuts">
+          <span class="footer-shortcut">⌘G Gear</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘J Journal</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘B Briefing</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘D Deploy</span>
+        </span>
+      `;
+    }
+    // dashboard (default)
+    return `
       <span class="footer-shortcuts" id="footer-shortcuts">
         <span class="footer-shortcut">⌘N New Trip</span>
         <span class="footer-shortcut-sep" aria-hidden="true">·</span>
@@ -155,19 +188,27 @@ function globalMountFooter(container) {
         <span class="footer-shortcut-sep" aria-hidden="true">·</span>
         <span class="footer-shortcut">⌘, Preferences</span>
       </span>
-      <span class="footer-build-info">
-        <span class="footer-build-label">BUILD</span>
-        <span class="footer-build-version">local-dev</span>
-      </span>
-    </div>
-  `;
-  const pulse = container.querySelector('#footer-mode-pulse');
-  if (!pulse) return;
-  const render = (mode) => {
-    if (typeof window === 'undefined' || !window.globalShellMode) return;
-    pulse.textContent = window.globalShellMode.label(mode);
-    pulse.dataset.mode = mode;
-  };
+    `;
+  }
+
+  function render(mode) {
+    container.innerHTML = `
+      <div class="footer-inner">
+        <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"></span>
+        ${shortcutsHtml(mode)}
+        <span class="footer-build-info">
+          <span class="footer-build-label">BUILD</span>
+          <span class="footer-build-version">local-dev</span>
+        </span>
+      </div>
+    `;
+    const pulse = container.querySelector('#footer-mode-pulse');
+    if (pulse && window.globalShellMode) {
+      pulse.textContent = window.globalShellMode.label(mode);
+      pulse.dataset.mode = mode;
+    }
+  }
+
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
   render(initial);
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {

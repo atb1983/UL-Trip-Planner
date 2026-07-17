@@ -1,6 +1,6 @@
 # Implementation Roadmap — Workspace Redesign
 
-**Status:** Draft v7 · 2026-07-17 (P0.1 + P0.2 + P0.3 + P6.0 + P1.1 + P1.2 + P1.3 + P1.4 + P1.5 + P1.6 + P1.8 + P1.9 + P2.1 + P2.2 + P2 closeout + P2.4 + P2.5 + P2.8 + P2.9 + P3.1 + P3.2 + P3.3 + P2.6 + P2.7 + P7.1 + P7.2 + P7.4 + P7.5 + P7.6 + P4.1 + P4.2 + P4.3 + P4.4 + P4.5 + P5.5 + P5.6 + P5.7 + P6.1 + P2.10 + P2.11 polish shipped; ⚠️ P7.3 rolled back)
+**Status:** Draft v7 · 2026-07-17 (P0.1 + P0.2 + P0.3 + P6.0 + P1.1 + P1.2 + P1.3 + P1.4 + P1.5 + P1.6 + P1.8 + P1.9 + P2.1 + P2.2 + P2 closeout + P2.4 + P2.5 + P2.8 + P2.9 + P3.1 + P3.2 + P3.3 + P2.6 + P2.7 + P7.1 + P7.2 + P7.4 + P7.5 + P7.6 + P4.1 + P4.2 + P4.3 + P4.4 + P4.5 + P4.6 + P5.5 + P5.6 + P5.7 + P6.1 + P2.10 + P2.11 polish shipped; ⚠️ P7.3 rolled back)
 **Owner:** Trip Dialed engineering
 
 **Companion docs (read together):**
@@ -557,6 +557,7 @@ Each phase splits into atomic PRs. **One PR = one shippable concern.** Suggested
 **Sprint 6 (W6):**
 - `P4.4` — Inspector contents (Gear Pack + Weight Breakdown + Latest Note).
 - `P4.5` — Journal sidebar persistence + sticky CTA bar.
+- `P4.6` — Shell mode persistence fix + ActiveTripView canvas-clear race condition. ✅ Shipped 2026-07-17 — Two bugs: (1) shellMode.mjs persisted 'designing' to localStorage, causing chrome to show DRAFT MODE on reload; (2) ActiveTripView's globalActiveTripOnModeChange cleared canvas on 'designing' mode, wiping out TripDesignerView content. Fix: set()+check() skip persisting/reading 'designing'; ActiveTripView early-returns on 'designing'. Files: src/shell/shellMode.mjs, src/shell/shell.tests.js, src/views/ActiveTripView.mjs, src/views/ActiveTripView.tests.js. Tests: shell 178/0, ActiveTripView 194/0.
 - `P5.1` — `InspectorSlot.mjs` finalized. Preferences panel extracted (depends on P7.4).
 - `P5.2` — Map panel extracted (depends on P7.5).
 - `P7.8` — `FloatingWidget.html` split.
