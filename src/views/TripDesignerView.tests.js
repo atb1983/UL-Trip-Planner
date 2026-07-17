@@ -320,8 +320,8 @@ async function runTests() {
       'unmount function attached to window.globalUnmountTripDesignerView');
     t.assert(/__tripDesignerReady\s*=\s*true/.test(mjsSrc),
       'sets window.__tripDesignerReady = true (DashboardView PLAN-NEW gate)');
-    t.assert(/globalShellMode\.set\(\s*['"]designing['"]\s*\)/.test(mjsSrc),
-      'mount flips shell mode to "designing"');
+    t.assert(/onChange\(function\s*\(mode\)/.test(mjsSrc) && /mode\s*===\s*['"]designing['"]/.test(mjsSrc),
+      'onChange listener handles designing mode (P2.10-fix v3: mode set by caller, not mount)');
   });
 
   // Group 2 — Static source check on .html's i18nDict.
@@ -465,14 +465,15 @@ async function runTests() {
     t.assert(st.durationDays === 5, 'two ArrowLeft → durationDays=5 (got ' + st.durationDays + ')');
   });
 
-  // Group 8 — Mount flips the shell mode to "designing".
-  await tester.group('globalMountTripDesignerView flips globalShellMode to "designing"', (t) => {
+  // Group 8 — Mount does NOT flip the shell mode (mode is flipped by
+  // the button handler BEFORE mount fires; the mount function is pure).
+  await tester.group('globalMountTripDesignerView does not flip shellMode (p2.10-fix v3)', (t) => {
     const i18n = minimalI18nDict();
     const modeCalls = [];
     const sb = buildSandbox({ overrides: { i18nDict: i18n, modeCalls: modeCalls } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
-    t.assert(modeCalls.indexOf('designing') !== -1, 'globalShellMode.set("designing") was called on mount');
+    t.assert(modeCalls.indexOf('designing') === -1, 'globalShellMode.set("designing") NOT called on mount (mode set by caller, not mount)');
   });
 
   // Group 9 — Unmount clears the canvas.

@@ -497,8 +497,7 @@ function globalMountDashboardView(canvasEl, props) {
           }
           if (!resumeChanged && typeof window !== 'undefined' &&
               typeof window.globalMountTripDesignerView === 'function') {
-            var resumeCanvas = document.getElementById('shell-canvas');
-            if (resumeCanvas) window.globalMountTripDesignerView(resumeCanvas);
+            window.globalMountTripDesignerView(canvasEl);
           }
           if (typeof window.globalShowToast === 'function') {
             var label = mostRecentName ? 'Resume draft: ' + mostRecentName : 'Resumed your most recent draft';
