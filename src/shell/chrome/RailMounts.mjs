@@ -47,6 +47,8 @@ const DASHBOARD_TABS = [
   { id: 'celestial',      icon: '🌌', label: 'Celestial Outlook' },
   { id: 'lunar',          icon: '🌙', label: 'Lunar Forecast'  },
   { id: 'trip-history',   icon: '📜', label: 'Trip History'    },
+  { id: 'preferences',    icon: '⚙️', label: 'Preferences'    },
+  { id: 'map',            icon: '🗺️', label: 'Map'             },
 ];
 
 const DESIGNING_TABS = [
@@ -242,6 +244,17 @@ function globalMountRail(container) {
               if (window.console && window.console.warn) {
                 window.console.warn('[RailMounts] ' + tab.id + ' rail tab is a placeholder — lands in a future phase.');
               }
+            }
+            return;
+          }
+          // P5.1–P5.3 — Panels mount via the inspector slot registry.
+          // Preferences (P5.1), Map (P5.2), Favourites (P5.3),
+          // Crew (P5.3), Celestial (P5.3).
+          var PANEL_TABS = ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer'];
+          if (PANEL_TABS.indexOf(tab.id) >= 0) {
+            if (typeof window !== 'undefined' && window.globalRightInspector &&
+                typeof window.globalRightInspector.mountPanel === 'function') {
+              try { window.globalRightInspector.mountPanel(tab.id); } catch (_) { /* best-effort */ }
             }
             return;
           }
