@@ -1,0 +1,93 @@
+/**
+ * PreferencesPanel — P5.1 PR-N — inspector-slot adapter for Preferences.
+ * ======================================================================
+ *
+ * Thin wrapper that calls the existing rendering functions from
+ * src/components/Preferences.html (which are global-scope after the
+ * GAS include pipeline inlines them). The adapter contract:
+ *
+ *   mount(slotEl, props)  — renders full Preferences UI into the slot
+ *   unmount()             — tears down delegated listeners
+ *   refresh(props)        — soft-re-renders without full teardown
+ *
+ * This is the proof-of-concept for the P5 panel-as-inspector-slot
+ * pattern. Future panels (Map, Gear, Crew, etc.) follow the same
+ * contract but live in their own `src/panels/*.mjs` files.
+ *
+ * NO `import` statements — GAS include-pipeline gotcha.
+ * Tests: src/shell/shell.tests.js
+ */
+
+var PREFERENCES_PANEL_ID = 'preferences';
+
+/**
+ * Mount the Preferences panel into the inspector slot.
+ * @param {HTMLElement} slotEl — the #shell-inspector container
+ * @param {object} [props] — optional { section } to scroll to
+ */
+function preferencesPanelMount(slotEl, props) {
+  if (!slotEl) return;
+  // The global getMarkup() function (defined in Preferences.html)
+  // returns the full HTML string for the Preferences hub.
+  var html = '';
+  if (typeof window !== 'undefined' && typeof window.getMarkup === 'function') {
+    try { html = window.getMarkup(); } catch (_) { html = ''; }
+  }
+  if (!html) {
+    slotEl.innerHTML = '<div style="padding:24px;color:#888;text-align:center;">Preferences unavailable.</div>';
+    return;
+  }
+  slotEl.innerHTML = html;
+
+  // Wire event handlers — the global wirePreferenceHandlers(root, initialSection)
+  // function is defined in Preferences.html and handles all toggle/save/CTA logic.
+  var initialSection = (props && props.section) || 'preferences';
+  if (typeof window !== 'undefined' && typeof window.wirePreferenceHandlers === 'function') {
+    try { window.wirePreferenceHandlers(slotEl, initialSection); } catch (_) { /* best-effort */ }
+  }
+
+  // Initialize the Pro upsell delegated listener (Phase 141).
+  if (typeof window !== 'undefined' && typeof window.__phase141UpsellInit === 'function') {
+    try { window.__phase141UpsellInit(); } catch (_) { /* best-effort */ }
+  }
+}
+
+/**
+ * Unmount — clear the slot. The delegated listeners in
+ * wirePreferenceHandlers are document-level, so they survive unmount
+ * (idempotent re-bind on next mount). We just clear innerHTML.
+ */
+function preferencesPanelUnmount() {
+  // No-op — innerHTML is cleared by InspectorSlot.unmountCurrent() before
+  // the next panel mounts. The delegated click listeners are
+  // document-level and idempotent.
+}
+
+/**
+ * Soft-refresh — re-render without full teardown.
+ * Calls getMarkup() again and swaps innerHTML, then re-wires.
+ * @param {HTMLElement} slotEl
+ * @param {object} [props]
+ */
+function preferencesPanelRefresh(slotEl, props) {
+  if (!slotEl) return;
+  var activeSection = (props && props.section) || null;
+  // Read current active tab from the DOM if no section specified.
+  if (!activeSection) {
+    var activeChip = slotEl.querySelector('.pref-chip[aria-selected="true"]');
+    if (activeChip) activeSection = activeChip.getAttribute('data-pref-chip') || 'preferences';
+  }
+  preferencesPanelMount(slotEl, { section: activeSection });
+}
+
+/** Panel definition object — consumed by InspectorSlot.registerPanel(). */
+var PreferencesPanel = {
+  mount: preferencesPanelMount,
+  unmount: preferencesPanelUnmount,
+  refresh: preferencesPanelRefresh
+};
+
+// ── Window exposure ────────────────────────────────────────────────────
+if (typeof window !== 'undefined') {
+  window.PreferencesPanel = PreferencesPanel;
+}

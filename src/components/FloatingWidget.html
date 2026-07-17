@@ -3,6 +3,21 @@
   ─────────────────────────────────────────────────────────────────────────
   Phase 107 PR-N: SHARED FLOATING WIDGET (drag, resize, pin).
 
+  P7.8: geometry/persistence/collapse/grid functions extracted to
+  FloatingWidget_Geometry.mjs (included below). The orchestrator IIFE
+  delegates to window._fwGeo.* for those functions.
+
+  Include this BEFORE your widget's script block:
+    <?!= include('src/components/FloatingWidget'); ?>
+
+  The Geometry module is included automatically by this file.
+-->
+<?!= include('src/components/FloatingWidget_Geometry'); ?>
+<!--
+  P7.8 end of Geometry include. Original docblock continues below.
+
+  Phase 107 PR-N: SHARED FLOATING WIDGET (drag, resize, pin).
+
   Extracted from src/components/SponsorSlideshow.html's inline drag/resize/pin
   logic (Phase 106 PR-N). Any floating widget can include this component and
   get draggable, resizable, pinnable behaviour without duplicating ~120 lines
@@ -367,6 +382,27 @@
 
   // ── Instance registry (keyed by widget id) ──
   var _instances = Object.create(null);
+
+  // P7.8 — Delegate extracted functions to FloatingWidget_Geometry.mjs.
+  // The var assignments below shadow the hoisted function declarations
+  // later in this IIFE, making those declarations dead code. A follow-up
+  // PR removes the dead bodies to complete the file-size reduction.
+  var _geo = (typeof window !== 'undefined' && window._fwGeo) ? window._fwGeo : null;
+  if (_geo) {
+    var clamp = _geo.clamp;
+    var _getBoundsRect = _geo.getBoundsRect;
+    var _clampToBoundary = _geo.clampToBoundary;
+    var _loadGeometry = _geo.loadGeometry;
+    var _saveGeometry = _geo.saveGeometry;
+    var _applyGeometry = _geo.applyGeometry;
+    var _resetWidgetPosition = _geo.resetWidgetPosition;
+    var _loadCollapsed = _geo.loadCollapsed;
+    var _saveCollapsed = _geo.saveCollapsed;
+    var _ensureCollapseButton = function (inst) { _geo.ensureCollapseButton(inst, i18n); };
+    var _getGridColumns = _geo.getGridColumns;
+    var _saveGridOrder = _geo.saveGridOrder;
+    var _restoreGridOrder = _geo.restoreGridOrder;
+  }
   // Phase 137 PR-N: debounce timer for grid order saves
   var _gridOrderSaveTimer = null;
 

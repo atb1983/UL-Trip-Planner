@@ -32,6 +32,9 @@ export class InspectorSlot {
   constructor(slotId = 'shell-inspector') {
     this.slotId = slotId;
     this.isOpen = false;
+    // P5.1 — panel registry. Maps panelId → { mount, unmount, refresh }.
+    this._panels = new Map();
+    this._activePanelId = null;
   }
 
   /** @returns {HTMLElement | null} */
@@ -81,6 +84,60 @@ export class InspectorSlot {
   toggle() {
     if (this.isOpen) this.close();
     else this.open();
+  }
+
+  // ── P5.1 Panel registry ─────────────────────────────────────────────
+
+  /**
+   * Register a panel definition.
+   * @param {string} panelId — unique identifier (e.g. 'preferences')
+   * @param {{ mount: Function, unmount?: Function, refresh?: Function }} panel
+   */
+  registerPanel(panelId, panel) {
+    if (!panelId || !panel || typeof panel.mount !== 'function') {
+      throw new Error('InspectorSlot.registerPanel: panelId + mount() required');
+    }
+    this._panels.set(panelId, panel);
+  }
+
+  /**
+   * Mount a registered panel into the inspector slot.
+   * Unmounts the current panel first (if any).
+   * @param {string} panelId
+   * @param {object} [props] — forwarded to mount(slotEl, props)
+   * @returns {boolean} — false if panelId not registered or container missing
+   */
+  mountPanel(panelId, props) {
+    const panel = this._panels.get(panelId);
+    if (!panel) return false;
+    const c = this.container;
+    if (!c) return false;
+    // Unmount current panel first (clears container + calls unmount lifecycle).
+    this.unmountCurrent();
+    panel.mount(c, props);
+    this._activePanelId = panelId;
+    this.open();
+    return true;
+  }
+
+  /**
+   * Unmount the currently active panel (if any).
+   * Calls the panel's unmount() lifecycle hook, then clears the container.
+   */
+  unmountCurrent() {
+    if (!this._activePanelId) return;
+    const panel = this._panels.get(this._activePanelId);
+    if (panel && typeof panel.unmount === 'function') {
+      try { panel.unmount(); } catch (_) { /* best-effort */ }
+    }
+    const c = this.container;
+    if (c) c.innerHTML = '';
+    this._activePanelId = null;
+  }
+
+  /** @returns {string|null} the active panel id, or null */
+  get activePanelId() {
+    return this._activePanelId;
   }
 }
 

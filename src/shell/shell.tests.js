@@ -994,9 +994,9 @@ async function runTests() {
     sb.globalMountRail(container);
     const html = container._innerHTML;
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    t.assert(tabRoleMatches.length === 9,
-      `dashboard rail renders exactly 9 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'trips', 'gear', 'celestial', 'lunar', 'trip-history']) {
+    t.assert(tabRoleMatches.length === 11,
+      `dashboard rail renders exactly 11 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'trips', 'gear', 'celestial', 'lunar', 'trip-history', 'preferences', 'map']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `dashboard rail renders a button with data-tab="${tabId}"`);
     }
@@ -1047,6 +1047,153 @@ async function runTests() {
       'src/views/index-shell.html includes src/shell/chrome/Rail (style block in <head>)');
   });
 
+
+  // ─── 26. InspectorSlot: panel registry (P5.1) ──────────────────────
+  await tester.group('InspectorSlot: registerPanel / mountPanel / unmountCurrent (P5.1)', (t) => {
+    const containers = { 'shell-inspector': buildMockContainer('shell-inspector') };
+    const sb = buildSandbox({ document: buildMockDocument(containers) });
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+
+    const i = new InspectorSlot('shell-inspector');
+
+    // registerPanel — basic
+    const panel = { mount: function(el, props) { el._innerHTML = '<p>prefs</p>'; }, unmount: function() {} };
+    i.registerPanel('preferences', panel);
+    t.assert(i._panels.has('preferences'), 'registerPanel adds to _panels map');
+    t.assert(i._panels.get('preferences') === panel, 'registerPanel stores the exact panel object');
+
+    // registerPanel — loud-failure on missing mount
+    let threw = false;
+    try { i.registerPanel('bad', {}); } catch (e) { threw = true; }
+    t.assert(threw, 'registerPanel without mount() throws');
+
+    let threw2 = false;
+    try { i.registerPanel('bad2', null); } catch (e) { threw2 = true; }
+    t.assert(threw2, 'registerPanel with null throws');
+
+    // activePanelId — starts null
+    t.assert(i.activePanelId === null, 'activePanelId is null initially');
+
+    // mountPanel — mounts + opens + tracks activePanelId
+    const result = i.mountPanel('preferences', { section: 'plugins' });
+    t.assert(result === true, 'mountPanel returns true on success');
+    t.assert(i.activePanelId === 'preferences', 'activePanelId set to preferences');
+    t.assert(i.isOpen === true, 'mountPanel auto-opens the inspector');
+    t.assert(containers['shell-inspector']._innerHTML === '<p>prefs</p>', 'mount() called with container, content rendered');
+
+    // mountPanel — unknown panel returns false
+    const result2 = i.mountPanel('nonexistent');
+    t.assert(result2 === false, 'mountPanel returns false for unknown panelId');
+    t.assert(i.activePanelId === 'preferences', 'activePanelId unchanged after failed mount');
+
+    // mountPanel — missing container returns false
+    const iMissing = new InspectorSlot('does-not-exist');
+    iMissing.registerPanel('test', { mount: function() {} });
+    const result3 = iMissing.mountPanel('test');
+    t.assert(result3 === false, 'mountPanel returns false when container missing');
+
+    // unmountCurrent — calls unmount + clears
+    i.unmountCurrent();
+    t.assert(i.activePanelId === null, 'unmountCurrent clears activePanelId');
+    t.assert(containers['shell-inspector']._innerHTML === '', 'unmountCurrent clears innerHTML');
+
+    // mountPanel — unmounts previous panel before mounting new one
+    var unmountLog = [];
+    var panel1 = { mount: function(el) { el._innerHTML = 'p1'; }, unmount: function() { unmountLog.push('p1'); } };
+    var panel2 = { mount: function(el) { el._innerHTML = 'p2'; }, unmount: function() { unmountLog.push('p2'); } };
+    i.registerPanel('panel1', panel1);
+    i.registerPanel('panel2', panel2);
+    i.mountPanel('panel1');
+    t.assert(unmountLog.length === 0, 'first mount does not call unmount (no previous)');
+    i.mountPanel('panel2');
+    t.assert(unmountLog.length === 1 && unmountLog[0] === 'p1', 'second mount calls unmount on previous panel');
+    t.assert(i.activePanelId === 'panel2', 'activePanelId updated to panel2');
+    t.assert(containers['shell-inspector']._innerHTML === 'p2', 'container shows panel2 content');
+
+    // unmountCurrent — defensive: unmount() throws silently
+    var badPanel = { mount: function(el) { el._innerHTML = 'bad'; }, unmount: function() { throw new Error('unmount-boom'); } };
+    i.registerPanel('bad-unmount', badPanel);
+    i.mountPanel('bad-unmount');
+    let unmountThrew = false;
+    try { i.unmountCurrent(); } catch (e) { unmountThrew = true; }
+    t.assert(unmountThrew === false, 'unmountCurrent does NOT throw even if panel.unmount() throws');
+    t.assert(i.activePanelId === null, 'activePanelId cleared despite unmount error');
+  });
+
+  // ─── 27. P5.1 + P5.2 static source check: panel adapters ───────────
+  await tester.group('P5.1 + P5.2 static source check: panel adapters follow conventions', (t) => {
+    const ppSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'PreferencesPanel.mjs'), 'utf8');
+    t.assert(!/^\s*import\s+/m.test(ppSrc), 'PreferencesPanel.mjs has NO import statements (GAS include-pipeline gotcha)');
+    t.assert(!/^\s*export\s+/m.test(ppSrc), 'PreferencesPanel.mjs has NO export statements (window-attached)');
+    t.assert(/PreferencesPanel/.test(ppSrc), 'PreferencesPanel.mjs defines PreferencesPanel');
+    t.assert(/window\.PreferencesPanel/.test(ppSrc), 'PreferencesPanel.mjs attaches to window');
+    t.assert(!/\|\|\s*\{\s*\}/.test(ppSrc) && !/\?\?\s*\{\s*\}/.test(ppSrc),
+      'PreferencesPanel.mjs must NOT contain || {} or ?? {} defensive fallbacks (loud-failure contract)');
+    t.assert(/getMarkup/.test(ppSrc), 'PreferencesPanel.mjs calls getMarkup()');
+    t.assert(/wirePreferenceHandlers/.test(ppSrc), 'PreferencesPanel.mjs calls wirePreferenceHandlers()');
+
+    // P5.2 — MapPanel.mjs
+    const mpSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'MapPanel.mjs'), 'utf8');
+    t.assert(!/^\s*import\s+/m.test(mpSrc), 'MapPanel.mjs has NO import statements (GAS include-pipeline gotcha)');
+    t.assert(!/^\s*export\s+/m.test(mpSrc), 'MapPanel.mjs has NO export statements (window-attached)');
+    t.assert(/MapPanel/.test(mpSrc), 'MapPanel.mjs defines MapPanel');
+    t.assert(/window\.MapPanel/.test(mpSrc), 'MapPanel.mjs attaches to window');
+    t.assert(/globalOpenMapView/.test(mpSrc), 'MapPanel.mjs calls globalOpenMapView()');
+    t.assert(/MapService/.test(mpSrc), 'MapPanel.mjs references MapService for unmount');
+    t.assert(!/\|\|\s*\{\s*\}/.test(mpSrc) && !/\?\?\s*\{\s*\}/.test(mpSrc),
+      'MapPanel.mjs must NOT contain || {} or ?? {} defensive fallbacks');
+
+    // P5.3 — FavouritesPanel, CrewPanel, CelestialOutlookPanel
+    for (const [name, file, globalRef, apiRef] of [
+      ['FavouritesPanel', 'FavouritesPanel.mjs', 'FavouritesPanel', 'globalOpenFavouritesPanelInline'],
+      ['CrewPanel', 'CrewPanel.mjs', 'CrewPanel', 'globalOpenCrewQuickEditor'],
+      ['CelestialOutlookPanel', 'CelestialOutlookPanel.mjs', 'CelestialOutlookPanel', 'globalChangeStep'],
+    ]) {
+      const src = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', file), 'utf8');
+      t.assert(!/^\s*import\s+/m.test(src), `${file} has NO import statements`);
+      t.assert(!/^\s*export\s+/m.test(src), `${file} has NO export statements`);
+      t.assert(new RegExp('\\b' + globalRef + '\\b').test(src), `${file} defines ${globalRef}`);
+      t.assert(new RegExp('window\\.' + globalRef).test(src), `${file} attaches to window`);
+      t.assert(new RegExp(apiRef).test(src), `${file} calls ${apiRef}()`);
+      t.assert(!/\|\|\s*\{\s*\}/.test(src) && !/\?\?\s*\{\s*\}/.test(src),
+        `${file} no defensive fallbacks`);
+    }
+
+    // P5.4 — LunarForecastPanel, HistoryPanel, WidgetPanel, GearOptimizerPanel
+    for (const [name, file, globalRef, apiRef] of [
+      ['LunarForecastPanel', 'LunarForecastPanel.mjs', 'LunarForecastPanel', 'globalOpenLunarForecastInline'],
+      ['HistoryPanel', 'HistoryPanel.mjs', 'HistoryPanel', 'globalChangeStep'],
+      ['WidgetPanel', 'WidgetPanel.mjs', 'WidgetPanel', 'globalOpenWidgetsPanelInline'],
+      ['GearOptimizerPanel', 'GearOptimizerPanel.mjs', 'GearOptimizerPanel', 'globalChangeStep'],
+    ]) {
+      const src = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', file), 'utf8');
+      t.assert(!/^\s*import\s+/m.test(src), `${file} has NO import statements`);
+      t.assert(!/^\s*export\s+/m.test(src), `${file} has NO export statements`);
+      t.assert(new RegExp('\\b' + globalRef + '\\b').test(src), `${file} defines ${globalRef}`);
+      t.assert(new RegExp('window\\.' + globalRef).test(src), `${file} attaches to window`);
+      t.assert(new RegExp(apiRef).test(src), `${file} calls ${apiRef}()`);
+      t.assert(!/\|\|\s*\{\s*\}/.test(src) && !/\?\?\s*\{\s*\}/.test(src),
+        `${file} no defensive fallbacks`);
+    }
+
+    // RailMounts routes all panel tabs through mountPanel
+    const railSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    for (const tabId of ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer']) {
+      t.assert(new RegExp("'" + tabId + "'").test(railSrc), `RailMounts.mjs PANEL_TABS includes ${tabId}`);
+    }
+    t.assert(/PANEL_TABS/.test(railSrc), 'RailMounts.mjs uses PANEL_TABS array for routing');
+    t.assert(/mountPanel/.test(railSrc), 'RailMounts.mjs wires panel clicks to mountPanel');
+
+    // index-shell.html includes all 9 panels
+    const idxSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+    for (const name of ['PreferencesPanel', 'MapPanel', 'FavouritesPanel', 'CrewPanel', 'CelestialOutlookPanel', 'LunarForecastPanel', 'HistoryPanel', 'WidgetPanel', 'GearOptimizerPanel']) {
+      t.assert(new RegExp(name).test(idxSrc), `index-shell.html includes ${name}`);
+    }
+    for (const id of ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer']) {
+      t.assert(new RegExp('registerPanel.*' + id).test(idxSrc), `index-shell.html registers ${id} panel`);
+    }
+  });
 
   return tester.report();
 }
