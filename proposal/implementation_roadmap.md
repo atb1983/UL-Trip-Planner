@@ -32,26 +32,20 @@ All items below are **not yet wired** or are **placeholder/console.warn**. Each 
 
 | PR | Scope | Gap ref | Details |
 |---|---|---|---|
-
-
-
 | **D.9** | **Hero: collapse secondary meta chips into Details toggle** | UX1 | New PR — Collapse secondary meta chips (trips, level, home base, weather, sunrise, sync) into a `Details ▾/▴` toggle. Visible by default: Tracker online + total distance. Secondary chips live in `.hero-details-row` hidden until toggle. `aria-expanded` + `aria-hidden` wired. Reduces above-the-fold height ~40%. |
 | **D.10** | **Hero: merge secondary actions into More-actions dropdown** | UX2 | New PR — Replace hero's 3-button row with single primary CTA (`🚀 PLAN NEW TRIP`) plus a `⋯` dropdown containing `Resume Draft` + `Import CSV`. Outside-click closes menu. `aria-haspopup` + `aria-expanded` wired. Eliminates choice paralysis. |
 | **D.11** | **Widgets: merge RecentActivity into Trip History** | UX3 | New PR — Replace overlapping `RecentActivity` widget with a consolidated `Trip History` card showing mixed events (completed trips, drafts, favourites, gear updates) in one compact list. Eliminates duplication with `LastAdventure`. |
-
 
 ### Sprint P — Panel adapters (fix the delegation problem)
 
 | PR | Scope | Gap ref | Details |
 |---|---|---|---|
-
 | **P.2** | **PreferencesPanel → inspector-native** | D8 | Already has `getMarkup()` that renders in the inspector slot. Low priority — works as-is. |
 
 ### Sprint A — Polish & cleanup
 
 | PR | Scope | Details |
 |---|---|---|
-
 | **A.4** | **audit:god-files → 0 violations** | 5 files remain: all-gear-manager.html (4270L), Styles.html (3547L), server.js (3463L), logic-tuner.html (3318L), GearLogicManagerComponent.mjs (2932L). Each needs dedicated extraction PRs. |
 | **A.5** | **Update ARCHITECTURE.md §11.1** | Update the status board with all roadmap PRs shipped. |
 
@@ -75,7 +69,7 @@ Gap audit of `src/views/TripDesignerView.{mjs,html}` vs `proposal/trip_designer_
 
 | # | Gap | Mockup spec | Real code status | Recommended PR |
 |---|-----|-------------|------------------|----------------|
-| G1 | **Status strip chips** | 8 chips (Origin, Destination optional, Activity, Crew, Dates, Duration, Forecast, API key) with completion dots + progress bar + "6/6 REQ'D · 1 OPTIONAL" label | **Partially present** — basic `data-badge` spans exist, but no dot indicators, no progress bar, no chip counts, no optional-label. `completeFields` Set is tracked in state but not surfaced visually. | T.10 — Status strip completion UI |
+| G1 | **Progress indicator** | Simple progress bar with text (already in mockup via `.strip-progress`) — section badges + trip summary handle detailed status | **Mockup updated** — simplified to progress bar + text, reducing visual noise | T.10 — Progress indicator integration (simplified from full chip strip) |
 | G2 | **Quick presets row** | 5 presets: Day Hike, Weekend, Backcountry Loop, Thru-hike Section, Custom (active). Clicking presets fills form + fires `aria-pressed`. | **Missing entirely** — no preset chips rendered, no `tdPresetClick` handler. | T.11 — Quick preset chips |
 | G3 | **Quick-actions buttons order** | Favourites, Saved Drafts, Save as Preset, Clear all, CREATE TRIP | **Partially present** — buttons exist but order may differ; Clear all and Save as Preset lack click handlers (T.4/T.5 wired for drafts/presets but not Clear all). | T.12 — Wire Clear all + reorder QA buttons |
 | G4 | **Inspector: Forecast Glance context hint** | "Sat cold snap to -4°C — your kit will auto-flag a 20°F quilt..." | **Missing** — `tdInspSetFakeForecast` + `tdSetRealForecastCells` populate numeric cells but emit no context hint. | T.13 — Forecast context hint |
@@ -96,22 +90,26 @@ Gap audit of `src/views/TripDesignerView.{mjs,html}` vs `proposal/trip_designer_
 3. **D.10** — Hero: merge secondary actions into More-actions dropdown
 4. **D.11** — Widgets: merge RecentActivity into Trip History
 5. ✅ T.1–T.9 — Trip Designer fully wired (validate buttons, crew/favourites/drafts/preset, real forecast + weight, real Leaflet maps)
-3. ✅ P.1 — Panel adapters render in inspector slot
-4. ✅ I.1–I.3 — Dashboard↔Designer↔ActiveTrip round-trip + draft hydration
-5. ✅ A.1 partial — Skip link + aria-live + reduced-motion
-6. ✅ A.2 partial — Dead `globalChangeStep` removed from index-shell.html + GearOptimizerPanel
-7. ✅ A.3 — SHELL v2 badge removed
-8. **T.10** — Status strip completion UI (G1)
-9. **T.11** — Quick preset chips (G2)
-10. **T.12** — Wire Clear all + reorder QA buttons (G3)
-11. **T.13** — Forecast context hint (G4)
-12. **T.14** — Carry weight gradient bar (G5)
-13. **T.15** — Rail tab context wiring (G6)
-14. **T.16** — Sunrise/sunset hint in date field (G7)
-15. **A.1** — Remaining: focus trap + WCAG AA contrast audit
-16. **A.2** — Remaining: 22 files still reference dead onboarding code in comments/fallbacks
-17. **A.4** — audit:god-files → 0 violations
-18. **A.5** — Update ARCHITECTURE.md §11.1
+6. ✅ P.1 — Panel adapters render in inspector slot
+7. ✅ I.1–I.3 — Dashboard↔Designer↔ActiveTrip round-trip + draft hydration
+8. ✅ A.1 partial — Skip link + aria-live + reduced-motion
+9. ✅ A.2 partial — Dead `globalChangeStep` removed from index-shell.html + GearOptimizerPanel
+10. ✅ A.3 — SHELL v2 badge removed
+11. **T.10** — Status strip completion UI (G1)
+12. **T.11** — Quick preset chips (G2)
+13. **T.12** — Wire Clear all + reorder QA buttons (G3)
+14. **T.13** — Forecast context hint (G4)
+15. **T.14** — Carry weight gradient bar (G5)
+16. **T.15** — Rail tab context wiring (G6)
+17. **T.16** — Sunrise/sunset hint in date field (G7)
+18. **T.17** — Clickable summary rows (mockup spec) — `data-jump-to` on inspector summary rows → smooth scroll to form section + focus first input
+19. **T.18** — Trip preview sentence (mockup spec) — live sentence under header title updated on field changes
+20. **T.19** — Header More dropdown (mockup spec) — ⋯ button toggles dropdown with outside-click close
+21. **T.20** — Crew avatar enhancement (mockup spec) — Visual avatars for crew members that are tappable to open crew editor
+22. **A.1** — Remaining: focus trap + WCAG AA contrast audit
+23. **A.2** — Remaining: 22 files still reference dead onboarding code in comments/fallbacks
+24. **A.4** — audit:god-files → 0 violations
+25. **A.5** — Update ARCHITECTURE.md §11.1
 
 ---
 

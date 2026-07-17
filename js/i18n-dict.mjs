@@ -39,6 +39,10 @@
 const TD_ATTR_BRIDGE_DICT = {
   en: {
       'briefing.checkGear': '🎒 CHECK YOUR GEAR →',
+    // D.10 PR-N — Hero More-actions dropdown
+    'dashboard.hero.action.more': 'More actions',
+    // D.9 PR-N — Hero Details toggle
+    'dashboard.hero.toggle.details': 'Details',
     // PR-N — Custom activity labels (designer.what section)
     'designer.what.activity.custom': 'Custom',
     'designer.what.customHint': 'Name your activity and pick the closest intensity profile — hydration, energy, and gear calculations use this multiplier.',
@@ -344,6 +348,10 @@ const TD_ATTR_BRIDGE_DICT = {
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
+    // D.10 PR-N — Hero More-actions dropdown
+    'dashboard.hero.action.more': 'Más acciones',
+    // D.9 PR-N — Hero Details toggle
+    'dashboard.hero.toggle.details': 'Detalles',
     // PR-N — Custom activity labels (designer.what section)
     'designer.what.activity.custom': 'Personalizado',
     'designer.what.customHint': 'Nombra tu actividad y elige el perfil de intensidad más cercano: los cálculos de hidratación, energía y equipo usan este multiplicador.',

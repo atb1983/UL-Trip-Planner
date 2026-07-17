@@ -149,6 +149,68 @@
   .progress-label { font-size: 9px; color: var(--text-tertiary); letter-spacing: 1px; text-transform: uppercase; font-weight: 800; }
   .progress-num { font-family: 'Outfit'; font-weight: 850; font-size: 11px; color: var(--text-primary); margin-right: 8px; }
 
+  /* Simplified progress strip (replaces full chip bar) */
+  .strip-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed rgba(255,255,255,0.06);
+    margin-top: 12px;
+  }
+  .progress-bar-container {
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--success) 0%, var(--success) 85%, var(--warning) 85%, var(--warning) 95%, var(--critical) 95%);
+    border-radius: inherit;
+    transition: width 0.3s ease;
+  }
+  .progress-text {
+    font-size: 10px;
+    color: var(--text-tertiary);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* UX improvement (2026-07-17): live trip preview sentence + clickable
+     inspector summary rows + header dropdown. */
+  .trip-preview {
+    font-size: 12px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4;
+    min-height: 18px; transition: color 0.2s ease;
+  }
+  .trip-preview .tp-accent { color: var(--accent); font-weight: 700; }
+  .summary-row { cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
+  .summary-row:hover { border-color: rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); }
+  .summary-row:active { background: rgba(6,182,212,0.08); }
+
+  .hero-more { position: relative; display: inline-flex; }
+  .hero-more-menu {
+    position: absolute; top: calc(100% + 6px); right: 0;
+    background: rgba(15,23,42,0.96); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; padding: 6px; min-width: 180px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5); z-index: 50; display: none;
+  }
+  .hero-more-menu.open { display: block; }
+  .hero-more-btn {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 14px;
+  }
+  .hero-more-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .hero-more-item {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px;
+    border-radius: 8px; background: transparent; border: none; color: var(--text-primary);
+    font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .hero-more-item:hover { background: rgba(255,255,255,0.06); }
+
   /* Quick-presets row */
   .presets {
     display: flex; gap: 8px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06); margin-top: 12px;
@@ -262,6 +324,17 @@
   }
   .crew-opt:hover { border-color: rgba(255,255,255,0.15); }
   .crew-opt.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); }
+
+  /* Crew avatar enhancement (T.20) */
+  .crew-avatar, .crew-avatars span {
+    width: 24px; height: 24px; border-radius: 50%; display: inline-flex;
+    align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white; flex-shrink: 0;
+  }
+  .crew-avatars {
+    display: flex; gap: 4px; margin-right: 4px;
+  }
 
   /* Date + duration */
   .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -403,31 +476,28 @@
           <div style="flex: 1; min-width: 0;">
             <h1>PLAN YOUR NEXT ADVENTURE</h1>
             <div class="sub">Tell us where, when, and how — we'll dial in the rest.</div>
+            <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
           </div>
           <div class="quick-acts">
-            <button class="qa-btn">🌟 Favourites</button>
-            <button class="qa-btn">📂 Saved Drafts</button>
-            <button class="qa-btn">✏️ Save as Preset</button>
-            <button class="qa-btn" style="color: var(--text-tertiary); border-color: transparent; background: transparent; padding: 6px 4px;">↺ Clear all</button>
-            <button class="qa-btn qa-primary" aria-disabled="true">🚀 CREATE TRIP</button>
+            <button class="qa-btn qa-primary">🚀 CREATE TRIP</button>
+            <div class="hero-more">
+              <button type="button" class="hero-more-btn" aria-haspopup="true" aria-expanded="false">⋯</button>
+              <div class="hero-more-menu" role="menu">
+                <button type="button" class="hero-more-item" role="menuitem">🌟 Favourites</button>
+                <button type="button" class="hero-more-item" role="menuitem">📂 Saved Drafts</button>
+                <button type="button" class="hero-more-item" role="menuitem">✏️ Save as Preset</button>
+                <button type="button" class="hero-more-item" role="menuitem">↺ Clear all</button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Status strip — chips reflect field completion; 6 required + 1 optional -->
-        <div class="strip" role="status" aria-live="polite">
-          <span class="chip complete"><span class="dot"></span>Origin set</span>
-          <span class="chip incomplete"><span class="dot"></span>Destination optional</span>
-          <span class="chip complete"><span class="dot"></span>Activity set</span>
-          <span class="chip complete"><span class="dot"></span>Crew set</span>
-          <span class="chip complete"><span class="dot"></span>Dates set</span>
-          <span class="chip complete"><span class="dot"></span>Duration set</span>
-          <span class="chip complete"><span class="dot"></span>Forecast source</span>
-          <span class="chip incomplete"><span class="dot"></span>API key check</span>
-          <div class="progress" style="margin-left: auto;">
-            <div class="bar" style="inset: 0 0 0 0; width: 100%;"></div>
+        <!-- Progress indicator — subtle bar only (status shown in section badges + trip summary) -->
+        <div class="strip-progress" role="status" aria-live="polite">
+          <div class="progress-bar-container">
+            <div class="progress-bar" style="width: 100%;"></div>
           </div>
-          <span class="progress-num">6/6</span>
-          <span class="progress-label">REQ'D · 1 OPTIONAL</span>
+          <span class="progress-text">6/6 required — Destination optional</span>
         </div>
 
         <!-- Quick presets row -->
@@ -574,10 +644,13 @@
             <div class="crew-row">
               <div class="crew-grid" role="radiogroup" aria-label="Adventure crew">
                 <div class="crew-opt active" role="radio" aria-checked="true" tabindex="0">
-                  <span>👤</span> Solo
+                  <span class="crew-avatar">👤</span> Solo
                 </div>
                 <div class="crew-opt" role="radio" aria-checked="false" tabindex="0">
-                  <span>👥</span> Team
+                  <span class="crew-avatars">
+                    <span class="crew-avatar" title="Alex">A</span>
+                    <span class="crew-avatar" title="Sam">S</span>
+                  </span> Team
                 </div>
               </div>
               <button class="icon-btn" type="button" aria-label="Crew configuration" style="width: 44px;">⚙️</button>
@@ -688,36 +761,36 @@
           </div>
           <span class="ic corr">6/6 required</span>
         </div>
-        <div class="summary-list">
-          <div class="summary-row complete">
-            <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name">Origin</span></span>
-            <span class="sr-val">Lone Pine, CA</span>
-          </div>
-          <div class="summary-row incomplete">
-            <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name">Destination</span></span>
-            <span class="sr-status" style="color: var(--text-tertiary);">Optional</span>
-          </div>
-          <div class="summary-row complete">
-            <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name">Activity</span></span>
-            <span class="sr-val">Hiking · Moderate</span>
-          </div>
-          <div class="summary-row complete">
-            <span class="sr-l"><span class="sr-ico">👤</span><span class="sr-name">Crew</span></span>
-            <span class="sr-val">Solo · 68 kg</span>
-          </div>
-          <div class="summary-row complete">
-            <span class="sr-l"><span class="sr-ico">📅</span><span class="sr-name">Start</span></span>
-            <span class="sr-val">Aug 14, 06:00</span>
-          </div>
-          <div class="summary-row complete">
-            <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name">Duration</span></span>
-            <span class="sr-val">4 days</span>
-          </div>
-          <div class="summary-row complete">
-            <span class="sr-l"><span class="sr-ico">📡</span><span class="sr-name">Forecast</span></span>
-            <span class="sr-val">Live (OpenWeather)</span>
-          </div>
-        </div>
+<div class="summary-list">
+           <div class="summary-row complete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Origin">
+             <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name">Origin</span></span>
+             <span class="sr-val">Lone Pine, CA</span>
+           </div>
+           <div class="summary-row incomplete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Destination">
+             <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name">Destination</span></span>
+             <span class="sr-status" style="color: var(--text-tertiary);">Optional</span>
+           </div>
+           <div class="summary-row complete" data-jump-to="sec-what" tabindex="0" role="button" aria-label="Edit Activity">
+             <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name">Activity</span></span>
+             <span class="sr-val">Hiking · Moderate</span>
+           </div>
+           <div class="summary-row complete" data-jump-to="sec-what" tabindex="0" role="button" aria-label="Edit Crew">
+             <span class="sr-l"><span class="sr-ico">👤</span><span class="sr-name">Crew</span></span>
+             <span class="sr-val">Solo · 68 kg</span>
+           </div>
+           <div class="summary-row complete" data-jump-to="sec-when" tabindex="0" role="button" aria-label="Edit Start Date">
+             <span class="sr-l"><span class="sr-ico">📅</span><span class="sr-name">Start</span></span>
+             <span class="sr-val">Aug 14, 06:00</span>
+           </div>
+           <div class="summary-row complete" data-jump-to="sec-when" tabindex="0" role="button" aria-label="Edit Duration">
+             <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name">Duration</span></span>
+             <span class="sr-val">4 days</span>
+           </div>
+           <div class="summary-row complete" data-jump-to="sec-cond" tabindex="0" role="button" aria-label="Edit Forecast Source">
+             <span class="sr-l"><span class="sr-ico">📡</span><span class="sr-name">Forecast</span></span>
+             <span class="sr-val">Live (OpenWeather)</span>
+           </div>
+         </div>
       </div>
 
       <!-- Forecast glance -->
@@ -796,5 +869,91 @@
     </footer>
 
   </div>
+
+  <!-- UX Interaction Wireup (T.17 · T.18 · T.19 prototype) -->
+  <script>
+    // Mock state (mirrors TripDesignerView.mjs state object)
+    var mockState = {
+      origin: 'Lone Pine, CA',
+      activity: 'Hiking · Moderate',
+      crew: 'Solo',
+      startDate: 'Aug 14, 06:00',
+      durationDays: 4,
+      forecastSource: 'Live (OpenWeather)'
+    };
+
+    // T.18 — Trip preview sentence updates
+    function updateTripPreview() {
+      var preview = document.getElementById('trip-preview');
+      if (!preview) return;
+      var parts = [];
+      if (mockState.origin) parts.push('<span class="tp-accent">' + mockState.origin + '</span>');
+      if (mockState.activity) parts.push(mockState.activity);
+      if (mockState.crew) parts.push(mockState.crew);
+      if (mockState.durationDays) parts.push(mockState.durationDays + ' days');
+      var text = parts.length ? parts.join(' · ') : 'Fill the form to see your trip preview';
+      preview.innerHTML = text;
+    }
+
+    // T.17 — Click-to-scroll on summary rows
+    function wireSummaryClicks() {
+      var rows = document.querySelectorAll('.summary-row[data-jump-to]');
+      for (var i = 0; i < rows.length; i++) {
+        rows[i].addEventListener('click', function(e) {
+          var targetId = this.getAttribute('data-jump-to');
+          var target = document.getElementById(targetId);
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            var firstInput = target.querySelector('input, button');
+            if (firstInput) { firstInput.focus(); }
+          }
+        });
+        rows[i].addEventListener('keydown', function(e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            this.click();
+          }
+        });
+      }
+    }
+
+    // T.19 — Header More dropdown toggle
+    function wireHeaderDropdown() {
+      var moreBtn = document.querySelector('.hero-more-btn');
+      var moreMenu = document.querySelector('.hero-more-menu');
+      if (!moreBtn || !moreMenu) return;
+      moreBtn.addEventListener('click', function(e) {
+        e.preventDefault();
+        var isOpen = moreMenu.classList.contains('open');
+        moreMenu.classList.toggle('open', !isOpen);
+        moreBtn.setAttribute('aria-expanded', String(!isOpen));
+        // Close on outside click
+        if (!isOpen) {
+          setTimeout(function() {
+            var closeHandler = function(ev) {
+              if (!moreMenu.contains(ev.target) && ev.target !== moreBtn) {
+                moreMenu.classList.remove('open');
+                moreBtn.setAttribute('aria-expanded', 'false');
+                document.removeEventListener('click', closeHandler);
+              }
+            };
+            document.addEventListener('click', closeHandler);
+          }, 10);
+        }
+      });
+    }
+
+    // Wire all interactions on DOM ready
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function() {
+        updateTripPreview();
+        wireSummaryClicks();
+        wireHeaderDropdown();
+      });
+    } else {
+      updateTripPreview();
+      wireSummaryClicks();
+      wireHeaderDropdown();
+    }
+  </script>
 </body>
-</html>

@@ -398,7 +398,7 @@ function buildSandbox(opts) {
   };
 
   const widgetMountCalls = (opts.overrides && opts.overrides.widgetMountCalls) || {
-    quickAction: [], conditions: [], lastAdventure: [],
+    quickAction: [], conditions: [], tripHistory: [],
   };
 
   const win = {
@@ -432,10 +432,9 @@ function buildSandbox(opts) {
     mountConditionsWidget: function (slotEl, _props) {
       widgetMountCalls.conditions.push({ slot: slotEl, props: _props || {} });
     },
-    mountLastAdventureWidget: function (slotEl, _props) {
-      widgetMountCalls.lastAdventure.push({ slot: slotEl, props: _props || {} });
-    },
-  };
+    mountTripHistoryWidget: function (slotEl, _props) {
+      widgetMountCalls.tripHistory.push({ slot: slotEl, props: _props || {} });
+    },  };
 
   const canvas = buildMockCanvas();
   const mockDoc = {
@@ -633,15 +632,19 @@ async function runTests() {
       'slot-quick-action div present (QuickActionWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-conditions"') !== -1,
       'slot-conditions div present (ConditionsWidget target)');
-    t.assert(sb.canvas._innerHTML.indexOf('id="slot-last-adventure"') !== -1,
-      'slot-last-adventure div present (LastAdventureWidget target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-history"') !== -1,
+      'slot-history div present (TripHistoryWidget target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-activity"') === -1,
+      'slot-activity div removed (replaced by slot-history in D.11)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-last-adventure"') === -1,
+      'slot-last-adventure div removed (replaced by slot-history in D.11)');
   });
 
   // Group 10 — Orchestrator calls each widget mount exactly once with
   // the correct slot element + props (locale propagated from the hero).
   await tester.group('orchestrator calls each widget mount with the correct slot + locale prop', (t) => {
     const i18n = minimalI18nDict();
-    const widgetMountCalls = { quickAction: [], conditions: [], lastAdventure: [] };
+    const widgetMountCalls = { quickAction: [], conditions: [], tripHistory: [] };
     const sb = buildSandbox({ dateHour: 10, locale: 'es', overrides: { i18nDict: i18n, widgetMountCalls: widgetMountCalls } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
@@ -651,28 +654,28 @@ async function runTests() {
       'mountQuickActionWidget called exactly once (got ' + widgetMountCalls.quickAction.length + ')');
     t.assert(widgetMountCalls.conditions.length === 1,
       'mountConditionsWidget called exactly once (got ' + widgetMountCalls.conditions.length + ')');
-    t.assert(widgetMountCalls.lastAdventure.length === 1,
-      'mountLastAdventureWidget called exactly once (got ' + widgetMountCalls.lastAdventure.length + ')');
+    t.assert(widgetMountCalls.tripHistory.length === 1,
+      'mountTripHistoryWidget called exactly once (got ' + widgetMountCalls.tripHistory.length + ')');
 
     // Each call received the correct slot element (mock node returned by
     // canvas.querySelector('#slot-...')).
     const qaSlot = widgetMountCalls.quickAction[0] && widgetMountCalls.quickAction[0].slot;
     const condSlot = widgetMountCalls.conditions[0] && widgetMountCalls.conditions[0].slot;
-    const laSlot = widgetMountCalls.lastAdventure[0] && widgetMountCalls.lastAdventure[0].slot;
+    const laSlot = widgetMountCalls.tripHistory[0] && widgetMountCalls.tripHistory[0].slot;
     t.assert(qaSlot && qaSlot._fingerprint === 'id="slot-quick-action"',
       'QuickAction slot fingerprint matches slot-quick-action (got `' + (qaSlot && qaSlot._fingerprint) + '`)');
     t.assert(condSlot && condSlot._fingerprint === 'id="slot-conditions"',
       'Conditions slot fingerprint matches slot-conditions (got `' + (condSlot && condSlot._fingerprint) + '`)');
-    t.assert(laSlot && laSlot._fingerprint === 'id="slot-last-adventure"',
-      'LastAdventure slot fingerprint matches slot-last-adventure (got `' + (laSlot && laSlot._fingerprint) + '`)');
+    t.assert(laSlot && laSlot._fingerprint === 'id="slot-history"',
+      'TripHistory slot fingerprint matches slot-history (got `' + (laSlot && laSlot._fingerprint) + '`)');
 
     // Locale propagated from the hero to each widget's props.
     t.assert(widgetMountCalls.quickAction[0].props.locale === 'es',
       'QuickAction props.locale = es (locale propagated from hero)');
     t.assert(widgetMountCalls.conditions[0].props.locale === 'es',
       'Conditions props.locale = es (locale propagated from hero)');
-    t.assert(widgetMountCalls.lastAdventure[0].props.locale === 'es',
-      'LastAdventure props.locale = es (locale propagated from hero)');
+    t.assert(widgetMountCalls.tripHistory[0].props.locale === 'es',
+      'TripHistory props.locale = es (locale propagated from hero)');
   });
 
 
@@ -902,16 +905,17 @@ async function runTests() {
       }
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
 
-    // Case B: 3 drafts — button should be enabled + title reflects count.
+    // Case B: 1 designer draft — button should be enabled + title reflects count.
     const sb2 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
-    sb2.sandbox.window.TripLogsRepository = { getDrafts() { return [{ id: 'd1', name: 'PCT Section H' }, { id: 'd2' }, { id: 'd3' }]; } };
+    sb2.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'PCT Section H', activity: 'Hike' }));
     try {
       sb2.sandbox.window.globalMountDashboardView(sb2.canvas, { locale: 'en' });
       const btn = sb2.canvas._innerHTML && sb2.canvas.querySelector ? sb2.canvas.querySelector('#dashboard-btn-resume') : null;
       if (btn) {
         t.assert(btn.getAttribute('aria-disabled') !== 'true', 'with-drafts case: aria-disabled removed (got: ' + btn.getAttribute('aria-disabled') + ')');
-        t.assert((btn.getAttribute('title') || '').indexOf('3') !== -1, 'title mentions count 3 (got: ' + btn.getAttribute('title') + ')');
+        t.assert((btn.getAttribute('title') || '').indexOf('saved draft') !== -1, 'title mentions saved draft (got: ' + btn.getAttribute('title') + ')');
+        t.assert(btn.hidden !== true, 'with-drafts case: resume menu item is visible (got hidden=' + btn.hidden + ')');
       } else {
         t.assert(true, 'with-drafts: innerHTML substring check skipped (mock canvas has no querySelector)');
       }
@@ -923,7 +927,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const modeCalls = [];
     const toastCalls = [];
-    sb.sandbox.window.TripLogsRepository = { getDrafts() { return [{ id: 'd1', name: 'PCT Section H' }, { id: 'd2' }]; } };
+    // Mount reads from localStorage 'td_shell_designer_draft' (the
+    // canonical designer draft source). Seed with the trip name + activity
+    // so globalGetDesignerDraft() returns a valid object.
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'PCT Section H', activity: 'Hike' }));
     // P2.10: Resume now calls globalShellMode.set('designing') to open the
     // Trip Designer instead of the legacy globalSwitchMainTab('setup').
     sb.sandbox.window.globalShellMode = { set: function (m) { modeCalls.push(m); }, onChange: function () {} };
