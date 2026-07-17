@@ -3725,4 +3725,68 @@ select option {
     .bounce-trophy {
       animation: trophy-bounce 1s cubic-bezier(0.28, 0.84, 0.42, 1) !important;
     }
-.live-toolbar {\n  position: absolute;\n  top: -12px; right: -12px;\n  display: flex;\n  gap: var(--spacing-xs, 4px);\n  background: var(--bg, hsl(210,10%,8%));\n  border: 1px solid var(--border);\n  border-radius: var(--radius-small, 6px);\n  padding: var(--spacing-xs,4px);\n  box-shadow: var(--shadow-light);\n  opacity: 0;\n  transform: translateY(-4px);\n  transition: opacity 0.2s ease, transform 0.2s ease;\n  z-index: 1000;\n}\n[data-live-edit="true"]:hover .live-toolbar {\n  opacity: 1;\n  transform: translateY(0);\n}\n.toolbar-btn {\n  background: var(--accent);\n  color: var(--text-primary);\n  border: none;\n  border-radius: var(--radius-small);\n  width: 28px; height: 28px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  transition: transform 0.1s ease;\n}\n.toolbar-btn:hover {\n  transform: scale(1.12);\n}\n.editable {\n  outline: none;\n}\n.editable:focus {\n  background: rgba(255,255,255,0.08);\n  border-radius: var(--radius-small);\n}\n</style>
+.live-toolbar {\n  position: absolute;\n  top: -12px; right: -12px;\n  display: flex;\n  gap: var(--spacing-xs, 4px);\n  background: var(--bg, hsl(210,10%,8%));\n  border: 1px solid var(--border);\n  border-radius: var(--radius-small, 6px);\n  padding: var(--spacing-xs,4px);\n  box-shadow: var(--shadow-light);\n  opacity: 0;\n  transform: translateY(-4px);\n  transition: opacity 0.2s ease, transform 0.2s ease;\n  z-index: 1000;\n}\n[data-live-edit="true"]:hover .live-toolbar {\n  opacity: 1;\n  transform: translateY(0);\n}\n.toolbar-btn {\n  background: var(--accent);\n  color: var(--text-primary);\n  border: none;\n  border-radius: var(--radius-small);\n  width: 28px; height: 28px;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  cursor: pointer;\n  transition: transform 0.1s ease;\n}\n.toolbar-btn:hover {\n  transform: scale(1.12);\n}\n.editable {\n  outline: none;\n}\n.editable:focus {\n  background: rgba(255,255,255,0.08);\n  border-radius: var(--radius-small);\n}\n
+/* ════════════════════════════════════════════════════════════════════════════════
+   Trip Designer — Custom activity pack (revealed when "Custom" radio is selected).
+   Lives in the global stylesheet per user request so it isn't bound to a single
+   component HTML file. JS only toggles the [hidden] attribute; CSS handles the
+   display state via [hidden] / :not([hidden]) selectors.
+   ════════════════════════════════════════════════════════════════════════════════ */
+.td-custom-pack {
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: rgba(6, 182, 212, 0.06);
+  border: 1px dashed rgba(6, 182, 212, 0.28);
+  border-radius: 10px;
+}
+/* Default: hidden. Browser default for [hidden] is display:none; the explicit
+   declaration is defensive so JS toggling [hidden] doesnt depend on UA
+   stylesheet quirks. */
+.td-custom-pack[hidden] { display: none; }
+.td-custom-pack:not([hidden]) { display: flex; }
+.td-custom-pack-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  width: 100%;
+}
+.td-custom-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #64748b);
+}
+/* Modifier class for the second label (instead of an adjacent-sibling
+   selector, which breaks if the HTML structure gets refactored). */
+.td-custom-label--offset { margin-left: 4px; }
+/* DRY: shared properties for the text input and the intensity select. */
+.td-custom-name,
+.td-custom-intensity {
+  padding: 6px 10px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 6px;
+  color: var(--text-primary, #f8fafc);
+  font-size: 12px;
+}
+/* Name input grows to fill the row; the intensity select stays fixed. */
+.td-custom-name {
+  flex: 1 1 200px;
+  min-width: 180px;
+}
+.td-custom-hint {
+  font-size: 10px;
+  color: var(--text-secondary, #94a3b8);
+  font-weight: 500;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.td-custom-hint-icon { color: var(--warning, #f59e0b); }
+
+</style>

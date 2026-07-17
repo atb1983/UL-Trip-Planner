@@ -154,14 +154,15 @@ var HEADER_TEMPLATE = `
 
 // Section 2 — What (activity, intensity derived; crew).
 // The activity picker mirrors the app's canonical activity model
-// (src/utils/Config.mjs → UNIFIED_ACTIVITIES): exactly 4 activities,
-// each with a fixed intensity derived from the choice (walk→low,
-// hike→mod, run→high, cycle→high). We do NOT invent extra activities
-// (trailrun / climb / skitour) that the app has no logic for — the
-// user explicitly asked not to show activities unavailable in the app.
-// Intensity is a derived, read-only indicator (not a second picker) so
-// the form stays consistent with how the rest of the app computes
-// intensity (SituationReportPresenter._getIntensityIndicator).
+// (src/utils/Config.mjs → UNIFIED_ACTIVITIES): exactly 4 standard
+// activities, each with a FIXED intensity derived from the choice
+// (walk→low, hike→mod, run→high, cycle→high). The 5th slot is a
+// ✏️ Custom option — user names the activity and picks an intensity
+// profile so the calculation engine still works with a real multiplier.
+// Intensity is a derived, read-only indicator for the 4 standard
+// slots; the Custom slot has its OWN intensity picker (low/mod/high)
+// because that's how the math gets its multiplier when the user owns
+// the label.
 var WHAT_TEMPLATE = `
 <section class="td-form-section" role="region" aria-labelledby="td-what-title" id="td-sec-what">
   <div class="sec-h">
@@ -185,6 +186,24 @@ var WHAT_TEMPLATE = `
         <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="cycle" data-intensity="high">
           <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
         </button>
+        <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="">
+          <div class="ai" aria-hidden="true">✏️</div><div class="an" data-i18n="designer.what.activity.custom">Custom</div><div class="al" aria-hidden="true" title="No fixed intensity — pick below">—</div>
+        </button>
+      </div><div class="td-custom-pack" id="td-custom-pack" hidden>
+        <div class="td-custom-pack-row">
+          <label for="td-custom-name" class="td-custom-label">Name</label>
+          <input type="text" id="td-custom-name" class="td-custom-name" data-field="customActivityName" placeholder="e.g. Kayaking, Paddleboard, Snowshoe" autocomplete="off" spellcheck="false" aria-label="Custom activity name" />
+          <label for="td-custom-intensity" class="td-custom-label td-custom-label--offset">Intensity</label>
+          <select id="td-custom-intensity" class="td-custom-intensity" data-field="customIntensity" aria-label="Custom activity intensity profile">
+            <option value="low">Low (1.0×)</option>
+            <option value="mod" selected>Moderate (1.2×)</option>
+            <option value="high">High (1.4×)</option>
+          </select>
+        </div>
+        <div class="td-custom-hint">
+          <span class="td-custom-hint-icon" aria-hidden="true">⚠</span>
+          <span data-i18n="designer.what.customHint">Name your activity and pick the closest intensity profile — hydration, energy, and gear calculations use this multiplier.</span>
+        </div>
       </div>
       <div style="display: flex; align-items: center; gap: 12px; font-size: 9px; color: var(--text-tertiary, #64748b); margin-top: 10px; letter-spacing: 1px; font-weight: 800;">
         <span style="text-transform: uppercase;">Intensity</span>
@@ -560,15 +579,42 @@ var ACTIVITY_INTENSITY = {
   hike:  'mod',
   run:   'high',
   cycle: 'high',
+  // 'custom' is intentionally NOT a key: its intensity is set by
+  // the user via the inline Custom pack (draft.customIntensity) and
+  // read via tdIntensityFor(state) — NOT via this lookup table.
 };
 
-// Derive the intensity label for a stored activity value. Defensive:
-// unknown activity strings fall back to 'hike'/'mod'.
-function tdIntensityFor(activity) {
+// Derive the intensity label for a stored activity value. Accepts
+// either an activity string OR the full state object so the 'custom'
+// branch can read draft.customIntensity. Defensive: unknown activity
+// strings (or no selection yet) fall back to 'mod'.
+function tdIntensityFor(activityOrState) {
+  var activity, customIntensity;
+  if (activityOrState && typeof activityOrState === 'object') {
+    activity = activityOrState.activity;
+    customIntensity = activityOrState.customIntensity;
+  } else {
+    activity = activityOrState;
+  }
+  if (activity === 'custom') {
+    return customIntensity || 'mod';
+  }
   if (activity && Object.prototype.hasOwnProperty.call(ACTIVITY_INTENSITY, activity)) {
     return ACTIVITY_INTENSITY[activity];
   }
   return 'mod';
+}
+
+// First-character emoji extractor for the Custom activity fallback:
+// users often type "🛶 Kayaking" — pull the emoji for the briefing
+// card icon, fall back to ✏️ if there isn't one.
+function tdExtractCustomEmoji(name) {
+  if (!name) return '✏️';
+  // Match the first grapheme cluster that looks like an emoji
+  // (any codepoint >= 0x1F000, or a small set of common mid-range
+  // emoji blocks like ⚙️✔️✏️). Conservative — if no match, return ✏️.
+  var m = String(name).match(/^([\u{1F000}-\u{1FFFF}\u{2300}-\u{27BF}]+)/u);
+  return (m && m[1]) ? m[1] : '✏️';
 }
 
 // ─── P3.3 Preset definitions ─────────────────────────────────────────────
@@ -635,7 +681,13 @@ function tdRequiredComplete(state) {
   let n = 0;
   for (const f of REQUIRED_FIELDS) {
     const v = state[f];
-    const filled = f === 'durationDays' ? (typeof v === 'number' && v >= DURATION_MIN) : (!!v);
+    let filled = f === 'durationDays' ? (typeof v === 'number' && v >= DURATION_MIN) : (!!v);
+    // Custom activity MUST have a non-empty name (else the active-trip
+    // briefing renders the generic "Custom activity" label instead of
+    // the user's typed name — graceful but lossy).
+    if (f === 'activity' && state.activity === 'custom' && !(state.customActivityName || '').trim()) {
+      filled = false;
+    }
     if (filled) n++;
   }
   return n;
@@ -774,6 +826,12 @@ function tdWireHeader(canvasEl) {
             destination: state.destination || '',
             activity: state.activity,
             intensity: state.intensity || '',
+            // Custom activity sidecar fields — only meaningful when
+            // activity === 'custom', but always included for shape
+            // stability so consumers can check draft.customActivityName
+            // without an `in` check.
+            customActivityName: state.customActivityName || '',
+            customIntensity: state.customIntensity || '',
             crew: state.crew,
             startDate: state.startDate,
             durationDays: state.durationDays,
@@ -783,6 +841,8 @@ function tdWireHeader(canvasEl) {
           window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
         } catch (_) { /* quota exceeded — non-critical */ }
       }
+      // A.9 PR-N — notify the topbar Draft pill (ChromeMounts.mjs polls this).
+      try { window.__tdDraftLastSavedAt = Date.now(); } catch (_) {}
       // Show success toast if available.
       if (typeof window !== 'undefined' && window.globalShowToast &&
           typeof window.globalShowToast === 'function') {
@@ -982,6 +1042,9 @@ function tdValidateManualLocation(canvasEl, field, rawValue) {
 
 function tdWireWhat(canvasEl) {
   const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+  const customPack = canvasEl.querySelector('#td-custom-pack');
+  const customName = canvasEl.querySelector('#td-custom-name');
+  const customIntensity = canvasEl.querySelector('#td-custom-intensity');
   for (let i = 0; i < activityOpts.length; i++) {
     activityOpts[i].addEventListener('click', function () {
       for (let j = 0; j < activityOpts.length; j++) {
@@ -990,14 +1053,45 @@ function tdWireWhat(canvasEl) {
       activityOpts[i].setAttribute('aria-checked', 'true');
       const a = activityOpts[i].getAttribute('data-activity');
       // Intensity is DERIVED from the activity (single source of truth:
-      // ACTIVITY_INTENSITY), not a separate picker. This keeps the form
-      // consistent with the rest of the app's intensity model.
-      const intensity = tdIntensityFor(a);
+      // ACTIVITY_INTENSITY), not a separate picker — EXCEPT for 'custom',
+      // which carries its own intensity dropdown.
+      const intensity = a === 'custom'
+        ? ((customIntensity && customIntensity.value) || 'mod')
+        : tdIntensityFor(a);
       const state = tdGetState();
       state.activity = a;
       state.intensity = intensity;
+      // Reveal/hide the Custom input pack based on selection. CSS handles
+      // the display:flex/none via .td-custom-pack[hidden] / :not([hidden]).
+      if (customPack) {
+        customPack.hidden = (a !== 'custom');
+      }
       tdRefreshCompletion(canvasEl, state);
       // P3.2: debounced inspector refresh.
+      tdScheduleInspectorRefresh(canvasEl);
+    });
+  }
+  // Custom name input → draft.customActivityName (drives the active-trip
+  // briefing card label).
+  if (customName) {
+    customName.addEventListener('input', function () {
+      const state = tdGetState();
+      state.customActivityName = customName.value;
+      tdScheduleInspectorRefresh(canvasEl);
+    });
+  }
+  // Custom intensity select → draft.customIntensity (drives the multiplier
+  // the calculation engine uses for the custom activity).
+  if (customIntensity) {
+    customIntensity.addEventListener('change', function () {
+      const state = tdGetState();
+      state.customIntensity = customIntensity.value;
+      // Sync the derived state.intensity so downstream consumers stay
+      // consistent without a separate branch in every reader.
+      if (state.activity === 'custom') {
+        state.intensity = customIntensity.value;
+      }
+      tdRefreshCompletion(canvasEl, state);
       tdScheduleInspectorRefresh(canvasEl);
     });
   }
@@ -1427,10 +1521,18 @@ function tdRefreshTripSummary(rootEl, state, prefix) {
   };
   function fmtActivity() {
     if (!state.activity) return '';
-    // Title-case the activity so 'hike' reads as 'Hike' (the underlying
-    // state value matches what MissionPlanner accepts — case doesn't
-    // matter there, so this is purely a presentation detail).
-    var label = state.activity.charAt(0).toUpperCase() + state.activity.slice(1);
+    // Custom activity uses the user-typed name as the label (NOT
+    // 'Custom' title-cased). Falls back to a generic label if blank.
+    var label;
+    if (state.activity === 'custom') {
+      var cn = (state.customActivityName || '').trim();
+      label = cn || 'Custom activity';
+    } else {
+      // Title-case the activity so 'hike' reads as 'Hike' (the underlying
+      // state value matches what MissionPlanner accepts — case doesn't
+      // matter there, so this is purely a presentation detail).
+      label = state.activity.charAt(0).toUpperCase() + state.activity.slice(1);
+    }
     return state.intensity
       ? label + ' · ' + state.intensity.charAt(0).toUpperCase() + state.intensity.slice(1)
       : label;
@@ -2075,6 +2177,7 @@ function tdLoadMostRecentDraft(canvasEl) {
     if (st.origin) tdSetField(canvasEl, 'origin', st.origin);
     if (st.destination) tdSetField(canvasEl, 'destination', st.destination);
     tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
+    tdHydrateCustomPack(canvasEl, st);
     tdRestoreRadioGroup(canvasEl, '#td-crew-grid .td-crew-opt', 'data-crew', st.crew);
     tdRestoreRadioGroup(canvasEl, '#td-forecast-grid .td-radio-opt', 'data-forecast', st.forecastSource);
     // Start date input.
@@ -2097,6 +2200,26 @@ function tdLoadMostRecentDraft(canvasEl) {
 }
 
 /** Restore a radio-group selection (activity, crew, forecast). */
+// Reveal/hide the Custom input pack + populate the name/intensity
+// fields when a draft with activity === 'custom' is hydrated. Mirrors
+// the click-time behavior in tdWireWhat so reopening a saved draft
+// doesn't leave the pack hidden or the inputs blank.
+function tdHydrateCustomPack(canvasEl, state) {
+  if (!canvasEl) return;
+  var pack = canvasEl.querySelector('#td-custom-pack');
+  var nameInput = canvasEl.querySelector('#td-custom-name');
+  var intensitySelect = canvasEl.querySelector('#td-custom-intensity');
+  var isCustom = state && state.activity === 'custom';
+  if (pack) {
+    pack.hidden = !isCustom;
+  }
+  if (!isCustom) return;
+  if (nameInput) nameInput.value = state.customActivityName || '';
+  if (intensitySelect && state.customIntensity) {
+    intensitySelect.value = state.customIntensity;
+  }
+}
+
 function tdRestoreRadioGroup(canvasEl, selector, attr, value) {
   if (!value || !canvasEl) return;
   var opts = canvasEl.querySelectorAll(selector);
@@ -2147,6 +2270,8 @@ function tdSaveAsPreset(canvasEl) {
     }
     existing.push(preset);
     window.localStorage.setItem(TD_PRESETS_KEY, JSON.stringify(existing));
+    // A.9 PR-N — notify the topbar Draft pill (ChromeMounts.mjs polls this).
+    try { window.__tdDraftLastSavedAt = Date.now(); } catch (_) {}
     if (typeof window.globalShowToast === 'function') {
       window.globalShowToast('Preset saved: ' + name, 'success');
     }
