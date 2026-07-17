@@ -126,20 +126,23 @@ var WHERE_TEMPLATE = `
     <div>
       <label class="td-field-label" for="td-origin" data-i18n="designer.where.originLabel">Origin</label>
       <div class="td-location-input-wrap">
-        <button type="button" class="td-location-input" id="td-origin" aria-label="Origin location" data-field="origin">
-          <span aria-hidden="true">📍</span>
-          <span class="li-val placeholder" data-bind="td-origin-val" data-i18n="designer.where.origin.ph">Add your starting point</span>
-        </button>
-        <button type="button" class="td-icon-btn" id="td-origin-fav" aria-label="Open favourite locations">🌟</button>
+        <input type="text" class="td-location-input" id="td-origin" data-field="origin"
+          placeholder="City name or lat, lon"
+          aria-label="Origin location — type a city or coordinates"
+          autocomplete="off" spellcheck="false" />
+        <button type="button" class="td-loc-icon-btn" id="td-origin-geo" aria-label="Use my current location" title="Use my current location">📍</button>
+        <button type="button" class="td-loc-icon-btn" id="td-origin-map" aria-label="Pick on map" title="Pick on map">🗺️</button>
+        <button type="button" class="td-loc-icon-btn" id="td-origin-fav" aria-label="Open favourite locations" title="Favourite locations">🌟</button>
       </div>
     </div>
     <div>
       <label class="td-field-label" for="td-dest" data-i18n="designer.where.destLabel">Destination <span style="opacity:0.6; font-weight:600;" data-i18n="designer.where.dest.note">(optional, requires Map plugin)</span></label>
       <div class="td-location-input-wrap">
-        <button type="button" class="td-location-input" id="td-dest" aria-label="Destination location" data-field="destination">
-          <span aria-hidden="true">🏁</span>
-          <span class="li-val placeholder" data-bind="td-dest-val" data-i18n="designer.where.dest.ph">Add a destination to compute route</span>
-        </button>
+        <input type="text" class="td-location-input" id="td-dest" data-field="destination"
+          placeholder="City name or lat, lon"
+          aria-label="Destination location — type a city or coordinates"
+          autocomplete="off" spellcheck="false" />
+        <button type="button" class="td-loc-icon-btn" id="td-dest-map" aria-label="Pick destination on map" title="Pick destination on map">🗺️</button>
       </div>
     </div>
   </div>
@@ -797,27 +800,114 @@ function tdWireHeader(canvasEl) {
 // ─── Section 1: Where ───────────────────────────────────────────────────────
 
 function tdWireWhere(canvasEl) {
-  // ── Origin — geolocate + reverseGeocode (fallback: typed prompt) ───
+  // ── Origin — text input for manual entry ────────────────────────────
   const origin = canvasEl.querySelector('#td-origin');
   if (origin && typeof origin.addEventListener === 'function') {
-    origin.addEventListener('click', function () {
+    // On Enter or blur: validate the typed text and set the field.
+    origin.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        tdValidateManualLocation(canvasEl, 'origin', origin.value);
+      }
+    });
+    origin.addEventListener('blur', function () {
+      tdValidateManualLocation(canvasEl, 'origin', origin.value);
+    });
+  }
+  // Geolocate button — same as the old button click.
+  const originGeo = canvasEl.querySelector('#td-origin-geo');
+  if (originGeo && typeof originGeo.addEventListener === 'function') {
+    originGeo.addEventListener('click', function () {
       tdRequestLocation(canvasEl, 'origin');
     });
   }
-  // ── Destination — same pattern as origin (optional) ─────────────────
-  const dest = canvasEl.querySelector('#td-dest');
-  if (dest && typeof dest.addEventListener === 'function') {
-    dest.addEventListener('click', function () {
-      tdRequestLocation(canvasEl, 'destination');
+  // MapView picker button.
+  const originMap = canvasEl.querySelector('#td-origin-map');
+  if (originMap && typeof originMap.addEventListener === 'function') {
+    originMap.addEventListener('click', function () {
+      tdOpenMapLocationPicker(canvasEl, 'origin');
     });
   }
-  // ── Favourite locations picker (opens saved-location dialog) ────────
+  // Favourites button.
   const fav = canvasEl.querySelector('#td-origin-fav');
   if (fav && typeof fav.addEventListener === 'function') {
     fav.addEventListener('click', function () {
       tdOpenFavouriteLocations();
     });
   }
+
+  // ── Destination — same pattern as origin (optional) ─────────────────
+  const dest = canvasEl.querySelector('#td-dest');
+  if (dest && typeof dest.addEventListener === 'function') {
+    dest.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        tdValidateManualLocation(canvasEl, 'destination', dest.value);
+      }
+    });
+    dest.addEventListener('blur', function () {
+      tdValidateManualLocation(canvasEl, 'destination', dest.value);
+    });
+  }
+  const destMap = canvasEl.querySelector('#td-dest-map');
+  if (destMap && typeof destMap.addEventListener === 'function') {
+    destMap.addEventListener('click', function () {
+      tdOpenMapLocationPicker(canvasEl, 'destination');
+    });
+  }
+}
+
+/**
+ * Validate and apply a manually typed location value.
+ *
+ * Accepts:
+ *   - Coordinates: "41.38, 2.17" or "41.38,2.17" → reverse-geocodes via RPC
+ *   - City name: "Barcelona" → stores as-is (forward-geocode happens downstream)
+ *   - Empty string → no-op (don't clear an already-set field on accidental blur)
+ *
+ * Debounce guard: if the value hasn't changed from what's already in state,
+ * skip the RPC call (avoids double-firing on Enter + blur).
+ */
+function tdValidateManualLocation(canvasEl, field, rawValue) {
+  if (!canvasEl || typeof window === 'undefined') return;
+  var val = (rawValue || '').trim();
+  if (!val) return; // empty — don't overwrite existing
+
+  // Skip if the value hasn't changed from what's already set.
+  var state = tdGetState();
+  if (state[field] === val) return;
+
+  // Check if the input looks like "lat, lon" coordinates.
+  var coordMatch = val.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+  if (coordMatch) {
+    var lat = parseFloat(coordMatch[1]);
+    var lon = parseFloat(coordMatch[2]);
+    if (!isNaN(lat) && !isNaN(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
+      // Looks like valid coordinates — reverse-geocode to get a display name.
+      if (window.API && typeof window.API.rpc === 'function') {
+        window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
+          .then(function (name) {
+            var display = (name && typeof name === 'string') ? name : (lat.toFixed(4) + ', ' + lon.toFixed(4));
+            tdSetField(canvasEl, field, display);
+            // Also update the input to show the resolved name.
+            var input = canvasEl.querySelector(field === 'origin' ? '#td-origin' : '#td-dest');
+            if (input) input.value = display;
+          })
+          .catch(function () {
+            var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
+            tdSetField(canvasEl, field, display);
+            var input = canvasEl.querySelector(field === 'origin' ? '#td-origin' : '#td-dest');
+            if (input) input.value = display;
+          });
+      } else {
+        var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
+        tdSetField(canvasEl, field, display);
+      }
+      return;
+    }
+  }
+  // Not coordinates — treat as a city/place name. Store as-is.
+  tdSetField(canvasEl, field, val);
 }
 
 // ─── Section 2: What ────────────────────────────────────────────────────────
@@ -1001,13 +1091,12 @@ function tdSetWeatherService(source) {
 function tdSetField(canvasEl, field, value) {
   const state = tdGetState();
   state[field] = value;
-  // Update the visible placeholder/value span for location fields.
+  // Update the visible input element for location fields.
   if (field === 'origin' || field === 'destination') {
-    const bind = field === 'origin' ? '[data-bind="td-origin-val"]' : '[data-bind="td-dest-val"]';
-    const el = canvasEl.querySelector(bind);
-    if (el) {
-      el.textContent = value;
-      el.classList.remove('placeholder');
+    const inputId = field === 'origin' ? '#td-origin' : '#td-dest';
+    const input = canvasEl.querySelector(inputId);
+    if (input) {
+      input.value = value;
     }
   }
   tdRefreshCompletion(canvasEl, state);
@@ -1434,11 +1523,11 @@ function tdClearForm(canvasEl) {
   state.durationDays = 4;
   state.forecastSource = '';
 
-  // Reset origin/destination display.
-  const originVal = canvasEl.querySelector('[data-bind="td-origin-val"]');
-  if (originVal) { originVal.textContent = 'Add your starting point'; originVal.classList.add('placeholder'); }
-  const destVal = canvasEl.querySelector('[data-bind="td-dest-val"]');
-  if (destVal) { destVal.textContent = 'Add a destination to compute route'; destVal.classList.add('placeholder'); }
+  // Reset origin/destination inputs.
+  const originInput = canvasEl.querySelector('#td-origin');
+  if (originInput) originInput.value = '';
+  const destInput = canvasEl.querySelector('#td-dest');
+  if (destInput) destInput.value = '';
 
   // Reset activity radio.
   const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
@@ -1525,22 +1614,79 @@ function tdRequestLocation(canvasEl, field) {
           }
         },
         function () {
-          // Geolocation denied or failed — fall back to typed prompt.
-          if (typeof window.prompt === 'function') {
-            var val = window.prompt(label + ' location');
-            if (val) tdSetField(canvasEl, field, val);
-          }
+          // Geolocation denied or failed — open MapView as location picker.
+          tdOpenMapLocationPicker(canvasEl, field);
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
       );
       return;
-    } catch (_) { /* fall through to prompt */ }
+    } catch (_) { /* fall through to map picker */ }
   }
-  // Fallback: typed prompt (works in all environments including tests).
-  if (typeof window.prompt === 'function') {
-    var val = window.prompt(label + ' location');
-    if (val) tdSetField(canvasEl, field, val);
+  // Fallback: open MapView as a visual location picker (replaces browser prompt).
+  tdOpenMapLocationPicker(canvasEl, field);
+}
+
+/**
+ * Open the MapView as a location picker. Sets window.__mapViewOnClose so
+ * when the user closes the map modal, the picked coordinates are reverse-
+ * geocoded and the field is populated. Falls back to prompt() if MapView
+ * isn't available (test sandbox, pre-auth).
+ */
+function tdOpenMapLocationPicker(canvasEl, field) {
+  if (typeof window === 'undefined') return;
+  // Guard: MapView must be available (not all envs have it).
+  if (typeof window.globalOpenMapView !== 'function') {
+    if (typeof window.prompt === 'function') {
+      var label = field === 'origin' ? 'Origin' : 'Destination';
+      var val = window.prompt(label + ' location');
+      if (val) tdSetField(canvasEl, field, val);
+    }
+    return;
   }
+  // Set the on-close callback: when the user closes the map, reverse-
+  // geocode the center coordinates and populate the field.
+  window.__mapViewOnClose = function (center) {
+    if (!center || typeof center.lat !== 'number' || typeof center.lon !== 'number') return;
+    if (window.API && typeof window.API.rpc === 'function') {
+      window.API.rpc('reverseGeocode', { lat: center.lat, lon: center.lon })
+        .then(function (name) {
+          if (name && typeof name === 'string') {
+            tdSetField(canvasEl, field, name);
+          } else {
+            tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+          }
+        })
+        .catch(function () {
+          tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+        });
+    } else {
+      tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+    }
+  };
+  // Open MapView in single-point mode. Use the user's home location from
+  // localStorage as the initial center; fall back to central Europe if
+  // no home is set (the user will pan/zoom from there).
+  var defaultLat = 48, defaultLon = 2;
+  try {
+    var homeRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
+    if (homeRaw) {
+      var home = JSON.parse(homeRaw);
+      if (home && typeof home.lat === 'number' && typeof home.lon === 'number') {
+        defaultLat = home.lat;
+        defaultLon = home.lon;
+      }
+    }
+  } catch (_) { /* blocked localStorage — use hardcoded default */ }
+  window.globalOpenMapView({ mode: 'single', lat: defaultLat, lon: defaultLon, name: 'Pick your ' + (field === 'origin' ? 'origin' : 'destination') + ' on the map, then close' });
+  // P5.6 guard: if the map modal didn't open (pro gate blocked, error),
+  // clear the callback so it doesn't leak to the next MapView session.
+  // Schedule the check after the current tick so async opens can settle.
+  setTimeout(function () {
+    var modalEl = document.getElementById('map-view-modal');
+    if (!modalEl || modalEl.classList.contains('hidden')) {
+      window.__mapViewOnClose = null;
+    }
+  }, 500);
 }
 
 /**

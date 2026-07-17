@@ -423,6 +423,9 @@
   })();
 
   // -------- Internal state (module-scoped) --------
+  // P7.5: leafletPromise + overlayLayerCache + overlayState are shared
+  // with the extracted mapLeaflet.js module so switchBaseLayer() and
+  // friends see the same objects that ensureMap() populates.
   let leafletPromise = null;     // Promise resolving once window.L is available
   let mapInstance = null;        // L.Map after first open
   let leafletMarker = null;      // single-point or route-destination marker
@@ -432,11 +435,11 @@
   let userLocationMarker = null; // "You are here" pin dropped by the locate-me button (lifecycle: cleared on every new click)
   let userLocationCircle = null; // Accuracy radius around the user-location pin (skipped when accuracy is missing or <= 0)
   let viewEpoch = 1;             // Bumped on every moveend/zoomend; guards against stale Overpass data racing a newer pan. Initialised to 1 (not 0) so the `null` toggle-on sentinel never collides with a real epoch.
-  const overlayLayerCache = new Map(); // overlayId -> Leaflet L.LayerGroup
-  const overlayState = new Map();      // overlayId -> { enabled, count, lastBbox }
+  const overlayLayerCache = window.mapLeaflet.overlayLayerCache;
+  const overlayState = window.mapLeaflet.overlayState;
   const overpassInflight = new Map();  // overlayId -> Promise (dedupe concurrent fetches)
   let currentMode = 'single';          // 'single' | 'multi' | 'route'
-  let routeRequestId = 0;              // Bumped on every new route request (auto-fire OR Get Route). Captured at fetch start and checked inside `drawRoute` so a stale in-flight fetch (e.g. user opens → closes → re-opens quickly) can't paint its result on top of the new markers. Mirrors the `viewEpoch` pattern used for Overpass fetches.
+  let routeRequestId = 0;              // Bumped on every new route request
 
   // -------- Public entry point --------
   /**
@@ -695,12 +698,22 @@
   };
 
   // -------- Modal close --------
+  function _fireMapPickCallback() {
+    if (typeof window.__mapViewOnClose === 'function') {
+      var cb = window.__mapViewOnClose;
+      window.__mapViewOnClose = null;
+      var center = mapInstance ? mapInstance.getCenter() : null;
+      try { cb(center ? { lat: center.lat, lon: center.lng } : null); } catch (_) {}
+    }
+  }
   document.getElementById('map-view-close').addEventListener('click', () => {
     var modalEl = document.getElementById('map-view-modal');
     // Inline mode: navigate back to dashboard overview
     if (modalEl && modalEl.closest('#step-map')) {
+      _fireMapPickCallback();
       if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
     } else {
+      _fireMapPickCallback();
       modalEl.classList.add('hidden');
     }
   });
@@ -710,8 +723,10 @@
       var modalEl = document.getElementById('map-view-modal');
       if (!modalEl || modalEl.classList.contains('hidden')) return;
       if (modalEl.closest('#step-map')) {
+        _fireMapPickCallback();
         if (typeof window.globalChangeStep === 'function') window.globalChangeStep(0);
       } else {
+        _fireMapPickCallback();
         modalEl.classList.add('hidden');
       }
     }
@@ -726,13 +741,12 @@
   // markup (the first button ships with aria-pressed="true" and the
   // ensureMap path calls setActiveTileButton() to flip it if the user
   // has a different saved preference).
+  // P7.5: Leaflet utilities extracted to mapLeaflet.js (window.mapLeaflet.*).
+  // The tileGroup/tileBtns DOM wiring stays here (MapView.html owns its own
+  // DOM); only the Leaflet-specific functions are delegated.
   const tileGroup = document.getElementById('map-tile-group');
   const tileBtns = tileGroup ? Array.from(tileGroup.querySelectorAll('.map-tile-btn')) : [];
-  function setActiveTileButton(tileId) {
-    tileBtns.forEach(btn => {
-      btn.setAttribute('aria-pressed', String(btn.getAttribute('data-tile-id') === tileId));
-    });
-  }
+  var setActiveTileButton = window.mapLeaflet.setActiveTileButton;
   tileBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       const tileId = btn.getAttribute('data-tile-id');
@@ -743,32 +757,7 @@
     });
   });
 
-  // -------- Leaflet lazy loader --------
-  function ensureLeaflet() {
-    if (window.L && window.L.map) return Promise.resolve(window.L);
-    if (leafletPromise) return leafletPromise;
-    leafletPromise = new Promise((resolve, reject) => {
-      // CSS first so the map container looks correct as it paints.
-      const css = document.createElement('link');
-      css.rel = 'stylesheet';
-      css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-      css.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
-      css.crossOrigin = '';
-      document.head.appendChild(css);
-
-      const script = document.createElement('script');
-      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-      script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
-      script.crossOrigin = '';
-      script.onload = () => {
-        if (window.L && window.L.map) resolve(window.L);
-        else reject(new Error('Leaflet script loaded but window.L is not defined.'));
-      };
-      script.onerror = () => reject(new Error('Failed to load Leaflet from unpkg.'));
-      document.head.appendChild(script);
-    });
-    return leafletPromise;
-  }
+  var ensureLeaflet = window.mapLeaflet.ensureLeaflet;
 
   // -------- Map init / mode dispatch --------
   function ensureMap(L, opts) {
@@ -795,6 +784,9 @@
         maxZoom: (config.defaults && config.defaults.maxZoom) || 19,
         zoomControl: true
       });
+      // P7.5: sync map instance to the extracted mapLeaflet.js module
+      // so switchBaseLayer() and friends can access it.
+      window.mapLeaflet.mapInstance = mapInstance;
       mapInstance._baseLayer = createBaseLayer(L, initialTileId);
       mapInstance._baseLayer.addTo(mapInstance);
 
@@ -1000,24 +992,8 @@
     refreshDirectionsUI();
   }
 
-  function createBaseLayer(L, tileId) {
-    const config = getConfig();
-    const tile = (config.tiles || []).find(t => t.id === tileId) || (config.tiles || [])[0];
-    if (!tile) {
-      // Hard fallback: OSM standard tiles. Should never hit in practice.
-      return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
-    }
-    return L.tileLayer(tile.url, { maxZoom: tile.maxZoom || 19, attribution: tile.attribution || '' });
-  }
-
-  function switchBaseLayer(tileId) {
-    if (!mapInstance || !window.L) return;
-    if (mapInstance._baseLayer) mapInstance.removeLayer(mapInstance._baseLayer);
-    mapInstance._baseLayer = createBaseLayer(window.L, tileId);
-    mapInstance._baseLayer.addTo(mapInstance);
-    // Re-add overlays on top so they aren't covered by the new base layer.
-    overlayLayerCache.forEach((layer) => { if (mapInstance.hasLayer(layer)) layer.bringToFront(); });
-  }
+  var createBaseLayer = window.mapLeaflet.createBaseLayer;
+  var switchBaseLayer = window.mapLeaflet.switchBaseLayer;
 
   // -------- Mode-specific renderers --------
   function buildMarkerIcon(L, fillColor, size) {
@@ -1189,37 +1165,7 @@
   // which is the same sentinel the toggle-on path uses to bypass the check.
   function _getCurrentEpoch() { return typeof viewEpoch === 'number' ? viewEpoch : null; }
 
-  function renderOverpassIntoLayer(overlayId, def, data, layer) {
-    layer.clearLayers();
-    const L = window.L;
-    const style = def.style || { color: '#3498db', fillColor: '#3498db' };
-    (data.elements || []).forEach((el) => {
-      if (el.type === 'node' && el.lat != null && el.lon != null) {
-        const icon = L.divIcon({
-          className: 'mapview-overlay-pin',
-          html: `<div style="background:${style.fillColor};width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;font-size:9px;line-height:1;">${def.icon || ''}</div>`,
-          iconSize: [14, 14], iconAnchor: [7, 7]
-        });
-        const name = (el.tags && (el.tags.name || el.tags.operator || el.tags.ref)) || def.label;
-        L.marker([el.lat, el.lon], { icon }).bindTooltip(name, { direction: 'top' }).addTo(layer);
-      } else if (el.type === 'way' && el.geometry && el.geometry.length > 1) {
-        const latlngs = el.geometry.filter(p => p.lat != null).map(p => [p.lat, p.lon]);
-        if (latlngs.length > 1) {
-          L.polyline(latlngs, { color: style.color, weight: 3, opacity: 0.85 }).addTo(layer);
-        }
-      } else if (el.type === 'relation' && el.members) {
-        // For relations, draw a quick centroid pin (full polygon download would be expensive).
-        const centers = el.members.filter(m => m.type === 'node' && m.lat != null);
-        if (centers.length) {
-          const lat = centers.reduce((a, c) => a + c.lat, 0) / centers.length;
-          const lon = centers.reduce((a, c) => a + c.lon, 0) / centers.length;
-          const name = (el.tags && (el.tags.name || el.tags.operator)) || def.label;
-          L.circleMarker([lat, lon], { radius: 8, color: style.color, fillColor: style.fillColor, fillOpacity: 0.5, weight: 2 })
-            .bindTooltip(name, { direction: 'top' }).addTo(layer);
-        }
-      }
-    });
-  }
+  var renderOverpassIntoLayer = window.mapLeaflet.renderOverpassIntoLayer;
 
   function setOverlayCount(overlayId, value) {
     const el = document.querySelector(`.overlay-toggle[data-overlay-id="${overlayId}"] [data-count]`);
