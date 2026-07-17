@@ -39,6 +39,9 @@
 const TD_ATTR_BRIDGE_DICT = {
   en: {
       'briefing.checkGear': '🎒 CHECK YOUR GEAR →',
+    // PR-N — Custom activity labels (designer.what section)
+    'designer.what.activity.custom': 'Custom',
+    'designer.what.customHint': 'Name your activity and pick the closest intensity profile — hydration, energy, and gear calculations use this multiplier.',
       'briefing.empty': 'No briefing data yet — fill in your trip details to generate one.',
       'briefing.error': "Couldn't load briefing. Check your connection and try again.",
       'briefing.retry': 'Retry',
@@ -341,6 +344,9 @@ const TD_ATTR_BRIDGE_DICT = {
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
+    // PR-N — Custom activity labels (designer.what section)
+    'designer.what.activity.custom': 'Personalizado',
+    'designer.what.customHint': 'Nombra tu actividad y elige el perfil de intensidad más cercano: los cálculos de hidratación, energía y equipo usan este multiplicador.',
       'briefing.empty': 'Aún no hay datos del briefing — completa los detalles de tu viaje para generar uno.',
       'briefing.error': 'No se pudo cargar el briefing. Verifica tu conexión e inténtalo de nuevo.',
       'briefing.retry': 'Reintentar',

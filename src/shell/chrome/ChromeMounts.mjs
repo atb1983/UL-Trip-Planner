@@ -166,6 +166,9 @@ function globalMountTopbar(container) {
       </div>
       <span id="topbar-mode-badge" class="topbar-mode-badge" role="status" aria-live="polite" aria-atomic="true"></span>
       <div class="topbar-right">
+        <span class="topbar-draft-pill" id="topbar-draft-pill" role="status" aria-live="polite" aria-atomic="true" style="display: none;" title="Draft auto-saved">
+          <span aria-hidden="true">📝</span> <span id="topbar-draft-pill-text">Draft auto-saved</span>
+        </span>
         <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true">
           <span class="topbar-status-dot-led" aria-hidden="true"></span>
           <span class="topbar-status-dot-label">ONLINE</span>
@@ -409,6 +412,69 @@ function globalMountFooter(container) {
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     window.globalShellMode.onChange(render);
   }
+}
+
+// A.9 PR-N — topbar "Draft auto-saved Xs ago" pill. Polls
+// window.__tdDraftLastSavedAt every 1s; when non-null + recent (within
+// 24h), renders the pill with the elapsed-time text. When stale or
+// null, hides the pill. Cheap poll (1 DOM textContent update) — no
+// event coupling to TripDesignerView.mjs.
+(function globalMountDraftPill() {
+  if (typeof window === 'undefined') return;
+  function tick() {
+    const pill = document.getElementById('topbar-draft-pill');
+    const text = document.getElementById('topbar-draft-pill-text');
+    if (!pill || !text) return;
+    const last = window.__tdDraftLastSavedAt || 0;
+    if (!last) { pill.style.display = 'none'; return; }
+    const agoSec = Math.floor((Date.now() - last) / 1000);
+    if (agoSec > 86400) { pill.style.display = 'none'; return; }
+    let agoText;
+    if (agoSec < 60) agoText = agoSec + 's ago';
+    else if (agoSec < 3600) agoText = Math.floor(agoSec / 60) + 'm ago';
+    else agoText = Math.floor(agoSec / 3600) + 'h ago';
+    text.textContent = 'Draft auto-saved ' + agoText;
+    pill.style.display = '';
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+
+// A.9 PR-N — keyboard shortcuts for Trip Designer mode. Fires only when
+// shell mode === 'designing'. Maps:
+//   ⌘S  → Save as Preset (click #td-btn-preset)
+//   ⌘↩  → Deploy (click #td-btn-create, only when not aria-disabled)
+//   ⌘1-4 → Scroll + focus the section heading
+// Shortcuts are chrome (per the A.7 / A.8 reviewer recommendation that
+// chrome owns chrome); TripDesignerView.mjs doesn't need to know about
+// them.
+function globalMountKeyboardShortcuts() {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('keydown', function (ev) {
+    if (!ev || (!ev.metaKey && !ev.ctrlKey)) return;
+    if (!window.globalShellMode || window.globalShellMode.currentMode !== 'designing') return;
+    const key = (ev.key || '').toLowerCase();
+    try {
+      if (key === 's') {
+        ev.preventDefault();
+        const btn = document.getElementById('td-btn-preset');
+        if (btn) btn.click();
+      } else if (key === 'enter') {
+        ev.preventDefault();
+        const createBtn = document.getElementById('td-btn-create');
+        if (createBtn && createBtn.getAttribute('aria-disabled') !== 'true') createBtn.click();
+      } else if (key === '1' || key === '2' || key === '3' || key === '4') {
+        ev.preventDefault();
+        const map = { '1': 'td-sec-where', '2': 'td-sec-what', '3': 'td-sec-when', '4': 'td-sec-cond' };
+        const sec = document.getElementById(map[key]);
+        if (sec) {
+          sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const heading = sec.querySelector('.title');
+          if (heading && typeof heading.focus === 'function') heading.focus();
+        }
+      }
+    } catch (err) { console.warn('[ChromeMounts] shortcut handler threw:', err); }
+  });
 }
 
 // Auto-register with the shell registry when this module evaluates.

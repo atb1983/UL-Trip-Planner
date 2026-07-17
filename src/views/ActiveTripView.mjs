@@ -1208,7 +1208,16 @@ function atHydrateHeaderFromDraft(canvas) {
     if (subEl) {
       const pieces = [];
       if (draft.startDate) pieces.push('📅 ' + atFormatDate(draft.startDate));
-      if (draft.activity) pieces.push('🏔️ ' + draft.activity);
+      if (draft.activity) {
+        // Custom activities show the user-typed emoji prefix (extracted
+        // from "🛶 Kayaking") or fall back to ✏️ if no emoji present.
+        var activityPiece = draft.activity === 'custom'
+          ? ((typeof tdExtractCustomEmoji === 'function'
+                ? tdExtractCustomEmoji(draft.customActivityName)
+                : '✏️') + ' ' + (draft.customActivityName || 'Custom activity'))
+          : '🏔️ ' + draft.activity;
+        pieces.push(activityPiece);
+      }
       if (draft.crew) pieces.push('👤 ' + draft.crew);
       if (draft.intensity) pieces.push('⚡ ' + draft.intensity);
       subEl.textContent = pieces.join('  ·  ') || 'Trip deployed · awaiting Day 0';
