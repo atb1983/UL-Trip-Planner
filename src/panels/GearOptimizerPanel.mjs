@@ -8,6 +8,10 @@
  * P.1: Removed auto-call to globalChangeStep('gear-optimizer') (opens in
  * the permanently hidden #setup-view). Content now renders in the inspector slot.
  *
+ * A.1: Unified with the other panel adapters — extract `_gearOptimizerPanelBuildBodyHtml()`
+ * so `mount()` and `getContent()` both reuse the same HTML builder. Mirrors
+ * CelestialOutlookPanel / PreferencesPanel / FavouritesPanel / CrewPanel pattern.
+ *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
  */
@@ -19,8 +23,14 @@ function _escG(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function gearOptimizerPanelMount(slotEl, props) {
-  if (!slotEl) return;
+/**
+ * Build the panel body HTML string. Extracted from mount() so `getContent()`
+ * (called by `globalShowPanel('gear-optimizer')`) can return the same markup
+ * without mutating any DOM node.
+ * @param {object} [props]
+ * @returns {string} HTML markup
+ */
+function _gearOptimizerPanelBuildBodyHtml(props) {
   var html = '<div style="padding:16px 20px 8px">'
     + '<div style="font-size:22px;margin-bottom:6px">⚖️</div>'
     + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Gear Optimizer</div>'
@@ -73,7 +83,17 @@ function gearOptimizerPanelMount(slotEl, props) {
     + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
     + 'id="gear-opt-panel-open-full">Open Full Optimizer</button>';
-  slotEl.innerHTML = html;
+  return html;
+}
+
+/**
+ * Mount the Gear Optimizer panel into the inspector slot.
+ * @param {HTMLElement} slotEl
+ * @param {object} [props]
+ */
+function gearOptimizerPanelMount(slotEl, props) {
+  if (!slotEl) return;
+  slotEl.innerHTML = _gearOptimizerPanelBuildBodyHtml(props);
   var cta = slotEl.querySelector('#gear-opt-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
@@ -91,12 +111,8 @@ var GearOptimizerPanel = {
   mount: gearOptimizerPanelMount,
   unmount: gearOptimizerPanelUnmount,
   refresh: gearOptimizerPanelRefresh,
-  getContent: function (props) {
-    var tmp = (typeof document !== 'undefined') ? document.createElement('div') : null;
-    if (!tmp) return '';
-    try { gearOptimizerPanelMount(tmp, props); } catch (_) {}
-    return tmp.innerHTML || '';
-  }
+  // A.1 — unified pattern. Same HTML as mount(), just no DOM mutation.
+  getContent: function (props) { return _gearOptimizerPanelBuildBodyHtml(props); }
 };
 
 if (typeof window !== 'undefined') {

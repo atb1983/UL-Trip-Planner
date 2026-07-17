@@ -1,0 +1,229 @@
+/**
+ * panel-content.tests.js — A.1 regression test.
+ * =================================================================
+ *
+ * Asserts each of the 8 panel adapters' `getContent(props)` returns
+ * a non-empty HTML string. For the 7 panels that ship an "Open Full"
+ * CTA in their helper (Map / Favourites / Crew / CelestialOutlook /
+ * LunarForecast / Widget / GearOptimizer), the test additionally
+ * asserts the CTA id is present in the returned HTML. PreferencesPanel
+ * delegates to window.getMarkup() (defined elsewhere) and has no
+ * inline CTA — the test mocks getMarkup in the sandbox to verify the
+ * delegation path returns non-empty HTML.
+ *
+ * Why this matters: DashboardView's Customize button calls
+ * globalShowPanel(panelId) which falls back to panel.getContent(props)
+ * to render into the shared modal when the dedicated panel view can't
+ * be opened. DashboardView.tests.js group 24 currently MOCKS
+ * globalShowPanel, so the getContent path is not exercised by the
+ * existing dashboard tests. This file closes that gap.
+ *
+ * Pattern mirrors src/shell/shell.tests.js:
+ *   - vm.runInContext + stripEsm for ESM→CJS source transform.
+ *   - SimpleTester in-house test framework.
+ *   - Per-panel fresh sandbox so state doesn't leak across assertions.
+ *
+ * Run with:    node src/panels/panel-content.tests.js
+ *              npm test (added to the chain in package.json)
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+// ─── SimpleTester (in-house, matches project's minimal-deps test style) ────
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log(`  ✗ ${msg}`); }
+  }
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) this.failures.forEach(f => console.log(`  - ${f}`));
+    return this.failed === 0;
+  }
+}
+
+// ─── ESM → CJS source transform + sandbox setup ─────────────────────────────
+
+function stripEsm(src) {
+  return src
+    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')  // strip ESM imports
+    .replace(/^\s*export\s+/gm, '');            // strip "export " kw
+}
+
+/**
+ * Build a minimal mock window/document sandbox for a panel adapter to
+ * load into. Defensive defaults cover every global the panel helpers
+ * touch defensively (localStorage, document.createElement, the few
+ * service singletons). Mirrors the surface used by src/shell/shell.tests.js.
+ *
+ * @param {object} [mockWindow] - additional window properties to inject
+ *   (e.g., mocked services or window.getMarkup for PreferencesPanel).
+ * @returns {{ window: object, document: object }}
+ */
+function buildPanelSandbox(mockWindow) {
+  const mockLocalStorage = {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {},
+  };
+  const mockDocument = {
+    createElement: () => ({
+      _innerHTML: '',
+      set innerHTML(v) { this._innerHTML = v; },
+      get innerHTML() { return this._innerHTML; },
+      querySelector: () => null,
+      addEventListener: () => {},
+    }),
+    getElementById: () => null,
+    addEventListener: () => {},
+  };
+  // Default empty-service stubs so panel helpers' defensive reads don't
+  // throw. Panels that need richer service mocks (e.g., PreferencesPanel
+  // needs window.getMarkup) pass them via the mockWindow argument.
+  const defaultServiceStubs = {
+    GearRepository: { getAll: () => [] },
+    AstroEventsService: { getSunTimes: () => null },
+  };
+  return {
+    document: mockDocument,
+    window: Object.assign(
+      {
+        localStorage: mockLocalStorage,
+        document: mockDocument,
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+      },
+      defaultServiceStubs,
+      mockWindow || {}
+    ),
+  };
+}
+
+/**
+ * Load a panel .mjs file into a fresh sandbox and return the populated
+ * `window` so the caller can introspect `window.XxxPanel`.
+ *
+ * @param {string} file - e.g., 'MapPanel.mjs'
+ * @param {object} [mockWindow] - extra window properties for the sandbox
+ * @returns {object} the populated window
+ */
+function loadPanel(file, mockWindow) {
+  const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
+  const mock = buildPanelSandbox(mockWindow);
+  const sandbox = {
+    console,
+    setTimeout, clearTimeout,
+    document: mock.document,
+    window: mock.window,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(stripEsm(src), sandbox);
+  return sandbox.window;
+}
+
+// ─── Test runner ────────────────────────────────────────────────────────────
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  // ─── Panel-as-modal fallback regression (A.1) ─────────────────────
+  //
+  // DashboardView's Customize button → globalShowPanel(panelId) →
+  // panel.getContent(props) (when the dedicated view isn't available).
+  // Asserts each of the 8 panel adapters' getContent returns:
+  //   1. typeof string
+  //   2. length > 0 (non-empty HTML)
+  //   3. (7 of 8) contains the panel's "Open Full" CTA id
+  //
+  // PreferencesPanel delegates to window.getMarkup() (defined in the
+  // main bundle, NOT inline). The sandbox mocks getMarkup so the
+  // delegation path returns non-empty HTML for the assertion.
+  await tester.group('Panel getContent() returns non-empty HTML + CTA id (A.1 regression)', (t) => {
+    // The 8 panel adapters with their global name + (optional) CTA id.
+    // PreferencesPanel has no inline CTA id — its content is rendered
+    // by the external window.getMarkup() so we mock that.
+    const panels = [
+      { file: 'PreferencesPanel.mjs',      global: 'PreferencesPanel',      ctaId: null },
+      { file: 'MapPanel.mjs',              global: 'MapPanel',              ctaId: 'map-panel-open-full' },
+      { file: 'FavouritesPanel.mjs',       global: 'FavouritesPanel',       ctaId: 'fav-panel-open-full' },
+      { file: 'CrewPanel.mjs',             global: 'CrewPanel',             ctaId: 'crew-panel-open-full' },
+      { file: 'CelestialOutlookPanel.mjs', global: 'CelestialOutlookPanel', ctaId: 'celestial-panel-open-full' },
+      { file: 'LunarForecastPanel.mjs',    global: 'LunarForecastPanel',    ctaId: 'lunar-panel-open-full' },
+      { file: 'WidgetPanel.mjs',           global: 'WidgetPanel',           ctaId: 'widget-panel-open-full' },
+      { file: 'GearOptimizerPanel.mjs',    global: 'GearOptimizerPanel',    ctaId: 'gear-opt-panel-open-full' },
+    ];
+
+    // Mock window.getMarkup for PreferencesPanel so its delegation path
+    // returns non-empty HTML. The real getMarkup is defined in
+    // src/components/Preferences.html and is outside this test scope.
+    const preferencesMockMarkup = '<div class="preferences-mock"><h2>Preferences (mocked for test)</h2><p>stub content</p></div>';
+
+    for (const p of panels) {
+      const mockWindow = (p.file === 'PreferencesPanel.mjs')
+        ? { getMarkup: () => preferencesMockMarkup }
+        : undefined;
+      const win = loadPanel(p.file, mockWindow);
+
+      // 1. Panel object attached to window.
+      const panelObj = win[p.global];
+      t.assert(panelObj !== undefined && panelObj !== null,
+        `${p.global} is attached to window`);
+
+      // 2. Panel exposes getContent as a function.
+      t.assert(panelObj && typeof panelObj.getContent === 'function',
+        `${p.global}.getContent is a function`);
+
+      // 3. getContent does not throw. Wrapped in try/catch so a future
+      //    refactor that removes a panel's defensive guard surfaces as a
+      //    clean assertion failure (not a runner crash that masks the
+      //    other 7 panels' results).
+      let html = null;
+      let threwErr = null;
+      try { html = panelObj.getContent({}); } catch (e) { threwErr = e; }
+      t.assert(threwErr === null,
+        `${p.global}.getContent({}) does not throw (${threwErr && threwErr.message ? threwErr.message : 'ok'})`);
+
+      // 4. getContent returns a string.
+      t.assert(typeof html === 'string',
+        `${p.global}.getContent({}) returns a string (got ${typeof html})`);
+
+      // 5. getContent returns non-empty HTML.
+      t.assert(typeof html === 'string' && html.length > 0,
+        `${p.global}.getContent({}) returns non-empty HTML (got ${typeof html === 'string' ? html.length + ' chars' : 'non-string'})`);
+
+      // 6. For 7 of 8 panels: the HTML includes the "Open Full" CTA id.
+      //    PreferencesPanel has no inline CTA (delegates to window.getMarkup).
+      if (p.ctaId) {
+        t.assert(typeof html === 'string' && html.indexOf(p.ctaId) !== -1,
+          `${p.global}.getContent() includes CTA id "${p.ctaId}"`);
+      } else {
+        // PreferencesPanel: assert it returns the mocked content (i.e.,
+        // it actually delegated to window.getMarkup, didn't fall through
+        // to an empty default).
+        t.assert(typeof html === 'string' && html.indexOf('preferences-mock') !== -1,
+          `PreferencesPanel.getContent() delegates to window.getMarkup() (returned mocked content)`);
+      }
+    }
+  });
+
+  const ok = tester.report();
+  if (!ok) process.exit(1);
+}
+
+runTests().catch((err) => {
+  console.error('panel-content.tests.js crashed:', err && err.stack || err);
+  process.exit(1);
+});

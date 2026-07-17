@@ -169,28 +169,67 @@
   }
   .dashboard-qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
-  /* D.5 PR-N — Active trip indicator banner */
+  /* D.5 PR-N — Active trip indicator banner.
+     A.1 polish: was a flat cyan-tinted row with the CTA sized to its
+     text content. Now: 4px left accent stripe (gradient signal of
+     "active/live" state), pulsing live-dot before the title, arrow
+     icon appended to the CTA via ::after, CTA min-width so "Resume Trip"
+     doesn't look cramped, flex-wrap so the CTA drops to its own row on
+     narrow viewports (under ~520px), hover lift + glow for delight, and
+     a richer gradient bg with subtle shadow. */
   .dashboard-active-trip-banner {
     display: flex;
     align-items: center;
+    flex-wrap: wrap; /* CTA wraps below on narrow viewports */
     gap: 14px;
-    padding: 14px 20px;
+    padding: 14px 20px 14px 22px; /* extra 2px left to keep the accent stripe visible without misaligning with .dashboard-hero-card's 22px content padding */
     margin-bottom: 16px;
-    background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(6, 182, 212, 0.04));
-    border: 1px solid rgba(6, 182, 212, 0.3);
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.14) 0%, rgba(16, 185, 129, 0.05) 100%);
+    border: 1px solid rgba(6, 182, 212, 0.35);
     border-radius: 12px;
     color: #e2e8f0;
     font-size: 13px;
     line-height: 1.4;
+    position: relative;
+    /* overflow:visible (not hidden) — the ::before accent stripe is already
+       constrained to the banner box via position:absolute; inset:0; width:4px,
+       so visible overflow doesn't leak it. But `hidden` would clip the CTA's
+       hover box-shadow (0 8px 20px blur extends past the banner edge). */
+    overflow: visible;
+    box-shadow: 0 6px 20px rgba(6, 182, 212, 0.10), inset 0 1px 1px rgba(255,255,255,0.04);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     animation: atBannerSlideIn 0.4s ease-out;
+  }
+  /* Left accent stripe — 4px gradient signal of "active/live" state.
+     Sits inside the banner via overflow:hidden; doesn't affect layout
+     width. */
+  .dashboard-active-trip-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: linear-gradient(180deg, #06b6d4 0%, #10b981 100%);
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.45);
+  }
+  /* Hover lift — subtle 1px translateY + border + shadow intensification.
+     Keeps WCAG AA contrast (text stays at #e2e8f0 on slightly darker bg). */
+  .dashboard-active-trip-banner:hover {
+    transform: translateY(-1px);
+    border-color: rgba(6, 182, 212, 0.5);
+    box-shadow: 0 10px 28px rgba(6, 182, 212, 0.18), inset 0 1px 1px rgba(255,255,255,0.04);
   }
   @keyframes atBannerSlideIn {
     from { opacity: 0; transform: translateY(-8px); }
     to   { opacity: 1; transform: translateY(0); }
   }
+  @keyframes atBannerPulse {
+    0%, 100% { opacity: 1;   transform: scale(1); }
+    50%      { opacity: 0.55; transform: scale(0.82); }
+  }
   .dashboard-active-trip-banner .atb-emoji {
-    font-size: 22px;
+    font-size: 24px;
     flex-shrink: 0;
+    line-height: 1;
   }
   .dashboard-active-trip-banner .atb-body {
     flex: 1;
@@ -200,37 +239,81 @@
     font-weight: 700;
     font-size: 14px;
     color: #f8fafc;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  /* Pulsing live-dot — sits before the title text. Pure CSS, no markup
+     change. The atb-title already contains the 🗺️ emoji from i18n;
+     this dot sits BEFORE that emoji to signal "active/live" state. */
+  .dashboard-active-trip-banner .atb-title::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.20), 0 0 10px rgba(16, 185, 129, 0.6);
+    animation: atBannerPulse 1.6s ease-in-out infinite;
+    flex-shrink: 0;
   }
   .dashboard-active-trip-banner .atb-sub {
     font-size: 12px;
-    color: rgba(255,255,255,0.6);
-    margin-top: 2px;
+    color: rgba(255,255,255,0.68);
+    margin-top: 4px;
+    line-height: 1.45;
   }
+  /* CTA — min-width prevents "Resume Trip" from looking cramped.
+     Flex container so the ::after arrow icon sits inline with the text. */
   .dashboard-active-trip-banner .atb-cta {
     flex-shrink: 0;
-    padding: 8px 16px;
+    padding: 10px 20px;
     border: none;
-    border-radius: 8px;
+    border-radius: 9px;
     background: linear-gradient(135deg, #06b6d4, #0891b2);
     color: #fff;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 800;
+    letter-spacing: 0.3px;
     cursor: pointer;
-    transition: filter 0.2s, transform 0.2s;
+    transition: filter 0.2s, transform 0.2s, box-shadow 0.2s;
     white-space: nowrap;
+    min-width: 132px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.30);
+  }
+  /* Trailing arrow icon — signals "continue this thing" semantics.
+     Hover nudges it 2px right as a micro-interaction. */
+  .dashboard-active-trip-banner .atb-cta::after {
+    content: '→';
+    font-size: 14px;
+    line-height: 1;
+    transition: transform 0.18s ease;
   }
   .dashboard-active-trip-banner .atb-cta:hover {
     filter: brightness(1.1);
     transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(6, 182, 212, 0.45);
+  }
+  .dashboard-active-trip-banner .atb-cta:hover::after {
+    transform: translateX(2px);
   }
   .dashboard-active-trip-banner .atb-cta:focus-visible {
     outline: 2px solid #06b6d4;
     outline-offset: 2px;
   }
+  /* Reduced motion — kill pulse + slide + hover lift + arrow nudge */
   @media (prefers-reduced-motion: reduce) {
-    .dashboard-active-trip-banner { animation: none; }
-    .dashboard-active-trip-banner .atb-cta { transition: none; }
+    .dashboard-active-trip-banner { animation: none; transition: none; }
+    .dashboard-active-trip-banner .atb-title::before { animation: none; }
+    .dashboard-active-trip-banner .atb-cta,
+    .dashboard-active-trip-banner .atb-cta::after { transition: none; }
+    .dashboard-active-trip-banner:hover { transform: none; }
     .dashboard-active-trip-banner .atb-cta:hover { transform: none; }
+    .dashboard-active-trip-banner .atb-cta:hover::after { transform: none; }
   }
 
   /* Meta chips — surface mini-stats below the greeting */
@@ -398,7 +481,7 @@
     box-shadow: 0 4px 14px rgba(16,185,129,0.35), inset 0 1px 1px rgba(255,255,255,var(--alpha-brand-text-glow, 0.18));
     transition: all 0.15s ease;
   }
-  .qa-widget-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .qa-widget-cta:hover { filter: brightness(1.08); transform: scale(1.02); }
   .qa-widget-stats {
     display: flex;
     gap: 14px;
@@ -423,6 +506,8 @@
     display: block;
     margin-bottom: 3px;
     letter-spacing: -0.2px;
+    /* Tabular numeric width stability (parity with .stat-row .val strong). */
+    font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' on;
     text-transform: none;
   }
@@ -469,6 +554,14 @@
     font-size: 13px;
     color: var(--text-primary, #f8fafc);
     margin-top: 2px;
+    /* Tabular numeric width stability (parity with .stat-row .val strong
+       + .qa-widget-stat strong) — values like "12 km/h" and "5 km/h"
+       render at the same width so the 4-cell weather grid doesn't jitter
+       as live weather updates refresh. font-variant-numeric is the
+       modern property; font-feature-settings is the legacy Safari < 14
+       form (declared together for cross-browser coverage). */
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
   }
   .conditions-empty-body {
     padding: 6px 0 4px;
@@ -633,14 +726,25 @@
 
   /* ── Lifetime Stats widget (P2.2) — 4 stat rows ───────────── */
   .lifetime-stats-widget .w-title { color: var(--palette-cyan, #06b6d4); }
+  /* A.1 polish: padding breathing room (7px 0 → 8px 12px) + cyan-accent
+     hover (inset box-shadow so the border doesn't shift layout) +
+     tabular-nums on the value so columns don't jitter as stats update. */
   .stat-row {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    padding: 7px 0;
+    padding: 8px 12px;
     border-bottom: 1px dashed rgba(255,255,255,var(--alpha-border-soft, 0.06));
+    transition: background 0.15s ease, box-shadow 0.15s ease, border-radius 0.15s ease;
   }
   .stat-row:last-child { border-bottom: none; }
+  .stat-row:hover {
+    background: rgba(6, 182, 212, var(--alpha-brand-hover-bg, 0.06));
+    /* Inset box-shadow for the cyan accent stripe — no layout shift, just
+       paints inside the row. 3px width matches the row's vertical rhythm. */
+    box-shadow: inset 3px 0 0 rgba(6, 182, 212, 0.55);
+    border-radius: 6px;
+  }
   .stat-row .lbl {
     font-size: 11px;
     color: var(--text-secondary, #94a3b8);
@@ -658,6 +762,13 @@
     font-size: 16px;
     color: var(--text-primary, #f8fafc);
     letter-spacing: -0.2px;
+    /* Tabular numeric width stability — values like "999 km" and
+       "1,234 km" render at the same width so the right column doesn't
+       jitter as stats update. font-feature-settings is the legacy form;
+       font-variant-numeric is the modern property. Both declared for
+       cross-browser coverage (Safari < 14 needs the feature form). */
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
   }
   .stat-row .val .u {
     font-size: 10px;
@@ -878,14 +989,25 @@
   }
 
   /* Lifetime Stats (full — expanded 6-row version, reuses .stat-row) */
+  /* A.1 polish: mirrors the widget-level .stat-row treatment (padding 6px 0
+     → 8px 12px, cyan-accent hover via inset box-shadow, tabular-nums on
+     the value). Keeps the inspector-pane version visually consistent with
+     the widget version so the Lifetime Stats card reads as the same
+     "design language" everywhere. */
   .insp-card .stat-row {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    padding: 6px 0;
+    padding: 8px 12px;
     border-bottom: 1px dashed rgba(255,255,255,var(--alpha-border-medium-soft, 0.05));
+    transition: background 0.15s ease, box-shadow 0.15s ease, border-radius 0.15s ease;
   }
   .insp-card .stat-row:last-child { border-bottom: none; }
+  .insp-card .stat-row:hover {
+    background: rgba(6, 182, 212, var(--alpha-brand-hover-bg, 0.05));
+    box-shadow: inset 3px 0 0 rgba(6, 182, 212, 0.55);
+    border-radius: 6px;
+  }
   .insp-card .stat-row .lbl {
     font-size: 11px;
     color: var(--text-secondary, #94a3b8);
@@ -896,6 +1018,9 @@
     font-weight: 850;
     font-size: 16px;
     color: var(--text-primary, #f8fafc);
+    /* Tabular numeric width stability (parity with widget-level .stat-row). */
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
   }
   .insp-card .stat-row .val .u {
     font-size: 11px;
