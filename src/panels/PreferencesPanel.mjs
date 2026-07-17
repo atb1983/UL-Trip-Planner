@@ -40,7 +40,16 @@ function _preferencesPanelBuildBodyHtml(props) {
     try { html = window.getMarkup(); } catch (_) { html = ''; }
   }
   if (!html) {
-    return '<div style="padding:24px;color:#888;text-align:center;">Preferences unavailable.</div>';
+    // A.4 — wrap the fallback in standard panel chrome so it doesn't look
+    // completely unstyled if getMarkup() parsing fails. Mirrors the empty-
+    // state pattern in FavouritesPanel + CelestialOutlookPanel (cyan
+    // tint, centered icon + message).
+    return '<div style="padding:16px 20px 8px">'
+      + '<div style="font-size:22px;margin-bottom:6px">⚙️</div>'
+      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Preferences</div>'
+      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Settings hub</div></div>'
+      + '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
+      + 'Preferences markup unavailable.<br>Reload the page to retry.</div>';
   }
   return html;
 }

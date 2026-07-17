@@ -86,10 +86,15 @@ function favouritesPanelMount(slotEl, props) {
   var cta = slotEl.querySelector('#fav-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
+      // A.7 — call the real full-view opener directly. The previous
+      // A.6 fallback `globalShowPanel('favourites')` was itself a self-loop
+      // (the panel ID matches the registerPanel ID) and is dead code in
+      // production (the opener always loads via FavouritesPanel.html).
       try {
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('favourites');
-        else if (typeof window.globalOpenFavouritesPanelInline === 'function') window.globalOpenFavouritesPanelInline();
-      } catch (_) {}
+        if (typeof window.globalOpenFavouritesPanelInline === 'function') {
+          window.globalOpenFavouritesPanelInline();
+        }
+      } catch (err) { console.warn('[FavouritesPanel] open-full click threw:', err); }
     });
   }
 }

@@ -12,8 +12,17 @@
  * so `mount()` and `getContent()` both reuse the same HTML builder. Mirrors
  * CelestialOutlookPanel / PreferencesPanel / FavouritesPanel / CrewPanel pattern.
  *
+ * A.6 closeout: removed the "Open Full Optimizer" CTA — unlike Map /
+ * Celestial / Lunar / Favourites / Crew / Widgets (which all have a real
+ * full-view opener like globalOpenMapView, globalOpenAstroEventsInline, etc.),
+ * GearOptimizer does NOT have a separate full-view destination. The inspector
+ * slot IS the full view. Adding a CTA that called globalShowPanel
+ * ('gear-optimizer') would loop back to the same panel (a no-op), and no
+ * globalOpenGearOptimizer / globalOptimizeGear exists anywhere in src/.
+ * Mirrors HistoryPanel's A.4 closeout decision.
+ *
  * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: src/shell/shell.tests.js
+ * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
  */
 
 var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
@@ -78,11 +87,9 @@ function _gearOptimizerPanelBuildBodyHtml(props) {
     html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
       + 'No gear in your closet yet.<br>Import gear or add items manually.</div>';
   }
-  // CTA.
-  html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
-    + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
-    + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
-    + 'id="gear-opt-panel-open-full">Open Full Optimizer</button>';
+  // A.6 — CTA removed. Unlike Map / Celestial / Lunar / Favourites / Crew /
+  // Widgets (which all have a real full-view opener), GearOptimizer has
+  // none — the inspector slot IS the full view. Mirrors HistoryPanel.
   return html;
 }
 
@@ -94,14 +101,6 @@ function _gearOptimizerPanelBuildBodyHtml(props) {
 function gearOptimizerPanelMount(slotEl, props) {
   if (!slotEl) return;
   slotEl.innerHTML = _gearOptimizerPanelBuildBodyHtml(props);
-  var cta = slotEl.querySelector('#gear-opt-panel-open-full');
-  if (cta) {
-    cta.addEventListener('click', function () {
-      try {
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear-optimizer');
-      } catch (_) {}
-    });
-  }
 }
 
 function gearOptimizerPanelUnmount() { /* no-op */ }

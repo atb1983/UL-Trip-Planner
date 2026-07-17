@@ -68,10 +68,15 @@ function widgetPanelMount(slotEl, props) {
   var cta = slotEl.querySelector('#widget-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
+      // A.7 — call the real full-view opener directly. The previous
+      // A.6 fallback `globalShowPanel('widgets')` was itself a self-loop
+      // (the panel ID matches the registerPanel ID) and is dead code in
+      // production (the opener always loads via WidgetsPanel.html).
       try {
-        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('widgets');
-        else if (typeof window.globalOpenWidgetsPanelInline === 'function') window.globalOpenWidgetsPanelInline();
-      } catch (_) {}
+        if (typeof window.globalOpenWidgetsPanelInline === 'function') {
+          window.globalOpenWidgetsPanelInline();
+        }
+      } catch (err) { console.warn('[WidgetPanel] open-full click threw:', err); }
     });
   }
 }

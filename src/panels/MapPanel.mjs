@@ -122,14 +122,18 @@ function mapPanelMount(slotEl, props) {
   var cta = slotEl.querySelector('#map-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
+      // A.7 — call the real full-view opener directly. The previous
+      // fallback `globalShowPanel('map')` was itself a self-loop (the
+      // panel ID matches the registerPanel ID) and is dead code in
+      // production (the opener always loads via MapView). Also upgrades
+      // the silent catch(_) to console.warn per the A.2 reviewer
+      // standing recommendation.
       try {
         if (typeof window.globalOpenMapView === 'function') {
           if (lat !== null && lon !== null) window.globalOpenMapView(lat, lon, name);
           else window.globalOpenMapView();
-        } else if (typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel('map');
         }
-      } catch (_) {}
+      } catch (err) { console.warn('[MapPanel] open-full click threw:', err); }
     });
   }
 }
