@@ -529,6 +529,61 @@ body {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
+    /* P8.2 — Standardized toast type variants. */
+    .toast-notification.toast-ready {
+      background: linear-gradient(135deg, #3498db, #2980b9);
+    }
+    .toast-notification.toast-success {
+      background: linear-gradient(135deg, #2ecc71, #27ae60);
+    }
+    .toast-notification.toast-error {
+      background: linear-gradient(135deg, #e74c3c, #c0392b);
+    }
+    .toast-notification.toast-warn {
+      background: linear-gradient(135deg, #f39c12, #e67e22);
+    }
+
+    /* P8.2 — Standardized skeleton loader pattern.
+       Usage: wrap placeholder content in <div class="skeleton-block"></div>.
+       The shimmer animation gives a loading-pulse effect. Override width/height
+       per-component for sizing. Components that already define their own
+       skeleton CSS (e.g. .fww-skeleton, .briefing-skeleton-card) can extend
+       this base by adding `class="skeleton-block"` alongside their scoped class. */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton-block {
+      background: linear-gradient(90deg,
+        rgba(255,255,255,0.04) 25%,
+        rgba(255,255,255,0.10) 37%,
+        rgba(255,255,255,0.04) 63%);
+      background-size: 200% 100%;
+      animation: shimmer 1.8s ease-in-out infinite;
+      border-radius: 8px;
+      min-height: 16px;
+    }
+    .skeleton-block.skeleton-text {
+      height: 14px;
+      width: 60%;
+      margin-bottom: 8px;
+    }
+    .skeleton-block.skeleton-title {
+      height: 20px;
+      width: 40%;
+      margin-bottom: 12px;
+    }
+    .skeleton-block.skeleton-card {
+      min-height: 80px;
+      width: 100%;
+      margin-bottom: 12px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .skeleton-block {
+        animation: none;
+        opacity: 0.3;
+      }
+    }
 
     /* Extra Gear Row Styles */
     .gear-row-extra {

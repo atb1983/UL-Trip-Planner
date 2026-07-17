@@ -58,7 +58,11 @@ export const WeatherCoordinator = {
     if (effectiveQuery && (lat === null || lat === undefined) && (effectiveLon === null || effectiveLon === undefined)) {
       console.log('[REVGEO-COORD] name-only query, fetching via provider...');
       try {
-        const provider = (weatherService && weatherService.getProvider) ? weatherService.getProvider() : WeatherInteractor.getProvider('live');
+        // P6.2 — prefer injected service provider > window seam > legacy singleton.
+        const _ws = weatherService
+          || (typeof window !== 'undefined' && window.__tdWeatherService);
+        const provider = (_ws && _ws.getProvider) ? _ws.getProvider()
+          : WeatherInteractor.getProvider('live');
         const data = provider.fetch(effectiveQuery);
         if (data && data.current) {
           const result = {
@@ -76,8 +80,13 @@ export const WeatherCoordinator = {
         return null;
       }
     }
-    console.log('[REVGEO-COORD] delegating to WeatherInteractor.reverseGeocode(' + lat + ', ' + effectiveLon + ')');
-    const name = WeatherInteractor.reverseGeocode(lat, effectiveLon);
+    // P6.2 — prefer injected service's provider for reverse geocode.
+    const _rws = (typeof window !== 'undefined' && window.__tdWeatherService);
+    const _rprov = (_rws && typeof _rws.getProvider === 'function') ? _rws.getProvider() : null;
+    console.log('[REVGEO-COORD] delegating to reverseGeocode(' + lat + ', ' + effectiveLon + ')');
+    const name = (_rprov && typeof _rprov.reverseGeocode === 'function')
+      ? _rprov.reverseGeocode(lat, effectiveLon)
+      : WeatherInteractor.reverseGeocode(lat, effectiveLon);
     const result = { success: true, name: name, lat: lat, lon: effectiveLon };
     console.log('[REVGEO-COORD] final result name:', name);
     return result;

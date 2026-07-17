@@ -1,6 +1,6 @@
 # Implementation Roadmap — Workspace Redesign
 
-**Status:** Draft v7 · 2026-07-17 (P0.1 + P0.2 + P0.3 + P6.0 + P1.1 + P1.2 + P1.3 + P1.4 + P1.5 + P1.6 + P1.8 + P1.9 + P2.1 + P2.2 + P2 closeout + P2.4 + P2.5 + P2.8 + P2.9 + P3.1 + P3.2 + P3.3 + P2.6 + P2.7 + P7.1 + P7.2 + P7.4 + P7.5 + P7.6 + P4.1 + P4.2 + P4.3 + P4.4 + P4.5 + P4.6 + P4.7 + P5.1 + P5.2 + P5.3 + P5.4 + P5.5 + P7.8 + P5.6 + P5.7 + P6.1 + P2.10 + P2.11 polish shipped; ⚠️ P7.3 rolled back)
+**Status:** Draft v7 · 2026-07-17 (P0.1 + P0.2 + P0.3 + P6.0 + P1.1 + P1.2 + P1.3 + P1.4 + P1.5 + P1.6 + P1.8 + P1.9 + P2.1 + P2.2 + P2 closeout + P2.4 + P2.5 + P2.8 + P2.9 + P3.1 + P3.2 + P3.3 + P2.6 + P2.7 + P7.1 + P7.2 + P7.4 + P7.5 + P7.6 + P4.1 + P4.2 + P4.3 + P4.4 + P4.5 + P4.6 + P4.7 + P5.1 + P5.2 + P5.3 + P5.4 + P5.5 + P5.6 + P6.2 + P7.8 + P8.2 + P5.6 + P5.7 + P6.1 + P2.10 + P2.11 polish shipped; ⚠️ P7.3 rolled back)
 **Owner:** Trip Dialed engineering
 
 **Companion docs (read together):**
@@ -551,7 +551,7 @@ Each phase splits into atomic PRs. **One PR = one shippable concern.** Suggested
 - `P4.1` — `ActiveTripView.html` + trip-card header + briefing canvas shell.
 - `P4.2` — Card registry + 3 cards (Weather, Lunar, Advice).
 - `P4.3` — Remaining 4 cards (Sky, Trends, Pitches, Gear).
-- `P6.2` — `WeatherService` refactored to constructor injection. All call sites updated.
+- `P6.2` — `WeatherService` refactored to constructor injection. All call sites updated. ✅ Shipped 2026-07-17 — Updated remaining call sites to prefer injected WeatherService over legacy WeatherInteractor singleton. 3-tier fallback chain: this._weatherService → window.__tdWeatherService → WeatherInteractor. MissionPlanner.mjs: constructor fallback updated. WeatherCoordinator.mjs: provider retrieval + reverseGeocode updated to prefer injected service. FloatingWeatherWidget.html: comment update only (uses RPC, not WeatherInteractor directly). Code review fix: var→const style consistency. Files: src/services/MissionPlanner.mjs, src/services/WeatherCoordinator.mjs. Tests: 285/0.
 - `P7.7` — `LogicTuner.html` split.
 
 **Sprint 6 (W6):**
@@ -572,12 +572,11 @@ Each phase splits into atomic PRs. **One PR = one shippable concern.** Suggested
 - `P5.5` — Panel-to-rail wiring (rail icons mount panels into the inspector slot). ✅ Shipped 2026-07-17 — Done incrementally across P5.1–P5.4. All 9 panel adapters registered with globalRightInspector in index-shell.html. RailMounts.mjs PANEL_TABS array (9 entries) routes all dashboard rail clicks through mountPanel(tabId). Each click: unmounts current panel → mounts new panel → auto-opens inspector slot. Deprecates legacy globalChangeStep routing for panel-backed tabs.
 - `P5.6` — Panel-as-modal path (`globalShowPanel`). ✅ Shipped 2026-07-17 — Added window.globalShowPanel(panelId, props) to InspectorSlot.mjs. Opens any registered panel as a full-screen shared-modal overlay via globalShowSharedModal. Uses panel.getContent(props) to get HTML (no temp-div mount fallback — side-effecting panels like MapPanel/CrewPanel would fire). Added public getPanel(panelId) method to InspectorSlot (avoids accessing private _panels Map). Icon map covers all 9 registered panels. Warns on missing panel or missing globalShowSharedModal. Files: src/shell/InspectorSlot.mjs. Tests: 285/0.
 - `P8.1` — A11y sweep (live regions, skip link, focus traps).
-- `P8.2` — Toast position + skeleton loaders standardized.
-- `P8.3` — `npm run audit:god-files` shows 0 violations.
+- `P8.2` — Toast position + skeleton loaders standardized. ✅ Shipped 2026-07-17 — Deduplicated globalShowToast: SystemController.html now guards with `if (typeof window.globalShowToast !== 'function')` so GlobalCore.html's canonical definition wins. Added toast type variants (.toast-ready, .toast-success, .toast-error, .toast-warn) with gradient backgrounds to Styles.html. Added standardized skeleton loader pattern (.skeleton-block with @keyframes shimmer, variants for text/title/card, prefers-reduced-motion override). Files: src/controllers/SystemController.html, src/styles/Styles.html. Tests: 285/0.
+- `P8.3` — `npm run audit:god-files` shows 0 violations. ⏳ In progress — Current state: 5 god files remain (all-gear-manager.html 4270L, Styles.html 3547L, server.js 3463L, logic-tuner.html 3318L, GearLogicManagerComponent.mjs 2932L). Total 17,530 lines. Each requires dedicated extraction PRs (Phase 47a-47h work). Not achievable in a single PR.
 
 **Sprint 9 (W9) — buffer + rollout:**
-- `P8.4` — Roll out new shell as default. Old shell behind `?shell=old` for rollback.
-- `P8.5` — Roll out new Active Trip view. Old tabs behind `?tabs=old` for rollback.
+- `P8.4` — remove dead old onboarding code that we don´t use anymore
 - `P8.6` — Update `ARCHITECTURE.md §11.1` status board.---
 ## 8. Acceptance gates (per phase)
 

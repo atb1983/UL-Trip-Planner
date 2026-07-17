@@ -350,19 +350,22 @@
     };
   }
 
-  function globalShowToast(message, type = 'info', duration = 3500) {
-    let toast = document.getElementById('app-toast');
-    if (!toast) {
-      toast = document.createElement('div');
-      toast.id = 'app-toast';
-      document.body.appendChild(toast);
-    }
-    toast.className = 'toast-notification ' + (type === 'ready' ? 'toast-ready' : (type === 'success' ? 'toast-success' : (type === 'error' ? 'toast-error' : '')));
-    toast.innerHTML = `🚀 ${message}`;
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), duration);
+  // P8.2 — globalShowToast is now defined once in GlobalCore.html (canonical).
+  // Only define a fallback here if GlobalCore hasn't loaded yet (early-boot).
+  if (typeof window.globalShowToast !== 'function') {
+    window.globalShowToast = function(message, type = 'info', duration = 3500) {
+      let toast = document.getElementById('app-toast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'app-toast';
+        document.body.appendChild(toast);
+      }
+      toast.className = 'toast-notification ' + (type === 'ready' ? 'toast-ready' : (type === 'success' ? 'toast-success' : (type === 'error' ? 'toast-error' : (type === 'warn' ? 'toast-warn' : ''))));
+      toast.innerHTML = `🚀 ${message}`;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), duration);
+    };
   }
-  window.globalShowToast = globalShowToast;
 
   function globalSendBrowserNotification(title, body) {
     if (!('Notification' in window)) {

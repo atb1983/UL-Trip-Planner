@@ -29,7 +29,10 @@ export var MissionPlanner = class MissionPlanner {
     const userOverrides = clientOverrides; // Use client-provided overrides
 
     // Pass numeric duration to the weather service
-    const weatherService = this._weatherService || WeatherInteractor;
+    // P6.2 — prefer injected WeatherService > window seam > legacy singleton.
+    const weatherService = this._weatherService
+      || (typeof window !== 'undefined' && window.__tdWeatherService)
+      || WeatherInteractor;
     let weather = weatherService.getWeatherData({ name: cityInput, lat, lon }, forceRefresh, weatherMode, durationHours, startIdx, manualTemp, mockScenario, missionWindow);
     // Phase 13 — When the live forecast is unavailable (no OpenWeather
     // key on a non-dev user, or a downstream API key that was just
