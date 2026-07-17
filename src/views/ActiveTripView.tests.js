@@ -552,7 +552,7 @@ tester.group('Group 14 — Sky card template sanity', function () {
   tester.assertContains(sandbox.window.AT_CARD_SKY, 'at-timeline-mini', 'Sky has the timeline-mini bar');
   tester.assertContains(sandbox.window.AT_CARD_SKY, 'data-bind="at-card-sky-sunrise"', 'Sky has the sunrise hook');
   tester.assertContains(sandbox.window.AT_CARD_SKY, 'data-bind="at-card-sky-sunset"', 'Sky has the sunset hook');
-  tester.assertContains(sandbox.window.AT_CARD_SKY, 'at-empty-state', 'Sky has the P4.3 empty-state placeholder');
+  tester.assertContains(sandbox.window.AT_CARD_SKY, 'at-sky-arc-container', 'Sky card has sun-arc SVG container (P4.6)');
 });
 
 // ─── Group 15: Trends card template sanity ───────────────────────────────────
@@ -1032,80 +1032,75 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
 });
 
   // Group 30 — Sun-arc SVG rendering in Sky card.
-  tester.group('sun-arc SVG renders into Sky card expanded state', (t) => {
-    const sandboxWindow = makeDefaultSandboxWindow();
-    const sandbox = runOrchestratorInSandbox(sandboxWindow);
-    const w = sandbox.window;
+  tester.group('sun-arc SVG renders into Sky card expanded state', function () {
+    var sandboxWindow = makeDefaultSandboxWindow();
+    var sandbox = runOrchestratorInSandbox(sandboxWindow);
+    var w = sandbox.window;
 
     // atParseHM: converts HH:MM to fractional hours.
-    t.assert(w.atParseHM('06:20') === 6 + 20/60, 'atParseHM(06:20) → 6.333');
-    t.assert(w.atParseHM('19:46') === 19 + 46/60, 'atParseHM(19:46) → 19.767');
-    t.assert(w.atParseHM('00:00') === 0, 'atParseHM(00:00) → 0');
-    t.assert(w.atParseHM(null) === 0, 'atParseHM(null) → 0');
-    t.assert(w.atParseHM('bad') === 0, 'atParseHM(bad) → 0');
+    tester.assert(w.atParseHM('06:20') === 6 + 20/60, 'atParseHM(06:20) → 6.333');
+    tester.assert(w.atParseHM('19:46') === 19 + 46/60, 'atParseHM(19:46) → 19.767');
+    tester.assert(w.atParseHM('00:00') === 0, 'atParseHM(00:00) → 0');
+    tester.assert(w.atParseHM(null) === 0, 'atParseHM(null) → 0');
+    tester.assert(w.atParseHM('bad') === 0, 'atParseHM(bad) → 0');
 
     // atFormatSunHM: converts fractional hours back to HH:MM.
-    t.assert(w.atFormatSunHM(6.333) === '06:20', 'atFormatSunHM(6.333) → 06:20');
-    t.assert(w.atFormatSunHM(12.5) === '12:30', 'atFormatSunHM(12.5) → 12:30');
-    t.assert(w.atFormatSunHM(0) === '00:00', 'atFormatSunHM(0) → 00:00');
-    t.assert(w.atFormatSunHM(23.75) === '23:45', 'atFormatSunHM(23.75) → 23:45');
+    tester.assert(w.atFormatSunHM(6.333) === '06:20', 'atFormatSunHM(6.333) → 06:20');
+    tester.assert(w.atFormatSunHM(12.5) === '12:30', 'atFormatSunHM(12.5) → 12:30');
+    tester.assert(w.atFormatSunHM(0) === '00:00', 'atFormatSunHM(0) → 00:00');
+    tester.assert(w.atFormatSunHM(23.75) === '23:45', 'atFormatSunHM(23.75) → 23:45');
 
-    // atRenderSunArcSVG: build a mock canvas with the container + data-binds.
-    var mockCanvas = {
-      _innerHTML: '<div id="at-sky-arc-container"></div>' +
-        '<span data-bind="at-card-sky-daylen"></span>' +
-        '<span data-bind="at-card-sky-noon"></span>' +
-        '<span data-bind="at-card-sky-golden"></span>',
-      querySelector: function(sel) {
-        var self = this;
-        if (sel === '#at-sky-arc-container') {
-          return { _innerHTML: '', set innerHTML(v) { this._innerHTML = v; }, get innerHTML() { return this._innerHTML; } };
-        }
-        // data-bind selectors — return mock span with textContent.
-        var bindKey = sel.replace('[data-bind="', '').replace('"]', '');
-        if (self._innerHTML.indexOf('data-bind="' + bindKey + '"') >= 0) {
-          return { _tc: '', get textContent() { return this._tc; }, set textContent(v) { this._tc = v; } };
-        }
-        return null;
-      },
-    };
+    // atRenderSunArcSVG: build a mock canvas with cached elements.
+    // The cache ensures querySelector returns the SAME object on repeated
+    // calls, so innerHTML set by atRenderSunArcSVG is visible when read back.
+    var arcContainer = { _innerHTML: '', set innerHTML(v) { this._innerHTML = v; }, get innerHTML() { return this._innerHTML; } };
+    var bindEls = {};
+    function makeMockCanvas(html) {
+      return {
+        _html: html,
+        querySelector: function(sel) {
+          if (sel === '#at-sky-arc-container') return arcContainer;
+          var m = sel.match(/data-bind="([^"]+)"/);
+          if (m && this._html.indexOf('data-bind="' + m[1] + '"') >= 0) {
+            if (!bindEls[m[1]]) bindEls[m[1]] = { _tc: '', get textContent() { return this._tc; }, set textContent(v) { this._tc = v; } };
+            return bindEls[m[1]];
+          }
+          return null;
+        },
+      };
+    }
 
-    w.atRenderSunArcSVG(mockCanvas, '06:20', '19:46');
-    var svgContainer = mockCanvas.querySelector('#at-sky-arc-container');
-    t.assert(svgContainer._innerHTML.includes('<svg'), 'SVG element rendered');
-    t.assert(svgContainer._innerHTML.includes('06:20'), 'sunrise label in SVG');
-    t.assert(svgContainer._innerHTML.includes('19:46'), 'sunset label in SVG');
-    t.assert(svgContainer._innerHTML.includes('13:03'), 'solar noon (13:03) in SVG');
-    t.assert(svgContainer._innerHTML.includes('daylight'), 'daylight text in SVG');
-    t.assert(svgContainer._innerHTML.includes('13h 26m'), 'daylight duration (13h 26m)');
-    t.assert(svgContainer._innerHTML.includes('at-sun-arc-svg'), 'SVG has correct class');
-    t.assert(svgContainer._innerHTML.includes('aria-label'), 'SVG has aria-label for a11y');
+    var mc1 = makeMockCanvas(
+      '<div id="at-sky-arc-container"></div>' +
+      '<span data-bind="at-card-sky-daylen"></span>' +
+      '<span data-bind="at-card-sky-noon"></span>' +
+      '<span data-bind="at-card-sky-golden"></span>');
+
+    w.atRenderSunArcSVG(mc1, '06:20', '19:46');
+    tester.assert(arcContainer._innerHTML.indexOf('<svg') >= 0, 'SVG element rendered');
+    tester.assert(arcContainer._innerHTML.indexOf('06:20') >= 0, 'sunrise label in SVG');
+    tester.assert(arcContainer._innerHTML.indexOf('19:46') >= 0, 'sunset label in SVG');
+    tester.assert(arcContainer._innerHTML.indexOf('13:03') >= 0, 'solar noon (13:03) in SVG');
+    tester.assert(arcContainer._innerHTML.indexOf('daylight') >= 0, 'daylight text in SVG');
+    tester.assert(arcContainer._innerHTML.indexOf('13h 26m') >= 0, 'daylight duration (13h 26m)');
+    tester.assert(arcContainer._innerHTML.indexOf('at-sun-arc-svg') >= 0, 'SVG has correct class');
+    tester.assert(arcContainer._innerHTML.indexOf('aria-label') >= 0, 'SVG has aria-label for a11y');
 
     // Integration: atHydrateSkyCard calls atRenderSunArcSVG with AT_SUN_TIMES data.
-    var mockCanvas2 = {
-      _innerHTML: '<div id="at-sky-arc-container"></div>' +
-        '<span data-bind="at-card-sky-sunrise"></span>' +
-        '<span data-bind="at-card-sky-sunset"></span>' +
-        '<span data-bind="at-card-sky-daylen"></span>' +
-        '<span data-bind="at-card-sky-noon"></span>' +
-        '<span data-bind="at-card-sky-golden"></span>',
-      querySelector: function(sel) {
-        var self = this;
-        if (sel === '#at-sky-arc-container') {
-          return { _innerHTML: '', set innerHTML(v) { this._innerHTML = v; }, get innerHTML() { return this._innerHTML; } };
-        }
-        var bindKey = sel.replace('[data-bind="', '').replace('"]', '');
-        if (self._innerHTML.indexOf('data-bind="' + bindKey + '"') >= 0) {
-          return { _tc: '', get textContent() { return this._tc; }, set textContent(v) { this._tc = v; } };
-        }
-        return null;
-      },
-    };
-    w.atHydrateSkyCard(mockCanvas2, { startDate: '2026-08-14T06:00' });
-    var svgAfterHydrate = mockCanvas2.querySelector('#at-sky-arc-container')._innerHTML;
-    t.assert(svgAfterHydrate.includes('<svg'), 'atHydrateSkyCard renders SVG via integration');
-    t.assert(svgAfterHydrate.includes('06:00'), 'August sunrise (06:00) in integrated SVG');
-    t.assert(svgAfterHydrate.includes('19:30'), 'August sunset (19:30) in integrated SVG');
+    // Reset the shared container for a clean integration test.
+    arcContainer._innerHTML = '';
+    bindEls = {};
+    var mc2 = makeMockCanvas(
+      '<div id="at-sky-arc-container"></div>' +
+      '<span data-bind="at-card-sky-sunrise"></span>' +
+      '<span data-bind="at-card-sky-sunset"></span>' +
+      '<span data-bind="at-card-sky-daylen"></span>' +
+      '<span data-bind="at-card-sky-noon"></span>' +
+      '<span data-bind="at-card-sky-golden"></span>');
+    w.atHydrateSkyCard(mc2, { startDate: '2026-08-14T06:00' });
+    tester.assert(arcContainer._innerHTML.indexOf('<svg') >= 0, 'atHydrateSkyCard renders SVG via integration');
+    tester.assert(arcContainer._innerHTML.indexOf('06:00') >= 0, 'August sunrise (06:00) in integrated SVG');
+    tester.assert(arcContainer._innerHTML.indexOf('19:30') >= 0, 'August sunset (19:30) in integrated SVG');
   });
 
 const out = tester.report();
