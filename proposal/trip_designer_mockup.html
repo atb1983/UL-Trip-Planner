@@ -23,7 +23,7 @@
     --warning: #f59e0b;
     --critical: #ef4444;
     --border: rgba(255,255,255,0.08);
-    --border-strong: rgba(255,255,255,0.12);
+    --border-strong: rgba(255,255,25    5,0.12);
     --glass: rgba(15, 23, 42, 0.55);
     --glass-strong: rgba(7, 10, 19, 0.75);
     --radius-sm: 8px;
@@ -257,24 +257,28 @@
   .preset-chip.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); color: var(--accent); }
 
   /* ── Rail ────────────────────────────────────────────────────────── */
-  .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .rail-icon {
-    width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
-    font-size: 16px; color: var(--text-secondary); cursor: pointer; transition: all 0.15s ease;
-    position: relative;
+  .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; display: flex; flex-direction: column; gap: 4px; }
+  .rail-step {
+    display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer;
+    position: relative; width: 100%;
   }
-  .rail-icon:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
-  .rail-icon.active { background: linear-gradient(135deg, rgba(167,139,250,0.18) 0%, rgba(6,182,212,0.05) 100%); color: var(--accent-purple); box-shadow: inset 0 0 0 1px rgba(167,139,250,0.35); }
-  .rail-icon.active::before { content: ''; position: absolute; left: -8px; top: 10px; bottom: 10px; width: 3px; border-radius: 99px; background: var(--accent-purple); box-shadow: 0 0 8px rgba(167,139,250,0.6); }
-  .rail-spacer { flex: 1; }
-  .rail-tooltip {
-    position: absolute; left: 50px; top: 50%; transform: translateY(-50%);
-    background: rgba(15,23,42,0.96); border: 1px solid rgba(255,255,255,0.12);
-    padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
-    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s;
-    box-shadow: 0 8px 20px rgba(0,0,0,0.5); z-index: 100;
+  .rail-step:hover { background: rgba(255,255,255,0.03); }
+  .rail-step.active { background: rgba(167,139,250,0.08); }
+  .rail-step-num {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent) 100%);
+    color: #fff; font-family: 'Outfit'; font-weight: 850; font-size: 12px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
-  .rail-icon:hover .rail-tooltip { opacity: 1; }
+  .rail-step-num.completed { background: var(--success); }
+  .rail-step-num.optional { background: rgba(255,255,255,0.10); color: var(--text-tertiary); }
+  .rail-step-content { flex: 1; }
+  .rail-step-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-primary); }
+  .rail-step-badge { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; margin-left: 4px; }
+  .rail-step-badge.required { background: rgba(6,182,212,0.15); color: var(--accent); }
+  .rail-step-badge.optional { background: rgba(255,255,255,0.05); color: var(--text-tertiary); }
+  .rail-step-check { position: absolute; right: 10px; color: var(--success); font-size: 14px; opacity: 0; }
+  .rail-step.completed .rail-step-check { opacity: 1; }
 
   /* ── Form canvas (left + middle) ─────────────────────────────────── */
   .canvas { grid-area: canvas; padding: 14px 14px 14px 12px; overflow-y: auto; }
@@ -549,14 +553,6 @@
           </div>
         </div>
 
-        <!-- Progress indicator — subtle bar only (status shown in section badges + trip summary) -->
-        <div class="strip-progress" role="status" aria-live="polite">
-          <div class="progress-bar-container">
-            <div class="progress-bar" style="width: 100%;"></div>
-          </div>
-          <span class="progress-text">6/6 required — Destination optional</span>
-        </div>
-
         <!-- Quick presets header with expand/collapse -->
         <div class="presets-header" style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06);">
           <div style="font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary);">Quick Presets</div>
@@ -600,28 +596,27 @@
       </div>
     </section>
 
-    <!-- ── Rail ─────────────────────────────────────────────────── -->
-    <aside class="rail" role="navigation" aria-label="Trip Designer workspace rail">
-      <div class="rail-icon active" role="button" tabindex="0" aria-current="page">
-        🗺️
-        <span class="rail-tooltip">Trip Designer<span class="help-key" style="margin-left:6px;">D</span></span>
+    <!-- ── Rail (icon-only navigation) ─────────────────────────────────────────────────── -->
+    <aside class="rail" role="navigation" aria-label="Trip Designer sections">
+      <div class="rail-icon completed" data-jump-to="sec-where" role="button" tabindex="0" aria-label="Where section - completed">
+        📍
       </div>
-      <div class="rail-icon">
-        🌟
-        <span class="rail-tooltip">Favourites</span>
+      <div class="rail-icon completed" data-jump-to="sec-what" role="button" tabindex="0" aria-label="What section - completed">
+        🏃
       </div>
-      <div class="rail-icon">
-        📦
-        <span class="rail-tooltip">Gear Closet</span>
+      <div class="rail-icon completed" data-jump-to="sec-who" role="button" tabindex="0" aria-label="Who section - completed">
+        👤
       </div>
-      <div class="rail-icon">
-        🧥
-        <span class="rail-tooltip">Crew</span>
+      <div class="rail-icon completed" data-jump-to="sec-when" role="button" tabindex="0" aria-label="When section - completed">
+        📅
+      </div>
+      <div class="rail-icon active" data-jump-to="sec-cond" role="button" tabindex="0" aria-current="page" aria-label="Conditions section - current">
+        📡
       </div>
       <div class="rail-spacer"></div>
-      <div class="rail-icon">
+      <div class="rail-separator"></div>
+      <div class="rail-icon" data-jump-to="dashboard" role="button" tabindex="0" aria-label="Exit to Dashboard">
         ⬅️
-        <span class="rail-tooltip">Back to Dashboard</span>
       </div>
     </aside>
 
@@ -687,6 +682,11 @@
                 <div class="al low">Low</div>
               </div>
               <div class="activity-opt active" role="radio" aria-checked="true" tabindex="0">
+                <div class="ai">🏃</div>
+                <div class="an">Run</div>
+                <div class="al mod">Mod</div>
+              </div>
+              <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
                 <div class="ai">🏔️</div>
                 <div class="an">Hike</div>
                 <div class="al mod">Mod</div>
@@ -701,10 +701,10 @@
         </div>
       </section>
 
-      <!-- Section 2.5: Who (Adventure Crew) -->
+      <!-- Section 3: Who (Adventure Crew) -->
       <section class="form-section" role="region" aria-labelledby="sec-who" id="sec-who">
         <div class="sec-h">
-          <span class="num">2.5</span>
+          <span class="num">3</span>
           <span class="title" id="sec-who-title">Who</span>
           <span class="badge complete">✓ 1 selected</span>
         </div>
@@ -728,12 +728,18 @@
         <div style="font-size: 10px; color: var(--text-tertiary); margin-top: 8px;">Tap avatars to toggle. Supports people and pet companions.</div>
       </section>
 
-      <!-- Section 3: When -->
+      <!-- Section 4: When -->
       <section class="form-section" role="region" aria-labelledby="sec-when" id="sec-when">
         <div class="sec-h">
-          <span class="num">3</span>
+          <span class="num">4</span>
           <span class="title" id="sec-when-title">When</span>
           <span class="badge complete">✓ Set</span>
+        </div>
+        <!-- Date presets -->
+        <div class="date-presets">
+          <button type="button" class="preset-chip">Quick</button>
+          <button type="button" class="preset-chip active">Tomorrow</button>
+          <button type="button" class="preset-chip">Full Day</button>
         </div>
         <div class="form-row">
           <div class="form-field">
@@ -765,10 +771,10 @@
         </div>
       </section>
 
-      <!-- Section 4: Conditions -->
+      <!-- Section 5: Conditions -->
       <section class="form-section" role="region" aria-labelledby="sec-cond" id="sec-cond">
         <div class="sec-h">
-          <span class="num">4</span>
+          <span class="num">5</span>
           <span class="title" id="sec-cond-title">Conditions</span>
           <span class="badge complete">✓ Set</span>
         </div>

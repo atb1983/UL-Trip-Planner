@@ -771,6 +771,115 @@ async function runTests() {
     }
   });
 
+  // Group 14 — T.10 Progress indicator (bar + summary text + green-when-done).
+  // Mirrors the unified-text format from proposal/trip_designer_mockup.html:553
+  // ("{X}/{Y} required — Destination optional" or "All required set —
+  // Destination optional"). The earlier 2026-07-18 design tried to assert
+  // absolute counts (0/6, 1/6, 5/6) on the #td-progress-num counter pill, but
+  // the initial mount fills 2-3 REQUIRED_FIELDS via defaults (crew='solo',
+  // forecastSource='mock', durationDays=4, etc.), making "0/6"-style asserts
+  // brittle. This Group 14 instead:
+  //  (1) force-sets state to a known baseline + 1 field, asserts the LABEL
+  //      regex pattern (so we don't depend on default-state mutations).
+  //  (2) force-sets all 6 required fields, asserts exact verbatim success
+  //      label + .complete class + bar width 100%.
+  //  (3) forces Spanish locale, asserts the verbatim Spanish success label.
+  await tester.group('T.10 Progress indicator: dynamic summary text + green-when-done bar', async (t) => {
+    const i18n14 = minimalI18nDict();
+    i18n14['designer.strip.label.complete'] = { en: 'All required set — Destination optional', es: 'Todo listo — Destino opcional' };
+    i18n14['designer.strip.label.partial']  = { en: '{complete}/{total} required — Destination optional', es: '{complete}/{total} requerido — Destino opcional' };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n14 } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.__tripDesignerLocale = 'en';
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+
+    function setState(partial, opts) {
+      const st = sb.sandbox.window.__tripDesignerState;
+      if (!st) return null;
+      Object.assign(st, partial);
+      // Forward opts (e.g. { locale: 'es' }) so mount-time tdApplyI18n picks
+      // them up; without opts the mount's locale defaults to 'en' inside
+      // globalMountTripDesignerView:719 (`const locale = props.locale || 'en'`).
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas, opts || undefined);
+      return st;
+    }
+
+    // (1) Partial / pattern-match — drive state so origin is the only required
+    // field forced on top of the default baseline. The label must end with
+    // "required — Destination optional" (or the Spanish equivalent), and the
+    // X/Y counter must be the canonical "{complete}/{total}" shape. The
+    // .td-progress host must NOT yet carry .complete.
+    setState({ origin: 'Lone Pine, CA' });
+    {
+      const num = sb.canvas.querySelector('#td-progress-num');
+      const label = sb.canvas.querySelector('#td-progress-label');
+      const host = sb.canvas.querySelector('#td-strip .td-progress');
+      t.assert(num && /^\d+\/\d+$/.test((num.textContent || '').trim()),
+        'partial: #td-progress-num matches "<n>/<N>" shape (got "' + (num && num.textContent) + '")');
+      // Partial label ends with "required — Destination optional" (we don't
+      // pin the leading counter because baseline defaults make the exact
+      // count depend on initial state).
+      t.assert(label && /required — Destination optional$/.test((label.textContent || '').trim()),
+        'partial: #td-progress-label ends with "required — Destination optional" (got "' + (label && label.textContent) + '")');
+      t.assert(host && !host.classList.contains('complete'),
+        'partial: #td-strip .td-progress does NOT have .complete yet');
+    }
+
+    // (2) All required set — set ALL 6 REQUIRED_FIELDS explicitly so the count
+    // is definitively 6/6. Assert exact verbatim label + .complete class +
+    // bar width 100% (matches .td-progress.complete .bar green-flip rule).
+    setState({
+      origin: 'Lone Pine, CA',
+      activity: 'hike', intensity: 'mod',
+      crew: 'solo',
+      startDate: '2026-08-14T06:00',
+      durationDays: 4,
+      forecastSource: 'live'
+    });
+    {
+      const num = sb.canvas.querySelector('#td-progress-num');
+      const label = sb.canvas.querySelector('#td-progress-label');
+      const host = sb.canvas.querySelector('#td-strip .td-progress');
+      const bar = sb.canvas.querySelector('#td-progress-bar');
+      t.assert(num && num.textContent === '6/6',
+        'all required: num is "6/6" (got "' + (num && num.textContent) + '")');
+      t.assert(label && label.textContent === 'All required set — Destination optional',
+        'all required: label verbatim success sentence (got "' + (label && label.textContent) + '")');
+      t.assert(host && host.classList.contains('complete'),
+        'all required: #td-strip .td-progress HAS .complete (green-bar trigger)');
+      const w = bar && bar.style.width;
+      t.assert(w === '100%' || w === '',
+        'all required: bar width is 100% or empty (got "' + w + '")');
+    }
+
+    // (3a) Spanish locale at PARTIAL (origin-only) — confirms the partial
+    // template's "requerido — Destino opcional" suffix lands in es at any
+    // non-complete state. Closes the language-coverage gap: the English
+    // partial regex `/required — Destination optional$/` would NOT match
+    // Spanish, so partial coverage needs an es-specific regex.
+    setState({ origin: 'Lone Pine, CA' }, { locale: 'es' });
+    {
+      const label = sb.canvas.querySelector('#td-progress-label');
+      t.assert(label && /requerido — Destino opcional$/.test((label.textContent || '').trim()),
+        'es/partial: label ends with "requerido — Destino opcional" (got "' + (label && label.textContent) + '")');
+    }
+
+    // (3b) Spanish locale at ALL required — verbatim Spanish success sentence.
+    setState({
+      origin: 'Lone Pine, CA',
+      activity: 'hike', intensity: 'mod',
+      crew: 'solo',
+      startDate: '2026-08-14T06:00',
+      durationDays: 4,
+      forecastSource: 'live'
+    }, { locale: 'es' });
+    {
+      const label = sb.canvas.querySelector('#td-progress-label');
+      t.assert(label && label.textContent === 'Todo listo — Destino opcional',
+        'es/all required: label verbatim Spanish success sentence (got "' + (label && label.textContent) + '")');
+    }
+  });
+
   return tester.report();
 }
 

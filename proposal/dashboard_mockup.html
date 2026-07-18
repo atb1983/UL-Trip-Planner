@@ -386,7 +386,7 @@
 
   .corr { color: var(--accent); }
 
-   @media (max-width: 1180px) {
+  @media (max-width: 1180px) {
     .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
     .inspector { display: none; }
   }
@@ -658,6 +658,51 @@
     color: var(--text-secondary);
     font-weight: 600;
   }
+
+
+  /* ── Dashboard Active Trip State ────────────────────────────────── */
+  .dashboard-view .active-trip-banner { display: none; }
+  .dashboard-view.active-trip .active-trip-banner { display: block; }
+  .dashboard-view .hero-actions .qa-primary.trip-cta { display: none; }
+  .dashboard-view.active-trip .hero-actions .qa-primary.trip-cta { display: inline-flex; }
+  .dashboard-view.active-trip .hero-actions .qa-primary.plan-cta { display: none; }
+  .dashboard-view .hero-meta .trip-chip { display: none; }
+  .dashboard-view.active-trip .hero-meta .trip-chip { display: inline-flex; }
+  .active-trip-banner {
+    background: linear-gradient(135deg, rgba(6,182,212,0.10) 0%, rgba(59,130,246,0.06) 100%);
+    border: 1px solid rgba(6,182,212,0.20);
+    border-radius: var(--radius-lg);
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .at-banner-icon { font-size: 20px; }
+  .at-banner-body { flex: 1; min-width: 0; }
+  .at-banner-title { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary); }
+  .at-banner-sub { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+  .at-banner-actions { display: flex; gap: 8px; align-items: center; }
+  .at-resume-btn {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff; font-weight: 800; border: none; border-radius: 8px; padding: 8px 14px;
+    font-size: 11px; cursor: pointer; box-shadow: 0 4px 14px rgba(16,185,129,0.4);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .at-resume-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .at-progress-mini {
+    width: 120px; height: 6px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden;
+  }
+  .at-progress-mini .bar { height: 100%; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-blue) 100%); border-radius: 99px; }
+  .at-toggle {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary); border-radius: 6px; padding: 4px 10px;
+    font-size: 10px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .at-toggle:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .at-toggle .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-tertiary); }
+  .dashboard-view.active-trip .at-toggle .dot { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
 </style>
 <script>
   // UX improvement: Details toggle + More-actions dropdown wiring.
@@ -809,10 +854,46 @@
       });
     });
   })();
+
+  // T.24 — Dashboard active trip demo toggle
+  (function () {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('DOMContentLoaded', function () {
+      var toggle = document.getElementById('at-toggle');
+      var dashboard = document.querySelector('.dashboard-view');
+      var banner = document.getElementById('active-trip-banner');
+      var resumeBtn = document.getElementById('at-resume-btn');
+      if (!toggle || !dashboard) return;
+
+      function setActiveTrip(on) {
+        if (on) {
+          dashboard.classList.add('active-trip');
+          if (banner) banner.setAttribute('aria-hidden', 'false');
+          toggle.setAttribute('aria-pressed', 'true');
+        } else {
+          dashboard.classList.remove('active-trip');
+          if (banner) banner.setAttribute('aria-hidden', 'true');
+          toggle.setAttribute('aria-pressed', 'false');
+        }
+      }
+
+      toggle.addEventListener('click', function() {
+        var isActive = dashboard.classList.contains('active-trip');
+        setActiveTrip(!isActive);
+      });
+
+      if (resumeBtn) {
+        resumeBtn.addEventListener('click', function() {
+          alert('Would navigate to active trip view (resume trip)');
+        });
+      }
+    });
+  })();
 </script>
 </head>
 <body>
-  <div class="app">
+  <div class="dashboard-view">
+    <div class="app">
 
     <!-- ── Top bar ──────────────────────────────────────────────── -->
     <header class="topbar">
@@ -827,9 +908,26 @@
         <span>📍 Mt Whitney, CA · 18°C</span>
         <span>·</span>
         <span>synced 3s ago</span>
+        <button type="button" class="at-toggle" id="at-toggle" aria-label="Toggle active trip demo state" aria-pressed="false">
+          <span class="dot"></span>
+          <span>Active trip</span>
+        </button>
         <div class="user-pill"><div class="av">A</div><span class="name">Alex</span></div>
       </div>
     </header>
+
+    <!-- ── Active Trip Banner (hidden by default) ─────────────────── -->
+    <div class="active-trip-banner" id="active-trip-banner" aria-hidden="true">
+      <div class="at-banner-icon">🚀</div>
+      <div class="at-banner-body">
+        <div class="at-banner-title">4-Day Sierra Loop · Mt. Whitney, CA</div>
+        <div class="at-banner-sub">Aug 14 → Aug 17 · Hiking · Solo · Hard</div>
+      </div>
+      <div class="at-banner-actions">
+        <div class="at-progress-mini" title="Packed 9/14 items"><div class="bar" style="width: 64%;"></div></div>
+        <button type="button" class="at-resume-btn" id="at-resume-btn">▶ Resume Trip</button>
+      </div>
+    </div>
 
     <!-- ── Hero Greeting Card ───────────────────────────────────── -->
     <section class="hero">
@@ -839,7 +937,8 @@
           <h1 class="greeting-morning">GOOD MORNING, SCOUT</h1>
           <p class="sub">"Long days, big ambitions. Plan your next summit."</p>
           <div class="hero-meta">
-            <span class="chip ok"><span class="dot"></span>Tracker online</span>
+            <span class="chip ok trip-chip"><span class="dot"></span>Active trip</span>
+            <span class="chip trip-chip"><span class="emoji">📅</span> Day <span class="num">2</span> of 4</span>
             <span class="chip"><span class="emoji">🏔️</span> <span class="num">287 km</span> total</span>
             <button type="button" class="hero-details-toggle" aria-expanded="false">Details ▾</button>
           </div>
@@ -853,7 +952,8 @@
           </div>
         </div>
         <div class="hero-actions">
-          <button class="qa-btn qa-primary">🚀 PLAN NEW TRIP</button>
+          <button class="qa-btn qa-primary plan-cta">🚀 PLAN NEW TRIP</button>
+          <button class="qa-btn qa-primary trip-cta">📋 VIEW ACTIVE TRIP</button>
           <div class="hero-more">
             <button type="button" class="hero-more-btn" aria-haspopup="true" aria-expanded="false">⋯</button>
             <div class="hero-more-menu" role="menu">
@@ -1306,7 +1406,10 @@
           </button>
         </div>
       </div>
-    </div>
+    
+  </div><!-- /.dashboard-view -->
+
+
 
 </body>
 </html>
