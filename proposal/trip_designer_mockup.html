@@ -272,9 +272,9 @@
     background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent) 100%);
     color: #fff; font-family: 'Outfit'; font-weight: 850; font-size: 14px; line-height: 1;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    position: relative; z-index: 1;
+    position: relative; z-index: 1; border: 2px solid transparent;
   }
-  .rail-step.completed .rail-step-num { background: var(--success); }
+  .rail-step.completed .rail-step-num { background: transparent; border: 2px solid var(--success); }
   .rail-step.active .rail-step-num { box-shadow: 0 0 0 4px rgba(6,182,212,0.25), 0 0 20px rgba(6,182,212,0.5); }
   .rail-step-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-secondary); text-align: center; line-height: 1.2; }
   .rail-step.completed .rail-step-title { color: var(--text-primary); }
@@ -634,14 +634,15 @@
         <div class="rail-step-title">Conditions</div>
       </div>
       <div class="rail-path" aria-hidden="true"></div>
-      <div class="rail-step completed" data-jump-to="sec-deploy" role="button" tabindex="0" aria-label="Deploy - ready">
+      <div class="rail-step completed" data-jump-to="sec-deploy" role="button" tabindex="0" aria-label="Create trip">
         <div class="rail-step-num" aria-hidden="true">🚀</div>
-        <div class="rail-step-title">Deploy</div>
+        <div class="rail-step-title">Create</div>
       </div>
-      <div class="rail-path" aria-hidden="true"></div>
-      <div class="rail-step" data-jump-to="dashboard" role="button" tabindex="0" aria-label="Back to Dashboard">
-        <div class="rail-step-num" style="background: rgba(255,255,255,0.10); color: var(--text-tertiary);" aria-hidden="true">⬅️</div>
-        <div class="rail-step-title">Exit</div>
+          <div class="rail-exit" style="margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
+        <div class="rail-step" data-jump-to="dashboard" role="button" tabindex="0" aria-label="Back to Dashboard">
+          <div class="rail-step-num" style="background: transparent; border: 2px solid rgba(255,255,255,0.15); color: var(--text-tertiary);" aria-hidden="true">⬅️</div>
+          <div class="rail-step-title" style="color: var(--text-tertiary);">Exit</div>
+        </div>
       </div>
     </aside>
 
@@ -833,7 +834,7 @@
       <section class="form-section" role="region" aria-labelledby="sec-deploy" id="sec-deploy">
         <div class="sec-h">
           <span class="num">6</span>
-          <span class="title" id="sec-deploy-title">Deploy</span>
+          <span class="title" id="sec-deploy-title">Create</span>
           <span class="badge complete">Ready</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 12px;">
@@ -975,8 +976,6 @@
           <span>Base</span><span>UL 5kg</span><span>Heavy</span>
         </div>
       </div>
-
-    </aside>
 
     <!-- ── Footer status bar ───────────────────────────────────── -->
     <footer class="footer">
