@@ -1079,6 +1079,39 @@
   .ov-badge.warning { background: rgba(245,158,11,0.12); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
   .ov-badge.accent { background: rgba(6,182,212,0.12); color: var(--accent); border: 1px solid rgba(6,182,212,0.25); }
 
+  /* Standard "open the full panel" footer link — replaces fake-button badges.
+     Cards become a column so this link pins to the bottom for alignment. */
+  .ov-card { display: flex; flex-direction: column; }
+  .ov-card .ov-open-link {
+    display: inline-flex; align-items: center; gap: 5px; align-self: flex-start;
+    margin-top: auto; padding-top: 10px;
+    font-size: 10px; font-weight: 800; letter-spacing: 0.4px;
+    color: var(--accent); text-decoration: none; cursor: pointer;
+    background: none; border: none; font-family: inherit;
+    transition: gap 0.15s ease, color 0.15s ease;
+  }
+  .ov-card .ov-open-link:hover { gap: 8px; color: #22d3ee; }
+  .ov-card .ov-open-link .arw { transition: transform 0.15s ease; }
+  .ov-card .ov-open-link:hover .arw { transform: translateX(2px); }
+
+  /* ── Overview: Today's Plan card ──────────────────────────── */
+  .ov-today-hero { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .ov-today-daybadge {
+    flex-shrink: 0; width: 46px; height: 46px; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, rgba(139,92,246,0.25), rgba(59,130,246,0.15));
+    border: 1px solid rgba(139,92,246,0.35); line-height: 1;
+  }
+  .ov-today-daybadge .dn { font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: var(--text-primary); }
+  .ov-today-daybadge .dl { font-size: 7px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-tertiary); margin-top: 1px; }
+  .ov-today-lead { min-width: 0; }
+  .ov-today-seg { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ov-today-note { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+  .ov-today-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .ov-today-stat { text-align: center; padding: 8px 4px; background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; }
+  .ov-today-stat .k { font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
+  .ov-today-stat .v { font-family: 'Outfit'; font-weight: 850; font-size: 13px; color: var(--text-primary); margin-top: 2px; }
+
   .ov-step-cta {
     display: inline-flex; align-items: center; gap: 4px;
     margin-top: 6px;
@@ -1252,7 +1285,6 @@
   .ov-loc-kind { font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.6px; }
   .ov-loc-name { font-family: 'Outfit'; font-weight: 800; font-size: 12px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ov-loc-coord { font-size: 9px; color: var(--text-secondary); font-family: 'Outfit'; font-weight: 600; margin-top: 1px; }
-  .ov-loc-link { font-size: 9px; color: var(--accent); font-weight: 800; flex-shrink: 0; text-decoration: none; }
 
   /* ── Progress bars ────────────────────────────────────────── */
   .ov-progress {
@@ -1938,71 +1970,80 @@
              <button id="ov-confirm-weather" class="ov-ack-btn" onclick="globalConfirmWeather()"><span class="ack-ic" aria-hidden="true">✓</span> Acknowledge forecast &amp; warnings</button>
            </div>
 
-           <!-- Location (origin → destination) -->
-           <div class="ov-card" id="ov-location-card">
-             <div class="ov-card-head">
-               <div class="ov-card-title"><span>📍</span> Route Endpoints</div>
-               <span class="ov-badge accent">Sierra</span>
-             </div>
-             <div class="ov-loc-row">
-               <div class="ov-loc-thumb" aria-hidden="true">🅰️</div>
-               <div class="ov-loc-body">
-                 <div class="ov-loc-kind">Origin</div>
-                 <div class="ov-loc-name">Whitney Portal, Lone Pine, CA</div>
-                 <div class="ov-loc-coord">36.5872° N, 118.2398° W · 2,550 m</div>
-               </div>
-               <a class="ov-loc-link" href="https://en.wikipedia.org/wiki/Whitney_Portal" target="_blank" rel="noopener">Wiki →</a>
-             </div>
-             <div class="ov-loc-row">
-               <div class="ov-loc-thumb" aria-hidden="true">🏁</div>
-               <div class="ov-loc-body">
-                 <div class="ov-loc-kind">Destination</div>
-                 <div class="ov-loc-name">Mt. Whitney Summit</div>
-                 <div class="ov-loc-coord">36.5785° N, 118.2923° W · 4,421 m</div>
-               </div>
-               <a class="ov-loc-link" href="https://en.wikipedia.org/wiki/Mount_Whitney" target="_blank" rel="noopener">Wiki →</a>
-             </div>
-           </div>
+            <!-- Map (route thumbnail + endpoints → opens full Map panel) -->
+            <div class="ov-card" id="ov-map-card">
+              <div class="ov-card-head">
+                <div class="ov-card-title"><span>🗺️</span> Route Map</div>
+                <span class="ov-badge accent">Sierra</span>
+              </div>
+              <div class="ov-mapmini" role="button" tabindex="0" aria-label="Open full route map" onclick="showPanel('map')">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  <polyline points="18,80 34,58 52,64 66,38 84,26" fill="none" stroke="#06b6d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" opacity="0.9" />
+                </svg>
+                <span class="pin" style="left:18%; top:80%;">🚩</span>
+                <span class="pin" style="left:84%; top:26%;">🗻</span>
+              </div>
+              <div class="ov-loc-row" style="margin-bottom: 8px;">
+                <div class="ov-loc-thumb" aria-hidden="true">🅰️</div>
+                <div class="ov-loc-body">
+                  <div class="ov-loc-kind">Start</div>
+                  <div class="ov-loc-name">Whitney Portal · 2,550 m</div>
+                </div>
+                <div class="ov-loc-thumb" aria-hidden="true" style="background:linear-gradient(135deg,rgba(16,185,129,0.25),rgba(59,130,246,0.18));">🏁</div>
+                <div class="ov-loc-body">
+                  <div class="ov-loc-kind">Summit</div>
+                  <div class="ov-loc-name">Mt. Whitney · 4,421 m</div>
+                </div>
+              </div>
+              <div class="ov-map-stats">
+                <div class="ov-map-stat"><div class="k">Distance</div><div class="v">58 km</div></div>
+                <div class="ov-map-stat"><div class="k">Ascent</div><div class="v">2,930 m</div></div>
+                <div class="ov-map-stat"><div class="k">Days</div><div class="v">4</div></div>
+              </div>
+              <button type="button" class="ov-open-link" onclick="showPanel('map')">Open full map <span class="arw" aria-hidden="true">→</span></button>
+            </div>
 
-           <!-- Map (compact route thumbnail → opens full Map panel) -->
-           <div class="ov-card" id="ov-map-card">
-             <div class="ov-card-head">
-               <div class="ov-card-title"><span>🗺️</span> Route Map</div>
-               <span class="ov-badge accent" role="button" tabindex="0" style="cursor:pointer;" onclick="showPanel('map')">Open →</span>
-             </div>
-             <div class="ov-mapmini" role="button" tabindex="0" aria-label="Open full route map" onclick="showPanel('map')">
-               <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                 <polyline points="18,80 34,58 52,64 66,38 84,26" fill="none" stroke="#06b6d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" opacity="0.9" />
-               </svg>
-               <span class="pin" style="left:18%; top:80%;">🚩</span>
-               <span class="pin" style="left:84%; top:26%;">🗻</span>
-             </div>
-             <div class="ov-map-stats">
-               <div class="ov-map-stat"><div class="k">Distance</div><div class="v">58 km</div></div>
-               <div class="ov-map-stat"><div class="k">Ascent</div><div class="v">2,930 m</div></div>
-               <div class="ov-map-stat"><div class="k">Days</div><div class="v">4</div></div>
-             </div>
-           </div>
+            <!-- Hydration (compact → opens full Hydration panel) -->
+            <div class="ov-card" id="ov-hydration-card">
+              <div class="ov-card-head">
+                <div class="ov-card-title"><span>💧</span> Hydration</div>
+                <span class="ov-badge accent">4.4 L/day</span>
+              </div>
+              <div class="ov-hydro-hero">
+                <div class="big" aria-hidden="true">💧</div>
+                <div style="flex:1; min-width:0;">
+                  <div class="amt">4.4<span class="u">L/day</span></div>
+                  <div class="sub">Heat-scaled target · ~0.6 L/hr on climbs</div>
+                </div>
+              </div>
+              <div class="ov-hydro-meta">
+                <div class="ov-hydro-cell"><div class="k">Rate</div><div class="v">0.6 L/hr</div></div>
+                <div class="ov-hydro-cell"><div class="k">Electrolytes</div><div class="v">2 tabs</div></div>
+                <div class="ov-hydro-cell"><div class="k">Sources</div><div class="v">2 confirmed</div></div>
+              </div>
+              <button type="button" class="ov-open-link" onclick="showPanel('hydration')">Open hydration plan <span class="arw" aria-hidden="true">→</span></button>
+            </div>
 
-           <!-- Hydration (compact → opens full Hydration panel) -->
-           <div class="ov-card" id="ov-hydration-card">
-             <div class="ov-card-head">
-               <div class="ov-card-title"><span>💧</span> Hydration</div>
-               <span class="ov-badge accent" role="button" tabindex="0" style="cursor:pointer;" onclick="showPanel('hydration')">Open →</span>
-             </div>
-             <div class="ov-hydro-hero">
-               <div class="big" aria-hidden="true">💧</div>
-               <div style="flex:1; min-width:0;">
-                 <div class="amt">4.4<span class="u">L/day</span></div>
-                 <div class="sub">Heat-scaled target · ~0.6 L/hr on climbs</div>
-               </div>
-             </div>
-             <div class="ov-hydro-meta">
-               <div class="ov-hydro-cell"><div class="k">Rate</div><div class="v">0.6 L/hr</div></div>
-               <div class="ov-hydro-cell"><div class="k">Electrolytes</div><div class="v">2 tabs</div></div>
-               <div class="ov-hydro-cell"><div class="k">Sources</div><div class="v">2 confirmed</div></div>
-             </div>
-           </div>
+            <!-- Today's Plan — what this day of the trip holds -->
+            <div class="ov-card" id="ov-today-card">
+              <div class="ov-card-head">
+                <div class="ov-card-title"><span>📅</span> Today's Plan</div>
+                <span class="ov-badge accent" id="ov-today-badge">Day 1</span>
+              </div>
+              <div class="ov-today-hero">
+                <div class="ov-today-daybadge"><span class="dn" id="ov-today-daynum">1</span><span class="dl">of 4</span></div>
+                <div class="ov-today-lead">
+                  <div class="ov-today-seg" id="ov-today-seg">Whitney Portal → Outpost Camp</div>
+                  <div class="ov-today-note" id="ov-today-note">Steady climb to treeline · water at Lone Pine Creek</div>
+                </div>
+              </div>
+              <div class="ov-today-stats">
+                <div class="ov-today-stat"><div class="k">Distance</div><div class="v">6.2 km</div></div>
+                <div class="ov-today-stat"><div class="k">Ascent</div><div class="v">870 m</div></div>
+                <div class="ov-today-stat"><div class="k">Est. time</div><div class="v">4–5 h</div></div>
+                <div class="ov-today-stat"><div class="k">Camp</div><div class="v">3,140 m</div></div>
+              </div>
+            </div>
 
            <!-- Journal (merged: latest entry + quick add) -->
            <div class="ov-card" id="ov-journal-card">
@@ -2028,30 +2069,31 @@
              </div>
            </div>
 
-           <!-- Celestial & Sky -->
-           <div class="ov-card" id="ov-celestial-card">
-             <div class="ov-card-head">
-               <div class="ov-card-title"><span>🌌</span> Celestial &amp; Sky</div>
-               <span class="ov-badge accent" role="button" tabindex="0" style="cursor:pointer;" onclick="globalOpenBriefing('lunar')">Open →</span>
-             </div>
-             <div class="ov-tiles">
-               <div class="ov-tile" role="button" tabindex="0" onclick="globalOpenBriefing('lunar')">
-                 <span class="ti" aria-hidden="true">🌒</span>
-                 <span class="tk">Lunar</span>
-                 <span class="tv">Waxing · 35%</span>
-               </div>
-               <div class="ov-tile" role="button" tabindex="0" onclick="globalOpenBriefing('sky')">
-                 <span class="ti" aria-hidden="true">☀️</span>
-                 <span class="tk">Sun</span>
-                 <span class="tv">06:20–19:46</span>
-               </div>
-               <div class="ov-tile" role="button" tabindex="0" onclick="globalOpenBriefing('trends')">
-                 <span class="ti" aria-hidden="true">🔭</span>
-                 <span class="tk">Celestial</span>
-                 <span class="tv">Stargaze Thu</span>
-               </div>
-             </div>
-           </div>
+            <!-- Celestial & Sky -->
+            <div class="ov-card" id="ov-celestial-card">
+              <div class="ov-card-head">
+                <div class="ov-card-title"><span>🌌</span> Celestial &amp; Sky</div>
+                <span class="ov-badge accent">Waxing 35%</span>
+              </div>
+              <div class="ov-tiles">
+                <div class="ov-tile" role="button" tabindex="0" onclick="globalOpenBriefing('lunar')">
+                  <span class="ti" aria-hidden="true">🌒</span>
+                  <span class="tk">Lunar</span>
+                  <span class="tv">Waxing · 35%</span>
+                </div>
+                <div class="ov-tile" role="button" tabindex="0" onclick="globalOpenBriefing('sky')">
+                  <span class="ti" aria-hidden="true">☀️</span>
+                  <span class="tk">Sun</span>
+                  <span class="tv">06:20–19:46</span>
+                </div>
+                <div class="ov-tile" role="button" tabindex="0" onclick="globalOpenBriefing('trends')">
+                  <span class="ti" aria-hidden="true">🔭</span>
+                  <span class="tk">Celestial</span>
+                  <span class="tv">Stargaze Thu</span>
+                </div>
+              </div>
+              <button type="button" class="ov-open-link" onclick="globalOpenBriefing('lunar')">Open sky details <span class="arw" aria-hidden="true">→</span></button>
+            </div>
 
            <!-- Trip Timer (full width, demoted; only meaningful once active) -->
            <div class="ov-card span-2" id="ov-timer-card">
@@ -2882,6 +2924,29 @@
           // Journal card badge tracks the current day.
           var ovJournalBadge = document.getElementById('ov-journal-badge');
           if (ovJournalBadge) ovJournalBadge.textContent = 'Day ' + dayNum;
+
+          // Today's Plan card tracks the current day's segment.
+          var OV_DAY_PLAN = [
+            null,
+            { seg: 'Whitney Portal → Outpost Camp', note: 'Steady climb to treeline · water at Lone Pine Creek', dist: '6.2 km', asc: '870 m', time: '4–5 h', camp: '3,140 m' },
+            { seg: 'Outpost Camp → Trail Camp', note: 'Switchbacks begin · last reliable water', dist: '3.6 km', asc: '760 m', time: '3–4 h', camp: '3,700 m' },
+            { seg: 'Trail Camp → Summit → Trail Camp', note: 'Summit push, pre-dawn start · 99 switchbacks', dist: '11.2 km', asc: '1,300 m', time: '8–10 h', camp: '3,700 m' },
+            { seg: 'Trail Camp → Whitney Portal', note: 'Long descent out · celebrate at the store', dist: '10.4 km', asc: '120 m', time: '5–6 h', camp: 'Exit' }
+          ];
+          var planDay = tripState === 'pre-deploy' ? 1 : dayNum;
+          var plan = OV_DAY_PLAN[planDay] || OV_DAY_PLAN[1];
+          var setTxt = function(id, val) { var el = document.getElementById(id); if (el) el.textContent = val; };
+          setTxt('ov-today-badge', tripState === 'pre-deploy' ? 'Day 1 preview' : 'Day ' + planDay);
+          setTxt('ov-today-daynum', String(planDay));
+          setTxt('ov-today-seg', plan.seg);
+          setTxt('ov-today-note', plan.note);
+          var todayStats = document.querySelectorAll('#ov-today-card .ov-today-stat .v');
+          if (todayStats.length === 4) {
+            todayStats[0].textContent = plan.dist;
+            todayStats[1].textContent = plan.asc;
+            todayStats[2].textContent = plan.time;
+            todayStats[3].textContent = plan.camp;
+          }
           
           ovSteps.forEach(function(step) {
             step.classList.remove('active', 'done');
@@ -2947,7 +3012,7 @@
         // in Focus during weather/gear steps since warnings drive those steps.
         function globalOverviewFocusIDs() {
           if (tripState === 'complete') return ['ov-debrief-card', 'ov-insights-card', 'ov-score-card'];
-          if (tripState === 'active')   return ['ov-timer-card', 'ov-map-card', 'ov-hydration-card'];
+          if (tripState === 'active')   return ['ov-today-card', 'ov-timer-card', 'ov-map-card', 'ov-hydration-card'];
           // pre-deploy
           if (!weatherConfirmed)        return ['ov-weather-card', 'ov-insights-card', 'ov-score-card'];
           if (!packedComplete)          return ['ov-gear-card', 'ov-insights-card'];
@@ -2957,8 +3022,8 @@
 
         // Preferred order for whatever lands in the secondary section.
         var OV_SECONDARY_ORDER = [
-          'ov-insights-card', 'ov-score-card', 'ov-gear-card', 'ov-weather-card', 'ov-map-card',
-          'ov-hydration-card', 'ov-location-card', 'ov-journal-card',
+          'ov-insights-card', 'ov-score-card', 'ov-gear-card', 'ov-weather-card',
+          'ov-today-card', 'ov-map-card', 'ov-hydration-card', 'ov-journal-card',
           'ov-celestial-card', 'ov-timer-card', 'ov-debrief-card'
         ];
 
