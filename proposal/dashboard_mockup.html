@@ -245,9 +245,55 @@
   .widget:hover { transform: translateY(-2px); border-color: rgba(16,185,129,0.25); box-shadow: 0 12px 30px rgba(16,185,129,0.10); }
   .widget.featured { grid-column: span 2; min-height: 240px; }
   .widget .w-h { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .clickable-widget .activity-item { cursor: pointer; }
+  .widget-empty-state {
+    text-align: center;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 8px;
+  }
+  .widget-empty-state h3 {
+    font-family: 'Outfit';
+    font-weight: 800;
+    font-size: 14px;
+    margin: 0;
+  }
+  .widget-empty-state p {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin: 0;
+  }
   .widget .w-h .w-emoji { font-size: 16px; }
   .widget .w-h .w-title { font-family: 'Outfit'; font-weight: 800; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); }
   .widget .w-h .w-meta { margin-left: auto; font-size: 9.5px; color: var(--text-tertiary); font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; }
+  .widget .w-h .widget-actions { margin-left: auto; display: flex; gap: 6px; }
+  .widget-action-btn {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 14px;
+    transition: all 0.15s ease;
+  }
+  .widget-action-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); }
+  .spinner-ring { display: inline-block; position: relative; }
+  .spinner-ring:after {
+    content: " ";
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 3px solid currentColor;
+    border-color: currentColor transparent currentColor transparent;
+    animation: spinner-ring-anim 1.2s linear infinite;
+  }
+  @keyframes spinner-ring-anim { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
   /* Quick-action card (big primary CTA in widget form) */
   .qa-widget {
@@ -709,17 +755,6 @@
   (function () {
     if (typeof document === 'undefined') return;
     document.addEventListener('DOMContentLoaded', function () {
-      // Details toggle
-      var toggle = document.querySelector('.hero-details-toggle');
-      var row = document.querySelector('.hero-details-row');
-      if (toggle && row) {
-        toggle.addEventListener('click', function () {
-          var open = row.classList.toggle('open');
-          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-          toggle.textContent = open ? 'Details ▴' : 'Details ▾';
-          row.setAttribute('aria-hidden', open ? 'false' : 'true');
-        });
-      }
       // More-actions dropdown
       var moreBtn = document.querySelector('.hero-more-btn');
       var moreMenu = document.querySelector('.hero-more-menu');
@@ -889,6 +924,68 @@
       }
     });
   })();
+
+  // T.23 — Dashboard Interactivity (dynamic inspector)
+  (function() {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('DOMContentLoaded', function() {
+      var inspectorContent = document.getElementById('inspector-content');
+      var defaultInspectorHTML = inspectorContent ? inspectorContent.innerHTML : '';
+
+      function showInspectorContent(html, title) {
+        if (!inspectorContent) return;
+        var backButton = `<button id="inspector-back-btn" class="qa-btn" style="margin-bottom: 12px;">← Back to Dashboard</button>`;
+        inspectorContent.innerHTML = backButton + html;
+        var backBtn = document.getElementById('inspector-back-btn');
+        if (backBtn) {
+          backBtn.addEventListener('click', function() {
+            inspectorContent.innerHTML = defaultInspectorHTML;
+            // Re-wire any listeners on the default content if needed
+          });
+        }
+      }
+
+      function renderTripDetail(tripName) {
+        // In a real app, this would fetch trip data. Here, we'll use mock data.
+        var mockTrip = {
+          'Half Dome Day Hike': {
+            name: 'Half Dome Day Hike',
+            date: 'Jul 27, 2026',
+            location: 'Yosemite NP',
+            dist: '18 km',
+            elev: '1,460m',
+            weight: '5.2 kg',
+            img: '⛰️'
+          }
+        }[tripName];
+
+        if (!mockTrip) return '<h3>Trip not found</h3><p>Could not load details for this activity.</p>';
+
+        return `
+          <div class="insp-card">
+            <div class="insp-head">
+              <div class="h"><span class="emoji">${mockTrip.img}</span><span class="title">${mockTrip.name}</span></div>
+              <span class="ic">${mockTrip.date}</span>
+            </div>
+            <div class="stat-row"><span class="lbl">Location</span><span class="val">${mockTrip.location}</span></div>
+            <div class="stat-row"><span class="lbl">Distance</span><span class="val">${mockTrip.dist}</span></div>
+            <div class="stat-row"><span class="lbl">Elevation Gain</span><span class="val">${mockTrip.elev}</span></div>
+            <div class="stat-row"><span class="lbl">Avg. Base Weight</span><span class="val">${mockTrip.weight}</span></div>
+            <button class="qa-btn qa-primary" style="width: 100%; margin-top: 12px; justify-content: center;">View Full Trip Log</button>
+          </div>
+        `;
+      }
+
+      var activityItems = document.querySelectorAll('.activity-item[data-trip-name]');
+      activityItems.forEach(function(item) {
+        item.addEventListener('click', function() {
+          var tripName = this.getAttribute('data-trip-name');
+          var tripHTML = renderTripDetail(tripName);
+          showInspectorContent(tripHTML, 'Trip Details');
+        });
+      });
+    });
+  })();
 </script>
 </head>
 <body>
@@ -936,20 +1033,6 @@
           <div class="hero-emoji">☀️</div>
           <h1 class="greeting-morning">GOOD MORNING, SCOUT</h1>
           <p class="sub">"Long days, big ambitions. Plan your next summit."</p>
-          <div class="hero-meta">
-            <span class="chip ok trip-chip"><span class="dot"></span>Active trip</span>
-            <span class="chip trip-chip"><span class="emoji">📅</span> Day <span class="num">2</span> of 4</span>
-            <span class="chip"><span class="emoji">🏔️</span> <span class="num">287 km</span> total</span>
-            <button type="button" class="hero-details-toggle" aria-expanded="false">Details ▾</button>
-          </div>
-          <div class="hero-details-row" aria-hidden="true">
-            <span class="chip"><span class="emoji">📊</span> <span class="num">14</span> trips</span>
-            <span class="chip"><span class="emoji">🏆</span> Pathfinder</span>
-            <span class="chip"><span class="emoji">📍</span> Home base set</span>
-            <span class="chip"><span class="emoji">📍</span> Mt Whitney, CA · 18°C</span>
-            <span class="chip"><span class="emoji">☀️</span> Sunrise 06:20</span>
-            <span class="chip">synced 3s ago</span>
-          </div>
         </div>
         <div class="hero-actions">
           <button class="qa-btn qa-primary plan-cta" onclick="window.location.href='trip_designer_mockup.html'">🚀 PLAN NEW TRIP</button>
@@ -1021,20 +1104,21 @@
 
       <div class="widget-grid">
 
-        <!-- Quick Action / Plan New Trip -->
-        <div class="widget qa-widget" role="region" aria-labelledby="qa-title">
+        <!-- Inspiration (featured) -->
+        <div class="widget featured" role="region" aria-labelledby="insp-title">
           <div class="w-h">
-            <span class="w-emoji">🚀</span>
-            <span class="w-title" id="qa-title">Plan New Trip</span>
+            <span class="w-emoji">✨</span>
+            <span class="w-title" id="insp-title">Inspiration</span>
+            <div class="widget-actions">
+              <button class="widget-action-btn insp-refresh-btn" title="Refresh inspiration (long-press for categories)" onclick="window.globalRefreshInspiration && window.globalRefreshInspiration()">🔄</button>
+              <button class="widget-action-btn" title="Inspiration Settings" onclick="window.globalOpenPreferencesModal && window.globalOpenPreferencesModal('inspiration')">⚙️</button>
+            </div>
           </div>
-          <div class="qa-widget-body">
-            <h2 class="qa-widget-title">Where to next?</h2>
-            <p class="qa-widget-sub">7 fields, 4 quick presets. We'll dial in the kit, weather window, and advisory.</p>
-            <button class="qa-widget-cta" aria-label="Open Trip Designer to plan new adventure" onclick="window.location.href='trip_designer_mockup.html'">🚀 START PLANNING →</button>
-            <div class="qa-widget-stats">
-              <div class="qa-widget-stat"><strong>~2 min</strong>avg setup time</div>
-              <div class="qa-widget-stat"><strong>4 presets</strong>ready to use</div>
-              <div class="qa-widget-stat"><strong>0 trips</strong>in progress</div>
+          <div id="inspiration-slot" style="min-height: 180px; display: flex; align-items: center; justify-content: center;">
+            <!-- Content will be dynamically injected by inspirationWidget.js -->
+            <div class="insp-loader" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px;">
+              <div class="spinner-ring" style="width:24px;height:24px;border-top-color:var(--accent);"></div>
+              <div style="font-size:10px; color:var(--text-tertiary); font-weight:800; letter-spacing:1px;">GENERATING IDEAS...</div>
             </div>
           </div>
         </div>
@@ -1065,34 +1149,9 @@
             <span class="w-title" id="adv-title">Last Adventure</span>
             <span class="w-meta">3 weeks ago</span>
           </div>
-          <div class="adv-card">
-            <div class="adv-img" aria-hidden="true">⛰️</div>
-            <div class="adv-body">
-              <h3 class="adv-name">Half Dome Day Hike</h3>
-              <div class="adv-meta">📅 Jul 27 · Yosemite NP</div>
-              <div class="adv-stats">
-                <span><strong>18 km</strong></span>
-                <span><strong>1,460m</strong>↑</span>
-                <span><strong>5.2 kg</strong></span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Inspiration Featured -->
-        <div class="widget featured" role="region" aria-labelledby="insp-title">
-          <div class="w-h">
-            <span class="w-emoji">✨</span>
-            <span class="w-title" id="insp-title">Inspiration</span>
-            <span class="w-meta">Curated for you · PRO</span>
-          </div>
-          <div class="insp-hero">
-          <div class="insp-content">
-            <span class="insp-tag">Featured · North Cascades</span>
-            <h2 class="insp-title">The Maple Pass Loop</h2>
-            <p class="insp-sub">A 12km ridge traverse through golden larches and granite basins — peak color hits the second week of October.</p>
-            <button class="insp-cta">View Trip Inspiration →</button>
-          </div>
+          <div class="widget-empty-state">
+            <h3>Your adventures will appear here.</h3>
+            <p>Let's plan your first one!</p>
           </div>
         </div>
 
@@ -1124,35 +1183,35 @@
         <!-- Recent Activity (consolidated: merged into LastAdventure below,
              this slot is now a compact 'Trip History' timeline to avoid
              duplicating the same trip data across two cards). -->
-        <div class="widget" role="region" aria-labelledby="hist-title">
+        <div class="widget clickable-widget" role="region" aria-labelledby="hist-title">
           <div class="w-h">
             <span class="w-emoji">📋</span>
-            <span class="w-title" id="hist-title">Trip History</span>
+            <span class="w-title" id="hist-title">Recent Activity</span>
             <span class="w-meta">Last 4</span>
           </div>
           <div class="activity-list">
-            <div class="activity-item">
+            <div class="activity-item" role="button" tabindex="0" data-trip-name="Half Dome Day Hike">
               <span class="ai-ico">✅</span>
               <div class="ai-body">
                 <div class="ai-name">Completed: Half Dome Day Hike</div>
                 <div class="ai-time">Jul 27 · 18km · 1,460m</div>
               </div>
             </div>
-            <div class="activity-item">
+            <div class="activity-item" role="button" tabindex="0" data-activity-type="draft">
               <span class="ai-ico">📝</span>
               <div class="ai-body">
                 <div class="ai-name">Draft: Whitney Loop (4d)</div>
                 <div class="ai-time">Aug 1 · auto-saved</div>
               </div>
             </div>
-            <div class="activity-item">
+            <div class="activity-item" role="button" tabindex="0" data-activity-type="favourite">
               <span class="ai-ico">⭐</span>
               <div class="ai-body">
                 <div class="ai-name">Favourited: Enchantments TH</div>
                 <div class="ai-time">Jul 30</div>
               </div>
             </div>
-            <div class="activity-item">
+            <div class="activity-item" role="button" tabindex="0" data-activity-type="gear">
               <span class="ai-ico">🎒</span>
               <div class="ai-body">
                 <div class="ai-name">Gear update: Aegismax quilt −120g</div>
@@ -1167,6 +1226,7 @@
 
     <!-- ── Inspector (right pane) ───────────────────────────────── -->
     <aside class="inspector" role="complementary" aria-label="Dashboard side panel — lifetime stats, achievements, tips">
+      <div id="inspector-content">
 
       <!-- Lifetime Stats (full view) -->
       <div class="insp-card">
@@ -1262,6 +1322,7 @@
           </div>
           <button class="qa-btn" style="background: rgba(241,196,15,0.10); border-color: rgba(241,196,15,0.30); color: #f1c40f;">☕ Support</button>
         </div>
+      </div>
       </div>
 
     </aside>
