@@ -72,7 +72,9 @@
   .brand-mark { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #4facfe 0%, #1d4ed8 100%); display: flex; align-items: center; justify-content: center; font-size: 12px; box-shadow: 0 2px 10px rgba(79,170,251,0.4); }
   .topbar-right { display: flex; align-items: center; gap: 12px; font-size: 10px; color: var(--text-secondary); }
   .badge-pro { background: rgba(241,196,15,0.15); color: #f1c40f; border: 1px solid rgba(241,196,15,0.35); padding: 1px 5px; border-radius: 3px; font-weight: 800; }
-  .user-pill { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 2px 8px 2px 2px; border-radius: 14px; }
+  .user-pill { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 2px 8px 2px 2px; border-radius: 14px; cursor: pointer; transition: border-color 0.15s ease; }
+  .user-pill:hover { border-color: rgba(255,255,255,0.22); }
+  .user-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .user-pill .av { width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900; color: white; }
   .user-pill .name { font-size: 10px; font-weight: 700; }
 
@@ -479,273 +481,24 @@
     .inspector { display: none; }
   }
 
-  /* ── Preferences Panel (scenario overlay) ─────────────────────── */
-  .pref-panel {
-    position: fixed;
-    inset: 0;
-    z-index: 9000;
-    display: flex;
-    justify-content: flex-end;
-    pointer-events: none;
-    visibility: hidden;
-  }
-  .pref-panel.open {
-    pointer-events: auto;
-    visibility: visible;
-  }
-  .pref-panel-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
-    opacity: 0;
-    transition: opacity 0.2s ease;
-  }
-  .pref-panel.open .pref-panel-backdrop {
-    opacity: 1;
-  }
-  .pref-panel-sheet {
-    position: relative;
-    width: 520px;
-    max-width: 92vw;
-    height: 100%;
-    background: var(--bg-mid);
-    border-left: 1px solid var(--border-strong);
-    box-shadow: -8px 0 32px rgba(0,0,0,0.45);
-    transform: translateX(100%);
-    transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1);
-    display: flex;
-    flex-direction: column;
-  }
-  .pref-panel.open .pref-panel-sheet {
-    transform: translateX(0);
-  }
-  .pref-panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border);
-  }
-  .pref-panel-head .h {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-family: 'Outfit';
-    font-weight: 800;
-    font-size: 16px;
-  }
-  .pref-panel-close {
-    background: rgba(255,255,255,0.06);
-    border: 1px solid var(--border);
-    color: var(--text-secondary);
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 13px;
-  }
-  .pref-panel-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px 20px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-  }
-  .pref-quick-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-  }
-  .pref-quick-card {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px 14px;
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-  }
-  .pref-quick-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: rgba(255,255,255,0.05);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 16px;
-    flex-shrink: 0;
-  }
+  /* ── Preferences / Favourites content blocks (chrome now via .rail-sheet) ── */
+  .pref-quick-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .pref-quick-card { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; }
+  .pref-quick-icon { width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
   .pref-quick-body { flex: 1; min-width: 0; }
   .pref-quick-name { font-weight: 800; font-size: 12px; color: var(--text-primary); }
   .pref-quick-desc { font-size: 10.5px; color: var(--text-secondary); margin-top: 2px; line-height: 1.4; }
   .pref-quick-card .toggle { margin-top: 4px; }
-  .pref-open-full {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    width: 100%;
-    padding: 14px 16px;
-    background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(16,185,129,0.08));
-    border: 1px solid rgba(6,182,212,0.25);
-    border-radius: 12px;
-    color: var(--text-primary);
-    cursor: pointer;
-    text-align: left;
-    font-family: inherit;
-  }
-  .pref-open-full:hover {
-    background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(16,185,129,0.12));
-    border-color: rgba(6,182,212,0.40);
-  }
-  .pref-open-full .pref-open-hint {
-    font-size: 10px;
-    color: var(--text-secondary);
-    font-weight: 600;
-  }
-  .chip.pro {
-    background: rgba(241,196,15,0.10);
-    border: 1px solid rgba(241,196,15,0.25);
-    color: #f1c40f;
-    font-size: 9px;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-weight: 800;
-    margin-left: 4px;
-  }
+  .chip.pro { background: rgba(241,196,15,0.10); border: 1px solid rgba(241,196,15,0.25); color: #f1c40f; font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 800; margin-left: 4px; }
 
-  /* ── Favourites Panel (quick-glance overlay + full dialog) ────── */
-  .fav-panel {
-    position: fixed;
-    inset: 0;
-    z-index: 9000;
-    display: flex;
-    justify-content: flex-end;
-    pointer-events: none;
-    visibility: hidden;
-  }
-  .fav-panel.open {
-    pointer-events: auto;
-    visibility: visible;
-  }
-  .fav-panel-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(0,0,0,0.55);
-    opacity: 0;
-    transition: opacity 0.2s ease;
-  }
-  .fav-panel.open .fav-panel-backdrop {
-    opacity: 1;
-  }
-  .fav-panel-sheet {
-    position: relative;
-    width: 520px;
-    max-width: 92vw;
-    height: 100%;
-    background: var(--bg-mid);
-    border-left: 1px solid var(--border-strong);
-    box-shadow: -8px 0 32px rgba(0,0,0,0.45);
-    transform: translateX(100%);
-    transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1);
-    display: flex;
-    flex-direction: column;
-  }
-  .fav-panel.open .fav-panel-sheet {
-    transform: translateX(0);
-  }
-  .fav-panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border);
-  }
-  .fav-panel-head .h {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-family: 'Outfit';
-    font-weight: 800;
-    font-size: 16px;
-  }
-  .fav-panel-close {
-    background: rgba(255,255,255,0.06);
-    border: 1px solid var(--border);
-    color: var(--text-secondary);
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 13px;
-  }
-  .fav-panel-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 16px 20px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .fav-quick-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .fav-quick-card {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    padding: 12px 14px;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .fav-quick-card:hover {
-    border-color: rgba(255,255,255,0.15);
-    background: rgba(255,255,255,0.05);
-  }
-  .fav-quick-thumb {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-    background: rgba(255,255,255,0.05);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
-    flex-shrink: 0;
-  }
+  .fav-quick-grid { display: flex; flex-direction: column; gap: 10px; }
+  .fav-quick-card { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; transition: all 0.15s ease; }
+  .fav-quick-card:hover { border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.05); }
+  .fav-quick-thumb { width: 44px; height: 44px; border-radius: 10px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
   .fav-quick-body { flex: 1; min-width: 0; }
   .fav-quick-name { font-weight: 800; font-size: 13px; color: var(--text-primary); }
   .fav-quick-loc { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
   .fav-quick-tags { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
-  .fav-open-full {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    width: 100%;
-    padding: 14px 16px;
-    background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(167,139,250,0.08));
-    border: 1px solid rgba(6,182,212,0.25);
-    border-radius: 12px;
-    color: var(--text-primary);
-    cursor: pointer;
-    text-align: left;
-    font-family: inherit;
-  }
-  .fav-open-full:hover {
-    background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(167,139,250,0.12));
-    border-color: rgba(6,182,212,0.40);
-  }
-  .fav-open-full .fav-open-hint {
-    font-size: 10px;
-    color: var(--text-secondary);
-    font-weight: 600;
-  }
 
 
   /* ── Dashboard Active Trip State ────────────────────────────────── */
@@ -810,9 +563,189 @@
   .rail-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
   .rail-sheet-head .h { display: flex; align-items: center; gap: 10px; font-family: 'Outfit'; font-weight: 800; font-size: 16px; }
   .rail-sheet-head .h .sub { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
-  .rail-sheet-close { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 13px; }
-  .rail-sheet-close:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .rail-sheet-head .actions { display: flex; align-items: center; gap: 8px; }
+  .rail-sheet-close, .rail-sheet-full { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); height: 30px; border-radius: 8px; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+  .rail-sheet-close { width: 30px; }
+  .rail-sheet-full { gap: 6px; padding: 0 12px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
+  .rail-sheet-close:hover, .rail-sheet-full:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .rail-sheet-full .fs-ico { font-size: 12px; }
+  .rail-sheet-full .fs-exit-label { display: none; }
   .rail-sheet-body { flex: 1; overflow-y: auto; padding: 18px 20px 28px; }
+
+  /* Full-screen expansion: the same sheet grows to fill the viewport. */
+  .rail-sheet.fullscreen .rail-sheet-panel { width: 100vw; max-width: 100vw; border-left: none; }
+  .rail-sheet.fullscreen .rail-sheet-body { padding: 22px max(24px, 6vw) 40px; }
+  .rail-sheet.fullscreen .rail-sheet-full .fs-ico { transform: rotate(180deg); }
+  .rail-sheet.fullscreen .rail-sheet-full .fs-enter-label { display: none; }
+  .rail-sheet.fullscreen .rail-sheet-full .fs-exit-label { display: inline; }
+
+  /* Condensed (default) vs full content: toggled by the fullscreen class. */
+  .sheet-full-only { display: none; }
+  .rail-sheet.fullscreen .sheet-condensed { display: none; }
+  .rail-sheet.fullscreen .sheet-full-only { display: block; }
+
+  /* ── Mini data-viz used in condensed summaries ─────────────────── */
+  .mini-section { margin-bottom: 18px; }
+  .mini-section > .mini-h { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-tertiary); margin-bottom: 10px; }
+  .mini-h .lnk { color: var(--accent); cursor: pointer; }
+
+  /* Labeled horizontal progress bars */
+  .bar-row { display: grid; grid-template-columns: 92px 1fr 54px; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 11px; }
+  .bar-row .bl { color: var(--text-secondary); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.06); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-blue) 100%); }
+  .bar-fill.g { background: linear-gradient(90deg, #10b981, #06b6d4); }
+  .bar-fill.p { background: linear-gradient(90deg, #a78bfa, #06b6d4); }
+  .bar-fill.w { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+  .bar-row .bv { text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--text-primary); font-weight: 700; }
+
+  /* Compact stat strip */
+  .mini-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mini-stat { background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 10px 8px; text-align: center; }
+  .mini-stat .v { font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: var(--accent); line-height: 1; }
+  .mini-stat .l { font-size: 8.5px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.6px; margin-top: 5px; font-weight: 700; }
+
+  /* Compact list rows (crew / history / events condensed) */
+  .mini-list { display: flex; flex-direction: column; gap: 6px; }
+  .mini-row { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.06); }
+  .mini-row .ava { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #a78bfa, #06b6d4); }
+  .mini-row .mr-body { flex: 1; min-width: 0; }
+  .mini-row .mr-title { font-size: 12px; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-row .mr-sub { font-size: 10px; color: var(--text-tertiary); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-row .mr-val { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+
+  /* Small compact table */
+  .mini-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .mini-table td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .mini-table tr:last-child td { border-bottom: none; }
+  .mini-table .wt { font-family: 'JetBrains Mono', monospace; text-align: right; color: var(--text-secondary); }
+
+  /* Donut / ring for a single headline metric */
+  .mini-donut { position: relative; width: 88px; height: 88px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .mini-donut::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--bg-mid); }
+  .mini-donut .dv { position: relative; z-index: 1; text-align: center; line-height: 1; font-family: 'Outfit'; font-weight: 850; }
+  .mini-donut .dv .n { font-size: 20px; color: var(--text-primary); }
+  .mini-donut .dv .u { font-size: 8px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.6px; margin-top: 2px; }
+  .donut-wrap { display: flex; align-items: center; gap: 16px; }
+  .donut-legend { flex: 1; min-width: 0; }
+
+  /* Mini lunar row (condensed 10-cell) */
+  .lunar-mini { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin-top: 4px; }
+
+  /* Achievements & Stats sheet */
+  .ach-progress-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(135deg, rgba(245,158,11,0.10), rgba(16,185,129,0.05)); border: 1px solid rgba(245,158,11,0.22); margin-bottom: 16px; }
+  .ach-progress-row .lead { font-family: 'Outfit'; font-weight: 850; font-size: 14px; color: var(--warning); }
+  .ach-progress-row .sub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .ach-progress-track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 6px; }
+  .ach-progress-track .fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f59e0b, #10b981); }
+  .ach-badge-strip { display: flex; gap: 6px; }
+  .ach-badge-strip .ach { aspect-ratio: 1; width: 40px; border-radius: 10px; font-size: 18px; }
+
+  /* Panel 5 — Gear Optimizer */
+  .opt-grid { display: grid; grid-template-columns: 300px 1fr; gap: 14px; }
+  .opt-list { background: rgba(0,0,0,0.20); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .opt-rule { padding: 10px 12px; border-radius: 8px; cursor: pointer; margin-bottom: 4px; }
+  .opt-rule:hover { background: rgba(255,255,255,0.03); }
+  .opt-rule.on { background: rgba(6,182,212,0.10); border: 1px solid rgba(6,182,212,0.30); }
+  .opt-rule .orn { font-weight: 700; font-size: 12px; }
+  .opt-rule .ord { font-size: 10px; color: var(--text-tertiary); }
+  .opt-detail { background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .opt-cond { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .opt-cond-cell { background: rgba(0,0,0,0.20); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .opt-cond-cell label { display: block; font-size: 9px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 4px; }
+  .opt-cond-cell .val { font-family: 'Outfit'; font-weight: 850; font-size: 16px; }
+  .opt-cond-cell .range { font-size: 10px; color: var(--text-tertiary); }
+  .opt-result { background: linear-gradient(135deg, rgba(16,185,129,0.06), rgba(6,182,212,0.04)); border: 1px solid rgba(16,185,129,0.20); border-radius: 10px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; }
+  .opt-status { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
+  .opt-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; }
+  .opt-status.on { color: var(--success); }
+  .opt-status.on::before { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
+  .opt-status.off { color: var(--text-tertiary); }
+  .opt-status.off::before { background: var(--text-tertiary); }
+  @media (max-width: 720px) { .opt-grid { grid-template-columns: 1fr; } }
+
+  /* Skytime Line — sun/moon daylight timeline */
+  .sky-track { position: relative; height: 92px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06);
+    background: linear-gradient(90deg, #0b1120 0%, #14233f 12%, #f59e0b 26%, #fcd34d 34%, #93c5fd 50%, #fcd34d 66%, #f97316 74%, #14233f 88%, #0b1120 100%); }
+  .sky-track .horizon { position: absolute; left: 0; right: 0; bottom: 34px; height: 1px; background: rgba(255,255,255,0.25); }
+  .sky-arc { position: absolute; inset: 0; }
+  .sky-arc path { fill: none; stroke: rgba(255,255,255,0.5); stroke-width: 1.5; stroke-dasharray: 3 4; }
+  .sky-sun { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fcd34d 55%, #f59e0b 100%); box-shadow: 0 0 16px rgba(245,158,11,0.8); transform: translate(-50%, -50%); }
+  .sky-labels { display: flex; justify-content: space-between; margin-top: 8px; font-size: 9px; color: var(--text-tertiary); font-weight: 700; }
+  .sky-phase-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; margin-top: 12px; border: 1px solid rgba(255,255,255,0.06); }
+  .sky-phase-bar span { height: 100%; }
+  .sky-phase-bar .night { background: #1e293b; }
+  .sky-phase-bar .twilight { background: #6366f1; }
+  .sky-phase-bar .golden { background: #f59e0b; }
+  .sky-phase-bar .day { background: #38bdf8; }
+  .sky-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 10px; color: var(--text-secondary); }
+  .sky-legend .k { display: inline-flex; align-items: center; gap: 5px; }
+  .sky-legend .sw { width: 10px; height: 10px; border-radius: 3px; }
+  .sky-events { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
+  .sky-ev { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 10px; background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.06); }
+  .sky-ev .t { font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 13px; color: var(--text-primary); margin-left: auto; }
+  .sky-ev .lbl { font-size: 11px; color: var(--text-secondary); }
+
+  /* Discovery — nearby places */
+  .disc-hero { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(135deg, rgba(16,185,129,0.10), rgba(6,182,212,0.06)); border: 1px solid rgba(16,185,129,0.22); margin-bottom: 14px; }
+  .disc-hero .pin { font-size: 24px; }
+  .disc-radius { display: flex; gap: 6px; flex-wrap: wrap; }
+  .disc-list { display: flex; flex-direction: column; gap: 8px; }
+  .disc-card { display: flex; gap: 12px; align-items: center; padding: 11px 13px; border-radius: 12px; background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.06); transition: all 0.15s ease; }
+  .disc-card:hover { border-color: rgba(6,182,212,0.30); transform: translateX(2px); }
+  .disc-thumb { width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; background: linear-gradient(135deg, rgba(6,182,212,0.20), rgba(167,139,250,0.18)); }
+  .disc-body { flex: 1; min-width: 0; }
+  .disc-name { font-family: 'Outfit'; font-weight: 800; font-size: 13px; }
+  .disc-meta { font-size: 10.5px; color: var(--text-tertiary); margin-top: 2px; }
+  .disc-tags { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+  .disc-tag { font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.05); color: var(--text-secondary); }
+  .disc-dist { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+  .disc-dist .d { font-family: 'Outfit'; font-weight: 850; font-size: 15px; color: var(--accent); }
+  .disc-dist .u { font-size: 8px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
+  .disc-map { height: 200px; border-radius: 12px; position: relative; overflow: hidden; background: #0b0f19; border: 1px solid var(--border); margin-bottom: 14px; }
+  .disc-map .grid-bg { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 26px), repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 26px); }
+  .disc-map .terrain { position: absolute; inset: 0; background: radial-gradient(circle at 32% 42%, rgba(16,185,129,0.18) 0%, transparent 34%), radial-gradient(circle at 68% 66%, rgba(6,182,212,0.15) 0%, transparent 38%); }
+  .disc-map .me { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; transform: translate(-50%,-50%); box-shadow: 0 0 0 6px rgba(6,182,212,0.20); }
+  .disc-map .poi { position: absolute; width: 26px; height: 26px; border-radius: 50%; transform: translate(-50%,-50%); display: flex; align-items: center; justify-content: center; font-size: 13px; background: rgba(15,23,42,0.92); border: 2px solid rgba(255,255,255,0.3); }
+
+  /* Panel 11 — User Profile */
+  .up-hero { display: flex; align-items: center; gap: 20px; padding: 20px; background: linear-gradient(135deg, rgba(6,182,212,0.10), rgba(167,139,250,0.06)); border: 1px solid rgba(6,182,212,0.25); border-radius: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  .up-avatar-wrap { position: relative; flex-shrink: 0; }
+  .up-avatar-lg { width: 76px; height: 76px; border-radius: 50%; background: linear-gradient(135deg, #06b6d4, #a78bfa); display: flex; align-items: center; justify-content: center; font-family: 'Outfit'; font-weight: 850; font-size: 27px; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,0.40); border: 3px solid rgba(255,255,255,0.15); }
+  .up-tier-badge { position: absolute; bottom: -4px; right: -8px; font-size: 9px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; padding: 4px 8px; border-radius: 99px; box-shadow: 0 4px 12px rgba(0,0,0,0.50); border: 2px solid var(--bg-dark); }
+  .up-tier-badge.pro { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #1a1a1a; }
+  .up-meta { flex: 1; min-width: 0; }
+  .up-name { font-family: 'Outfit'; font-weight: 850; font-size: 20px; color: var(--text-primary); }
+  .up-handle { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .up-stats { display: flex; gap: 22px; margin-top: 12px; flex-wrap: wrap; }
+  .up-stat { font-size: 11px; }
+  .up-stat .v { font-family: 'Outfit'; font-weight: 800; font-size: 16px; color: var(--accent); display: block; line-height: 1; }
+  .up-stat .l { color: var(--text-tertiary); font-size: 9px; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 4px; font-weight: 700; }
+  .up-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+  .up-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .up-section { background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 16px; }
+  .up-section-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .up-section-title { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+  .up-section-action { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; font-weight: 800; cursor: pointer; }
+  .up-field { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.04); font-size: 12px; gap: 10px; }
+  .up-field:first-of-type { border-top: none; padding-top: 0; }
+  .up-field .label { color: var(--text-secondary); }
+  .up-field .value { color: var(--text-primary); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .up-connected-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .up-connected { padding: 12px 8px; background: rgba(0,0,0,0.20); border: 1px solid rgba(255,255,255,0.04); border-radius: 10px; text-align: center; }
+  .up-connected-icon { font-size: 20px; margin-bottom: 6px; }
+  .up-connected-name { font-size: 10px; color: #cbd5e1; font-weight: 700; }
+  .up-connected-status { font-size: 8.5px; color: var(--success); margin-top: 4px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; }
+  .up-connected-status.off { color: var(--text-tertiary); }
+  .up-danger { background: rgba(239,68,68,0.04); border-color: rgba(239,68,68,0.20); margin-top: 16px; }
+  .up-danger .up-section-title { color: #fca5a5; }
+  .up-link-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.04); }
+  .up-link-row:first-of-type { border-top: none; padding-top: 0; }
+  .up-link-icon { width: 32px; height: 32px; border-radius: 9px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .up-link-info { flex: 1; min-width: 0; }
+  .up-link-name { font-size: 12px; font-weight: 700; color: var(--text-primary); }
+  .up-link-desc { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; }
+  @media (max-width: 720px) { .up-grid { grid-template-columns: 1fr; } .up-connected-grid { grid-template-columns: repeat(2, 1fr); } }
 
   /* Shared building blocks used by the extracted panels */
   .eyebrow { font-size: 9px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-secondary); }
@@ -1069,12 +1002,13 @@
       }
       function closeSheet(sheet) {
         sheet.classList.remove('open');
+        sheet.classList.remove('fullscreen');
         sheet.setAttribute('aria-hidden', 'true');
         if (lastFocused && lastFocused.focus) lastFocused.focus();
       }
 
-      // Rail icons trigger sheets via data-sheet
-      Array.prototype.slice.call(document.querySelectorAll('.rail-icon[data-sheet]')).forEach(function (icon) {
+      // Any element with data-sheet opens its sheet (rail icons + user avatar)
+      Array.prototype.slice.call(document.querySelectorAll('[data-sheet]')).forEach(function (icon) {
         icon.addEventListener('click', function (e) {
           e.preventDefault();
           openSheet(icon.getAttribute('data-sheet'));
@@ -1092,13 +1026,26 @@
         Array.prototype.slice.call(sheet.querySelectorAll('[data-sheet-close]')).forEach(function (btn) {
           btn.addEventListener('click', function () { closeSheet(sheet); });
         });
+        // Full-screen toggle (header button + inline "view all" links)
+        Array.prototype.slice.call(sheet.querySelectorAll('[data-sheet-fullscreen]')).forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            sheet.classList.toggle('fullscreen');
+            sheet.querySelector('.rail-sheet-body').scrollTop = 0;
+          });
+        });
       });
 
-      // Escape closes any open sheet; only intercept when one is open
+      // Escape: exit fullscreen first, otherwise close the sheet
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
         var open = sheets.filter(function (s) { return s.classList.contains('open'); });
-        if (open.length) closeSheet(open[open.length - 1]);
+        if (!open.length) return;
+        var top = open[open.length - 1];
+        if (top.classList.contains('fullscreen')) {
+          top.classList.remove('fullscreen');
+        } else {
+          closeSheet(top);
+        }
       });
     });
   })();
@@ -1222,7 +1169,7 @@
           <span class="dot"></span>
           <span>Active trip</span>
         </button>
-        <div class="user-pill"><div class="av">A</div><span class="name">Alex</span></div>
+        <div class="user-pill" data-sheet="profile" role="button" tabindex="0" aria-label="Open user profile"><div class="av">A</div><span class="name">Alex</span></div>
       </div>
     </header>
 
@@ -1275,9 +1222,17 @@
         🌟
         <span class="rail-tooltip">Favourites</span>
       </div>
+      <div class="rail-icon" data-sheet="discovery" role="button" tabindex="0" aria-label="Discovery">
+        🧭
+        <span class="rail-tooltip">Discovery</span>
+      </div>
       <div class="rail-icon" data-sheet="gear-closet" role="button" tabindex="0" aria-label="Gear Closet">
         📦
         <span class="rail-tooltip">Gear Closet</span>
+      </div>
+      <div class="rail-icon" data-sheet="gear-optimizer" role="button" tabindex="0" aria-label="Gear Optimizer">
+        🎯
+        <span class="rail-tooltip">Gear Optimizer</span>
       </div>
       <div class="rail-icon" data-sheet="crew" role="button" tabindex="0" aria-label="Crew">
         🧥
@@ -1287,6 +1242,10 @@
         🌌
         <span class="rail-tooltip">Celestial Outlook</span>
       </div>
+      <div class="rail-icon" data-sheet="skytime" role="button" tabindex="0" aria-label="Skytime Line">
+        🌇
+        <span class="rail-tooltip">Skytime Line</span>
+      </div>
       <div class="rail-icon" data-sheet="lunar" role="button" tabindex="0" aria-label="Lunar Forecast">
         🌙
         <span class="rail-tooltip">Lunar Forecast</span>
@@ -1294,6 +1253,10 @@
       <div class="rail-icon" data-sheet="history" role="button" tabindex="0" aria-label="Trip History">
         📋
         <span class="rail-tooltip">Trip History</span>
+      </div>
+      <div class="rail-icon" data-sheet="stats" role="button" tabindex="0" aria-label="Achievements & Stats">
+        🏆
+        <span class="rail-tooltip">Achievements &amp; Stats</span>
       </div>
       <div class="rail-spacer"></div>
       <div class="rail-icon">
@@ -1454,74 +1417,7 @@
     <aside class="inspector" role="complementary" aria-label="Dashboard side panel — lifetime stats, achievements, tips">
       <div id="inspector-content">
 
-      <!-- Lifetime Stats (full view) -->
-      <div class="insp-card">
-        <div class="insp-head">
-          <div class="h">
-            <span class="emoji">🏆</span>
-            <span class="title">Lifetime Stats</span>
-          </div>
-          <span class="ic">Pathfinder</span>
-        </div>
-
-        <div class="db-ring-row">
-          <div class="db-ring"><span class="rv"><b>14</b><span class="rl">trips</span></span></div>
-          <div>
-            <div class="db-lead">Steady streak</div>
-            <div class="db-sub">3 trips this season · +12% distance YoY.</div>
-          </div>
-        </div>
-
-        <div class="stat-row">
-          <span class="lbl">Trips completed</span>
-          <span class="val">14<span class="trend up">+3</span></span>
-        </div>
-        <div class="stat-row">
-          <span class="lbl">Total distance</span>
-          <span class="val">287<span class="u">km</span></span>
-        </div>
-        <div class="stat-row">
-          <span class="lbl">Total elevation</span>
-          <span class="val">18,420<span class="u">m</span></span>
-        </div>
-        <div class="stat-row">
-          <span class="lbl">Longest trip</span>
-          <span class="val">5<span class="u">d · 85km</span></span>
-        </div>
-        <div class="stat-row">
-          <span class="lbl">Best UL base</span>
-          <span class="val">4.1<span class="u">kg</span></span>
-        </div>
-        <div class="stat-row">
-          <span class="lbl">Active since</span>
-          <span class="val">2023<span class="u">· 2y</span></span>
-        </div>
-      </div>
-
-      <!-- Achievements -->
-      <div class="insp-card">
-        <div class="insp-head">
-          <div class="h">
-            <span class="emoji">🏅</span>
-            <span class="title">Achievements</span>
-          </div>
-          <span class="ic">7 of 12</span>
-        </div>
-        <div class="ach-grid" role="list">
-          <div class="ach earned" role="listitem" aria-label="First Trip earned" title="First Trip">🥾</div>
-          <div class="ach earned" role="listitem" aria-label="10 Trips earned" title="10 Trips">🔟</div>
-          <div class="ach earned" role="listitem" aria-label="100km earned" title="100km Club">💯</div>
-          <div class="ach earned" role="listitem" aria-label="UL Pioneer earned" title="UL Pioneer · sub-5kg base">⚡</div>
-          <div class="ach earned" role="listitem" aria-label="Pathfinder earned" title="Pathfinder · 5+ trips">🧭</div>
-          <div class="ach earned" role="listitem" aria-label="Multi-day earned" title="Multi-day · 3+ day trip">🌙</div>
-          <div class="ach earned" role="listitem" aria-label="Storm Watcher earned" title="Storm Watcher · bad weather trip">⛈️</div>
-          <div class="ach locked" role="listitem" aria-label="Pioneer locked" title="Pioneer · 15+ trips">🔒</div>
-          <div class="ach locked" role="listitem" aria-label="500km locked" title="500km Club">🔒</div>
-          <div class="ach locked" role="listitem" aria-label="Summit Master locked" title="Summit Master">🔒</div>
-          <div class="ach locked" role="listitem" aria-label="Year-round locked" title="Year-round">🔒</div>
-          <div class="ach locked" role="listitem" aria-label="Legend locked" title="Legend · 30+ trips">🔒</div>
-        </div>
-      </div>
+      <!-- Lifetime Stats + Achievements moved to the 🏆 rail sheet (data-sheet="stats") -->
 
       <!-- Tips -->
       <div class="insp-card">
@@ -1711,9 +1607,45 @@
     <div class="rail-sheet-panel" role="document">
       <div class="rail-sheet-head">
         <div class="h">📦 Gear Closet <span class="sub">Master inventory</span></div>
-        <button class="rail-sheet-close" data-sheet-close aria-label="Close Gear Closet">✕</button>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Gear Closet">✕</button>
+        </div>
       </div>
       <div class="rail-sheet-body">
+        <!-- Condensed summary: weight-by-category bars + top items -->
+        <div class="sheet-condensed">
+          <div class="donut-wrap mini-section">
+            <div class="mini-donut" style="background: conic-gradient(var(--accent) 0% 72%, rgba(255,255,255,0.08) 72% 100%);">
+              <div class="dv"><div class="n">28.6</div><div class="u">kg base</div></div>
+            </div>
+            <div class="donut-legend">
+              <div style="font-family:'Outfit'; font-weight:850; font-size:15px;">142 items packed</div>
+              <div style="font-size:11px; color: var(--text-secondary); margin-top:2px;">72% of 40 kg carry limit</div>
+              <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+                <span class="chip on">🟢 Ultralight</span>
+                <span class="chip">7 categories</span>
+              </div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Weight by category</span></div>
+            <div class="bar-row"><span class="bl">Pack</span><div class="bar-track"><div class="bar-fill w" style="width:42%;"></div></div><span class="bv">1.20 kg</span></div>
+            <div class="bar-row"><span class="bl">Sleep</span><div class="bar-track"><div class="bar-fill p" style="width:31%;"></div></div><span class="bv">894 g</span></div>
+            <div class="bar-row"><span class="bl">Shelter</span><div class="bar-track"><div class="bar-fill" style="width:18%;"></div></div><span class="bv">510 g</span></div>
+            <div class="bar-row"><span class="bl">Clothing</span><div class="bar-track"><div class="bar-fill" style="width:10%;"></div></div><span class="bv">285 g</span></div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Heaviest items</span><span class="lnk" data-sheet-fullscreen>View all 142 →</span></div>
+            <table class="mini-table">
+              <tr><td>🎒 ULA Circuit 68L</td><td class="wt">1.20 kg</td></tr>
+              <tr><td>🛌 Aegismax 20°F quilt</td><td class="wt">540 g</td></tr>
+              <tr><td>🏕️ ZPacks Plex Solo</td><td class="wt">510 g</td></tr>
+            </table>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap;">
           <div>
             <div class="eyebrow">Master Inventory</div>
@@ -1762,6 +1694,7 @@
             <span class="pill">Next →</span>
           </div>
         </div>
+        </div><!-- /.sheet-full-only -->
       </div>
     </div>
   </div>
@@ -1772,9 +1705,38 @@
     <div class="rail-sheet-panel" role="document">
       <div class="rail-sheet-head">
         <div class="h">🧥 Adventure Crew <span class="sub">4 active members</span></div>
-        <button class="rail-sheet-close" data-sheet-close aria-label="Close Crew">✕</button>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Crew">✕</button>
+        </div>
       </div>
       <div class="rail-sheet-body">
+        <!-- Condensed: composition stats + compact roster -->
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="mini-stats">
+              <div class="mini-stat"><div class="v">4</div><div class="l">Members</div></div>
+              <div class="mini-stat"><div class="v">25.5</div><div class="l">kg total</div></div>
+              <div class="mini-stat"><div class="v">6.4</div><div class="l">kg avg</div></div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Pack weight spread</span></div>
+            <div class="bar-row"><span class="bl">Jonas K.</span><div class="bar-track"><div class="bar-fill w" style="width:100%;"></div></div><span class="bv">8.4 kg</span></div>
+            <div class="bar-row"><span class="bl">Sara P.</span><div class="bar-track"><div class="bar-fill" style="width:85%;"></div></div><span class="bv">7.1 kg</span></div>
+            <div class="bar-row"><span class="bl">María A.</span><div class="bar-track"><div class="bar-fill g" style="width:74%;"></div></div><span class="bv">6.2 kg</span></div>
+            <div class="bar-row"><span class="bl">Ravi T.</span><div class="bar-track"><div class="bar-fill g" style="width:45%;"></div></div><span class="bv">3.8 kg</span></div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Roster</span><span class="lnk" data-sheet-fullscreen>Full profiles →</span></div>
+            <div class="mini-list">
+              <div class="mini-row"><div class="ava">MA</div><div class="mr-body"><div class="mr-title">María A.</div><div class="mr-sub">⚡ Trip leader · Madrid</div></div><div class="mr-val">14 trips</div></div>
+              <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#06b6d4,#10b981);">JK</div><div class="mr-body"><div class="mr-title">Jonas K.</div><div class="mr-sub">🧭 Navigator · Berlin</div></div><div class="mr-val">9 trips</div></div>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
         <div class="ph">
           <h3 class="ph-title">👥 Adventure Crew · <span class="ph-sub">4 active members</span></h3>
           <div style="display: flex; gap: 8px;">
@@ -1820,6 +1782,7 @@
             <div class="crew-stat"><span>⭐ Trips together</span><span>5</span></div>
           </div>
         </div>
+        </div><!-- /.sheet-full-only -->
       </div>
     </div>
   </div>
@@ -1830,9 +1793,32 @@
     <div class="rail-sheet-panel" role="document">
       <div class="rail-sheet-head">
         <div class="h">🔭 Celestial Outlook <span class="sub">Next 90 days</span></div>
-        <button class="rail-sheet-close" data-sheet-close aria-label="Close Celestial Outlook">✕</button>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Celestial Outlook">✕</button>
+        </div>
       </div>
       <div class="rail-sheet-body">
+        <!-- Condensed: next 3 events as compact rows -->
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="mini-stats">
+              <div class="mini-stat"><div class="v">7</div><div class="l">Events</div></div>
+              <div class="mini-stat"><div class="v">4</div><div class="l">Days to next</div></div>
+              <div class="mini-stat"><div class="v">3</div><div class="l">Dark-sky</div></div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Next up</span><span class="lnk" data-sheet-fullscreen>Full timeline →</span></div>
+            <div class="mini-list">
+              <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#f8fafc,#cbd5e1); color:#0f172a;">🌕</div><div class="mr-body"><div class="mr-title">Buck Moon (Full)</div><div class="mr-sub">Brightest night · photography-friendly</div></div><div class="mr-val">JUL 22</div></div>
+              <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#a78bfa,#6c5ce7);">☄️</div><div class="mr-body"><div class="mr-title">Perseid Meteors</div><div class="mr-sub">100/hr peak · new-moon dark skies</div></div><div class="mr-val">AUG 12</div></div>
+              <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#f59e0b,#d97706);">🌑</div><div class="mr-body"><div class="mr-title">Lunar Eclipse</div><div class="mr-sub">Partial · mag 0.65 · naked eye</div></div><div class="mr-val">SEP 7</div></div>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
         <div class="ph">
           <h3 class="ph-title">🔭 Celestial Events · <span class="ph-sub">Next 90 days</span></h3>
           <button class="btn btn-secondary">📅 Add to calendar</button>
@@ -1876,6 +1862,7 @@
             <div class="cel-event-desc">First full moon after Harvest Moon. Bright trails at night — reduce headlamp use. Photography: low-angle moonlight on fall foliage.</div>
           </div>
         </div>
+        </div><!-- /.sheet-full-only -->
       </div>
     </div>
   </div>
@@ -1886,9 +1873,38 @@
     <div class="rail-sheet-panel" role="document">
       <div class="rail-sheet-head">
         <div class="h">🌙 Lunar Forecast <span class="sub">60-day</span></div>
-        <button class="rail-sheet-close" data-sheet-close aria-label="Close Lunar Forecast">✕</button>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Lunar Forecast">✕</button>
+        </div>
       </div>
       <div class="rail-sheet-body">
+        <!-- Condensed: current phase + best dark-sky days + mini strip -->
+        <div class="sheet-condensed">
+          <div class="lunar-current" style="margin-top:0;">
+            <div class="lunar-current-icon" aria-hidden="true">🌖</div>
+            <div class="lunar-current-info">
+              <div class="lunar-current-phase">Waning Gibbous · 72%</div>
+              <div class="lunar-current-meta">Moonrise 22:48 · Set 09:12</div>
+              <div class="lunar-current-meta hint">✓ Good for night hiking</div>
+            </div>
+          </div>
+          <div class="mini-section" style="margin-top:16px;">
+            <div class="mini-h"><span>Illumination · next 10 nights</span></div>
+            <div class="lunar-mini" aria-hidden="true">
+              <div class="lunar-cell wax-gib">16</div><div class="lunar-cell wax-gib">17</div><div class="lunar-cell wax-gib">18</div><div class="lunar-cell wax-gib">19</div><div class="lunar-cell full">20</div><div class="lunar-cell full">21</div><div class="lunar-cell wan-gib">22</div><div class="lunar-cell wan-gib">23</div><div class="lunar-cell wan-gib">24</div><div class="lunar-cell last-q">25</div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Best dark-sky windows</span><span class="lnk" data-sheet-fullscreen>Full calendar →</span></div>
+            <div class="lunar-callout" style="margin-top:0;">
+              <span class="lunar-good-day">🌑 Aug 1–4</span>
+              <span class="lunar-good-day">🌑 Aug 30 – Sep 2</span>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
         <div class="ph">
           <h3 class="ph-title">🌙 60-Day Lunar Forecast · <span class="ph-sub">Jul 16 – Sep 13, 2026</span></h3>
           <div style="display: flex; gap: 6px;">
@@ -1932,6 +1948,7 @@
           <span class="lunar-good-day">🌑 Aug 1–4 · New Moon week</span>
           <span class="lunar-good-day">🌑 Aug 30 – Sep 2 · New Moon week</span>
         </div>
+        </div><!-- /.sheet-full-only -->
       </div>
     </div>
   </div>
@@ -1942,9 +1959,39 @@
     <div class="rail-sheet-panel" role="document">
       <div class="rail-sheet-head">
         <div class="h">📚 Trip History <span class="sub">28 logged</span></div>
-        <button class="rail-sheet-close" data-sheet-close aria-label="Close Trip History">✕</button>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Trip History">✕</button>
+        </div>
       </div>
       <div class="rail-sheet-body">
+        <!-- Condensed: lifetime stat tiles + recent 3 -->
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="mini-stats">
+              <div class="mini-stat"><div class="v">28</div><div class="l">Trips</div></div>
+              <div class="mini-stat"><div class="v">412<span style="font-size:10px;color:var(--text-tertiary);">km</span></div><div class="l">Distance</div></div>
+              <div class="mini-stat"><div class="v">186<span style="font-size:10px;color:var(--text-tertiary);">h</span></div><div class="l">Time out</div></div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Distance by year</span></div>
+            <div class="bar-row"><span class="bl">2026</span><div class="bar-track"><div class="bar-fill" style="width:34%;"></div></div><span class="bv">4 trips</span></div>
+            <div class="bar-row"><span class="bl">2025</span><div class="bar-track"><div class="bar-fill" style="width:100%;"></div></div><span class="bv">12 trips</span></div>
+            <div class="bar-row"><span class="bl">2024</span><div class="bar-track"><div class="bar-fill" style="width:67%;"></div></div><span class="bv">8 trips</span></div>
+            <div class="bar-row"><span class="bl">2023</span><div class="bar-track"><div class="bar-fill" style="width:34%;"></div></div><span class="bv">4 trips</span></div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Recent trips</span><span class="lnk" data-sheet-fullscreen>All 28 →</span></div>
+            <div class="mini-list">
+              <div class="mini-row"><div class="ava" style="background:rgba(6,182,212,0.15); color:var(--accent);">14</div><div class="mr-body"><div class="mr-title">4-Day Sierra Loop</div><div class="mr-sub">📍 Mt. Whitney · with María, Sara</div></div><div class="mr-val">48 km</div></div>
+              <div class="mini-row"><div class="ava" style="background:rgba(6,182,212,0.15); color:var(--accent);">28</div><div class="mr-body"><div class="mr-title">Tour du Mont Blanc — St. 3</div><div class="mr-sub">📍 Chamonix → Courmayeur · solo</div></div><div class="mr-val">24 km</div></div>
+              <div class="mini-row"><div class="ava" style="background:rgba(6,182,212,0.15); color:var(--accent);">12</div><div class="mr-body"><div class="mr-title">Cascade Loop Overnight</div><div class="mr-sub">📍 North Cascades · with Jonas, Ravi</div></div><div class="mr-val">32 km</div></div>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
         <div class="ph">
           <h3 class="ph-title">📚 Past Trips · <span class="ph-sub">28 logged</span></h3>
           <div style="display: flex; gap: 6px;">
@@ -1997,6 +2044,443 @@
             <div class="history-stats-mini"><span class="history-stat">📏 64 km</span><span class="history-stat">⛰️ 4.1 km</span><span class="history-stat">⏱️ 42 hrs</span></div>
           </div>
         </div>
+        </div><!-- /.sheet-full-only -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Achievements & Stats — merged Lifetime Stats + Achievements -->
+  <div class="rail-sheet" id="sheet-stats" aria-hidden="true" role="dialog" aria-label="Achievements and Stats">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">🏆 Achievements &amp; Stats <span class="sub">Pathfinder · 7 of 12</span></div>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Achievements and Stats">✕</button>
+        </div>
+      </div>
+      <div class="rail-sheet-body">
+        <!-- Condensed: headline rings + progress + top badges -->
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="mini-stats">
+              <div class="mini-stat"><div class="v">14</div><div class="l">Trips</div></div>
+              <div class="mini-stat"><div class="v">287<span style="font-size:10px;color:var(--text-tertiary);">km</span></div><div class="l">Distance</div></div>
+              <div class="mini-stat"><div class="v">4.1<span style="font-size:10px;color:var(--text-tertiary);">kg</span></div><div class="l">Best base</div></div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="ach-progress-row">
+              <div class="mini-donut" style="width:64px; height:64px; background: conic-gradient(var(--warning) 0% 58%, rgba(255,255,255,0.08) 58% 100%);">
+                <div class="dv"><div class="n" style="font-size:16px;">7</div><div class="u">of 12</div></div>
+              </div>
+              <div style="flex:1; min-width:0;">
+                <div class="lead">Steady streak</div>
+                <div class="sub">3 trips this season · +12% distance YoY</div>
+              </div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Recent badges</span><span class="lnk" data-sheet-fullscreen>All 12 →</span></div>
+            <div class="ach-badge-strip">
+              <div class="ach earned" title="Storm Watcher">⛈️</div>
+              <div class="ach earned" title="Multi-day">🌙</div>
+              <div class="ach earned" title="Pathfinder">🧭</div>
+              <div class="ach earned" title="UL Pioneer">⚡</div>
+              <div class="ach earned" title="100km Club">💯</div>
+              <div class="ach locked" title="Next: Pioneer · 15+ trips">🔒</div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Next milestone</span></div>
+            <div class="bar-row"><span class="bl">Pioneer</span><div class="bar-track"><div class="bar-fill w" style="width:93%;"></div></div><span class="bv">14/15</span></div>
+            <div class="bar-row"><span class="bl">500km</span><div class="bar-track"><div class="bar-fill" style="width:57%;"></div></div><span class="bv">287/500</span></div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
+          <div class="db-ring-row" style="margin-bottom:16px;">
+            <div class="db-ring"><span class="rv"><b>14</b><span class="rl">trips</span></span></div>
+            <div>
+              <div class="db-lead">Steady streak</div>
+              <div class="db-sub">3 trips this season · +12% distance YoY.</div>
+            </div>
+          </div>
+          <div class="up-grid">
+            <div class="up-section">
+              <div class="up-section-h"><div class="up-section-title">📊 Lifetime Stats</div><span class="up-section-action">Pathfinder</span></div>
+              <div class="stat-row"><span class="lbl">Trips completed</span><span class="val">14<span class="trend up">+3</span></span></div>
+              <div class="stat-row"><span class="lbl">Total distance</span><span class="val">287<span class="u">km</span><span class="trend up">+12%</span></span></div>
+              <div class="stat-row"><span class="lbl">Total elevation</span><span class="val">18,420<span class="u">m</span><span class="trend up">+8%</span></span></div>
+              <div class="stat-row"><span class="lbl">Longest trip</span><span class="val">5<span class="u">d · 85km</span></span></div>
+              <div class="stat-row"><span class="lbl">Best UL base</span><span class="val">4.1<span class="u">kg</span></span></div>
+              <div class="stat-row"><span class="lbl">Avg base weight</span><span class="val">5.8<span class="u">kg</span><span class="trend up">−0.4kg</span></span></div>
+              <div class="stat-row"><span class="lbl">Active since</span><span class="val">2023<span class="u">· 2y</span></span></div>
+            </div>
+            <div class="up-section">
+              <div class="up-section-h"><div class="up-section-title">🎯 Milestones</div><span class="up-section-action">2 close</span></div>
+              <div class="bar-row" style="margin-top:2px;"><span class="bl">Pioneer</span><div class="bar-track"><div class="bar-fill w" style="width:93%;"></div></div><span class="bv">14/15</span></div>
+              <div class="bar-row"><span class="bl">500km</span><div class="bar-track"><div class="bar-fill" style="width:57%;"></div></div><span class="bv">287/500</span></div>
+              <div class="bar-row"><span class="bl">Summit Master</span><div class="bar-track"><div class="bar-fill p" style="width:40%;"></div></div><span class="bv">4/10</span></div>
+              <div class="bar-row"><span class="bl">Year-round</span><div class="bar-track"><div class="bar-fill g" style="width:75%;"></div></div><span class="bv">3/4 seasons</span></div>
+              <div class="bar-row"><span class="bl">Legend</span><div class="bar-track"><div class="bar-fill" style="width:47%;"></div></div><span class="bv">14/30</span></div>
+            </div>
+          </div>
+          <div class="up-section" style="margin-top:16px;">
+            <div class="up-section-h"><div class="up-section-title">🏅 Achievements</div><span class="up-section-action">7 of 12 earned</span></div>
+            <div class="ach-grid" role="list">
+              <div class="ach earned" role="listitem" aria-label="First Trip earned" title="First Trip">🥾</div>
+              <div class="ach earned" role="listitem" aria-label="10 Trips earned" title="10 Trips">🔟</div>
+              <div class="ach earned" role="listitem" aria-label="100km earned" title="100km Club">💯</div>
+              <div class="ach earned" role="listitem" aria-label="UL Pioneer earned" title="UL Pioneer · sub-5kg base">⚡</div>
+              <div class="ach earned" role="listitem" aria-label="Pathfinder earned" title="Pathfinder · 5+ trips">🧭</div>
+              <div class="ach earned" role="listitem" aria-label="Multi-day earned" title="Multi-day · 3+ day trip">🌙</div>
+              <div class="ach earned" role="listitem" aria-label="Storm Watcher earned" title="Storm Watcher · bad weather trip">⛈️</div>
+              <div class="ach locked" role="listitem" aria-label="Pioneer locked" title="Pioneer · 15+ trips">🔒</div>
+              <div class="ach locked" role="listitem" aria-label="500km locked" title="500km Club">🔒</div>
+              <div class="ach locked" role="listitem" aria-label="Summit Master locked" title="Summit Master">🔒</div>
+              <div class="ach locked" role="listitem" aria-label="Year-round locked" title="Year-round">🔒</div>
+              <div class="ach locked" role="listitem" aria-label="Legend locked" title="Legend · 30+ trips">🔒</div>
+            </div>
+          </div>
+        </div><!-- /.sheet-full-only -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 5 — Gear Optimizer -->
+  <div class="rail-sheet" id="sheet-gear-optimizer" aria-hidden="true" role="dialog" aria-label="Gear Optimizer">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">🎯 Gear Optimizer <span class="sub">18 rules active</span></div>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Gear Optimizer">✕</button>
+        </div>
+      </div>
+      <div class="rail-sheet-body">
+        <!-- Condensed: rule coverage + active rules digest -->
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="mini-stats">
+              <div class="mini-stat"><div class="v">18</div><div class="l">Rules</div></div>
+              <div class="mini-stat"><div class="v">3</div><div class="l">Firing now</div></div>
+              <div class="mini-stat"><div class="v">+540<span style="font-size:10px;color:var(--text-tertiary);">g</span></div><div class="l">Adjusted</div></div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Rule match rate (30d)</span></div>
+            <div class="bar-row"><span class="bl">Min temp</span><div class="bar-track"><div class="bar-fill w" style="width:38%;"></div></div><span class="bv">38%</span></div>
+            <div class="bar-row"><span class="bl">Rain &gt; 40%</span><div class="bar-track"><div class="bar-fill" style="width:63%;"></div></div><span class="bv">63%</span></div>
+            <div class="bar-row"><span class="bl">Wind shell</span><div class="bar-track"><div class="bar-fill" style="width:25%;"></div></div><span class="bv">25%</span></div>
+            <div class="bar-row"><span class="bl">Multi-day</span><div class="bar-track"><div class="bar-fill g" style="width:88%;"></div></div><span class="bv">88%</span></div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Firing on next trip</span><span class="lnk" data-sheet-fullscreen>Rule engine →</span></div>
+            <div class="mini-list">
+              <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#ef4444,#f59e0b);">🌡️</div><div class="mr-body"><div class="mr-title">Min temp &lt; 0°C</div><div class="mr-sub">Auto-add 20°F quilt · Day 4 hits -2°C</div></div><div class="mr-val">+540 g</div></div>
+              <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#06b6d4,#3b82f6);">🌧️</div><div class="mr-body"><div class="mr-title">Rain &gt; 40%</div><div class="mr-sub">Add rain cover + dry bags</div></div><div class="mr-val">+95 g</div></div>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap:10px; flex-wrap:wrap;">
+          <div>
+            <div class="eyebrow">Rule Engine · Bulk Operations</div>
+            <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; margin-top: 4px;">18 rules active</div>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn">↺ Reset</button>
+            <button class="btn">📤 Export rules</button>
+            <button class="btn primary">+ New rule</button>
+          </div>
+        </div>
+        <div class="opt-grid">
+          <div class="opt-list" role="listbox" aria-label="Rule list">
+            <div class="opt-rule on" role="option" aria-selected="true"><div class="orn">🌡️ Min temp &lt; 0°C</div><div class="ord">Auto-add 20°F quilt</div></div>
+            <div class="opt-rule" role="option"><div class="orn">💨 Wind &gt; 25 km/h</div><div class="ord">Flag wind shell + secure stakes</div></div>
+            <div class="opt-rule" role="option"><div class="orn">🌧️ Rain &gt; 40%</div><div class="ord">Add rain cover + dry bags</div></div>
+            <div class="opt-rule" role="option"><div class="orn">☀️ UV &gt; 8</div><div class="ord">Recommend sun hoody + hat</div></div>
+            <div class="opt-rule" role="option"><div class="orn">🐻 Bear zone</div><div class="ord">Auto-flag bear canister</div></div>
+            <div class="opt-rule" role="option"><div class="orn">⛰️ Altitude &gt; 3,000m</div><div class="ord">Recommend microspikes</div></div>
+            <div class="opt-rule" role="option"><div class="orn">🌙 Multi-day</div><div class="ord">Boost food + water capacity</div></div>
+          </div>
+          <div class="opt-detail">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
+              <span style="font-size: 22px;">🌡️</span>
+              <div>
+                <div style="font-family: 'Outfit'; font-weight: 800; font-size: 15px;">Min temp &lt; 0°C</div>
+                <div style="font-size: 11px; color: var(--text-secondary);">Trigger when forecast min temperature drops below freezing</div>
+              </div>
+              <div style="margin-left: auto;"><span class="opt-status on">Enabled</span></div>
+            </div>
+            <div class="opt-cond">
+              <div class="opt-cond-cell"><label>Min temp threshold</label><div class="val">0°C</div><div class="range">Triggers at or below</div></div>
+              <div class="opt-cond-cell"><label>Auto-add item</label><div class="val">Aegismax 20°F quilt</div><div class="range">540 g · warm bag</div></div>
+              <div class="opt-cond-cell"><label>Severity</label><div class="val" style="color: var(--critical);">HIGH</div><div class="range">Always show in advisory</div></div>
+              <div class="opt-cond-cell"><label>Trips affected (30d)</label><div class="val">3 of 8</div><div class="range">38% match rate</div></div>
+            </div>
+            <div class="opt-result">
+              <span style="font-size: 22px;">✅</span>
+              <div style="flex: 1;">
+                <div style="font-weight: 800; font-size: 12px;">Simulator: 4-day Sierra Loop · Aug 14–17</div>
+                <div class="muted" style="font-size: 11px;">Min temp reaches -2°C on Day 4 → rule fires. Aegismax quilt auto-included. Net weight +540 g.</div>
+              </div>
+              <button class="btn">Run again</button>
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 14px;">
+              <button class="btn">Edit rule</button>
+              <button class="btn">Duplicate</button>
+              <div style="flex: 1;"></div>
+              <button class="btn" style="color: var(--critical); border-color: rgba(239,68,68,0.20);">Disable rule</button>
+            </div>
+          </div>
+        </div>
+        </div><!-- /.sheet-full-only -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Skytime Line — sun/moon daylight timeline -->
+  <div class="rail-sheet" id="sheet-skytime" aria-hidden="true" role="dialog" aria-label="Skytime Line">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">🌇 Skytime Line <span class="sub">Today · Mt. Whitney</span></div>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Skytime Line">✕</button>
+        </div>
+      </div>
+      <div class="rail-sheet-body">
+        <!-- Condensed: daylight arc + key sun events -->
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="mini-stats">
+              <div class="mini-stat"><div class="v">13:26</div><div class="l">Daylight</div></div>
+              <div class="mini-stat"><div class="v">06:20</div><div class="l">Sunrise</div></div>
+              <div class="mini-stat"><div class="v">19:46</div><div class="l">Sunset</div></div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Sun path · now</span><span class="lnk" data-sheet-fullscreen>Full timeline →</span></div>
+            <div class="sky-track">
+              <svg class="sky-arc" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M2,38 Q50,-8 98,38" /></svg>
+              <div class="horizon"></div>
+              <div class="sky-sun" style="left:62%; top:34%;"></div>
+            </div>
+            <div class="sky-labels"><span>06:20</span><span>☀️ 13:03 noon</span><span>19:46</span></div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Golden &amp; blue hour</span></div>
+            <div class="sky-events">
+              <div class="sky-ev"><span>🌅</span><span class="lbl">Golden AM</span><span class="t">06:20–07:05</span></div>
+              <div class="sky-ev"><span>🌇</span><span class="lbl">Golden PM</span><span class="t">19:00–19:46</span></div>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
+        <div class="ph">
+          <h3 class="ph-title">🌇 Skytime Line · <span class="ph-sub">Fri Jul 18 · Mt. Whitney, CA</span></h3>
+          <div style="display:flex; gap:6px;"><button class="btn btn-secondary">⬅ Prev day</button><button class="btn btn-secondary">Next day ➡</button></div>
+        </div>
+        <div class="sky-track" style="height:120px;">
+          <svg class="sky-arc" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M2,38 Q50,-8 98,38" /></svg>
+          <div class="horizon"></div>
+          <div class="sky-sun" style="left:62%; top:30%;"></div>
+        </div>
+        <div class="sky-labels"><span>00:00</span><span>06:20 ↑</span><span>13:03 noon</span><span>19:46 ↓</span><span>24:00</span></div>
+        <div class="sky-phase-bar" title="Night · twilight · golden · day">
+          <span class="night" style="width:26%;"></span>
+          <span class="twilight" style="width:4%;"></span>
+          <span class="golden" style="width:4%;"></span>
+          <span class="day" style="width:48%;"></span>
+          <span class="golden" style="width:4%;"></span>
+          <span class="twilight" style="width:4%;"></span>
+          <span class="night" style="width:6%;"></span>
+        </div>
+        <div class="sky-legend">
+          <span class="k"><span class="sw" style="background:#1e293b;"></span> Night</span>
+          <span class="k"><span class="sw" style="background:#6366f1;"></span> Twilight</span>
+          <span class="k"><span class="sw" style="background:#f59e0b;"></span> Golden hour</span>
+          <span class="k"><span class="sw" style="background:#38bdf8;"></span> Daylight</span>
+        </div>
+        <div class="sky-events" style="grid-template-columns: repeat(2,1fr); margin-top:18px;">
+          <div class="sky-ev"><span>🌄</span><span class="lbl">First light (dawn)</span><span class="t">05:48</span></div>
+          <div class="sky-ev"><span>🌅</span><span class="lbl">Sunrise</span><span class="t">06:20</span></div>
+          <div class="sky-ev"><span>🌇</span><span class="lbl">Golden hour AM ends</span><span class="t">07:05</span></div>
+          <div class="sky-ev"><span>☀️</span><span class="lbl">Solar noon</span><span class="t">13:03</span></div>
+          <div class="sky-ev"><span>🌆</span><span class="lbl">Golden hour PM starts</span><span class="t">19:00</span></div>
+          <div class="sky-ev"><span>🌅</span><span class="lbl">Sunset</span><span class="t">19:46</span></div>
+          <div class="sky-ev"><span>🌌</span><span class="lbl">Last light (dusk)</span><span class="t">20:18</span></div>
+          <div class="sky-ev"><span>🌖</span><span class="lbl">Moonrise · 72%</span><span class="t">22:48</span></div>
+        </div>
+        </div><!-- /.sheet-full-only -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Discovery — nearby places -->
+  <div class="rail-sheet" id="sheet-discovery" aria-hidden="true" role="dialog" aria-label="Discovery">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">🧭 Discovery <span class="sub">Near you</span></div>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Discovery">✕</button>
+        </div>
+      </div>
+      <div class="rail-sheet-body">
+        <!-- Condensed: nearest few places -->
+        <div class="sheet-condensed">
+          <div class="disc-hero">
+            <span class="pin">📍</span>
+            <div style="flex:1; min-width:0;">
+              <div style="font-family:'Outfit'; font-weight:850; font-size:14px;">Mt. Whitney, CA</div>
+              <div style="font-size:11px; color: var(--text-secondary);">24 spots within 30 km</div>
+            </div>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Closest to you</span><span class="lnk" data-sheet-fullscreen>Explore all →</span></div>
+            <div class="disc-list">
+              <div class="disc-card"><div class="disc-thumb">🏔️</div><div class="disc-body"><div class="disc-name">Lone Pine Lake</div><div class="disc-meta">Alpine lake · easy access</div></div><div class="disc-dist"><span class="d">3.2</span><span class="u">km</span></div></div>
+              <div class="disc-card"><div class="disc-thumb">🏕️</div><div class="disc-body"><div class="disc-name">Whitney Portal Camp</div><div class="disc-meta">Established campground</div></div><div class="disc-dist"><span class="d">5.8</span><span class="u">km</span></div></div>
+              <div class="disc-card"><div class="disc-thumb">💧</div><div class="disc-body"><div class="disc-name">Meysan Creek</div><div class="disc-meta">Water source · filter needed</div></div><div class="disc-dist"><span class="d">7.1</span><span class="u">km</span></div></div>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
+        <div class="ph">
+          <h3 class="ph-title">🧭 Discover nearby · <span class="ph-sub">Mt. Whitney, CA</span></h3>
+          <button class="btn btn-secondary">📍 Use my location</button>
+        </div>
+        <div class="disc-map">
+          <div class="grid-bg"></div><div class="terrain"></div>
+          <div class="me" title="You are here"></div>
+          <div class="poi" style="left:34%; top:38%;">🏔️</div>
+          <div class="poi" style="left:64%; top:30%;">🏕️</div>
+          <div class="poi" style="left:44%; top:64%;">💧</div>
+          <div class="poi" style="left:72%; top:60%;">🌲</div>
+          <div class="poi" style="left:24%; top:58%;">🥾</div>
+        </div>
+        <div class="disc-radius" style="margin-bottom:14px;">
+          <span class="chip">🥾 Trailheads</span>
+          <span class="chip on">🏕️ Camps</span>
+          <span class="chip">💧 Water</span>
+          <span class="chip">🏔️ Peaks</span>
+          <span class="chip">🌲 Viewpoints</span>
+          <span class="chip" style="margin-left:auto;">Radius: 30 km ▾</span>
+        </div>
+        <div class="disc-list">
+          <div class="disc-card"><div class="disc-thumb">🏔️</div><div class="disc-body"><div class="disc-name">Lone Pine Lake</div><div class="disc-meta">Alpine lake · 2,960 m · easy access</div><div class="disc-tags"><span class="disc-tag">Swim</span><span class="disc-tag">Photo</span><span class="disc-tag">Day hike</span></div></div><div class="disc-dist"><span class="d">3.2</span><span class="u">km</span></div></div>
+          <div class="disc-card"><div class="disc-thumb">🏕️</div><div class="disc-body"><div class="disc-name">Whitney Portal Campground</div><div class="disc-meta">Established · 44 sites · reservable</div><div class="disc-tags"><span class="disc-tag">Toilets</span><span class="disc-tag">Bear box</span></div></div><div class="disc-dist"><span class="d">5.8</span><span class="u">km</span></div></div>
+          <div class="disc-card"><div class="disc-thumb">💧</div><div class="disc-body"><div class="disc-name">Meysan Creek</div><div class="disc-meta">Water source · flowing · filter needed</div><div class="disc-tags"><span class="disc-tag">Refill</span></div></div><div class="disc-dist"><span class="d">7.1</span><span class="u">km</span></div></div>
+          <div class="disc-card"><div class="disc-thumb">🥾</div><div class="disc-body"><div class="disc-name">Mt. Whitney Trailhead</div><div class="disc-meta">Permit required · 350 m elev to camp</div><div class="disc-tags"><span class="disc-tag">Permit</span><span class="disc-tag">Popular</span></div></div><div class="disc-dist"><span class="d">8.4</span><span class="u">km</span></div></div>
+          <div class="disc-card"><div class="disc-thumb">🌲</div><div class="disc-body"><div class="disc-name">Alabama Hills Overlook</div><div class="disc-meta">Viewpoint · sunset · road access</div><div class="disc-tags"><span class="disc-tag">Sunset</span><span class="disc-tag">Drive-up</span></div></div><div class="disc-dist"><span class="d">12.6</span><span class="u">km</span></div></div>
+        </div>
+        </div><!-- /.sheet-full-only -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 11 — User Profile -->
+  <div class="rail-sheet" id="sheet-profile" aria-hidden="true" role="dialog" aria-label="User Profile">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">👤 User Profile <span class="sub">Alex · Pro</span></div>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close User Profile">✕</button>
+        </div>
+      </div>
+      <div class="rail-sheet-body">
+        <div class="up-hero">
+          <div class="up-avatar-wrap">
+            <div class="up-avatar-lg" aria-hidden="true">A</div>
+            <div class="up-tier-badge pro" aria-label="Pro tier">⭐ PRO</div>
+          </div>
+          <div class="up-meta">
+            <div class="up-name">Alex Rivera</div>
+            <div class="up-handle">@alex.trips · alex@example.com · 📍 Madrid, ES</div>
+            <div class="up-stats">
+              <div class="up-stat"><span class="v">28</span><span class="l">Trips</span></div>
+              <div class="up-stat"><span class="v">142</span><span class="l">Gear items</span></div>
+              <div class="up-stat"><span class="v">412 km</span><span class="l">Distance</span></div>
+              <div class="up-stat"><span class="v">Since 2023</span><span class="l">Member</span></div>
+            </div>
+          </div>
+          <div class="up-actions">
+            <button class="btn">✏️ Edit profile</button>
+            <button class="btn">🚪 Sign out</button>
+          </div>
+        </div>
+        <!-- Condensed: account + subscription essentials -->
+        <div class="sheet-condensed">
+          <div class="up-grid">
+            <div class="up-section">
+              <div class="up-section-h"><div class="up-section-title">🔑 Account</div><span class="up-section-action" data-sheet-fullscreen>More</span></div>
+              <div class="up-field"><span class="label">Email</span><span class="value">alex@example.com</span></div>
+              <div class="up-field"><span class="label">Two-factor</span><span class="value">✅ Enabled</span></div>
+            </div>
+            <div class="up-section">
+              <div class="up-section-h"><div class="up-section-title">⭐ Subscription</div><span class="up-section-action" data-sheet-fullscreen>Manage</span></div>
+              <div class="up-field"><span class="label">Plan</span><span class="value">⭐ Pro · $4.99/mo</span></div>
+              <div class="up-field"><span class="label">Renews</span><span class="value">Sep 14, 2026</span></div>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
+        <div class="up-grid">
+          <div class="up-section">
+            <div class="up-section-h"><div class="up-section-title">🔑 Account</div><span class="up-section-action">Manage</span></div>
+            <div class="up-field"><span class="label">Email</span><span class="value">alex@example.com</span></div>
+            <div class="up-field"><span class="label">Password</span><span class="value">•••••••• <span class="pill">changed 14d ago</span></span></div>
+            <div class="up-field"><span class="label">Two-factor auth</span><span class="value">✅ Enabled</span></div>
+            <div class="up-field"><span class="label">Sessions</span><span class="value">3 active devices</span></div>
+          </div>
+          <div class="up-section">
+            <div class="up-section-h"><div class="up-section-title">⭐ Subscription</div><span class="up-section-action">Manage plan</span></div>
+            <div class="up-field"><span class="label">Plan</span><span class="value">⭐ Pro · $4.99/mo</span></div>
+            <div class="up-field"><span class="label">Status</span><span class="value"><span class="pill" style="background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.30);">Active</span></span></div>
+            <div class="up-field"><span class="label">Renews on</span><span class="value">Sep 14, 2026</span></div>
+            <div class="up-field"><span class="label">Payment</span><span class="value">Visa •••• 4242</span></div>
+          </div>
+        </div>
+        <div class="up-section" style="margin-top: 16px;">
+          <div class="up-section-h"><div class="up-section-title">🔗 Connected Services</div><span class="up-section-action">+ Connect more</span></div>
+          <div class="up-connected-grid">
+            <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">🌤️</div><div class="up-connected-name">OpenWeather</div><div class="up-connected-status">Connected</div></div>
+            <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">🗺️</div><div class="up-connected-name">Mapbox</div><div class="up-connected-status">Connected</div></div>
+            <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">📍</div><div class="up-connected-name">Strava</div><div class="up-connected-status off">Not connected</div></div>
+            <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">📸</div><div class="up-connected-name">Google Photos</div><div class="up-connected-status off">Not connected</div></div>
+            <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">☁️</div><div class="up-connected-name">iCloud</div><div class="up-connected-status">Connected</div></div>
+            <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">🏔️</div><div class="up-connected-name">AllTrails</div><div class="up-connected-status off">Not connected</div></div>
+            <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">📅</div><div class="up-connected-name">Google Calendar</div><div class="up-connected-status">Connected</div></div>
+            <div class="up-connected"><div class="up-connected-icon" aria-hidden="true">💬</div><div class="up-connected-name">Discord</div><div class="up-connected-status off">Not connected</div></div>
+          </div>
+        </div>
+        <div class="up-section up-danger">
+          <div class="up-section-h"><div class="up-section-title">⚠️ Danger Zone</div></div>
+          <div class="up-link-row">
+            <div class="up-link-icon" aria-hidden="true">📤</div>
+            <div class="up-link-info"><div class="up-link-name">Export all data</div><div class="up-link-desc">Download a complete archive of trips, gear, journal entries, and preferences as JSON</div></div>
+            <button class="btn">Export</button>
+          </div>
+          <div class="up-link-row">
+            <div class="up-link-icon" aria-hidden="true">🗑️</div>
+            <div class="up-link-info"><div class="up-link-name">Delete account</div><div class="up-link-desc">Permanently delete your account and all associated data. This action cannot be undone.</div></div>
+            <button class="btn">Delete</button>
+          </div>
+        </div>
+        </div><!-- /.sheet-full-only -->
       </div>
     </div>
   </div>
