@@ -844,35 +844,31 @@
   .go-reco-wt { font-weight: 800; font-size: 12px; color: var(--text-secondary); }
   .gc-item-brand { font-weight: 600; font-size: 10px; color: var(--text-tertiary); margin-left: 4px; }
 
-  /* New / Edit rule dialog */
-  .go-when-lead { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; }
-  .go-when-lead b { color: var(--text-primary); }
+  /* New / Edit rule dialog (v2 — single screen) */
+  .go-rule-hint { font-size: 11px; color: var(--text-tertiary); margin-top: 3px; }
+  .go-rule-hint b { color: var(--text-secondary); }
   .gc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
   .gc-lbl { display: block; font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 5px; }
   .gc-input { width: 100%; background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; color: var(--text-primary); font-family: inherit; font-size: 13px; box-sizing: border-box; }
   select.gc-input { appearance: none; }
-  .go-temp-band { background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-  .go-range { width: 100%; accent-color: var(--accent); }
-  .go-temp-out { margin-top: 8px; font-size: 13px; } .go-temp-out b { font-family: 'Outfit'; font-size: 18px; color: var(--text-primary); }
-  .go-temp-out span { color: var(--text-tertiary); font-size: 11px; }
-  .go-band-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .go-band-chip { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
-  .go-band-chip.on { background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+  .go-ctx-card { background: rgba(0,0,0,0.22); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 16px; }
+  .go-ctx-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .go-ctx-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.08); }
+  .go-ctx-plabel { font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: var(--text-tertiary); font-weight: 700; margin-right: 2px; }
+  .go-layer-head { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; }
   .go-slot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .go-slot { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 11px 13px; border-radius: 11px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: var(--text-primary); cursor: pointer; font-family: inherit; }
+  .go-slot { position: relative; display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 11px 13px; border-radius: 11px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: var(--text-primary); cursor: pointer; font-family: inherit; }
   .go-slot:hover { border-color: rgba(6,182,212,0.5); background: rgba(6,182,212,0.08); }
+  .go-slot::after { content: '⇄'; position: absolute; top: 10px; right: 12px; font-size: 12px; color: var(--text-tertiary); opacity: 0; transition: opacity .12s; }
+  .go-slot:hover::after { opacity: 1; }
   .go-slot-k { font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); }
   .go-slot-v { font-weight: 800; font-size: 12px; }
-  .go-review { background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
-  .go-review-h { font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; }
-  .go-review-when { display: flex; gap: 6px; margin-bottom: 10px; }
-  .go-review-then { display: flex; flex-direction: column; gap: 6px; }
-  .go-review-item { font-size: 12px; color: var(--text-secondary); }
-  .go-review-item b { color: var(--text-primary); }
-  .go-review-total { margin-top: 10px; font-size: 12px; }
+  .go-slot-wt { font-size: 10px; color: var(--text-tertiary); font-family: monospace; }
+  .go-rule-total { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 12px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(16,185,129,0.05)); border: 1px solid rgba(6,182,212,0.22); font-size: 12px; color: var(--text-secondary); }
+  .go-rule-total b { font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: var(--text-primary); }
   .go-sim { display: flex; gap: 10px; align-items: center; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-radius: 10px; padding: 10px 12px; }
   .muted { color: var(--text-tertiary); }
-  @media (max-width: 720px) { .gc-two, .go-slot-grid { grid-template-columns: 1fr; } .go-compare { grid-template-columns: 1fr; } .go-compare-arrow { transform: rotate(90deg); } }
+  @media (max-width: 720px) { .gc-two, .go-slot-grid, .go-ctx-fields { grid-template-columns: 1fr; } .go-compare { grid-template-columns: 1fr; } .go-compare-arrow { transform: rotate(90deg); } }
 
   /* Skytime Line — sun/moon daylight timeline */
   .sky-track { position: relative; height: 92px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06);
