@@ -140,7 +140,7 @@ function buildMockCanvas() {
         pushAll(re, function (m) { return 'data-forecast="' + m[1] + '"'; });
       } else if (/^#td-presets\s+\.td-preset$/.test(selector)) {
         // Mirrors the data-activity / data-crew / data-forecast branches above — each chip ID becomes its own cache key, so 5 chips yield 5 distinct mock nodes (and the `class="td-presets"` wrapper is correctly excluded since it has no data-preset attribute).
-        const re = /data-preset="(dayhike|weekend|backcountry|thruhike|custom)"/g;
+        const re = /data-preset="(dayhike|weekend|backcountry|thruhike|ai|custom)"/g;
         pushAll(re, function (m) { return 'data-preset="' + m[1] + '"'; });
       } else if (/^#td-strip\s+\.td-chip$/.test(selector)) {
         const re = /class="td-chip[^"]*"/g;
@@ -610,22 +610,24 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
-    // (a) Markup: 5 chips render in #td-presets.
+    // (a) Markup: 6 chips render in #td-presets.
     const chips = sb.canvas.querySelectorAll('#td-presets .td-preset');
-    t.assert(chips.length === 5, '#td-presets renders 5 chips (got ' + chips.length + ')');
+    t.assert(chips.length === 6, '#td-presets renders 6 chips (got ' + chips.length + ')');
     const findChip = (id) => sb.canvas.querySelector('[data-preset="' + id + '"]');
     const day     = findChip('dayhike');
     const weekend = findChip('weekend');
     const back    = findChip('backcountry');
     const thru    = findChip('thruhike');
+    const ai      = findChip('ai');
     const custom  = findChip('custom');
-    t.assert(day && weekend && back && thru && custom, 'all 5 preset chips resolvable by [data-preset="…"]');
+    t.assert(day && weekend && back && thru && ai && custom, 'all 6 preset chips resolvable by [data-preset="…"]');
 
-    // (b) Default: 4 unpressed, custom active.
+    // (b) Default: 5 unpressed, custom active.
     t.assert(day.getAttribute('aria-pressed') === 'false',     'dayhike starts aria-pressed=false');
     t.assert(weekend.getAttribute('aria-pressed') === 'false', 'weekend starts aria-pressed=false');
     t.assert(back.getAttribute('aria-pressed') === 'false',    'backcountry starts aria-pressed=false');
     t.assert(thru.getAttribute('aria-pressed') === 'false',    'thruhike starts aria-pressed=false');
+    t.assert(ai.getAttribute('aria-pressed') === 'false',      'ai starts aria-pressed=false');
     t.assert(custom.getAttribute('aria-pressed') === 'true',   'custom starts aria-pressed=true (default)');
 
     // (c) Click "weekend" → state filled per PRESETS.weekend (hike/mod/2d/solo/live).
