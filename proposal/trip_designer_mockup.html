@@ -330,19 +330,26 @@
   .preset-chip.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); color: var(--accent); }
 
 
-  /* ── Rail (roadmap-style stepper) ──────────────────────────────── */
-  .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 0; }
+  /* ── Rail (roadmap-style stepper — shares chrome with sibling rails) ──
+     Same 56px column, dark panel, and cyan accent language as the Dashboard
+     and Active-Trip icon rails; keeps the numbered wizard metaphor on top. */
+  .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .rail-step {
     display: flex; flex-direction: column; align-items: center; gap: 4px;
     padding: 8px 4px; cursor: pointer; position: relative; width: 100%;
-    text-decoration: none; color: inherit;
+    text-decoration: none; color: inherit; transition: all 0.15s ease;
   }
-  .rail-step:hover { background: rgba(255,255,255,0.03); border-radius: 8px; }
+  .rail-step:hover { background: rgba(255,255,255,0.05); border-radius: 10px; }
   .rail-step.completed { opacity: 0.9; }
   .rail-step.active { opacity: 1; }
+  /* Active step gets the same 3px cyan left-edge accent bar as the icon rails */
+  .rail-step.active::before {
+    content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
+    border-radius: 99px; background: var(--accent); box-shadow: 0 0 8px rgba(6,182,212,0.6);
+  }
   .rail-step-num {
     width: 36px; height: 36px; border-radius: 50%;
-    background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent) 100%);
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-blue) 100%);
     color: #fff; font-family: 'Outfit'; font-weight: 850; font-size: 14px; line-height: 1;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     position: relative; z-index: 1; border: 2px solid transparent;
@@ -356,11 +363,22 @@
   .rail-step.completed .rail-step-title { color: var(--text-primary); }
   .rail-step.active .rail-step-title { color: var(--accent); font-weight: 900; }
   .rail-step-check { position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--success); display: flex; align-items: center; justify-content: center; font-size: 9px; color: #fff; border: 2px solid var(--bg-dark); }
-  .rail-path { width: 2px; background: rgba(255,255,255,0.08); min-height: 24px; flex: 1; margin: 2px 0; border-radius: 99px; }
+  .rail-path { width: 2px; background: rgba(255,255,255,0.08); min-height: 20px; flex: 0 0 auto; height: 18px; margin: 0; border-radius: 99px; }
   .rail-path.completed { background: linear-gradient(180deg, var(--success) 0%, var(--accent) 100%); }
   .rail-separator { display: none; }
-  .rail-spacer { display: none; }
+  .rail-spacer { flex: 1; }
   .rail-icon { display: none; }
+
+  /* Exit affordance — matches the icon-rail exit (40px rounded square, bottom) */
+  .rail-exit { width: 100%; display: flex; justify-content: center; padding-top: 12px; margin-top: 4px; border-top: 1px solid rgba(255,255,255,0.08); }
+  .rail-exit .rail-exit-btn {
+    width: 40px; height: 40px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: var(--text-tertiary); cursor: pointer;
+    text-decoration: none; transition: all 0.15s ease; position: relative;
+  }
+  .rail-exit .rail-exit-btn:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+  .rail-exit .rail-exit-label { font-size: 8px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; margin-top: 1px; }
 
 
   /* ── Form canvas (left + middle) ─────────────────────────────────── */
@@ -635,6 +653,50 @@
     .inspector { display: none; }
     .activity-grid { grid-template-columns: repeat(3, 1fr); }
   }
+
+  /* ── Animated weather / celestial icons (shared with active-trip) ── */
+  .wx-anim { display: inline-block; transform-origin: center; will-change: transform; }
+  @media (prefers-reduced-motion: reduce) { .wx-anim { animation: none !important; } }
+  @keyframes wx-sun-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  @keyframes wx-sun-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+  @keyframes wx-cloud-drift { 0%,100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+  @keyframes wx-rain-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+  @keyframes wx-snow-fall { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+  @keyframes wx-storm-flash { 0%,92%,100% { filter: none; } 94%,98% { filter: drop-shadow(0 0 6px #fbbf24) brightness(1.3); } }
+  @keyframes wx-moon-glow { 0%,100% { filter: drop-shadow(0 0 2px rgba(167,139,250,0.4)); } 50% { filter: drop-shadow(0 0 8px rgba(167,139,250,0.8)); } }
+  @keyframes wx-star-twinkle { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.88); } }
+  .wx-anim[data-anim="sun"]   { animation: wx-sun-pulse 3.2s ease-in-out infinite; }
+  .wx-anim[data-anim="clear"] { animation: wx-sun-spin 14s linear infinite; }
+  .wx-anim[data-anim="cloud"] { animation: wx-cloud-drift 4s ease-in-out infinite; }
+  .wx-anim[data-anim="rain"]  { animation: wx-rain-bob 1.6s ease-in-out infinite; }
+  .wx-anim[data-anim="snow"]  { animation: wx-snow-fall 3s ease-in-out infinite; }
+  .wx-anim[data-anim="storm"] { animation: wx-storm-flash 4.5s ease-in-out infinite; }
+  .wx-anim[data-anim="moon"]  { animation: wx-moon-glow 4s ease-in-out infinite; }
+  .wx-anim[data-anim="star"]  { animation: wx-star-twinkle 3.5s ease-in-out infinite; }
+
+  /* ── Readiness ring (replaces flat summary count) ──────────────── */
+  .td-readiness {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 12px;
+  }
+  .td-ring {
+    --ring-pct: 86; --ring-color: #10b981;
+    position: relative; width: 64px; height: 64px; flex-shrink: 0; border-radius: 50%;
+    background: conic-gradient(var(--ring-color) calc(var(--ring-pct) * 1%), rgba(255,255,255,0.09) 0);
+    display: flex; align-items: center; justify-content: center;
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--ring-color) 40%, transparent));
+  }
+  .td-ring::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: rgba(10,15,26,0.92); border: 1px solid rgba(255,255,255,0.06); }
+  .td-ring .rv { position: relative; z-index: 1; text-align: center; line-height: 1; font-family: 'Outfit'; font-weight: 850; }
+  .td-ring .rv b { font-size: 18px; color: var(--text-primary); }
+  .td-ring .rv .rl { display: block; font-size: 6px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-tertiary); margin-top: 1px; }
+  .td-readiness .td-lead { font-family: 'Outfit'; font-weight: 850; font-size: 14px; color: var(--success); }
+  .td-readiness .td-sub { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* ── Forecast temp sparkline ──────────────────────────────────── */
+  .td-wx-spark { margin: 10px 0 6px; height: 46px; }
+  .td-wx-spark svg { width: 100%; height: 100%; display: block; }
+  .td-wx-spark .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .td-wx-spark .hi-dot { fill: var(--accent); }
 </style>
 </head>
 <body>
@@ -755,10 +817,10 @@
         <div class="rail-step-title">Conditions</div>
       </div>
       <div class="rail-exit" style="margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
-        <div class="rail-step" data-jump-to="dashboard" role="button" tabindex="0" aria-label="Back to Dashboard">
-          <div class="rail-step-num" style="background: transparent; border: 2px solid rgba(255,255,255,0.15); color: var(--text-tertiary);" aria-hidden="true">⬅️</div>
+        <a class="rail-step" href="dashboard_mockup.html" role="button" aria-label="Exit to Dashboard">
+          <div class="rail-step-num" style="background: transparent; border: 2px solid rgba(255,255,255,0.15); color: var(--text-tertiary);" aria-hidden="true">⬅</div>
           <div class="rail-step-title" style="color: var(--text-tertiary);">Exit</div>
-        </div>
+        </a>
       </div>
     </aside>
 
@@ -981,6 +1043,13 @@
           </div>
           <span class="ic corr">6 complete · 1 optional</span>
         </div>
+        <div class="td-readiness">
+          <div class="td-ring"><span class="rv"><b>6</b><span class="rl">/ 7 set</span></span></div>
+          <div>
+            <div class="td-lead">Almost ready</div>
+            <div class="td-sub">Add an origin to unlock CREATE TRIP.</div>
+          </div>
+        </div>
 <div class="summary-list">
            <div class="summary-row incomplete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Origin">
              <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name" id="summary-origin-name">Origin</span></span>
@@ -1048,7 +1117,24 @@
             <div class="fc-v mono" style="font-size: 13px;">19:46</div>
           </div>
         </div>
-        <div class="hint" style="margin-top: 12px;">
+        <div class="td-wx-spark" aria-hidden="true">
+          <svg viewBox="0 0 100 46" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="tdWxFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/>
+                <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path d="M6,17 L37,7 L68,19 L99,34 L99,46 L6,46 Z" fill="url(#tdWxFill)"/>
+            <polyline class="line" points="6,17 37,7 68,19 99,34" />
+            <circle class="hi-dot" cx="37" cy="7" r="2.4" />
+            <circle cx="99" cy="34" r="2.2" fill="#ef4444"/>
+          </svg>
+        </div>
+        <div style="display:flex; gap:6px; justify-content:space-between; font-size:9px; color:var(--text-tertiary); font-weight:700; letter-spacing:0.5px; margin-bottom:4px;">
+          <span>WED 18°</span><span>THU 21°</span><span>FRI 15°</span><span>SAT 8°</span>
+        </div>
+        <div class="hint" style="margin-top: 8px;">
           <span class="h-ico">💡</span>
           <span><strong class="corr">Context preview:</strong> Sat cold snap to -4°C — your kit will auto-flag a 20°F quilt when we generate the plan.</span>
         </div>
