@@ -501,14 +501,34 @@
   .fav-quick-tags { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
 
 
-  /* ── Dashboard Active Trip State ────────────────────────────────── */
+  /* ── Dashboard scenario states (driven by demo dropdown) ─────────── */
+  /* Hero chips + greeting variants: default visible, others hidden until their scenario */
+  .hero-meta .trip-chip,
+  .hero-meta .last-trip-chip,
+  .hero-meta .newuser-chip { display: none; }
+  .greeting-newuser, .sub-newuser { display: none; }
+  .hero-actions .qa-primary.trip-cta,
+  .hero-actions .qa-primary.newuser-cta { display: none; }
+
+  /* Active trip */
   .dashboard-view .active-trip-banner { display: none; }
-  .dashboard-view.active-trip .active-trip-banner { display: block; }
-  .dashboard-view .hero-actions .qa-primary.trip-cta { display: none; }
+  .dashboard-view.active-trip .active-trip-banner { display: flex; }
   .dashboard-view.active-trip .hero-actions .qa-primary.trip-cta { display: inline-flex; }
   .dashboard-view.active-trip .hero-actions .qa-primary.plan-cta { display: none; }
-  .dashboard-view .hero-meta .trip-chip { display: none; }
   .dashboard-view.active-trip .hero-meta .trip-chip { display: inline-flex; }
+
+  /* Has history, none active */
+  .dashboard-view.has-history .hero-meta .last-trip-chip { display: inline-flex; }
+
+  /* Brand-new user (empty) */
+  .dashboard-view.new-user .greeting-default,
+  .dashboard-view.new-user .sub-default { display: none; }
+  .dashboard-view.new-user .greeting-newuser,
+  .dashboard-view.new-user .sub-newuser { display: block; }
+  .dashboard-view.new-user .hero-meta .newuser-chip { display: inline-flex; }
+  .dashboard-view.new-user .hero-actions .qa-primary.plan-cta { display: none; }
+  .dashboard-view.new-user .hero-actions .qa-primary.newuser-cta { display: inline-flex; }
+
   .active-trip-banner {
     background: linear-gradient(135deg, rgba(6,182,212,0.10) 0%, rgba(59,130,246,0.06) 100%);
     border: 1px solid rgba(6,182,212,0.20);
@@ -536,14 +556,131 @@
     width: 120px; height: 6px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden;
   }
   .at-progress-mini .bar { height: 100%; background: linear-gradient(90deg, var(--accent) 0%, var(--accent-blue) 100%); border-radius: 99px; }
-  .at-toggle {
+
+  /* Demo scenario dropdown (topbar) */
+  .demo-scenario {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 6px; padding: 3px 8px 3px 10px; cursor: pointer;
+  }
+  .demo-scenario:hover { border-color: rgba(255,255,255,0.18); }
+  .demo-scenario-ico { font-size: 11px; }
+  .demo-scenario select {
+    background: transparent; border: none; outline: none; color: var(--text-secondary);
+    font-size: 10px; font-weight: 700; font-family: inherit; cursor: pointer; padding: 2px 0;
+  }
+  .demo-scenario select option { background: var(--bg-mid); color: var(--text-primary); }
+
+  /* ── Location badge (topbar) + set-location / missing-key scenarios ── */
+  .loc-badge {
     background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
     color: var(--text-secondary); border-radius: 6px; padding: 4px 10px;
     font-size: 10px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
   }
-  .at-toggle:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
-  .at-toggle .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-tertiary); }
-  .dashboard-view.active-trip .at-toggle .dot { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
+  .loc-badge:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  /* Default (location set): show resolved badge, hide the CTA */
+  .loc-unset { display: none; }
+  .dashboard-view.no-location .loc-set { display: none; }
+  .dashboard-view.no-location .loc-unset {
+    display: inline-flex; color: #fbbf24; border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.10);
+  }
+  .dashboard-view.no-location .loc-unset:hover { border-color: rgba(251,191,36,0.6); }
+  .dashboard-view.no-location .hide-no-loc { display: none; }
+
+  /* Setup banners (no-location / missing-key) — same shape as active-trip banner */
+  .setup-banner {
+    display: none; align-items: center; gap: 12px; flex-wrap: wrap;
+    border-radius: var(--radius-lg); padding: 12px 16px; margin-bottom: 12px;
+  }
+  .dashboard-view.no-location #no-location-banner { display: flex; }
+  .dashboard-view.missing-key #apikey-banner { display: flex; }
+  .setup-banner.dismissed { display: none !important; }
+  .setup-banner--loc { background: linear-gradient(135deg, rgba(251,191,36,0.10) 0%, rgba(245,158,11,0.05) 100%); border: 1px solid rgba(251,191,36,0.28); }
+  .setup-banner--key { background: linear-gradient(135deg, rgba(239,68,68,0.10) 0%, rgba(251,146,60,0.05) 100%); border: 1px solid rgba(239,68,68,0.28); }
+  .setup-banner-icon { font-size: 20px; }
+  .setup-banner-body { flex: 1; min-width: 0; }
+  .setup-banner-title { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary); }
+  .setup-banner-sub { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+  .setup-banner-actions { display: flex; gap: 8px; align-items: center; }
+  .setup-banner-btn {
+    color: #0b1120; font-weight: 800; border: none; border-radius: 8px; padding: 8px 14px;
+    font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .setup-banner--loc .setup-banner-btn { background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%); box-shadow: 0 4px 14px rgba(245,158,11,0.35); }
+  .setup-banner--key .setup-banner-btn { background: linear-gradient(135deg, #f87171 0%, #ef4444 100%); color: #fff; box-shadow: 0 4px 14px rgba(239,68,68,0.35); }
+  .setup-banner-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .setup-banner-dismiss {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: var(--text-secondary);
+    width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 12px; flex-shrink: 0;
+  }
+  .setup-banner-dismiss:hover { color: var(--text-primary); }
+
+  /* Set-location sheet internals */
+  .loc-search { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .loc-search-ico { font-size: 14px; }
+  .loc-search-input { flex: 1; background: transparent; border: none; outline: none; color: var(--text-primary); font-size: 13px; font-family: inherit; }
+  .loc-search-input::placeholder { color: var(--text-tertiary); }
+  .loc-use-me { width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-family: inherit; font-weight: 700; font-size: 12px; text-align: left; color: var(--accent); background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.22); }
+  .loc-use-me:hover { background: rgba(6,182,212,0.14); }
+  .loc-list { display: flex; flex-direction: column; gap: 8px; }
+  .loc-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-family: inherit; background: rgba(255,255,255,0.03); border: 1px solid var(--border); transition: all 0.15s ease; }
+  .loc-item:hover { border-color: rgba(6,182,212,0.35); background: rgba(255,255,255,0.05); }
+  .loc-item-ico { width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+  .loc-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .loc-item-name { font-weight: 800; font-size: 12px; color: var(--text-primary); }
+  .loc-item-meta { font-size: 10.5px; color: var(--text-secondary); margin-top: 2px; }
+  .loc-item-add { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent); background: rgba(6,182,212,0.1); border: 1px solid rgba(6,182,212,0.25); border-radius: 6px; padding: 4px 8px; }
+  .loc-map-placeholder { flex: 1; min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; border: 1px dashed rgba(255,255,255,0.14); border-radius: 12px; color: var(--text-tertiary); font-size: 28px; }
+  .loc-map-placeholder span { font-size: 11px; }
+
+  /* ── Onboarding modal (Basic vs Pro) ─────────────────────────────── */
+  .onboard { position: fixed; inset: 0; z-index: 9500; display: none; align-items: center; justify-content: center; padding: 24px; }
+  .onboard.open { display: flex; }
+  .onboard-backdrop { position: absolute; inset: 0; background: rgba(2,6,23,0.72); backdrop-filter: blur(4px); }
+  .onboard-card {
+    position: relative; width: 720px; max-width: 100%; max-height: 90vh; overflow-y: auto;
+    background: var(--bg-mid); border: 1px solid var(--border-strong); border-radius: 18px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.5); padding: 28px;
+  }
+  .onboard-head { text-align: center; margin-bottom: 22px; }
+  .onboard-emoji { font-size: 34px; }
+  .onboard-title { font-family: 'Outfit'; font-weight: 850; font-size: 22px; margin: 8px 0 4px; }
+  .onboard-sub { font-size: 13px; color: var(--text-secondary); }
+  .onboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .plan-card {
+    display: flex; flex-direction: column; text-align: left; cursor: pointer; font-family: inherit;
+    background: rgba(255,255,255,0.03); border: 1.5px solid var(--border); border-radius: 14px; padding: 20px;
+    transition: all 0.15s ease;
+  }
+  .plan-card:hover { border-color: rgba(6,182,212,0.4); background: rgba(255,255,255,0.05); transform: translateY(-2px); }
+  .plan-card.recommended { border-color: rgba(16,185,129,0.4); }
+  .plan-card-badge { align-self: flex-start; font-size: 9px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; padding: 3px 8px; border-radius: 5px; margin-bottom: 10px; }
+  .plan-card.basic .plan-card-badge { background: rgba(148,163,184,0.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
+  .plan-card.pro .plan-card-badge { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
+  .plan-card-icon { font-size: 28px; }
+  .plan-card-name { font-family: 'Outfit'; font-weight: 850; font-size: 18px; margin: 8px 0 2px; }
+  .plan-card-price { font-size: 12px; color: var(--success); font-weight: 800; margin-bottom: 12px; }
+  .plan-card-feats { display: flex; flex-direction: column; gap: 7px; margin-bottom: 16px; }
+  .plan-card-feat { font-size: 12px; color: var(--text-secondary); display: flex; gap: 8px; align-items: flex-start; }
+  .plan-card-feat .fi { flex-shrink: 0; }
+  .plan-card-feat.off { color: var(--text-tertiary); opacity: 0.7; }
+  .plan-card-pick {
+    margin-top: auto; width: 100%; padding: 11px; border-radius: 10px; font-weight: 800; font-size: 12px;
+    text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; border: none; font-family: inherit;
+  }
+  .plan-card.basic .plan-card-pick { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-primary); }
+  .plan-card.pro .plan-card-pick { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,0.3); }
+  .plan-card-pick:hover { filter: brightness(1.08); }
+  .onboard-foot { text-align: center; margin-top: 18px; font-size: 11px; color: var(--text-tertiary); }
+  .onboard-foot a { color: var(--accent); cursor: pointer; }
+  @media (max-width: 640px) { .onboard-grid { grid-template-columns: 1fr; } }
+
+  /* Basic mode: slim the rail + hide plugin-heavy widgets (pro-only) */
+  .app.mode-basic .rail-icon.pro-only { display: none; }
+  .app.mode-basic .pro-only { display: none !important; }
+  .app.mode-basic .badge-pro { display: none; }
+  .app.mode-basic .badge-basic { display: inline-flex; }
+  .badge-basic { display: none; }
 
   /* ── Generic rail slide-in sheet (shared by Gear/Crew/Celestial/Lunar/History) ──
      Same right-side overlay pattern as the Preferences & Favourites panels,
@@ -866,124 +1003,6 @@
     });
   })();
 
-  // ── Preferences panel scenario ───────────────────────────────────
-  // Clicking the ⚙️ rail icon OR the "Customize" pill opens the
-  // Preferences panel as a right-side sheet overlay. Clicking the
-  // close button or the backdrop dismisses it.
-  (function () {
-    if (typeof document === 'undefined') return;
-    document.addEventListener('DOMContentLoaded', function () {
-      var panel = document.getElementById('preferences-panel');
-      var backdrop = document.getElementById('pref-panel-backdrop');
-      var closeBtn = document.getElementById('pref-panel-close');
-      if (!panel || !backdrop || !closeBtn) return;
-
-      function openPanel() {
-        panel.classList.add('open');
-        panel.setAttribute('aria-hidden', 'false');
-      }
-      function closePanel() {
-        panel.classList.remove('open');
-        panel.setAttribute('aria-hidden', 'true');
-      }
-
-      // Rail ⚙️ icon
-      var railPref = document.querySelector('.rail-icon:last-child');
-      if (railPref) {
-        railPref.addEventListener('click', function (e) {
-          e.preventDefault();
-          openPanel();
-        });
-      }
-
-      // Canvas "Customize" pill
-      var customizePill = document.querySelector('.canvas-tools .pill:last-child');
-      if (customizePill) {
-        customizePill.addEventListener('click', function (e) {
-          e.preventDefault();
-          openPanel();
-        });
-      }
-
-      closeBtn.addEventListener('click', closePanel);
-      backdrop.addEventListener('click', closePanel);
-
-      // "Open Full Preferences" button — opens the full-screen preferences
-      // dialog via the existing globalOpenPreferencesModal() contract.
-      var openFullBtn = document.getElementById('pref-open-full');
-      if (openFullBtn) {
-        openFullBtn.addEventListener('click', function () {
-          closePanel();
-          setTimeout(function () {
-            if (typeof window.globalOpenPreferencesModal === 'function') {
-              window.globalOpenPreferencesModal('general');
-            } else {
-              alert('Would open full Preferences dialog (globalOpenPreferencesModal not available in this mockup)');
-            }
-          }, 280);
-        });
-      }
-
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && panel.classList.contains('open')) {
-          closePanel();
-        }
-      });
-    });
-  })();
-
-  // T.22 — Favourites panel quick-glance + full dialog
-  (function () {
-    if (typeof document === 'undefined') return;
-    document.addEventListener('DOMContentLoaded', function () {
-      var favPanel = document.getElementById('favourites-panel');
-      var favBackdrop = document.getElementById('fav-panel-backdrop');
-      var favCloseBtn = document.getElementById('fav-panel-close');
-      var favOpenFullBtn = document.getElementById('fav-open-full');
-      if (!favPanel || !favBackdrop || !favCloseBtn) return;
-
-      function openFavPanel() {
-        favPanel.classList.add('open');
-        favPanel.setAttribute('aria-hidden', 'false');
-      }
-      function closeFavPanel() {
-        favPanel.classList.remove('open');
-        favPanel.setAttribute('aria-hidden', 'true');
-      }
-
-      // Rail 🌟 icon opens favourites panel
-      var railFav = document.querySelector('.rail-icon[aria-label*="Favourites"]');
-      if (railFav) {
-        railFav.addEventListener('click', function(e) {
-          e.preventDefault();
-          openFavPanel();
-        });
-      }
-
-      favCloseBtn.addEventListener('click', closeFavPanel);
-      favBackdrop.addEventListener('click', closeFavPanel);
-
-      if (favOpenFullBtn) {
-        favOpenFullBtn.addEventListener('click', function() {
-          closeFavPanel();
-          setTimeout(function() {
-            if (typeof window.globalOpenFavouritesPanelInline === 'function') {
-              window.globalOpenFavouritesPanelInline();
-            } else {
-              alert('Would open full Favourites panel (globalOpenFavouritesPanelInline not available in this mockup)');
-            }
-          }, 280);
-        });
-      }
-
-      document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape' && favPanel.classList.contains('open')) {
-          closeFavPanel();
-        }
-      });
-    });
-  })();
-
   // Rail slide-in sheets — extracted inner panels (Gear / Crew / Celestial / Lunar / History)
   (function () {
     if (typeof document === 'undefined') return;
@@ -991,12 +1010,14 @@
       var sheets = Array.prototype.slice.call(document.querySelectorAll('.rail-sheet'));
       var lastFocused = null;
 
-      function openSheet(id) {
+      function openSheet(id, opts) {
         var sheet = document.getElementById('sheet-' + id);
         if (!sheet) return;
         lastFocused = document.activeElement;
         sheet.classList.add('open');
         sheet.setAttribute('aria-hidden', 'false');
+        // Optional: open directly in full-screen (e.g. deep-link to API Keys)
+        if (opts && opts.fullscreen) sheet.classList.add('fullscreen');
         var focusable = sheet.querySelector('.rail-sheet-close, button, input, [tabindex]');
         if (focusable) focusable.focus();
       }
@@ -1009,14 +1030,15 @@
 
       // Any element with data-sheet opens its sheet (rail icons + user avatar)
       Array.prototype.slice.call(document.querySelectorAll('[data-sheet]')).forEach(function (icon) {
+        var openOpts = { fullscreen: !!icon.getAttribute('data-sheet-target') };
         icon.addEventListener('click', function (e) {
           e.preventDefault();
-          openSheet(icon.getAttribute('data-sheet'));
+          openSheet(icon.getAttribute('data-sheet'), openOpts);
         });
         icon.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            openSheet(icon.getAttribute('data-sheet'));
+            openSheet(icon.getAttribute('data-sheet'), openOpts);
           }
         });
       });
@@ -1082,6 +1104,60 @@
           alert('Would navigate to active trip view (resume trip)');
         });
       }
+    });
+  })();
+
+  // Setup scenarios — no-location + missing-API-key banners and pickers
+  (function () {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('DOMContentLoaded', function () {
+      var dashboard = document.querySelector('.dashboard-view');
+      if (!dashboard) return;
+
+      // Demo toggles (topbar): flip the mock scenarios on/off
+      function wireStateToggle(btnId, cls, bannerId) {
+        var btn = document.getElementById(btnId);
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+          var on = dashboard.classList.toggle(cls);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          // Re-showing a scenario clears any manual dismissal of its banner
+          if (on && bannerId) {
+            var b = document.getElementById(bannerId);
+            if (b) b.classList.remove('dismissed');
+          }
+        });
+      }
+      wireStateToggle('loc-toggle', 'no-location', 'no-location-banner');
+      wireStateToggle('apikey-toggle', 'missing-key', 'apikey-banner');
+
+      // Banner dismiss buttons
+      Array.prototype.slice.call(document.querySelectorAll('[data-dismiss]')).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = document.getElementById(btn.getAttribute('data-dismiss'));
+          if (target) target.classList.add('dismissed');
+        });
+      });
+
+      // Picking a home base from the Set-location sheet resolves the scenario
+      Array.prototype.slice.call(document.querySelectorAll('[data-set-home]')).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var place = btn.getAttribute('data-set-home');
+          var badge = document.querySelector('.loc-badge.loc-set');
+          if (badge) {
+            badge.textContent = '📍 ' + place + ' · 18°C';
+            badge.setAttribute('aria-label', 'Home base: ' + place + '. Change home base');
+          }
+          dashboard.classList.remove('no-location');
+          var locT = document.getElementById('loc-toggle');
+          if (locT) locT.setAttribute('aria-pressed', 'false');
+          var b = document.getElementById('no-location-banner');
+          if (b) b.classList.remove('dismissed');
+          // Close the set-location sheet
+          var sheet = document.getElementById('sheet-set-location');
+          if (sheet) { sheet.classList.remove('open'); sheet.classList.remove('fullscreen'); sheet.setAttribute('aria-hidden', 'true'); }
+        });
+      });
     });
   })();
 
@@ -1158,17 +1234,27 @@
         <div class="brand-mark">🏔️</div>
         <span>TRIP DIALED</span>
         <span class="badge-pro">PRO</span>
+        <span class="badge-basic badge-pro" style="background:rgba(148,163,184,0.15); color:#cbd5e1; border-color:rgba(148,163,184,0.3);">BASIC</span>
       </div>
       <div class="topbar-right">
         <span>☀️ 6:20 sunrise</span>
         <span>·</span>
-        <span>📍 Mt Whitney, CA · 18°C</span>
-        <span>·</span>
-        <span>synced 3s ago</span>
-        <button type="button" class="at-toggle" id="at-toggle" aria-label="Toggle active trip demo state" aria-pressed="false">
-          <span class="dot"></span>
-          <span>Active trip</span>
-        </button>
+        <!-- Location: shows a resolved home base, OR a "set location" call to action -->
+        <button type="button" class="loc-badge loc-set" data-sheet="set-location" aria-label="Home base: Mt Whitney, CA. Change home base">📍 Mt Whitney, CA · 18°C</button>
+        <button type="button" class="loc-badge loc-unset" data-sheet="set-location" aria-label="No home base set. Set your location">📍 Set home base</button>
+        <span class="hide-no-loc">·</span>
+        <span class="hide-no-loc">synced 3s ago</span>
+        <label class="demo-scenario" aria-label="Demo scenario">
+          <span class="demo-scenario-ico">🎬</span>
+          <select id="scenario-select" aria-label="Choose demo scenario">
+            <option value="default">Returning power user</option>
+            <option value="active-trip">Active trip in progress</option>
+            <option value="has-history">Has history · none active</option>
+            <option value="new-user">Brand-new user (empty)</option>
+            <option value="no-location">No location set</option>
+            <option value="missing-key">Missing API key</option>
+          </select>
+        </label>
         <div class="user-pill" data-sheet="profile" role="button" tabindex="0" aria-label="Open user profile"><div class="av">A</div><span class="name">Alex</span></div>
       </div>
     </header>
@@ -1186,17 +1272,51 @@
       </div>
     </div>
 
+    <!-- ── No-location Banner (shown when no home base is set) ─────── -->
+    <div class="setup-banner setup-banner--loc" id="no-location-banner" role="status" aria-hidden="true">
+      <div class="setup-banner-icon">📍</div>
+      <div class="setup-banner-body">
+        <div class="setup-banner-title">Set your home base to unlock local forecasts</div>
+        <div class="setup-banner-sub">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div>
+      </div>
+      <div class="setup-banner-actions">
+        <button type="button" class="setup-banner-btn" data-sheet="set-location">📍 Set location</button>
+        <button type="button" class="setup-banner-dismiss" data-dismiss="no-location-banner" aria-label="Dismiss">✕</button>
+      </div>
+    </div>
+
+    <!-- ── API-key required Banner (shown when a plugin needs a key) ─ -->
+    <div class="setup-banner setup-banner--key" id="apikey-banner" role="status" aria-hidden="true">
+      <div class="setup-banner-icon">🔑</div>
+      <div class="setup-banner-body">
+        <div class="setup-banner-title">Weather Forecast plugin needs an OpenWeather API key</div>
+        <div class="setup-banner-sub">Live forecasts are paused until a key is added. <span class="setup-banner-plugins">Also waiting: <span class="chip" style="font-size:9px;">🗺️ Mapbox</span></span></div>
+      </div>
+      <div class="setup-banner-actions">
+        <button type="button" class="setup-banner-btn" data-sheet="preferences" data-sheet-target="apikeys">🔑 Add API key</button>
+        <button type="button" class="setup-banner-dismiss" data-dismiss="apikey-banner" aria-label="Dismiss">✕</button>
+      </div>
+    </div>
+
     <!-- ── Hero Greeting Card ───────────────────────────────────── -->
     <section class="hero">
       <div class="hero-card">
         <div class="hero-greeting">
           <div class="hero-emoji">☀️</div>
-          <h1 class="greeting-morning">GOOD MORNING, SCOUT</h1>
-          <p class="sub">"Long days, big ambitions. Plan your next summit."</p>
+          <h1 class="greeting-morning greeting-default">GOOD MORNING, SCOUT</h1>
+          <h1 class="greeting-morning greeting-newuser">WELCOME TO TRIP DIALED</h1>
+          <p class="sub sub-default">"Long days, big ambitions. Plan your next summit."</p>
+          <p class="sub sub-newuser">Let's set up your workspace — it takes about a minute.</p>
+          <div class="hero-meta">
+            <span class="chip trip-chip"><span class="dot" style="background:var(--success);"></span> Active: 4-Day Sierra Loop · Day 2 of 4</span>
+            <span class="chip last-trip-chip">🗓️ Last trip: Maple Pass Loop · 12 days ago</span>
+            <span class="chip newuser-chip">✨ No trips yet — start with a preset or from scratch</span>
+          </div>
         </div>
         <div class="hero-actions">
           <button class="qa-btn qa-primary plan-cta" onclick="window.location.href='trip_designer_mockup.html'">🚀 PLAN NEW TRIP</button>
-          <button class="qa-btn qa-primary trip-cta">📋 VIEW ACTIVE TRIP</button>
+          <button class="qa-btn qa-primary trip-cta" id="hero-view-active">📋 VIEW ACTIVE TRIP</button>
+          <button class="qa-btn qa-primary newuser-cta" id="hero-choose-plan">✨ CHOOSE YOUR SETUP</button>
           <div class="hero-more">
             <button type="button" class="hero-more-btn" aria-haspopup="true" aria-expanded="false">⋯</button>
             <div class="hero-more-menu" role="menu">
@@ -1218,35 +1338,35 @@
         🗺️
         <span class="rail-tooltip">Trip Designer<span class="help-key">D</span></span>
       </div>
-      <div class="rail-icon" role="button" tabindex="0" aria-label="Favourites">
+      <div class="rail-icon" data-sheet="favourites" role="button" tabindex="0" aria-label="Favourites">
         🌟
         <span class="rail-tooltip">Favourites</span>
       </div>
-      <div class="rail-icon" data-sheet="discovery" role="button" tabindex="0" aria-label="Discovery">
+      <div class="rail-icon pro-only" data-sheet="discovery" role="button" tabindex="0" aria-label="Discovery">
         🧭
         <span class="rail-tooltip">Discovery</span>
       </div>
-      <div class="rail-icon" data-sheet="gear-closet" role="button" tabindex="0" aria-label="Gear Closet">
+      <div class="rail-icon pro-only" data-sheet="gear-closet" role="button" tabindex="0" aria-label="Gear Closet">
         📦
         <span class="rail-tooltip">Gear Closet</span>
       </div>
-      <div class="rail-icon" data-sheet="gear-optimizer" role="button" tabindex="0" aria-label="Gear Optimizer">
+      <div class="rail-icon pro-only" data-sheet="gear-optimizer" role="button" tabindex="0" aria-label="Gear Optimizer">
         🎯
         <span class="rail-tooltip">Gear Optimizer</span>
       </div>
-      <div class="rail-icon" data-sheet="crew" role="button" tabindex="0" aria-label="Crew">
+      <div class="rail-icon pro-only" data-sheet="crew" role="button" tabindex="0" aria-label="Crew">
         🧥
         <span class="rail-tooltip">Crew</span>
       </div>
-      <div class="rail-icon" data-sheet="celestial" role="button" tabindex="0" aria-label="Celestial Outlook">
+      <div class="rail-icon pro-only" data-sheet="celestial" role="button" tabindex="0" aria-label="Celestial Outlook">
         🌌
         <span class="rail-tooltip">Celestial Outlook</span>
       </div>
-      <div class="rail-icon" data-sheet="skytime" role="button" tabindex="0" aria-label="Skytime Line">
+      <div class="rail-icon pro-only" data-sheet="skytime" role="button" tabindex="0" aria-label="Skytime Line">
         🌇
         <span class="rail-tooltip">Skytime Line</span>
       </div>
-      <div class="rail-icon" data-sheet="lunar" role="button" tabindex="0" aria-label="Lunar Forecast">
+      <div class="rail-icon pro-only" data-sheet="lunar" role="button" tabindex="0" aria-label="Lunar Forecast">
         🌙
         <span class="rail-tooltip">Lunar Forecast</span>
       </div>
@@ -1254,12 +1374,12 @@
         📋
         <span class="rail-tooltip">Trip History</span>
       </div>
-      <div class="rail-icon" data-sheet="stats" role="button" tabindex="0" aria-label="Achievements & Stats">
+      <div class="rail-icon pro-only" data-sheet="stats" role="button" tabindex="0" aria-label="Achievements & Stats">
         🏆
         <span class="rail-tooltip">Achievements &amp; Stats</span>
       </div>
       <div class="rail-spacer"></div>
-      <div class="rail-icon">
+      <div class="rail-icon" data-sheet="preferences" role="button" tabindex="0" aria-label="Preferences">
         ⚙️
         <span class="rail-tooltip">Preferences</span>
       </div>
@@ -1274,7 +1394,7 @@
           <span class="pill">Conditions</span>
           <span class="pill">Gear</span>
           <span class="pill">Activity</span>
-          <span class="pill" style="margin-left: 8px;">⚙️ Customize</span>
+          <span class="pill" style="margin-left: 8px; cursor: pointer;" data-sheet="preferences" role="button" tabindex="0" aria-label="Open preferences">⚙️ Customize</span>
         </div>
       </div>
 
@@ -1467,140 +1587,283 @@
       </div>
     </footer>
 
-    <!-- ── Preferences Panel (scenario: quick-glance overlay + full dialog) ── -->
-    <div id="preferences-panel" class="pref-panel" aria-hidden="true" role="dialog" aria-label="Preferences quick glance">
-      <div class="pref-panel-backdrop" id="pref-panel-backdrop"></div>
-      <div class="pref-panel-sheet">
-        <div class="pref-panel-head">
-          <div class="h">
-            <span class="emoji">⚙️</span>
-            <span class="title">Preferences</span>
-            <span class="chip ok"><span class="dot"></span> 8 of 12 enabled</span>
-          </div>
-          <button class="pref-panel-close" id="pref-panel-close" aria-label="Close preferences">✕</button>
+  </div><!-- /.dashboard-view -->
+
+  <!-- ── Onboarding modal: Basic vs Pro (new-user scenario) ─────── -->
+  <div class="onboard" id="onboard-modal" role="dialog" aria-modal="true" aria-label="Choose your setup" aria-hidden="true">
+    <div class="onboard-backdrop" id="onboard-backdrop"></div>
+    <div class="onboard-card" role="document">
+      <div class="onboard-head">
+        <div class="onboard-emoji">🏔️</div>
+        <div class="onboard-title">Choose your setup</div>
+        <div class="onboard-sub">Both are free. Start simple — you can switch to Pro anytime from Preferences.</div>
+      </div>
+      <div class="onboard-grid">
+        <!-- Basic -->
+        <button type="button" class="plan-card basic" data-plan="basic">
+          <span class="plan-card-badge">Simplest</span>
+          <span class="plan-card-icon">🎒</span>
+          <span class="plan-card-name">Basic</span>
+          <span class="plan-card-price">Free</span>
+          <span class="plan-card-feats">
+            <span class="plan-card-feat"><span class="fi">✅</span> Plan trips &amp; packing lists</span>
+            <span class="plan-card-feat"><span class="fi">✅</span> Weather forecast + home base</span>
+            <span class="plan-card-feat"><span class="fi">✅</span> Favourites &amp; trip history</span>
+            <span class="plan-card-feat off"><span class="fi">➖</span> No gear optimizer, celestial, discovery</span>
+            <span class="plan-card-feat off"><span class="fi">➖</span> Fewer menus — less to learn</span>
+          </span>
+          <span class="plan-card-pick">Start with Basic</span>
+        </button>
+        <!-- Pro -->
+        <button type="button" class="plan-card pro recommended" data-plan="pro">
+          <span class="plan-card-badge">Everything unlocked</span>
+          <span class="plan-card-icon">🚀</span>
+          <span class="plan-card-name">Pro</span>
+          <span class="plan-card-price">Free</span>
+          <span class="plan-card-feats">
+            <span class="plan-card-feat"><span class="fi">✅</span> Everything in Basic</span>
+            <span class="plan-card-feat"><span class="fi">✅</span> Gear Optimizer + Gear Closet</span>
+            <span class="plan-card-feat"><span class="fi">✅</span> Celestial, Skytime &amp; Lunar planning</span>
+            <span class="plan-card-feat"><span class="fi">✅</span> Discovery, Crew &amp; all plugins</span>
+            <span class="plan-card-feat"><span class="fi">✅</span> Advanced stats &amp; achievements</span>
+          </span>
+          <span class="plan-card-pick">Start with Pro</span>
+        </button>
+      </div>
+      <div class="onboard-foot">You can change this later in <a data-sheet="preferences">Preferences → Setup</a>.</div>
+    </div>
+  </div>
+
+  <!-- Preferences — migrated to shared .rail-sheet -->
+  <div class="rail-sheet" id="sheet-preferences" aria-hidden="true" role="dialog" aria-label="Preferences">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">⚙️ Preferences <span class="sub">8 of 12 enabled</span></div>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Preferences">✕</button>
         </div>
-        <div class="pref-panel-body">
+      </div>
+      <div class="rail-sheet-body">
+        <!-- Condensed: quick toggles -->
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="mini-h"><span>Quick toggles</span><span class="lnk" data-sheet-fullscreen>All settings →</span></div>
+            <div class="pref-quick-grid">
+              <div class="pref-quick-card">
+                <div class="pref-quick-icon">🌤️</div>
+                <div class="pref-quick-body"><div class="pref-quick-name">Weather Forecast</div><div class="pref-quick-desc">OpenWeather live forecasts</div></div>
+                <div class="toggle on" role="switch" aria-checked="true" tabindex="0" aria-label="Weather Forecast"></div>
+              </div>
+              <div class="pref-quick-card">
+                <div class="pref-quick-icon">🧪</div>
+                <div class="pref-quick-body"><div class="pref-quick-name">Mock Simulator</div><div class="pref-quick-desc">Synthetic extreme-weather scenarios</div></div>
+                <div class="toggle on" role="switch" aria-checked="true" tabindex="0" aria-label="Mock Simulator"></div>
+              </div>
+              <div class="pref-quick-card">
+                <div class="pref-quick-icon">🗺️</div>
+                <div class="pref-quick-body"><div class="pref-quick-name">Map + Route Layers</div><div class="pref-quick-desc">Leaflet map, route lines, tiles</div></div>
+                <div class="toggle on" role="switch" aria-checked="true" tabindex="0" aria-label="Map"></div>
+              </div>
+              <div class="pref-quick-card">
+                <div class="pref-quick-icon">🔔</div>
+                <div class="pref-quick-body"><div class="pref-quick-name">Notifications</div><div class="pref-quick-desc">Weather + trip alerts</div></div>
+                <div class="toggle" role="switch" aria-checked="false" tabindex="0" aria-label="Notifications"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
+          <div class="ph">
+            <h3 class="ph-title">⚙️ Preferences · <span class="ph-sub">Plugin integrations</span></h3>
+            <span class="chip on"><span class="dot"></span> 8 of 12 enabled</span>
+          </div>
           <div class="pref-quick-grid">
             <div class="pref-quick-card">
               <div class="pref-quick-icon">🌤️</div>
-              <div class="pref-quick-body">
-                <div class="pref-quick-name">Weather Forecast</div>
-                <div class="pref-quick-desc">OpenWeather live forecasts</div>
-              </div>
+              <div class="pref-quick-body"><div class="pref-quick-name">Weather Forecast</div><div class="pref-quick-desc">OpenWeather live forecasts. Required for live briefing cards.</div></div>
               <div class="toggle on" role="switch" aria-checked="true" tabindex="0" aria-label="Weather Forecast"></div>
             </div>
             <div class="pref-quick-card">
               <div class="pref-quick-icon">🧪</div>
-              <div class="pref-quick-body">
-                <div class="pref-quick-name">Mock Simulator</div>
-                <div class="pref-quick-desc">Synthetic extreme-weather scenarios</div>
-              </div>
+              <div class="pref-quick-body"><div class="pref-quick-name">Mock Simulator</div><div class="pref-quick-desc">Test your kit against synthetic extreme-weather scenarios.</div></div>
               <div class="toggle on" role="switch" aria-checked="true" tabindex="0" aria-label="Mock Simulator"></div>
             </div>
             <div class="pref-quick-card">
               <div class="pref-quick-icon">🗺️</div>
-              <div class="pref-quick-body">
-                <div class="pref-quick-name">Map + Route Layers</div>
-                <div class="pref-quick-desc">Leaflet map, route lines, tiles</div>
-              </div>
+              <div class="pref-quick-body"><div class="pref-quick-name">Map + Route Layers</div><div class="pref-quick-desc">Leaflet map, route lines, custom tile servers.</div></div>
               <div class="toggle on" role="switch" aria-checked="true" tabindex="0" aria-label="Map"></div>
             </div>
             <div class="pref-quick-card">
               <div class="pref-quick-icon">📈</div>
-              <div class="pref-quick-body">
-                <div class="pref-quick-name">Climate Trends <span class="chip pro">PRO</span></div>
-                <div class="pref-quick-desc">10-year climate averages</div>
-              </div>
+              <div class="pref-quick-body"><div class="pref-quick-name">Climate Trends <span class="chip pro">PRO</span></div><div class="pref-quick-desc">10-year climate averages for planning horizons.</div></div>
               <div class="toggle on" role="switch" aria-checked="true" tabindex="0" aria-label="Climate Trends"></div>
             </div>
             <div class="pref-quick-card">
               <div class="pref-quick-icon">📡</div>
-              <div class="pref-quick-body">
-                <div class="pref-quick-name">Celestial Events</div>
-                <div class="pref-quick-desc">Sun/moon/lunar events</div>
-              </div>
+              <div class="pref-quick-body"><div class="pref-quick-name">Celestial Events</div><div class="pref-quick-desc">Sun/moon/lunar events synced to your trip dates.</div></div>
               <div class="toggle on" role="switch" aria-checked="true" tabindex="0" aria-label="Celestial Events"></div>
             </div>
             <div class="pref-quick-card">
               <div class="pref-quick-icon">🔔</div>
-              <div class="pref-quick-body">
-                <div class="pref-quick-name">Notifications</div>
-                <div class="pref-quick-desc">Weather + trip alerts</div>
-              </div>
+              <div class="pref-quick-body"><div class="pref-quick-name">Notifications</div><div class="pref-quick-desc">Weather + trip alerts via push and email.</div></div>
               <div class="toggle" role="switch" aria-checked="false" tabindex="0" aria-label="Notifications"></div>
             </div>
           </div>
-
-          <button type="button" class="pref-open-full" id="pref-open-full" aria-label="Open full preferences dialog">
-            <span>⚙️</span>
-            <span>Open Full Preferences</span>
-            <span class="pref-open-hint">General · Plugins · API Keys · Notifications · Account · Data</span>
-          </button>
-        </div>
+          <div class="up-grid" style="margin-top:16px;">
+            <div class="up-section" id="pref-apikeys">
+              <div class="up-section-h"><div class="up-section-title">🔑 API Keys</div><span class="up-section-action">Manage</span></div>
+              <div class="up-field"><span class="label">OpenWeather</span><span class="value"><button class="btn btn-secondary" style="padding:5px 10px;">+ Add key</button></span></div>
+              <div class="up-field"><span class="label">Mapbox</span><span class="value"><button class="btn btn-secondary" style="padding:5px 10px;">+ Add key</button></span></div>
+              <div class="up-field"><span class="label">Windy</span><span class="value" style="color:var(--text-tertiary);">Not set</span></div>
+            </div>
+            <div class="up-section">
+              <div class="up-section-h"><div class="up-section-title">📦 Data</div><span class="up-section-action">Export</span></div>
+              <div class="up-field"><span class="label">Units</span><span class="value">Metric</span></div>
+              <div class="up-field"><span class="label">Theme</span><span class="value">Dark</span></div>
+              <div class="up-field"><span class="label">Auto-save drafts</span><span class="value">✅ On</span></div>
+            </div>
+          </div>
+        </div><!-- /.sheet-full-only -->
       </div>
     </div>
-
   </div>
 
-    <!-- ── Favourites Panel (quick-glance overlay + full dialog) ──── -->
-    <div id="favourites-panel" class="fav-panel" aria-hidden="true" role="dialog" aria-label="Favourites quick glance">
-      <div class="fav-panel-backdrop" id="fav-panel-backdrop"></div>
-      <div class="fav-panel-sheet">
-        <div class="fav-panel-head">
-          <div class="h">
-            <span class="emoji">⭐</span>
-            <span class="title">Favourites</span>
-            <span class="chip ok"><span class="dot"></span> 12 saved</span>
-          </div>
-          <button class="fav-panel-close" id="fav-panel-close" aria-label="Close favourites">✕</button>
+  <!-- Favourites — migrated to shared .rail-sheet -->
+  <div class="rail-sheet" id="sheet-favourites" aria-hidden="true" role="dialog" aria-label="Favourites">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">⭐ Favourites <span class="sub">12 saved</span></div>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close Favourites">✕</button>
         </div>
-        <div class="fav-panel-body">
+      </div>
+      <div class="rail-sheet-body">
+        <!-- Condensed: recent saved places -->
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="mini-h"><span>Recently saved</span><span class="lnk" data-sheet-fullscreen>All 12 →</span></div>
+            <div class="fav-quick-grid">
+              <div class="fav-quick-card">
+                <div class="fav-quick-thumb">⛰️</div>
+                <div class="fav-quick-body"><div class="fav-quick-name">Mt Whitney Trailhead</div><div class="fav-quick-loc">📍 Lone Pine, CA</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏞️ Park</span></div></div>
+              </div>
+              <div class="fav-quick-card">
+                <div class="fav-quick-thumb">🌲</div>
+                <div class="fav-quick-body"><div class="fav-quick-name">Half Dome · Yosemite</div><div class="fav-quick-loc">📍 Yosemite NP</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">🏞️ Park</span><span class="chip" style="font-size: 9px;">🥾 Day hike</span></div></div>
+              </div>
+              <div class="fav-quick-card">
+                <div class="fav-quick-thumb">🍂</div>
+                <div class="fav-quick-body"><div class="fav-quick-name">Maple Pass Loop</div><div class="fav-quick-loc">📍 North Cascades</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🍂 Autumn</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
+          <div class="ph">
+            <h3 class="ph-title">⭐ Favourites · <span class="ph-sub">12 saved locations</span></h3>
+            <button class="btn btn-secondary">+ Add location</button>
+          </div>
           <div class="fav-quick-grid">
             <div class="fav-quick-card">
               <div class="fav-quick-thumb">⛰️</div>
-              <div class="fav-quick-body">
-                <div class="fav-quick-name">Mt Whitney Trailhead</div>
-                <div class="fav-quick-loc">📍 36.5786°N · 118.2923°W · Lone Pine, CA</div>
-                <div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏞️ Park</span></div>
-              </div>
+              <div class="fav-quick-body"><div class="fav-quick-name">Mt Whitney Trailhead</div><div class="fav-quick-loc">📍 36.5786°N · 118.2923°W · Lone Pine, CA</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏞️ Park</span></div></div>
             </div>
             <div class="fav-quick-card">
               <div class="fav-quick-thumb">🌲</div>
-              <div class="fav-quick-body">
-                <div class="fav-quick-name">Half Dome · Yosemite</div>
-                <div class="fav-quick-loc">📍 37.7459°N · 119.5332°W · Yosemite NP</div>
-                <div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">🏞️ Park</span><span class="chip" style="font-size: 9px;">🥾 Day hike</span></div>
-              </div>
+              <div class="fav-quick-body"><div class="fav-quick-name">Half Dome · Yosemite</div><div class="fav-quick-loc">📍 37.7459°N · 119.5332°W · Yosemite NP</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">🏞️ Park</span><span class="chip" style="font-size: 9px;">🥾 Day hike</span></div></div>
             </div>
             <div class="fav-quick-card">
               <div class="fav-quick-thumb">🍂</div>
-              <div class="fav-quick-body">
-                <div class="fav-quick-name">Maple Pass Loop</div>
-                <div class="fav-quick-loc">📍 48.4945°N · 120.7262°W · North Cascades</div>
-                <div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🍂 Autumn</span></div>
-              </div>
+              <div class="fav-quick-body"><div class="fav-quick-name">Maple Pass Loop</div><div class="fav-quick-loc">📍 48.4945°N · 120.7262°W · North Cascades</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🍂 Autumn</span></div></div>
             </div>
             <div class="fav-quick-card">
               <div class="fav-quick-thumb">🏕️</div>
-              <div class="fav-quick-body">
-                <div class="fav-quick-name">Enchantments TH</div>
-                <div class="fav-quick-loc">📍 47.4719°N · 120.7878°W · Wenatchee NF</div>
-                <div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏕️ Permit</span></div>
-              </div>
+              <div class="fav-quick-body"><div class="fav-quick-name">Enchantments TH</div><div class="fav-quick-loc">📍 47.4719°N · 120.7878°W · Wenatchee NF</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏕️ Permit</span></div></div>
             </div>
           </div>
-
-          <button type="button" class="fav-open-full" id="fav-open-full" aria-label="Open full favourites panel">
-            <span>⭐</span>
-            <span>Open Full Favourites Panel</span>
-            <span class="fav-open-hint">Search · filter · add new locations</span>
-          </button>
-        </div>
+        </div><!-- /.sheet-full-only -->
       </div>
-    
-  </div><!-- /.dashboard-view -->
+    </div>
+  </div>
+
 
   <!-- ── Rail slide-in sheets: extracted inner panels ───────────── -->
+  <!-- Set Location — home base picker (no-location scenario) -->
+  <div class="rail-sheet" id="sheet-set-location" aria-hidden="true" role="dialog" aria-label="Set home base">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">📍 Set home base <span class="sub">Used for weather &amp; nearby trails</span></div>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close set home base">✕</button>
+        </div>
+      </div>
+      <div class="rail-sheet-body">
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="loc-search">
+              <span class="loc-search-ico">🔎</span>
+              <input type="text" class="loc-search-input" placeholder="Search city, trailhead, or coordinates…" aria-label="Search location" />
+            </div>
+            <button type="button" class="loc-use-me" data-set-home="My current location">📡 Use my current location</button>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Suggestions</span></div>
+            <div class="loc-list">
+              <button type="button" class="loc-item" data-set-home="Mt Whitney, CA">
+                <span class="loc-item-ico">⛰️</span>
+                <span class="loc-item-body"><span class="loc-item-name">Mt Whitney, CA</span><span class="loc-item-meta">📍 36.58°N · 118.29°W · Lone Pine</span></span>
+                <span class="loc-item-add">Set</span>
+              </button>
+              <button type="button" class="loc-item" data-set-home="Yosemite Valley, CA">
+                <span class="loc-item-ico">🌲</span>
+                <span class="loc-item-body"><span class="loc-item-name">Yosemite Valley, CA</span><span class="loc-item-meta">📍 37.74°N · 119.59°W</span></span>
+                <span class="loc-item-add">Set</span>
+              </button>
+              <button type="button" class="loc-item" data-set-home="North Cascades, WA">
+                <span class="loc-item-ico">🍂</span>
+                <span class="loc-item-body"><span class="loc-item-name">North Cascades, WA</span><span class="loc-item-meta">📍 48.49°N · 120.72°W</span></span>
+                <span class="loc-item-add">Set</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="sheet-full-only">
+          <div class="ph">
+            <h3 class="ph-title">📍 Set home base · <span class="ph-sub">Search or pick on the map</span></h3>
+            <button class="btn btn-secondary" data-set-home="My current location">📡 Use my location</button>
+          </div>
+          <div class="loc-search" style="margin-bottom:16px;">
+            <span class="loc-search-ico">🔎</span>
+            <input type="text" class="loc-search-input" placeholder="Search city, trailhead, or coordinates…" aria-label="Search location" />
+          </div>
+          <div class="up-grid">
+            <div class="up-section">
+              <div class="up-section-h"><div class="up-section-title">📌 Suggestions</div><span class="up-section-action">Recent</span></div>
+              <div class="loc-list">
+                <button type="button" class="loc-item" data-set-home="Mt Whitney, CA"><span class="loc-item-ico">⛰️</span><span class="loc-item-body"><span class="loc-item-name">Mt Whitney, CA</span><span class="loc-item-meta">📍 36.58°N · 118.29°W · Lone Pine</span></span><span class="loc-item-add">Set</span></button>
+                <button type="button" class="loc-item" data-set-home="Yosemite Valley, CA"><span class="loc-item-ico">🌲</span><span class="loc-item-body"><span class="loc-item-name">Yosemite Valley, CA</span><span class="loc-item-meta">📍 37.74°N · 119.59°W</span></span><span class="loc-item-add">Set</span></button>
+                <button type="button" class="loc-item" data-set-home="North Cascades, WA"><span class="loc-item-ico">🍂</span><span class="loc-item-body"><span class="loc-item-name">North Cascades, WA</span><span class="loc-item-meta">📍 48.49°N · 120.72°W</span></span><span class="loc-item-add">Set</span></button>
+                <button type="button" class="loc-item" data-set-home="Enchantments, WA"><span class="loc-item-ico">🏕️</span><span class="loc-item-body"><span class="loc-item-name">Enchantments, WA</span><span class="loc-item-meta">📍 47.47°N · 120.79°W</span></span><span class="loc-item-add">Set</span></button>
+              </div>
+            </div>
+            <div class="up-section" style="display:flex; flex-direction:column;">
+              <div class="up-section-h"><div class="up-section-title">🗺️ Map</div><span class="up-section-action">Drop pin</span></div>
+              <div class="loc-map-placeholder">🗺️<br><span>Click the map to drop a pin</span></div>
+            </div>
+          </div>
+        </div><!-- /.sheet-full-only -->
+      </div>
+    </div>
+  </div>
+
   <!-- Panel 4 — Gear Closet -->
   <div class="rail-sheet" id="sheet-gear-closet" aria-hidden="true" role="dialog" aria-label="Gear Closet">
     <div class="rail-sheet-backdrop" data-sheet-close></div>
