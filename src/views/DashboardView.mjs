@@ -475,7 +475,21 @@ var DASHBOARD_CANVAS_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_H
 var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
 var DASHBOARD_TEMPLATE_FALLBACK = '<div class="dashboard-view-wrapper">' + DASHBOARD_TEMPLATE + '<aside id="dashboard-inspector" class="dashboard-inspector">' + DASH_INSPECTOR_TEMPLATE + '</aside></div>';
 
-// ─── Constants & defaults ──────────────────────────────────────────────────
+// ─── Shell slot helpers ────────────────────────────────────────────────────
+// P2.12 cross-view helper: clear the shell's #shell-header slot so the
+// dashboard's hero doesn't persist when the user navigates to a view
+// that doesn't render the hero (Trip Designer, Active Trip, future views).
+// Idempotent and best-effort — safe to call before a mount that will
+// re-populate the slot (dashboard re-mount is a no-op since the hero is
+// rewritten immediately after). Exposed on window so ActiveTripView +
+// TripDesignerView can import-style it without a deep DI refactor.
+function globalClearShellHeader() {
+  var hdr = document.getElementById('shell-header');
+  if (hdr && typeof hdr.innerHTML === 'string') hdr.innerHTML = '';
+}
+if (typeof window !== 'undefined') window.globalClearShellHeader = globalClearShellHeader;
+
+
 
 var SUPPORTED_LOCALES = ['en', 'es'];
 
@@ -718,7 +732,7 @@ function globalMountDashboardView(canvasEl, props) {
   // Header-less envs (test sandbox, pre-shell legacy) keep the original
   // concatenated DASHBOARD_TEMPLATE so all selectors still resolve
   // inside the canvas element exactly as before.
-  const hasShellHeaderSlot = (typeof document !== 'undefined' && !!document.getElementById('shell-header'));
+  const hasShellHeaderSlot = !!document.getElementById('shell-header');
   const template = hasInspectorSlot
     ? (hasShellHeaderSlot ? DASHBOARD_CANVAS_TEMPLATE : DASHBOARD_TEMPLATE)
     : DASHBOARD_TEMPLATE_FALLBACK;
@@ -733,7 +747,7 @@ function globalMountDashboardView(canvasEl, props) {
   // extends upward into the hero's vertical extent. Cleared first to
   // avoid stacking a stale banner from a prior dashboard mount (e.g.
   // mode flip + re-mount without full page reload).
-  const headerEl = (typeof document !== 'undefined') ? document.getElementById('shell-header') : null;
+  const headerEl = document.getElementById('shell-header');
   if (headerEl) {
     try {
       headerEl.innerHTML = applyI18n(DASHBOARD_HEADER_TEMPLATE, locale);

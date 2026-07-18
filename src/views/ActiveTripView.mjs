@@ -1329,14 +1329,10 @@ function globalMountActiveTripView(canvasEl, props) {
   props = props || {};
   if (!canvasEl) return;
 
-  // Clear any hero left over in the shell's #shell-header slot by a
-  // prior dashboard mount (P2.12 hero-to-header split — dashboard
-  // writes a hero into #shell-header; without this clear it would
-  // persist when the user navigates to Active Trip).
-  try {
-    var hdr = (typeof document !== 'undefined') ? document.getElementById('shell-header') : null;
-    if (hdr && typeof hdr.innerHTML === 'string') hdr.innerHTML = '';
-  } catch (_) { /* best-effort */ }
+  // Clear dashboard hero from #shell-header (P2.12 split — defined in
+  // DashboardView.mjs and exposed on window). Best-effort wrap in case
+  // the helper module isn't loaded yet in a partial bootstrap state.
+  try { window.globalClearShellHeader(); } catch (_) { /* best-effort */ }
 
   try { window.globalShellMode.set('deployed'); } catch (_) {}
 }
