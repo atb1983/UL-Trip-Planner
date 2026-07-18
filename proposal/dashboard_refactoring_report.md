@@ -177,7 +177,113 @@ Side-by-side vs `dashboard_mockup.html`; sync margins/borders/fonts (`Outfit`, `
 
 ---
 
-## 6. Open Questions Before Execution
+## 6. Sprint Plan (PR ordering)
+
+Six sprints, ordered by dependency. Each PR is small enough to review in one sitting. "Parallel" PRs within a sprint touch different files and can be worked simultaneously. Do **not** start a sprint until the previous sprint's **exit gate** is green.
+
+### Dependency graph (why this order)
+```
+PR-S.1 (tokens)          ─┐
+                          ├─► PR-S.2 (sheet chrome + mount) ─► every PR-P.* and PR-G.*
+PR-S.1 ─► PR-W.1, PR-W.2  │
+                          └─► PR-S.3 (scenarios/tier) needs sheets + widgets present
+PR-P.* and PR-G.* ───────────────────────────────► PR-Q.1 (final parity)
+```
+- `PR-S.2` is the **critical path**: 8 sheet PRs + 3 gear PRs all depend on the sheet-chrome/mount mechanism.
+- Widgets (`PR-W.*`) only depend on tokens, so they run in parallel with `PR-S.2`.
+- `PR-S.3` (scenarios/tier gating) must come after sheets + pro-only widgets exist to gate them.
+- `PR-Q.1` is always last.
+
+---
+
+### Sprint 1 — Foundation *(blocking; do first, mostly serial)*
+**Goal:** land the design tokens and the rail-sheet mount mechanism everything else builds on.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-S.1` — Theme tokens & keyframes | — | — |
+| `PR-S.2` — Rail-sheet chrome + mount integration | `PR-S.1` | — |
+
+**Exit gate:** every rail icon opens an (empty but styled) sheet; fullscreen + `Escape` precedence correct; `src/shell/shell.tests.js` green; tokens match on load.
+**Risk:** highest-risk sprint (touches shell). Resolve §7 Q1 before starting `PR-S.2`.
+
+---
+
+### Sprint 2 — Widgets & inspector polish *(parallel with Sprint 3)*
+**Goal:** bring the always-visible canvas/inspector up to mockup fidelity. Independent of sheet content, so it can overlap Sprint 3.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-W.1` — Conditions sparkline + weather anims | `PR-S.1` | ✅ with `PR-W.2` |
+| `PR-W.2` — Lifetime mini trends + Inspiration hero | `PR-S.1` | ✅ with `PR-W.1` |
+
+**Exit gate:** Conditions sparkline + animated icon render; trend arrows correct sign/color; Inspiration matches; `views/widgets/*.tests.js` green.
+
+---
+
+### Sprint 3 — High-reuse sheets *(after Sprint 1)*
+**Goal:** port the sheets whose panel adapters already exist (fastest wins, ~High reuse). All parallel — different panels.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-P.1` — Stats/Achievements sheet (conic ring + badges) | `PR-S.2` | ✅ |
+| `PR-P.2` — Preferences + Favourites + Crew sheets | `PR-S.2` | ✅ |
+| `PR-P.3` — Celestial / Lunar / Skytime / History / Discovery / Profile / Set-Location | `PR-S.2` | ✅ (split per-sheet if needed) |
+
+**Exit gate:** all 13 rail sheets open with real content; deep-link to Preferences → API keys works; `src/panels/panel-content.tests.js` green.
+**Note:** `PR-P.3` bundles the medium/low-reuse sheets — split into sub-PRs (e.g., `PR-P.3a` Celestial/Lunar/Skytime, `PR-P.3b` History/Discovery, `PR-P.3c` Profile/Set-Location) if review size grows.
+
+---
+
+### Sprint 4 — Gear surfaces *(after Sprint 1; can overlap Sprint 3 tail)*
+**Goal:** the two most interactive surfaces. Sequential within the sprint because `PR-G.2`/`PR-G.3` reuse dialog patterns from `PR-G.1`.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-G.1` — Gear Closet master inventory (views, summary, g/oz, drawer) | `PR-S.2` | — |
+| `PR-G.2` — Add/Edit gear dialog (`gc-dialog`) | `PR-G.1` | ✅ with `PR-G.3` |
+| `PR-G.3` — Gear Optimizer table + swap + rule editor | `PR-S.2`, (patterns from `PR-G.1`) | ✅ with `PR-G.2` |
+
+**Exit gate:** closet view switch + unit toggle + row→drawer; add/edit round-trips via `GearRepository`; swap saves an override via `openLogicTunerModal`; rule editor persists via `GearLogicService`.
+
+---
+
+### Sprint 5 — States & gating *(after Sprints 3 & 4)*
+**Goal:** wire the cross-cutting states that reference sheets + pro-only widgets.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-S.3` — Scenarios, banners, Basic/Pro gating | sheets (S3) + pro widgets (S2/S4) | — |
+
+**Exit gate:** scenario switcher reproduces active-trip / no-location / missing-key / new-user; tier toggle hides/shows every `.pro-only` surface; banners render inside `.hero`.
+
+---
+
+### Sprint 6 — Parity & hardening *(last)*
+**Goal:** exact visual parity + build verification.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-Q.1` — Parity audit & quality gate | everything | — |
+
+**Exit gate:** `npm run build` clean; side-by-side parity across all 13 sheets, 5 dialogs, and every scenario; fonts/margins/hover states synced.
+
+---
+
+### At-a-glance timeline
+```
+Sprint 1  ██ Foundation        PR-S.1 → PR-S.2            (serial, blocking)
+Sprint 2  ██ Widgets           PR-W.1 ∥ PR-W.2            (∥ with Sprint 3)
+Sprint 3  ███ Reuse sheets     PR-P.1 ∥ PR-P.2 ∥ PR-P.3
+Sprint 4  ███ Gear             PR-G.1 → (PR-G.2 ∥ PR-G.3)
+Sprint 5  █ States             PR-S.3
+Sprint 6  █ Parity             PR-Q.1
+```
+Sequential critical path: **S.1 → S.2 → (P.* / G.*) → S.3 → Q.1**. Sprints 2 & 3 overlap; Sprint 4 may overlap the tail of Sprint 3.
+
+---
+
+## 7. Open Questions Before Execution
 1. **Sheet vs inspector**: confirm rail sheets are slide-overs (mockup) rather than inspector-slot content (current app). This is the biggest UX decision and drives `PR-S.2`.
 2. **Discovery / Profile / Set-Location**: no dedicated panel adapters — build thin adapters or compose inline?
 3. **Onboarding persistence**: store tier in preferences (`Preferences.html`) vs a new key?
