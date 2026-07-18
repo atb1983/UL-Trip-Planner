@@ -195,7 +195,7 @@
   .rail-icon {
     width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
     font-size: 16px; color: var(--text-secondary); cursor: pointer; transition: all 0.15s ease;
-    position: relative;
+    position: relative; text-decoration: none;
   }
   .rail-icon:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
   .rail-icon.active { background: linear-gradient(135deg, rgba(6,182,212,0.18) 0%, rgba(59,130,246,0.05) 100%); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(6,182,212,0.35); }
@@ -1846,10 +1846,10 @@
         <span class="rail-tooltip">Journal</span>
       </div>
       <div class="rail-spacer"></div>
-      <div class="rail-icon">
-        ⬅️
-        <span class="rail-tooltip">Back to Dashboard</span>
-      </div>
+      <a class="rail-icon" href="dashboard_mockup.html" role="button" aria-label="Exit to Dashboard">
+        ⬅
+        <span class="rail-tooltip">Exit to Dashboard</span>
+      </a>
     </aside>
 
     <!-- ── Overview Canvas ─────────────────────────────────────── -->
@@ -1962,6 +1962,7 @@
               <div class="ov-debrief-actions">
                 <button type="button" class="primary" onclick="globalShowToast('Summary ready', 'Trip report compiled — export coming soon.')">📄 Export report</button>
                 <button type="button" onclick="showPanel('journal')">📓 Review journal</button>
+                <button type="button" onclick="showPanel('debrief')">📊 Summary detail</button>
                 <button type="button" onclick="globalShowToast('Shared', 'Trip summary link copied.')">🔗 Share summary</button>
                 <button type="button" onclick="globalReopenMission()">↩︎ Reopen trip</button>
               </div>
@@ -2017,6 +2018,7 @@
                   </div>
                 </div>
               </div>
+              <button type="button" class="ov-open-link" onclick="showPanel('insights')">Open insights <span class="arw" aria-hidden="true">→</span></button>
             </div>
 
             <!-- Trip Score widget — full detail moved out of the hero tooltip -->
@@ -2059,6 +2061,7 @@
                 <span>Deductions <b style="color:#ff7675;">−22</b></span>
               </div>
               <div class="ov-score-window">Analyzed: Aug 14 06:00 → Aug 17 20:00</div>
+              <button type="button" class="ov-open-link" onclick="showPanel('score')">Open trip score <span class="arw" aria-hidden="true">→</span></button>
             </div>
 
 
@@ -2128,8 +2131,9 @@
                <div class="ov-wx-metacell"><div class="k">Rain</div><div class="v">30%</div></div>
                <div class="ov-wx-metacell"><div class="k">UV</div><div class="v">8</div></div>
              </div>
-             <button id="ov-confirm-weather" class="ov-ack-btn" onclick="globalConfirmWeather()"><span class="ack-ic" aria-hidden="true">✓</span> Acknowledge forecast &amp; warnings</button>
-           </div>
+              <button id="ov-confirm-weather" class="ov-ack-btn" onclick="globalConfirmWeather()"><span class="ack-ic" aria-hidden="true">✓</span> Acknowledge forecast &amp; warnings</button>
+              <button type="button" class="ov-open-link" onclick="showPanel('weather')">Open weather detail <span class="arw" aria-hidden="true">→</span></button>
+            </div>
 
             <!-- Map (route thumbnail + endpoints → opens full Map panel) -->
             <div class="ov-card" id="ov-map-card">
@@ -2218,6 +2222,7 @@
                 <div class="ov-today-stat"><div class="k">Est. time</div><div class="v">4–5 h</div></div>
                 <div class="ov-today-stat"><div class="k">Camp</div><div class="v">3,140 m</div></div>
               </div>
+              <button type="button" class="ov-open-link" onclick="showPanel('today')">Open today's plan <span class="arw" aria-hidden="true">→</span></button>
             </div>
 
            <!-- Journal (merged: latest entry + quick add) -->
@@ -2267,7 +2272,7 @@
                   <span class="tv">Stargaze Thu</span>
                 </div>
               </div>
-              <button type="button" class="ov-open-link" onclick="globalOpenBriefing('lunar')">Open sky details <span class="arw" aria-hidden="true">→</span></button>
+              <button type="button" class="ov-open-link" onclick="showPanel('celestial')">Open sky details <span class="arw" aria-hidden="true">→</span></button>
             </div>
 
            <!-- Trip Timer (full width, demoted; only meaningful once active) -->
@@ -2293,7 +2298,8 @@
                 <div class="ov-daydot" data-day="3"><span class="dot">3</span><span class="dl">Summit</span></div>
                 <div class="ov-daydot" data-day="4"><span class="dot">4</span><span class="dl">Exit</span></div>
               </div>
-              <div class="ov-progress" style="margin-top:10px; display:none;"><div class="fill success" id="ov-day-fill" style="width: 0%;"></div></div>
+               <div class="ov-progress" style="margin-top:10px; display:none;"><div class="fill success" id="ov-day-fill" style="width: 0%;"></div></div>
+               <button type="button" class="ov-open-link" onclick="showPanel('timer')">Open trip timer <span class="arw" aria-hidden="true">→</span></button>
             </div>
 
           </div>
@@ -2859,6 +2865,179 @@
           </div>
         </div>
       </div>
+
+      <!-- ── New widget inspector panels ──────────────────────────── -->
+      <div class="insp-panel" data-panel-name="weather" style="display: none;">
+        <div class="insp-card" style="padding: 14px 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div class="h"><span class="emoji">🌡</span><span class="title">Weather Detail</span></div>
+            <span class="ic" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Sierra · 4 day</span>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:14px; background: linear-gradient(135deg, rgba(6,182,212,0.1), rgba(15,23,42,0.4)); border:1px solid rgba(255,255,255,0.08); margin-bottom:12px;">
+            <span style="font-size:42px; line-height:1;" class="wx-anim" data-anim="cloud">⛅</span>
+            <div>
+              <div style="font-family:'Outfit'; font-weight:850; font-size:26px; line-height:1;">18°C <span style="font-size:14px; font-weight:700; color:var(--text-tertiary);">/ -2°C</span></div>
+              <div style="font-size:11px; color:var(--text-secondary); margin-top:3px;">Partly cloudy · feels like 14°C · wind 32 km/h</div>
+            </div>
+          </div>
+
+          <div class="ov-wx-days" style="margin-bottom:12px;">
+            <div class="ov-wx-day"><div class="d">Wed</div><div class="i"><span class="wx-anim" data-anim="cloud">⛅</span></div><div class="h">18°</div><div class="l">6°</div></div>
+            <div class="ov-wx-day"><div class="d">Thu</div><div class="i"><span class="wx-anim" data-anim="sun">☀️</span></div><div class="h">21°</div><div class="l">9°</div></div>
+            <div class="ov-wx-day"><div class="d">Fri</div><div class="i"><span class="wx-anim" data-anim="rain">🌦</span></div><div class="h">15°</div><div class="l">3°</div></div>
+            <div class="ov-wx-day"><div class="d">Sat</div><div class="i"><span class="wx-anim" data-anim="snow">❄️</span></div><div class="h">8°</div><div class="l">-4°</div></div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(3,1fr); gap:8px; margin-bottom:12px;">
+            <div style="padding:8px; background:rgba(0,0,0,0.2); border-radius:8px; text-align:center;"><div style="font-size:8px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase;">Wind</div><div style="font-family:'Outfit'; font-weight:800; font-size:15px;">32 km/h</div></div>
+            <div style="padding:8px; background:rgba(0,0,0,0.2); border-radius:8px; text-align:center;"><div style="font-size:8px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase;">Rain</div><div style="font-family:'Outfit'; font-weight:800; font-size:15px;">30%</div></div>
+            <div style="padding:8px; background:rgba(0,0,0,0.2); border-radius:8px; text-align:center;"><div style="font-size:8px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase;">UV</div><div style="font-family:'Outfit'; font-weight:800; font-size:15px;">8</div></div>
+          </div>
+
+          <div class="hy-note" style="border-left-color: var(--warning); background: rgba(245,158,11,0.06);">
+            <strong style="color:#fcd34d;">2 warnings:</strong> High wind (32 km/h gusts on exposed ridge) · Dangerous UV (index 8). Acknowledge in the overview to unlock Start.
+          </div>
+        </div>
+      </div>
+
+      <div class="insp-panel" data-panel-name="score" style="display: none;">
+        <div class="insp-card" style="padding: 14px 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div class="h"><span class="emoji">🎯</span><span class="title">Trip Score</span></div>
+            <span class="ic" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Aug 14 → 17</span>
+          </div>
+
+          <div style="display:flex; align-items:center; gap:16px; margin-bottom:14px;">
+            <div class="ov-score-ring" style="--ring-pct:78; --ring-color:#10b981; width:96px; height:96px;">
+              <span class="rv"><b>78</b><span class="rl">/ 100</span></span>
+            </div>
+            <div>
+              <div style="font-family:'Outfit'; font-weight:850; font-size:18px; color:var(--success);">Well dialed</div>
+              <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">Strong readiness. Two small weather risks trim the score.</div>
+            </div>
+          </div>
+
+          <div style="font-size:9px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px;">Deductions</div>
+          <div class="ov-score-ded" style="margin-bottom:6px;"><span class="di">☀️</span><span class="dl">Dangerous UV levels</span><span class="dv">−10</span><div class="dtrack"><div class="dfill" style="width:100%;"></div></div></div>
+          <div class="ov-score-ded" style="margin-bottom:6px;"><span class="di">❄️</span><span class="dl">Thermal caution — chill</span><span class="dv">−8</span><div class="dtrack"><div class="dfill" style="width:80%;"></div></div></div>
+          <div class="ov-score-ded" style="margin-bottom:10px;"><span class="di">💨</span><span class="dl">Wind impact</span><span class="dv">−4</span><div class="dtrack"><div class="dfill" style="width:40%;"></div></div></div>
+
+          <div class="ov-score-base">
+            <span>Base score <b>100</b></span>
+            <span>Deductions <b style="color:#ff7675;">−22</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="insp-panel" data-panel-name="insights" style="display: none;">
+        <div class="insp-card" style="padding: 14px 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div class="h"><span class="emoji">💡</span><span class="title">Smart Insights</span></div>
+            <span class="ic" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">AI · live</span>
+          </div>
+
+          <div class="insp-tip" style="margin-bottom:10px;"><span>🌬️</span><span><strong style="color:var(--accent);">Wind window:</strong> Cross the exposed ridge before 11:00 — gusts climb past 32 km/h by midday.</span></div>
+          <div class="insp-tip" style="margin-bottom:10px;"><span>🌙</span><span><strong style="color:var(--accent);">Stargazing:</strong> Thu Aug 15 has the darkest sky — waxing crescent, 35% illumination.</span></div>
+          <div class="insp-tip" style="margin-bottom:10px;"><span>💧</span><span><strong style="color:var(--accent);">Hydration:</strong> At 28°C your target jumps to 5.7 L/day. Refill at Bighorn Plateau.</span></div>
+          <div class="insp-tip"><span>🧊</span><span><strong style="color:var(--accent);">Cold snap:</strong> Saturday drops to -4°C — keep the 20°F quilt and insulated jacket pinned.</span></div>
+        </div>
+      </div>
+
+      <div class="insp-panel" data-panel-name="today" style="display: none;">
+        <div class="insp-card" style="padding: 14px 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div class="h"><span class="emoji">📅</span><span class="title">Today's Plan</span></div>
+            <span class="ic" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Day 1 of 4</span>
+          </div>
+
+          <div class="ov-today-hero" style="margin-bottom:12px;">
+            <div class="ov-today-daybadge"><span class="dn">1</span><span class="dl">of 4</span></div>
+            <div class="ov-today-lead">
+              <div class="ov-today-seg">Whitney Portal → Outpost Camp</div>
+              <div class="ov-today-note">Steady climb to treeline · water at Lone Pine Creek</div>
+            </div>
+          </div>
+
+          <div class="ov-today-stats" style="margin-bottom:12px;">
+            <div class="ov-today-stat"><div class="k">Distance</div><div class="v">6.2 km</div></div>
+            <div class="ov-today-stat"><div class="k">Ascent</div><div class="v">870 m</div></div>
+            <div class="ov-today-stat"><div class="k">Est. time</div><div class="v">4–5 h</div></div>
+            <div class="ov-today-stat"><div class="k">Camp</div><div class="v">3,140 m</div></div>
+          </div>
+
+          <div class="hy-note" style="border-left-color: var(--accent); background: rgba(6,182,212,0.06);">
+            Start by 07:30 to beat the wind window. Lone Pine Creek is the last reliable water before Outpost Camp.
+          </div>
+        </div>
+      </div>
+
+      <div class="insp-panel" data-panel-name="celestial" style="display: none;">
+        <div class="insp-card" style="padding: 14px 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div class="h"><span class="emoji">🌌</span><span class="title">Celestial &amp; Sky</span></div>
+            <span class="ic" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Aug 14 → 17</span>
+          </div>
+
+          <div class="ov-tiles" style="margin-bottom:12px;">
+            <div class="ov-tile"><span class="ti wx-anim" data-anim="moon">🌒</span><span class="tk">Lunar</span><span class="tv">Waxing · 35%</span></div>
+            <div class="ov-tile"><span class="ti wx-anim" data-anim="sun">☀️</span><span class="tk">Sun</span><span class="tv">06:20–19:46</span></div>
+            <div class="ov-tile"><span class="ti wx-anim" data-anim="star">🔭</span><span class="tk">Celestial</span><span class="tv">Stargaze Thu</span></div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+            <div style="padding:8px; background:rgba(0,0,0,0.2); border-radius:8px;"><div style="font-size:8px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase;">Sunrise</div><div style="font-family:'Outfit'; font-weight:800; font-size:15px;">06:20</div></div>
+            <div style="padding:8px; background:rgba(0,0,0,0.2); border-radius:8px;"><div style="font-size:8px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase;">Sunset</div><div style="font-family:'Outfit'; font-weight:800; font-size:15px;">19:46</div></div>
+          </div>
+
+          <div class="hy-note" style="border-left-color: var(--accent-purple); background: rgba(167,139,250,0.06);">
+            <strong style="color:#c4b5fd;">Best night:</strong> Thu Aug 15 for stargazing. Peak illumination Fri Aug 16.
+          </div>
+        </div>
+      </div>
+
+      <div class="insp-panel" data-panel-name="timer" style="display: none;">
+        <div class="insp-card" style="padding: 14px 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div class="h"><span class="emoji">⏱️</span><span class="title">Trip Timer</span></div>
+            <span class="ic" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">0 / 4 days</span>
+          </div>
+
+          <div style="font-family:'Outfit'; font-weight:850; font-size:32px; text-align:center; color:var(--text-primary); margin-bottom:6px;">00:00:00</div>
+          <div style="font-size:11px; color:var(--text-secondary); text-align:center; margin-bottom:14px;">Not started yet — press Start Trip to begin the clock.</div>
+
+          <div class="ov-daydots" style="margin-bottom:10px;">
+            <div class="ov-daydot" data-day="1"><span class="dot">1</span><span class="dl">Portal</span></div>
+            <div class="ov-daydot" data-day="2"><span class="dot">2</span><span class="dl">Outpost</span></div>
+            <div class="ov-daydot" data-day="3"><span class="dot">3</span><span class="dl">Summit</span></div>
+            <div class="ov-daydot" data-day="4"><span class="dot">4</span><span class="dl">Exit</span></div>
+          </div>
+
+          <div class="hy-note" style="border-left-color: var(--accent); background: rgba(6,182,212,0.06);">
+            Day dots fill in as you complete each leg. The clock starts at trip start and pauses at camp.
+          </div>
+        </div>
+      </div>
+
+      <div class="insp-panel" data-panel-name="debrief" style="display: none;">
+        <div class="insp-card" style="padding: 14px 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div class="h"><span class="emoji">📄</span><span class="title">Trip Summary</span></div>
+            <span class="ic" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Completed</span>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px;">
+            <div style="padding:10px; background:rgba(16,185,129,0.07); border:1px solid rgba(16,185,129,0.2); border-radius:8px;"><div style="font-size:8px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase;">Distance</div><div style="font-family:'Outfit'; font-weight:850; font-size:18px; color:var(--success);">58 km</div></div>
+            <div style="padding:10px; background:rgba(6,182,212,0.07); border:1px solid rgba(6,182,212,0.2); border-radius:8px;"><div style="font-size:8px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase;">Ascent</div><div style="font-family:'Outfit'; font-weight:850; font-size:18px; color:var(--accent);">2,930 m</div></div>
+            <div style="padding:10px; background:rgba(167,139,250,0.07); border:1px solid rgba(167,139,250,0.2); border-radius:8px;"><div style="font-size:8px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase;">Days</div><div style="font-family:'Outfit'; font-weight:850; font-size:18px; color:var(--accent-purple);">4</div></div>
+            <div style="padding:10px; background:rgba(245,158,11,0.07); border:1px solid rgba(245,158,11,0.2); border-radius:8px;"><div style="font-size:8px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase;">Packed</div><div style="font-family:'Outfit'; font-weight:850; font-size:18px; color:var(--warning);">14 / 14</div></div>
+          </div>
+
+          <div class="hy-note" style="border-left-color: var(--success); background: rgba(16,185,129,0.06);">
+            Nice work — the trip ran to plan. Capture highlights in your journal before reopening for edits.
+          </div>
+        </div>
+      </div>
     </aside>
 
      <!-- ── Footer status bar ───────────────────────────────────── -->
@@ -2891,31 +3070,42 @@
         // the right. Any request that isn't a real panel (or an attempt to
         // close everything) falls back to Briefing so the inspector is never
         // left empty while on the Mission Overview.
-        var validPanels = ['briefing', 'map', 'gear', 'journal', 'hydration'];
+        // Registry maps a panel name → its container element. Existing panels
+        // keep their .at-*-panel classes; new ones use [data-panel]. Any name
+        // not registered falls back to Briefing so the inspector is never empty.
+        var panelRegistry = {
+          briefing: briefingPanel,
+          map: mapPanel,
+          gear: gearPanel,
+          journal: journalPanel,
+          hydration: hydrationPanel
+        };
+        // Auto-register any panel that declares data-panel (the new widgets).
+        document.querySelectorAll('.inspector [data-panel-name]').forEach(function(p) {
+          panelRegistry[p.getAttribute('data-panel-name')] = p;
+        });
+
         function showPanel(panelName) {
           if (!inspector) return;
-
           // Never leave the inspector empty — default to Briefing.
-          if (validPanels.indexOf(panelName) === -1) panelName = 'briefing';
+          if (!panelRegistry[panelName]) panelName = 'briefing';
 
-          // Update rail icons
+          // Update rail icons (only some panels have a rail icon).
           railIcons.forEach(function(icon) {
-            icon.classList.remove('active');
-            if (icon.getAttribute('data-panel') === panelName) {
-              icon.classList.add('active');
-            }
+            icon.classList.toggle('active', icon.getAttribute('data-panel') === panelName);
           });
 
-          // Inspector panels
-          if (briefingPanel) briefingPanel.style.display = panelName === 'briefing' ? 'block' : 'none';
-          if (mapPanel) mapPanel.style.display = panelName === 'map' ? 'block' : 'none';
-          if (gearPanel) gearPanel.style.display = panelName === 'gear' ? 'block' : 'none';
-          if (journalPanel) journalPanel.style.display = panelName === 'journal' ? 'block' : 'none';
-          if (hydrationPanel) hydrationPanel.style.display = panelName === 'hydration' ? 'block' : 'none';
+          // Toggle every registered panel.
+          Object.keys(panelRegistry).forEach(function(name) {
+            var el = panelRegistry[name];
+            if (el) el.style.display = name === panelName ? 'block' : 'none';
+          });
 
           // The inspector is always shown (a panel is always open).
           inspector.style.display = '';
+          inspector.scrollTop = 0;
         }
+        window.showPanel = showPanel;
 
         // Wire rail icon clicks
         railIcons.forEach(function(icon) {

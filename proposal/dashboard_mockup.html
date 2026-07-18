@@ -62,8 +62,8 @@
       "rail    canvas  inspector"
       "footer  footer  footer";
     height: 100vh;
-    max-width: 1440px;
-    margin: 0 auto;
+    width: 100%;
+    margin: 0;
   }
 
   /* ── Top bar ─────────────────────────────────────────────────────── */
@@ -432,6 +432,48 @@
 
   .corr { color: var(--accent); }
 
+  /* ── Animated weather / celestial icons (shared with sibling mockups) ── */
+  .wx-anim { display: inline-block; transform-origin: center; will-change: transform; }
+  @media (prefers-reduced-motion: reduce) { .wx-anim { animation: none !important; } }
+  @keyframes wx-sun-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  @keyframes wx-sun-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+  @keyframes wx-cloud-drift { 0%,100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+  @keyframes wx-rain-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+  @keyframes wx-snow-fall { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+  @keyframes wx-storm-flash { 0%,92%,100% { filter: none; } 94%,98% { filter: drop-shadow(0 0 6px #fbbf24) brightness(1.3); } }
+  @keyframes wx-moon-glow { 0%,100% { filter: drop-shadow(0 0 2px rgba(167,139,250,0.4)); } 50% { filter: drop-shadow(0 0 8px rgba(167,139,250,0.8)); } }
+  @keyframes wx-star-twinkle { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.88); } }
+  .wx-anim[data-anim="sun"]   { animation: wx-sun-pulse 3.2s ease-in-out infinite; }
+  .wx-anim[data-anim="clear"] { animation: wx-sun-spin 14s linear infinite; }
+  .wx-anim[data-anim="cloud"] { animation: wx-cloud-drift 4s ease-in-out infinite; }
+  .wx-anim[data-anim="rain"]  { animation: wx-rain-bob 1.6s ease-in-out infinite; }
+  .wx-anim[data-anim="snow"]  { animation: wx-snow-fall 3s ease-in-out infinite; }
+  .wx-anim[data-anim="storm"] { animation: wx-storm-flash 4.5s ease-in-out infinite; }
+  .wx-anim[data-anim="moon"]  { animation: wx-moon-glow 4s ease-in-out infinite; }
+  .wx-anim[data-anim="star"]  { animation: wx-star-twinkle 3.5s ease-in-out infinite; }
+
+  /* ── Conditions widget sparkline ──────────────────────────────── */
+  .cond-spark { margin: 12px 0 4px; height: 44px; }
+  .cond-spark svg { width: 100%; height: 100%; display: block; }
+  .cond-spark .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .cond-spark .hi-dot { fill: var(--accent); }
+
+  /* ── Lifetime ring (inspector) ────────────────────────────────── */
+  .db-ring-row { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+  .db-ring {
+    --c: #10b981;
+    position: relative; width: 64px; height: 64px; flex-shrink: 0; border-radius: 50%;
+    background: conic-gradient(var(--c) calc(58% * 1%), rgba(255,255,255,0.09) 0);
+    display: flex; align-items: center; justify-content: center;
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c) 40%, transparent));
+  }
+  .db-ring::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: rgba(10,15,26,0.92); border: 1px solid rgba(255,255,255,0.06); }
+  .db-ring .rv { position: relative; z-index: 1; text-align: center; line-height: 1; font-family: 'Outfit'; font-weight: 850; }
+  .db-ring .rv b { font-size: 18px; color: var(--text-primary); }
+  .db-ring .rv .rl { display: block; font-size: 6px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-tertiary); margin-top: 1px; }
+  .db-ring-row .db-lead { font-family: 'Outfit'; font-weight: 850; font-size: 14px; color: var(--success); }
+  .db-ring-row .db-sub { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+
   @media (max-width: 1180px) {
     .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
     .inspector { display: none; }
@@ -749,6 +791,125 @@
   .at-toggle:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
   .at-toggle .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-tertiary); }
   .dashboard-view.active-trip .at-toggle .dot { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
+
+  /* ── Generic rail slide-in sheet (shared by Gear/Crew/Celestial/Lunar/History) ──
+     Same right-side overlay pattern as the Preferences & Favourites panels,
+     but wider to hold full inner-panel content extracted from the panels mockup. */
+  .rail-sheet { position: fixed; inset: 0; z-index: 9000; display: flex; justify-content: flex-end; pointer-events: none; visibility: hidden; }
+  .rail-sheet.open { pointer-events: auto; visibility: visible; }
+  .rail-sheet-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.55); opacity: 0; transition: opacity 0.2s ease; }
+  .rail-sheet.open .rail-sheet-backdrop { opacity: 1; }
+  .rail-sheet-panel {
+    position: relative; width: 720px; max-width: 94vw; height: 100%;
+    background: var(--bg-mid); border-left: 1px solid var(--border-strong);
+    box-shadow: -8px 0 32px rgba(0,0,0,0.45); transform: translateX(100%);
+    transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1);
+    display: flex; flex-direction: column;
+  }
+  .rail-sheet.open .rail-sheet-panel { transform: translateX(0); }
+  .rail-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .rail-sheet-head .h { display: flex; align-items: center; gap: 10px; font-family: 'Outfit'; font-weight: 800; font-size: 16px; }
+  .rail-sheet-head .h .sub { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+  .rail-sheet-close { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .rail-sheet-close:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .rail-sheet-body { flex: 1; overflow-y: auto; padding: 18px 20px 28px; }
+
+  /* Shared building blocks used by the extracted panels */
+  .eyebrow { font-size: 9px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-secondary); }
+  .chip { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 4px 9px; border-radius: 20px; font-size: 10.5px; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
+  .chip.on { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.3); color: var(--accent); }
+  .btn { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--text-primary); border-radius: 10px; padding: 9px 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .btn.primary, .btn.btn-primary { background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-color: rgba(16,185,129,0.3); color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,0.30); }
+  .btn.btn-secondary { background: rgba(255,255,255,0.04); }
+  .ph { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .ph-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 15px; margin: 0; }
+  .ph-sub { font-weight: 600; font-size: 12px; color: var(--text-secondary); }
+
+  /* Panel 4 — Gear Closet */
+  .gc-toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .gc-search { flex: 1; min-width: 200px; background: rgba(0,0,0,0.30); border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 9px 14px; color: var(--text-primary); font-family: inherit; font-size: 12px; outline: none; }
+  .gc-tabs { display: flex; gap: 6px; padding: 4px; background: rgba(0,0,0,0.20); border-radius: 99px; flex-wrap: wrap; }
+  .gc-tab { padding: 6px 12px; border-radius: 99px; font-size: 10px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-secondary); cursor: pointer; }
+  .gc-tab.on { background: var(--accent); color: var(--bg-dark); }
+  .gc-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .gc-table th { text-align: left; font-size: 9.5px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-tertiary); padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .gc-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .gc-table tr:hover td { background: rgba(6,182,212,0.04); }
+  .gc-cat-tag { display: inline-block; font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 4px; letter-spacing: 0.5px; }
+  .gc-cat-tag.shelter { background: rgba(6,182,212,0.15); color: var(--accent); }
+  .gc-cat-tag.sleep { background: rgba(167,139,250,0.15); color: var(--accent-purple); }
+  .gc-cat-tag.pack { background: rgba(245,158,11,0.15); color: var(--warning); }
+  .gc-cat-tag.clothing { background: rgba(236,72,153,0.15); color: #ec4899; }
+  .gc-table .wt { font-family: monospace; color: var(--text-tertiary); font-size: 11px; text-align: right; }
+  .pill { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); padding: 6px 12px; border-radius: 99px; font-size: 11px; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
+  .pill.on { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.3); color: var(--accent); }
+
+  /* Panel 6 — Crew */
+  .crew-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 4px; }
+  .crew-card { padding: 18px; border-radius: 14px; background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.06); transition: all 0.25s ease; }
+  .crew-card:hover { transform: translateY(-2px); border-color: rgba(139, 92, 246, 0.3); }
+  .crew-avatar { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, #a78bfa, #06b6d4); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; color: #fff; margin-bottom: 10px; font-family: 'Outfit', sans-serif; }
+  .crew-name { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px; color: #f8fafc; }
+  .crew-role { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 12px; font-family: 'Outfit', sans-serif; font-weight: 600; }
+  .crew-stat { display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.04); }
+  .crew-stat:first-of-type { border-top: none; padding-top: 0; }
+  .crew-stat span:first-child { color: #64748b; }
+
+  /* Panel 8 — Celestial Outlook */
+  .cel-filters { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; margin-bottom: 18px; }
+  .cel-timeline { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; position: relative; padding-left: 28px; }
+  .cel-timeline::before { content: ''; position: absolute; left: 11px; top: 12px; bottom: 12px; width: 2px; background: linear-gradient(180deg, rgba(6,182,212,0.4), rgba(139,92,246,0.4)); border-radius: 1px; }
+  .cel-event { position: relative; padding: 14px 18px; border-radius: 12px; background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255,255,255,0.06); }
+  .cel-event::before { content: ''; position: absolute; left: -22px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: #06b6d4; box-shadow: 0 0 0 4px rgba(6,182,212,0.15); }
+  .cel-event.meteor::before { background: #a78bfa; box-shadow: 0 0 0 4px rgba(139,92,246,0.15); }
+  .cel-event.eclipse::before { background: #f59e0b; box-shadow: 0 0 0 4px rgba(245,158,11,0.15); }
+  .cel-event.equinox::before { background: #10b981; box-shadow: 0 0 0 4px rgba(16,185,129,0.15); }
+  .cel-event-date { font-size: 10px; color: #06b6d4; text-transform: uppercase; letter-spacing: 1px; font-weight: 800; font-family: 'Outfit', sans-serif; }
+  .cel-event.meteor .cel-event-date { color: #a78bfa; }
+  .cel-event.eclipse .cel-event-date { color: #f59e0b; }
+  .cel-event.equinox .cel-event-date { color: #10b981; }
+  .cel-event-name { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 14px; color: #f8fafc; margin-top: 4px; }
+  .cel-event-desc { font-size: 12px; color: #94a3b8; margin-top: 6px; line-height: 1.5; }
+
+  /* Panel 9 — Lunar Forecast */
+  .lunar-current { padding: 18px; border-radius: 14px; background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(139,92,246,0.15)); border: 1px solid rgba(6,182,212,0.3); margin-top: 4px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .lunar-current-icon { font-size: 44px; flex-shrink: 0; }
+  .lunar-current-info { flex: 1; min-width: 0; }
+  .lunar-current-phase { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 18px; color: #f8fafc; }
+  .lunar-current-meta { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+  .lunar-current-meta.hint { color: #06b6d4; margin-top: 8px; font-weight: 600; }
+  .lunar-strip { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin-top: 20px; padding: 14px; background: rgba(15,23,42,0.4); border-radius: 14px; border: 1px solid rgba(255,255,255,0.06); }
+  .lunar-cell { aspect-ratio: 1; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 9px; color: #cbd5e1; cursor: pointer; transition: all 0.2s ease; font-family: 'Outfit', sans-serif; font-weight: 700; }
+  .lunar-cell:hover { transform: scale(1.18); z-index: 1; }
+  .lunar-cell.new { background: #0f172a; color: #475569; }
+  .lunar-cell.wax-cres { background: #1e293b; color: #94a3b8; }
+  .lunar-cell.first-q { background: #334155; color: #e2e8f0; }
+  .lunar-cell.wax-gib { background: #475569; color: #f1f5f9; }
+  .lunar-cell.full { background: linear-gradient(135deg, #f8fafc, #cbd5e1); color: #0f172a; font-weight: 800; }
+  .lunar-cell.wan-gib { background: #475569; color: #f1f5f9; }
+  .lunar-cell.last-q { background: #334155; color: #e2e8f0; }
+  .lunar-cell.wan-cres { background: #1e293b; color: #94a3b8; }
+  .lunar-callout { display: flex; gap: 16px; margin-top: 14px; align-items: center; flex-wrap: wrap; }
+  .lunar-callout-label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; font-family: 'Outfit', sans-serif; font-weight: 700; }
+  .lunar-good-day { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #10b981; padding: 5px 12px; border-radius: 100px; font-size: 11px; font-weight: 700; font-family: 'Outfit', sans-serif; }
+
+  /* Panel 10 — History */
+  .history-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 4px; }
+  .stat-tile { padding: 16px 12px; border-radius: 12px; background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.06); text-align: center; }
+  .stat-value { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 24px; color: #06b6d4; line-height: 1; }
+  .stat-label { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-top: 6px; font-family: 'Outfit', sans-serif; font-weight: 700; }
+  .history-filters { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+  .history-list { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+  .history-trip { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; padding: 14px 18px; border-radius: 12px; background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.06); align-items: center; transition: all 0.2s ease; }
+  .history-trip:hover { transform: translateX(2px); border-color: rgba(6,182,212,0.3); background: rgba(15,23,42,0.5); }
+  .history-date { display: flex; flex-direction: column; align-items: center; min-width: 56px; padding: 8px 6px; border-radius: 8px; background: rgba(6,182,212,0.10); border: 1px solid rgba(6,182,212,0.2); }
+  .history-date-d { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 18px; color: #06b6d4; line-height: 1; }
+  .history-date-m { font-size: 9px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 4px; font-weight: 700; }
+  .history-info { min-width: 0; }
+  .history-name { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 14px; color: #f8fafc; }
+  .history-loc { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+  .history-stats-mini { display: flex; gap: 14px; font-size: 11px; color: #cbd5e1; }
+  .history-stat { display: flex; align-items: center; gap: 4px; }
 </style>
 <script>
   // UX improvement: Details toggle + More-actions dropdown wiring.
@@ -886,6 +1047,58 @@
         if (e.key === 'Escape' && favPanel.classList.contains('open')) {
           closeFavPanel();
         }
+      });
+    });
+  })();
+
+  // Rail slide-in sheets — extracted inner panels (Gear / Crew / Celestial / Lunar / History)
+  (function () {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('DOMContentLoaded', function () {
+      var sheets = Array.prototype.slice.call(document.querySelectorAll('.rail-sheet'));
+      var lastFocused = null;
+
+      function openSheet(id) {
+        var sheet = document.getElementById('sheet-' + id);
+        if (!sheet) return;
+        lastFocused = document.activeElement;
+        sheet.classList.add('open');
+        sheet.setAttribute('aria-hidden', 'false');
+        var focusable = sheet.querySelector('.rail-sheet-close, button, input, [tabindex]');
+        if (focusable) focusable.focus();
+      }
+      function closeSheet(sheet) {
+        sheet.classList.remove('open');
+        sheet.setAttribute('aria-hidden', 'true');
+        if (lastFocused && lastFocused.focus) lastFocused.focus();
+      }
+
+      // Rail icons trigger sheets via data-sheet
+      Array.prototype.slice.call(document.querySelectorAll('.rail-icon[data-sheet]')).forEach(function (icon) {
+        icon.addEventListener('click', function (e) {
+          e.preventDefault();
+          openSheet(icon.getAttribute('data-sheet'));
+        });
+        icon.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openSheet(icon.getAttribute('data-sheet'));
+          }
+        });
+      });
+
+      // Close on backdrop / close button
+      sheets.forEach(function (sheet) {
+        Array.prototype.slice.call(sheet.querySelectorAll('[data-sheet-close]')).forEach(function (btn) {
+          btn.addEventListener('click', function () { closeSheet(sheet); });
+        });
+      });
+
+      // Escape closes any open sheet; only intercept when one is open
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        var open = sheets.filter(function (s) { return s.classList.contains('open'); });
+        if (open.length) closeSheet(open[open.length - 1]);
       });
     });
   })();
@@ -1062,23 +1275,23 @@
         🌟
         <span class="rail-tooltip">Favourites</span>
       </div>
-      <div class="rail-icon">
+      <div class="rail-icon" data-sheet="gear-closet" role="button" tabindex="0" aria-label="Gear Closet">
         📦
         <span class="rail-tooltip">Gear Closet</span>
       </div>
-      <div class="rail-icon">
+      <div class="rail-icon" data-sheet="crew" role="button" tabindex="0" aria-label="Crew">
         🧥
         <span class="rail-tooltip">Crew</span>
       </div>
-      <div class="rail-icon">
+      <div class="rail-icon" data-sheet="celestial" role="button" tabindex="0" aria-label="Celestial Outlook">
         🌌
         <span class="rail-tooltip">Celestial Outlook</span>
       </div>
-      <div class="rail-icon">
+      <div class="rail-icon" data-sheet="lunar" role="button" tabindex="0" aria-label="Lunar Forecast">
         🌙
         <span class="rail-tooltip">Lunar Forecast</span>
       </div>
-      <div class="rail-icon">
+      <div class="rail-icon" data-sheet="history" role="button" tabindex="0" aria-label="Trip History">
         📋
         <span class="rail-tooltip">Trip History</span>
       </div>
@@ -1131,8 +1344,21 @@
             <span class="w-meta">📍 Mt Whitney, CA</span>
           </div>
           <div style="display: flex; align-items: baseline; gap: 10px;">
-            <span class="cond-temp">18°</span>
+            <span class="cond-temp"><span class="wx-anim" data-anim="sun">☀️</span> 18°</span>
             <span style="font-size: 11px; color: var(--text-secondary);">feels 14° · partly cloudy</span>
+          </div>
+          <div class="cond-spark" aria-hidden="true">
+            <svg viewBox="0 0 100 44" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="dbWxFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M6,30 L37,22 L68,16 L99,8 L99,44 L6,44 Z" fill="url(#dbWxFill)"/>
+              <polyline class="line" points="6,30 37,22 68,16 99,8" />
+              <circle class="hi-dot" cx="99" cy="8" r="2.4" />
+            </svg>
           </div>
           <div class="cond-grid">
             <div class="cond-cell"><div class="k">Wind</div><div class="v">18 km/h</div></div>
@@ -1236,6 +1462,14 @@
             <span class="title">Lifetime Stats</span>
           </div>
           <span class="ic">Pathfinder</span>
+        </div>
+
+        <div class="db-ring-row">
+          <div class="db-ring"><span class="rv"><b>14</b><span class="rl">trips</span></span></div>
+          <div>
+            <div class="db-lead">Steady streak</div>
+            <div class="db-sub">3 trips this season · +12% distance YoY.</div>
+          </div>
         </div>
 
         <div class="stat-row">
@@ -1470,6 +1704,302 @@
     
   </div><!-- /.dashboard-view -->
 
+  <!-- ── Rail slide-in sheets: extracted inner panels ───────────── -->
+  <!-- Panel 4 — Gear Closet -->
+  <div class="rail-sheet" id="sheet-gear-closet" aria-hidden="true" role="dialog" aria-label="Gear Closet">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">📦 Gear Closet <span class="sub">Master inventory</span></div>
+        <button class="rail-sheet-close" data-sheet-close aria-label="Close Gear Closet">✕</button>
+      </div>
+      <div class="rail-sheet-body">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap;">
+          <div>
+            <div class="eyebrow">Master Inventory</div>
+            <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; margin-top: 4px;">142 items · 28.6 kg total</div>
+          </div>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn">📥 Import CSV</button>
+            <button class="btn">📤 Export</button>
+            <button class="btn primary">+ Add item</button>
+          </div>
+        </div>
+        <div class="gc-toolbar">
+          <input type="text" class="gc-search" placeholder="🔍 Search 142 items…" aria-label="Search gear">
+          <div class="gc-tabs" role="tablist" aria-label="Gear category">
+            <div class="gc-tab on" role="tab" aria-selected="true">All</div>
+            <div class="gc-tab" role="tab">Shelter</div>
+            <div class="gc-tab" role="tab">Sleep</div>
+            <div class="gc-tab" role="tab">Pack</div>
+            <div class="gc-tab" role="tab">Clothing</div>
+            <div class="gc-tab" role="tab">Cook</div>
+            <div class="gc-tab" role="tab">Water</div>
+            <div class="gc-tab" role="tab">Misc</div>
+          </div>
+        </div>
+        <table class="gc-table" role="table" aria-label="Gear inventory">
+          <thead>
+            <tr><th>Item</th><th>Category</th><th>Notes</th><th style="text-align: right;">Weight</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr><td>🏕️ <strong>ZPacks Plex Solo</strong></td><td><span class="gc-cat-tag shelter">SHELTER</span></td><td class="muted">Trekking pole tent, 1P</td><td class="wt">510 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
+            <tr><td>🛏️ <strong>NeoAir XLite NXT</strong></td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td class="muted">Insulated inflatable pad, R=4.5</td><td class="wt">354 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
+            <tr><td>🛌 <strong>Aegismax 20°F quilt</strong></td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td class="muted">Down quilt, 850fp</td><td class="wt">540 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
+            <tr><td>🎒 <strong>ULA Circuit 68L</strong></td><td><span class="gc-cat-tag pack">PACK</span></td><td class="muted">Frameless backpack</td><td class="wt">1.20 kg</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
+            <tr><td>👕 <strong>Patagonia DAS puffy</strong></td><td><span class="gc-cat-tag clothing">CLOTHING</span></td><td class="muted">Static insulation</td><td class="wt">285 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
+            <tr><td>🔥 <strong>MSR PocketRocket 2</strong></td><td><span class="gc-cat-tag shelter">COOK</span></td><td class="muted">Canister stove</td><td class="wt">73 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
+            <tr><td>💧 <strong>Sawyer Squeeze</strong></td><td><span class="gc-cat-tag shelter">WATER</span></td><td class="muted">Hollow-fiber filter</td><td class="wt">85 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
+          </tbody>
+        </table>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 10.5px; color: var(--text-tertiary);">
+          <span>Showing 7 of 142 items</span>
+          <div style="display: flex; gap: 6px;">
+            <span class="pill">← Prev</span>
+            <span class="pill on">1</span>
+            <span class="pill">2</span>
+            <span class="pill">3</span>
+            <span class="pill">Next →</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 6 — Crew -->
+  <div class="rail-sheet" id="sheet-crew" aria-hidden="true" role="dialog" aria-label="Adventure Crew">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">🧥 Adventure Crew <span class="sub">4 active members</span></div>
+        <button class="rail-sheet-close" data-sheet-close aria-label="Close Crew">✕</button>
+      </div>
+      <div class="rail-sheet-body">
+        <div class="ph">
+          <h3 class="ph-title">👥 Adventure Crew · <span class="ph-sub">4 active members</span></h3>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-secondary">📨 Invite</button>
+            <button class="btn btn-primary">+ Add member</button>
+          </div>
+        </div>
+        <div class="crew-grid" role="list">
+          <div class="crew-card" role="listitem">
+            <div class="crew-avatar" aria-hidden="true">MA</div>
+            <div class="crew-name">María A.</div>
+            <div class="crew-role">⚡ Trip leader · 🥾 Hiking</div>
+            <div class="crew-stat"><span>📍 Home base</span><span>Madrid, ES</span></div>
+            <div class="crew-stat"><span>🎒 Pack weight</span><span>6.2 kg</span></div>
+            <div class="crew-stat"><span>📅 Last trip</span><span>3 days ago</span></div>
+            <div class="crew-stat"><span>⭐ Trips together</span><span>14</span></div>
+          </div>
+          <div class="crew-card" role="listitem">
+            <div class="crew-avatar" style="background: linear-gradient(135deg, #06b6d4, #10b981);" aria-hidden="true">JK</div>
+            <div class="crew-name">Jonas K.</div>
+            <div class="crew-role">🧭 Navigator · 🚴 Cycling</div>
+            <div class="crew-stat"><span>📍 Home base</span><span>Berlin, DE</span></div>
+            <div class="crew-stat"><span>🎒 Pack weight</span><span>8.4 kg</span></div>
+            <div class="crew-stat"><span>📅 Last trip</span><span>1 week ago</span></div>
+            <div class="crew-stat"><span>⭐ Trips together</span><span>9</span></div>
+          </div>
+          <div class="crew-card" role="listitem">
+            <div class="crew-avatar" style="background: linear-gradient(135deg, #f59e0b, #ef4444);" aria-hidden="true">SP</div>
+            <div class="crew-name">Sara P.</div>
+            <div class="crew-role">📸 Photographer · 🥾 Hiking</div>
+            <div class="crew-stat"><span>📍 Home base</span><span>Porto, PT</span></div>
+            <div class="crew-stat"><span>🎒 Pack weight</span><span>7.1 kg</span></div>
+            <div class="crew-stat"><span>📅 Last trip</span><span>2 weeks ago</span></div>
+            <div class="crew-stat"><span>⭐ Trips together</span><span>22</span></div>
+          </div>
+          <div class="crew-card" role="listitem">
+            <div class="crew-avatar" style="background: linear-gradient(135deg, #10b981, #06b6d4);" aria-hidden="true">RT</div>
+            <div class="crew-name">Ravi T.</div>
+            <div class="crew-role">🍳 Cook · 🏃 Trail running</div>
+            <div class="crew-stat"><span>📍 Home base</span><span>Bangalore, IN</span></div>
+            <div class="crew-stat"><span>🎒 Pack weight</span><span>3.8 kg</span></div>
+            <div class="crew-stat"><span>📅 Last trip</span><span>Yesterday</span></div>
+            <div class="crew-stat"><span>⭐ Trips together</span><span>5</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 8 — Celestial Outlook -->
+  <div class="rail-sheet" id="sheet-celestial" aria-hidden="true" role="dialog" aria-label="Celestial Outlook">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">🔭 Celestial Outlook <span class="sub">Next 90 days</span></div>
+        <button class="rail-sheet-close" data-sheet-close aria-label="Close Celestial Outlook">✕</button>
+      </div>
+      <div class="rail-sheet-body">
+        <div class="ph">
+          <h3 class="ph-title">🔭 Celestial Events · <span class="ph-sub">Next 90 days</span></h3>
+          <button class="btn btn-secondary">📅 Add to calendar</button>
+        </div>
+        <div class="cel-filters" role="group" aria-label="Filter events by type">
+          <button class="chip on">All (7)</button>
+          <button class="chip">🌅 Sun (2)</button>
+          <button class="chip">🌙 Moon (3)</button>
+          <button class="chip">☄️ Meteors (1)</button>
+          <button class="chip">🌑 Eclipses (1)</button>
+        </div>
+        <div class="cel-timeline" role="list">
+          <div class="cel-event" role="listitem">
+            <div class="cel-event-date">JUL 22 · 04:14 UTC</div>
+            <div class="cel-event-name">🌕 Buck Moon (Full)</div>
+            <div class="cel-event-desc">Peak illumination at 04:14 UTC. Best viewing after moonrise (21:32 local). Brightest night of the month — photography-friendly.</div>
+          </div>
+          <div class="cel-event meteor" role="listitem">
+            <div class="cel-event-date">AUG 12–13 · PEAK 02:00–04:30 LOCAL</div>
+            <div class="cel-event-name">☄️ Perseid Meteor Shower</div>
+            <div class="cel-event-desc">Up to 100 meteors/hour at peak. Best viewing in the Northern Hemisphere. New moon = dark skies ideal. Plan a high-elevation campout.</div>
+          </div>
+          <div class="cel-event eclipse" role="listitem">
+            <div class="cel-event-date">SEP 7 · 18:11 UTC · PARTIAL</div>
+            <div class="cel-event-name">🌑 Lunar Eclipse (Partial)</div>
+            <div class="cel-event-desc">Visible from Europe, Africa, Asia. Maximum magnitude 0.65 — visible to the naked eye with clear skies. No glasses needed.</div>
+          </div>
+          <div class="cel-event equinox" role="listitem">
+            <div class="cel-event-date">SEP 22 · 12:44 UTC</div>
+            <div class="cel-event-name">🍂 Autumnal Equinox</div>
+            <div class="cel-event-desc">Equal day and night. Northern Hemisphere days start getting shorter. Plan shoulder-season trips — cooler temps, fewer crowds.</div>
+          </div>
+          <div class="cel-event eclipse" role="listitem">
+            <div class="cel-event-date">OCT 14 · 17:55 UTC · ANNULAR</div>
+            <div class="cel-event-name">🌞 Annular Solar Eclipse</div>
+            <div class="cel-event-desc">"Ring of fire" visible across the western US. Partial eclipse visible from most of North America. Use solar glasses.</div>
+          </div>
+          <div class="cel-event" role="listitem">
+            <div class="cel-event-date">OCT 17 · 11:26 UTC</div>
+            <div class="cel-event-name">🌕 Hunter's Moon (Full)</div>
+            <div class="cel-event-desc">First full moon after Harvest Moon. Bright trails at night — reduce headlamp use. Photography: low-angle moonlight on fall foliage.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 9 — Lunar Forecast -->
+  <div class="rail-sheet" id="sheet-lunar" aria-hidden="true" role="dialog" aria-label="Lunar Forecast">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">🌙 Lunar Forecast <span class="sub">60-day</span></div>
+        <button class="rail-sheet-close" data-sheet-close aria-label="Close Lunar Forecast">✕</button>
+      </div>
+      <div class="rail-sheet-body">
+        <div class="ph">
+          <h3 class="ph-title">🌙 60-Day Lunar Forecast · <span class="ph-sub">Jul 16 – Sep 13, 2026</span></h3>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-secondary">⬅ Prev 60</button>
+            <button class="btn btn-secondary">Next 60 ➡</button>
+          </div>
+        </div>
+        <div class="lunar-current">
+          <div class="lunar-current-icon" aria-hidden="true">🌖</div>
+          <div class="lunar-current-info">
+            <div class="lunar-current-phase">Waning Gibbous · 72% illuminated</div>
+            <div class="lunar-current-meta">Moonrise 22:48 · Moonset 09:12 · Peak at 03:24 local</div>
+            <div class="lunar-current-meta hint">✓ Good for night hiking — but bright moonlight washes out stars</div>
+          </div>
+          <button class="btn btn-primary">View full calendar →</button>
+        </div>
+        <div class="lunar-strip" role="list" aria-label="Moon phase calendar, showing 20 of 60 days">
+          <div class="lunar-cell wax-gib" role="listitem" title="Jul 16 · Waxing Gibbous · 78%">16</div>
+          <div class="lunar-cell wax-gib" role="listitem" title="Jul 17 · Waxing Gibbous · 85%">17</div>
+          <div class="lunar-cell wax-gib" role="listitem" title="Jul 18 · Waxing Gibbous · 91%">18</div>
+          <div class="lunar-cell wax-gib" role="listitem" title="Jul 19 · Waxing Gibbous · 96%">19</div>
+          <div class="lunar-cell full" role="listitem" title="Jul 20 · Full Moon · 100%">20</div>
+          <div class="lunar-cell full" role="listitem" title="Jul 21 · Full Moon · 99%">21</div>
+          <div class="lunar-cell wan-gib" role="listitem" title="Jul 22 · Buck Moon · 96%">22</div>
+          <div class="lunar-cell wan-gib" role="listitem" title="Jul 23 · Waning Gibbous · 91%">23</div>
+          <div class="lunar-cell wan-gib" role="listitem" title="Jul 24 · Waning Gibbous · 84%">24</div>
+          <div class="lunar-cell last-q" role="listitem" title="Jul 25 · Last Quarter · 75%">25</div>
+          <div class="lunar-cell last-q" role="listitem" title="Jul 26 · Last Quarter · 65%">26</div>
+          <div class="lunar-cell wan-cres" role="listitem" title="Jul 27 · Waning Crescent · 54%">27</div>
+          <div class="lunar-cell wan-cres" role="listitem" title="Jul 28 · Waning Crescent · 43%">28</div>
+          <div class="lunar-cell wan-cres" role="listitem" title="Jul 29 · Waning Crescent · 32%">29</div>
+          <div class="lunar-cell wan-cres" role="listitem" title="Jul 30 · Waning Crescent · 22%">30</div>
+          <div class="lunar-cell wan-cres" role="listitem" title="Jul 31 · Waning Crescent · 13%">31</div>
+          <div class="lunar-cell new" role="listitem" title="Aug 1 · New Moon · 5%">1</div>
+          <div class="lunar-cell wax-cres" role="listitem" title="Aug 2 · Waxing Crescent · 11%">2</div>
+          <div class="lunar-cell wax-cres" role="listitem" title="Aug 3 · Waxing Crescent · 19%">3</div>
+          <div class="lunar-cell first-q" role="listitem" title="Aug 4 · First Quarter · 28%">4</div>
+        </div>
+        <div class="lunar-callout">
+          <div class="lunar-callout-label">Best dark-sky days:</div>
+          <span class="lunar-good-day">🌑 Aug 1–4 · New Moon week</span>
+          <span class="lunar-good-day">🌑 Aug 30 – Sep 2 · New Moon week</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 10 — Trip History -->
+  <div class="rail-sheet" id="sheet-history" aria-hidden="true" role="dialog" aria-label="Trip History">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">📚 Trip History <span class="sub">28 logged</span></div>
+        <button class="rail-sheet-close" data-sheet-close aria-label="Close Trip History">✕</button>
+      </div>
+      <div class="rail-sheet-body">
+        <div class="ph">
+          <h3 class="ph-title">📚 Past Trips · <span class="ph-sub">28 logged</span></h3>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-secondary">📤 Export CSV</button>
+            <button class="btn btn-secondary">🗺️ View on map</button>
+          </div>
+        </div>
+        <div class="history-stats" role="group" aria-label="Lifetime stats summary">
+          <div class="stat-tile"><div class="stat-value">28</div><div class="stat-label">Total Trips</div></div>
+          <div class="stat-tile"><div class="stat-value">412<span style="font-size: 14px; color: #94a3b8;"> km</span></div><div class="stat-label">Distance</div></div>
+          <div class="stat-tile"><div class="stat-value">28.4<span style="font-size: 14px; color: #94a3b8;"> km</span></div><div class="stat-label">Elevation</div></div>
+          <div class="stat-tile"><div class="stat-value">186<span style="font-size: 14px; color: #94a3b8;"> hrs</span></div><div class="stat-label">Time Out</div></div>
+        </div>
+        <div class="history-filters" role="group" aria-label="Filter trips by year">
+          <button class="chip on">All time</button>
+          <button class="chip">2026 (4)</button>
+          <button class="chip">2025 (12)</button>
+          <button class="chip">2024 (8)</button>
+          <button class="chip">2023 (4)</button>
+        </div>
+        <div class="history-list" role="list">
+          <div class="history-trip" role="listitem">
+            <div class="history-date"><div class="history-date-d">14</div><div class="history-date-m">Jul</div></div>
+            <div class="history-info"><div class="history-name">4-Day Sierra Loop</div><div class="history-loc">📍 Mt. Whitney, CA · with María, Sara</div></div>
+            <div class="history-stats-mini"><span class="history-stat">📏 48 km</span><span class="history-stat">⛰️ 3.2 km</span><span class="history-stat">⏱️ 28 hrs</span></div>
+          </div>
+          <div class="history-trip" role="listitem">
+            <div class="history-date"><div class="history-date-d">28</div><div class="history-date-m">Jun</div></div>
+            <div class="history-info"><div class="history-name">Tour du Mont Blanc — Stage 3</div><div class="history-loc">📍 Chamonix → Courmayeur · solo</div></div>
+            <div class="history-stats-mini"><span class="history-stat">📏 24 km</span><span class="history-stat">⛰️ 1.8 km</span><span class="history-stat">⏱️ 11 hrs</span></div>
+          </div>
+          <div class="history-trip" role="listitem">
+            <div class="history-date"><div class="history-date-d">12</div><div class="history-date-m">Jun</div></div>
+            <div class="history-info"><div class="history-name">Cascade Loop Overnight</div><div class="history-loc">📍 North Cascades NP · with Jonas, Ravi</div></div>
+            <div class="history-stats-mini"><span class="history-stat">📏 32 km</span><span class="history-stat">⛰️ 1.4 km</span><span class="history-stat">⏱️ 16 hrs</span></div>
+          </div>
+          <div class="history-trip" role="listitem">
+            <div class="history-date"><div class="history-date-d">24</div><div class="history-date-m">May</div></div>
+            <div class="history-info"><div class="history-name">Hadrian's Wall Path — Day 5</div><div class="history-loc">📍 Once Brewed → Wallsend · solo</div></div>
+            <div class="history-stats-mini"><span class="history-stat">📏 28 km</span><span class="history-stat">⛰️ 0.4 km</span><span class="history-stat">⏱️ 9 hrs</span></div>
+          </div>
+          <div class="history-trip" role="listitem">
+            <div class="history-date"><div class="history-date-d">06</div><div class="history-date-m">May</div></div>
+            <div class="history-info"><div class="history-name">Joshua Tree Weekend</div><div class="history-loc">📍 Joshua Tree NP · with Sara</div></div>
+            <div class="history-stats-mini"><span class="history-stat">📏 18 km</span><span class="history-stat">⛰️ 0.6 km</span><span class="history-stat">⏱️ 12 hrs</span></div>
+          </div>
+          <div class="history-trip" role="listitem">
+            <div class="history-date"><div class="history-date-d">18</div><div class="history-date-m">Apr</div></div>
+            <div class="history-info"><div class="history-name">Annapurna Base Camp Trek</div><div class="history-loc">📍 Pokhara → ABC · with Ravi, María</div></div>
+            <div class="history-stats-mini"><span class="history-stat">📏 64 km</span><span class="history-stat">⛰️ 4.1 km</span><span class="history-stat">⏱️ 42 hrs</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
 
 </body>
