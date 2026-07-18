@@ -456,6 +456,22 @@ var DASH_INSPECTOR_TEMPLATE = LIFETIME_STATS_CARD_TEMPLATE + ACHIEVEMENTS_CARD_T
 // When the slot is missing (test sandbox, minimal env), the fallback template
 // wraps the canvas + inspector in .dashboard-view-wrapper (the pre-P2.11
 // 2-col layout) so the dashboard never shows a blank right pane.
+
+// --- P2.12: Hero-to-header split ---
+// HERO_TEMPLATE is now mounted into the shell's dedicated #shell-header
+// slot (grid-area: "header", spans all 3 columns above rail/canvas/inspector)
+// instead of staying inside the canvas column. Mirrors
+// proposal/dashboard_mockup.html's `<section class="hero">` which sits
+// above the rail/canvas/inspector row. Without this split the inspector
+// column — a sibling of canvas in the same grid row — extends to the
+// top of the canvas row, visually "taking space" of the hero even though
+// they share zero pixels.
+//
+// DASHBOARD_HEADER_TEMPLATE  → just HERO_TEMPLATE (rendered into #shell-header).
+// DASHBOARD_CANVAS_TEMPLATE → CANVAS_HEAD + WIDGET_GRID (rendered into #shell-canvas).
+// DASHBOARD_TEMPLATE         → concatenation of both (kept for the no-shell fallback).
+var DASHBOARD_HEADER_TEMPLATE = HERO_TEMPLATE;
+var DASHBOARD_CANVAS_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
 var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
 var DASHBOARD_TEMPLATE_FALLBACK = '<div class="dashboard-view-wrapper">' + DASHBOARD_TEMPLATE + '<aside id="dashboard-inspector" class="dashboard-inspector">' + DASH_INSPECTOR_TEMPLATE + '</aside></div>';
 
@@ -696,13 +712,48 @@ function globalMountDashboardView(canvasEl, props) {
   // Prefer the shell's #shell-inspector grid column. Fallback to inline
   // rendering inside .dashboard-view-wrapper when the slot is missing.
   const hasInspectorSlot = (typeof window !== 'undefined' && window.globalRightInspector && window.globalRightInspector.container);
-  const template = hasInspectorSlot ? DASHBOARD_TEMPLATE : DASHBOARD_TEMPLATE_FALLBACK;
+  // --- P2.12: Hero-to-header slot probe ---
+  // When the shell's #shell-header slot is present, the canvas template
+  // is split (hero goes to header, canvas head + widgets stay in canvas).
+  // Header-less envs (test sandbox, pre-shell legacy) keep the original
+  // concatenated DASHBOARD_TEMPLATE so all selectors still resolve
+  // inside the canvas element exactly as before.
+  const hasShellHeaderSlot = (typeof document !== 'undefined' && !!document.getElementById('shell-header'));
+  const template = hasInspectorSlot
+    ? (hasShellHeaderSlot ? DASHBOARD_CANVAS_TEMPLATE : DASHBOARD_TEMPLATE)
+    : DASHBOARD_TEMPLATE_FALLBACK;
 
   // Apply i18n first so the final innerHTML is locale-correct.
   const localized = applyI18n(template, locale);
 
+  // --- P2.12: Hero-to-header split — write the hero into #shell-header ---
+  // The shell's #shell-header slot's grid-area ("header") spans all 3
+  // columns above the rail/canvas/inspector row, so the rendered hero
+  // sits ABOVE the inspector in pure CSS — the inspector no longer
+  // extends upward into the hero's vertical extent. Cleared first to
+  // avoid stacking a stale banner from a prior dashboard mount (e.g.
+  // mode flip + re-mount without full page reload).
+  const headerEl = (typeof document !== 'undefined') ? document.getElementById('shell-header') : null;
+  if (headerEl) {
+    try {
+      headerEl.innerHTML = applyI18n(DASHBOARD_HEADER_TEMPLATE, locale);
+    } catch (_) {
+      try { headerEl.innerHTML = DASHBOARD_HEADER_TEMPLATE; } catch (_) { /* best-effort */ }
+    }
+    try {
+      headerEl.querySelectorAll('.dashboard-active-trip-banner').forEach(function (n) {
+        if (n && n.parentNode) n.parentNode.removeChild(n);
+      });
+    } catch (_) { /* non-blocking */ }
+  }
+
   // Insert into the canvas.
   canvasEl.innerHTML = localized;
+
+  // Post-render hero query root: scope hero-scope lookups to wherever
+  // the hero actually lives. With shell header slot → headerEl;
+  // fallback / no-shell envs → canvasEl (hero still inline there).
+  const heroRoot = headerEl || canvasEl;
 
   // If the inspector slot is available, push the inspector content there
   // and open the slot. The shell's CSS handles the 420px width transition.
@@ -730,7 +781,9 @@ function globalMountDashboardView(canvasEl, props) {
   // - Add the time-of-day gradient class to the h1.
   // - Set the hero emoji.
   // - Fill in the stats data-bind spans.
-  const h1 = canvasEl.querySelector('#dashboard-hero-heading');
+  // P2.12: hero lives in #shell-header when the slot is present, so all
+  // hero-scoped queries go through `heroRoot` (headerEl || canvasEl).
+  const h1 = heroRoot.querySelector('#dashboard-hero-heading');
   if (h1) {
     // Strip placeholder class + apply the time-of-day class.
     h1.className = time.className;
@@ -741,33 +794,36 @@ function globalMountDashboardView(canvasEl, props) {
       if (greeting) h1.textContent = greeting;
     } catch (_) { /* fallback — leave the rendered text as-is */ }
   }
-  const emojiEl = canvasEl.querySelector('[data-bind="hero-emoji"]');
+  const emojiEl = heroRoot.querySelector('[data-bind="hero-emoji"]');
   if (emojiEl) emojiEl.textContent = time.emoji;
-  const tripsEl = canvasEl.querySelector('[data-bind="trips-count"]');
+  const tripsEl = heroRoot.querySelector('[data-bind="trips-count"]');
   if (tripsEl) tripsEl.textContent = String(stats.tripsCount);
-  const kmEl = canvasEl.querySelector('[data-bind="total-km"]');
+  const kmEl = heroRoot.querySelector('[data-bind="total-km"]');
   if (kmEl) kmEl.textContent = String(stats.totalKm);
-  const levelEl = canvasEl.querySelector('[data-bind="level"]');
+  const levelEl = heroRoot.querySelector('[data-bind="level"]');
   if (levelEl) levelEl.textContent = stats.level;
 
   // Populate expanded hero detail chips.
-  const locationEl = canvasEl.querySelector('#dashboard-hero-location-chip [data-bind="hero-location"]');
+  const locationEl = heroRoot.querySelector('#dashboard-hero-location-chip [data-bind="hero-location"]');
   if (locationEl) locationEl.textContent = getHomeLocationName();
-  const sunriseEl = canvasEl.querySelector('#dashboard-hero-sunrise-chip [data-bind="hero-sunrise"]');
+  const sunriseEl = heroRoot.querySelector('#dashboard-hero-sunrise-chip [data-bind="hero-sunrise"]');
   if (sunriseEl) {
     var sunrise = computeSunrise();
     if (sunrise) sunriseEl.textContent = sunrise;
   }
-  const syncEl = canvasEl.querySelector('#dashboard-hero-sync-chip [data-bind="hero-sync"]');
+  const syncEl = heroRoot.querySelector('#dashboard-hero-sync-chip [data-bind="hero-sync"]');
   if (syncEl) syncEl.textContent = 'synced';
 
   // D.5 PR-N — Active-trip indicator banner.
   // Shows when a trip draft exists (user created a trip via CREATE TRIP).
   // The CTA switches from dashboard back to deployed (active trip) mode.
+  // P2.12: banner appends inside the hero slot (headerEl when shell
+  // present, canvasEl otherwise) — heroRoot.querySelector('.dashboard-hero-card')
+  // resolves correctly in either layout.
   try {
     const draft = globalGetDesignerDraft();
     if (draft) {
-      const heroCard = canvasEl.querySelector('.dashboard-hero-card');
+      const heroCard = heroRoot.querySelector('.dashboard-hero-card');
       if (heroCard && heroCard.parentNode) {
         const banner = document.createElement('div');
         banner.className = 'dashboard-active-trip-banner';
@@ -813,7 +869,9 @@ function globalMountDashboardView(canvasEl, props) {
   // vm.runInContext test sandboxes that don't expose addEventListener as a
   // global, even though mock nodes do expose it per-instance. Checking the
   // element's own method is also more semantically correct.
-  const planNew = canvasEl.querySelector('#dashboard-btn-plan-new');
+  // P2.12: hero buttons live in #shell-header when slot is present, so
+  // query through heroRoot (headerEl || canvasEl) — same probes as above.
+  const planNew = heroRoot.querySelector('#dashboard-btn-plan-new');
   if (planNew && typeof planNew.addEventListener === 'function') {
     planNew.addEventListener('click', function () {
       // P2.10-fix v3 — SINGLE SOURCE OF TRUTH: flip the shell mode.
@@ -843,7 +901,7 @@ function globalMountDashboardView(canvasEl, props) {
   // Resume Draft: enabled when at least one draft exists; click loads the
   // most recent draft + switches to the setup tab + shows a confirmation
   // toast. Disabled state stays aria-disabled so screen readers announce it.
-  const resumeBtn = canvasEl.querySelector('#dashboard-btn-resume');
+  const resumeBtn = heroRoot.querySelector('#dashboard-btn-resume');
   if (resumeBtn && typeof resumeBtn.addEventListener === 'function') {
     let draftsCount = 0;
     let mostRecentName = '';
@@ -929,7 +987,7 @@ function globalMountDashboardView(canvasEl, props) {
   // window.globalClickSelectFile() (defined in src/components/AllGearManager.html)
   // which opens the file picker that drives window.GearDataImporter.parseCSV.
   // Show a confirmation toast after the picker opens.
-  const importBtn = canvasEl.querySelector('#dashboard-btn-import');
+  const importBtn = heroRoot.querySelector('#dashboard-btn-import');
   if (importBtn && typeof importBtn.addEventListener === 'function') {
     if (typeof importBtn.removeAttribute === 'function') { importBtn.removeAttribute('aria-disabled'); }
     importBtn.setAttribute('title', 'Import gear or trip data from a CSV file');
