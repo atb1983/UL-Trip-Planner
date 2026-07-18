@@ -902,6 +902,122 @@
     .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
     .inspector { display: none; }
   }
+
+  /* ── Overview Panel ─────────────────────────────────────────────── */
+  .overview-panel { display: flex; flex-direction: column; gap: 12px; }
+  .ov-hero {
+    background: linear-gradient(135deg, rgba(6,182,212,0.12) 0%, rgba(59,130,246,0.06) 100%);
+    border: 1px solid rgba(6,182,212,0.25);
+    border-radius: var(--radius-xl);
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .ov-hero::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-blue) 50%, var(--accent-purple) 100%);
+    opacity: 0.9;
+  }
+  .ov-hero-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .ov-hero-icon {
+    width: 48px; height: 48px; border-radius: 14px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.25), rgba(59,130,246,0.15));
+    border: 1px solid rgba(6,182,212,0.35);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 0 24px rgba(6,182,212,0.2);
+  }
+  .ov-hero-title { font-family: 'Outfit'; font-weight: 850; font-size: 18px; letter-spacing: -0.2px; }
+  .ov-hero-sub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .ov-hero-meta { display: flex; gap: 10px; flex-wrap: wrap; }
+  .ov-metric {
+    flex: 1; min-width: 80px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .ov-metric-label { font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; }
+  .ov-metric-value { font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: var(--text-primary); }
+  .ov-metric-value.accent { color: var(--accent); }
+  .ov-metric-value.success { color: var(--success); }
+  .ov-metric-value.warning { color: var(--warning); }
+
+  .ov-card {
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: all 0.2s ease;
+  }
+  .ov-card:hover { border-color: rgba(255,255,255,0.15); transform: translateY(-1px); }
+  .ov-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .ov-card-title { font-family: 'Outfit'; font-weight: 800; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+  .ov-card-body { display: flex; flex-direction: column; gap: 8px; }
+  .ov-row { display: flex; align-items: center; gap: 10px; }
+  .ov-icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+  }
+  .ov-icon.weather { background: rgba(6,182,212,0.12); border: 1px solid rgba(6,182,212,0.25); }
+  .ov-icon.gear { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.25); }
+  .ov-icon.journal { background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.25); }
+  .ov-icon.timer { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.25); }
+  .ov-text { flex: 1; min-width: 0; }
+  .ov-text-primary { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary); }
+  .ov-text-secondary { font-size: 10px; color: var(--text-secondary); margin-top: 1px; }
+  .ov-badge {
+    font-size: 9px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .ov-badge.success { background: rgba(16,185,129,0.12); color: var(--success); border: 1px solid rgba(16,185,129,0.25); }
+  .ov-badge.warning { background: rgba(245,158,11,0.12); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
+  .ov-badge.accent { background: rgba(6,182,212,0.12); color: var(--accent); border: 1px solid rgba(6,182,212,0.25); }
+
+  .ov-roadmap { display: flex; flex-direction: column; gap: 0; position: relative; padding-left: 20px; }
+  .ov-roadmap::before {
+    content: '';
+    position: absolute;
+    left: 7px; top: 8px; bottom: 8px;
+    width: 2px;
+    background: linear-gradient(180deg, var(--accent) 0%, rgba(255,255,255,0.08) 100%);
+    border-radius: 99px;
+  }
+  .ov-step { position: relative; padding: 0 0 14px 16px; }
+  .ov-step:last-child { padding-bottom: 0; }
+  .ov-step::before {
+    content: '';
+    position: absolute;
+    left: -17px; top: 4px;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--bg-dark);
+    border: 2px solid rgba(255,255,255,0.15);
+    z-index: 1;
+  }
+  .ov-step.active::before { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 10px rgba(6,182,212,0.5); }
+  .ov-step.done::before { border-color: var(--success); background: var(--success); box-shadow: 0 0 8px rgba(16,185,129,0.4); }
+  .ov-step-title { font-family: 'Outfit'; font-weight: 800; font-size: 12px; color: var(--text-primary); margin-bottom: 2px; }
+  .ov-step-desc { font-size: 10px; color: var(--text-secondary); line-height: 1.4; }
+  .ov-step-cta {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-top: 6px;
+    font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--accent); cursor: pointer;
+    padding: 4px 8px; border-radius: 6px;
+    background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2);
+    transition: all 0.15s;
+  }
+  .ov-step-cta:hover { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.35); }
+  .ov-step.done .ov-step-title { color: var(--text-secondary); }
+  .ov-step.done .ov-step-title::after { content: ' ✓'; color: var(--success); }
 </style>
 </head>
 <body>
@@ -938,20 +1054,12 @@
               <span>📅 Aug 14 → Aug 17, 2026  ·  🚶 Hiking  ·  👤 Solo  ·  ⚡ Hard</span>
               <span id="trip-state-badge" class="trip-state-badge pre-deploy">Planning</span>
             </div>
-            <div class="sub">📅 Aug 14 → Aug 17, 2026  ·  🚶 Hiking  ·  👤 Solo  ·  ⚡ Hard</div>
           </div>
           <div class="quick-acts">
             <button class="qa-btn">✏️ Edit</button>
             <button class="qa-btn">📤 Share</button>
             <button class="qa-btn">📍 Save</button>
             <button id="deploy-mission-btn" class="deploy-btn pre-deploy" onclick="globalDeployMission()">🚀 DEPLOY MISSION</button>
-            <button class="qa-btn qa-primary" id="mission-deploy-btn">🚀 DEPLOY MISSION</button>
-            <div id="mission-active-indicator" style="display: none;">
-              <button class="qa-btn qa-active">
-                <span class="pulse"></span> MISSION ACTIVE
-              </button>
-            </div>
-            <button class="qa-btn qa-complete" id="mission-complete-btn" style="display: none;">🏁 COMPLETE MISSION</button>
           </div>
         </div>
 
@@ -967,44 +1075,6 @@
           </div>
           <span class="progress-num">9/14</span>
           <span class="progress-label">PACKED</span>
-        </div>
-
-        <!-- CONTEXTUAL "WHAT'S NEXT?" WIDGET -->
-        <div class="contextual-next-action" id="contextual-next-action">
-          <div class="cna-header">
-            <span class="cna-icon">🎯</span>
-            <span class="cna-title">What's Next?</span>
-          </div>
-          <div class="cna-body" id="cna-body-staging" style="display: flex; flex-direction: column; gap: 8px;">
-            <!-- Staging State -->
-            <div class="cna-item">
-              <span class="cna-item-icon">🌦️</span>
-              <div class="cna-item-text">
-                <div class="cna-item-title">Review the latest forecast</div>
-                <div class="cna-item-desc">Conditions for Day 1 have changed. Wind gusts up to 40km/h expected.</div>
-              </div>
-              <button class="cna-item-cta" onclick="document.querySelector('.rail-icon[data-panel=\'briefing\']').click()">View Briefing</button>
-            </div>
-            <div class="cna-item">
-              <span class="cna-item-icon">🎒</span>
-              <div class="cna-item-text">
-                <div class="cna-item-title">Finalize your pack-out</div>
-                <div class="cna-item-desc">You have 5 items left to pack.</div>
-              </div>
-              <button class="cna-item-cta" onclick="document.querySelector('.rail-icon[data-panel=\'gear\']').click()">Pack Gear</button>
-            </div>
-          </div>
-          <div class="cna-body" id="cna-body-inprogress" style="display: none; flex-direction: column; gap: 8px;">
-            <!-- In-Progress State (Morning) -->
-            <div class="cna-item">
-              <span class="cna-item-icon">📓</span>
-              <div class="cna-item-text">
-                <div class="cna-item-title">Log your progress for Day 1</div>
-                <div class="cna-item-desc">Add moments, photos, and track your stats as you go.</div>
-              </div>
-              <button class="cna-item-cta" onclick="document.querySelector('.rail-icon[data-panel=\'journal\']').click()">Add Entry</button>
-            </div>
-          </div>
         </div>
       </div>
     </section>
@@ -1023,6 +1093,10 @@
         📓
         <span class="rail-tooltip">Journal</span>
       </div>
+      <div class="rail-icon active" data-panel="overview">
+        📋
+        <span class="rail-tooltip">Overview</span>
+      </div>
       <div class="rail-spacer"></div>
       <div class="rail-icon">
         ⬅️
@@ -1031,29 +1105,130 @@
     </aside>
 
     <!-- ── Briefing Canvas ─────────────────────────────────────── -->
-    <main class="canvas">
-      <div class="canvas-head">
-        <div class="canvas-title">Trip Briefing</div>
-        <div class="canvas-tools">
-          <span class="pill on">All</span>
-          <span class="pill">Conditions</span>
-          <span class="pill">Recommendations</span>
-          <span class="pill">Logistics</span>
-          <span class="pill" style="margin-left: 8px;">🔄 Refreshed 3s ago</span>
-        </div>
-      </div>
+     <main class="canvas">
+       <div class="canvas-head">
+         <div class="canvas-title" id="canvas-title">Mission Overview</div>
+         <div class="canvas-tools" id="canvas-tools" style="display: none;">
+           <span class="pill on">All</span>
+           <span class="pill">Conditions</span>
+           <span class="pill">Recommendations</span>
+           <span class="pill">Logistics</span>
+           <span class="pill" style="margin-left: 8px;">🔄 Refreshed 3s ago</span>
+         </div>
+       </div>
 
-      <div id="next-action-card" class="next-action" onclick="globalHandleNextAction()">
-          <div class="na-icon">🌤️</div>
-          <div class="na-body">
-            <div class="na-label">What to do next</div>
-            <div class="na-title">Check weather window</div>
-            <div class="na-desc">High winds Wed · 30% rain Fri · Microspikes recommended</div>
-          </div>
-          <div class="na-arrow">→</div>
-        </div>
+       <div id="overview-container" style="display: block;">
+         <!-- Hero Status -->
+         <div class="ov-hero">
+           <div class="ov-hero-row">
+             <div class="ov-hero-icon">🚀</div>
+             <div style="flex: 1; min-width: 0;">
+               <div class="ov-hero-title" id="ov-state-title">Mission Planning</div>
+               <div class="ov-hero-sub" id="ov-state-sub">Review your plan and deploy when ready</div>
+             </div>
+           </div>
+           <div class="ov-hero-meta">
+             <div class="ov-metric">
+               <div class="ov-metric-label">Day</div>
+               <div class="ov-metric-value accent" id="ov-day">0</div>
+             </div>
+             <div class="ov-metric">
+               <div class="ov-metric-label">Packed</div>
+               <div class="ov-metric-value" id="ov-packed">9/14</div>
+             </div>
+             <div class="ov-metric">
+               <div class="ov-metric-label">Carry</div>
+               <div class="ov-metric-value" id="ov-carry">6.4 kg</div>
+             </div>
+             <div class="ov-metric">
+               <div class="ov-metric-label">Timer</div>
+               <div class="ov-metric-value success" id="ov-timer">00:00</div>
+             </div>
+           </div>
+         </div>
 
-      <div class="briefing-grid">
+         <!-- Summary Cards -->
+         <div class="ov-card">
+           <div class="ov-card-head">
+             <div class="ov-card-title"><span>🌡</span> Weather Snapshot</div>
+             <span class="ov-badge accent">Live</span>
+           </div>
+           <div class="ov-card-body">
+             <div class="ov-row">
+               <div class="ov-icon weather">⛅</div>
+               <div class="ov-text">
+                 <div class="ov-text-primary">18°C / -2°C</div>
+                 <div class="ov-text-secondary">High wind 32 km/h Wed · 30% rain Fri</div>
+               </div>
+             </div>
+           </div>
+         </div>
+
+         <div class="ov-card">
+           <div class="ov-card-head">
+             <div class="ov-card-title"><span>🎒</span> Gear Progress</div>
+             <span class="ov-badge warning" id="ov-gear-badge">5 left</span>
+           </div>
+           <div class="ov-card-body">
+             <div class="ov-row">
+               <div class="ov-icon gear">📦</div>
+               <div class="ov-text">
+                 <div class="ov-text-primary">9 of 14 items packed</div>
+                 <div class="ov-text-secondary">Auto-flagged: 20°F quilt, rain cover, microspikes</div>
+               </div>
+             </div>
+           </div>
+         </div>
+
+         <div class="ov-card">
+           <div class="ov-card-head">
+             <div class="ov-card-title"><span>📓</span> Latest Journal</div>
+             <span class="ov-badge success">D0</span>
+           </div>
+           <div class="ov-card-body">
+             <div class="ov-row">
+               <div class="ov-icon journal">✍️</div>
+               <div class="ov-text">
+                 <div class="ov-text-primary">Day 0 — Trailhead Prep & Gear Check</div>
+                 <div class="ov-text-secondary">Mood: Good · Energy: 85% · Sleep: 7h</div>
+               </div>
+             </div>
+           </div>
+         </div>
+
+         <!-- Roadmap -->
+         <div class="ov-card" style="background: linear-gradient(135deg, rgba(6,182,212,0.06) 0%, rgba(15,23,42,0.6) 100%); border-color: rgba(6,182,212,0.2);">
+           <div class="ov-card-head">
+             <div class="ov-card-title"><span>🗺️</span> Mission Roadmap</div>
+           </div>
+           <div class="ov-card-body">
+             <div class="ov-roadmap" id="ov-roadmap">
+               <div class="ov-step done">
+                 <div class="ov-step-title">Weather confirmed</div>
+                 <div class="ov-step-desc">Forecast reviewed · Wind 32km/h Wed · Cold snap Sat</div>
+               </div>
+               <div class="ov-step active">
+                 <div class="ov-step-title">Gear packed</div>
+                 <div class="ov-step-desc">9/14 items · Auto-flagged: quilt, microspikes, rain cover</div>
+                 <button class="ov-step-cta" onclick="showPanel('gear')">Open Gear Pack →</button>
+               </div>
+               <div class="ov-step">
+                 <div class="ov-step-title">Briefing reviewed</div>
+                 <div class="ov-step-desc">Lunar, risks, sky timeline, pitches</div>
+                 <button class="ov-step-cta" onclick="showPanel('briefing')">View Briefing →</button>
+               </div>
+               <div class="ov-step">
+                 <div class="ov-step-title">Deploy mission</div>
+                 <div class="ov-step-desc">Start tracking and begin Day 1</div>
+                 <button class="ov-step-cta" onclick="globalDeployMission()">Deploy Now →</button>
+               </div>
+             </div>
+           </div>
+         </div>
+       </div>
+
+       <div id="briefing-container" style="display: none;">
+       <div class="briefing-grid">
 
         <!-- Weather — expanded -->
         <div class="card expanded" role="region" aria-labelledby="card-weather" aria-expanded="true">
@@ -1201,8 +1376,9 @@
         </div>
 
       </div>
+      </div>
 
-      <!-- Inline empty-state for non-pro hidden plugins -->
+       <!-- Inline empty-state for non-pro hidden plugins -->
       <div class="card" style="margin-top: 12px; border-style: dashed; border-color: rgba(255,255,255,0.1); background: rgba(15,23,42,0.25); box-shadow: none;">
         <h3 style="color: var(--text-tertiary);"><span>⚡</span> Quick Add Note <span class="dim" style="margin-left: auto; font-size: 10px; font-weight: 600; text-transform: none; letter-spacing: 0;">Write to journal without leaving the briefing</span></h3>
         <div style="display: flex; gap: 8px; margin-top: 8px;">
@@ -1213,8 +1389,8 @@
     </main>
 
      <!-- ── Inspector (Gear panel) ──────────────────────────────── -->
-    <aside class="inspector" role="complementary" aria-label="Inspector pane">
-      <div class="at-gear-panel" style="display: block;">
+      <aside class="inspector" role="complementary" aria-label="Inspector pane">
+        <div class="at-gear-panel" style="display: none;">
       <div class="insp-card">
         <div class="insp-head">
           <div class="h">
@@ -1636,14 +1812,18 @@
       document.addEventListener('DOMContentLoaded', function () {
         var railIcons = document.querySelectorAll('.rail-icon[data-panel]');
         var inspector = document.querySelector('.inspector');
-        var briefingCanvas = document.querySelector('.briefing-grid');
-        var briefingPanel = document.querySelector('.at-briefing-panel');
-        var gearPanel = document.querySelector('.at-gear-panel');
-        var journalPanel = document.querySelector('.at-journal-panel');
+         var briefingCanvas = document.querySelector('.briefing-grid');
+         var briefingPanel = document.querySelector('.at-briefing-panel');
+         var gearPanel = document.querySelector('.at-gear-panel');
+         var journalPanel = document.querySelector('.at-journal-panel');
+         var overviewContainer = document.getElementById('overview-container');
+         var briefingContainer = document.getElementById('briefing-container');
+         var canvasTitle = document.getElementById('canvas-title');
+         var canvasTools = document.getElementById('canvas-tools');
         var noteInput = document.getElementById('at-journal-input');
         var addNoteBtn = document.getElementById('at-journal-add');
 
-        // Hide all inspector panels by default, show only active one
+        // Hide all panels by default, show only active one
         function showPanel(panelName) {
           if (!inspector) return;
           
@@ -1655,8 +1835,16 @@
             }
           });
 
-          // Show/hide inspector panels
-          if (briefingPanel) briefingPanel.style.display = panelName === 'briefing' ? 'block' : 'none';
+          // Canvas containers
+          if (overviewContainer) overviewContainer.style.display = panelName === 'overview' ? 'block' : 'none';
+          if (briefingContainer) briefingContainer.style.display = panelName === 'briefing' ? 'block' : 'none';
+          
+          // Canvas header
+          if (canvasTitle) canvasTitle.textContent = panelName === 'overview' ? 'Mission Overview' : 'Trip Briefing';
+          if (canvasTools) canvasTools.style.display = panelName === 'briefing' ? 'flex' : 'none';
+          
+          // Inspector panels
+          if (briefingPanel) briefingPanel.style.display = 'none';
           if (gearPanel) gearPanel.style.display = panelName === 'gear' ? 'block' : 'none';
           if (journalPanel) journalPanel.style.display = panelName === 'journal' ? 'block' : 'none';
         }
@@ -1695,7 +1883,10 @@
         function globalUpdateTripUI() {
           var deployBtn = document.getElementById('deploy-mission-btn');
           var stateBadge = document.getElementById('trip-state-badge');
-          var nextAction = document.getElementById('next-action-card');
+          var ovTitle = document.getElementById('ov-state-title');
+          var ovSub = document.getElementById('ov-state-sub');
+          var ovDay = document.getElementById('ov-day');
+          var ovSteps = document.querySelectorAll('#ov-roadmap .ov-step');
           
           if (deployBtn) {
             deployBtn.className = 'deploy-btn ' + tripState;
@@ -1719,39 +1910,40 @@
             }
           }
           
-          if (nextAction) {
-            var icon = nextAction.querySelector('.na-icon');
-            var title = nextAction.querySelector('.na-title');
-            var desc = nextAction.querySelector('.na-desc');
-            nextAction.className = 'next-action';
-            
+          if (ovTitle && ovSub) {
             if (tripState === 'pre-deploy') {
-              if (icon) icon.innerHTML = '🌤️';
-              if (title) title.textContent = 'Check weather window';
-              if (desc) desc.textContent = 'High winds Wed · 30% rain Fri · Microspikes recommended';
+              ovTitle.textContent = 'Mission Planning';
+              ovSub.textContent = 'Review your plan and deploy when ready';
             } else if (tripState === 'active') {
-              nextAction.classList.add('success');
-              if (icon) icon.innerHTML = '🏃';
-              if (title) title.textContent = "Today's window: 06:20 – 19:46";
-              if (desc) desc.textContent = 'Clear skies, light winds <15km/h. Avoid exposed ridges after 15:00.';
+              ovTitle.textContent = 'Mission Active';
+              ovSub.textContent = 'Tracking your progress. Log entries in Journal.';
             } else if (tripState === 'complete') {
-              nextAction.classList.add('warning');
-              if (icon) icon.innerHTML = '📓';
-              if (title) title.textContent = 'Complete your trip journal';
-              if (desc) desc.textContent = '3 days of entries pending. Add final reflections and gear notes.';
+              ovTitle.textContent = 'Mission Complete';
+              ovSub.textContent = 'Great adventure! Review your trip summary.';
             }
+          }
+          
+          if (ovDay) {
+            ovDay.textContent = tripState === 'pre-deploy' ? '0' : (tripState === 'active' ? '1' : '4');
+          }
+          
+          ovSteps.forEach(function(step) {
+            step.classList.remove('active', 'done');
+          });
+          
+          if (tripState === 'pre-deploy' && ovSteps[0]) ovSteps[0].classList.add('done');
+          if (tripState === 'active') {
+            if (ovSteps[0]) ovSteps[0].classList.add('done');
+            if (ovSteps[1]) ovSteps[1].classList.add('active');
+          }
+          if (tripState === 'complete') {
+            ovSteps.forEach(function(s) { s.classList.add('done'); });
+            if (ovSteps[3]) ovSteps[3].classList.add('active');
           }
         }
         
         window.globalHandleNextAction = function() {
-          if (tripState === 'pre-deploy') {
-            showPanel('briefing');
-            globalOpenBriefingDetail('weather');
-          } else if (tripState === 'active') {
-            showPanel('journal');
-          } else if (tripState === 'complete') {
-            showPanel('journal');
-          }
+          showPanel('overview');
         };
         
         // Deploy button handler
@@ -2063,9 +2255,10 @@
           if (!section) return;
           section.classList.toggle('collapsed');
         };
-        // Ensure inspector is visible and show briefing overview
+        // Ensure inspector is visible and show overview
         if (inspector) inspector.style.display = 'flex';
-        if (briefingPanel) briefingPanel.style.display = 'block';
+        if (overviewContainer) overviewContainer.style.display = 'block';
+        if (briefingContainer) briefingContainer.style.display = 'none';
         if (gearPanel) gearPanel.style.display = 'none';
         if (journalPanel) journalPanel.style.display = 'none';
 
@@ -2084,63 +2277,6 @@
           });
         }
       });
-
-      // T.25 — Mission Deploy/Complete Button & Contextual Action Toggle
-      (function() {
-        if (typeof document === 'undefined') return;
-        var deployBtn = document.getElementById('mission-deploy-btn');
-        var activeIndicator = document.getElementById('mission-active-indicator');
-        var completeBtn = document.getElementById('mission-complete-btn');
-        var cnaStaging = document.getElementById('cna-body-staging');
-        var cnaInProgress = document.getElementById('cna-body-inprogress');
-        var dayChip = document.querySelector('.strip .chip .num');
-        var footerStatus = document.querySelector('.footer .live');
-
-        if (!deployBtn || !activeIndicator || !completeBtn || !cnaStaging || !cnaInProgress || !footerStatus) return;
-
-        function setTripState(state) {
-          if (state === 'staging') {
-            deployBtn.style.display = 'inline-flex';
-            activeIndicator.style.display = 'none';
-            completeBtn.style.display = 'none';
-            cnaStaging.style.display = 'flex';
-            cnaInProgress.style.display = 'none';
-            if (dayChip) dayChip.textContent = '0';
-            footerStatus.innerHTML = '<span class="pulse" style="background: var(--accent-purple);"></span> STAGING';
-          } else if (state === 'inprogress') {
-            deployBtn.style.display = 'none';
-            activeIndicator.style.display = 'inline-flex';
-            completeBtn.style.display = 'none';
-            cnaStaging.style.display = 'none';
-            cnaInProgress.style.display = 'flex';
-            if (dayChip) dayChip.textContent = '1';
-            footerStatus.innerHTML = '<span class="pulse"></span> TRIP ACTIVE';
-            // Simulate trip duration, then show complete button
-            setTimeout(function() {
-              activeIndicator.style.display = 'none';
-              completeBtn.style.display = 'inline-flex';
-            }, 4000);
-          } else if (state === 'completed') {
-            alert('Mission Completed & Archived! Ready for the next one.');
-            // In a real app, this would navigate away or show a summary view.
-            // For the demo, we'll reset to the staging state.
-            setTripState('staging');
-          }
-        }
-
-        deployBtn.addEventListener('click', function() {
-          alert('Mission Deployed! The trip is now "In-Progress".');
-          setTripState('inprogress');
-        });
-
-        completeBtn.addEventListener('click', function() {
-          setTripState('completed');
-        });
-
-        activeIndicator.addEventListener('click', function() {
-          alert('Trip Stats:\n- Elapsed Time: 4h 12m\n- Distance Covered: 8.2km\n- Notes: 3');
-        });
-      })();
     })();
   </script>
     </div>
