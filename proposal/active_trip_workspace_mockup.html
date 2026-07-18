@@ -734,6 +734,170 @@
     opacity: 1;
   }
 
+
+  /* ── Deploy Mission button states ────────────────────────────────── */
+  .deploy-btn {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 8px;
+    font-family: 'Outfit';
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .deploy-btn.pre-deploy {
+    background: linear-gradient(135deg, rgba(6,182,212,0.2), rgba(6,182,212,0.1));
+    border-color: rgba(6,182,212,0.4);
+    color: var(--accent);
+    box-shadow: 0 0 20px rgba(6,182,212,0.2);
+  }
+  .deploy-btn.pre-deploy:hover {
+    background: linear-gradient(135deg, rgba(6,182,212,0.3), rgba(6,182,212,0.15));
+    box-shadow: 0 0 30px rgba(6,182,212,0.3);
+    transform: translateY(-1px);
+  }
+  .deploy-btn.active {
+    background: rgba(16,185,129,0.15);
+    border-color: rgba(16,185,129,0.4);
+    color: var(--success);
+    cursor: default;
+  }
+  .deploy-btn.active::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--success);
+    animation: pulse 2s infinite ease-in-out;
+  }
+  .deploy-btn.complete {
+    background: rgba(245,158,11,0.15);
+    border-color: rgba(245,158,11,0.4);
+    color: var(--warning);
+  }
+  .deploy-btn.complete::before {
+    content: '✓';
+    font-size: 12px;
+  }
+
+  /* ── Next Action callout ──────────────────────────────────────────── */
+  .next-action {
+    background: linear-gradient(135deg, rgba(6,182,212,0.1) 0%, rgba(6,182,212,0.03) 100%);
+    border: 1px solid rgba(6,182,212,0.25);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .next-action:hover {
+    border-color: rgba(6,182,212,0.4);
+    box-shadow: 0 4px 20px rgba(6,182,212,0.15);
+    transform: translateY(-1px);
+  }
+  .next-action .na-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: rgba(6,182,212,0.15);
+    border: 1px solid rgba(6,182,212,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .next-action .na-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .next-action .na-label {
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 3px;
+  }
+  .next-action .na-title {
+    font-family: 'Outfit';
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--text-primary);
+    margin-bottom: 2px;
+  }
+  .next-action .na-desc {
+    font-size: 10px;
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+  .next-action .na-arrow {
+    font-size: 14px;
+    color: var(--text-tertiary);
+    flex-shrink: 0;
+  }
+  .next-action.warning {
+    background: linear-gradient(135deg, rgba(239,68,68,0.1) 0%, rgba(239,68,68,0.03) 100%);
+    border-color: rgba(239,68,68,0.25);
+  }
+  .next-action.warning .na-icon {
+    background: rgba(239,68,68,0.15);
+    border-color: rgba(239,68,68,0.3);
+  }
+  .next-action.success {
+    background: linear-gradient(135deg, rgba(16,185,129,0.1) 0%, rgba(16,185,129,0.03) 100%);
+    border-color: rgba(16,185,129,0.25);
+  }
+  .next-action.success .na-icon {
+    background: rgba(16,185,129,0.15);
+    border-color: rgba(16,185,129,0.3);
+  }
+
+  /* ── Trip state badge ─────────────────────────────────────────────── */
+  .trip-state-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+  .trip-state-badge.pre-deploy {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary);
+  }
+  .trip-state-badge.active {
+    background: rgba(16,185,129,0.12);
+    border: 1px solid rgba(16,185,129,0.3);
+    color: var(--success);
+  }
+  .trip-state-badge.active::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--success);
+    animation: pulse 2s infinite ease-in-out;
+  }
+  .trip-state-badge.complete {
+    background: rgba(245,158,11,0.12);
+    border: 1px solid rgba(245,158,11,0.3);
+    color: var(--warning);
+  }
   @media (max-width: 1180px) {
     .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
     .inspector { display: none; }
@@ -770,13 +934,24 @@
           <div class="peak">🗻</div>
           <div style="flex: 1; min-width: 0;">
             <h1>4-DAY SIERRA LOOP · MT. WHITNEY, CA</h1>
+            <div class="sub" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <span>📅 Aug 14 → Aug 17, 2026  ·  🚶 Hiking  ·  👤 Solo  ·  ⚡ Hard</span>
+              <span id="trip-state-badge" class="trip-state-badge pre-deploy">Planning</span>
+            </div>
             <div class="sub">📅 Aug 14 → Aug 17, 2026  ·  🚶 Hiking  ·  👤 Solo  ·  ⚡ Hard</div>
           </div>
           <div class="quick-acts">
             <button class="qa-btn">✏️ Edit</button>
             <button class="qa-btn">📤 Share</button>
             <button class="qa-btn">📍 Save</button>
-            <button class="qa-btn qa-primary">🚀 DEPLOY MISSION</button>
+            <button id="deploy-mission-btn" class="deploy-btn pre-deploy" onclick="globalDeployMission()">🚀 DEPLOY MISSION</button>
+            <button class="qa-btn qa-primary" id="mission-deploy-btn">🚀 DEPLOY MISSION</button>
+            <div id="mission-active-indicator" style="display: none;">
+              <button class="qa-btn qa-active">
+                <span class="pulse"></span> MISSION ACTIVE
+              </button>
+            </div>
+            <button class="qa-btn qa-complete" id="mission-complete-btn" style="display: none;">🏁 COMPLETE MISSION</button>
           </div>
         </div>
 
@@ -792,6 +967,44 @@
           </div>
           <span class="progress-num">9/14</span>
           <span class="progress-label">PACKED</span>
+        </div>
+
+        <!-- CONTEXTUAL "WHAT'S NEXT?" WIDGET -->
+        <div class="contextual-next-action" id="contextual-next-action">
+          <div class="cna-header">
+            <span class="cna-icon">🎯</span>
+            <span class="cna-title">What's Next?</span>
+          </div>
+          <div class="cna-body" id="cna-body-staging" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Staging State -->
+            <div class="cna-item">
+              <span class="cna-item-icon">🌦️</span>
+              <div class="cna-item-text">
+                <div class="cna-item-title">Review the latest forecast</div>
+                <div class="cna-item-desc">Conditions for Day 1 have changed. Wind gusts up to 40km/h expected.</div>
+              </div>
+              <button class="cna-item-cta" onclick="document.querySelector('.rail-icon[data-panel=\'briefing\']').click()">View Briefing</button>
+            </div>
+            <div class="cna-item">
+              <span class="cna-item-icon">🎒</span>
+              <div class="cna-item-text">
+                <div class="cna-item-title">Finalize your pack-out</div>
+                <div class="cna-item-desc">You have 5 items left to pack.</div>
+              </div>
+              <button class="cna-item-cta" onclick="document.querySelector('.rail-icon[data-panel=\'gear\']').click()">Pack Gear</button>
+            </div>
+          </div>
+          <div class="cna-body" id="cna-body-inprogress" style="display: none; flex-direction: column; gap: 8px;">
+            <!-- In-Progress State (Morning) -->
+            <div class="cna-item">
+              <span class="cna-item-icon">📓</span>
+              <div class="cna-item-text">
+                <div class="cna-item-title">Log your progress for Day 1</div>
+                <div class="cna-item-desc">Add moments, photos, and track your stats as you go.</div>
+              </div>
+              <button class="cna-item-cta" onclick="document.querySelector('.rail-icon[data-panel=\'journal\']').click()">Add Entry</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -829,6 +1042,16 @@
           <span class="pill" style="margin-left: 8px;">🔄 Refreshed 3s ago</span>
         </div>
       </div>
+
+      <div id="next-action-card" class="next-action" onclick="globalHandleNextAction()">
+          <div class="na-icon">🌤️</div>
+          <div class="na-body">
+            <div class="na-label">What to do next</div>
+            <div class="na-title">Check weather window</div>
+            <div class="na-desc">High winds Wed · 30% rain Fri · Microspikes recommended</div>
+          </div>
+          <div class="na-arrow">→</div>
+        </div>
 
       <div class="briefing-grid">
 
@@ -1457,6 +1680,103 @@
         });
 
 
+        // Trip state machine
+        var tripState = 'pre-deploy'; // pre-deploy | active | complete
+        
+        window.globalGetTripState = function() {
+          return tripState;
+        };
+        
+        window.globalSetTripState = function(state) {
+          tripState = state;
+          globalUpdateTripUI();
+        };
+        
+        function globalUpdateTripUI() {
+          var deployBtn = document.getElementById('deploy-mission-btn');
+          var stateBadge = document.getElementById('trip-state-badge');
+          var nextAction = document.getElementById('next-action-card');
+          
+          if (deployBtn) {
+            deployBtn.className = 'deploy-btn ' + tripState;
+            if (tripState === 'pre-deploy') {
+              deployBtn.innerHTML = '🚀 DEPLOY MISSION';
+            } else if (tripState === 'active') {
+              deployBtn.innerHTML = '🟢 MISSION ACTIVE';
+            } else if (tripState === 'complete') {
+              deployBtn.innerHTML = '✅ MISSION COMPLETE';
+            }
+          }
+          
+          if (stateBadge) {
+            stateBadge.className = 'trip-state-badge ' + tripState;
+            if (tripState === 'pre-deploy') {
+              stateBadge.textContent = 'Planning';
+            } else if (tripState === 'active') {
+              stateBadge.textContent = 'Active';
+            } else if (tripState === 'complete') {
+              stateBadge.textContent = 'Complete';
+            }
+          }
+          
+          if (nextAction) {
+            var icon = nextAction.querySelector('.na-icon');
+            var title = nextAction.querySelector('.na-title');
+            var desc = nextAction.querySelector('.na-desc');
+            nextAction.className = 'next-action';
+            
+            if (tripState === 'pre-deploy') {
+              if (icon) icon.innerHTML = '🌤️';
+              if (title) title.textContent = 'Check weather window';
+              if (desc) desc.textContent = 'High winds Wed · 30% rain Fri · Microspikes recommended';
+            } else if (tripState === 'active') {
+              nextAction.classList.add('success');
+              if (icon) icon.innerHTML = '🏃';
+              if (title) title.textContent = "Today's window: 06:20 – 19:46";
+              if (desc) desc.textContent = 'Clear skies, light winds <15km/h. Avoid exposed ridges after 15:00.';
+            } else if (tripState === 'complete') {
+              nextAction.classList.add('warning');
+              if (icon) icon.innerHTML = '📓';
+              if (title) title.textContent = 'Complete your trip journal';
+              if (desc) desc.textContent = '3 days of entries pending. Add final reflections and gear notes.';
+            }
+          }
+        }
+        
+        window.globalHandleNextAction = function() {
+          if (tripState === 'pre-deploy') {
+            showPanel('briefing');
+            globalOpenBriefingDetail('weather');
+          } else if (tripState === 'active') {
+            showPanel('journal');
+          } else if (tripState === 'complete') {
+            showPanel('journal');
+          }
+        };
+        
+        // Deploy button handler
+        window.globalDeployMission = function() {
+          if (tripState === 'pre-deploy') {
+            tripState = 'active';
+            globalUpdateTripUI();
+            globalShowToast('Mission deployed', 'Trip is now active. Stay safe out there.');
+          } else if (tripState === 'active') {
+            globalShowToast('Mission active', 'Tracking your progress. Log entries in Journal.');
+          } else if (tripState === 'complete') {
+            tripState = 'pre-deploy';
+            globalUpdateTripUI();
+            globalShowToast('Mission reopened', 'You can now edit the trip plan again.');
+          }
+        };
+        
+        window.globalShowToast = function(title, message) {
+          var toast = document.createElement('div');
+          toast.style.cssText = 'position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.95); border: 1px solid rgba(6,182,212,0.3); border-radius: 12px; padding: 12px 20px; box-shadow: 0 8px 32px rgba(0,0,0,0.4); z-index: 9999; display: flex; flex-direction: column; gap: 4px; min-width: 280px; backdrop-filter: blur(16px);';
+          toast.innerHTML = '<div style="font-family: Outfit; font-weight: 800; font-size: 12px; color: var(--text-primary); text-transform: uppercase; letter-spacing: 0.6px;">' + title + '</div><div style="font-size: 11px; color: var(--text-secondary); line-height: 1.4;">' + message + '</div>';
+          document.body.appendChild(toast);
+          setTimeout(function() { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(function() { toast.remove(); }, 300); }, 3000);
+        };
+
         // Briefing card click → inspector detail view
         window.globalOpenBriefingDetail = function(cardId) {
           if (!briefingPanel) return;
@@ -1764,6 +2084,63 @@
           });
         }
       });
+
+      // T.25 — Mission Deploy/Complete Button & Contextual Action Toggle
+      (function() {
+        if (typeof document === 'undefined') return;
+        var deployBtn = document.getElementById('mission-deploy-btn');
+        var activeIndicator = document.getElementById('mission-active-indicator');
+        var completeBtn = document.getElementById('mission-complete-btn');
+        var cnaStaging = document.getElementById('cna-body-staging');
+        var cnaInProgress = document.getElementById('cna-body-inprogress');
+        var dayChip = document.querySelector('.strip .chip .num');
+        var footerStatus = document.querySelector('.footer .live');
+
+        if (!deployBtn || !activeIndicator || !completeBtn || !cnaStaging || !cnaInProgress || !footerStatus) return;
+
+        function setTripState(state) {
+          if (state === 'staging') {
+            deployBtn.style.display = 'inline-flex';
+            activeIndicator.style.display = 'none';
+            completeBtn.style.display = 'none';
+            cnaStaging.style.display = 'flex';
+            cnaInProgress.style.display = 'none';
+            if (dayChip) dayChip.textContent = '0';
+            footerStatus.innerHTML = '<span class="pulse" style="background: var(--accent-purple);"></span> STAGING';
+          } else if (state === 'inprogress') {
+            deployBtn.style.display = 'none';
+            activeIndicator.style.display = 'inline-flex';
+            completeBtn.style.display = 'none';
+            cnaStaging.style.display = 'none';
+            cnaInProgress.style.display = 'flex';
+            if (dayChip) dayChip.textContent = '1';
+            footerStatus.innerHTML = '<span class="pulse"></span> TRIP ACTIVE';
+            // Simulate trip duration, then show complete button
+            setTimeout(function() {
+              activeIndicator.style.display = 'none';
+              completeBtn.style.display = 'inline-flex';
+            }, 4000);
+          } else if (state === 'completed') {
+            alert('Mission Completed & Archived! Ready for the next one.');
+            // In a real app, this would navigate away or show a summary view.
+            // For the demo, we'll reset to the staging state.
+            setTripState('staging');
+          }
+        }
+
+        deployBtn.addEventListener('click', function() {
+          alert('Mission Deployed! The trip is now "In-Progress".');
+          setTripState('inprogress');
+        });
+
+        completeBtn.addEventListener('click', function() {
+          setTripState('completed');
+        });
+
+        activeIndicator.addEventListener('click', function() {
+          alert('Trip Stats:\n- Elapsed Time: 4h 12m\n- Distance Covered: 8.2km\n- Notes: 3');
+        });
+      })();
     })();
   </script>
     </div>
