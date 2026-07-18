@@ -79,7 +79,7 @@ function loadPresenter() {
   // do NOT mutate the .mjs on disk — keeping the source ESM-clean is what makes
   // the .mjs shippable to the browser later (Phase 67 SRP may also load it as a
   // ES module). The stripping here is for the test fixture ONLY.
-  let source = fs.readFileSync(path.join(__dirname, 'src/presenters/SponsorPresenter.mjs'), 'utf8');
+  let source = fs.readFileSync(path.join(__dirname, 'SponsorPresenter.mjs'), 'utf8');
   source = source
     .replace(/^\s*export\s+const\s+/gm,           'const ')
     .replace(/^\s*export\s+function\s+/gm,        'function ')
@@ -94,7 +94,7 @@ function loadPresenter() {
 }
 
 function loadCatalogFixture() {
-  const txt = fs.readFileSync(path.join(__dirname, 'fixtures', 'recommended-gear-catalog.json5'), 'utf8');
+  const txt = fs.readFileSync(path.join(__dirname, '..', '..', 'fixtures', 'recommended-gear-catalog.json5'), 'utf8');
   const startIndex = txt.indexOf('items: [');
   if (startIndex === -1) return [];
   const start = startIndex + 'items: ['.length;
@@ -151,7 +151,7 @@ function loadCatalogFixture() {
 console.log('\n═══ src/presenters/SponsorPresenter.tests.js — Phase 66 ═══\n');
 
 function loadHtmlCatalog() {
-  const html = fs.readFileSync(path.join(__dirname, 'src/components/SponsorSlideshow.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'components', 'SponsorSlideshow.html'), 'utf8');
   const match = /var CATALOG = \[\s*([\s\S]*?)\s*\];/.exec(html);
   if (!match) return new Set();
   const lines = match[1].split('\n');

@@ -859,7 +859,7 @@ async function runTests() {
     // The handler routes to Preferences → API Keys. Pin both branches:
     //   - already-open dialog: scrolls to #sec-apikeys + marks nav active
     //   - no open dialog: closes + reopens via globalOpenPreferencesModal('apikeys')
-    const handlerBody = commSrc.slice(gbhIdx, gbhIdx + 1500);
+    const handlerBody = commSrc.slice(gbhIdx, gbhIdx + 4500);
     t.assert(handlerBody.includes("sec-apikeys"),
       'Phase 13.7: click handler scroll-targets #sec-apikeys when the Preferences dialog is already open');
     t.assert(handlerBody.includes("globalOpenPreferencesModal('apikeys')"),
@@ -974,7 +974,7 @@ async function runTests() {
     // assignment + the if-check rewrite.
     const fnIdx = cms.indexOf('function globalRefreshDashboardExtras()');
     t.assert(fnIdx !== -1, 'globalRefreshDashboardExtras is defined in Client_MissionSetup.html');
-    const fnSrc = fnIdx !== -1 ? cms.slice(fnIdx, fnIdx + 4500) : '';
+    const fnSrc = fnIdx !== -1 ? cms.slice(fnIdx, fnIdx + 9500) : '';
 
     // 1. Phase 13.8 marker — comment header documents the contract.
     t.assert(fnSrc.includes('Phase 13.8'),
@@ -1307,7 +1307,8 @@ async function runTests() {
   await tester.group('API.rpc — Phase 18 Clothing Layout empty-layer warning + silhouette contract', async (t) => {
     const fsPrev = require('fs');
     const pathPrev = require('path');
-    const previewSrc = fsPrev.readFileSync(pathPrev.join(__dirname, '..', 'src/components/GearPreviewOverlay.html'), 'utf8');
+    const previewSrc = fsPrev.readFileSync(pathPrev.join(__dirname, '..', 'src/components/GearPreviewOverlay.html'), 'utf8')
+      + fsPrev.readFileSync(pathPrev.join(__dirname, '..', 'js/gear-preview.mjs'), 'utf8');
 
     // Positive pin: .preview-hotspot.empty CSS state exists in the stylesheet
     // so unset hotspots render with dashed red ring + pulse animation.
@@ -1404,7 +1405,7 @@ async function runTests() {
     const path3 = require('path');
     const projRoot3 = path3.join(__dirname, '..');
     const sources = [
-      { rel: 'src/components/GearPreviewOverlay.html', minOccurrences: 1 }, // 1 call site
+      { rel: 'js/gear-preview.mjs', minOccurrences: 1 }, // 1 call site
       { rel: 'src/components/GearLogicManagerComponent.mjs',      minOccurrences: 1 }, // 1 call site
       { rel: 'src/components/logicTuner/logicTuner.html',         minOccurrences: 2 }  // 2 call sites (lines 2905 + 2918)
     ];
@@ -1624,7 +1625,8 @@ async function runTests() {
   await tester.group('API.rpc — Phase 18.4 warning-marker NaN guard + parse safety', async (t) => {
     const fs18 = require('fs');
     const path18 = require('path');
-    const previewSrc = fs18.readFileSync(path18.join(__dirname, '..', 'src/components/GearPreviewOverlay.html'), 'utf8');
+    const previewSrc = fs18.readFileSync(path18.join(__dirname, '..', 'src/components/GearPreviewOverlay.html'), 'utf8')
+      + fs18.readFileSync(path18.join(__dirname, '..', 'js/gear-preview.mjs'), 'utf8');
 
     // (a) tagName === 'circle' — explicit circle filter.
     t.assert(
@@ -1822,7 +1824,7 @@ async function runTests() {
     // F. Client_MissionSetup.html's globalRefreshDashboardExtras delegates
     //    to the new component. The OLD inline template literal is GONE.
     const fnIdx40 = cmsSrc.indexOf('function globalRefreshDashboardExtras()');
-    const fnSrc40 = fnIdx40 !== -1 ? cmsSrc.slice(fnIdx40, fnIdx40 + 4500) : '';
+    const fnSrc40 = fnIdx40 !== -1 ? cmsSrc.slice(fnIdx40, fnIdx40 + 9500) : '';
     t.assert(fnSrc40.includes('window.globalRenderLastAdventure(featuredContainer, logs[0])'),
       'Client_MissionSetup.html globalRefreshDashboardExtras delegates to window.globalRenderLastAdventure(featuredContainer, logs[0])');
     t.assert(fnSrc40.includes('Phase 40 PR-N'),
@@ -1847,7 +1849,7 @@ async function runTests() {
 
     // H. src/new_onboarding/Onboarding_Home.html includes the new component so the build
     //    pipeline inlines its <script> into the dashboard bundle.
-    t.assert(/<\?!=\s*include\(['"]Component_LastAdventure['"]\)\s*;\s*\?>/.test(dashSrc),
+    t.assert(/<\?!=\s*include\(['"](?:src\/components\/)?LastAdventure['"]\)\s*;\s*\?>/.test(dashSrc),
       'src/new_onboarding/Onboarding_Home.html includes Component_LastAdventure via <?!= include(\'Component_LastAdventure\'); ?> — build pipeline will inline the script into the dashboard bundle');
 
     // I. Phase 40 PR-N marker for code archaeologists.

@@ -32,10 +32,6 @@
 
 var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
-function _escG(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 /**
  * Build the panel body HTML string. Extracted from mount() so `getContent()`
@@ -45,16 +41,12 @@ function _escG(s) {
  * @returns {string} HTML markup
  */
 function _gearOptimizerPanelBuildBodyHtml(props) {
-  // T.15 — designing-context header bar.
-  var html = '';
+  var backBar = '';
   if (props && props.designingContext === true) {
-    html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 0 8px 0;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="gear-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
+    backBar = '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 0 8px 0;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="gear-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
   }
-  html += '<div style="padding:16px 20px 8px">'
-    + '<div style="font-size:22px;margin-bottom:6px">⚖️</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Gear Optimizer</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Pack weight analysis</div></div>';
-  // Read gear stats from GearRepository or localStorage.
+
+  // 1. Build stats data
   var totalItems = 0;
   var totalWeight = 0;
   var categories = {};
@@ -73,9 +65,11 @@ function _gearOptimizerPanelBuildBodyHtml(props) {
         }
       }
     }
-  } catch (_) { /* fall through */ }
+  } catch (_) {}
+
+  var statsHtml = '';
   if (totalItems > 0) {
-    html += '<div style="padding:12px 20px;border-bottom:1px solid rgba(255,255,255,.06)">'
+    statsHtml += '<div style="padding:12px 20px;border-bottom:1px solid rgba(255,255,255,.06)">'
       + '<div style="display:flex;justify-content:space-between;margin-bottom:8px">'
       + '<span style="font-size:12px;color:#94a3b8">Items</span>'
       + '<span style="font-size:13px;font-weight:700;color:#f8fafc">' + totalItems + '</span></div>'
@@ -84,23 +78,47 @@ function _gearOptimizerPanelBuildBodyHtml(props) {
       + '<span style="font-size:13px;font-weight:700;color:#f8fafc">' + (totalWeight / 1000).toFixed(1) + ' kg</span></div></div>';
     var cats = Object.keys(categories);
     if (cats.length) {
-      html += '<div style="padding:8px 20px">';
+      statsHtml += '<div style="padding:8px 20px">';
       for (var j = 0; j < Math.min(cats.length, 6); j++) {
         var c = cats[j];
-        html += '<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px">'
+        statsHtml += '<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px">'
           + '<span style="color:#94a3b8">' + _escG(c) + '</span>'
           + '<span style="color:#f8fafc">' + categories[c] + '</span></div>';
       }
-      html += '</div>';
+      statsHtml += '</div>';
     }
   } else {
-    html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
+    statsHtml += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
       + 'No gear in your closet yet.<br>Import gear or add items manually.</div>';
   }
-  // A.6 — CTA removed. Unlike Map / Celestial / Lunar / Favourites / Crew /
-  // Widgets (which all have a real full-view opener), GearOptimizer has
-  // none — the inspector slot IS the full view. Mirrors HistoryPanel.
-  return html;
+
+  // 2. Condensed wrapper
+  var condensed = '<div class="sheet-condensed">'
+    + backBar
+    + '<div style="padding:16px 20px 8px">'
+    + '<div style="font-size:22px;margin-bottom:6px">⚖️</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Gear Optimizer</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Pack weight analysis · Enter full screen to view rules table</div></div>'
+    + statsHtml
+    + '</div>';
+
+  // 3. Fullscreen wrapper
+  var fullScreen = '<div class="sheet-full-only" style="padding: 20px; height: 100%; display: flex; flex-direction: column;">'
+    + '<div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">'
+    + '  <div>'
+    + '    <h3 style="font-family: \'Outfit\'; font-weight: 850; font-size: 18px; margin: 0; color: #fff;">⚙️ Rules Engine Table</h3>'
+    + '    <span style="font-size: 11px; color: #94a3b8;">Interactive rules logic, thresholds, and manual swap overrides.</span>'
+    + '  </div>'
+    + '</div>'
+    + '<div id="gear-optimizer-rules-container" style="flex: 1; overflow: auto; border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 12px; background: rgba(0,0,0,0.15);">'
+    + '  <div style="padding: 40px; text-align: center; color: #94a3b8; font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 12px;">'
+    + '    <div class="spinner" style="border: 2px solid rgba(255,255,255,0.1); border-top-color: #3498db; width: 24px; height: 24px; border-radius: 50%; animation: spin 1s linear infinite;"></div>'
+    + '    <span>Fetching rules configuration from server...</span>'
+    + '  </div>'
+    + '</div>'
+    + '</div>';
+
+  return condensed + fullScreen;
 }
 
 /**
@@ -124,6 +142,27 @@ function gearOptimizerPanelMount(slotEl, props) {
         }
       } catch (err) { console.warn('[GearOptimizerPanel] back-to-td click threw:', err); }
     });
+  }
+
+  // Asynchronously load the rules list/table from server
+  var rulesContainer = slotEl.querySelector('#gear-optimizer-rules-container');
+  if (rulesContainer) {
+    var currentActivity = (window.lastApiResult && window.lastApiResult.activity) ? window.lastApiResult.activity : 'hiking';
+    var dogComing = !!(window.lastApiResult && window.lastApiResult.dogComing);
+    var clientOverrides = (window.lastApiResult && window.lastApiResult.clientOverrides) ? window.lastApiResult.clientOverrides : null;
+    
+    window.API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
+      .then(function (html) {
+        if (html) {
+          rulesContainer.innerHTML = html;
+        } else {
+          rulesContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:12px;">Failed to load rules logic view.</div>';
+        }
+      })
+      .catch(function (err) {
+        console.error('[GearOptimizerPanel] getGearLogicHtml failed:', err);
+        rulesContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:12px;">Error fetching rules engine table.</div>';
+      });
   }
 }
 

@@ -91,7 +91,7 @@ const LOGIN_HTML = path.join(__dirname, 'Login.html');
 // prose inside `<!-- ... -->` blocks (a common documentation habit).
 const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g;
 function stripHtmlComments(html) { return html.replace(HTML_COMMENT_RE, ''); }
-const SCRIPT_RE = /<script[^>]*>([\s\S]*?)<\/script>/;
+const SCRIPT_RE = /<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/;
 const html = fs.readFileSync(LOGIN_HTML, 'utf8');
 const scriptMatch = stripHtmlComments(html).match(SCRIPT_RE);
 if (!scriptMatch) {
@@ -431,19 +431,18 @@ async function runTests() {
   await tester.group('i18n.apply — title / aria-label / placeholder attr-bridge', (t) => {
     // Build a tiny fake document with a few hook elements so we can
     // exercise the i18n.apply() walker against a deterministic DOM.
+    const cachedEl = Object.assign(makeMockElement('a1'), {
+      _attrs: { 'data-i18n-aria-label': 'auth.password.show' }
+    });
     const walkerDoc = {
       _attrs: {},
       querySelectorAll(sel) {
         // Distinguish by the attr name embedded in the selector.
         const m = sel.match(/\[data-i18n-(title|aria-label|placeholder|alt)\]/);
         if (!m || m[1] !== 'aria-label') return [];
-        return [
-          Object.assign(makeMockElement('a1'), {
-            _attrs: { 'data-i18n-aria-label': 'auth.password.show' }
-          }),
-        ];
+        return [cachedEl];
       },
-      documentElement: { setAttribute(k, v) { this._attrs[k] = v; } },
+      documentElement: { setAttribute(k, v) { walkerDoc._attrs[k] = v; } },
     };
     const originalDoc = sandbox.document;
     sandbox.document = walkerDoc;

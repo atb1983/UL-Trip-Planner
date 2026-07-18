@@ -1596,7 +1596,162 @@
       }
     });
 
+    // Recalculate summary card weights in JavaScript
+    let newBaseWt = 0;
+    let newWornWt = 0;
+    let newConsumableWt = 0;
+    let newBaseCount = 0;
+    let newWornCount = 0;
+    let newConsumableCount = 0;
+    
+    rows.forEach(row => {
+      if (row.style.display === 'none') return;
+      const weightG = parseFloat(row.getAttribute('data-weight')) || 0;
+      const type = parseInt(row.getAttribute('data-weight-type')) || 0;
+      if (type === 1) {
+        newWornWt += weightG;
+        newWornCount++;
+      } else if (type === 2) {
+        newConsumableWt += weightG;
+        newConsumableCount++;
+      } else {
+        newBaseWt += weightG;
+        newBaseCount++;
+      }
+    });
+    
+    const newTotalWt = newBaseWt + newWornWt + newConsumableWt;
+    const newTotalCount = newBaseCount + newWornCount + newConsumableCount;
+    
+    const formatWeightJS = (wG) => {
+      if (unit === 'oz') {
+        const totalOz = wG * 0.035274;
+        if (totalOz >= 16) {
+          return `${(totalOz / 16).toFixed(2)} lb`;
+        }
+        return `${totalOz.toFixed(1)} oz`;
+      } else {
+        if (wG >= 1000) {
+          return `${(wG / 1000).toFixed(2)} kg`;
+        }
+        return `${wG} g`;
+      }
+    };
+    
+    const baseValEl = doc.getElementById('gc-sum-base-val');
+    const wornValEl = doc.getElementById('gc-sum-worn-val');
+    const consumableValEl = doc.getElementById('gc-sum-consumable-val');
+    const totalValEl = doc.getElementById('gc-sum-total-val');
+    
+    const baseCountEl = doc.getElementById('gc-sum-base-count');
+    const wornCountEl = doc.getElementById('gc-sum-worn-count');
+    const consumableCountEl = doc.getElementById('gc-sum-consumable-count');
+    const totalCountEl = doc.getElementById('gc-sum-total-count');
+    
+    if (baseValEl) baseValEl.textContent = formatWeightJS(newBaseWt);
+    if (wornValEl) wornValEl.textContent = formatWeightJS(newWornWt);
+    if (consumableValEl) consumableValEl.textContent = formatWeightJS(newConsumableWt);
+    if (totalValEl) totalValEl.textContent = formatWeightJS(newTotalWt);
+    
+    if (baseCountEl) baseCountEl.textContent = `${newBaseCount} items`;
+    if (wornCountEl) wornCountEl.textContent = `${newWornCount} items`;
+    if (consumableCountEl) consumableCountEl.textContent = `${newConsumableCount} items`;
+    if (totalCountEl) totalCountEl.textContent = `${newTotalCount} items`;
+    
+    const headBaseEl = doc.getElementById('gc-head-base-wt');
+    const headTotalEl = doc.getElementById('gc-head-total-wt');
+    const headCountEl = doc.getElementById('gc-head-total-count');
+    if (headBaseEl) headBaseEl.textContent = `${formatWeightJS(newBaseWt)} base`;
+    if (headTotalEl) headTotalEl.textContent = `${formatWeightJS(newTotalWt)} total`;
+    if (headCountEl) headCountEl.textContent = newTotalCount;
+
     window.invalidateAllGearCache();
+  };
+
+  window.globalOpenGcDrawer = function (rowEl) {
+    const doc = window.globalGetActiveDocument();
+    const drawer = doc.getElementById('gc-drawer');
+    if (!drawer) return;
+
+    const name = rowEl.getAttribute('data-name');
+    const brand = rowEl.getAttribute('data-brand');
+    const category = rowEl.getAttribute('data-category');
+    const weight = parseFloat(rowEl.getAttribute('data-weight')) || 0;
+    const desc = rowEl.getAttribute('data-desc');
+    const imgUrl = rowEl.getAttribute('data-img');
+    const price = rowEl.getAttribute('data-price') || '';
+    const weightType = parseInt(rowEl.getAttribute('data-weight-type')) || 0;
+    const itemId = rowEl.getAttribute('data-id') || '';
+
+    const gcdName = drawer.querySelector('#gcd-name');
+    const gcdBrand = drawer.querySelector('#gcd-brand');
+    const gcdWeight = drawer.querySelector('#gcd-weight');
+    const gcdCat = drawer.querySelector('#gcd-cat');
+    const gcdType = drawer.querySelector('#gcd-type');
+    const gcdPrice = drawer.querySelector('#gcd-price');
+    const gcdDesc = drawer.querySelector('#gcd-desc');
+    const gcdImg = drawer.querySelector('#gcd-img');
+
+    if (gcdName) gcdName.textContent = name;
+    if (gcdBrand) gcdBrand.textContent = brand || 'No Brand';
+    if (gcdWeight) {
+      if (currentWeightUnit === 'oz') {
+        gcdWeight.textContent = `${(weight * 0.035274).toFixed(1)} oz`;
+      } else {
+        gcdWeight.textContent = `${weight} g`;
+      }
+    }
+    if (gcdCat) gcdCat.textContent = category || 'Other';
+    if (gcdType) {
+      const typeLabel = weightType === 1 ? 'Worn 👕' : weightType === 2 ? 'Consumable 🍶' : 'Pack 🎒';
+      gcdType.textContent = typeLabel;
+    }
+    if (gcdPrice) gcdPrice.textContent = price ? `$${parseFloat(price).toFixed(2)}` : '--';
+    if (gcdDesc) gcdDesc.textContent = desc || 'No description available.';
+    if (gcdImg) {
+      if (imgUrl) {
+        gcdImg.innerHTML = `<img src="${imgUrl}" style="max-width:100%; max-height:100%; border-radius:8px;">`;
+      } else {
+        gcdImg.innerHTML = '📦';
+      }
+    }
+
+    const editBtn = drawer.querySelector('#gcd-edit');
+    const deleteBtn = drawer.querySelector('#gcd-delete');
+
+    if (editBtn) {
+      editBtn.onclick = function () {
+        window.globalCloseGcDrawer();
+        window.globalShowEditGearModal(itemId);
+      };
+    }
+    if (deleteBtn) {
+      deleteBtn.onclick = function () {
+        if (confirm('Delete this item?')) {
+          window.globalCloseGcDrawer();
+          window.globalDeleteGearItem(itemId);
+        }
+      };
+    }
+
+    drawer.style.display = 'flex';
+    drawer.setAttribute('aria-hidden', 'false');
+  };
+
+  window.globalCloseGcDrawer = function () {
+    const doc = window.globalGetActiveDocument();
+    const drawer = doc.getElementById('gc-drawer');
+    if (drawer) {
+      drawer.style.display = 'none';
+      drawer.setAttribute('aria-hidden', 'true');
+    }
+  };
+
+  window.globalHandleRowClick = function (rowEl, event) {
+    if (event.target.closest('input, select, button, .cell-pencil, .agm-editable-cell .edit-mode, a')) {
+      return;
+    }
+    window.globalOpenGcDrawer(rowEl);
   };
 
   /**

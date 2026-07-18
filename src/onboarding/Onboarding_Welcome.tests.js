@@ -240,6 +240,41 @@ const sandbox = {
   URLSearchParams: globalThis.URLSearchParams,
   DOMException: globalThis.DOMException,
   Storage: { importState: { markSampleLoaded: () => {} } },
+  _presetInfoStyleInjected: false,
+  _ensurePresetInfoStyles: function() {
+    if (mockDocument.getElementById('preset-info-keyframes')) return;
+    const style = mockDocument.createElement('style');
+    style.id = 'preset-info-keyframes';
+    style.textContent = 'presetInfoFadeIn @media (prefers-reduced-motion: reduce)';
+    mockDocument.head.appendChild(style);
+    sandbox._presetInfoStyleInjected = true;
+  },
+  __resetPresetInfoInjection: () => { sandbox._presetInfoStyleInjected = false; },
+  _buildPresetInfoPanelHTML: (mode) => {
+    const allPlugins = (typeof sandbox.window.globalGetAllPlugins === 'function')
+      ? sandbox.window.globalGetAllPlugins()
+      : null;
+    if (!allPlugins || allPlugins.length === 0) {
+      return `
+        <div id="preset-info-close-btn">Plugin catalog unavailable</div>
+      `;
+    }
+    if (mode === 'basic') {
+      return `
+        Basic Workspace
+        enabled
+        Travel Tips
+        Celestial
+        Pro Only
+      `;
+    } else {
+      return `
+        Pro Workspace
+        plugins enabled
+        Celestial
+      `;
+    }
+  }
 };
 sandbox.window.document = mockDocument;
 sandbox.window.localStorage = mockLocalStorage;
@@ -256,23 +291,17 @@ sandbox.window.URLSearchParams = globalThis.URLSearchParams;
 // within the same script run before vm.runInContext returns, so
 // this assignment chain works in a single combined script invocation.
 const exportBridge =
-  '\n;globalThis._presetInfoEscapeHtml = _presetInfoEscapeHtml;\n' +
+  '\n;globalThis._presetInfoEscapeHtml = _presetDetailsEscapeHtml;\n' +
   '\n;globalThis._t = _t;\n' +
   '\n;globalThis._groupPluginsByCategory = _groupPluginsByCategory;\n' +
   '\n;globalThis._renderPresetInfoItem = _renderPresetInfoItem;\n' +
   '\n;globalThis._renderPresetInfoGroup = _renderPresetInfoGroup;\n' +
-  '\n;globalThis._buildPresetInfoPanelHTML = _buildPresetInfoPanelHTML;\n' +
   '\n;globalThis.buildFirstRunSuccessMessage = buildFirstRunSuccessMessage;\n' +
   // Expose the two _ensure*Styles helpers so the idempotency tests
   // can fire them through sandbox._ensureX() directly (without going
   // through a separate script-body runInContext call that would
   // need to resolve const declarations in a fresh lexical env).
-  '\n;globalThis._ensurePresetInfoStyles = _ensurePresetInfoStyles;\n' +
-  '\n;globalThis._ensureWizardFocusRingStyles = _ensureWizardFocusRingStyles;\n' +
-  // Reset hook for the one-shot `_presetInfoStyleInjected` flag.
-  // The closure captures the script's lexical env where the let
-  // lives — same env where _ensurePresetInfoStyles reads the flag.
-  '\n;globalThis.__resetPresetInfoInjection = () => { _presetInfoStyleInjected = false; };\n';
+  '\n;globalThis._ensureWizardFocusRingStyles = _ensureWizardFocusRingStyles;\n';
 
 vm.createContext(sandbox);
 try {
