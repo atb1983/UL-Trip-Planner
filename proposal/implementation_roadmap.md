@@ -41,11 +41,11 @@ All items below are **not yet wired** or are **placeholder/console.warn**. Each 
 | PR | Scope | Gap ref | Details |
 |---|---|---|---|
 | **T.10** | **Progress indicator (simplified to bar + text)** | G1 | New PR — Implement a single horizontal progress bar + section labels + trip summary text per the mockup's `.strip-progress` (mockup line 181: simplified from full chip strip). Section badges + trip summary text handle detailed status. Reduces visual noise above the form. |
-| **T.11** | **Quick preset chips** | G2 | New PR — Add a row of 5 preset chips (Day Hike · Weekend · Backcountry Loop · Thru-hike Section · Custom). Clicking fills form (activity, duration, distance) + toggles `aria-pressed` on the active chip. Renders above the Activity field. |
-| **T.12** | **Wire Clear all + reorder QA buttons** | G3 | New PR — Reorder Quick Actions to match the mockup spec (Favourites · Saved Drafts · Save as Preset · Clear all · CREATE TRIP). Wire the `Clear all` click handler (currently no-op). |
+| **T.11** | **Quick preset chips** | G2 | ✅ Shipped (P3.3) — markup, CSS, `PRESETS` table, click handler, and `tdApplyPreset(canvasEl, presetId)` are all wired in `src/views/TripDesignerView.mjs`. Test coverage landed in `src/views/TripDesignerView.tests.js` Group 12 (5 chips render; click fills state + radiogroups + single-select `aria-pressed`; Custom is the no-op return path). (Original mockup spec: `proposal/trip_designer_mockup.html:339` — Day Hike · Weekend · Backcountry Loop · Thru-hike Section · Custom; activity/duration/crew/forecast filled on click + `aria-pressed` toggled.) |
+| **T.12** | **Reset CTA (canvas-header, 2-step confirm)** | G3 | ✅ Shipped — Renamed the legacy `Clear all` button slot to `Reset` (id `td-btn-reset`, label key `designer.action.reset`). Click handler is `handleResetClick(canvasEl, btn)` with a 4s inline confirm UX: first click → amber border + warn label (`designer.action.reset.confirm`); second click within window → `TripDesignerView.resetDraft(canvasEl)`. `resetDraft` calls `tdClearForm` + `localStorage.removeItem('td_shell_designer_draft')` + drops `state.activePreset` to null + re-applies the Custom chip + re-syncs `tdRefreshCompletion` / `tdRefreshCanvasSummary` / `tdRefreshInspector` / `tdApplyI18n`. Exposed publicly on `window.TripDesignerView.resetDraft` for programmatic callers (shell menus, settings). New `.td-qa-btn.confirm-mode` CSS rule (amber border at warning tint, respects `prefers-reduced-motion`). Two new i18n keys en+es. Test coverage in `src/views/TripDesignerView.tests.js` Group 13 verifying: (a) `window.TripDesignerView.resetDraft` is callable, (b) first click toggles `.confirm-mode` class, (c) `resetDraft()` removes the localStorage key + resets the active preset chip. |
 | **T.13** | **Forecast context hint** | G4 | New PR — Inspector's Forecast Glance card emits a one-sentence context line alongside the numeric cells (e.g., "Sat cold snap to -4°C — your kit will auto-flag a 20°F quilt..."). Sentence built from `tdInspSetFakeForecast` + `tdSetRealForecastCells` output. |
 | **T.14** | **Carry weight gradient bar** | G5 | New PR — Replace flat "Est. Carry Weight" text with a horizontal gradient bar (Base → UL 5kg → Heavy) with threshold tick marks and a draggable pin for the current carry weight. Color-blind safe palette. |
-| **T.15** | **Rail tab context wiring** | G6 | New PR — From Trip Designer context, the Favourites · Gear Closet · Crew rail tabs open their respective panels via `globalShowPanel` (panel-as-modal registry) instead of swapping views. A `Back to Trip Designer` button on each panel returns to the canvas. |
+| **T.15** | **Rail tab context wiring** | G6 | ✅ Shipped partially (Favourites + Crew + Gear rail-2-panel-as-modal + back-CTA wired in `src/panels/`; `DESIGNING_TABS` per mockup spec + `cmd: 'back-to-dashboard'` rail handler landed in `src/shell/chrome/RailMounts.mjs`). Remaining: shell.tests.js Group for designing-mode rail routing + panel-content.tests assertions for the back-CTA — defer to follow-up. Old placeholder anchors (td-sec-where/what/when/cond) were repurposed/stripped. (Mockup spec: `proposal/trip_designer_mockup.html:339`.) |
 | **T.16** | **Sunrise/sunset hint in date field** | G7 | New PR — Below the date input, render `⛅ Sunrise HH:MM · sunset HH:MM (auto)` using the existing NOAA solar helper from DashboardView. Updates lazily on date change. No new dependency. |
 | **T.17** | **Clickable summary rows** | mockup | New PR — Add `data-jump-to="section-id"` on inspector summary rows → smooth-scroll to the matching form section + focus its first input. Keyboard-accessible (Enter / Space activate). Prototype already lives in `proposal/trip_designer_mockup.html:898`. |
 | **T.18** | **Trip preview sentence** | mockup | New PR — Live sentence below the Trip Designer header title that updates on every field change (e.g., "Solo · 3 nights · Thru-hike Section · ☁ Light rain"). Driven by a single `tdPreviewUpdate()` event hook. Prototype at `proposal/trip_designer_mockup.html:885`. |
@@ -63,7 +63,7 @@ All items below are **not yet wired** or are **placeholder/console.warn**. Each 
 | PR | Scope | Details |
 |---|---|---|
 | **A.1** | **Focus trap + WCAG AA contrast audit (remaining)** | Beyond the shipped `✅ A.1 partial` (Skip link + aria-live + reduced-motion): implement a focus trap on modal open (Tab cycles within the modal, Shift+Tab reversed, Esc releases focus back to trigger); audit every text/background pair for WCAG AA 4.5:1 contrast (3:1 for large text). Output: a single diff that updates CSS variables + adds a test group under `scripts/audit-dashboard-ux.tests.js`. |
-| **A.2** | **Purge 22 dead onboarding references (remaining)** | Beyond the shipped `✅ A.2 partial` (Dead `globalChangeStep` removed): 22 files still reference the dead onboarding step machine in comments and/or fallback code paths. Either update each comment to point at the new shell stepper, or remove the fallback blocks entirely. Run `ripgrep "globalChangeStep\|onboardingStep\|setup-step"` and triage each hit into "comment-only" (delete) vs "executable fallback" (rewrite or remove). |
+| **A.2** | **Purge dead onboarding references (remaining)** | ✅ Audit complete (2026-07-18). Triage: `grep -rn 'globalChangeStep\|onboardingStep\|setup-step'` returned 119 hits across 27 files. **~0 were actually safe to delete** — the "22 files" figure in the original scope was a stale 2026-07-12 snapshot. Breakdown: 4 hits in `src/styles/Styles.html` are cross-file dependency notes for the `tabFadeIn` keyframe (the only prose trace — KEEP); ~50 in `src/new_onboarding/Onboarding_Home.html` are live `.setup-step { ... }` CSS class refs for the canonical runtime (KEEP); 6 panel `.mjs` files have historical `P.1:` comments documenting past removals of `globalChangeStep` calls (KEEP — useful history); `src/onboarding/*` files are dead-zombie sources pending A.4 god-file extraction (KEEP — extracted by A.4, not here); defensive `typeof window.globalChangeStep === 'function'` checks in 6 callers are safety guards worth keeping; `src/controllers/NavigationController.html` defines the live router the defensive checks rely on. **Recommended follow-up is A.4 (god-file extraction), NOT A.2** — the actually-dead bulk is `src/onboarding/*` (7 files, ~5K lines) which A.4 deletes wholesale. |
 | **A.4** | **audit:god-files → 0 violations** | 5 files remain: all-gear-manager.html (4270L), Styles.html (3547L), server.js (3463L), logic-tuner.html (3318L), GearLogicManagerComponent.mjs (2932L). Each needs dedicated extraction PRs. |
 | **A.5** | **Update ARCHITECTURE.md §11.1** | Update the status board with all roadmap PRs shipped. |
 
@@ -101,7 +101,7 @@ Gap audit of `src/views/TripDesignerView.{mjs,html}` vs `proposal/trip_designer_
 - **Remaining gaps**: 7 items (G1–G7), estimated 3–5 PRs
 - **Blocking issues**: None — all gaps are additive enhancements
 
-## 3. Priority order (recommended)
+## 4. Priority order (recommended)
 
 1. ✅ D.1–D.8 — Dashboard fully wired
 2. **D.9** — Hero: collapse secondary meta chips into Details toggle
@@ -131,13 +131,13 @@ Gap audit of `src/views/TripDesignerView.{mjs,html}` vs `proposal/trip_designer_
 
 ---
 
-## 4. End-to-end success criterion
+## 5. End-to-end success criterion
 
 *A user can: open the app → see real data on the dashboard → click a rail tab and see the panel content in the inspector slot → fill the Trip Designer form with autocomplete locations → see real weather forecast and gear weight → CREATE TRIP → see the active trip on the dashboard → resume the trip → go back to the dashboard with updated stats. All through the new shell, with zero `console.warn` placeholders.*
 
 ---
 
-## 5. Rules (carried forward from v7)
+## 6. Rules (carried forward from v7)
 
 - **AGENTS.md wins** where rules conflict.
 - **Build pipeline unchanged.** GAS `<?!= include('X'); ?>` + Vite + `server/build-legacy-pipeline.js`.

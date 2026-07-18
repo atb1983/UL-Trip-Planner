@@ -1,5 +1,5 @@
 /**
- * CrewPanel — P5.3 / P.1 PR-N — inspector-slot adapter for Crew editor.
+ * CrewPanel — P5.3 / P.1 / T.15 PR-N — inspector-slot adapter for Crew editor.
  * =====================================================================
  *
  * Renders crew members from localStorage into the inspector slot.
@@ -7,6 +7,12 @@
  *
  * P.1: Removed auto-call to globalOpenCrewQuickEditor (opens floating
  * panel that may not be visible). Content now renders in the inspector slot.
+ *
+ * T.15: In designing-mode context (props.designingContext === true, set by
+ * RailMounts.mjs designing-mode handler when clicking the Crew rail tab),
+ * prepend a purple `← Back to Trip Designer` header bar. The button closes
+ * the inspector + flips globalShellMode back to 'designing' so the user
+ * can keep editing the Trip Designer form with the panel still in view.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
@@ -27,7 +33,12 @@ function _escC(s) {
  * @returns {string} HTML markup
  */
 function _crewPanelBuildBodyHtml(props) {
-  var html = '<div style="padding:16px 20px 8px">'
+  // T.15 — designing-context header bar with "Back to Trip Designer" CTA.
+  var html = '';
+  if (props && props.designingContext === true) {
+    html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 0 8px 0;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="crew-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
+  }
+  html += '<div style="padding:16px 20px 8px">'
     + '<div style="font-size:22px;margin-bottom:6px">👥</div>'
     + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Adventure Crew</div>'
     + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Trip companions</div></div>';
@@ -72,6 +83,20 @@ function _crewPanelBuildBodyHtml(props) {
 function crewPanelMount(slotEl, props) {
   if (!slotEl) return;
   slotEl.innerHTML = _crewPanelBuildBodyHtml(props);
+  // T.15 — designing-context back-to-designer CTA.
+  var backBtn = slotEl.querySelector('#crew-panel-back-to-td');
+  if (backBtn) {
+    backBtn.addEventListener('click', function () {
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+          window.globalRightInspector.close();
+        }
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('designing');
+        }
+      } catch (err) { console.warn('[CrewPanel] back-to-td click threw:', err); }
+    });
+  }
   var cta = slotEl.querySelector('#crew-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
