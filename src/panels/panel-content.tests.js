@@ -165,6 +165,7 @@ async function runTests() {
       { file: 'WidgetPanel.mjs',           global: 'WidgetPanel',           ctaId: 'widget-panel-open-full' },
       { file: 'GearOptimizerPanel.mjs',    global: 'GearOptimizerPanel',    ctaId: null },
       { file: 'HistoryPanel.mjs',         global: 'HistoryPanel',         ctaId: null },
+      { file: 'StatsPanel.mjs',           global: 'StatsPanel',           ctaId: null },
     ];
 
     // Mock window.getMarkup for PreferencesPanel so its delegation path
@@ -210,17 +211,22 @@ async function runTests() {
       if (p.ctaId) {
         t.assert(typeof html === 'string' && html.indexOf(p.ctaId) !== -1,
           `${p.global}.getContent() includes CTA id "${p.ctaId}"`);
-      } else {
+      } else if (p.global === 'PreferencesPanel') {
         // PreferencesPanel: assert it returns the mocked content (i.e.,
         // it actually delegated to window.getMarkup, didn't fall through
         // to an empty default).
         t.assert(typeof html === 'string' && html.indexOf('preferences-mock') !== -1,
           `PreferencesPanel.getContent() delegates to window.getMarkup() (returned mocked content)`);
+      }
+
+      if (p.global === 'HistoryPanel') {
         // A.7 — negative assertions for panels without a CTA. Catches future
         // regressions where someone re-adds a broken CTA without wiring a
         // real opener (the HistoryPanel / GearOptimizerPanel A.4 / A.6 lessons).
         t.assert(typeof html === 'string' && html.indexOf('history-panel-open-full') === -1,
           `HistoryPanel.getContent() does NOT ship a broken CTA (A.4 closeout)`);
+      }
+      if (p.global === 'GearOptimizerPanel') {
         t.assert(typeof html === 'string' && html.indexOf('gear-opt-panel-open-full') === -1,
           `GearOptimizerPanel.getContent() does NOT ship a broken CTA (A.6 closeout)`);
       }

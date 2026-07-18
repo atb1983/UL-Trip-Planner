@@ -216,4 +216,23 @@ var t = (function () {
   }
 })();
 
+// ═══════════════════════════════════════════════════════════════════════════
+// Group 10 — Trend computations
+// ═══════════════════════════════════════════════════════════════════════════
+
+(function () {
+  var logs = [
+    { km: 10, elevationGain: 100, baseWeight: 6.0, timestamp: '2025-01-01T00:00:00Z' },
+    { km: 20, elevationGain: 200, baseWeight: 5.0, timestamp: '2025-01-02T00:00:00Z' },
+    { km: 15, elevationGain: 150, baseWeight: 5.2, timestamp: '2025-01-03T00:00:00Z' },
+    { km: 35, elevationGain: 350, baseWeight: 4.8, timestamp: '2025-01-04T00:00:00Z' },
+  ];
+
+  var r = repo.computeFromLogs(logs);
+  t.assert(r.trendDistance === 67, 'trend distance = 67% (got ' + r.trendDistance + ')');
+  t.assert(r.trendElevation === 67, 'trend elevation = 67% (got ' + r.trendElevation + ')');
+  t.assert(r.trendLongest === 75, 'trend longest = 75% (got ' + r.trendLongest + ')');
+  t.assert(r.trendWeight === -0.5, 'trend weight = -0.5kg (got ' + r.trendWeight + ')');
+})();
+
 t.done();

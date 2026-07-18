@@ -170,6 +170,7 @@ function globalMountTopbar(container) {
           <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>
           <span class="topbar-brand-text">TRIP DIALED</span>
         </span>
+        <span class="topbar-shell-version" data-shell-version="v2" aria-label="Workspace shell version 2" title="New workspace shell — default since P1.5">SHELL v2</span>
       </div>
       <span id="topbar-mode-badge" class="topbar-mode-badge" role="status" aria-live="polite" aria-atomic="true"></span>
       <div class="topbar-right">
@@ -421,7 +422,7 @@ function _resolveUserIdentity() {
  *
  * Pill layout (matches ModalsController.html pattern at L3080):
  *   <span class="topbar-user-avatar">
- *     <img class="topbar-user-avatar-img">      (only if avatarUrl)
+ *     <img class="topbar-user-avatar-pic">      (only if avatarUrl)
  *     <span class="topbar-user-avatar-initial">?</span>
  *     <span class="user-avatar-pro-pill">PRO</span>   (only if isPro)
  *     <span class="user-avatar-dev-pill">DEV</span>   (only if isDeveloper)

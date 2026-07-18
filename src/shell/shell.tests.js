@@ -1051,9 +1051,9 @@ async function runTests() {
     sb.globalMountRail(container);
     const html = container._innerHTML;
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    t.assert(tabRoleMatches.length === 12,
-      `dashboard rail renders exactly 12 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'map', 'preferences']) {
+    t.assert(tabRoleMatches.length === 13,
+      `dashboard rail renders exactly 13 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'map', 'preferences']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `dashboard rail renders a button with data-tab="${tabId}"`);
     }
@@ -1309,18 +1309,18 @@ async function runTests() {
 
     // RailMounts routes all panel tabs through mountPanel
     const railSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
-    for (const tabId of ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer']) {
+    for (const tabId of ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats']) {
       t.assert(new RegExp("'" + tabId + "'").test(railSrc), `RailMounts.mjs PANEL_TABS includes ${tabId}`);
     }
     t.assert(/PANEL_TABS/.test(railSrc), 'RailMounts.mjs uses PANEL_TABS array for routing');
     t.assert(/mountPanel/.test(railSrc), 'RailMounts.mjs wires panel clicks to mountPanel');
 
-    // index-shell.html includes all 9 panels
+    // index-shell.html includes all 10 panels
     const idxSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
-    for (const name of ['PreferencesPanel', 'MapPanel', 'FavouritesPanel', 'CrewPanel', 'CelestialOutlookPanel', 'LunarForecastPanel', 'HistoryPanel', 'WidgetPanel', 'GearOptimizerPanel']) {
+    for (const name of ['PreferencesPanel', 'MapPanel', 'FavouritesPanel', 'CrewPanel', 'CelestialOutlookPanel', 'LunarForecastPanel', 'HistoryPanel', 'WidgetPanel', 'GearOptimizerPanel', 'StatsPanel']) {
       t.assert(new RegExp(name).test(idxSrc), `index-shell.html includes ${name}`);
     }
-    for (const id of ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer']) {
+    for (const id of ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lunar', 'trip-history', 'widgets', 'gear-optimizer', 'stats']) {
       t.assert(new RegExp('registerPanel.*' + id).test(idxSrc), `index-shell.html registers ${id} panel`);
     }
   });

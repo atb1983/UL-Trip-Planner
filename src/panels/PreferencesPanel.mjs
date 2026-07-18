@@ -121,4 +121,15 @@ var PreferencesPanel = {
 // ── Window exposure ────────────────────────────────────────────────────
 if (typeof window !== 'undefined') {
   window.PreferencesPanel = PreferencesPanel;
+
+  if (typeof window.globalOpenPreferencesModal === 'function') {
+    var originalOpenPreferencesModal = window.globalOpenPreferencesModal;
+    window.globalOpenPreferencesModal = function (section) {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('preferences', { section: section });
+      } else {
+        originalOpenPreferencesModal(section);
+      }
+    };
+  }
 }
