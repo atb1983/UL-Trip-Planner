@@ -77,14 +77,14 @@
   .draft-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 99px; background: rgba(245,158,11,0.10); border: 1px solid rgba(245,158,11,0.25); color: #fcd34d; font-size: 10px; font-weight: 700; }
 
   /* ── Trip Designer Card Header (planning mode) ──────────────────── */
-  .designer-header { grid-area: header; padding: 14px 18px 16px 14px; }
+  .designer-header { grid-area: header; padding: 12px 18px 12px 14px; }
   .designer-card {
     background:
       linear-gradient(135deg, rgba(167,139,250,0.06) 0%, transparent 60%),
       var(--glass-strong);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: var(--radius-xl);
-    padding: 18px 22px;
+    padding: 14px 22px;
     box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.05);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -101,7 +101,7 @@
     opacity: 0.95;
     box-shadow: 0 0 18px rgba(167,139,250,0.4);
   }
-  .designer-card .row1 { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; }
+  .designer-card .row1 { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; }
   .designer-card .peak { font-size: 28px; }
   .designer-card h1 {
     margin: 0; font-family: 'Outfit'; font-weight: 850; font-size: 22px; letter-spacing: -0.2px; line-height: 1.05;
@@ -287,9 +287,9 @@
   .rail-step.completed .rail-step-num { background: transparent; border: 2px solid var(--success); }
   .rail-step.active .rail-step-num { box-shadow: 0 0 0 4px rgba(6,182,212,0.25), 0 0 20px rgba(6,182,212,0.5); }
   .rail-step-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-secondary); text-align: center; line-height: 1.2; }
-  .rail-step.error .rail-step-num { background: transparent; border: 2px solid var(--critical); }
-  .rail-step.error .rail-step-title { color: var(--critical); }
-  .rail-step.error .rail-step-check { background: var(--critical); }
+  .rail-step.incomplete .rail-step-num { background: transparent; border: 2px solid var(--warning); }
+  .rail-step.incomplete .rail-step-title { color: var(--warning); }
+  .rail-step.incomplete .rail-step-check { background: var(--warning); }
   .rail-step.completed .rail-step-title { color: var(--text-primary); }
   .rail-step.active .rail-step-title { color: var(--accent); font-weight: 900; }
   .rail-step-check { position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--success); display: flex; align-items: center; justify-content: center; font-size: 9px; color: #fff; border: 2px solid var(--bg-dark); }
@@ -595,6 +595,7 @@
             <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
           </div>
           <div class="quick-acts">
+            <button type="button" class="qa-btn qa-primary" id="create-trip-btn" style="padding: 12px 20px; font-size: 12px;" onclick="window.location.href='active_trip_workspace_mockup.html'" disabled>🚀 CREATE TRIP PLAN</button>
             <div class="hero-more">
               <button type="button" class="hero-more-btn" aria-haspopup="true" aria-expanded="false">⋯</button>
               <div class="hero-more-menu" role="menu">
@@ -608,7 +609,7 @@
         </div>
 
         <!-- Quick presets header with expand/collapse -->
-        <div class="presets-header" style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06);">
+        <div class="presets-header" style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.06);">
           <div style="font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary);">Quick Presets</div>
           <button type="button" class="presets-toggle icon-btn" aria-label="Collapse quick presets" aria-expanded="true" style="width: 28px; height: 28px; font-size: 12px;">▼</button>
         </div>
@@ -651,10 +652,10 @@
 
     <!-- ── Rail (roadmap-style stepper) ─────────────────────────── -->
     <aside class="rail" role="navigation" aria-label="Trip Designer roadmap">
-      <div class="rail-step error" data-jump-to="sec-where" role="button" tabindex="0" aria-label="Where - completed">
+      <div class="rail-step incomplete" data-jump-to="sec-where" role="button" tabindex="0" aria-label="Where - incomplete">
         <div class="rail-step-num" aria-hidden="true">📍</div>
         <div class="rail-step-title">Where</div>
-        <div class="rail-step-check" aria-hidden="true">⚠️</div>
+        <div class="rail-step-check" aria-hidden="true">!</div>
       </div>
       <div class="rail-path completed" aria-hidden="true"></div>
       <div class="rail-step completed" data-jump-to="sec-what" role="button" tabindex="0" aria-label="What - completed">
@@ -701,9 +702,9 @@
           <div>
             <label for="loc-origin" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Origin</label>
             <div class="location-input-wrap">
-              <div class="location-input invalid" role="combobox" aria-label="Origin location" id="loc-origin">
+              <div class="location-input invalid" role="combobox" aria-label="Origin location" id="loc-origin" style="cursor: text;">
                 <span class="li-ico">📍</span>
-                <span class="li-val placeholder">Search for a location...</span>
+                <span class="li-val placeholder" id="loc-origin-val">Search for a location...</span>
               </div>
               <div class="location-actions">
                 <button class="icon-btn" type="button" aria-label="Use my current location">📍</button>
@@ -868,27 +869,6 @@
         </div>
       </section>
 
-      <!-- Section 6: Deploy / Review -->
-      <section class="form-section" role="region" aria-labelledby="sec-deploy" id="sec-deploy">
-        <div class="sec-h">
-          <span class="num">6</span>
-          <span class="title" id="sec-deploy-title">Create</span>
-          <span class="badge complete">Ready to deploy</span>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 12px;">
-          <div class="hint success">
-            <span class="h-ico">✅</span>
-            <span><strong>All required fields complete.</strong> Your trip plan is ready to generate.</span>
-          </div>
-          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <button type="button" class="qa-btn qa-primary" style="padding: 12px 20px; font-size: 12px;" onclick="window.location.href='active_trip_workspace_mockup.html'">🚀 CREATE TRIP PLAN</button>
-            <button type="button" class="qa-btn">💾 Save as Preset</button>
-          </div>
-          <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.5;">
-            This will generate your full pack list, weather briefing, gear checklist, and nutrition plan. Estimated time: <strong style="color: var(--text-primary);">~8s</strong>.
-          </div>
-        </div>
-      </section>
     </main>
 
     <!-- ── Inspector / Live Preview ─────────────────────────────── -->
@@ -923,8 +903,8 @@
         </div>
 <div class="summary-list">
            <div class="summary-row incomplete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Origin">
-             <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name">Origin</span></span>
-             <span class="sr-status warn-text">REQUIRED</span>
+             <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name" id="summary-origin-name">Origin</span></span>
+             <span class="sr-val sr-status warn-text" id="summary-origin-val">REQUIRED</span>
            </div>
            <div class="summary-row incomplete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Destination">
              <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name">Destination</span></span>
@@ -1013,18 +993,6 @@
           <span>Base</span><span>UL 5kg</span><span>Heavy</span>
         </div>
       </div>
-
-    <!-- ── Footer status bar ───────────────────────────────────── -->
-    <footer class="footer">
-      <div class="left">
-        <span class="live"><span class="pulse"></span> DRAFT MODE</span>
-        <span class="sep">·</span>
-        <span>⌘S Save preset</span>
-      </div>
-      <div class="right">
-        <span style="color: var(--text-tertiary);">⌘1 Where  ·  ⌘2 What  ·  ⌘3 Who  ·  ⌘4 When  ·  ⌘5 Conditions  ·  ⌘↩ Create</span>
-      </div>
-    </footer>
 
   </div>
 
@@ -1116,15 +1084,6 @@
       toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
     });
 
-    // Preset click simulation
-    var presets = document.querySelectorAll('.preset');
-    presets.forEach(function(preset) {
-      preset.addEventListener('click', function() {
-        presets.forEach(p => p.classList.remove('active'));
-        this.classList.add('active');
-        alert('Preset "' + this.querySelector('.pn').textContent + '" clicked!\nIn a real app, this would populate the form below.');
-      });
-    });
   }
 
   // T.21 — Rail roadmap keyboard navigation
@@ -1162,6 +1121,118 @@
     wirePresetsToggle();
     wireRailKeyboard();
   }
+
+  // T.22 — Form Polish: Presets & Validation
+  (function() {
+    if (typeof document === 'undefined') return;
+
+    var createBtn = document.getElementById('create-trip-btn');
+    var originInputVal = document.getElementById('loc-origin-val');
+    var originInputWrap = document.getElementById('loc-origin');
+    var originHint = originInputWrap.parentElement.nextElementSibling;
+    var railStepWhere = document.querySelector('.rail-step[data-jump-to="sec-where"]');
+    var railStepWhereCheck = railStepWhere.querySelector('.rail-step-check');
+    var secWhereBadge = document.querySelector('#sec-where .badge');
+    var summaryOriginRow = document.querySelector('.summary-row[aria-label="Edit Origin"]');
+    var summaryOriginVal = document.getElementById('summary-origin-val');
+
+    function checkFormValidity() {
+      var isOriginValid = mockState.origin.trim() !== '';
+      
+      if (createBtn) {
+        createBtn.disabled = !isOriginValid;
+        createBtn.innerHTML = isOriginValid ? '🚀 CREATE TRIP PLAN' : '📍 SET ORIGIN TO CONTINUE';
+      }
+      
+      if (isOriginValid) {
+        originInputWrap.classList.remove('invalid');
+        originInputWrap.classList.add('valid');
+        originHint.style.display = 'none';
+        railStepWhere.classList.remove('incomplete');
+        railStepWhere.classList.add('completed');
+        railStepWhereCheck.textContent = '✓';
+        secWhereBadge.classList.remove('incomplete');
+        secWhereBadge.classList.add('complete');
+        secWhereBadge.textContent = '✓ Origin set';
+        summaryOriginRow.classList.remove('incomplete');
+        summaryOriginRow.classList.add('complete');
+        summaryOriginVal.classList.remove('sr-status', 'warn-text');
+        summaryOriginVal.textContent = mockState.origin;
+      } else {
+        originInputWrap.classList.add('invalid');
+        originInputWrap.classList.remove('valid');
+        originHint.style.display = 'block';
+        railStepWhere.classList.add('incomplete');
+        railStepWhere.classList.remove('completed');
+        railStepWhereCheck.textContent = '!';
+        secWhereBadge.classList.add('incomplete');
+        secWhereBadge.classList.remove('complete');
+        secWhereBadge.textContent = '⚠️ Origin required';
+        summaryOriginRow.classList.add('incomplete');
+        summaryOriginRow.classList.remove('complete');
+        summaryOriginVal.classList.add('sr-status', 'warn-text');
+        summaryOriginVal.textContent = 'REQUIRED';
+      }
+    }
+
+    var presetsData = {
+      'Day Hike': { durationDays: 1, activity: 'Hiking · Moderate' },
+      'Weekend': { durationDays: 2, activity: 'Hiking · Moderate' },
+      'Backcountry Loop': { durationDays: 5, activity: 'Hiking · Hard' },
+      'Thru-hike Section': { durationDays: 10, activity: 'Hiking · Hard' },
+      'Custom': { durationDays: 4, activity: 'Hiking · Moderate' },
+      'AI Suggestion': { durationDays: 3, activity: 'Cycling · High' }
+    };
+
+    function applyPreset(presetName) {
+      var data = presetsData[presetName];
+      if (!data) return;
+
+      mockState.durationDays = data.durationDays;
+      mockState.activity = data.activity;
+
+      var durationInput = document.querySelector('.duration-input');
+      var durationSliderThumb = document.querySelector('.slider .thumb');
+      var durationSliderFill = document.querySelector('.slider .fill');
+      if (durationInput) durationInput.value = data.durationDays;
+      var sliderPercent = Math.min(100, (data.durationDays / 14) * 100);
+      if (durationSliderThumb) durationSliderThumb.style.left = sliderPercent + '%';
+      if (durationSliderFill) durationSliderFill.style.width = sliderPercent + '%';
+
+      var activityOpts = document.querySelectorAll('.activity-opt');
+      activityOpts.forEach(function(opt) {
+        var activityName = opt.querySelector('.an').textContent;
+        var intensity = opt.querySelector('.al').textContent;
+        var activityMatch = data.activity.includes(activityName) && data.activity.includes(intensity);
+        opt.classList.toggle('active', activityMatch);
+        opt.setAttribute('aria-checked', String(activityMatch));
+      });
+
+      updateTripPreview();
+    }
+
+    var presets = document.querySelectorAll('.preset');
+    presets.forEach(function(preset) {
+      preset.addEventListener('click', function() {
+        presets.forEach(p => p.classList.remove('active'));
+        this.classList.add('active');
+        var presetName = this.querySelector('.pn').textContent;
+        applyPreset(presetName);
+      });
+    });
+
+    originInputWrap.addEventListener('click', function() {
+      if (mockState.origin === '') {
+        mockState.origin = 'Mt. Whitney Trailhead, Lone Pine, CA';
+        originInputVal.textContent = mockState.origin;
+        originInputVal.classList.remove('placeholder');
+        checkFormValidity();
+        updateTripPreview();
+      }
+    });
+    
+    checkFormValidity();
+  })();
   </script>
 </body>
 </html>
