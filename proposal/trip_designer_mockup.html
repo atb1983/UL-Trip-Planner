@@ -138,6 +138,11 @@
   .chip .dot { width: 6px; height: 6px; border-radius: 50%; }
   .chip.complete .dot { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
   .chip.incomplete .dot { background: var(--warning); }
+  .warn-text { color: var(--warning); }
+  .critical-text { color: var(--critical); }
+  .summary-row .sr-status {
+    font-weight: 800; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
 
   /* Strip: progress + filled-field chips */
   .strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06); }
@@ -183,6 +188,11 @@
   .trip-preview {
     font-size: 12px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4;
     min-height: 18px; transition: color 0.2s ease;
+    animation: fadeIn 0.5s ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
   }
   .trip-preview .tp-accent { color: var(--accent); font-weight: 700; }
   .summary-row { cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
@@ -212,42 +222,6 @@
   .hero-more-item:hover { background: rgba(255,255,255,0.06); }
 
   /* Quick-presets row */
-  /* AI Generator Banner */
-  .ai-generator-banner {
-    background: linear-gradient(135deg, rgba(167,139,250,0.12) 0%, rgba(6,182,212,0.08) 100%);
-    border: 1px solid rgba(167,139,250,0.3);
-    border-radius: var(--radius-lg);
-    padding: 14px 16px;
-    margin-top: 12px;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-  .ai-generator-banner:hover {
-    border-color: rgba(167,139,250,0.5);
-    transform: translateY(-1px);
-    box-shadow: 0 8px 20px rgba(167,139,250,0.15);
-  }
-  .ai-banner-icon {
-    font-size: 28px;
-    flex-shrink: 0;
-  }
-  .ai-banner-text {
-    flex: 1;
-  }
-  .ai-banner-title {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 14px;
-    color: var(--text-primary);
-  }
-  .ai-banner-sub {
-    font-size: 11px;
-    color: var(--text-secondary);
-    margin-top: 2px;
-  }
   .presets {
     display: flex; gap: 8px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06); margin-top: 12px;
   }
@@ -313,6 +287,9 @@
   .rail-step.completed .rail-step-num { background: transparent; border: 2px solid var(--success); }
   .rail-step.active .rail-step-num { box-shadow: 0 0 0 4px rgba(6,182,212,0.25), 0 0 20px rgba(6,182,212,0.5); }
   .rail-step-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-secondary); text-align: center; line-height: 1.2; }
+  .rail-step.error .rail-step-num { background: transparent; border: 2px solid var(--critical); }
+  .rail-step.error .rail-step-title { color: var(--critical); }
+  .rail-step.error .rail-step-check { background: var(--critical); }
   .rail-step.completed .rail-step-title { color: var(--text-primary); }
   .rail-step.active .rail-step-title { color: var(--accent); font-weight: 900; }
   .rail-step-check { position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--success); display: flex; align-items: center; justify-content: center; font-size: 9px; color: #fff; border: 2px solid var(--bg-dark); }
@@ -572,7 +549,6 @@
 
   /* ── Misc ────────────────────────────────────────────────────────── */
   .corr { color: var(--accent); }
-  .warn-text { color: var(--warning); }
   .help-key { font-family: 'JetBrains Mono', monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 3px; font-size: 9px; color: var(--text-primary); }
 
   /* Focus visible for keyboard navigation */
@@ -631,15 +607,6 @@
           </div>
         </div>
 
-        <!-- AI Generator Banner -->
-        <div class="ai-generator-banner" role="button" tabindex="0">
-          <div class="ai-banner-icon">🪄</div>
-          <div class="ai-banner-text">
-            <div class="ai-banner-title">Recommend me a trip</div>
-            <div class="ai-banner-sub">Get a personalized suggestion based on your preferences.</div>
-          </div>
-        </div>
-
         <!-- Quick presets header with expand/collapse -->
         <div class="presets-header" style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06);">
           <div style="font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary);">Quick Presets</div>
@@ -672,6 +639,11 @@
               <span class="pn">Custom</span>
               <span class="pd">Build from scratch</span>
             </div>
+            <div class="preset ai-preset" role="button" tabindex="0" aria-pressed="false" aria-label="AI trip suggestion">
+              <span class="pi">🪄</span>
+              <span class="pn">AI Suggestion</span>
+              <span class="pd">Personalized trip</span>
+            </div>
           </div>
         </div>
       </div>
@@ -679,10 +651,10 @@
 
     <!-- ── Rail (roadmap-style stepper) ─────────────────────────── -->
     <aside class="rail" role="navigation" aria-label="Trip Designer roadmap">
-      <div class="rail-step completed" data-jump-to="sec-where" role="button" tabindex="0" aria-label="Where - completed">
+      <div class="rail-step error" data-jump-to="sec-where" role="button" tabindex="0" aria-label="Where - completed">
         <div class="rail-step-num" aria-hidden="true">📍</div>
         <div class="rail-step-title">Where</div>
-        <div class="rail-step-check" aria-hidden="true">✓</div>
+        <div class="rail-step-check" aria-hidden="true">⚠️</div>
       </div>
       <div class="rail-path completed" aria-hidden="true"></div>
       <div class="rail-step completed" data-jump-to="sec-what" role="button" tabindex="0" aria-label="What - completed">
@@ -723,16 +695,15 @@
         <div class="sec-h">
           <span class="num">1</span>
           <span class="title" id="sec-where-title">Where</span>
-          <span class="badge complete">✓ Origin set</span>
+          <span class="badge incomplete">⚠️ Origin required</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 12px;">
           <div>
             <label for="loc-origin" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Origin</label>
             <div class="location-input-wrap">
-              <div class="location-input valid" role="combobox" aria-label="Origin location" id="loc-origin">
+              <div class="location-input invalid" role="combobox" aria-label="Origin location" id="loc-origin">
                 <span class="li-ico">📍</span>
-                <span class="li-val">Mt. Whitney Trailhead, Lone Pine, CA</span>
-                <span class="li-check" aria-label="Verified">✓</span>
+                <span class="li-val placeholder">Search for a location...</span>
               </div>
               <div class="location-actions">
                 <button class="icon-btn" type="button" aria-label="Use my current location">📍</button>
@@ -740,7 +711,7 @@
                 <button class="icon-btn" type="button" aria-label="Open favourite locations">🌟</button>
               </div>
             </div>
-            <div style="font-size: 10px; color: var(--text-tertiary); margin-top: 6px;">Location is validated automatically.</div>
+            <div style="font-size: 10px; color: var(--critical); margin-top: 6px;">Location not found. Please check spelling or try different keywords.</div>
           </div>
           <div>
             <label for="loc-dest" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Destination <span style="opacity:0.6; font-weight:600;">(optional — add to enable route planning & distance)</span></label>
@@ -911,7 +882,6 @@
           </div>
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
             <button type="button" class="qa-btn qa-primary" style="padding: 12px 20px; font-size: 12px;" onclick="window.location.href='active_trip_workspace_mockup.html'">🚀 CREATE TRIP PLAN</button>
-            <button type="button" class="qa-btn" aria-label="Review a summary of the trip before creating it">📋 Review Summary</button>
             <button type="button" class="qa-btn">💾 Save as Preset</button>
           </div>
           <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.5;">
@@ -952,9 +922,9 @@
           <span class="ic corr">6 complete · 1 optional</span>
         </div>
 <div class="summary-list">
-           <div class="summary-row complete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Origin">
+           <div class="summary-row incomplete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Origin">
              <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name">Origin</span></span>
-             <span class="sr-val">Lone Pine, CA</span>
+             <span class="sr-status warn-text">REQUIRED</span>
            </div>
            <div class="summary-row incomplete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Destination">
              <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name">Destination</span></span>
@@ -1144,6 +1114,16 @@
       var label = isCollapsed ? 'Collapse quick presets' : 'Expand quick presets';
       toggleBtn.setAttribute('aria-label', label);
       toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+    });
+
+    // Preset click simulation
+    var presets = document.querySelectorAll('.preset');
+    presets.forEach(function(preset) {
+      preset.addEventListener('click', function() {
+        presets.forEach(p => p.classList.remove('active'));
+        this.classList.add('active');
+        alert('Preset "' + this.querySelector('.pn').textContent + '" clicked!\nIn a real app, this would populate the form below.');
+      });
     });
   }
 
