@@ -716,6 +716,15 @@ function globalMountTripDesignerView(canvasEl, props) {
   props = props || {};
   if (!canvasEl) return;
 
+  // Clear any hero left over in the shell's #shell-header slot by a
+  // prior dashboard mount (P2.12 hero-to-header split — dashboard
+  // writes a hero into #shell-header; without this clear it would
+  // persist when the user navigates to Trip Designer).
+  try {
+    var hdr = (typeof document !== 'undefined') ? document.getElementById('shell-header') : null;
+    if (hdr && typeof hdr.innerHTML === 'string') hdr.innerHTML = '';
+  } catch (_) { /* best-effort */ }
+
   const locale = props.locale || 'en';
   // Store locale for tdResolveBadgeText + tdDurationLabel lookups.
   if (typeof window !== 'undefined') {
