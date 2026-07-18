@@ -138,6 +138,7 @@ var HERO_TEMPLATE = `
           <span data-i18n="dashboard.hero.chip.tracker"></span>
         </span>
         <span class="dashboard-chip">
+          <span class="emoji" aria-hidden="true">🏔️</span>
           <span class="num" data-bind="total-km">0</span>
           <span data-i18n="dashboard.hero.chip.totalDist"></span>
         </span>
@@ -148,14 +149,28 @@ var HERO_TEMPLATE = `
       </div>
       <div class="hero-details-row" id="dashboard-hero-details-row" hidden aria-hidden="true">
         <span class="dashboard-chip">
+          <span class="emoji" aria-hidden="true">📊</span>
           <span class="num" data-bind="trips-count">0</span>
           <span data-i18n="dashboard.hero.chip.trips"></span>
         </span>
         <span class="dashboard-chip">
+          <span class="emoji" aria-hidden="true">🏆</span>
           <span class="num" data-bind="level">Scout</span>
         </span>
         <span class="dashboard-chip" data-i18n-chip="home">
+          <span class="emoji" aria-hidden="true">📍</span>
           <span data-i18n="dashboard.hero.chip.home"></span>
+        </span>
+        <span class="dashboard-chip" id="dashboard-hero-location-chip">
+          <span class="emoji" aria-hidden="true">📍</span>
+          <span data-bind="hero-location">--</span>
+        </span>
+          <span class="dashboard-chip" id="dashboard-hero-sunrise-chip">
+            <span class="emoji" aria-hidden="true">☀️</span>
+            <span data-i18n="dashboard.hero.chip.sunrise"></span> <span data-bind="hero-sunrise">--:--</span>
+          </span>
+        <span class="dashboard-chip" id="dashboard-hero-sync-chip">
+          <span data-bind="hero-sync">synced</span>
         </span>
       </div>
     </div>
@@ -191,11 +206,12 @@ var WIDGET_GRID_TEMPLATE = `
   <div class="dashboard-widget-row">
     <div id="slot-quick-action" data-widget-cat="gear activity"></div>
     <div id="slot-conditions" data-widget-cat="cond"></div>
-    <div id="slot-history" data-widget-cat="cond activity"></div>
+    <div id="slot-last-adventure" data-widget-cat="activity"></div>
   </div>
   <div class="dashboard-widget-row feature-row">
     <div id="slot-inspiration" data-widget-cat="activity"></div>
     <div id="slot-stats" data-widget-cat="gear activity"></div>
+    <div id="slot-history" data-widget-cat="cond activity"></div>
   </div>
 </div>
 `;
@@ -529,6 +545,69 @@ function globalGetDashboardHeroStats() {
   return defaults;
 }
 
+// ── Hero detail helpers ──────────────────────────────────────────────────
+function getHomeLocationName() {
+  if (typeof window === 'undefined' || !window.localStorage) return '--';
+  try {
+    var name = window.localStorage.getItem('user_location_name');
+    if (name) return name;
+    var legacy = window.localStorage.getItem('td_home_location');
+    if (legacy) {
+      var loc = JSON.parse(legacy);
+      return loc.city || loc.name || '--';
+    }
+  } catch (_) {}
+  return '--';
+}
+
+function computeSunrise() {
+  try {
+    var lat = null, lon = null;
+    try {
+      var coordRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
+      if (coordRaw) {
+        var coord = JSON.parse(coordRaw);
+        if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
+          lat = coord.lat; lon = coord.lon;
+        }
+      }
+    } catch (_) {}
+    if (lat === null) {
+      try {
+        var locRaw = window.localStorage && window.localStorage.getItem('td_home_location');
+        if (locRaw) {
+          var loc = JSON.parse(locRaw);
+          if (loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
+            lat = loc.lat; lon = loc.lon;
+          }
+        }
+      } catch (_) {}
+    }
+    if (lat === null || lon === null) return null;
+    var now = new Date();
+    var rad = Math.PI / 180;
+    var start = new Date(now.getFullYear(), 0, 0);
+    var dayOfYear = Math.floor((now - start) / 86400000);
+    var decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
+    var latRad = lat * rad;
+    var declRad = decl * rad;
+    var cosHA = -Math.tan(latRad) * Math.tan(declRad);
+    if (cosHA < -1) return null;
+    if (cosHA > 1) return null;
+    var ha = Math.acos(cosHA) / rad;
+    var haHours = ha / 15;
+    var tzOffset = -now.getTimezoneOffset() / 60;
+    var sunriseH = 12 - haHours + (tzOffset - lon / 15);
+    if (sunriseH < 0) sunriseH += 24;
+    if (sunriseH >= 24) sunriseH -= 24;
+    var hrs = Math.floor(sunriseH);
+    var mins = Math.floor((sunriseH - hrs) * 60);
+    var ampm = hrs >= 12 ? 'PM' : 'AM';
+    var h12 = hrs % 12 || 12;
+    return h12 + ':' + (mins < 10 ? '0' : '') + mins + ' ' + ampm;
+  } catch (_) { return null; }
+}
+
 /**
  * Walk [data-i18n] elements inside `rootHtml` and replace textContent with
  * the locale-resolved string. Also resolves [data-i18n-key] (used for the
@@ -655,6 +734,17 @@ function globalMountDashboardView(canvasEl, props) {
   if (kmEl) kmEl.textContent = String(stats.totalKm);
   const levelEl = canvasEl.querySelector('[data-bind="level"]');
   if (levelEl) levelEl.textContent = stats.level;
+
+  // Populate expanded hero detail chips.
+  const locationEl = canvasEl.querySelector('#dashboard-hero-location-chip [data-bind="hero-location"]');
+  if (locationEl) locationEl.textContent = getHomeLocationName();
+  const sunriseEl = canvasEl.querySelector('#dashboard-hero-sunrise-chip [data-bind="hero-sunrise"]');
+  if (sunriseEl) {
+    var sunrise = computeSunrise();
+    if (sunrise) sunriseEl.textContent = sunrise;
+  }
+  const syncEl = canvasEl.querySelector('#dashboard-hero-sync-chip [data-bind="hero-sync"]');
+  if (syncEl) syncEl.textContent = 'synced';
 
   // D.5 PR-N — Active-trip indicator banner.
   // Shows when a trip draft exists (user created a trip via CREATE TRIP).
@@ -889,6 +979,18 @@ function globalMountDashboardView(canvasEl, props) {
       }
     }
   }
+  if (typeof window.mountLastAdventureWidget === 'function') {
+    try {
+      window.mountLastAdventureWidget(
+        canvasEl.querySelector('#slot-last-adventure'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] LastAdventureWidget mount failed:', e && e.message);
+      }
+    }
+  }
   if (typeof window.mountTripHistoryWidget === 'function') {
     try {
       window.mountTripHistoryWidget(
@@ -1083,6 +1185,9 @@ function globalUnmountDashboardView(canvasEl) {
   }
   if (typeof window.unmountConditionsWidget === 'function') {
     try { window.unmountConditionsWidget(canvasEl.querySelector('#slot-conditions')); } catch (_) {}
+  }
+  if (typeof window.unmountLastAdventureWidget === 'function') {
+    try { window.unmountLastAdventureWidget(canvasEl.querySelector('#slot-last-adventure')); } catch (_) {}
   }
   if (typeof window.unmountTripHistoryWidget === 'function') {
     try { window.unmountTripHistoryWidget(canvasEl.querySelector('#slot-history')); } catch (_) {}
