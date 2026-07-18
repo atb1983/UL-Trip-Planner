@@ -673,6 +673,36 @@ function globalMountDashboardView(canvasEl, props) {
   props = props || {};
   if (!canvasEl) return;
 
+  // ── Mode normalization on mount (closes the "rail shows active-trip
+  //    tabs on the dashboard" repro) ──────────────────────────────────
+  // DashboardView IS the canonical 'dashboard'-mode owner of the canvas
+  // slot (the other owners are TripDesignerView→'designing' and
+  // ActiveTripView→'deployed'). When localStorage's `td_shell_mode` key
+  // carries 'deployed' from a prior active-trip session (e.g. user closed
+  // the tab without clicking Back, or the prior session crashed mid-trip),
+  // ShellMode.init() lands the canvas in 'deployed' on next page load —
+  // but the canvas itself is being mounted with dashboard content.
+  // Forcing shellMode.set('dashboard') here:
+  //   1. Fires the rail's mode-change subscriber → Briefing/Gear/Journal/
+  //      Ready tabs are replaced with the correct DASHBOARD_TABS
+  //      (Overview, Trip Designer, Crew, Favourites, Trips, Gear, …).
+  //   2. Re-themes topbar + footer mode badges to dashboard's green
+  //      accent (the rail subscriber reads currentMode on first paint,
+  //      but the topbar/footer subscribers also fire on this set() so
+  //      they re-render in lockstep — no split-paint weirdness).
+  //   3. Persists 'dashboard' to localStorage so a hard reload doesn't
+  //      bounce back to 'deployed' (else the bug repeats).
+  // set('dashboard') is idempotent when mode is already 'dashboard'
+  // (returns false, no _notify, no localStorage write) — so the
+  // active-form back-from-trip path (ATView Back → set('dashboard') →
+  // I.2 listener re-mounts us here) stays zero-overhead. The I.2
+  // listener itself also re-mounts after this set, but its inner
+  // set('dashboard') no-ops so we don't double-subscribe either.
+  if (typeof window !== 'undefined' && window.globalShellMode &&
+      typeof window.globalShellMode.set === 'function') {
+    try { window.globalShellMode.set('dashboard'); } catch (_) { /* best-effort */ }
+  }
+
   const time = resolveTimeOfDay(props.dateHour);
   const stats = props.stats || globalGetDashboardHeroStats();
   const locale = props.locale || detectLocale();
