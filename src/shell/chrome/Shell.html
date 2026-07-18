@@ -303,6 +303,15 @@
      ~10 floating components reference it as a mount parent; the elements
      exist but are never visible. */
   #setup-view { display: none !important; }
+
+  /* Gating Pro-Only surfaces */
+  .mode-basic .pro-only { display: none !important; }
+  .mode-basic .rail-tab[data-tab="gear-optimizer"],
+  .mode-basic .rail-tab[data-tab="celestial"],
+  .mode-basic .rail-tab[data-tab="lunar"],
+  .mode-basic .rail-tab[data-tab="stats"] {
+    display: none !important;
+  }
 </style>
 
 <div id="shell" aria-label="Workspace shell (experimental)">

@@ -1223,6 +1223,79 @@ async function runTests() {
       'shell-inspector still receives the inspector cards (P2.11 slot migration preserved)');
   });
 
+  // Sprint 5: States & Gating tests
+  await tester.group('Sprint 5 — States & Gating: mockScenario banners and tier gating classes', async (t) => {
+    const sb = makeTestSandbox();
+    const headerMock = {
+      _innerHTML: '',
+      set innerHTML(html) { this._innerHTML = String(html); },
+      get innerHTML() { return this._innerHTML; },
+      querySelector: function (sel) {
+        if (sel === '.dashboard-hero-card') {
+          return {
+            parentNode: {
+              insertBefore: function (newNode, referenceNode) {
+                headerMock._innerHTML += newNode.outerHTML || (newNode.className ? '<div class="' + newNode.className + '" id="' + (newNode.id || '') + '"></div>' : '');
+              }
+            }
+          };
+        }
+        return null;
+      },
+      querySelectorAll: function (sel) {
+        return {
+          forEach: function (cb) {
+            // mock clearing
+          }
+        };
+      }
+    };
+    
+    sb.sandbox.document.createElement = function (tag) {
+      return {
+        className: '',
+        id: '',
+        setAttribute: function () {},
+        style: {},
+        querySelector: function () { return null; },
+        get outerHTML() {
+          return '<' + tag + ' class="' + this.className + '" id="' + this.id + '"></' + tag + '>';
+        }
+      };
+    };
+    
+    const origGetElementById = sb.sandbox.document.getElementById;
+    sb.sandbox.document.getElementById = function (id) {
+      if (id === 'shell-header') return headerMock;
+      return origGetElementById ? origGetElementById(id) : null;
+    };
+    
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+
+    // Case 1: Active Trip Scenario
+    sb.sandbox.window.localStorage.setItem('mock_scenario', 'active-trip');
+    sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+    t.assert(headerMock._innerHTML.indexOf('dashboard-active-trip-banner') !== -1, 'Active trip banner rendered in active-trip scenario');
+
+    // Case 2: No Location Scenario
+    headerMock._innerHTML = '';
+    sb.sandbox.window.localStorage.setItem('mock_scenario', 'no-location');
+    sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+    t.assert(headerMock._innerHTML.indexOf('no-location-banner') !== -1, 'No-location banner rendered in no-location scenario');
+
+    // Case 3: Missing Key Scenario
+    headerMock._innerHTML = '';
+    sb.sandbox.window.localStorage.setItem('mock_scenario', 'missing-key');
+    sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+    t.assert(headerMock._innerHTML.indexOf('apikey-banner') !== -1, 'Missing api key banner rendered in missing-key scenario');
+
+    // Case 4: New User Scenario
+    headerMock._innerHTML = '';
+    sb.sandbox.window.localStorage.setItem('mock_scenario', 'new-user');
+    sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+    t.assert(headerMock._innerHTML.indexOf('new-user-banner') !== -1, 'New user banner rendered in new-user scenario');
+  });
+
   return tester.report();
 }
 

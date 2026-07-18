@@ -828,22 +828,38 @@ function globalMountDashboardView(canvasEl, props) {
   const syncEl = heroRoot.querySelector('#dashboard-hero-sync-chip [data-bind="hero-sync"]');
   if (syncEl) syncEl.textContent = 'synced';
 
-  // D.5 PR-N — Active-trip indicator banner.
-  // Shows when a trip draft exists (user created a trip via CREATE TRIP).
-  // The CTA switches from dashboard back to deployed (active trip) mode.
-  // P2.12: banner appends inside the hero slot (headerEl when shell
-  // present, canvasEl otherwise) — heroRoot.querySelector('.dashboard-hero-card')
-  // resolves correctly in either layout.
+  // Banners rendering logic based on active scenario or real state
   try {
-    const draft = globalGetDesignerDraft();
-    if (draft) {
-      const heroCard = heroRoot.querySelector('.dashboard-hero-card');
-      if (heroCard && heroCard.parentNode) {
+    const mockScenario = (window.localStorage && window.localStorage.getItem('mock_scenario')) || 'none';
+    
+    // Clear any existing banners first
+    if (headerEl) {
+      headerEl.querySelectorAll('.dashboard-active-trip-banner, .setup-banner').forEach(function (n) {
+        if (n && n.parentNode) n.parentNode.removeChild(n);
+      });
+    }
+
+    const heroCard = heroRoot.querySelector('.dashboard-hero-card');
+    if (heroCard && heroCard.parentNode) {
+      let showActiveTrip = (mockScenario === 'active-trip') || (mockScenario === 'none' && globalGetDesignerDraft());
+      let showNoLocation = (mockScenario === 'no-location') || (mockScenario === 'none' && getHomeLocationName() === '--');
+      let showApiKey = (mockScenario === 'missing-key') || (mockScenario === 'none' && !globalHasOpenWeatherKey());
+      let showNewUser = (mockScenario === 'new-user') || (mockScenario === 'none' && stats.tripsCount === 0);
+
+      // If a mock scenario is set, show only that one.
+      if (mockScenario !== 'none') {
+        showActiveTrip = (mockScenario === 'active-trip');
+        showNoLocation = (mockScenario === 'no-location');
+        showApiKey = (mockScenario === 'missing-key');
+        showNewUser = (mockScenario === 'new-user');
+      }
+
+      if (showActiveTrip) {
         const banner = document.createElement('div');
         banner.className = 'dashboard-active-trip-banner';
         banner.setAttribute('role', 'status');
         banner.setAttribute('aria-live', 'polite');
-        const tripName = draft.origin || draft.activity || 'Your trip';
+        const draft = globalGetDesignerDraft() || { origin: 'Sierra Loop', activity: 'hiking' };
         let titleText = 'Trip in progress';
         let subText = 'Your trip is active — check the briefing, pack your gear, or add journal entries.';
         let ctaText = 'Resume Trip';
@@ -861,7 +877,6 @@ function globalMountDashboardView(canvasEl, props) {
           '<div class="atb-body"><div class="atb-title">' + titleText + '</div>' +
           '<div class="atb-sub">' + subText + '</div></div>' +
           '<button type="button" class="atb-cta">' + ctaText + '</button>';
-        // Wire the CTA to switch back to deployed mode.
         const ctaBtn = banner.querySelector('.atb-cta');
         if (ctaBtn) {
           ctaBtn.addEventListener('click', function () {
@@ -869,8 +884,116 @@ function globalMountDashboardView(canvasEl, props) {
               if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
                 window.globalShellMode.set('deployed');
               }
-            } catch (_) { /* best-effort */ }
+            } catch (_) {}
           });
+        }
+        heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+      }
+      
+      if (showNoLocation) {
+        const banner = document.createElement('div');
+        banner.className = 'setup-banner setup-banner--loc';
+        banner.id = 'no-location-banner';
+        banner.setAttribute('role', 'status');
+        banner.style.display = 'flex';
+        banner.style.alignItems = 'center';
+        banner.style.gap = '14px';
+        banner.style.padding = '14px 20px';
+        banner.style.borderRadius = '12px';
+        banner.style.marginTop = '10px';
+        banner.style.background = 'linear-gradient(135deg, rgba(251,191,36,0.10) 0%, rgba(245,158,11,0.05) 100%)';
+        banner.style.border = '1px solid rgba(251,191,36,0.28)';
+        
+        banner.innerHTML = '<div class="setup-banner-icon" style="font-size:20px;">📍</div>' +
+          '<div class="setup-banner-body" style="flex:1; min-width:0;"><div class="setup-banner-title" style="font-family:\'Outfit\'; font-weight:800; font-size:13px; color:#fff;">Set your home base to unlock local forecasts</div>' +
+          '<div class="setup-banner-sub" style="font-size:11px; color:var(--text-mute, #888); margin-top:1px;">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div></div>' +
+          '<div class="setup-banner-actions" style="display:flex; gap:8px; align-items:center;">' +
+          '<button type="button" class="setup-banner-btn" style="background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%); color:#000; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">📍 Set location</button>' +
+          '<button type="button" class="setup-banner-dismiss" style="background:transparent; border:none; color:var(--text-mute, #888); cursor:pointer; font-size:14px; margin-left:10px;">✕</button></div>';
+        
+        const ctaBtn = banner.querySelector('.setup-banner-btn');
+        if (ctaBtn) {
+          ctaBtn.addEventListener('click', function () {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('preferences', { section: 'sec-support' });
+            }
+          });
+        }
+        const dismissBtn = banner.querySelector('.setup-banner-dismiss');
+        if (dismissBtn) {
+          dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
+        }
+        heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+      }
+      
+      if (showApiKey) {
+        const banner = document.createElement('div');
+        banner.className = 'setup-banner setup-banner--key';
+        banner.id = 'apikey-banner';
+        banner.setAttribute('role', 'status');
+        banner.style.display = 'flex';
+        banner.style.alignItems = 'center';
+        banner.style.gap = '14px';
+        banner.style.padding = '14px 20px';
+        banner.style.borderRadius = '12px';
+        banner.style.marginTop = '10px';
+        banner.style.background = 'linear-gradient(135deg, rgba(239,68,68,0.10) 0%, rgba(251,146,60,0.05) 100%)';
+        banner.style.border = '1px solid rgba(239,68,68,0.28)';
+        
+        banner.innerHTML = '<div class="setup-banner-icon" style="font-size:20px;">🔑</div>' +
+          '<div class="setup-banner-body" style="flex:1; min-width:0;"><div class="setup-banner-title" style="font-family:\'Outfit\'; font-weight:800; font-size:13px; color:#fff;">Weather Forecast plugin needs an OpenWeather API key</div>' +
+          '<div class="setup-banner-sub" style="font-size:11px; color:var(--text-mute, #888); margin-top:1px;">Add a key in Preferences → Integrations to unlock live temperatures and condition updates.</div></div>' +
+          '<div class="setup-banner-actions" style="display:flex; gap:8px; align-items:center;">' +
+          '<button type="button" class="setup-banner-btn" style="background: linear-gradient(135deg, #f87171 0%, #ef4444 100%); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">🔑 Add API key</button>' +
+          '<button type="button" class="setup-banner-dismiss" style="background:transparent; border:none; color:var(--text-mute, #888); cursor:pointer; font-size:14px; margin-left:10px;">✕</button></div>';
+        
+        const ctaBtn = banner.querySelector('.setup-banner-btn');
+        if (ctaBtn) {
+          ctaBtn.addEventListener('click', function () {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('preferences', { section: 'sec-network' });
+            }
+          });
+        }
+        const dismissBtn = banner.querySelector('.setup-banner-dismiss');
+        if (dismissBtn) {
+          dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
+        }
+        heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+      }
+      
+      if (showNewUser) {
+        const banner = document.createElement('div');
+        banner.className = 'setup-banner setup-banner--new';
+        banner.id = 'new-user-banner';
+        banner.setAttribute('role', 'status');
+        banner.style.display = 'flex';
+        banner.style.alignItems = 'center';
+        banner.style.gap = '14px';
+        banner.style.padding = '14px 20px';
+        banner.style.borderRadius = '12px';
+        banner.style.marginTop = '10px';
+        banner.style.background = 'linear-gradient(135deg, rgba(6,182,212,0.1) 0%, rgba(16,185,129,0.05) 100%)';
+        banner.style.border = '1px solid rgba(6,182,212,0.28)';
+        
+        banner.innerHTML = '<div class="setup-banner-icon" style="font-size:20px;">👋</div>' +
+          '<div class="setup-banner-body" style="flex:1; min-width:0;"><div class="setup-banner-title" style="font-family:\'Outfit\'; font-weight:800; font-size:13px; color:#fff;">Welcome to Trip Dialed!</div>' +
+          '<div class="setup-banner-sub" style="font-size:11px; color:var(--text-mute, #888); margin-top:1px;">Get started by customizing your gear closet, adding your adventure partners, or creating a trip.</div></div>' +
+          '<div class="setup-banner-actions" style="display:flex; gap:8px; align-items:center;">' +
+          '<button type="button" class="setup-banner-btn" style="background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">🗺️ Plan a Trip</button>' +
+          '<button type="button" class="setup-banner-dismiss" style="background:transparent; border:none; color:var(--text-mute, #888); cursor:pointer; font-size:14px; margin-left:10px;">✕</button></div>';
+        
+        const ctaBtn = banner.querySelector('.setup-banner-btn');
+        if (ctaBtn) {
+          ctaBtn.addEventListener('click', function () {
+            if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+              window.globalShellMode.set('designing');
+            }
+          });
+        }
+        const dismissBtn = banner.querySelector('.setup-banner-dismiss');
+        if (dismissBtn) {
+          dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
         }
         heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
       }
