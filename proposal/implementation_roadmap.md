@@ -36,6 +36,22 @@ All items below are **not yet wired** or are **placeholder/console.warn**. Each 
 | **D.10** | **Hero: merge secondary actions into More-actions dropdown** | UX2 | New PR — Replace hero's 3-button row with single primary CTA (`🚀 PLAN NEW TRIP`) plus a `⋯` dropdown containing `Resume Draft` + `Import CSV`. Outside-click closes menu. `aria-haspopup` + `aria-expanded` wired. Eliminates choice paralysis. |
 | **D.11** | **Widgets: merge RecentActivity into Trip History** | UX3 | New PR — Replace overlapping `RecentActivity` widget with a consolidated `Trip History` card showing mixed events (completed trips, drafts, favourites, gear updates) in one compact list. Eliminates duplication with `LastAdventure`. |
 
+### Sprint T — Trip Designer enhancements
+
+| PR | Scope | Gap ref | Details |
+|---|---|---|---|
+| **T.10** | **Progress indicator (simplified to bar + text)** | G1 | New PR — Implement a single horizontal progress bar + section labels + trip summary text per the mockup's `.strip-progress` (mockup line 181: simplified from full chip strip). Section badges + trip summary text handle detailed status. Reduces visual noise above the form. |
+| **T.11** | **Quick preset chips** | G2 | New PR — Add a row of 5 preset chips (Day Hike · Weekend · Backcountry Loop · Thru-hike Section · Custom). Clicking fills form (activity, duration, distance) + toggles `aria-pressed` on the active chip. Renders above the Activity field. |
+| **T.12** | **Wire Clear all + reorder QA buttons** | G3 | New PR — Reorder Quick Actions to match the mockup spec (Favourites · Saved Drafts · Save as Preset · Clear all · CREATE TRIP). Wire the `Clear all` click handler (currently no-op). |
+| **T.13** | **Forecast context hint** | G4 | New PR — Inspector's Forecast Glance card emits a one-sentence context line alongside the numeric cells (e.g., "Sat cold snap to -4°C — your kit will auto-flag a 20°F quilt..."). Sentence built from `tdInspSetFakeForecast` + `tdSetRealForecastCells` output. |
+| **T.14** | **Carry weight gradient bar** | G5 | New PR — Replace flat "Est. Carry Weight" text with a horizontal gradient bar (Base → UL 5kg → Heavy) with threshold tick marks and a draggable pin for the current carry weight. Color-blind safe palette. |
+| **T.15** | **Rail tab context wiring** | G6 | New PR — From Trip Designer context, the Favourites · Gear Closet · Crew rail tabs open their respective panels via `globalShowPanel` (panel-as-modal registry) instead of swapping views. A `Back to Trip Designer` button on each panel returns to the canvas. |
+| **T.16** | **Sunrise/sunset hint in date field** | G7 | New PR — Below the date input, render `⛅ Sunrise HH:MM · sunset HH:MM (auto)` using the existing NOAA solar helper from DashboardView. Updates lazily on date change. No new dependency. |
+| **T.17** | **Clickable summary rows** | mockup | New PR — Add `data-jump-to="section-id"` on inspector summary rows → smooth-scroll to the matching form section + focus its first input. Keyboard-accessible (Enter / Space activate). Prototype already lives in `proposal/trip_designer_mockup.html:898`. |
+| **T.18** | **Trip preview sentence** | mockup | New PR — Live sentence below the Trip Designer header title that updates on every field change (e.g., "Solo · 3 nights · Thru-hike Section · ☁ Light rain"). Driven by a single `tdPreviewUpdate()` event hook. Prototype at `proposal/trip_designer_mockup.html:885`. |
+| **T.19** | **Header More dropdown** | mockup | New PR — `⋯` button toggles a dropdown containing Save · Discard · Duplicate · Delete. Outside-click closes the menu. `aria-haspopup="menu"` + `aria-expanded` wired. Prototype at `proposal/trip_designer_mockup.html:920`. |
+| **T.20** | **Crew avatar enhancement** | mockup | New PR — Render visual avatars for crew members (initials circle by default, uploaded photo if present in `Adventure Team` store). Each avatar is tappable to open the existing Crew panel adapter in the inspector slot. Prototype at `proposal/trip_designer_mockup.html:328`. |
+
 ### Sprint P — Panel adapters (fix the delegation problem)
 
 | PR | Scope | Gap ref | Details |
@@ -46,6 +62,8 @@ All items below are **not yet wired** or are **placeholder/console.warn**. Each 
 
 | PR | Scope | Details |
 |---|---|---|
+| **A.1** | **Focus trap + WCAG AA contrast audit (remaining)** | Beyond the shipped `✅ A.1 partial` (Skip link + aria-live + reduced-motion): implement a focus trap on modal open (Tab cycles within the modal, Shift+Tab reversed, Esc releases focus back to trigger); audit every text/background pair for WCAG AA 4.5:1 contrast (3:1 for large text). Output: a single diff that updates CSS variables + adds a test group under `scripts/audit-dashboard-ux.tests.js`. |
+| **A.2** | **Purge 22 dead onboarding references (remaining)** | Beyond the shipped `✅ A.2 partial` (Dead `globalChangeStep` removed): 22 files still reference the dead onboarding step machine in comments and/or fallback code paths. Either update each comment to point at the new shell stepper, or remove the fallback blocks entirely. Run `ripgrep "globalChangeStep\|onboardingStep\|setup-step"` and triage each hit into "comment-only" (delete) vs "executable fallback" (rewrite or remove). |
 | **A.4** | **audit:god-files → 0 violations** | 5 files remain: all-gear-manager.html (4270L), Styles.html (3547L), server.js (3463L), logic-tuner.html (3318L), GearLogicManagerComponent.mjs (2932L). Each needs dedicated extraction PRs. |
 | **A.5** | **Update ARCHITECTURE.md §11.1** | Update the status board with all roadmap PRs shipped. |
 

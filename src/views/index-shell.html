@@ -1017,15 +1017,16 @@
        #slot-conditions, #slot-last-adventure). Per-widget test surface:
        src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. */
   <?!= include('src/views/DashboardView.mjs'); ?>
-  /* P2.1 closeout: 3 widget .mjs files (SRP + OCP per roadmap line
-       223-228). DashboardView.mjs orchestrator calls each widget's
-       mount(slotEl, props) into a stable slot id (#slot-quick-action,
-       #slot-conditions, #slot-last-adventure). Per-widget test surface:
-       src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. */   <?!= include('src/views/widgets/QuickActionWidget.mjs'); ?>
-   <?!= include('src/views/widgets/ConditionsWidget.mjs'); ?>
-   <?!= include('src/views/widgets/TripHistoryWidget.mjs'); ?>
-   <?!= include('src/views/widgets/InspirationWidget.mjs'); ?>
-   <?!= include('src/views/widgets/LifetimeStatsWidget.mjs'); ?>
+  /* P2.1 closeout: 5 widget .mjs files (SRP + OCP per roadmap line
+        223-228). DashboardView.mjs orchestrator calls each widget's
+        mount(slotEl, props) into a stable slot id (#slot-quick-action,
+        #slot-conditions, #slot-last-adventure). Per-widget test surface:
+        src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. */   <?!= include('src/views/widgets/QuickActionWidget.mjs'); ?>
+    <?!= include('src/views/widgets/ConditionsWidget.mjs'); ?>
+    <?!= include('src/views/widgets/LastAdventureWidget.mjs'); ?>
+    <?!= include('src/views/widgets/TripHistoryWidget.mjs'); ?>
+    <?!= include('src/views/widgets/InspirationWidget.mjs'); ?>
+    <?!= include('src/views/widgets/LifetimeStatsWidget.mjs'); ?>
    /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
         (single-slot: unregisters DashboardView's canvas mount first). Sets
         window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP
