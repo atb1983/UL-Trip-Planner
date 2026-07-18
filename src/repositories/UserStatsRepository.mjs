@@ -62,6 +62,10 @@
     avgBaseWeight: 0,
     activeSince: null,
     level: 'Scout',
+    trendDistance: 0,
+    trendElevation: 0,
+    trendLongest: 0,
+    trendWeight: 0,
   });
 
   var LEVEL_TIERS = [
@@ -137,6 +141,40 @@
    * @param {Array<object>} logs — trip log documents (any shape)
    * @returns {object} — the aggregate stats shape (never null)
    */
+  function _rawAggregate(logs) {
+    var totalKm = 0;
+    var totalElevation = 0;
+    var longestTripKm = 0;
+    var totalBaseWeight = 0;
+    var baseWeightCount = 0;
+
+    for (var i = 0; i < logs.length; i++) {
+      var log = logs[i];
+      var km = _extractKm(log);
+      var elev = _extractElevation(log);
+      var bw = _extractBaseWeight(log);
+
+      totalKm += km;
+      totalElevation += elev;
+      if (km > longestTripKm) longestTripKm = km;
+      if (bw > 0) { totalBaseWeight += Math.round(bw * 10); baseWeightCount++; }
+    }
+
+    var avgBaseWeight = baseWeightCount > 0
+      ? Math.round(totalBaseWeight / baseWeightCount) / 10
+      : 0;
+
+    var totalKmV = Math.round(totalKm);
+    var longestTripKmV = Math.round(longestTripKm);
+
+    return {
+      totalDistance: totalKmV,
+      totalElevation: Math.round(totalElevation),
+      longestTrip: longestTripKmV,
+      avgBaseWeight: avgBaseWeight,
+    };
+  }
+
   function computeFromLogs(logs) {
     if (!Array.isArray(logs) || logs.length === 0) return Object.assign({}, ZERO_STATS);
 
@@ -178,6 +216,40 @@
     var totalKmV = Math.round(totalKm);
     var longestTripKmV = Math.round(longestTripKm);
 
+    // Compute trends if we have at least 2 logs (PR-W.2)
+    var trendDistance = 0;
+    var trendElevation = 0;
+    var trendLongest = 0;
+    var trendWeight = 0;
+
+    if (logs.length >= 2) {
+      var sortedLogs = logs.slice().sort(function (a, b) {
+        var ta = _extractTimestamp(a) || '';
+        var tb = _extractTimestamp(b) || '';
+        return ta < tb ? -1 : (ta > tb ? 1 : 0);
+      });
+
+      var mid = Math.floor(sortedLogs.length / 2);
+      var prevLogs = sortedLogs.slice(0, mid);
+      var currLogs = sortedLogs.slice(mid);
+
+      var prevStats = _rawAggregate(prevLogs);
+      var currStats = _rawAggregate(currLogs);
+
+      if (prevStats.totalDistance > 0) {
+        trendDistance = Math.round(((currStats.totalDistance - prevStats.totalDistance) / prevStats.totalDistance) * 100);
+      }
+      if (prevStats.totalElevation > 0) {
+        trendElevation = Math.round(((currStats.totalElevation - prevStats.totalElevation) / prevStats.totalElevation) * 100);
+      }
+      if (prevStats.longestTrip > 0) {
+        trendLongest = Math.round(((currStats.longestTrip - prevStats.longestTrip) / prevStats.longestTrip) * 100);
+      }
+      if (prevStats.avgBaseWeight > 0 && currStats.avgBaseWeight > 0) {
+        trendWeight = Math.round((currStats.avgBaseWeight - prevStats.avgBaseWeight) * 10) / 10;
+      }
+    }
+
     return Object.freeze({
       tripsCount: tripsCount,
       totalKm: totalKmV,
@@ -189,6 +261,10 @@
       avgBaseWeight: avgBaseWeight,
       activeSince: earliest,
       level: _computeLevel(tripsCount),
+      trendDistance: trendDistance,
+      trendElevation: trendElevation,
+      trendLongest: trendLongest,
+      trendWeight: trendWeight,
     });
   }
 

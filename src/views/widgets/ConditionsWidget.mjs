@@ -47,9 +47,22 @@
         '<span class="w-title" id="conditions-widget-title" data-i18n="dashboard.widget.conditions.title"></span>' +
         '<span class="w-meta" data-bind="conditions-location">📍 —</span>' +
       '</div>' +
-      '<div class="conditions-temp-row">' +
-        '<span class="cond-temp" data-bind="conditions-temp">—</span>' +
-        '<span class="conditions-feels" data-bind="conditions-feels">—</span>' +
+      '<div class="conditions-temp-row" style="display: flex; align-items: baseline; gap: 10px;">' +
+        '<span class="cond-temp"><span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span><span data-bind="conditions-temp">—</span></span>' +
+        '<span class="conditions-feels" style="font-size: 11px; color: var(--text-secondary);" data-bind="conditions-feels">—</span>' +
+      '</div>' +
+      '<div class="cond-spark" aria-hidden="true">' +
+        '<svg viewBox="0 0 100 44" preserveAspectRatio="none">' +
+          '<defs>' +
+            '<linearGradient id="dbWxFill" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="var(--accent)" stop-opacity="0.35"/>' +
+              '<stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>' +
+            '</linearGradient>' +
+          '</defs>' +
+          '<path d="M6,30 L37,22 L68,16 L99,8 L99,44 L6,44 Z" fill="url(#dbWxFill)"/>' +
+          '<polyline class="line" points="6,30 37,22 68,16 99,8" />' +
+          '<circle class="hi-dot" cx="99" cy="8" r="2.4" />' +
+        '</svg>' +
       '</div>' +
       '<div class="cond-grid">' +
         '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.wind"></div>' +
@@ -148,6 +161,27 @@
     }).catch(function () { return null; });
   }
 
+  function getWeatherAnim(weather) {
+    if (!weather) return { anim: 'sun', emoji: '☀️' };
+    const cond = String(weather.desc || weather.condition || weather.text || '').toLowerCase();
+    if (cond.indexOf('cloud') !== -1 || cond.indexOf('overcast') !== -1) {
+      return { anim: 'cloud', emoji: '☁️' };
+    }
+    if (cond.indexOf('rain') !== -1 || cond.indexOf('drizzle') !== -1 || cond.indexOf('shower') !== -1) {
+      return { anim: 'rain', emoji: '🌧️' };
+    }
+    if (cond.indexOf('snow') !== -1 || cond.indexOf('sleet') !== -1 || cond.indexOf('ice') !== -1) {
+      return { anim: 'snow', emoji: '❄️' };
+    }
+    if (cond.indexOf('thunder') !== -1 || cond.indexOf('storm') !== -1) {
+      return { anim: 'storm', emoji: '⛈️' };
+    }
+    if (cond.indexOf('night') !== -1 || cond.indexOf('dark') !== -1) {
+      return { anim: 'moon', emoji: '🌙' };
+    }
+    return { anim: 'sun', emoji: '☀️' };
+  }
+
   // ─── Render helpers ───────────────────────────────────────────────────
   function formatTemp(t) {
     if (typeof t !== 'number' || !isFinite(t)) return '—';
@@ -201,7 +235,7 @@
 
     // Empty state when no home location yet (CTA sets it via the
     // existing Phase 104 PR-N location prompt).
-    if (!homeLocation || typeof homeLocation.lat !== 'number' || typeof homeLocation.lon !== 'number') {
+    if (!homeLocation || typeof homeLocation.lat !== 'number' || (typeof homeLocation.lon !== 'number' && typeof homeLocation.lng !== 'number')) {
       slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
       const ctaBtn = slotEl.querySelector('#conditions-set-location-btn');
       if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
@@ -223,13 +257,28 @@
       if (el) el.textContent = String(val);
     };
 
-    const locLabel = homeLocation.name || (homeLocation.lat.toFixed(2) + ', ' + homeLocation.lon.toFixed(2));
+    const resolvedLon = typeof homeLocation.lon === 'number' ? homeLocation.lon : homeLocation.lng;
+    const locLabel = homeLocation.name || (homeLocation.lat.toFixed(2) + ', ' + resolvedLon.toFixed(2));
     setText('conditions-location', '📍 ' + locLabel);
 
     var renderWeather = function (weather) {
       if (!weather) { setText('conditions-temp', '—'); return; }
       setText('conditions-temp', formatTemp(weather.temp));
-      setText('conditions-feels', 'feels ' + formatFeel(weather.feel != null ? weather.feel : weather.feelsLike || weather.temp));
+
+      var animInfo = getWeatherAnim(weather);
+      var animEl = slotEl.querySelector('[data-bind="conditions-anim"]');
+      if (animEl) {
+        animEl.textContent = animInfo.emoji;
+        if (typeof animEl.setAttribute === 'function') {
+          animEl.setAttribute('data-anim', animInfo.anim);
+        }
+      }
+
+      var feelText = 'feels ' + formatFeel(weather.feel != null ? weather.feel : weather.feelsLike || weather.temp);
+      var desc = weather.desc || weather.condition || weather.text || '';
+      if (desc) feelText += ' · ' + desc.toLowerCase();
+      setText('conditions-feels', feelText);
+
       setText('conditions-wind', formatWind(weather.wind));
       setText('conditions-rain', formatPct(weather.rain != null ? weather.rain : weather.precipProbability));
       setText('conditions-uv', String(typeof weather.uv === 'number' ? weather.uv : '—'));

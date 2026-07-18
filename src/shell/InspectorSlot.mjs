@@ -53,15 +53,29 @@ export class InspectorSlot {
   setContent(htmlStringOrElement) {
     const c = this.container;
     if (!c) return false;
-    c.innerHTML = '';
-    if (typeof htmlStringOrElement === 'string') {
-      c.innerHTML = htmlStringOrElement;
-    } else if (htmlStringOrElement && typeof htmlStringOrElement === 'object' && 'nodeType' in htmlStringOrElement) {
-      c.appendChild(htmlStringOrElement);
+    const body = c.querySelector('.rail-sheet-body');
+    if (body) {
+      body.innerHTML = '';
+      if (typeof htmlStringOrElement === 'string') {
+        body.innerHTML = htmlStringOrElement;
+      } else if (htmlStringOrElement && typeof htmlStringOrElement === 'object' && 'nodeType' in htmlStringOrElement) {
+        body.appendChild(htmlStringOrElement);
+      } else {
+        throw new Error(
+          `InspectorSlot.setContent: expected string or Node, got ${typeof htmlStringOrElement}`
+        );
+      }
     } else {
-      throw new Error(
-        `InspectorSlot.setContent: expected string or Node, got ${typeof htmlStringOrElement}`
-      );
+      c.innerHTML = '';
+      if (typeof htmlStringOrElement === 'string') {
+        c.innerHTML = htmlStringOrElement;
+      } else if (htmlStringOrElement && typeof htmlStringOrElement === 'object' && 'nodeType' in htmlStringOrElement) {
+        c.appendChild(htmlStringOrElement);
+      } else {
+        throw new Error(
+          `InspectorSlot.setContent: expected string or Node, got ${typeof htmlStringOrElement}`
+        );
+      }
     }
     return true;
   }
@@ -71,19 +85,73 @@ export class InspectorSlot {
     this.isOpen = true;
     const c = this.container;
     if (c) c.classList.add('inspector-open');
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      if (!this._onKeyRef) {
+        this._onKeyRef = (e) => this._handleKeydown(e);
+        document.addEventListener('keydown', this._onKeyRef);
+      }
+    }
   }
 
   /** Close the inspector (removes .inspector-open class). No-op if missing. */
   close() {
     this.isOpen = false;
     const c = this.container;
-    if (c) c.classList.remove('inspector-open');
+    if (c) {
+      c.classList.remove('inspector-open');
+      const wrapper = c.querySelector('.rail-sheet-wrapper');
+      if (wrapper) wrapper.classList.remove('fullscreen');
+    }
+
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      if (this._onKeyRef) {
+        try { document.removeEventListener('keydown', this._onKeyRef); } catch (_) {}
+        this._onKeyRef = null;
+      }
+    }
   }
 
   /** Toggle open/close based on current isOpen state. */
   toggle() {
     if (this.isOpen) this.close();
     else this.open();
+  }
+
+  /**
+   * Escape key event handler. Handles LIFO precedence:
+   * dialog -> drawer -> exit fullscreen -> close sheet.
+   */
+  _handleKeydown(e) {
+    if (e.key !== 'Escape') return;
+    if (typeof document === 'undefined') return;
+
+    // 1. Check for modal dialogs (shared modals, warning alerts etc.)
+    const activeDialog = document.querySelector('.shared-modal-card, .gc-dialog-overlay, [role="dialog"]:not(#shell-inspector):not(.rail-sheet-wrapper)');
+    if (activeDialog && (activeDialog.offsetWidth > 0 || activeDialog.offsetHeight > 0)) {
+      return;
+    }
+
+    // 2. Check for details drawers (gc-drawer)
+    const activeDrawer = document.querySelector('.gc-drawer, #gc-drawer');
+    if (activeDrawer && (activeDrawer.offsetWidth > 0 || activeDrawer.offsetHeight > 0 || activeDrawer.classList.contains('open'))) {
+      return;
+    }
+
+    // 3. Check if the sheet wrapper is in fullscreen mode
+    const c = this.container;
+    if (c) {
+      const wrapper = c.querySelector('.rail-sheet-wrapper');
+      if (wrapper && wrapper.classList.contains('fullscreen')) {
+        e.preventDefault();
+        wrapper.classList.remove('fullscreen');
+        return;
+      }
+    }
+
+    // 4. Otherwise, close the rail sheet
+    e.preventDefault();
+    this.close();
   }
 
   // ── P5.1 Panel registry ─────────────────────────────────────────────
@@ -100,6 +168,55 @@ export class InspectorSlot {
     this._panels.set(panelId, panel);
   }
 
+  /** Ensure mockup rail-sheet chrome exists inside the target container */
+  _ensureSheetChrome(c) {
+    if (!c || typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return null;
+    }
+    let body = c.querySelector('.rail-sheet-body');
+    if (body) return body;
+
+    c.innerHTML = `
+      <div class="rail-sheet-wrapper">
+        <div class="rail-sheet-backdrop" data-sheet-close="true"></div>
+        <div class="rail-sheet-panel" role="document">
+          <div class="rail-sheet-head">
+            <div class="h">
+              <span class="sheet-title-icon">📋</span>
+              <span class="sheet-title-text"></span>
+              <span class="sub sheet-title-sub"></span>
+            </div>
+            <div class="actions">
+              <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="Toggle full screen">
+                <span class="fs-ico">⛶</span>
+                <span class="fs-enter-label">Full screen</span>
+                <span class="fs-exit-label">Exit</span>
+              </button>
+              <button class="rail-sheet-close" data-sheet-close="true" aria-label="Close">✕</button>
+            </div>
+          </div>
+          <div class="rail-sheet-body"></div>
+        </div>
+      </div>
+    `;
+
+    // Bind close click events (backdrop + close button)
+    c.querySelectorAll('[data-sheet-close]').forEach(btn => {
+      btn.addEventListener('click', () => this.close());
+    });
+
+    // Bind fullscreen toggle button
+    const wrapper = c.querySelector('.rail-sheet-wrapper');
+    const fullBtn = c.querySelector('[data-sheet-fullscreen]');
+    if (fullBtn && wrapper) {
+      fullBtn.addEventListener('click', () => {
+        wrapper.classList.toggle('fullscreen');
+      });
+    }
+
+    return c.querySelector('.rail-sheet-body');
+  }
+
   /**
    * Mount a registered panel into the inspector slot.
    * Unmounts the current panel first (if any).
@@ -114,7 +231,31 @@ export class InspectorSlot {
     if (!c) return false;
     // Unmount current panel first (clears container + calls unmount lifecycle).
     this.unmountCurrent();
-    panel.mount(c, props);
+
+    const body = this._ensureSheetChrome(c);
+
+    // Apply header details and reset fullscreen
+    if (body && c) {
+      const wrapper = c.querySelector('.rail-sheet-wrapper');
+      if (wrapper) wrapper.classList.remove('fullscreen');
+
+      const iconEl = c.querySelector('.sheet-title-icon');
+      const textEl = c.querySelector('.sheet-title-text');
+      const subEl = c.querySelector('.sheet-title-sub');
+
+      const ICONS = {
+        preferences: '⚙️', map: '🗺️', favourites: '⭐', crew: '👥',
+        celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
+        widgets: '🧩', 'gear-optimizer': '⚖️',
+      };
+
+      if (iconEl) iconEl.textContent = ICONS[panelId] || '📋';
+      if (textEl) textEl.textContent = panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
+      if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
+    }
+
+    const mountTarget = body || c;
+    panel.mount(mountTarget, props);
     this._activePanelId = panelId;
     this.open();
     return true;
@@ -125,17 +266,6 @@ export class InspectorSlot {
    * Calls the panel's unmount() lifecycle hook, then clears the container.
    */
   unmountCurrent() {
-    // A.3 PR-N — always clear the container, not just when _activePanelId
-    // is set. The DashboardView (and other views) inject static content
-    // into the inspector via setContent() WITHOUT setting _activePanelId
-    // — when the user then clicks a rail tab to mount a panel, the
-    // previous container contents (the dashboard's 4 inspector cards:
-    // Lifetime Stats / Achievements / Tips / Sponsor) would remain at
-    // the top while the new panel mounts BELOW them. Since the inspector
-    // is `overflow: hidden` with width transitioning 0→420px on open(),
-    // the new panel sits way below the visible viewport and appears to
-    // never mount. Removing the early return + always wiping innerHTML
-    // guarantees a blank slate for the next mount.
     if (this._activePanelId) {
       const panel = this._panels.get(this._activePanelId);
       if (panel && typeof panel.unmount === 'function') {
@@ -144,7 +274,14 @@ export class InspectorSlot {
       this._activePanelId = null;
     }
     const c = this.container;
-    if (c) c.innerHTML = '';
+    if (c) {
+      const body = c.querySelector('.rail-sheet-body');
+      if (body) {
+        body.innerHTML = '';
+      } else {
+        c.innerHTML = '';
+      }
+    }
   }
 
   /** @returns {string|null} the active panel id, or null */

@@ -196,39 +196,39 @@ PR-P.* and PR-G.* ────────────────────�
 
 ---
 
-### Sprint 1 — Foundation *(blocking; do first, mostly serial)*
+### Sprint 1 — Foundation [COMPLETED] *(blocking; do first, mostly serial)*
 **Goal:** land the design tokens and the rail-sheet mount mechanism everything else builds on.
 
-| PR | Depends on | Parallel? |
-|---|---|---|
-| `PR-S.1` — Theme tokens & keyframes | — | — |
-| `PR-S.2` — Rail-sheet chrome + mount integration | `PR-S.1` | — |
+| PR | Depends on | Parallel? | Status |
+|---|---|---|---|
+| `PR-S.1` — Theme tokens & keyframes | — | — | Completed |
+| `PR-S.2` — Rail-sheet chrome + mount integration | `PR-S.1` | — | Completed |
 
 **Exit gate:** every rail icon opens an (empty but styled) sheet; fullscreen + `Escape` precedence correct; `src/shell/shell.tests.js` green; tokens match on load.
 **Risk:** highest-risk sprint (touches shell). Resolve §7 Q1 before starting `PR-S.2`.
 
 ---
 
-### Sprint 2 — Widgets & inspector polish *(parallel with Sprint 3)*
+### Sprint 2 — Widgets & inspector polish [COMPLETED] *(parallel with Sprint 3)*
 **Goal:** bring the always-visible canvas/inspector up to mockup fidelity. Independent of sheet content, so it can overlap Sprint 3.
 
-| PR | Depends on | Parallel? |
-|---|---|---|
-| `PR-W.1` — Conditions sparkline + weather anims | `PR-S.1` | ✅ with `PR-W.2` |
-| `PR-W.2` — Lifetime mini trends + Inspiration hero | `PR-S.1` | ✅ with `PR-W.1` |
+| PR | Depends on | Parallel? | Status |
+|---|---|---|---|
+| `PR-W.1` — Conditions sparkline + weather anims | `PR-S.1` | ✅ with `PR-W.2` | Completed |
+| `PR-W.2` — Lifetime mini trends + Inspiration hero | `PR-S.1` | ✅ with `PR-W.1` | Completed |
 
 **Exit gate:** Conditions sparkline + animated icon render; trend arrows correct sign/color; Inspiration matches; `views/widgets/*.tests.js` green.
 
 ---
 
-### Sprint 3 — High-reuse sheets *(after Sprint 1)*
+### Sprint 3 — High-reuse sheets [COMPLETED] *(after Sprint 1)*
 **Goal:** port the sheets whose panel adapters already exist (fastest wins, ~High reuse). All parallel — different panels.
 
-| PR | Depends on | Parallel? |
-|---|---|---|
-| `PR-P.1` — Stats/Achievements sheet (conic ring + badges) | `PR-S.2` | ✅ |
-| `PR-P.2` — Preferences + Favourites + Crew sheets | `PR-S.2` | ✅ |
-| `PR-P.3` — Celestial / Lunar / Skytime / History / Discovery / Profile / Set-Location | `PR-S.2` | ✅ (split per-sheet if needed) |
+| PR | Depends on | Parallel? | Status |
+|---|---|---|---|
+| `PR-P.1` — Stats/Achievements sheet (conic ring + badges) | `PR-S.2` | ✅ | Completed |
+| `PR-P.2` — Preferences + Favourites + Crew sheets | `PR-S.2` | ✅ | Completed |
+| `PR-P.3` — Celestial / Lunar / Skytime / History / Discovery / Profile / Set-Location | `PR-S.2` | ✅ (split per-sheet if needed) | Completed |
 
 **Exit gate:** all 13 rail sheets open with real content; deep-link to Preferences → API keys works; `src/panels/panel-content.tests.js` green.
 **Note:** `PR-P.3` bundles the medium/low-reuse sheets — split into sub-PRs (e.g., `PR-P.3a` Celestial/Lunar/Skytime, `PR-P.3b` History/Discovery, `PR-P.3c` Profile/Set-Location) if review size grows.
