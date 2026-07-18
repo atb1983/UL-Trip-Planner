@@ -1072,64 +1072,46 @@
     });
   })();
 
-  // T.24 — Dashboard active trip demo toggle
+  // Demo scenarios + onboarding (Basic/Pro) — single controller
   (function () {
     if (typeof document === 'undefined') return;
     document.addEventListener('DOMContentLoaded', function () {
-      var toggle = document.getElementById('at-toggle');
-      var dashboard = document.querySelector('.dashboard-view');
-      var banner = document.getElementById('active-trip-banner');
-      var resumeBtn = document.getElementById('at-resume-btn');
-      if (!toggle || !dashboard) return;
-
-      function setActiveTrip(on) {
-        if (on) {
-          dashboard.classList.add('active-trip');
-          if (banner) banner.setAttribute('aria-hidden', 'false');
-          toggle.setAttribute('aria-pressed', 'true');
-        } else {
-          dashboard.classList.remove('active-trip');
-          if (banner) banner.setAttribute('aria-hidden', 'true');
-          toggle.setAttribute('aria-pressed', 'false');
-        }
-      }
-
-      toggle.addEventListener('click', function() {
-        var isActive = dashboard.classList.contains('active-trip');
-        setActiveTrip(!isActive);
-      });
-
-      if (resumeBtn) {
-        resumeBtn.addEventListener('click', function() {
-          alert('Would navigate to active trip view (resume trip)');
-        });
-      }
-    });
-  })();
-
-  // Setup scenarios — no-location + missing-API-key banners and pickers
-  (function () {
-    if (typeof document === 'undefined') return;
-    document.addEventListener('DOMContentLoaded', function () {
+      var app = document.querySelector('.app');
       var dashboard = document.querySelector('.dashboard-view');
       if (!dashboard) return;
 
-      // Demo toggles (topbar): flip the mock scenarios on/off
-      function wireStateToggle(btnId, cls, bannerId) {
-        var btn = document.getElementById(btnId);
-        if (!btn) return;
-        btn.addEventListener('click', function () {
-          var on = dashboard.classList.toggle(cls);
-          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-          // Re-showing a scenario clears any manual dismissal of its banner
-          if (on && bannerId) {
-            var b = document.getElementById(bannerId);
-            if (b) b.classList.remove('dismissed');
-          }
+      var SCENARIO_CLASSES = ['active-trip', 'has-history', 'new-user', 'no-location', 'missing-key'];
+      var select = document.getElementById('scenario-select');
+      var onboard = document.getElementById('onboard-modal');
+
+      function clearDismissals() {
+        Array.prototype.slice.call(document.querySelectorAll('.setup-banner')).forEach(function (b) {
+          b.classList.remove('dismissed');
         });
       }
-      wireStateToggle('loc-toggle', 'no-location', 'no-location-banner');
-      wireStateToggle('apikey-toggle', 'missing-key', 'apikey-banner');
+      function openOnboard() {
+        if (!onboard) return;
+        onboard.classList.add('open');
+        onboard.setAttribute('aria-hidden', 'false');
+      }
+      function closeOnboard() {
+        if (!onboard) return;
+        onboard.classList.remove('open');
+        onboard.setAttribute('aria-hidden', 'true');
+      }
+
+      // Apply a named scenario to the dashboard (default = plain state).
+      function applyScenario(name) {
+        SCENARIO_CLASSES.forEach(function (c) { dashboard.classList.remove(c); });
+        clearDismissals();
+        if (name && name !== 'default') dashboard.classList.add(name);
+        if (name === 'new-user') { openOnboard(); } else { closeOnboard(); }
+        if (select && select.value !== (name || 'default')) select.value = name || 'default';
+      }
+
+      if (select) {
+        select.addEventListener('change', function () { applyScenario(select.value); });
+      }
 
       // Banner dismiss buttons
       Array.prototype.slice.call(document.querySelectorAll('[data-dismiss]')).forEach(function (btn) {
@@ -1138,6 +1120,16 @@
           if (target) target.classList.add('dismissed');
         });
       });
+
+      // Active-trip banner "Resume" + hero "View active trip"
+      var resumeBtn = document.getElementById('at-resume-btn');
+      if (resumeBtn) resumeBtn.addEventListener('click', function () { alert('Would navigate to active trip view (resume trip)'); });
+      var viewActive = document.getElementById('hero-view-active');
+      if (viewActive) viewActive.addEventListener('click', function () { alert('Would open the active trip workspace'); });
+
+      // New-user hero CTA re-opens the plan chooser
+      var choosePlan = document.getElementById('hero-choose-plan');
+      if (choosePlan) choosePlan.addEventListener('click', openOnboard);
 
       // Picking a home base from the Set-location sheet resolves the scenario
       Array.prototype.slice.call(document.querySelectorAll('[data-set-home]')).forEach(function (btn) {
@@ -1148,15 +1140,30 @@
             badge.textContent = '📍 ' + place + ' · 18°C';
             badge.setAttribute('aria-label', 'Home base: ' + place + '. Change home base');
           }
-          dashboard.classList.remove('no-location');
-          var locT = document.getElementById('loc-toggle');
-          if (locT) locT.setAttribute('aria-pressed', 'false');
-          var b = document.getElementById('no-location-banner');
-          if (b) b.classList.remove('dismissed');
-          // Close the set-location sheet
+          applyScenario('default');
           var sheet = document.getElementById('sheet-set-location');
           if (sheet) { sheet.classList.remove('open'); sheet.classList.remove('fullscreen'); sheet.setAttribute('aria-hidden', 'true'); }
         });
+      });
+
+      // ── Onboarding: Basic vs Pro ──────────────────────────────────
+      function applyPlan(plan) {
+        if (!app) return;
+        if (plan === 'basic') { app.classList.add('mode-basic'); }
+        else { app.classList.remove('mode-basic'); }
+      }
+      Array.prototype.slice.call(document.querySelectorAll('[data-plan]')).forEach(function (card) {
+        card.addEventListener('click', function () {
+          applyPlan(card.getAttribute('data-plan'));
+          closeOnboard();
+          // Leaving the new-user state after the choice is made
+          if (select) { select.value = 'default'; applyScenario('default'); }
+        });
+      });
+      var onboardBackdrop = document.getElementById('onboard-backdrop');
+      if (onboardBackdrop) onboardBackdrop.addEventListener('click', closeOnboard);
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && onboard && onboard.classList.contains('open')) closeOnboard();
       });
     });
   })();
@@ -1259,47 +1266,47 @@
       </div>
     </header>
 
-    <!-- ── Active Trip Banner (hidden by default) ─────────────────── -->
-    <div class="active-trip-banner" id="active-trip-banner" aria-hidden="true">
-      <div class="at-banner-icon">🚀</div>
-      <div class="at-banner-body">
-        <div class="at-banner-title">4-Day Sierra Loop · Mt. Whitney, CA</div>
-        <div class="at-banner-sub">Aug 14 → Aug 17 · Hiking · Solo · Hard</div>
-      </div>
-      <div class="at-banner-actions">
-        <div class="at-progress-mini" title="Packed 9/14 items"><div class="bar" style="width: 64%;"></div></div>
-        <button type="button" class="at-resume-btn" id="at-resume-btn">▶ Resume Trip</button>
-      </div>
-    </div>
-
-    <!-- ── No-location Banner (shown when no home base is set) ─────── -->
-    <div class="setup-banner setup-banner--loc" id="no-location-banner" role="status" aria-hidden="true">
-      <div class="setup-banner-icon">📍</div>
-      <div class="setup-banner-body">
-        <div class="setup-banner-title">Set your home base to unlock local forecasts</div>
-        <div class="setup-banner-sub">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div>
-      </div>
-      <div class="setup-banner-actions">
-        <button type="button" class="setup-banner-btn" data-sheet="set-location">📍 Set location</button>
-        <button type="button" class="setup-banner-dismiss" data-dismiss="no-location-banner" aria-label="Dismiss">✕</button>
-      </div>
-    </div>
-
-    <!-- ── API-key required Banner (shown when a plugin needs a key) ─ -->
-    <div class="setup-banner setup-banner--key" id="apikey-banner" role="status" aria-hidden="true">
-      <div class="setup-banner-icon">🔑</div>
-      <div class="setup-banner-body">
-        <div class="setup-banner-title">Weather Forecast plugin needs an OpenWeather API key</div>
-        <div class="setup-banner-sub">Live forecasts are paused until a key is added. <span class="setup-banner-plugins">Also waiting: <span class="chip" style="font-size:9px;">🗺️ Mapbox</span></span></div>
-      </div>
-      <div class="setup-banner-actions">
-        <button type="button" class="setup-banner-btn" data-sheet="preferences" data-sheet-target="apikeys">🔑 Add API key</button>
-        <button type="button" class="setup-banner-dismiss" data-dismiss="apikey-banner" aria-label="Dismiss">✕</button>
-      </div>
-    </div>
-
     <!-- ── Hero Greeting Card ───────────────────────────────────── -->
     <section class="hero">
+      <!-- ── Active Trip Banner (hidden by default) ─────────────────── -->
+      <div class="active-trip-banner" id="active-trip-banner" aria-hidden="true">
+        <div class="at-banner-icon">🚀</div>
+        <div class="at-banner-body">
+          <div class="at-banner-title">4-Day Sierra Loop · Mt. Whitney, CA</div>
+          <div class="at-banner-sub">Aug 14 → Aug 17 · Hiking · Solo · Hard</div>
+        </div>
+        <div class="at-banner-actions">
+          <div class="at-progress-mini" title="Packed 9/14 items"><div class="bar" style="width: 64%;"></div></div>
+          <button type="button" class="at-resume-btn" id="at-resume-btn">▶ Resume Trip</button>
+        </div>
+      </div>
+
+      <!-- ── No-location Banner (shown when no home base is set) ─────── -->
+      <div class="setup-banner setup-banner--loc" id="no-location-banner" role="status" aria-hidden="true">
+        <div class="setup-banner-icon">📍</div>
+        <div class="setup-banner-body">
+          <div class="setup-banner-title">Set your home base to unlock local forecasts</div>
+          <div class="setup-banner-sub">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div>
+        </div>
+        <div class="setup-banner-actions">
+          <button type="button" class="setup-banner-btn" data-sheet="set-location">📍 Set location</button>
+          <button type="button" class="setup-banner-dismiss" data-dismiss="no-location-banner" aria-label="Dismiss">✕</button>
+        </div>
+      </div>
+
+      <!-- ── API-key required Banner (shown when a plugin needs a key) ─ -->
+      <div class="setup-banner setup-banner--key" id="apikey-banner" role="status" aria-hidden="true">
+        <div class="setup-banner-icon">🔑</div>
+        <div class="setup-banner-body">
+          <div class="setup-banner-title">Weather Forecast plugin needs an OpenWeather API key</div>
+          <div class="setup-banner-sub">Live forecasts are paused until a key is added. <span class="setup-banner-plugins">Also waiting: <span class="chip" style="font-size:9px;">🗺️ Mapbox</span></span></div>
+        </div>
+        <div class="setup-banner-actions">
+          <button type="button" class="setup-banner-btn" data-sheet="preferences" data-sheet-target="apikeys">🔑 Add API key</button>
+          <button type="button" class="setup-banner-dismiss" data-dismiss="apikey-banner" aria-label="Dismiss">✕</button>
+        </div>
+      </div>
+
       <div class="hero-card">
         <div class="hero-greeting">
           <div class="hero-emoji">☀️</div>
@@ -1465,7 +1472,7 @@
         </div>
 
         <!-- Lifetime Stats (mini) -->
-        <div class="widget" role="region" aria-labelledby="ls-title">
+        <div class="widget pro-only" role="region" aria-labelledby="ls-title">
           <div class="w-h">
             <span class="w-emoji">📊</span>
             <span class="w-title" id="ls-title">Lifetime Stats</span>
