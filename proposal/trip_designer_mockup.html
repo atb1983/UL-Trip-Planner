@@ -278,7 +278,7 @@
   .rail-step.active .rail-step-num { box-shadow: 0 0 0 4px rgba(6,182,212,0.25), 0 0 20px rgba(6,182,212,0.5); }
   .rail-step-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-secondary); text-align: center; line-height: 1.2; }
   .rail-step.completed .rail-step-title { color: var(--text-primary); }
-  .rail-step.active .rail-step-title { color: var(--accent); }
+  .rail-step.active .rail-step-title { color: var(--accent); font-weight: 900; }
   .rail-step-check { position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--success); display: flex; align-items: center; justify-content: center; font-size: 9px; color: #fff; border: 2px solid var(--bg-dark); }
   .rail-path { width: 2px; background: rgba(255,255,255,0.08); min-height: 24px; flex: 1; margin: 2px 0; border-radius: 99px; }
   .rail-path.completed { background: linear-gradient(180deg, var(--success) 0%, var(--accent) 100%); }
@@ -510,6 +510,13 @@
   .warn-text { color: var(--warning); }
   .help-key { font-family: 'JetBrains Mono', monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 3px; font-size: 9px; color: var(--text-primary); }
 
+  /* Focus visible for keyboard navigation */
+  .rail-step:focus-visible, .summary-row:focus-visible, .preset:focus-visible, .radio-opt:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+
   @media (max-width: 1180px) {
     .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
     .inspector { display: none; }
@@ -638,7 +645,7 @@
         <div class="rail-step-num" aria-hidden="true">🚀</div>
         <div class="rail-step-title">Create</div>
       </div>
-          <div class="rail-exit" style="margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
+      <div class="rail-exit" style="margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
         <div class="rail-step" data-jump-to="dashboard" role="button" tabindex="0" aria-label="Back to Dashboard">
           <div class="rail-step-num" style="background: transparent; border: 2px solid rgba(255,255,255,0.15); color: var(--text-tertiary);" aria-hidden="true">⬅️</div>
           <div class="rail-step-title" style="color: var(--text-tertiary);">Exit</div>
@@ -835,7 +842,7 @@
         <div class="sec-h">
           <span class="num">6</span>
           <span class="title" id="sec-deploy-title">Create</span>
-          <span class="badge complete">Ready</span>
+          <span class="badge complete">Ready to deploy</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 12px;">
           <div class="hint success">
@@ -882,7 +889,7 @@
             <span class="emoji">📋</span>
             <span class="title">Trip Summary</span>
           </div>
-          <span class="ic corr">6/6 required</span>
+          <span class="ic corr">6 complete · 1 optional</span>
         </div>
 <div class="summary-list">
            <div class="summary-row complete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Origin">
@@ -891,7 +898,7 @@
            </div>
            <div class="summary-row incomplete" data-jump-to="sec-where" tabindex="0" role="button" aria-label="Edit Destination">
              <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name">Destination</span></span>
-             <span class="sr-status" style="color: var(--text-tertiary);">Optional</span>
+             <span class="sr-status" style="color: var(--text-tertiary);">OPTIONAL</span>
            </div>
            <div class="summary-row complete" data-jump-to="sec-what" tabindex="0" role="button" aria-label="Edit Activity">
              <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name">Activity</span></span>
@@ -985,7 +992,7 @@
         <span>⌘S Save preset</span>
       </div>
       <div class="right">
-        <span style="color: var(--text-tertiary);">⌘1 Where  ·  ⌘2 What  ·  ⌘3 Who  ·  ⌘4 When  ·  ⌘5 Conditions  ·  ⌘↩ Deploy</span>
+        <span style="color: var(--text-tertiary);">⌘1 Where  ·  ⌘2 What  ·  ⌘3 Who  ·  ⌘4 When  ·  ⌘5 Conditions  ·  ⌘↩ Create</span>
       </div>
     </footer>
 
@@ -1080,6 +1087,25 @@
     });
   }
 
+  // T.21 — Rail roadmap keyboard navigation
+  function wireRailKeyboard() {
+    var steps = document.querySelectorAll('.rail-step[data-jump-to]');
+    steps.forEach(function(step) {
+      step.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          var targetId = this.getAttribute('data-jump-to');
+          var target = document.getElementById(targetId);
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            var firstInput = target.querySelector('input, button');
+            if (firstInput) { firstInput.focus(); }
+          }
+        }
+      });
+    });
+  }
+
   // Wire all interactions on DOM ready
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function() {
@@ -1087,12 +1113,14 @@
       wireSummaryClicks();
       wireHeaderDropdown();
       wirePresetsToggle();
+      wireRailKeyboard();
     });
   } else {
     updateTripPreview();
     wireSummaryClicks();
     wireHeaderDropdown();
     wirePresetsToggle();
+    wireRailKeyboard();
   }
   </script>
 </body>
