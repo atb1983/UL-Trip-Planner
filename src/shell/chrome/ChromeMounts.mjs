@@ -171,6 +171,15 @@ function globalMountTopbar(container) {
           <span class="topbar-brand-text">TRIP DIALED</span>
         </span>
         <span class="topbar-shell-version" data-shell-version="v2" aria-label="Workspace shell version 2" title="New workspace shell — default since P1.5">SHELL v2</span>
+        <select id="scenario-switcher" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 10px; border-radius: 4px; padding: 1px 4px; margin-left: 10px; outline: none; cursor: pointer; height: 18px; vertical-align: middle;">
+          <option value="none">-- Select Scenario --</option>
+          <option value="active-trip">Active Trip</option>
+          <option value="no-location">No Location Set</option>
+          <option value="missing-key">Missing API Key</option>
+          <option value="new-user">New User</option>
+          <option value="basic-tier">Basic Tier</option>
+          <option value="pro-tier">Pro Tier</option>
+        </select>
       </div>
       <span id="topbar-mode-badge" class="topbar-mode-badge" role="status" aria-live="polite" aria-atomic="true"></span>
       <div class="topbar-right">
@@ -214,6 +223,59 @@ function globalMountTopbar(container) {
   render(initial);
   if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
     window.globalShellMode.onChange(render);
+  }
+
+  // Set initial body tier class based on current state
+  const currentTier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
+  const savedScenario = (window.localStorage && window.localStorage.getItem('mock_scenario')) || 'none';
+  const resolvedPro = (savedScenario === 'pro-tier') || (savedScenario !== 'basic-tier' && currentTier === 'pro');
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.toggle('mode-pro', resolvedPro);
+    document.body.classList.toggle('mode-basic', !resolvedPro);
+  }
+
+  const switcher = container.querySelector('#scenario-switcher');
+  if (switcher && typeof switcher.addEventListener === 'function') {
+    switcher.value = savedScenario;
+    switcher.addEventListener('change', function () {
+      const val = switcher.value;
+      if (window.localStorage) window.localStorage.setItem('mock_scenario', val);
+
+      if (val === 'basic-tier') {
+        if (typeof window.globalSetUserTierPersist === 'function') {
+          window.globalSetUserTierPersist('basic');
+        }
+      } else if (val === 'pro-tier') {
+        if (typeof window.globalSetUserTierPersist === 'function') {
+          window.globalSetUserTierPersist('pro');
+        }
+      }
+
+      const activeTier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
+      const isProNow = (val === 'pro-tier') || (val !== 'basic-tier' && activeTier === 'pro');
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.toggle('mode-pro', isProNow);
+        document.body.classList.toggle('mode-basic', !isProNow);
+      }
+
+      const shellNode = typeof document !== 'undefined' ? document.getElementById('shell') : null;
+      if (shellNode) {
+        shellNode.classList.toggle('mode-pro', isProNow);
+        shellNode.classList.toggle('mode-basic', !isProNow);
+      }
+
+      // Re-trigger topbar updates
+      const userPillEl = container.querySelector('#topbar-user');
+      if (userPillEl) {
+        _renderTopbarUserPill(userPillEl, _resolveUserIdentity());
+      }
+
+      // Re-mount the active canvas view to reflect updated scenarios
+      const canvasEl = document.getElementById('shell-canvas');
+      if (canvasEl && typeof window.globalMountDashboardView === 'function') {
+        window.globalMountDashboardView(canvasEl);
+      }
+    });
   }
 
   // --- D.1 PR-N: Populate topbar data from real sources ---

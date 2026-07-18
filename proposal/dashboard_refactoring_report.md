@@ -1,23 +1,30 @@
-# Comprehensive Workspace Refactoring Report & Gap Analysis (v2)
-**Target Mockup**: `proposal/dashboard_mockup.html` (single source of truth)
-**Supporting Mockups**: `trip_designer_mockup.html`, `active_trip_workspace_mockup.html`, `panels_overview_mockup.html`
+# Comprehensive Workspace Refactoring Report & Gap Analysis (v3 — full workspace)
+**Target Mockups** (single source of truth each):
+- `proposal/dashboard_mockup.html` — Dashboard view
+- `proposal/trip_designer_mockup.html` — Trip Designer view
+- `proposal/active_trip_workspace_mockup.html` — Active Trip view
+- `proposal/panels_overview_mockup.html` — shared panel library (12 panels)
+- `proposal/user_profile_mockup.html` — Profile sheet
 
-This v2 report supersedes the original 4-widget scope. The dashboard mockup has grown to a full workspace: **13 rail sheets, 5 dialogs/drawers, a scenario switcher, and a Basic/Pro onboarding flow**. This document re-scopes the gap analysis against the *current* mockup, adds the rail-sheet infrastructure work the v1 report omitted, and — most importantly — provides a **feature → real-module reuse map** so we exploit the ~70% of business logic that already exists instead of rebuilding it.
+This v3 report supersedes the original 4-widget scope **and the dashboard-only v2**. The workspace spans **three routed views plus a shared panel library**, not just the dashboard. The Dashboard mockup alone now has 13 rail sheets + 5 dialogs + scenario switcher + Basic/Pro onboarding; Trip Designer and Active Trip each add their own panels, inspector surfaces, and flows. This document re-scopes the gap analysis across **all** mockups and provides a **feature → real-module reuse map** so we exploit the ~70% of business logic that already exists instead of rebuilding it.
+
+**Coverage included in this report:** Dashboard (full), Trip Designer (full), Active Trip (full), and the 12 shared panels from `panels_overview_mockup.html`. The shell, rail, and onboarding are shared across all three.
 
 ---
 
 ## 0. Key Finding: We Are Reskinning, Not Rebuilding
 
-The single most important fact for planning: **the real app already has the rail → panel dispatch system the mockup needs.**
+The single most important fact for planning: **the real app already has the rail → panel dispatch system and the three routed views the mockups need.**
 
-- `src/shell/chrome/RailMounts.mjs` defines the rail icons (`RAIL_PANEL_IDS = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer']`) and dispatches clicks to `window.globalRightInspector.mountPanel(id)`.
-- `src/shell/InspectorSlot.mjs` is the mount target.
-- Panel adapters already exist for most sheets (`src/panels/*Panel.mjs`).
+- `src/shell/chrome/RailMounts.mjs` defines the rail icons for all modes (`overview`, `trip-designer`, `briefing`, `gear`, `crew`, `favourites`, `gear-optimizer`, `celestial`, `lunar`, `trip-history`, `map`, `preferences`, `journal`, …) and dispatches clicks to `window.globalRightInspector.mountPanel(id)`. Across the three views the rail tab set is: `['overview','trip-designer','crew','favourites','trips','gear','discovery','gear-optimizer','celestial','skytime','lunar','history','stats','preferences','profile','map','journal','ready']` (subset per mode).
+- `src/shell/InspectorSlot.mjs` is the mount target shared by every view.
+- View shells already exist: `src/views/DashboardView.mjs`, `src/views/TripDesignerView.mjs`, `src/views/ActiveTripView.mjs` (+ `JournalView.mjs`, `PackingView.mjs`).
+- Panel adapters already exist for most sheets (`src/panels/*Panel.mjs`), and Trip Designer has its section structure (`td-sec-where/what/when/cond/who`) in `TripDesignerView.mjs`.
 
-The mockup's "rail-sheet" (a slide-over drawer with a condensed summary + full-screen mode) is therefore **a new presentation for an existing mount mechanism**, not new plumbing. The migration is:
-1. Teach the mount layer to render the sheet chrome (`condensed` + `full-only` + fullscreen toggle).
+The mockup "rail-sheet" (slide-over with condensed summary + full-screen) is **a new presentation for an existing mount mechanism**, not new plumbing. The migration is:
+1. Teach the mount layer to render the sheet chrome (`condensed` + `full-only` + fullscreen toggle) once, reused by all three views.
 2. Port each panel's existing HTML builder into the mockup's markup/CSS.
-3. Wire the interactive dialogs (gear add/edit, swap/tuner, rule editor) to the business logic that already backs them.
+3. Wire the interactive dialogs (gear add/edit, swap/tuner, rule editor, trip designer AI-generate/map, active-trip debrief/journal) to the business logic that already backs them.
 
 ---
 
@@ -44,6 +51,21 @@ Mockup addenda not in v1 report:
 - Banners (active-trip / no-location / missing-key) live **inside `.hero`** (grid-area `header`), not as free children of `.app`.
 - **Scenario switcher** (`#scenario-select`) toggles classes on `.dashboard-view`: `active-trip`, `has-history`, `new-user`, `no-location`, `missing-key`.
 - **Basic/Pro onboarding** (`#onboard-modal`) adds `.app.mode-basic`, which hides `.rail-icon.pro-only` + `.pro-only` widgets.
+
+### 1.1 — Three views + shared panel library (scope)
+
+The migration is **not** dashboard-only. The two other routed views also have mockups and real backings, and `panels_overview_mockup.html` enumerates the 12 shared panels that surface in all three.
+
+| View / library | Mockup | Real view module | Real rail tabs | Refactor work |
+|---|---|---|---|---|
+| **Dashboard** | `dashboard_mockup.html` | `DashboardView.mjs` | `overview` set | 13 sheets + widgets + scenarios (PR-S/W/P/G) |
+| **Trip Designer** | `trip_designer_mockup.html` | `TripDesignerView.mjs` | `trip-designer` set | `sec-where/what/when/cond/who` flow, map pin, AI-generate, presets (PR-TD) |
+| **Active Trip** | `active_trip_workspace_mockup.html` | `ActiveTripView.mjs` (+ `JournalView.mjs`, `PackingView.mjs`) | `briefing` set | Mission overview, inspector panels (`insp-panel`), journal cards, debrief, weather overlay (PR-AT) |
+| **Shared panels (12)** | `panels_overview_mockup.html` | `src/panels/*Panel.mjs` | cross-view | Crew / Celestial / Favourites / Gear / History / Lifetime / Map / Optimizer / Prefs / Profile / Wizard / Gear(2) — these are the same adapters the Dashboard sheets reuse |
+
+**Trip Designer** (`#sec-where/what/when/who/cond`): real `TripDesignerView.mjs` already has `td-sec-where/what/when/cond` + origin/destination + dates + conditions sections, an `ai-generate-btn`, `add-destination-btn`, `save-as-preset-btn`, and a `trip-preview`. Mockup adds the AI-suggestion modal, map-pin picker, and quick-info chips.
+
+**Active Trip** inspector panels (`insp-panel`): real `ActiveTripView.mjs` renders the mission overview + inspector; `JournalView.mjs` owns journal/mood/debrief; `PackingView.mjs` owns packing. Mockup adds per-panel inspector cards, debrief stats, weather-day overlay, journal-section toggles, and a briefing detail view (back button → overview).
 
 ---
 
@@ -90,6 +112,37 @@ This is the core of the migration. Each mockup surface, its real backing module,
 | Inspector tips / sponsor | `views/DashboardView.html` / `.mjs` | High |
 | Quick actions (hero CTAs) | `views/widgets/QuickActionWidget.mjs` | High |
 
+### Trip Designer surfaces (`trip_designer_mockup.html`)
+
+| Mockup element | Real backing module | Reuse | Notes |
+|---|---|---|---|
+| `sec-where` (origin/destination/map-pin) | `TripDesignerView.mjs` (`td-sec-where`), `components/LocationInput.html`, `RecentLocations.html` | **High** | Sections + map pin exist. Port map picker + pin UI. |
+| `sec-what` (trip type/activity) | `TripDesignerView.mjs` (`td-sec-what`) | **High** | Section exists; restyle. |
+| `sec-when` (dates / quick-info chips) | `TripDesignerView.mjs` (`td-sec-when`), `when-details-container`, `when-quick-info` | **High** | Date logic exists; add quick-info chips. |
+| `sec-who` (crew) | `TripDesignerView.mjs` (`sec-who`), `panels/CrewPanel.mjs` | **Medium** | Wire crew picker to CrewRepository data. |
+| `sec-cond` (weather conditions) | `TripDesignerView.mjs` (`td-sec-cond`), `ClimateTrendsRepository.mjs` | **High** | Conditions section exists; bind live data. |
+| `ai-generate-btn` / `ai-suggestion-modal` | `TripDesignerView.mjs` (`ai-generate-btn`), `ai-suggestion-modal` | **Medium** | Button exists; build suggestion modal + wire to AI/forecast. |
+| `add-destination-btn`, `save-as-preset-btn`, `trip-preview`, `create-trip-btn` | `TripDesignerView.mjs` + `TripLogsRepository.mjs` | **High** | All handlers present; restyle + parity. |
+
+### Active Trip surfaces (`active_trip_workspace_mockup.html`)
+
+| Mockup element | Real backing module | Reuse | Notes |
+|---|---|---|---|
+| Mission overview (`overview-container`, `briefing-overview`) | `ActiveTripView.mjs` | **High** | Overview renders; restyle to mockup. |
+| Inspector panels (`insp-panel`: weather/day/stat/debrief cards) | `ActiveTripView.mjs` + `SituationReportView.mjs` | **High** | Real `SituationReportView` is the data layer. |
+| Weather overlay days (`ov-wx-day`, `ov-daydot`) | `SituationReportView.mjs`, `ClimateTrendsRepository.mjs` | **High** | Weather model exists; restyle cards. |
+| Journal cards + mood (`journal-mood-btn`, `journal-section-toggle/body`) | `JournalView.mjs` + `JournalView.html` | **High** | Journal editor exists; port section toggles + mood buttons. |
+| Debrief stats (`ov-debrief-stat`, `ov-open-link`) | `ActiveTripView.mjs`, `TripLogsRepository.mjs` | **Medium** | Build debrief section from trip logs. |
+| Packing / gear panel | `PackingView.mjs`, `GearRepository.mjs` | **High** | Reuses Gear Closet work (PR-G.1). |
+| Rail (briefing set: `overview/journal/gear/map/ready`) | `RailMounts.mjs` (`briefing` set), `InspectorSlot.mjs` | **High** | Rail defs exist; map tabs → panels. |
+| Profile sheet (`user_profile_mockup.html`) | `components/UserProfile.html` | **Medium** | Same adapter as Dashboard `sheet-profile`. |
+
+> **Migration axis — every PR carries three layers, not just features:**
+> 1. **Structure/markup** — DOM segment matches mockup (sections, panels, sheets).
+> 2. **Style** — CSS tokens, glassmorphism, keyframes (`wx-*`, hover lift), spacing, typography (`Outfit`/`Inter`), hover/focus states. Keep view-scoped CSS in the view's `<style>` block; shared tokens/keyframes in `src/styles/Styles.html`.
+> 3. **Behaviour** — interaction wiring (open/close/swap/escape precedence, filtering, unit toggle, AI-generate, journal toggles, debrief compute) bound to the existing business logic above.
+> Parity gate for each PR checks all three layers, not only presence of elements.
+
 ---
 
 ## 3. Gap Analysis (mockup vs. active app)
@@ -112,36 +165,109 @@ This is the core of the migration. Each mockup surface, its real backing module,
 ### E. States & scenarios (NEW — not in v1)
 - Scenario classes + banner placement; Basic/Pro tier gating of `.pro-only`.
 
+### F. Trip Designer gaps (NEW — not in v1; see §2)
+- **Style**: `td-form-section` cards lack mockup's glass + spacing; AI-suggestion modal + map-pin picker unstyled.
+- **Behaviour**: AI-generate flow, map-pin placement, quick-info chips, preset save are wired but visually unparity; journal/section toggles on Active Trip not surfaced in designer.
+
+### G. Active Trip gaps (NEW — not in v1; see §2)
+- **Style**: inspector `insp-panel` cards, weather-day overlay, debrief stats, journal mood buttons need mockup glass/keyframes/spacing.
+- **Behaviour**: journal section toggles, mood selection, debrief compute, briefing detail back-button are present in `JournalView.mjs`/`ActiveTripView.mjs` but not matched to mockup layout.
+
+### H. Cross-cutting: style + behaviour, not just structure
+The original v1 report treated migration as markup parity. This is insufficient — the mockup's value is the **visual system (tokens/glass/keyframes) and the interaction model (sheet open/close, swap/tuner, unit toggle, AI-generate, journal toggles, escape precedence)**. Every PR must migrate **all three layers** (structure + style + behaviour); the parity gate in §5/§6 checks all three. `.pro-only` gating, scenario banners, and the Basic/Pro onboarding are behaviour-layer items that span all three views.
+
 ---
 
-## 4. Refactoring Workflow (unchanged principles)
+## 4. Execution Reference (read before every PR)
 
-1. **Keep dashboard CSS local** to `views/DashboardView.html` `<style>`; shared tokens/keyframes go to `src/styles/Styles.html`. Avoid global bloat + FOUC.
-2. **Never edit `public/`** — build outputs. Run `npm run build`, then `grep`/inspect `public/`.
-3. **Reuse before rebuild** — every PR below names the existing module to extend.
-4. **Test gates** — respect existing suites: `src/shell/shell.tests.js`, `src/panels/panel-content.tests.js`, `views/widgets/*.tests.js`, `repositories/*.tests.js`.
+This section is the contract for whoever implements a PR — concrete paths, tokens, functions, commands, and gotchas so no prior context is needed.
+
+### 4.1 Repository constants (verified)
+- **Build**: `npm run build` (vite). **Test**: `npm run test` (full suite). **Dev**: `npm run dev`.
+- **NEVER edit `public/`** — it is regenerated by the build. Edit source only.
+- **Source of truth for markup**: the GAS include-pipeline HTML files + `src/views/*.html` + `src/components/*.html`. The mockup files in `proposal/*.html` are design references, not build inputs.
+- **GAS pipeline gotcha**: a `https://` URL on the same line as a `<` escapes subsequent `<` to `&lt;`. Keep URLs on their own line. (See AGENTS.md.)
+- **No inline `<script>` comments that look like HTML** — multi-line `<!-- -->` inside a `<script>` leaks into JS. Use `/* */`.
+
+### 4.2 Style files (verified paths)
+| Purpose | Edit this file |
+|---|---|
+| Shared tokens + keyframes used across views | `src/styles/Styles.html` |
+| Dashboard view-scoped CSS (avoid FOUC) | `src/views/DashboardView.html` `<style>` block (starts ~line 32) |
+| Trip Designer view CSS | `src/views/TripDesignerView.html` |
+| Active Trip view CSS | `src/views/ActiveTripView.html` |
+| Mockup token/keyframe reference (read-only) | `proposal/styles/theme.css` |
+
+### 4.3 Real CSS variables already in use
+The app already defines (in `src/styles/Styles.html` / `DashboardView.html`): `--bg-card`, `--border`, `--glass-strong`, `--palette-blue`, `--palette-cyan`, `--palette-success`, `--palette-warning`, `--palette-danger`, `--palette-purple`, `--radius-lg/xl/md`, `--shadow-card`, `--text-primary/secondary/tertiary`, plus `--alpha-border-soft/-medium` helpers. The **mockup's** HSL tokens (`--bg-dark: hsl(210,10%,8%)`, `--bg-mid: hsl(210,15%,12%)`) are the *design intent*; map them to the existing `--bg-card`/`--glass-strong` and add any missing ones to `Styles.html`. Do NOT invent a parallel token set.
+
+### 4.4 Global functions to reuse (verified names)
+- Sheets/panels: `globalRightInspector.mountPanel(id, opts)`, `globalOpenGearClosetInline()`, `globalOpenFavouritesPanelInline()`, `globalOpenCrewQuickEditor()`, `globalOpenPreferencesInline()`, `globalOpenProfileModal()`, `globalOpenLunarForecastInline()`, `globalOpenAstroEventsInline()`, `globalOpenMapView()`, `globalOpenWidgetsPanelInline()`, `globalOpenLifetimeStatsModal()`, `globalOpenCrewQuickEditor()`.
+- Gear: `globalOpenAllGearManagerDirect()`, `globalOpenNewItemEditor()`, `globalOpenUnifiedGearDialog()`, `globalOpenGcDrawer()`, `globalOpenSwapDialog(...)`, `globalOpenLogicTunerModal(...)`, `globalAutoRecommendGearFields()`.
+- Switcher: `globalChangeStep(id)`, `globalSwitchMainTab(id)`.
+- Mount dispatch lives in `src/shell/chrome/RailMounts.mjs` → `RAIL_PANEL_IDS` → `globalRightInspector.mountPanel`.
+
+### 4.5 Test files per area (run the relevant subset)
+- Shell/mount: `src/shell/shell.tests.js`
+- Panels: `src/panels/panel-content.tests.js`
+- Widgets: `src/views/widgets/*.tests.js` (Conditions, Inspiration, LifetimeStats, LastAdventure, QuickAction, TripHistory)
+- Trip Designer: `src/views/TripDesignerView.tests.js`
+- Repos: `src/repositories/UserStatsRepository.tests.js`, `AchievementRepository.tests.js`, `GearRepository.tests.js`
+- Design tokens: `js/DesignTokens.tests.js`, `scripts/build-theme-css.tests.js`
+- Dash audit: `scripts/audit-dashboard-ux.tests.js`, `scripts/audit-html-orphans.tests.js`
+Always run `npm run test` before marking a PR done.
+
+### 4.6 How to execute any PR (runbook)
+1. Read the PR spec below (mockup anchors → files → functions → style tokens → behaviour steps → acceptance).
+2. Open the **mockup** at the cited selector and copy the exact DOM + class names.
+3. Open the **real file** at the cited path; locate the existing builder/section.
+4. **Structure**: port the DOM segment + classes. **Style**: add the CSS (view-local `<style>` or shared `Styles.html`). **Behaviour**: wire events to the cited global/function; bind data from the cited repository.
+5. `npm run build`, then `grep -n '<your-anchor>' public/<built>.html` to confirm the change landed.
+6. Run the cited test subset + full `npm run test`.
+7. Side-by-side the mockup vs built output for parity (structure + style + behaviour).
+8. Do NOT edit `public/` directly.
+
+### 4.7 Migration layers (every PR must cover all three)
+- **Structure** — DOM matches mockup.
+- **Style** — CSS tokens, glass, keyframes (`wx-*`, hover lift `translateY(-2px)`, pulse), spacing, fonts (`Outfit`, `Inter`), hover/focus states.
+- **Behaviour** — interaction wiring bound to existing business logic.
 
 ---
 
 ## 5. Re-Scoped PR Schedule
 
-Sequential, each with an acceptance gate. **PR-S.\*** = structural (new), **PR-W.\*** = widgets (from v1), **PR-P.\*** = per-sheet, **PR-G.\*** = gear dialogs.
+Each PR is specified for direct execution: **Mockup anchor**, **Files**, **Reuse**, **Style**, **Behaviour**, **Acceptance**. Prefixes: `PR-S.*` structural, `PR-W.*` widgets, `PR-P.*` dashboard sheets, `PR-G.*` gear, `PR-TD.*` trip designer, `PR-AT.*` active trip.
 
 ### `PR-S.1` — Theme tokens & keyframes
-Port HSL glass tokens + `wx-*`/pulse/hover keyframes into `src/styles/Styles.html` + `views/DashboardView.html`.
-**Gate**: background/gradients + hover lift match mockup on load.
+- **Mockup**: `dashboard_mockup.html` `:root`/`:root`-like token block + `@keyframes` (`wx-sun-pulse`, `wx-moon-glow`, `pulse`, widget hover). Reference `proposal/styles/theme.css`.
+- **Files**: `src/styles/Styles.html` (add missing tokens/keyframes), `src/views/DashboardView.html` `<style>` (~line 32).
+- **Style**: add `--bg-dark`, `--bg-mid`, `--glass-strong` (or alias to existing), `wx-*` keyframes, `.widget:hover { transform: translateY(-2px) }`, `.live .pulse` dot.
+- **Behaviour**: none.
+- **Acceptance**: gradients + hover lift match mockup on initial load; `js/DesignTokens.tests.js` + `scripts/build-theme-css.tests.js` pass.
 
 ### `PR-S.2` — Rail-sheet chrome + mount integration
-Add shared sheet component (backdrop, panel, head, condensed body, full-only body, fullscreen toggle) that `globalRightInspector.mountPanel(id)` renders into. Centralize open/close + `Escape` precedence. Wire `data-sheet` triggers to existing `RAIL_PANEL_IDS`.
-**Gate**: clicking each rail icon opens its sheet; fullscreen + Escape behave per mockup; existing `shell.tests.js` green.
+- **Mockup**: `.rail-sheet`, `.rail-sheet-backdrop`, `.rail-sheet-panel`, `.rail-sheet-head`, `.rail-sheet-body`, `.sheet-condensed`, `.sheet-full-only`, `[data-sheet-fullscreen]`, `[data-sheet-close]`; `data-sheet="<id>"` triggers on rail icons (`dashboard_mockup.html` ~line 1836).
+- **Files**: `src/shell/chrome/Shell.html`, `src/shell/chrome/RailMounts.mjs` (mount dispatch), `src/shell/InspectorSlot.mjs`, `src/views/DashboardView.mjs`/`.html`.
+- **Reuse**: `globalRightInspector.mountPanel(id)`; `RAIL_PANEL_IDS`.
+- **Structure**: add shared `.rail-sheet` chrome; have `mountPanel` render panel content inside `.sheet-full-only` (condensed summary auto-derived from panel if needed).
+- **Behaviour**: clicking `[data-sheet]` opens its sheet; `[data-sheet-fullscreen]` toggles `.fullscreen`; `[data-sheet-close]`/backdrop closes; centralize `keydown` Escape precedence: **dialog → drawer → exit fullscreen → close sheet** (see `dashboard_mockup.html` JS: escape handler stopPropagation ordering).
+- **Acceptance**: every rail icon opens a styled sheet; fullscreen + Escape per mockup; `src/shell/shell.tests.js` green.
 
 ### `PR-W.1` — Conditions sparkline + weather anims
-Inline SVG sparkline + `wx-anim` mapping in `ConditionsWidget.mjs`.
-**Gate**: widget matches mockup incl. sparkline + animated icon.
+- **Mockup**: `#cond-title` widget, `.cond-spark svg`, `.wx-anim[data-anim="sun|moon|..."]`, `dashboard_mockup.html` ~line 1927.
+- **Files**: `src/views/widgets/ConditionsWidget.mjs`, `src/styles/Styles.html` (keyframes).
+- **Reuse**: existing 4-cell layout + `ClimateTrendsRepository` for sparkline data.
+- **Style**: inline SVG sparkline (polyline + gradient fill `#dbWxFill` pattern); `wx-anim` keyframes.
+- **Behaviour**: map weather status → `wx-anim` icon + animation class.
+- **Acceptance**: sparkline + animated icon render; `ConditionsWidget.tests.js` pass.
 
 ### `PR-W.2` — Lifetime mini trends + Inspiration hero
-`.trend.up/.down` from `UserStatsRepository`; Inspiration radial-grid overlay + typography.
-**Gate**: trends render with correct sign/color; inspiration matches.
+- **Mockup**: `.widget.pro-only` Lifetime Stats (`.trend.up/.down`), Inspiration `#inspiration-slot` hero with radial-grid overlay, `dashboard_mockup.html` ~line 1971 / 1907.
+- **Files**: `src/views/widgets/LifetimeStatsWidget.mjs`, `src/views/widgets/InspirationWidget.mjs` + `components/inspirationWidget.js`.
+- **Reuse**: `UserStatsRepository` for trend calc; `InspirationWidget` loader already present.
+- **Style**: `.trend.up{color:var(--palette-success)} .trend.down{color:var(--palette-danger)}`; `insp-hero::before` repeating-linear-gradient grid.
+- **Behaviour**: compute month-over-month delta → `.trend` sign/color.
+- **Acceptance**: trends correct sign/color; inspiration hero matches; tests pass.
 
 ### `PR-P.1` — Stats/Achievements sheet (`sheet-stats`)
 Move Lifetime Stats + Achievements into the rail sheet; conic progress ring + earned/locked badge grid from `UserStatsRepository` + `AchievementRepository`.
@@ -152,141 +278,224 @@ Reskin existing `PreferencesPanel`/`FavouritesPanel`/`CrewPanel` output into she
 **Gate**: three sheets match mockup; deep-link opens API-keys section.
 
 ### `PR-P.3` — Celestial / Lunar / Skytime / History / Discovery / Profile / Set-Location
-Reskin the remaining panels; wrap `SkyTimelineCard`, `UserProfile`, `LocationInput` where no panel adapter exists.
-**Gate**: all remaining rail sheets open with real content.
+- **Mockup**: `sheet-celestial`, `sheet-lunar`, `sheet-skytime`, `sheet-history`, `sheet-discovery`, `sheet-profile`, `sheet-set-location` (`dashboard_mockup.html`).
+- **Files**: `src/panels/CelestialOutlookPanel.mjs`, `LunarForecastPanel.mjs`, `FavouritesPanel.mjs`, `HistoryPanel.mjs`; `src/components/SkyTimelineCard.html`, `UserProfile.html`, `LocationInput.html`, `RecentLocations.html`, `FloatingLunarPhase.html`.
+- **Reuse**: all panel adapters exist; `Discovery`/`Profile`/`Set-Location` need thin wrappers into the sheet chrome.
+- **Style**: port each panel's markup into `.sheet-condensed` + `.sheet-full-only`; apply glass/keyframes.
+- **Behaviour**: `data-sheet-target="apikeys"` on Preferences deep-link must open API-keys section (see mockup Preferences sheet `data-sheet-target`).
+- **Acceptance**: all remaining rail sheets open with real content; Preferences deep-link works; `panel-content.tests.js` pass.
 
 ### `PR-G.1` — Gear Closet master inventory
-Extend `AllGearManager` output: base-weight summary strip, g/oz global toggle, list/grouped views, item detail drawer (`gc-drawer`).
-**Gate**: table/list/grouped switch; unit toggle converts all weights; row → drawer.
+- **Mockup**: `sheet-gear-closet` — `.gc-summary` strip, `.gc-unit-global` (g/oz), `.gc-view-switch` (table/list/grouped), `.gc-tabs` category filter, `.gc-table`/`.gc-cards`/`.gc-group`, `.gc-drawer` detail (`#gc-drawer`), `[data-gc-add]` (`dashboard_mockup.html` ~line 2513).
+- **Files**: `src/components/AllGearManager.html` (server-rendered table via `getAllGearHtml`), `src/repositories/GearRepository.mjs`, `src/components/gearLibraryStore.js`, `gearValidator.js`.
+- **Reuse**: `AllGearManager` already has per-column filters + view modes + weight-unit toggle.
+- **Style**: add `.gc-summary` (Pack/Worn/Consumable/Total), `.gc-unit-global`, list/grouped view CSS from mockup.
+- **Behaviour**: base-weight total = sum of Pack-type (excludes Worn + Consumable); g/oz toggle converts every `.wt` (mockup `convertWeights()`). Row/`.gc-card`/`.gc-grow` click → `.gc-drawer` populated from item data (`data-gc-item` → ITEMS map). `[data-gc-add]` opens `#gc-dialog`.
+- **Acceptance**: table/list/grouped switch + unit toggle + row→drawer; `GearRepository` tests pass.
 
 ### `PR-G.2` — Add/Edit gear dialog (`gc-dialog`)
-Reskin `GearEditDialog.html` 3-step wizard to mockup; wire `detectRecommendations` (🪄), tag bubbles + `#ultralight`, save via `GearRepository`.
-**Gate**: add/edit round-trips to storage; auto-detect populates fields.
+- **Mockup**: `#gc-dialog` 3-step wizard (Basics → Specs → Details), `🪄` auto-detect, brand datalist, category select, weight + unit toggle, weight-type chooser (Pack/Worn/Consumable), temp ranges (`UNIFIED_TEMP_RANGES`), activity, price, nickname, URL, image, tag bubbles + `#ultralight`, suggestions (`dashboard_mockup.html` ~line 2562).
+- **Files**: `src/components/GearEditDialog.html` (`detectRecommendations`, `GEAR_EDIT_CATEGORIES`, tag system), `src/repositories/GearRepository.mjs` (`saveCustomItem`/`addGearItem`/`editGearItem`).
+- **Reuse**: real dialog is already a 3-step wizard w/ auto-detect + tags — mirror it. `UNIFIED_TEMP_RANGES` lives in `src/utils/Config.mjs`.
+- **Style**: 3-step `.gc-steps` dots, `.gc-wand`, `.gc-tag-bubble`, `.gc-tag-sug`.
+- **Behaviour**: `🪄` calls `detectRecommendations(name)` → fills category/weightType/temp/tags; tag add/remove/`.gc-tag-sug`; save → `GearRepository.saveCustomItem`.
+- **Acceptance**: add/edit round-trips to storage; auto-detect populates fields; no console errors.
 
 ### `PR-G.3` — Gear Optimizer table + swap + rule editor
-Rules table from `GearLogicManagerComponent`; `go-swap` → `openLogicTunerModal`; `go-rule` v2 editor writes a rule row via `GearLogicService`.
-**Gate**: swap saves an override; new/edit rule persists.
+- **Mockup**: `sheet-gear-optimizer` rules table (activity × temp × loadout → gear slots), `#go-swap` swap dialog, `#go-rule` v2 editor (`dashboard_mockup.html` ~line 2860).
+- **Files**: `src/panels/GearOptimizerPanel.mjs`, `src/components/GearLogicManagerComponent.mjs`, `src/components/logicTuner/logicTunerModal.html` + `logicTuner.html`, `src/services/GearLogicService.mjs`.
+- **Reuse**: rules table + `globalOpenSwapDialog(key,type,item,rule,section)` → `openLogicTunerModal(...)` already implemented. `go-swap` ≈ real "Tune Gear Suggestion" modal (current/new compare, ✨ best = lightest, closet search, save override).
+- **Style**: `.go-table`, `.go-cell`, `.go-swap-*` compare, `.go-rule-total`.
+- **Behaviour**: clicking `.go-cell` → `globalOpenSwapDialog(...)` (or `go-swap` mirror); `✨ Best` picks lightest; `go-rule` v2 editor writes a rule row (activity+temp+loadout key + per-slot gear) via `GearLogicService.saveRule`.
+- **Acceptance**: swap saves an override; new/edit rule persists; `panel-content.tests.js` pass.
 
-### `PR-S.3` — Scenarios, banners, Basic/Pro gating
-Banner placement inside `.hero`; tier gating of `.pro-only` from preferences/`PLUGIN_TIERS`; onboarding persists tier.
-**Gate**: switching tier hides/shows pro surfaces; banners render in-panel.
+### `PR-TD.1` — Trip Designer form sections (where/what/when/who/cond)
+- **Mockup**: `trip_designer_mockup.html` `#sec-where/what/when/who/cond`, `#when-quick-info`, `#when-details-container`.
+- **Files**: `src/views/TripDesignerView.mjs` (already has `td-sec-where/what/when/cond`), `src/repositories/ClimateTrendsRepository.mjs`.
+- **Reuse**: all five sections + origin/destination already exist; only restyle + bind.
+- **Style**: `.td-form-section` glass cards, spacing, keyframes to match mockup.
+- **Behaviour**: `sec-cond` shows live `ClimateTrendsRepository` data; `sec-when` quick-info chips (temp/ daylight) interactive.
+- **Acceptance**: five sections match mockup; conditions show live data; `TripDesignerView.tests.js` pass.
 
-### `PR-Q.1` — Parity audit & quality gate
-Side-by-side vs `dashboard_mockup.html`; sync margins/borders/fonts (`Outfit`, `Inter`)/hover states; verify all warning states.
-**Gate**: `npm run build` + side-by-side parity across all 13 sheets, 5 dialogs, and every scenario.
+### `PR-TD.2` — Trip Designer map pin + AI generate + presets
+- **Mockup**: `#loc-dest`/`#map-pin`, `#ai-generate-btn` + `#ai-suggestion-modal`, `#add-destination-btn`, `#save-as-preset-btn`, `#trip-preview`, `#create-trip-btn`.
+- **Files**: `src/views/TripDesignerView.mjs`, `src/components/LocationInput.html`, `RecentLocations.html`, `src/repositories/TripLogsRepository.mjs`.
+- **Reuse**: handlers for these buttons already exist in `TripDesignerView.mjs`.
+- **Style**: map-pin picker + `#ai-suggestion-modal` to mockup glass/layout; `#trip-preview` card.
+- **Behaviour**: `ai-generate-btn` → opens `#ai-suggestion-modal` wired to forecast/AI; `save-as-preset-btn` persists preset; `create-trip-btn` creates trip.
+- **Acceptance**: map picker + AI modal + preset save + create-trip all interactive + parity; no console errors.
+
+### `PR-AT.1` — Active Trip inspector panels + overview
+- **Mockup**: `active_trip_workspace_mockup.html` `#overview-container`, `.insp-panel` (weather/day/stat/debrief), `.ov-wx-day`, `.ov-debrief-stat`, `#briefing-overview`.
+- **Files**: `src/views/ActiveTripView.mjs`, `src/views/SituationReportView.mjs`, `src/repositories/TripLogsRepository.mjs`.
+- **Reuse**: `SituationReportView` is the weather/data layer; overview already renders.
+- **Style**: `.insp-panel` cards, `.ov-wx-day` overlay, debrief stats to mockup glass/keyframes/spacing.
+- **Behaviour**: debrief stats computed from `TripLogsRepository`; weather overlay bound to `SituationReportView` data.
+- **Acceptance**: overview + inspector panels + weather overlay match mockup; `ActiveTripView` behaviour intact.
+
+### `PR-AT.2` — Active Trip journal + rail set
+- **Mockup**: `.journal-mood-btn`, `.journal-section-toggle/title/body`, briefing rail tabs (`overview/journal/gear/map/ready`), `#briefing-back-btn`, `#briefing-detail-view`.
+- **Files**: `src/views/JournalView.mjs` + `JournalView.html`, `src/shell/chrome/RailMounts.mjs` (briefing tab set), `src/views/ActiveTripView.mjs`, `src/views/PackingView.mjs`.
+- **Reuse**: journal editor + section toggles + mood buttons exist in `JournalView`; briefing rail defs exist in `RailMounts`.
+- **Style**: journal section expand/collapse, mood buttons, packing panel to mockup.
+- **Behaviour**: briefing rail tabs → `globalRightInspector.mountPanel`; `briefing-back-btn` returns to overview; packing reuses `PR-G.1` closet.
+- **Acceptance**: journal toggles + mood select interactive; rail tabs swap panels; debrief/journal persist.
+
+### `PR-S.3` — Scenarios, banners, Basic/Pro gating (cross-view)
+- **Mockup**: `#scenario-select` (dashboard), banners `.hero` (active-trip/no-location/missing-key), `#onboard-modal` Basic/Pro, `.app.mode-basic` hides `.rail-icon.pro-only` (all three views).
+- **Files**: `src/views/DashboardView.mjs`/`.html`, `TripDesignerView.*`, `ActiveTripView.*`, `src/components/Preferences.html`, `src/utils/Config.mjs` (`PLUGIN_TIERS`).
+- **Reuse**: scenario class toggling + banner placement already in dashboard mockup JS; replicate per view.
+- **Style**: banners inside `.hero` (grid-area `header`), not free children of `.app` (mockup gotcha).
+- **Behaviour**: tier select → persist to preferences → toggle `.pro-only` visibility across all views; banners render in-panel.
+- **Acceptance**: tier toggle hides/shows every pro surface on every view; banners in-panel; no layout overflow.
+
+### `PR-Q.1` — Parity audit & quality gate (cross-view)
+- **Mockups**: `dashboard_mockup.html`, `trip_designer_mockup.html`, `active_trip_workspace_mockup.html`, `panels_overview_mockup.html`, `user_profile_mockup.html`.
+- **Files**: every file touched above; run `npm run build` + `npm run test` + `scripts/audit-dashboard-ux.mjs` + `scripts/audit-html-orphans.mjs`.
+- **Behaviour**: side-by-side parity per view; structure + style + behaviour all three layers.
+- **Acceptance**: `npm run build` clean; parity across all 13+ sheets, 5 dialogs, every scenario, TD sections, AT panels; fonts/margins/hover/keyframes synced; all warning states verified; full `npm run test` green.
 
 ---
 
 ## 6. Sprint Plan (PR ordering)
 
-Six sprints, ordered by dependency. Each PR is small enough to review in one sitting. "Parallel" PRs within a sprint touch different files and can be worked simultaneously. Do **not** start a sprint until the previous sprint's **exit gate** is green.
+Eight sprints, ordered by dependency. Each PR is small enough to review in one sitting. "Parallel" PRs within a sprint touch different files and can be worked simultaneously. Do **not** start a sprint until the previous sprint's **exit gate** is green. All PRs start **Pending** (this is a plan, nothing is implemented yet).
 
 ### Dependency graph (why this order)
 ```
-PR-S.1 (tokens)          ─┐
-                          ├─► PR-S.2 (sheet chrome + mount) ─► every PR-P.* and PR-G.*
-PR-S.1 ─► PR-W.1, PR-W.2  │
-                          └─► PR-S.3 (scenarios/tier) needs sheets + widgets present
-PR-P.* and PR-G.* ───────────────────────────────► PR-Q.1 (final parity)
+PR-S.1 (tokens) ─┬─► PR-S.2 (sheet chrome + mount) ─► PR-P.* (Dashboard sheets)
+                 │                                    ├─► PR-G.* (Gear closet + optimizer)
+                 │                                    └─► PR-AT.* (Active Trip panels, reuses G.1)
+PR-S.1 ─► PR-W.* (widgets)     ──∥── PR-S.2
+PR-S.1 ─► PR-TD.* (Trip Designer)   (own view; depends on tokens + sheet chrome)
+PR-S.3 (scenarios/tier) ─► after sheets + pro widgets exist (cross-view)
+PR-P.* / PR-G.* / PR-TD.* / PR-AT.* ──► PR-Q.1 (final cross-view parity)
 ```
-- `PR-S.2` is the **critical path**: 8 sheet PRs + 3 gear PRs all depend on the sheet-chrome/mount mechanism.
-- Widgets (`PR-W.*`) only depend on tokens, so they run in parallel with `PR-S.2`.
-- `PR-S.3` (scenarios/tier gating) must come after sheets + pro-only widgets exist to gate them.
-- `PR-Q.1` is always last.
+- `PR-S.2` is the **critical path** for Dashboard + Active Trip (both use the sheet/inspector mount). Trip Designer is a separate view but still needs the tokens + sheet chrome.
+- Each PR migrates **structure + style + behaviour** (see §2 migration-axis note); parity gate checks all three.
+- `PR-Q.1` is always last and spans all three views + the shared panel library.
 
 ---
 
-### Sprint 1 — Foundation [COMPLETED] *(blocking; do first, mostly serial)*
-**Goal:** land the design tokens and the rail-sheet mount mechanism everything else builds on.
+### Sprint 1 — Foundation *(blocking; do first, serial)*
+**Goal:** land the design tokens + keyframes and the rail-sheet/inspector mount mechanism that **all three views** build on.
 
-| PR | Depends on | Parallel? | Status |
-|---|---|---|---|
-| `PR-S.1` — Theme tokens & keyframes | — | — | Completed |
-| `PR-S.2` — Rail-sheet chrome + mount integration | `PR-S.1` | — | Completed |
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-S.1` — Theme tokens & keyframes | — | — |
+| `PR-S.2` — Rail-sheet chrome + mount integration | `PR-S.1` | — |
 
-**Exit gate:** every rail icon opens an (empty but styled) sheet; fullscreen + `Escape` precedence correct; `src/shell/shell.tests.js` green; tokens match on load.
+**Exit gate:** every rail icon opens a styled sheet; fullscreen + `Escape` precedence correct; `src/shell/shell.tests.js` green; tokens match on load.
 **Risk:** highest-risk sprint (touches shell). Resolve §7 Q1 before starting `PR-S.2`.
 
 ---
 
-### Sprint 2 — Widgets & inspector polish [COMPLETED] *(parallel with Sprint 3)*
-**Goal:** bring the always-visible canvas/inspector up to mockup fidelity. Independent of sheet content, so it can overlap Sprint 3.
+### Sprint 2 — Widgets & inspector polish *(parallel with Sprint 3)*
+**Goal:** bring the always-visible canvas/inspector up to mockup fidelity (Dashboard). Independent of sheet content.
 
-| PR | Depends on | Parallel? | Status |
-|---|---|---|---|
-| `PR-W.1` — Conditions sparkline + weather anims | `PR-S.1` | ✅ with `PR-W.2` | Completed |
-| `PR-W.2` — Lifetime mini trends + Inspiration hero | `PR-S.1` | ✅ with `PR-W.1` | Completed |
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-W.1` — Conditions sparkline + weather anims | `PR-S.1` | ✅ `PR-W.2` |
+| `PR-W.2` — Lifetime mini trends + Inspiration hero | `PR-S.1` | ✅ `PR-W.1` |
 
-**Exit gate:** Conditions sparkline + animated icon render; trend arrows correct sign/color; Inspiration matches; `views/widgets/*.tests.js` green.
-
----
-
-### Sprint 3 — High-reuse sheets [COMPLETED] *(after Sprint 1)*
-**Goal:** port the sheets whose panel adapters already exist (fastest wins, ~High reuse). All parallel — different panels.
-
-| PR | Depends on | Parallel? | Status |
-|---|---|---|---|
-| `PR-P.1` — Stats/Achievements sheet (conic ring + badges) | `PR-S.2` | ✅ | Completed |
-| `PR-P.2` — Preferences + Favourites + Crew sheets | `PR-S.2` | ✅ | Completed |
-| `PR-P.3` — Celestial / Lunar / Skytime / History / Discovery / Profile / Set-Location | `PR-S.2` | ✅ (split per-sheet if needed) | Completed |
-
-**Exit gate:** all 13 rail sheets open with real content; deep-link to Preferences → API keys works; `src/panels/panel-content.tests.js` green.
-**Note:** `PR-P.3` bundles the medium/low-reuse sheets — split into sub-PRs (e.g., `PR-P.3a` Celestial/Lunar/Skytime, `PR-P.3b` History/Discovery, `PR-P.3c` Profile/Set-Location) if review size grows.
+**Exit gate (structure + style + behaviour):** sparkline + animated icon render; trend arrows correct; Inspiration matches; `views/widgets/*.tests.js` green.
 
 ---
 
-### Sprint 4 — Gear surfaces *(after Sprint 1; can overlap Sprint 3 tail)*
-**Goal:** the two most interactive surfaces. Sequential within the sprint because `PR-G.2`/`PR-G.3` reuse dialog patterns from `PR-G.1`.
+### Sprint 3 — Dashboard high-reuse sheets *(after Sprint 1)*
+**Goal:** port the Dashboard sheets whose panel adapters already exist. All parallel.
 
-| PR | Depends on | Parallel? | Status |
-|---|---|---|---|
-| `PR-G.1` — Gear Closet master inventory (views, summary, g/oz, drawer) | `PR-S.2` | — | Completed |
-| `PR-G.2` — Add/Edit gear dialog (`gc-dialog`) | `PR-G.1` | ✅ with `PR-G.3` | Completed |
-| `PR-G.3` — Gear Optimizer table + swap + rule editor | `PR-S.2`, (patterns from `PR-G.1`) | ✅ with `PR-G.2` | Completed |
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-P.1` — Stats/Achievements sheet (conic ring + badges) | `PR-S.2` | ✅ |
+| `PR-P.2` — Preferences + Favourites + Crew sheets | `PR-S.2` | ✅ |
+| `PR-P.3` — Celestial / Lunar / Skytime / History / Discovery / Profile / Set-Location | `PR-S.2` | ✅ (split per-sheet if needed) |
 
-**Exit gate:** closet view switch + unit toggle + row→drawer; add/edit round-trips via `GearRepository`; swap saves an override via `openLogicTunerModal`; rule editor persists via `GearLogicService`.
-
----
-
-### Sprint 5 — States & gating *(after Sprints 3 & 4)*
-**Goal:** wire the cross-cutting states that reference sheets + pro-only widgets.
-
-| PR | Depends on | Parallel? | Status |
-|---|---|---|---|
-| `PR-S.3` — Scenarios, banners, Basic/Pro gating | sheets (S3) + pro widgets (S2/S4) | — | Pending |
-
-**Exit gate:** scenario switcher reproduces active-trip / no-location / missing-key / new-user; tier toggle hides/shows every `.pro-only` surface; banners render inside `.hero`.
+**Exit gate:** all 13 rail sheets open with real content (structure + style + behaviour); deep-link Preferences → API keys works; `src/panels/panel-content.tests.js` green.
 
 ---
 
-### Sprint 6 — Parity & hardening *(last)*
-**Goal:** exact visual parity + build verification.
+### Sprint 4 — Gear surfaces *(after Sprint 1; overlaps Sprint 3 tail)*
+**Goal:** the two most interactive Dashboard surfaces. `PR-G.2`/`PR-G.3` reuse patterns from `PR-G.1`; `PR-AT.2` packing reuses `PR-G.1`.
 
-| PR | Depends on | Parallel? | Status |
-|---|---|---|---|
-| `PR-Q.1` — Parity audit & quality gate | everything | — | Pending |
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-G.1` — Gear Closet master inventory (views, summary, g/oz, drawer) | `PR-S.2` | — |
+| `PR-G.2` — Add/Edit gear dialog (`gc-dialog`) | `PR-G.1` | ✅ `PR-G.3` |
+| `PR-G.3` — Gear Optimizer table + swap + rule editor | `PR-S.2`, patterns from `PR-G.1` | ✅ `PR-G.2` |
 
-**Exit gate:** `npm run build` clean; side-by-side parity across all 13 sheets, 5 dialogs, and every scenario; fonts/margins/hover states synced.
+**Exit gate:** closet view switch + unit toggle + row→drawer; add/edit round-trips via `GearRepository`; swap saves override via `openLogicTunerModal`; rule editor persists via `GearLogicService`.
+
+---
+
+### Sprint 5 — Trip Designer *(after Sprint 1; own view)*
+**Goal:** bring `TripDesignerView.mjs` to mockup parity. Sections + behaviour already present; this sprint adds style + the map/AI/preset interactions.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-TD.1` — Form sections (where/what/when/who/cond) | `PR-S.2` | ✅ `PR-TD.2` |
+| `PR-TD.2` — Map pin + AI generate + presets | `PR-TD.1` | ✅ `PR-TD.1` |
+
+**Exit gate (structure + style + behaviour):** five sections match mockup; conditions show live `ClimateTrendsRepository` data; map-pin picker + `ai-suggestion-modal` + preset save + create-trip all interactive and parity.
+
+---
+
+### Sprint 6 — Active Trip *(after Sprint 1 & 4; reuses Gear)*
+**Goal:** bring `ActiveTripView.mjs` + `JournalView.mjs` to mockup parity. Inspector panels use `SituationReportView` data.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-AT.1` — Inspector panels + overview | `PR-S.2` | ✅ `PR-AT.2` |
+| `PR-AT.2` — Journal + rail set (briefing tabs) | `PR-S.2`, packing reuses `PR-G.1` | ✅ `PR-AT.1` |
+
+**Exit gate (structure + style + behaviour):** overview + `insp-panel` cards + weather overlay match mockup; journal section toggles + mood buttons interactive; briefing rail tabs swap panels; debrief computed from `TripLogsRepository`.
+
+---
+
+### Sprint 7 — States & gating *(after Sprints 3, 4, 5, 6)*
+**Goal:** wire cross-cutting states that reference sheets + pro-only widgets across **all three views**.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-S.3` — Scenarios, banners, Basic/Pro gating | sheets (S3) + pro widgets (S2/S4) + TD/AT present | — |
+
+**Exit gate:** scenario switcher reproduces active-trip / no-location / missing-key / new-user on every view; tier toggle hides/shows every `.pro-only` surface; banners render inside `.hero`.
+
+---
+
+### Sprint 8 — Parity & hardening *(last; cross-view)*
+**Goal:** exact visual parity + build verification across the whole workspace.
+
+| PR | Depends on | Parallel? |
+|---|---|---|
+| `PR-Q.1` — Parity audit & quality gate (all 3 views + panel library) | everything | — |
+
+**Exit gate (structure + style + behaviour):** `npm run build` clean; side-by-side parity vs `dashboard_`, `trip_designer_`, `active_trip_workspace_`, `panels_overview_`, `user_profile_` mockups; fonts/margins/hover/keyframes synced; all warning states verified.
 
 ---
 
 ### At-a-glance timeline
 ```
-Sprint 1  ██ Foundation        PR-S.1 → PR-S.2            (serial, blocking)
+Sprint 1  ██ Foundation        PR-S.1 → PR-S.2            (serial, blocking, all views)
 Sprint 2  ██ Widgets           PR-W.1 ∥ PR-W.2            (∥ with Sprint 3)
-Sprint 3  ███ Reuse sheets     PR-P.1 ∥ PR-P.2 ∥ PR-P.3
+Sprint 3  ███ Dashboard sheets PR-P.1 ∥ PR-P.2 ∥ PR-P.3
 Sprint 4  ███ Gear             PR-G.1 → (PR-G.2 ∥ PR-G.3)
-Sprint 5  █ States             PR-S.3
-Sprint 6  █ Parity             PR-Q.1
+Sprint 5  ██ Trip Designer     PR-TD.1 ∥ PR-TD.2
+Sprint 6  ██ Active Trip       PR-AT.1 ∥ PR-AT.2
+Sprint 7  █ States (cross-view) PR-S.3
+Sprint 8  █ Parity (cross-view) PR-Q.1
 ```
-Sequential critical path: **S.1 → S.2 → (P.* / G.*) → S.3 → Q.1**. Sprints 2 & 3 overlap; Sprint 4 may overlap the tail of Sprint 3.
+Sequential critical path: **S.1 → S.2 → (P.* / G.* / TD.* / AT.*) → S.3 → Q.1**. Sprints 2, 3, 5, 6 can overlap. Sprint 4 may overlap Sprint 3's tail; Sprint 6 reuses Gear work from Sprint 4.
 
 ---
 
 ## 7. Open Questions Before Execution
-1. **Sheet vs inspector**: confirm rail sheets are slide-overs (mockup) rather than inspector-slot content (current app). This is the biggest UX decision and drives `PR-S.2`.
+1. **Sheet vs inspector**: confirm rail sheets are slide-overs (mockup) rather than inspector-slot content (current app). Drives `PR-S.2` and applies to Dashboard + Active Trip.
 2. **Discovery / Profile / Set-Location**: no dedicated panel adapters — build thin adapters or compose inline?
-3. **Onboarding persistence**: store tier in preferences (`Preferences.html`) vs a new key?
+3. **Onboarding persistence**: store tier in preferences (`Preferences.html`) vs a new key? Applies to all three views' `.pro-only` gating.
 4. **Item detail drawer**: keep the mockup's extra drawer step, or open edit directly like the current app?
+5. **Trip Designer view type**: is `trip_designer_mockup.html` the same routed `TripDesignerView` (yes, per `RailMounts` `trip-designer` tab) — confirm no second designer surface before `PR-TD.1`.
+6. **Active Trip inspector model**: confirm `insp-panel` cards are the right target vs the current overview-only layout; the mockup adds debrief/journal panels the current view may not render.
+7. **Shared panel library parity**: `panels_overview_mockup.html` (12 panels) maps to the same `*Panel.mjs` adapters — confirm the overview mockup is the union of Dashboard/Active-Trip panel surfaces so one set of PRs covers it.
 </content>
 </invoke>
