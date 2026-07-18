@@ -65,7 +65,12 @@ var HEADER_TEMPLATE = `
       <button type="button" class="td-qa-btn" id="td-btn-favourites" data-i18n="designer.action.favourites">🌟 Favourites</button>
       <button type="button" class="td-qa-btn" id="td-btn-drafts" data-i18n="designer.action.drafts">📂 Saved Drafts</button>
       <button type="button" class="td-qa-btn" id="td-btn-preset" data-i18n="designer.action.preset">✏️ Save as Preset</button>
-      <button type="button" class="td-qa-btn" id="td-btn-clear" style="color: var(--text-tertiary, #64748b); border-color: transparent; background: transparent; padding: 6px 4px;" data-i18n="designer.action.clear">↺ Clear all</button>
+      <!-- T.12 — Reset CTA. Replaces the legacy "Clear all" affordance.
+           2-step inline confirm UX is implemented in handleResetClick:
+           first click morphs the label to "⚠ Click again to confirm"
+           and applies .confirm-mode (amber border) for ~4s; second
+           click within the window calls TripDesignerView.resetDraft(). -->
+      <button type="button" class="td-qa-btn" id="td-btn-reset" style="color: var(--text-tertiary, #64748b); border-color: transparent; background: transparent; padding: 6px 4px;" data-i18n="designer.action.reset">↺ Reset</button>
       <button type="button" class="td-qa-btn td-qa-primary" id="td-btn-create" aria-disabled="true" data-i18n="designer.action.create">🚀 CREATE TRIP</button>
     </div>
   </div>
@@ -891,10 +896,16 @@ function tdWireHeader(canvasEl) {
     });
   }
   // Clear all — reset form to defaults.
-  const clearBtn = canvasEl.querySelector('#td-btn-clear');
-  if (clearBtn && typeof clearBtn.addEventListener === 'function') {
-    clearBtn.addEventListener('click', function () {
-      tdClearForm(canvasEl);
+  // T.12 — Reset CTA click handler. handleResetClick toggles a 2-step
+  // inline confirm UX: first click → enters confirm-mode (warn text +
+  // amber border + 4s timer); second click within the window → calls
+  // TripDesignerView.resetDraft() (defined just below tdClearForm, which
+  // clears form + removes localStorage draft + re-applies the Custom
+  // preset + re-syncs completion / inspector panels).
+  const resetBtn = canvasEl.querySelector('#td-btn-reset');
+  if (resetBtn && typeof resetBtn.addEventListener === 'function') {
+    resetBtn.addEventListener('click', function () {
+      handleResetClick(canvasEl, resetBtn);
     });
   }
   // Add key hint — opens Preferences → Integrations if the global
@@ -2011,6 +2022,94 @@ function tdClearForm(canvasEl) {
   tdScheduleInspectorRefresh(canvasEl);
 }
 
+// ─── T.12: Reset Draft (canvas-header CTA) ─────────────────────────────────
+// 2-step inline confirm UX (no window.confirm() — jarringly native in the
+// glass-morphic shell). First click mutates the Reset button into a warn
+// "Click again to confirm" affordance + amber border for RESET_CONFIRM_WINDOW_MS;
+// a second click inside the window calls TripDesignerView.resetDraft() which
+// clears the form + drops localStorage + re-applies the Custom preset + re-
+// syncs completion/inspector/canvas-summary panels.
+var RESET_CONFIRM_WINDOW_MS = 4000;
+
+// TripDesignerView.resetDraft(canvasEl)
+// Public API surface for the canvas-header Reset CTA + any future
+// programmatic reset (shell menu, settings, "start fresh" actions).
+// Strategy: trust tdClearForm() to wipe inputs/preset/weather/map; then
+// layer (a) localStorage draft removal (which tdClearForm doesn't touch),
+// (b) state.activePreset = null (DOM-only reset doesn't reach state), and
+// (c) re-sync panel refresh helpers. No redundant DOM walks — tdClearForm
+// already handles chip classification, completion, and Leaflet cleanup.
+function resetDraft(canvasEl) {
+  if (!canvasEl) return;
+  tdClearForm(canvasEl);
+  // (CANONICAL: tdClearForm does NOT touch localStorage — this is the
+  // only place that drops the persisted draft key. Future reviewers:
+  // do NOT over-strip.)
+  try { localStorage.removeItem(DESIGNER_DRAFT_KEY); } catch (err) { console.warn('[TripDesignerView.resetDraft] localStorage.removeItem threw:', err); }
+  // (CANONICAL: tdClearForm only mutates DOM, NOT the shared state object.
+  // Without this line, state.activePreset lingers after a reset and the
+  // inspector would render with a stale activePreset string on the
+  // next render. Do NOT strip during future cleanups.)
+  if (typeof tdGetState === 'function') {
+    var state = tdGetState();
+    if (state && typeof state === 'object') state.activePreset = null;
+  }
+  var st = typeof tdGetState === 'function' ? tdGetState() : null;
+  if (st && typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
+  if (typeof tdRefreshCanvasSummary === 'function') tdRefreshCanvasSummary(canvasEl);
+  if (typeof tdRefreshInspector === 'function') tdRefreshInspector(canvasEl);
+  if (typeof tdApplyI18n === 'function') tdApplyI18n(canvasEl);
+}
+
+// handleResetClick(canvasEl, btn)
+// 2-step confirm UX. Mutates `btn` directly: adds .confirm-mode (amber border),
+// swaps label to the warn text, sets a 4s timer that reverts on timeout.
+// The second click within the timer calls resetDraft() + reverts the button.
+// handleResetClick(canvasEl, btn)
+// 2-step confirm UX. Mutates `btn` directly: first click adds .confirm-mode
+// (amber border) + swaps the warn label + arms a 4s timer; second click
+// within the window calls resetDraft() + reverts the button; if the timer
+// expires, the button reverts on its own.
+// Orphan-timer safety (Round-2 review Q7): the setTimeout callback gates on
+// btn.isConnected so navigating away mid-window doesn't fire mutations on
+// a node that's already been collected from the DOM tree.
+function handleResetClick(canvasEl, btn) {
+  if (!canvasEl || !btn) return;
+  var RESET_CONFIRM_LABEL_FALLBACK = '\u26A0 Click again to confirm';
+  function readI18n(dictKey, fallback) {
+    if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[dictKey]) {
+      var dict = window.i18nDict[dictKey];
+      var locale = window.i18nCurrentLocale || 'en';
+      if (locale === 'es' && dict.es) return dict.es;
+      if (dict.en) return dict.en;
+    }
+    return fallback;
+  }
+  if (btn.dataset && btn.dataset.tdResetConfirming === '1') {
+    if (btn._tdResetConfirmTimer) clearTimeout(btn._tdResetConfirmTimer);
+    btn._tdResetConfirmTimer = null;
+    btn.classList.remove('confirm-mode');
+    btn.removeAttribute('data-confirm-i18n');
+    if (btn.dataset) btn.dataset.tdResetConfirming = '0';
+    btn.textContent = readI18n('designer.action.reset', '\u21BB Reset');
+    resetDraft(canvasEl);
+    return;
+  }
+  if (btn._tdResetConfirmTimer) clearTimeout(btn._tdResetConfirmTimer);
+  btn.classList.add('confirm-mode');
+  btn.setAttribute('data-confirm-i18n', 'designer.action.reset.confirm');
+  if (btn.dataset) btn.dataset.tdResetConfirming = '1';
+  btn.textContent = readI18n('designer.action.reset.confirm', RESET_CONFIRM_LABEL_FALLBACK);
+  btn._tdResetConfirmTimer = setTimeout(function () {
+    if (!btn.isConnected) return; // Q7: orphan-timer safety
+    btn.classList.remove('confirm-mode');
+    btn.removeAttribute('data-confirm-i18n');
+    if (btn.dataset) btn.dataset.tdResetConfirming = '0';
+    btn.textContent = readI18n('designer.action.reset', '\u21BB Reset');
+    btn._tdResetConfirmTimer = null;
+  }, RESET_CONFIRM_WINDOW_MS);
+}
+
 // ─── P5.0: Placeholder wiring helpers ───────────────────────────────────────
 
 /**
@@ -2310,6 +2409,24 @@ if (typeof window !== 'undefined') {
   window.globalUnmountTripDesignerView = globalUnmountTripDesignerView;
   window.globalApplyTripDesignerI18n = tdApplyI18n;
   window.__tripDesignerReady = true;
+
+  // T.12 — Public API surface for the canvas-header Reset CTA. Other
+  // callers (shell menus, settings, journal "start fresh" actions) can
+  // invoke window.TripDesignerView.resetDraft(canvasEl) without going
+  // through the 2-step confirm UX.
+  if (typeof window.TripDesignerView !== 'object' || window.TripDesignerView === null) {
+    window.TripDesignerView = {};
+  }
+  window.TripDesignerView.resetDraft = resetDraft;
+
+  // T.12 — Public API surface for the canvas-header Reset CTA. Other
+  // callers (shell menus, settings, journal "start fresh" actions) can
+  // invoke window.TripDesignerView.resetDraft(canvasEl) without going
+  // through the 2-step confirm UX.
+  if (typeof window.TripDesignerView !== 'object' || window.TripDesignerView === null) {
+    window.TripDesignerView = {};
+  }
+  window.TripDesignerView.resetDraft = resetDraft;
 
   // P2.10 PR-N: Trip Designer no longer hijacks the canvas slot. DashboardView
   // is the sole canvas owner. TripDesignerView listens for shellMode.onChange

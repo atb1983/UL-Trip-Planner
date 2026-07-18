@@ -59,11 +59,22 @@ const DASHBOARD_TABS = [
   { id: 'preferences',    icon: '⚙️', label: 'Preferences', separator: true },
 ];
 
+// T.15 — designing-mode rail shows the mockup spec's context tabs
+// (Favourites · Gear Closet · Crew) + an explicit "Back to Dashboard"
+// tab. The old placeholder anchors (td-sec-where/what/when/cond) are
+// gone — form-section scrolling is owned by T.17's inspector summary
+// rows (data-jump-to).
 const DESIGNING_TABS = [
-  { id: 'td-sec-where',  icon: '📍', label: 'Where'       },
-  { id: 'td-sec-what',   icon: '🏔️', label: 'What'        },
-  { id: 'td-sec-when',   icon: '📅', label: 'When'        },
-  { id: 'td-sec-cond',   icon: '🌡️', label: 'Conditions'  },
+  // RAIL_PANEL_IDS dispatched via globalRightInspector.mountPanel(id, { designingContext: true }).
+  { id: 'favourites',     icon: '⭐', label: 'Favourites' },
+  // Panel id stays 'gear-optimizer' (existing registration); rail label
+  // says "Gear Closet" to match the mockup's user-facing terminology.
+  { id: 'gear-optimizer', icon: '⚖️', label: 'Gear Closet' },
+  { id: 'crew',           icon: '👥', label: 'Crew' },
+  // separator:true pushes the back tab visually to the bottom + draws a
+  // divider above it. Click handler reads cmd to route to mode-flip.
+  { id: 'td-back',        icon: '⬅️', label: 'Back to Dashboard',
+    separator: true, cmd: 'back-to-dashboard' },
 ];
 
 const DEPLOYED_TABS = [
@@ -93,7 +104,13 @@ const PANEL_TABS = ['preferences', 'map', 'favourites', 'crew', 'celestial', 'lu
 // rail tabs that are panels. The remaining DASHBOARD_TABS
 // (overview, trip-designer, trips, gear) keep their scrollIntoView
 // fallback for non-panel interactions.
-const RAIL_PANEL_IDS = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences'];
+//
+// T.15 — added 'gear-optimizer' so the designing-mode rail "Gear Closet"
+// tab dispatches to mountPanel('gear-optimizer', { designingContext: true }).
+// Without it, the rail falls through to the scrollIntoView fallback
+// (which finds no DOM section and is a silent no-op — bug caught by
+// code-reviewer-minimax-m3 2026-07-18).
+const RAIL_PANEL_IDS = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip-history', 'preferences', 'gear-optimizer'];
 
 // Default active tab — used when no persistence is present (matches
 // the legacy trip-flow's first tab = briefing). Per the same "no
@@ -342,28 +359,30 @@ function globalMountRail(container) {
       const initialTab = resolveActiveTab();
       setActiveTab(container, initialTab);
     } else {
-      // Designing tabs: click scrolls to the form section in the canvas.
+      // T.15 — designing-mode rail dispatches by tab.cmd:
+      //   - 'back-to-dashboard' → globalShellMode.set('dashboard')
+      //   - otherwise, RAIL_PANEL_IDS IDs (favourites/gear-optimizer/crew)
+      //     → globalRightInspector.mountPanel(id, { designingContext: true })
+      //     so the panel renders a "Back to Trip Designer" CTA.
+      // mountPanel returns false silently for unknown IDs.
       for (const tab of tabList) {
         const btn = container.querySelector(`.rail-tab[data-tab="${tab.id}"]`);
         if (!btn) continue;
         btn.addEventListener('click', () => {
           setActiveTab(container, tab.id);
-          // A.2 PR-N — Rail panel-as-modal routing.
-          // Dashboard rail tabs include panel IDs (favourites, crew,
-          // map, celestial, lunar, trip-history, preferences). For
-          // these, mount via the new globalRightInspector — don't
-          // scroll to a (non-existent) DOM section. The legacy
-          // NavigationController's globalSwitchMainTab targets the
-          // removed #setup-view, so it can't reach the inspector
-          // panels. Falls through to scrollIntoView for non-panel
-          // tabs (overview, trip-designer, trips, gear).
-          // mountPanel returns false silently for unknown IDs.
+          if (tab.cmd === 'back-to-dashboard') {
+            if (typeof window !== 'undefined' && typeof window.globalShellMode === 'object'
+                && typeof window.globalShellMode.set === 'function') {
+              try { window.globalShellMode.set('dashboard'); } catch (_) { /* best-effort */ }
+            }
+            return;
+          }
           if (RAIL_PANEL_IDS.indexOf(tab.id) !== -1 &&
               typeof window !== 'undefined' &&
               window.globalRightInspector &&
               typeof window.globalRightInspector.mountPanel === 'function') {
             try {
-              window.globalRightInspector.mountPanel(tab.id);
+              window.globalRightInspector.mountPanel(tab.id, { designingContext: true });
             } catch (err) {
               // eslint-disable-next-line no-console
               console.warn(`[RailMounts] mountPanel(${tab.id}) threw:`, err);

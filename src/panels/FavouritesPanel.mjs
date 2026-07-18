@@ -28,8 +28,12 @@ function _esc(s) {
  * @returns {string} HTML markup
  */
 function _favouritesPanelBuildBodyHtml(props) {
-  var locale = (props && props.locale) || 'en';
-  var html = '<div style="padding:16px 20px 8px">'
+  // T.15 — designing-context header bar with "Back to Trip Designer" CTA.
+  var html = '';
+  if (props && props.designingContext === true) {
+    html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 0 8px 0;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="fav-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
+  }
+  html += '<div style="padding:16px 20px 8px">'
     + '<div style="font-size:22px;margin-bottom:6px">⭐</div>'
     + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Favourites</div>'
     + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Saved locations</div></div>';
@@ -83,6 +87,16 @@ function _favouritesPanelBuildBodyHtml(props) {
 function favouritesPanelMount(slotEl, props) {
   if (!slotEl) return;
   slotEl.innerHTML = _favouritesPanelBuildBodyHtml(props);
+  // T.15 — designing-context back-to-designer CTA.
+  var backBtn = slotEl.querySelector('#fav-panel-back-to-td');
+  if (backBtn) {
+    backBtn.addEventListener('click', function () {
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') window.globalRightInspector.close();
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') window.globalShellMode.set('designing');
+      } catch (err) { console.warn('[FavouritesPanel] back-to-td click threw:', err); }
+    });
+  }
   var cta = slotEl.querySelector('#fav-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {

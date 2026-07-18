@@ -307,6 +307,32 @@
     transform: none;
   }
 
+  /* ── T.12: Reset CTA confirm-mode (amber border + warm tint) ────── */
+  /* When the canvas-header Reset button is armed for confirmation, the
+     user has ~4s to click again to actually wipe the draft. During this
+     window the button pulses a warm amber border + warning icon, signal-
+     ing the destructive intent without breaking the glass-morphic chrome. */
+  .td-qa-btn.confirm-mode {
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #fbbf24;
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25), inset 0 1px 1px rgba(255,255,255,0.04);
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .td-qa-btn.confirm-mode:hover {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.75);
+    color: #fcd34d;
+  }
+  .td-qa-btn.confirm-mode:focus-visible {
+    outline: 2px solid #fbbf24;
+    outline-offset: 2px;
+  }
+  /* Respect reduced-motion preferences per AGENTS.md §a11y. */
+  @media (prefers-reduced-motion: reduce) {
+    .td-qa-btn.confirm-mode { transition: none; }
+  }
+
   /* ── Status strip (.td-strip) + chips (.td-chip) ────────────────── */
   .td-strip {
     display: flex;
@@ -1235,7 +1261,11 @@
     'designer.action.favourites': { en: '🌟 Favourites', es: '🌟 Favoritos' },
     'designer.action.drafts':     { en: '📂 Saved Drafts', es: '📂 Borradores' },
     'designer.action.preset':     { en: '✏️ Save as Preset', es: '✏️ Guardar ajuste' },
-    'designer.action.clear':     { en: '↺ Clear all', es: '↺ Limpiar todo' },
+    // T.12 — Reset CTA (rendered at the legacy "Clear all" button slot,
+    // id #td-btn-reset). The .confirm-mode copy is shown when the 2-step
+    // confirm UX is armed (see handleResetClick in TripDesignerView.mjs).
+    'designer.action.reset':             { en: '↺ Reset',                  es: '↺ Reiniciar' },
+    'designer.action.reset.confirm':     { en: '⚠ Click again to confirm',  es: '⚠ Pulsa otra vez para confirmar' },
     'designer.action.create':     { en: '🚀 CREATE TRIP', es: '🚀 CREAR VIAJE' },
 
     // ── Canvas-side Map Preview placeholder (P3.x) ──────────────

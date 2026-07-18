@@ -226,6 +226,35 @@
   .preset .pd { font-size: 9px; color: var(--text-tertiary); font-weight: 600; }
   .preset.active { background: rgba(167,139,250,0.10); border-color: rgba(167,139,250,0.35); }
   .preset.active .pn { color: var(--accent-purple); }
+  .preset.ai-preset { background: rgba(167,139,250,0.08); border-color: rgba(167,139,250,0.30); }
+  .preset.ai-preset:hover { background: rgba(167,139,250,0.14); border-color: rgba(167,139,250,0.45); }
+  .preset.ai-preset .pn { color: var(--accent-purple); }
+  .presets-container.collapsed { display: none; }
+  .presets-toggle.collapsed { transform: rotate(180deg); }
+
+  /* Location input component — reusable pattern */
+  .location-actions { display: flex; gap: 6px; align-items: center; }
+  .location-action-btn {
+    width: 36px; height: 36px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px;
+    cursor: pointer; transition: all 0.15s ease; flex-shrink: 0;
+  }
+  .location-action-btn:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.30); }
+  .location-action-btn.validate { color: var(--accent); }
+  .location-action-btn.map-select { color: var(--accent-purple); }
+  .location-input.valid { border-color: var(--success); box-shadow: 0 0 0 3px rgba(16,185,129,0.15); }
+  .location-input.validating { border-color: var(--warning); box-shadow: 0 0 0 3px rgba(245,158,11,0.15); }
+  .location-input.invalid { border-color: var(--critical); box-shadow: 0 0 0 3px rgba(239,68,68,0.15); }
+
+  /* Date presets */
+  .date-presets, .duration-presets { display: flex; gap: 6px; margin-top: 8px; }
+  .preset-chip {
+    padding: 5px 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px; font-size: 9px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase;
+    cursor: pointer; color: var(--text-secondary);
+  }
+  .preset-chip:hover { background: rgba(6,182,212,0.06); border-color: rgba(6,182,212,0.25); color: var(--text-primary); }
+  .preset-chip.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); color: var(--accent); }
 
   /* ── Rail ────────────────────────────────────────────────────────── */
   .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -324,6 +353,34 @@
   }
   .crew-opt:hover { border-color: rgba(255,255,255,0.15); }
   .crew-opt.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); }
+
+  /* Crew member avatar selector (tap to toggle) */
+  .crew-members { display: flex; gap: 16px; align-items: center; justify-content: center; margin-top: 8px; }
+  .crew-member {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+    position: relative;
+  }
+  .crew-member .avatar {
+    width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 800; transition: all 0.15s ease; border: 2px solid transparent;
+  }
+  .crew-member .avatar.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(6,182,212,0.25); }
+  .crew-member .name { font-size: 9px; color: var(--text-secondary); font-weight: 700; text-align: center; }
+  .crew-member .weight { font-size: 8px; color: var(--text-tertiary); }
+  .crew-member .check {
+    position: absolute; bottom: 0; right: 0; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--success); display: flex; align-items: center; justify-content: center; font-size: 10px; opacity: 0;
+  }
+  .crew-member.selected .check { opacity: 1; }
+  .crew-member:hover .avatar { transform: scale(1.05); }
+
+  /* Sidebar icons for trip designer context */
+  .rail-icon.presets { background: rgba(6,182,212,0.10); color: var(--accent); }
+  .rail-icon.presets:hover { background: rgba(6,182,212,0.18); }
+  .rail-icon.gear { background: rgba(16,185,129,0.10); color: var(--success); }
+  .rail-icon.gear:hover { background: rgba(16,185,129,0.18); }
+  .rail-icon.wizard { background: rgba(167,139,250,0.10); color: var(--accent-purple); }
+  .rail-icon.wizard:hover { background: rgba(167,139,250,0.18); }
 
   /* Crew avatar enhancement (T.20) */
   .crew-avatar, .crew-avatars span {
@@ -500,32 +557,44 @@
           <span class="progress-text">6/6 required — Destination optional</span>
         </div>
 
-        <!-- Quick presets row -->
-        <div class="presets" role="group" aria-label="Quick trip presets">
-          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Day hike preset">
-            <span class="pi">🥾</span>
-            <span class="pn">Day Hike</span>
-            <span class="pd">8h · Light pack</span>
-          </div>
-          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Weekend backcountry preset">
-            <span class="pi">⛺</span>
-            <span class="pn">Weekend</span>
-            <span class="pd">2d · Tent + bag</span>
-          </div>
-          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Backcountry loop preset">
-            <span class="pi">🏔️</span>
-            <span class="pn">Backcountry Loop</span>
-            <span class="pd">4–7d · Full kit</span>
-          </div>
-          <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Thru-hike section preset">
-            <span class="pi">🥾</span>
-            <span class="pn">Thru-hike Section</span>
-            <span class="pd">5–14d · Resupply</span>
-          </div>
-          <div class="preset active" role="button" tabindex="0" aria-pressed="true" aria-label="Custom from scratch preset">
-            <span class="pi">✨</span>
-            <span class="pn">Custom</span>
-            <span class="pd">Build from scratch</span>
+        <!-- Quick presets header with expand/collapse -->
+        <div class="presets-header" style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06);">
+          <div style="font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary);">Quick Presets</div>
+          <button type="button" class="presets-toggle icon-btn" aria-label="Collapse quick presets" aria-expanded="true" style="width: 28px; height: 28px; font-size: 12px;">▼</button>
+        </div>
+        <div class="presets-container" role="group" aria-label="Quick trip presets">
+          <div class="presets">
+            <!-- AI-generated preset with magic wand -->
+            <div class="preset ai-preset" role="button" tabindex="0" aria-pressed="false" aria-label="AI Magic Wand preset — personalized recommendation">
+              <span class="pi">🪄</span>
+              <span class="pn" style="display: flex; align-items: center; gap: 4px;">Magic Wand <span class="ai-badge" style="font-size: 8px; background: rgba(167,139,250,0.2); color: var(--accent-purple); padding: 1px 5px; border-radius: 3px; font-weight: 800;">AI</span></span>
+              <span class="pd">Based on your history & preferences</span>
+            </div>
+            <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Day hike preset">
+              <span class="pi">🥾</span>
+              <span class="pn">Day Hike</span>
+              <span class="pd">8h · Light pack</span>
+            </div>
+            <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Weekend backcountry preset">
+              <span class="pi">⛺</span>
+              <span class="pn">Weekend</span>
+              <span class="pd">2d · Tent + bag</span>
+            </div>
+            <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Backcountry loop preset">
+              <span class="pi">🏔️</span>
+              <span class="pn">Backcountry Loop</span>
+              <span class="pd">4–7d · Full kit</span>
+            </div>
+            <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Thru-hike section preset">
+              <span class="pi">🥾</span>
+              <span class="pn">Thru-hike Section</span>
+              <span class="pd">5–14d · Resupply</span>
+            </div>
+            <div class="preset active" role="button" tabindex="0" aria-pressed="true" aria-label="Custom from scratch preset">
+              <span class="pi">✨</span>
+              <span class="pn">Custom</span>
+              <span class="pd">Build from scratch</span>
+            </div>
           </div>
         </div>
       </div>
@@ -570,20 +639,28 @@
           <div>
             <label for="loc-origin" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Origin</label>
             <div class="location-input-wrap">
-              <div class="location-input" role="combobox" aria-label="Origin location" id="loc-origin">
+              <div class="location-input valid" role="combobox" aria-label="Origin location" id="loc-origin">
                 <span class="li-ico">📍</span>
                 <span class="li-val">Mt. Whitney Trailhead, Lone Pine, CA</span>
                 <span class="li-check" aria-label="Verified">✓</span>
               </div>
-              <button class="icon-btn" type="button" aria-label="Open favourite locations">🌟</button>
+              <div class="location-actions">
+                <button class="location-action-btn validate" type="button" aria-label="Validate location (reverse geocode for place names)">🔍</button>
+                <button class="location-action-btn map-select" type="button" aria-label="Select location on map">🗺️</button>
+                <button class="icon-btn" type="button" aria-label="Open favourite locations">🌟</button>
+              </div>
             </div>
           </div>
           <div>
-            <label for="loc-dest" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Destination <span style="opacity:0.6; font-weight:600;">(optional — add to enable route planning &amp; distance)</span></label>
+            <label for="loc-dest" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Destination <span style="opacity:0.6; font-weight:600;">(optional — add to enable route planning & distance)</span></label>
             <div class="location-input-wrap">
               <div class="location-input" role="combobox" aria-label="Destination location" id="loc-dest">
                 <span class="li-ico">🏁</span>
                 <span class="li-val placeholder">Add a destination to compute route</span>
+              </div>
+              <div class="location-actions">
+                <button class="location-action-btn validate" type="button" aria-label="Validate location (reverse geocode for place names)">🔍</button>
+                <button class="location-action-btn map-select" type="button" aria-label="Select location on map">🗺️</button>
               </div>
             </div>
           </div>
@@ -599,7 +676,10 @@
         </div>
         <div style="display: flex; flex-direction: column; gap: 14px;">
           <div>
-            <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px;">Activity &amp; Intensity</label>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary);">Activity & Intensity</label>
+              <button type="button" class="icon-btn" aria-label="Add or edit activities" style="width: 28px; height: 28px; font-size: 12px;">✏️</button>
+            </div>
             <div class="activity-grid" role="radiogroup" aria-label="Activity and intensity">
               <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
                 <div class="ai">🚶</div>
@@ -612,51 +692,40 @@
                 <div class="al mod">Mod</div>
               </div>
               <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
-                <div class="ai">🏃</div>
-                <div class="an">Trail Run</div>
-                <div class="al high">High</div>
-              </div>
-              <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
-                <div class="ai">🧗</div>
-                <div class="an">Climb</div>
-                <div class="al high">High</div>
-              </div>
-              <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
                 <div class="ai">🚴</div>
                 <div class="an">Cycle</div>
                 <div class="al high">High</div>
               </div>
-              <div class="activity-opt" role="radio" aria-checked="false" tabindex="0">
-                <div class="ai">🎿</div>
-                <div class="an">Ski Tour</div>
-                <div class="al mod">Mod</div>
-              </div>
-            </div>
-            <div style="display: flex; align-items: center; gap: 12px; font-size: 9px; color: var(--text-tertiary); margin-top: 10px; letter-spacing: 1px; font-weight: 800;">
-              <span style="text-transform: uppercase;">Intensity</span>
-              <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #34d399;">●</span> Low</span>
-              <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #fbbf24;">●</span> Moderate</span>
-              <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #f87171;">●</span> High</span>
-            </div>
-          </div>
-          <div>
-            <label style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px;">Adventure Crew</label>
-            <div class="crew-row">
-              <div class="crew-grid" role="radiogroup" aria-label="Adventure crew">
-                <div class="crew-opt active" role="radio" aria-checked="true" tabindex="0">
-                  <span class="crew-avatar">👤</span> Solo
-                </div>
-                <div class="crew-opt" role="radio" aria-checked="false" tabindex="0">
-                  <span class="crew-avatars">
-                    <span class="crew-avatar" title="Alex">A</span>
-                    <span class="crew-avatar" title="Sam">S</span>
-                  </span> Team
-                </div>
-              </div>
-              <button class="icon-btn" type="button" aria-label="Crew configuration" style="width: 44px;">⚙️</button>
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- Section 2.5: Who (Adventure Crew) -->
+      <section class="form-section" role="region" aria-labelledby="sec-who" id="sec-who">
+        <div class="sec-h">
+          <span class="num">2.5</span>
+          <span class="title" id="sec-who-title">Who</span>
+          <span class="badge complete">✓ 1 selected</span>
+        </div>
+        <div class="crew-members">
+          <div class="crew-member selected" role="button" aria-pressed="true" tabindex="0" aria-label="Alex - 68kg">
+            <div class="avatar" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">A</div>
+            <div class="name">Alex</div>
+            <div class="weight">68 kg</div>
+            <div class="check">✓</div>
+          </div>
+          <div class="crew-member" role="button" aria-pressed="false" tabindex="0" aria-label="Sam - 72kg">
+            <div class="avatar" style="background: linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%);">S</div>
+            <div class="name">Sam</div>
+            <div class="weight">72 kg</div>
+          </div>
+          <div class="crew-member" role="button" aria-pressed="false" tabindex="0" aria-label="Add person or pet companion">
+            <div class="avatar" style="background: rgba(255,255,255,0.05); border: 1px dashed rgba(255,255,255,0.2);">+</div>
+            <div class="name">Add</div>
+          </div>
+        </div>
+        <div style="font-size: 10px; color: var(--text-tertiary); margin-top: 8px;">Tap avatars to toggle. Supports people and pet companions.</div>
       </section>
 
       <!-- Section 3: When -->
@@ -943,17 +1012,35 @@
       });
     }
 
-    // Wire all interactions on DOM ready
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function() {
-        updateTripPreview();
-        wireSummaryClicks();
-        wireHeaderDropdown();
-      });
-    } else {
+  // T.20 — Quick presets expand/collapse toggle
+  function wirePresetsToggle() {
+    var toggleBtn = document.querySelector('.presets-toggle');
+    var container = document.querySelector('.presets-container');
+    if (!toggleBtn || !container) return;
+    toggleBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      var isCollapsed = container.classList.contains('collapsed');
+      container.classList.toggle('collapsed', !isCollapsed);
+      toggleBtn.classList.toggle('collapsed', isCollapsed);
+      var label = isCollapsed ? 'Collapse quick presets' : 'Expand quick presets';
+      toggleBtn.setAttribute('aria-label', label);
+      toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+    });
+  }
+
+  // Wire all interactions on DOM ready
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
       updateTripPreview();
       wireSummaryClicks();
       wireHeaderDropdown();
-    }
+      wirePresetsToggle();
+    });
+  } else {
+    updateTripPreview();
+    wireSummaryClicks();
+    wireHeaderDropdown();
+    wirePresetsToggle();
+  }
   </script>
 </body>

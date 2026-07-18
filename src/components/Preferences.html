@@ -3038,4 +3038,6 @@
     const sw = tile.querySelector('button[data-plugin-id="' + pluginId + '"]');
     if (sw && sw.hasAttribute('disabled')) sw.removeAttribute('disabled');
   };
+  window.getMarkup = getMarkup;
+  window.wirePreferenceHandlers = wirePreferenceHandlers;
 </script>
