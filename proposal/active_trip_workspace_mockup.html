@@ -344,6 +344,165 @@
     border-color: var(--accent);
     box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
   }
+
+  /* ── Journal Panel (full journal view) ─────────────────────────── */
+  .journal-section {
+    background: #1a1a1a;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    transition: background 0.3s ease;
+    position: relative;
+  }
+  .journal-section.collapsed .journal-section-content {
+    max-height: 0;
+    overflow: hidden;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .journal-section-content {
+    transition: max-height 0.3s ease-in, padding 0.3s ease-in;
+  }
+  .journal-section.sec-blue { border-left: 4px solid #3498db; background: linear-gradient(90deg, rgba(52, 152, 219, 0.12), #1a1a1a); }
+  .journal-section.sec-orange { border-left: 4px solid #e67e22; background: linear-gradient(90deg, rgba(230, 126, 34, 0.12), #1a1a1a); }
+  .journal-section.sec-green { border-left: 4px solid #2ecc71; background: linear-gradient(90deg, rgba(46, 204, 113, 0.12), #1a1a1a); }
+  .journal-section.sec-purple { border-left: 4px solid #9b59b6; background: linear-gradient(90deg, rgba(155, 89, 182, 0.12), #1a1a1a); }
+  .journal-section.sec-violet { border-left: 4px solid #8b5cf6; background: linear-gradient(90deg, rgba(139, 92, 246, 0.12), #1a1a1a); }
+  .journal-section.sec-red { border-left: 4px solid #e74c3c; background: linear-gradient(90deg, rgba(231, 76, 60, 0.12), #1a1a1a); }
+  .journal-section.sec-yellow { border-left: 4px solid #f1c40f; background: linear-gradient(90deg, rgba(241, 196, 15, 0.12), #1a1a1a); }
+  .journal-section-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    font-size: 10px;
+    font-weight: 900;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .journal-section-title::after {
+    content: '▾';
+    font-size: 14px;
+    transition: transform 0.3s;
+    color: #fff;
+    background: rgba(255,255,255,0.15);
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.2);
+    transform: rotate(180deg);
+  }
+  .journal-section.collapsed .journal-section-title::after {
+    transform: rotate(0deg);
+  }
+  .section-status-icon {
+    margin-left: auto;
+    margin-right: 8px;
+    font-size: 14px;
+  }
+  .icon-selector {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .icon-option {
+    flex: 1;
+    padding: 10px 4px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s ease;
+  }
+  .icon-option:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.2);
+  }
+  .icon-option.active {
+    background: linear-gradient(135deg, var(--accent), #2980b9);
+    border-color: rgba(255,255,255,0.3);
+    color: #fff;
+    box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+    transform: translateY(-1px);
+  }
+  .icon-option span {
+    display: block;
+    font-size: 18px;
+    margin-bottom: 2px;
+  }
+  .icon-option small {
+    font-size: 8px;
+    font-weight: 800;
+    text-transform: uppercase;
+    display: block;
+    opacity: 0.8;
+  }
+  .quick-tag-chip {
+    padding: 3px 8px;
+    font-size: 10px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #ccc;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .quick-tag-chip:hover {
+    background: rgba(52, 152, 219, 0.15);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .tech-stat-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    background: rgba(0,0,0,0.2);
+    border-radius: 8px;
+  }
+  .tech-stat-label {
+    font-size: 9px;
+    font-weight: 800;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .tech-stat-value {
+    font-size: 12px;
+    color: #eee;
+    font-weight: 600;
+  }
+  .log-textarea {
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    color: var(--text-primary);
+    padding: 10px;
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+    resize: vertical;
+  }
+  .log-textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+  }
+  .log-textarea::placeholder {
+    color: var(--text-tertiary);
+  }
+
   @media (max-width: 1180px) {
     .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
     .inspector { display: none; }
@@ -691,33 +850,161 @@
         <div class="insp-head">
           <div class="h">
             <span class="emoji">📓</span>
-            <span class="title">Quick Add Note</span>
+            <span class="title">Trip Journal</span>
           </div>
-          <span class="ic">local</span>
+          <span class="ic">Day 0</span>
         </div>
-        <div class="at-insp-journal-input">
-          <input type="text" id="at-journal-input" aria-label="Trip journal note" placeholder="💭 Trip context, observations, route notes…" style="flex: 1; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 9px 11px; color: var(--text-primary); font-size: 12px; font-family: inherit; outline: none;" />
-          <button type="button" id="at-journal-add" class="qa-btn qa-primary" style="font-size: 10.5px;">📓 Add Note</button>
-        </div>
-      </div>
 
-      <div class="insp-card">
-        <div class="insp-head">
-          <div class="h">
-            <span class="emoji">📝</span>
-            <span class="title">Latest Note</span>
+        <!-- Journal Entry Title -->
+        <div class="journal-section sec-blue" data-section-id="journal-entry-title-section">
+          <div class="journal-section-title" onclick="globalToggleJournalSection(this)">
+            <span>📝 Entry Title</span>
+            <span class="section-status-icon"></span>
           </div>
-          <span class="ic">Today</span>
+          <div class="journal-section-content">
+            <input type="text" class="log-textarea" placeholder="A memorable title for today..." value="Day 0 — Trailhead Prep" style="padding: 10px; min-height: auto; font-size: 12px;" />
+          </div>
         </div>
-        <div class="at-latest-note" style="font-size: 12px; line-height: 1.5; color: var(--text-primary); padding: 6px 4px;">
-          Pre-2017 burn area showing strong recovery — pin this section to scout regeneration. Lower Crabtree meadow has good water year.
-          <div class="muted" style="font-size: 10px; margin-top: 8px;">— auto-saved · 2 min ago</div>
-        </div>
-      </div>
 
-      <button type="button" class="qa-btn" style="width: 100%; justify-content: center; padding: 10px; font-size: 10.5px;">📓 Open Full Journal</button>
+        <!-- Tags -->
+        <div class="journal-section sec-purple" data-section-id="tags-section">
+          <div class="journal-section-title" onclick="globalToggleJournalSection(this)">
+            <span>🏷️ Tags</span>
+            <span class="section-status-icon"></span>
+          </div>
+          <div class="journal-section-content">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;">
+              <span class="quick-tag-chip">#sierra-loop</span>
+              <span class="quick-tag-chip">#day-0</span>
+              <span class="quick-tag-chip">#prep</span>
+            </div>
+            <input type="text" class="log-textarea" placeholder="Add a tag..." style="padding: 8px; min-height: auto; font-size: 11px;" />
+          </div>
+        </div>
+
+        <!-- Location Feedback -->
+        <div class="journal-section sec-green" data-section-id="location-feedback-section">
+          <div class="journal-section-title" onclick="globalToggleJournalSection(this)">
+            <span>📍 Location Feedback</span>
+            <span class="section-status-icon"></span>
+          </div>
+          <div class="journal-section-content">
+            <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+              <div class="icon-option active" style="flex: 1; padding: 8px 4px;"><span>🤩</span><small>Great</small></div>
+              <div class="icon-option" style="flex: 1; padding: 8px 4px;"><span>😐</span><small>Okay</small></div>
+              <div class="icon-option" style="flex: 1; padding: 8px 4px;"><span>😞</span><small>Bad</small></div>
+            </div>
+            <textarea class="log-textarea" rows="2" placeholder="Location notes..." style="font-size: 11px;">Trailhead parking is full by 6am on weekends. Arrive Friday evening if possible.</textarea>
+          </div>
+        </div>
+
+        <!-- Activity Metrics -->
+        <div class="journal-section sec-orange" data-section-id="activity-logistics-section">
+          <div class="journal-section-title" onclick="globalToggleJournalSection(this)">
+            <span>🏃 Activity Metrics</span>
+            <span class="section-status-icon"></span>
+          </div>
+          <div class="journal-section-content">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+              <div>
+                <label style="font-size: 9px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Distance</label>
+                <div style="font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: var(--accent);">0 km</div>
+              </div>
+              <div>
+                <label style="font-size: 9px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Duration</label>
+                <div style="font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: var(--accent);">0 hrs</div>
+              </div>
+            </div>
+            <div class="icon-selector" style="margin-top: 0;">
+              <div class="icon-option" style="flex: 1; padding: 8px 4px;"><span>🧘</span><small>Easy</small></div>
+              <div class="icon-option active" style="flex: 1; padding: 8px 4px;"><span>🥾</span><small>Moderate</small></div>
+              <div class="icon-option" style="flex: 1; padding: 8px 4px;"><span>🔥</span><small>Hard</small></div>
+              <div class="icon-option" style="flex: 1; padding: 8px 4px;"><span>💀</span><small>Limit</small></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Environmental Performance -->
+        <div class="journal-section sec-blue" data-section-id="environmental-performance-section">
+          <div class="journal-section-title" onclick="globalToggleJournalSection(this)">
+            <span>🌍 Environmental</span>
+            <span class="section-status-icon"></span>
+          </div>
+          <div class="journal-section-content">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px; background: rgba(52, 152, 219, 0.1); border-left: 2px solid #3498db;">
+                <small class="tech-stat-label">Conditions</small>
+                <div class="tech-stat-value" style="font-size: 10px;">18°C / -2°C</div>
+              </div>
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px; background: rgba(241, 196, 15, 0.1); border-left: 2px solid #f1c40f;">
+                <small class="tech-stat-label">Solar</small>
+                <div class="tech-stat-value" style="font-size: 10px;">06:20 / 19:46</div>
+              </div>
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px; background: rgba(162, 155, 254, 0.1); border-left: 2px solid #a29bfe;">
+                <small class="tech-stat-label">Lunar</small>
+                <div class="tech-stat-value" style="font-size: 10px;">Waxing crescent</div>
+              </div>
+              <div class="tech-stat-row" style="margin-bottom: 0; padding: 8px; background: rgba(255, 255, 255, 0.05); border-left: 2px solid rgba(255,255,255,0.2);">
+                <small class="tech-stat-label">Wind</small>
+                <div class="tech-stat-value" style="font-size: 10px;">32 km/h</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pack Weight Analysis -->
+        <div class="journal-section sec-orange" data-section-id="pack-weight-analysis-section">
+          <div class="journal-section-title" onclick="globalToggleJournalSection(this)">
+            <span>⚖️ Pack Weight</span>
+            <span class="section-status-icon"></span>
+          </div>
+          <div class="journal-section-content">
+            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+              <div style="flex: 1; text-align: center; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                <div style="font-size: 9px; color: var(--text-tertiary); text-transform: uppercase;">Carry</div>
+                <div style="font-family: 'Outfit'; font-weight: 850; font-size: 20px; color: var(--accent);">3.4 kg</div>
+              </div>
+              <div style="flex: 1; text-align: center; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                <div style="font-size: 9px; color: var(--text-tertiary); text-transform: uppercase;">Worn</div>
+                <div style="font-family: 'Outfit'; font-weight: 850; font-size: 20px; color: var(--text-primary);">1.6 kg</div>
+              </div>
+              <div style="flex: 1; text-align: center; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;">
+                <div style="font-size: 9px; color: var(--text-tertiary); text-transform: uppercase;">Total</div>
+                <div style="font-family: 'Outfit'; font-weight: 850; font-size: 20px; color: var(--success);">6.4 kg</div>
+              </div>
+            </div>
+            <div style="height: 6px; background: rgba(255,255,255,0.05); border-radius: 99px; overflow: hidden;">
+              <div style="height: 100%; width: 68%; background: linear-gradient(90deg, var(--success) 0%, var(--success) 78%, var(--warning) 78%, var(--warning) 90%, var(--critical) 90%); border-radius: 99px;"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 4px; font-size: 9px; color: var(--text-tertiary); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+              <span>Base</span><span>UL 5kg</span><span>Heavy</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reflections -->
+        <div class="journal-section sec-green" data-section-id="reflections-section">
+          <div class="journal-section-title" onclick="globalToggleJournalSection(this)">
+            <span>💭 Reflections</span>
+            <span class="section-status-icon"></span>
+          </div>
+          <div class="journal-section-content">
+            <textarea class="log-textarea" rows="3" placeholder="How are you feeling about this trip? Any expectations or concerns?" style="font-size: 11px;">Excited for the Sierra loop. Weather looks good for the first half — need to watch for Saturday cold snap.</textarea>
+          </div>
+        </div>
+
+        <!-- Journal Narrative -->
+        <div class="journal-section sec-violet" data-section-id="journal-narrative-section">
+          <div class="journal-section-title" onclick="globalToggleJournalSection(this)">
+            <span>📖 Narrative</span>
+            <span class="section-status-icon"></span>
+          </div>
+          <div class="journal-section-content" style="padding: 15px 0;">
+            <textarea class="log-textarea" rows="4" placeholder="Tell the story of your adventure..." style="font-size: 11px; border: none; background: transparent; resize: none;">Pre-2017 burn area showing strong recovery — pin this section to scout regeneration. Lower Crabtree meadow has good water year.</textarea>
+          </div>
+        </div>
       </div>
-    </aside>>
+    </div>>
 
     <!-- ── Footer status bar ───────────────────────────────────── -->
     <footer class="footer">
