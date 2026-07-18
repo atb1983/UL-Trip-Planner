@@ -23,7 +23,7 @@
     --warning: #f59e0b;
     --critical: #ef4444;
     --border: rgba(255,255,255,0.08);
-    --border-strong: rgba(255,255,25    5,0.12);
+    --border-strong: rgba(255,255,255,0.12);
     --glass: rgba(15, 23, 42, 0.55);
     --glass-strong: rgba(7, 10, 19, 0.75);
     --radius-sm: 8px;
@@ -256,29 +256,36 @@
   .preset-chip:hover { background: rgba(6,182,212,0.06); border-color: rgba(6,182,212,0.25); color: var(--text-primary); }
   .preset-chip.active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.40); color: var(--accent); }
 
-  /* ── Rail ────────────────────────────────────────────────────────── */
-  .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; display: flex; flex-direction: column; gap: 4px; }
+
+  /* ── Rail (roadmap-style stepper) ──────────────────────────────── */
+  .rail { grid-area: rail; background: rgba(0,0,0,0.25); border-right: 1px solid rgba(255,255,255,0.06); padding: 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 0; }
   .rail-step {
-    display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer;
-    position: relative; width: 100%;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 8px 4px; cursor: pointer; position: relative; width: 100%;
+    text-decoration: none; color: inherit;
   }
-  .rail-step:hover { background: rgba(255,255,255,0.03); }
-  .rail-step.active { background: rgba(167,139,250,0.08); }
+  .rail-step:hover { background: rgba(255,255,255,0.03); border-radius: 8px; }
+  .rail-step.completed { opacity: 0.9; }
+  .rail-step.active { opacity: 1; }
   .rail-step-num {
-    width: 32px; height: 32px; border-radius: 50%;
+    width: 36px; height: 36px; border-radius: 50%;
     background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent) 100%);
-    color: #fff; font-family: 'Outfit'; font-weight: 850; font-size: 12px;
+    color: #fff; font-family: 'Outfit'; font-weight: 850; font-size: 14px; line-height: 1;
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    position: relative; z-index: 1;
   }
-  .rail-step-num.completed { background: var(--success); }
-  .rail-step-num.optional { background: rgba(255,255,255,0.10); color: var(--text-tertiary); }
-  .rail-step-content { flex: 1; }
-  .rail-step-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-primary); }
-  .rail-step-badge { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; margin-left: 4px; }
-  .rail-step-badge.required { background: rgba(6,182,212,0.15); color: var(--accent); }
-  .rail-step-badge.optional { background: rgba(255,255,255,0.05); color: var(--text-tertiary); }
-  .rail-step-check { position: absolute; right: 10px; color: var(--success); font-size: 14px; opacity: 0; }
-  .rail-step.completed .rail-step-check { opacity: 1; }
+  .rail-step.completed .rail-step-num { background: var(--success); }
+  .rail-step.active .rail-step-num { box-shadow: 0 0 0 4px rgba(6,182,212,0.25), 0 0 20px rgba(6,182,212,0.5); }
+  .rail-step-title { font-size: 11px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-secondary); text-align: center; line-height: 1.2; }
+  .rail-step.completed .rail-step-title { color: var(--text-primary); }
+  .rail-step.active .rail-step-title { color: var(--accent); }
+  .rail-step-check { position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--success); display: flex; align-items: center; justify-content: center; font-size: 9px; color: #fff; border: 2px solid var(--bg-dark); }
+  .rail-path { width: 2px; background: rgba(255,255,255,0.08); min-height: 24px; flex: 1; margin: 2px 0; border-radius: 99px; }
+  .rail-path.completed { background: linear-gradient(180deg, var(--success) 0%, var(--accent) 100%); }
+  .rail-separator { display: none; }
+  .rail-spacer { display: none; }
+  .rail-icon { display: none; }
+
 
   /* ── Form canvas (left + middle) ─────────────────────────────────── */
   .canvas { grid-area: canvas; padding: 14px 14px 14px 12px; overflow-y: auto; }
@@ -596,27 +603,45 @@
       </div>
     </section>
 
-    <!-- ── Rail (icon-only navigation) ─────────────────────────────────────────────────── -->
-    <aside class="rail" role="navigation" aria-label="Trip Designer sections">
-      <div class="rail-icon completed" data-jump-to="sec-where" role="button" tabindex="0" aria-label="Where section - completed">
-        📍
+    <!-- ── Rail (roadmap-style stepper) ─────────────────────────── -->
+    <aside class="rail" role="navigation" aria-label="Trip Designer roadmap">
+      <div class="rail-step completed" data-jump-to="sec-where" role="button" tabindex="0" aria-label="Where - completed">
+        <div class="rail-step-num" aria-hidden="true">📍</div>
+        <div class="rail-step-title">Where</div>
+        <div class="rail-step-check" aria-hidden="true">✓</div>
       </div>
-      <div class="rail-icon completed" data-jump-to="sec-what" role="button" tabindex="0" aria-label="What section - completed">
-        🏃
+      <div class="rail-path completed" aria-hidden="true"></div>
+      <div class="rail-step completed" data-jump-to="sec-what" role="button" tabindex="0" aria-label="What - completed">
+        <div class="rail-step-num" aria-hidden="true">🏃</div>
+        <div class="rail-step-title">What</div>
+        <div class="rail-step-check" aria-hidden="true">✓</div>
       </div>
-      <div class="rail-icon completed" data-jump-to="sec-who" role="button" tabindex="0" aria-label="Who section - completed">
-        👤
+      <div class="rail-path completed" aria-hidden="true"></div>
+      <div class="rail-step completed" data-jump-to="sec-who" role="button" tabindex="0" aria-label="Who - completed">
+        <div class="rail-step-num" aria-hidden="true">👤</div>
+        <div class="rail-step-title">Who</div>
+        <div class="rail-step-check" aria-hidden="true">✓</div>
       </div>
-      <div class="rail-icon completed" data-jump-to="sec-when" role="button" tabindex="0" aria-label="When section - completed">
-        📅
+      <div class="rail-path completed" aria-hidden="true"></div>
+      <div class="rail-step completed" data-jump-to="sec-when" role="button" tabindex="0" aria-label="When - completed">
+        <div class="rail-step-num" aria-hidden="true">📅</div>
+        <div class="rail-step-title">When</div>
+        <div class="rail-step-check" aria-hidden="true">✓</div>
       </div>
-      <div class="rail-icon active" data-jump-to="sec-cond" role="button" tabindex="0" aria-current="page" aria-label="Conditions section - current">
-        📡
+      <div class="rail-path completed" aria-hidden="true"></div>
+      <div class="rail-step active" data-jump-to="sec-cond" role="button" tabindex="0" aria-current="page" aria-label="Conditions - current step">
+        <div class="rail-step-num" aria-hidden="true">📡</div>
+        <div class="rail-step-title">Conditions</div>
       </div>
-      <div class="rail-spacer"></div>
-      <div class="rail-separator"></div>
-      <div class="rail-icon" data-jump-to="dashboard" role="button" tabindex="0" aria-label="Exit to Dashboard">
-        ⬅️
+      <div class="rail-path" aria-hidden="true"></div>
+      <div class="rail-step completed" data-jump-to="sec-deploy" role="button" tabindex="0" aria-label="Deploy - ready">
+        <div class="rail-step-num" aria-hidden="true">🚀</div>
+        <div class="rail-step-title">Deploy</div>
+      </div>
+      <div class="rail-path" aria-hidden="true"></div>
+      <div class="rail-step" data-jump-to="dashboard" role="button" tabindex="0" aria-label="Back to Dashboard">
+        <div class="rail-step-num" style="background: rgba(255,255,255,0.10); color: var(--text-tertiary);" aria-hidden="true">⬅️</div>
+        <div class="rail-step-title">Exit</div>
       </div>
     </aside>
 
@@ -743,7 +768,7 @@
         </div>
         <div class="form-row">
           <div class="form-field">
-            <label for="start-date">Trip Start Date & Time</label>
+            <label for="start-date" style="padding-top: 4px; display: block;">Trip Start Date & Time</label>
             <input type="datetime-local" id="start-date" class="form-input" value="2026-08-14T06:00" aria-describedby="date-hint">
             <div id="date-hint" style="font-size: 10px; color: var(--text-tertiary); margin-top: 6px;">⛅ Sunrise 06:20 · sunset 19:46 (auto)</div>
           </div>
@@ -804,6 +829,28 @@
         </div>
       </section>
 
+      <!-- Section 6: Deploy / Review -->
+      <section class="form-section" role="region" aria-labelledby="sec-deploy" id="sec-deploy">
+        <div class="sec-h">
+          <span class="num">6</span>
+          <span class="title" id="sec-deploy-title">Deploy</span>
+          <span class="badge complete">Ready</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div class="hint success">
+            <span class="h-ico">✅</span>
+            <span><strong>All required fields complete.</strong> Your trip plan is ready to generate.</span>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <button type="button" class="qa-btn qa-primary" style="padding: 12px 20px; font-size: 12px;">🚀 CREATE TRIP PLAN</button>
+            <button type="button" class="qa-btn">📋 Review Summary</button>
+            <button type="button" class="qa-btn">💾 Save as Preset</button>
+          </div>
+          <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.5;">
+            This will generate your full pack list, weather briefing, gear checklist, and nutrition plan. Estimated time: <strong style="color: var(--text-primary);">~8s</strong>.
+          </div>
+        </div>
+      </section>
     </main>
 
     <!-- ── Inspector / Live Preview ─────────────────────────────── -->
@@ -939,7 +986,7 @@
         <span>⌘S Save preset</span>
       </div>
       <div class="right">
-        <span style="color: var(--text-tertiary);">⌘1 Where  ·  ⌘2 What  ·  ⌘3 When  ·  ⌘4 Conditions  ·  ⌘↩ Deploy</span>
+        <span style="color: var(--text-tertiary);">⌘1 Where  ·  ⌘2 What  ·  ⌘3 Who  ·  ⌘4 When  ·  ⌘5 Conditions  ·  ⌘↩ Deploy</span>
       </div>
     </footer>
 
@@ -1050,3 +1097,4 @@
   }
   </script>
 </body>
+</html>
