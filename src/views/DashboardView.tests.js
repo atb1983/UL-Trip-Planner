@@ -1120,6 +1120,109 @@ async function runTests() {
       'Sub-case B (already dashboard): zero subscriber fires \u2014 idempotent set("dashboard") does NOT notify when mode unchanged (Back-from-trip zero-overhead; got: ' + stateB._cbFireCount + ')');
   });
 
+  // ── Group 25 ───────────────────────────────────────────────────────────────
+  // P2.12 fix — hero-to-header split. The dashboard's
+  // `<section class="dashboard-hero">` now mounts into the shell's
+  // dedicated #shell-header slot (grid-area "header", spans all 3
+  // columns above rail/canvas/inspector) so the right inspector no
+  // longer visually overlaps the hero's vertical extent. Regression
+  // test asserts:
+  //   (a) #shell-header gets the hero chrome.
+  //   (b) #shell-canvas does NOT contain the hero (it's in the header).
+  //   (c) #shell-canvas still contains the widget grid + canvas head.
+  //   (d) #shell-inspector still receives the 4-card inspector pane
+  //       (P2.11 inspector-slot migration preserved).
+  await tester.group('Group 25: P2.12 hero-to-header split (#shell-header holds hero, canvas holds widgets)', (t) => {
+    const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
+    // Mock the shell grid so #shell-header + #shell-inspector resolve.
+    // The `_innerHTML` field is the canonical storage (matches the
+    // buildMockCanvas convention so future contributors reading
+    // `mock._innerHTML.indexOf(...)` work without surprises). The
+    // innerHTML getter/setter pair is load-bearing: the mount writes
+    // `headerEl.innerHTML = applyI18n(...)` inside vm.runInContext
+    // (non-strict mode), so without the setter the assignment silently
+    // no-ops and the hero never lands in the mock. Both getter and
+    // setter route to the same field, so the test can read either via
+    // `.innerHTML` (getter) or `._innerHTML` (field direct) — they're
+    // equivalent.
+    const headerMock = {
+      id: 'shell-header',
+      _innerHTML: '',
+      get innerHTML() { return this._innerHTML; },
+      set innerHTML(v) { this._innerHTML = String(v); },
+      // Mount code does `heroRoot.querySelector('#dashboard-hero-heading')` etc.
+      // The test asserts on string content, so returning null for every
+      // query is safe (matches the real-DOM "no nested match" behavior).
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return { length: 0, forEach: function () {} }; },
+    };
+    const inspectorMock = {
+      id: 'shell-inspector',
+      _innerHTML: '',
+      classList: { add: function () {} },
+      // Mirror the headerMock getter/setter contract so the runtime
+      // mount's writes route correctly (the inspector's main write
+      // path is via `globalRightInspector.setContent(html)` which my
+      // stub writes to `_innerHTML` directly, but the getter/setter
+      // pair keeps both read paths equivalent for symmetry).
+      get innerHTML() { return this._innerHTML; },
+      set innerHTML(v) { this._innerHTML = String(v); },
+      querySelector: function () { return null; },
+      querySelectorAll: function () { return { length: 0, forEach: function () {} }; },
+    };
+    // document.createElement stub — defensive against future test drift
+    // that might seed `td_shell_designer_draft`. The active-trip banner
+    // block in mount() prepends a created element to the hero card when a
+    // draft exists; without this stub, `document.createElement is not a
+    // function` would throw. Stub covers ONLY the methods the reachable
+    // banner code path actually invokes: className, innerHTML, setAttribute,
+    // querySelector (the latter returns null so ctaBtn.addEventListener is
+    // gated out, heroCard.parentNode.insertBefore is also gated out).
+    sb.sandbox.document.createElement = function () {
+      return {
+        className: '',
+        innerHTML: '',
+        setAttribute: function () {},
+        querySelector: function () { return null; },
+      };
+    };
+    const origGetElementById = sb.sandbox.document.getElementById;
+    sb.sandbox.document.getElementById = function (id) {
+      if (id === 'shell-header') return headerMock;
+      if (id === 'shell-inspector') return inspectorMock;
+      return origGetElementById ? origGetElementById(id) : null;
+    };
+    sb.sandbox.window.globalRightInspector = {
+      container: inspectorMock,
+      setContent: function (html) { inspectorMock._innerHTML = String(html); },
+      open: function () { /* shell CSS handles the 420px width transition */ },
+      close: function () { /* no-op */ },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+    // (a) shell-header holds the hero. Use the `_innerHTML` field directly
+    // to mirror the canvas-mock convention (no special getter needed).
+    t.assert(headerMock._innerHTML.indexOf('dashboard-hero-card') !== -1,
+      'shell-header holds the dashboard hero after mount (P2.12 split)');
+    t.assert(headerMock._innerHTML.indexOf('id="dashboard-hero-heading"') !== -1,
+      'shell-header holds the hero h1 element (id=dashboard-hero-heading present)');
+    // (b) canvas does NOT contain the hero (it lives in the header now).
+    t.assert(sb.canvas._innerHTML.indexOf('dashboard-hero-card') === -1,
+      'shell-canvas does NOT hold the hero (P2.12: hero moved out of canvas)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="dashboard-hero-heading"') === -1,
+      'shell-canvas does NOT have the hero h1 either (P2.12: hero moved out of canvas)');
+    // (c) canvas still holds the widget grid + canvas head.
+    t.assert(sb.canvas._innerHTML.indexOf('dashboard-widget-grid') !== -1,
+      'shell-canvas still holds the 6 widget slots (dashboard-widget-grid container present)');
+    t.assert(sb.canvas._innerHTML.indexOf('canvas-head') !== -1,
+      'shell-canvas still holds the canvas-head (filter pills + customize)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-quick-action"') !== -1,
+      'shell-canvas still exposes slot-quick-action (QuickActionWidget target)');
+    // (d) inspector still receives the 4-card chrome (P2.11 inspector migration preserved).
+    t.assert(inspectorMock._innerHTML.indexOf('insp-card') !== -1,
+      'shell-inspector still receives the inspector cards (P2.11 slot migration preserved)');
+  });
+
   return tester.report();
 }
 
