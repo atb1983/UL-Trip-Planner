@@ -330,6 +330,20 @@
     padding: 1px 5px; border-radius: 3px; font-size: 9px; color: var(--text-primary);
   }
 
+
+  .at-insp-journal-input {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .at-insp-journal-input input {
+    flex: 1;
+    height: 36px;
+  }
+  .at-insp-journal-input input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+  }
   @media (max-width: 1180px) {
     .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
     .inspector { display: none; }
@@ -394,17 +408,17 @@
 
     <!-- ── Rail ─────────────────────────────────────────────────── -->
     <aside class="rail" role="navigation" aria-label="Trip workspace rail panels">
-      <div class="rail-icon active" role="button" tabindex="0" aria-current="page">
+      <div class="rail-icon active" role="button" tabindex="0" aria-current="page" data-panel="briefing">
         📡
         <span class="rail-tooltip">Briefing</span>
       </div>
-      <div class="rail-icon">
+      <div class="rail-icon" data-panel="gear">
         🎒
-        <span class="rail-tooltip">Gear Pack<span class="help-key" style="margin-left:6px;">G</span></span>
+        <span class="rail-tooltip">Gear Pack</span>
       </div>
-      <div class="rail-icon">
+      <div class="rail-icon" data-panel="journal">
         📓
-        <span class="rail-tooltip">Journal<span class="help-key" style="margin-left:6px;">J</span></span>
+        <span class="rail-tooltip">Journal</span>
       </div>
       <div class="rail-spacer"></div>
       <div class="rail-icon">
@@ -586,7 +600,8 @@
     </main>
 
     <!-- ── Inspector (Gear panel) ──────────────────────────────── -->
-    <aside class="inspector" role="complementary" aria-label="Inspector pane — currently showing gear pack editor">
+    <aside class="inspector" role="complementary" aria-label="Inspector pane">
+      <div class="at-gear-panel" style="display: block;">
       <div class="insp-card">
         <div class="insp-head">
           <div class="h">
@@ -670,21 +685,39 @@
           <div style="position:absolute; inset:0 0 0 0; width: 100%; background: linear-gradient(90deg, var(--success) 0%, var(--success) 78%, var(--warning) 78%, var(--warning) 90%, var(--critical) 90%);"></div>
         </div>
       </div>
-
+      </div>
+      <div class="at-journal-panel" style="display: none;">
       <div class="insp-card">
         <div class="insp-head">
           <div class="h">
             <span class="emoji">📓</span>
+            <span class="title">Quick Add Note</span>
+          </div>
+          <span class="ic">local</span>
+        </div>
+        <div class="at-insp-journal-input">
+          <input type="text" id="at-journal-input" aria-label="Trip journal note" placeholder="💭 Trip context, observations, route notes…" style="flex: 1; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 9px 11px; color: var(--text-primary); font-size: 12px; font-family: inherit; outline: none;" />
+          <button type="button" id="at-journal-add" class="qa-btn qa-primary" style="font-size: 10.5px;">📓 Add Note</button>
+        </div>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-head">
+          <div class="h">
+            <span class="emoji">📝</span>
             <span class="title">Latest Note</span>
           </div>
           <span class="ic">Today</span>
         </div>
-        <div style="font-size: 12px; line-height: 1.5; color: var(--text-primary); padding: 6px 4px;">
+        <div class="at-latest-note" style="font-size: 12px; line-height: 1.5; color: var(--text-primary); padding: 6px 4px;">
           Pre-2017 burn area showing strong recovery — pin this section to scout regeneration. Lower Crabtree meadow has good water year.
           <div class="muted" style="font-size: 10px; margin-top: 8px;">— auto-saved · 2 min ago</div>
         </div>
       </div>
-    </aside>
+
+      <button type="button" class="qa-btn" style="width: 100%; justify-content: center; padding: 10px; font-size: 10.5px;">📓 Open Full Journal</button>
+      </div>
+    </aside>>
 
     <!-- ── Footer status bar ───────────────────────────────────── -->
     <footer class="footer">
@@ -692,10 +725,89 @@
         <span class="live"><span class="pulse"></span> TRIP ACTIVE</span>
       </div>
       <div class="right">
-        <span style="color: var(--text-tertiary);">⌘G Gear  ·  ⌘J Journal  ·  ⌘B Briefing  ·  ⌘D Deploy</span>
+        <span style="color: var(--text-tertiary);">⌘G Gear  ·  ⌘J Journal  ·  ⌘B Briefing</span>
       </div>
     </footer>
 
-  </div>
+  <script>
+    // Active Trip Workspace — rail panel switching
+    (function () {
+      if (typeof document === 'undefined') return;
+      document.addEventListener('DOMContentLoaded', function () {
+        var railIcons = document.querySelectorAll('.rail-icon[data-panel]');
+        var inspector = document.querySelector('.inspector');
+        var briefingCanvas = document.querySelector('.briefing-grid');
+        var gearPanel = document.querySelector('.at-gear-panel');
+        var journalPanel = document.querySelector('.at-journal-panel');
+        var noteInput = document.getElementById('at-journal-input');
+        var addNoteBtn = document.getElementById('at-journal-add');
+
+        // Hide all inspector panels by default, show only active one
+        function showPanel(panelName) {
+          if (!inspector) return;
+          
+          // Update rail icons
+          railIcons.forEach(function(icon) {
+            icon.classList.remove('active');
+            if (icon.getAttribute('data-panel') === panelName) {
+              icon.classList.add('active');
+            }
+          });
+
+          // Show/hide inspector panels
+          if (gearPanel) gearPanel.style.display = panelName === 'gear' ? 'block' : 'none';
+          if (journalPanel) journalPanel.style.display = panelName === 'journal' ? 'block' : 'none';
+          
+          // Briefing is in the main canvas, always visible when selected
+          if (briefingCanvas) {
+            briefingCanvas.style.display = (panelName === 'briefing' || panelName === 'journal') ? 'grid' : 'none';
+          }
+        }
+
+        // Wire rail icon clicks
+        railIcons.forEach(function(icon) {
+          icon.addEventListener('click', function(e) {
+            e.preventDefault();
+            var panel = this.getAttribute('data-panel');
+            showPanel(panel);
+          });
+
+          // Keyboard support
+          icon.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              var panel = this.getAttribute('data-panel');
+              showPanel(panel);
+            }
+          });
+        });
+
+
+        // Journal section collapse/expand
+        window.globalToggleJournalSection = function(titleEl) {
+          var section = titleEl.closest('.journal-section');
+          if (!section) return;
+          section.classList.toggle('collapsed');
+        };
+        // Initialize with briefing active
+        showPanel('briefing');
+
+        // Journal input handler
+        if (addNoteBtn && noteInput) {
+          addNoteBtn.addEventListener('click', function() {
+            var text = noteInput.value.trim();
+            if (!text) return;
+            
+            var latestNote = document.querySelector('.at-latest-note');
+            if (latestNote) {
+              var time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              latestNote.innerHTML = '<div style="font-size: 12px; line-height: 1.5; color: var(--text-primary);">' + text + '<div class="muted" style="font-size: 10px; margin-top: 8px;">— just now · ' + time + '</div></div>';
+            }
+            noteInput.value = '';
+          });
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

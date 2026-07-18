@@ -1027,6 +1027,99 @@ async function runTests() {
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
+  // ── Group 24 ──────────────────────────────────────────────────────────────
+  // P2.13 fix: dashboard view mount must normalize the shell mode to
+  // 'dashboard' so the new shell's rail subscriber paints DASHBOARD_TABS
+  // (Overview / Trip Designer / Crew / Favourites / Trips / Gear /
+  // Celestial Outlook / Lunar Forecast / Trip History) instead of
+  // inheriting DEPLOYED_TABS (Briefing / Gear / Journal / Ready) from a
+  // prior active-trip session that persisted `td_shell_mode = 'deployed'`
+  // to localStorage.
+  //
+  // Sub-case A reproduces the user-reported repro:
+  //   1. globalShellMode.init() loaded 'deployed' from localStorage
+  //      (e.g. user closed the tab mid-trip without clicking Back),
+  //   2. DashboardView mount fires shellMode.set('dashboard'),
+  //   3. The rail's mode-change subscriber re-renders to DASHBOARD_TABS.
+  //
+  // Sub-case B is the idempotency check for the normal Back-from-trip
+  // path (ATView Back → set('dashboard') → I.2 listener re-mounts
+  // DashboardView): when mode is already 'dashboard', set('dashboard')
+  // returns false and does NOT fire the subscriber (so the rail doesn't
+  // re-render redundantly on every Back navigation).
+  await tester.group('Group 24: dashboard view mount normalizes shell mode to dashboard (closes stale td_shell_mode=deploy rail-tab repro)', (t) => {
+    // ── Sub-case A — stale `td_shell_mode=deployed` from a prior trip session ──
+    const stateA = { _mode: 'deployed', setCalls: [], _cb: null, _cbFireCount: 0 };
+    const overridesA = {
+      i18nDict: minimalI18nDict(),
+      shellMode: {
+        get currentMode() { return stateA._mode; },
+        set: function (m) {
+          stateA.setCalls.push(m);
+          if (stateA._mode !== m) {
+            stateA._mode = m;
+            if (typeof stateA._cb === 'function') {
+              stateA._cbFireCount++;
+              try { stateA._cb(m); } catch (_) { /* best-effort */ }
+            }
+            return true;
+          }
+          return false;
+        },
+        onChange: function (cb) {
+          stateA._cb = cb;
+          return function () { stateA._cb = null; };
+        },
+      },
+    };
+    const sbA = buildSandbox({ dateHour: 10, overrides: overridesA });
+    vm.runInContext(stripEsm(mjsSrc), sbA.sandbox);
+    sbA.sandbox.window.localStorage.setItem('td_shell_mode', 'deployed');
+    sbA.sandbox.window.globalMountDashboardView(sbA.canvas, { locale: 'en' });
+
+    t.assert(stateA.setCalls.indexOf('dashboard') !== -1,
+      'Sub-case A (stale deployed): shellMode.set("dashboard") called on mount (got: ' + JSON.stringify(stateA.setCalls) + ')');
+    t.assert(stateA._mode === 'dashboard',
+      'Sub-case A (stale deployed): internal _mode flipped deployed → dashboard (got: ' + stateA._mode + ')');
+    t.assert(stateA._cbFireCount >= 1,
+      'Sub-case A (stale deployed): mode-change subscriber fired ≥1× (rail/topbar/footer re-paint; got: ' + stateA._cbFireCount + ')');
+
+    // ── Sub-case B — mode already 'dashboard' (idempotent path) ──
+    const stateB = { _mode: 'dashboard', setCalls: [], _cb: null, _cbFireCount: 0 };
+    const overridesB = {
+      i18nDict: minimalI18nDict(),
+      shellMode: {
+        get currentMode() { return stateB._mode; },
+        set: function (m) {
+          stateB.setCalls.push(m);
+          if (stateB._mode !== m) {
+            stateB._mode = m;
+            if (typeof stateB._cb === 'function') {
+              stateB._cbFireCount++;
+              try { stateB._cb(m); } catch (_) { /* best-effort */ }
+            }
+            return true;
+          }
+          return false;
+        },
+        onChange: function (cb) {
+          stateB._cb = cb;
+          return function () { stateB._cb = null; };
+        },
+      },
+    };
+    const sbB = buildSandbox({ dateHour: 10, overrides: overridesB });
+    vm.runInContext(stripEsm(mjsSrc), sbB.sandbox);
+    sbB.sandbox.window.globalMountDashboardView(sbB.canvas, { locale: 'en' });
+
+    t.assert(stateB.setCalls.indexOf('dashboard') !== -1,
+      'Sub-case B (already dashboard): shellMode.set("dashboard") still called on mount (deterministic re-mount; got: ' + JSON.stringify(stateB.setCalls) + ')');
+    t.assert(stateB._mode === 'dashboard',
+      'Sub-case B (already dashboard): _mode stays "dashboard"');
+    t.assert(stateB._cbFireCount === 0,
+      'Sub-case B (already dashboard): zero subscriber fires \u2014 idempotent set("dashboard") does NOT notify when mode unchanged (Back-from-trip zero-overhead; got: ' + stateB._cbFireCount + ')');
+  });
+
   return tester.report();
 }
 

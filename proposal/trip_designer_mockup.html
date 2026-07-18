@@ -212,6 +212,42 @@
   .hero-more-item:hover { background: rgba(255,255,255,0.06); }
 
   /* Quick-presets row */
+  /* AI Generator Banner */
+  .ai-generator-banner {
+    background: linear-gradient(135deg, rgba(167,139,250,0.12) 0%, rgba(6,182,212,0.08) 100%);
+    border: 1px solid rgba(167,139,250,0.3);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .ai-generator-banner:hover {
+    border-color: rgba(167,139,250,0.5);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(167,139,250,0.15);
+  }
+  .ai-banner-icon {
+    font-size: 28px;
+    flex-shrink: 0;
+  }
+  .ai-banner-text {
+    flex: 1;
+  }
+  .ai-banner-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--text-primary);
+  }
+  .ai-banner-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+  }
   .presets {
     display: flex; gap: 8px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06); margin-top: 12px;
   }
@@ -298,6 +334,13 @@
     backdrop-filter: blur(16px);
     margin-bottom: 12px;
     position: relative;
+  }
+  #sec-deploy {
+    position: -webkit-sticky; /* For Safari */
+    position: sticky;
+    bottom: 14px; /* Aligns with canvas padding */
+    z-index: 10;
+    margin-bottom: 0; /* Sticky element doesn't need bottom margin */
   }
   .form-section .sec-h { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
   .form-section .sec-h .num { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-purple) 0%, var(--accent) 100%); color: #fff; font-family: 'Outfit'; font-weight: 850; font-size: 11px; display: flex; align-items: center; justify-content: center; }
@@ -422,6 +465,28 @@
   .slider-days { display: flex; justify-content: space-between; margin-top: 6px; font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-tertiary); }
   .duration-val { font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: var(--accent); min-width: 60px; text-align: right; }
   .duration-lbl { font-size: 9px; color: var(--text-tertiary); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+  .duration-input {
+    width: 50px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 16px;
+    text-align: center;
+    padding: 4px;
+    margin-left: 12px;
+  }
+  .duration-input:focus {
+    border-color: var(--accent);
+    outline: none;
+  }
+  .duration-unit {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
 
   /* Validation hint */
   .hint {
@@ -554,7 +619,6 @@
             <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
           </div>
           <div class="quick-acts">
-            <button class="qa-btn qa-primary">🚀 CREATE TRIP</button>
             <div class="hero-more">
               <button type="button" class="hero-more-btn" aria-haspopup="true" aria-expanded="false">⋯</button>
               <div class="hero-more-menu" role="menu">
@@ -567,6 +631,15 @@
           </div>
         </div>
 
+        <!-- AI Generator Banner -->
+        <div class="ai-generator-banner" role="button" tabindex="0">
+          <div class="ai-banner-icon">🪄</div>
+          <div class="ai-banner-text">
+            <div class="ai-banner-title">Recommend me a trip</div>
+            <div class="ai-banner-sub">Get a personalized suggestion based on your preferences.</div>
+          </div>
+        </div>
+
         <!-- Quick presets header with expand/collapse -->
         <div class="presets-header" style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.06);">
           <div style="font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary);">Quick Presets</div>
@@ -574,12 +647,6 @@
         </div>
         <div class="presets-container" role="group" aria-label="Quick trip presets">
           <div class="presets">
-            <!-- AI-generated preset with magic wand -->
-            <div class="preset ai-preset" role="button" tabindex="0" aria-pressed="false" aria-label="AI Magic Wand preset — personalized recommendation">
-              <span class="pi">🪄</span>
-              <span class="pn" style="display: flex; align-items: center; gap: 4px;">Magic Wand <span class="ai-badge" style="font-size: 8px; background: rgba(167,139,250,0.2); color: var(--accent-purple); padding: 1px 5px; border-radius: 3px; font-weight: 800;">AI</span></span>
-              <span class="pd">Based on your history & preferences</span>
-            </div>
             <div class="preset" role="button" tabindex="0" aria-pressed="false" aria-label="Day hike preset">
               <span class="pi">🥾</span>
               <span class="pn">Day Hike</span>
@@ -640,11 +707,6 @@
         <div class="rail-step-num" aria-hidden="true">📡</div>
         <div class="rail-step-title">Conditions</div>
       </div>
-      <div class="rail-path" aria-hidden="true"></div>
-      <div class="rail-step completed" data-jump-to="sec-deploy" role="button" tabindex="0" aria-label="Create trip">
-        <div class="rail-step-num" aria-hidden="true">🚀</div>
-        <div class="rail-step-title">Create</div>
-      </div>
       <div class="rail-exit" style="margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
         <div class="rail-step" data-jump-to="dashboard" role="button" tabindex="0" aria-label="Back to Dashboard">
           <div class="rail-step-num" style="background: transparent; border: 2px solid rgba(255,255,255,0.15); color: var(--text-tertiary);" aria-hidden="true">⬅️</div>
@@ -673,11 +735,12 @@
                 <span class="li-check" aria-label="Verified">✓</span>
               </div>
               <div class="location-actions">
-                <button class="location-action-btn validate" type="button" aria-label="Validate location (reverse geocode for place names)">🔍</button>
-                <button class="location-action-btn map-select" type="button" aria-label="Select location on map">🗺️</button>
+                <button class="icon-btn" type="button" aria-label="Use my current location">📍</button>
+                <button class="icon-btn" type="button" aria-label="Validate location">🔍</button>
                 <button class="icon-btn" type="button" aria-label="Open favourite locations">🌟</button>
               </div>
             </div>
+            <div style="font-size: 10px; color: var(--text-tertiary); margin-top: 6px;">Location is validated automatically.</div>
           </div>
           <div>
             <label for="loc-dest" style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px;">Destination <span style="opacity:0.6; font-weight:600;">(optional — add to enable route planning & distance)</span></label>
@@ -687,10 +750,12 @@
                 <span class="li-val placeholder">Add a destination to compute route</span>
               </div>
               <div class="location-actions">
-                <button class="location-action-btn validate" type="button" aria-label="Validate location (reverse geocode for place names)">🔍</button>
-                <button class="location-action-btn map-select" type="button" aria-label="Select location on map">🗺️</button>
+                <button class="icon-btn" type="button" aria-label="Use my current location">📍</button>
+                <button class="icon-btn" type="button" aria-label="Validate location">🔍</button>
+                <button class="icon-btn" type="button" aria-label="Open favourite locations">🌟</button>
               </div>
             </div>
+            <div style="font-size: 10px; color: var(--text-tertiary); margin-top: 6px;">Validation is automatic.</div>
           </div>
         </div>
       </section>
@@ -774,7 +839,7 @@
           <button type="button" class="preset-chip active">Tomorrow</button>
           <button type="button" class="preset-chip">Full Day</button>
         </div>
-        <div class="form-row">
+        <div class="form-row" style="margin-top: 12px;">
           <div class="form-field">
             <label for="start-date" style="padding-top: 4px; display: block;">Trip Start Date & Time</label>
             <input type="datetime-local" id="start-date" class="form-input" value="2026-08-14T06:00" aria-describedby="date-hint">
@@ -784,21 +849,16 @@
             <label for="duration">Trip Duration</label>
             <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 0 12px; height: 44px;">
               <div class="duration-row">
-                <div class="slider" role="slider" aria-valuemin="1" aria-valuemax="7" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0">
-                  <div class="fill"></div>
-                  <div class="thumb"></div>
+                <div class="slider" role="slider" aria-valuemin="1" aria-valuemax="14" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0">
+                  <div class="fill" style="width: 28%;"></div>
+                  <div class="thumb" style="left: 28%;"></div>
                 </div>
+                <input type="number" class="duration-input" value="4" min="1" max="90" aria-label="Trip duration in days">
+                <span class="duration-unit">days</span>
               </div>
             </div>
             <div class="slider-days">
-              <span>1d</span><span>2d</span><span>3d</span><span>4d</span><span>5d</span><span>6d</span><span>7d</span>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 4px;">
-              <span style="font-size: 9px; color: var(--text-tertiary); font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">Range</span>
-              <div>
-                <span class="duration-val">4d</span>
-                <span class="duration-lbl">Multi-Day Trek</span>
-              </div>
+              <span>1d</span><span>...</span><span>7d</span><span>...</span><span>14d</span>
             </div>
           </div>
         </div>
@@ -850,8 +910,8 @@
             <span><strong>All required fields complete.</strong> Your trip plan is ready to generate.</span>
           </div>
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-            <button type="button" class="qa-btn qa-primary" style="padding: 12px 20px; font-size: 12px;">🚀 CREATE TRIP PLAN</button>
-            <button type="button" class="qa-btn">📋 Review Summary</button>
+            <button type="button" class="qa-btn qa-primary" style="padding: 12px 20px; font-size: 12px;" onclick="window.location.href='active_trip_workspace_mockup.html'">🚀 CREATE TRIP PLAN</button>
+            <button type="button" class="qa-btn" aria-label="Review a summary of the trip before creating it">📋 Review Summary</button>
             <button type="button" class="qa-btn">💾 Save as Preset</button>
           </div>
           <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.5;">
