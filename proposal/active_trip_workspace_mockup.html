@@ -986,10 +986,10 @@
           <input type="text" aria-label="Add note to trip journal" placeholder="💭 e.g. 'Pre-2017 burn area is regenerating — check for new spring growth'…" style="flex: 1; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 9px 11px; color: var(--text-primary); font-size: 12px; font-family: inherit; outline: none;" />
           <button class="qa-btn qa-primary" style="font-size: 10.5px;">📓 Add Note</button>
         </div>
-      </div>
+       </div>
     </main>
 
-    <!-- ── Inspector (Gear panel) ──────────────────────────────── -->
+     <!-- ── Inspector (Gear panel) ──────────────────────────────── -->
     <aside class="inspector" role="complementary" aria-label="Inspector pane">
       <div class="at-gear-panel" style="display: block;">
       <div class="insp-card">
@@ -1294,7 +1294,101 @@
       </div>
     </div>
 
-    <!-- ── Footer status bar ───────────────────────────────────── -->
+     <div class="at-briefing-panel" style="display: none;">
+       <div class="insp-card" style="padding: 14px 16px;">
+         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+           <div class="h">
+             <span class="emoji">📡</span>
+             <span class="title">Briefing</span>
+           </div>
+           <span class="ic" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Active Trip</span>
+         </div>
+
+         <!-- Context Map -->
+         <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
+           <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px;">Context Map</div>
+           <div style="height: 160px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='rgba(6,182,212,0.3)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.08)'">
+             <span style="font-size: 28px;">Map</span>
+             <span style="font-size: 10px; font-weight: 700; color: var(--text-secondary);">Whitney Portal · 4,050m</span>
+             <span style="font-size: 9px; color: var(--text-tertiary);">Click to locate</span>
+           </div>
+         </div>
+
+         <!-- Weather Window -->
+         <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
+           <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;">Weather Window</div>
+           <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+             <div style="flex: 1; text-align: center; padding: 8px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2); border-radius: 8px;">
+               <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Leave</div>
+               <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--accent);">06:20</div>
+             </div>
+             <div style="flex: 1; text-align: center; padding: 8px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2); border-radius: 8px;">
+               <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Return</div>
+               <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--accent);">19:46</div>
+             </div>
+           </div>
+           <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; border-left: 2px solid var(--accent);">
+             Best window: <strong style="color: var(--text-primary);">06:20–19:46</strong> — clear skies, light winds &lt;15km/h. Avoid exposed ridges after 15:00 when gusts reach 32km/h.
+           </div>
+         </div>
+
+         <!-- Lunar & Celestial -->
+         <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
+           <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;">Lunar & Celestial</div>
+           <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+             <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #f5f3ce 0%, #c9c5a0 50%, #1a1a1a 50%); border: 1px solid rgba(255,255,255,0.1); flex-shrink: 0;"></div>
+             <div>
+               <div style="font-size: 12px; font-weight: 800; color: var(--text-primary);">Waxing Crescent</div>
+               <div style="font-size: 10px; color: var(--text-secondary);">35% illumination</div>
+             </div>
+           </div>
+           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+             <div style="padding: 6px 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
+               <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Sunrise</div>
+               <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">06:20</div>
+             </div>
+             <div style="padding: 6px 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
+               <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Sunset</div>
+               <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">19:46</div>
+             </div>
+           </div>
+           <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5; padding: 6px 8px; background: rgba(6,182,212,0.06); border-radius: 6px; border-left: 2px solid var(--accent);">
+             <strong style="color: var(--text-primary);">Best night:</strong> Thu Aug 15 for stargazing. Peak illumination Fri Aug 16.
+           </div>
+         </div>
+
+         <!-- Quick Risks -->
+         <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
+           <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;">Quick Risks</div>
+           <div style="display: flex; flex-direction: column; gap: 6px;">
+             <div style="display: flex; align-items: flex-start; gap: 8px; padding: 8px; background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.15); border-radius: 8px;">
+               <span style="font-size: 14px;">High wind</span>
+               <div>
+                 <div style="font-size: 10px; font-weight: 800; color: #ef4444; text-transform: uppercase; letter-spacing: 0.5px;">HIGH</div>
+                 <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">Wed gusts 32km/h on exposed ridges</div>
+               </div>
+             </div>
+             <div style="display: flex; align-items: flex-start; gap: 8px; padding: 8px; background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.15); border-radius: 8px;">
+               <span style="font-size: 14px;">Cold snap</span>
+               <div>
+                 <div style="font-size: 10px; font-weight: 800; color: #f59e0b; text-transform: uppercase; letter-spacing: 0.5px;">MED</div>
+                 <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">Sat low -4C, microspikes recommended</div>
+               </div>
+             </div>
+             <div style="display: flex; align-items: flex-start; gap: 8px; padding: 8px; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.12); border-radius: 8px;">
+               <span style="font-size: 14px;">Rain</span>
+               <div>
+                 <div style="font-size: 10px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px;">LOW</div>
+                 <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">30% Fri afternoon, pack cover</div>
+               </div>
+             </div>
+           </div>
+         </div>
+       </div>
+     </div>
+    </aside>
+
+     <!-- ── Footer status bar ───────────────────────────────────── -->
     <footer class="footer">
       <div class="left">
         <span class="live"><span class="pulse"></span> TRIP ACTIVE</span>
@@ -1312,6 +1406,7 @@
         var railIcons = document.querySelectorAll('.rail-icon[data-panel]');
         var inspector = document.querySelector('.inspector');
         var briefingCanvas = document.querySelector('.briefing-grid');
+        var briefingPanel = document.querySelector('.at-briefing-panel');
         var gearPanel = document.querySelector('.at-gear-panel');
         var journalPanel = document.querySelector('.at-journal-panel');
         var noteInput = document.getElementById('at-journal-input');
@@ -1330,13 +1425,9 @@
           });
 
           // Show/hide inspector panels
+          if (briefingPanel) briefingPanel.style.display = panelName === 'briefing' ? 'block' : 'none';
           if (gearPanel) gearPanel.style.display = panelName === 'gear' ? 'block' : 'none';
           if (journalPanel) journalPanel.style.display = panelName === 'journal' ? 'block' : 'none';
-          
-          // Briefing is in the main canvas, always visible when selected
-          if (briefingCanvas) {
-            briefingCanvas.style.display = (panelName === 'briefing' || panelName === 'journal') ? 'grid' : 'none';
-          }
         }
 
         // Wire rail icon clicks
@@ -1384,5 +1475,6 @@
       });
     })();
   </script>
-</body>
+    </div>
+  </body>
 </html>
