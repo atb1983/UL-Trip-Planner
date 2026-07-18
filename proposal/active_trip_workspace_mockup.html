@@ -1460,18 +1460,68 @@
         // Briefing card click → inspector detail view
         window.globalOpenBriefingDetail = function(cardId) {
           if (!briefingPanel) return;
-          
+
           var detailView = document.getElementById('briefing-detail-view');
           var detailContent = document.getElementById('briefing-detail-content');
           var overview = document.getElementById('briefing-overview');
           var backBtn = document.getElementById('briefing-back-btn');
           var titleEl = briefingPanel.querySelector('.title');
-          
+
           if (!detailView || !detailContent || !overview) return;
-          
+
           var content = '';
-          
-          if (cardId === 'lunar') {
+
+          if (cardId === 'weather') {
+            titleEl.textContent = 'Weather Window';
+            content = `
+              <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
+                <div style="text-align: center; margin-bottom: 12px;">
+                  <div style="font-family: 'Outfit'; font-weight: 850; font-size: 32px; color: var(--text-primary);">18°C</div>
+                  <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">feels like 14°C · partly cloudy</div>
+                </div>
+                <div style="display: flex; gap: 6px; margin-bottom: 12px;">
+                  <div style="flex: 1; text-align: center; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
+                    <div style="font-size: 18px; margin-bottom: 2px;">⛅</div>
+                    <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary);">WED</div>
+                    <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">18° / 6°</div>
+                  </div>
+                  <div style="flex: 1; text-align: center; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
+                    <div style="font-size: 18px; margin-bottom: 2px;">☀️</div>
+                    <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary);">THU</div>
+                    <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">21° / 9°</div>
+                  </div>
+                  <div style="flex: 1; text-align: center; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
+                    <div style="font-size: 18px; margin-bottom: 2px;">🌦</div>
+                    <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary);">FRI</div>
+                    <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">15° / 3°</div>
+                  </div>
+                  <div style="flex: 1; text-align: center; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
+                    <div style="font-size: 18px; margin-bottom: 2px;">❄️</div>
+                    <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary);">SAT</div>
+                    <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">8° / -4°</div>
+                  </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                  <div style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; display: flex; justify-content: space-between;">
+                    <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Wind</span>
+                    <span style="font-size: 10px; color: var(--text-primary); font-weight: 600;">32 km/h</span>
+                  </div>
+                  <div style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; display: flex; justify-content: space-between;">
+                    <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Rain</span>
+                    <span style="font-size: 10px; color: var(--text-primary); font-weight: 600;">30%</span>
+                  </div>
+                  <div style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; display: flex; justify-content: space-between;">
+                    <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">UV</span>
+                    <span style="font-size: 10px; color: var(--text-primary); font-weight: 600;">8</span>
+                  </div>
+                  <div style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; display: flex; justify-content: space-between;">
+                    <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Humidity</span>
+                    <span style="font-size: 10px; color: var(--text-primary); font-weight: 600;">42%</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          } else if (cardId === 'lunar') {
             titleEl.textContent = 'Lunar & Celestial';
             content = `
               <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
@@ -1531,76 +1581,154 @@
                 </div>
               </div>
             `;
-          } else if (cardId === 'weather') {
-            titleEl.textContent = 'Weather Window';
+          } else if (cardId === 'sky') {
+            titleEl.textContent = 'Sky Timeline';
+            content = `
+              <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                      <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Sunrise</span>
+                      <span style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--text-primary);">06:20</span>
+                    </div>
+                    <div style="height: 6px; background: rgba(255,255,255,0.05); border-radius: 99px; overflow: hidden;">
+                      <div style="height: 100%; width: 26%; background: linear-gradient(90deg, #f59e0b, #f97316); border-radius: 99px;"></div>
+                    </div>
+                  </div>
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                      <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Solar Noon</span>
+                      <span style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--text-primary);">12:33</span>
+                    </div>
+                    <div style="height: 6px; background: rgba(255,255,255,0.05); border-radius: 99px; overflow: hidden;">
+                      <div style="height: 100%; width: 50%; background: linear-gradient(90deg, #fbbf24, #f59e0b); border-radius: 99px;"></div>
+                    </div>
+                  </div>
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                      <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Sunset</span>
+                      <span style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--text-primary);">19:46</span>
+                    </div>
+                    <div style="height: 6px; background: rgba(255,255,255,0.05); border-radius: 99px; overflow: hidden;">
+                      <div style="height: 100%; width: 74%; background: linear-gradient(90deg, #f97316, #ef4444); border-radius: 99px;"></div>
+                    </div>
+                  </div>
+                  <div style="padding: 8px; background: rgba(6,182,212,0.06); border-radius: 8px; border-left: 3px solid var(--accent);">
+                    <div style="font-size: 10px; font-weight: 800; color: var(--text-primary); margin-bottom: 2px;">Golden window</div>
+                    <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5;">06:20–07:10 and 18:50–19:46 for soft light on exposures.</div>
+                  </div>
+                </div>
+              </div>
+            `;
+          } else if (cardId === 'trends') {
+            titleEl.textContent = 'Climate Trends';
             content = `
               <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
                 <div style="text-align: center; margin-bottom: 12px;">
-                  <div style="font-family: 'Outfit'; font-weight: 850; font-size: 32px; color: var(--text-primary);">18°C</div>
-                  <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">feels like 14°C · partly cloudy</div>
+                  <div style="font-family: 'Outfit'; font-weight: 850; font-size: 28px; color: var(--accent);">+2.1°C</div>
+                  <div style="font-size: 10px; color: var(--text-secondary); margin-top: 2px;">above 30-year average for this region</div>
                 </div>
-                <div style="display: flex; gap: 6px; margin-bottom: 12px;">
-                  <div style="flex: 1; text-align: center; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
-                    <div style="font-size: 18px; margin-bottom: 2px;">⛅</div>
-                    <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary);">WED</div>
-                    <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">18° / 6°</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px; text-align: center;">
+                    <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Avg High</div>
+                    <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--text-primary);">20.4°</div>
                   </div>
-                  <div style="flex: 1; text-align: center; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
-                    <div style="font-size: 18px; margin-bottom: 2px;">☀️</div>
-                    <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary);">THU</div>
-                    <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">21° / 9°</div>
-                  </div>
-                  <div style="flex: 1; text-align: center; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
-                    <div style="font-size: 18px; margin-bottom: 2px;">🌦</div>
-                    <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary);">FRI</div>
-                    <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">15° / 3°</div>
-                  </div>
-                  <div style="flex: 1; text-align: center; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px;">
-                    <div style="font-size: 18px; margin-bottom: 2px;">❄️</div>
-                    <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary);">SAT</div>
-                    <div style="font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary);">8° / -4°</div>
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px; text-align: center;">
+                    <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Avg Low</div>
+                    <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--text-primary);">-0.4°</div>
                   </div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
-                  <div style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; display: flex; justify-content: space-between;">
-                    <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Wind</span>
-                    <span style="font-size: 10px; color: var(--text-primary); font-weight: 600;">32 km/h</span>
+                <div style="padding: 10px; background: rgba(6,182,212,0.06); border-radius: 8px; border-left: 3px solid var(--accent);">
+                  <div style="font-size: 10px; font-weight: 800; color: var(--text-primary); margin-bottom: 4px;">Trend insight</div>
+                  <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5;">Aug 2018–2026 shows warming nights. Expect lows 1–2°C warmer than historical averages.</div>
+                </div>
+              </div>
+            `;
+          } else if (cardId === 'pitches') {
+            titleEl.textContent = 'Camping Pitches';
+            content = `
+              <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='rgba(6,182,212,0.3)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.06)'">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                      <span style="font-size: 16px;">🏕️</span>
+                      <span style="font-size: 11px; font-weight: 800; color: var(--text-primary);">Consultal Lake</span>
+                    </div>
+                    <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5;">3,280m · sheltered · water 50m · best for wind</div>
                   </div>
-                  <div style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; display: flex; justify-content: space-between;">
-                    <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Rain</span>
-                    <span style="font-size: 10px; color: var(--text-primary); font-weight: 600;">30%</span>
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='rgba(6,182,212,0.3)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.06)'">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                      <span style="font-size: 16px;">⛰️</span>
+                      <span style="font-size: 11px; font-weight: 800; color: var(--text-primary);">Bighorn Plateau</span>
+                    </div>
+                    <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5;">3,480m · exposed · panoramic · best for stars</div>
                   </div>
-                  <div style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; display: flex; justify-content: space-between;">
-                    <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">UV</span>
-                    <span style="font-size: 10px; color: var(--text-primary); font-weight: 600;">8</span>
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='rgba(6,182,212,0.3)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.06)'">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                      <span style="font-size: 16px;">🌲</span>
+                      <span style="font-size: 11px; font-weight: 800; color: var(--text-primary);">Trail Camp</span>
+                    </div>
+                    <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5;">3,150m · forested · bear zone · must canister</div>
                   </div>
-                  <div style="padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; display: flex; justify-content: space-between;">
-                    <span style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase;">Humidity</span>
-                    <span style="font-size: 10px; color: var(--text-primary); font-weight: 600;">42%</span>
+                </div>
+              </div>
+            `;
+          } else if (cardId === 'gear') {
+            titleEl.textContent = 'Recommended Upgrades';
+            content = `
+              <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                      <span style="font-size: 16px;">📦</span>
+                      <span style="font-size: 11px; font-weight: 800; color: var(--text-primary);">Bearikade Weekender</span>
+                    </div>
+                    <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5;">700g · required in zone B · 100% bearproof.</div>
+                  </div>
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                      <span style="font-size: 16px;">🛌</span>
+                      <span style="font-size: 11px; font-weight: 800; color: var(--text-primary);">20°F Quilt</span>
+                    </div>
+                    <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5;">Aegismax 540g · Sat low -4°C makes this must-pack.</div>
+                  </div>
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                      <span style="font-size: 16px;">🥾</span>
+                      <span style="font-size: 11px; font-weight: 800; color: var(--text-primary);">Microspikes</span>
+                    </div>
+                    <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5;">220g · ice possible Thu–Sat morning.</div>
+                  </div>
+                  <div style="padding: 10px; background: rgba(0,0,0,0.25); border-radius: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                      <span style="font-size: 16px;">🧥</span>
+                      <span style="font-size: 11px; font-weight: 800; color: var(--text-primary);">Mid Layers</span>
+                    </div>
+                    <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5;">Puffy + wind shell · 18°C high but -4°C low.</div>
                   </div>
                 </div>
               </div>
             `;
           }
-          
+
           detailContent.innerHTML = content;
           overview.style.display = 'none';
           detailView.style.display = 'block';
           backBtn.style.display = 'block';
         };
-        
+
         window.globalCloseBriefingDetail = function() {
           var detailView = document.getElementById('briefing-detail-view');
           var overview = document.getElementById('briefing-overview');
           var backBtn = document.getElementById('briefing-back-btn');
           var titleEl = briefingPanel.querySelector('.title');
-          
+
           if (detailView) detailView.style.display = 'none';
           if (overview) overview.style.display = 'block';
           if (backBtn) backBtn.style.display = 'none';
           if (titleEl) titleEl.textContent = 'Briefing';
         };
-        
+
         // Back button handler
         var backBtn = document.getElementById('briefing-back-btn');
         if (backBtn) {
