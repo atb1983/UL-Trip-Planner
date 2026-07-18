@@ -107,22 +107,70 @@
     background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
   }
   .trip-card .sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
-  .trip-card .quick-acts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-  .qa-btn {
+
+  /* ── Trip header: route (origin → destination) ────────────── */
+  .trip-route {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 8px; font-size: 11px;
+  }
+  .trip-route .pt {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px;
+    background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08);
+    font-family: 'Outfit'; font-weight: 800; color: var(--text-primary);
+  }
+  .trip-route .pt .ic { font-size: 12px; }
+  .trip-route .pt .co { font-weight: 600; color: var(--text-tertiary); font-size: 9px; }
+  .trip-route .arrow { color: var(--accent); font-size: 13px; font-weight: 900; }
+
+  /* ── Trip header: big weather block ───────────────────────── */
+  .trip-weather {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 14px; border-radius: 14px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.1), rgba(15,23,42,0.4));
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .trip-weather .wx-ico { font-size: 40px; line-height: 1; }
+  .trip-weather .wx-main { min-width: 0; }
+  .trip-weather .wx-temp { font-family: 'Outfit'; font-weight: 850; font-size: 26px; color: var(--text-primary); line-height: 1; }
+  .trip-weather .wx-temp .lo { font-size: 14px; font-weight: 700; color: var(--text-tertiary); }
+  .trip-weather .wx-desc { font-size: 11px; color: var(--text-secondary); margin-top: 3px; white-space: nowrap; }
+  .trip-weather .wx-warn { display: flex; gap: 5px; margin-top: 5px; }
+  .trip-wx-chip {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 7px; border-radius: 999px;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.3px;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .trip-wx-chip.high { background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.4); color: #ff7675; }
+  .trip-wx-chip.med  { background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.4); color: #f59e0b; }
+  .trip-wx-chip:hover { transform: translateY(-1px); }
+
+  /* ── Trip header: ⋯ overflow menu (Edit / Share / Save) ───── */
+  .trip-more { position: relative; display: inline-flex; }
+  .trip-more-btn {
+    width: 34px; height: 34px; border-radius: 9px;
     background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-    color: var(--text-secondary); border-radius: 8px; padding: 6px 10px;
-    font-size: 10px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
-    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
-    transition: all 0.15s ease;
+    color: var(--text-secondary);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 16px; transition: all 0.15s ease;
   }
-  .qa-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
-  .qa-primary {
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    color: #fff; font-weight: 800; box-shadow: 0 4px 14px rgba(16,185,129,0.4);
-    border-color: rgba(16,185,129,0.3);
-    padding: 8px 14px; font-size: 11px;
+  .trip-more-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .trip-more-menu {
+    position: absolute; top: calc(100% + 6px); right: 0;
+    background: rgba(15,23,42,0.96); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; padding: 6px; min-width: 170px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5); z-index: 50; display: none;
   }
-  .qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .trip-more-menu.open { display: block; }
+  .trip-more-item {
+    display: flex; align-items: center; gap: 8px;
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    background: transparent; border: none; color: var(--text-primary);
+    font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+    text-align: left;
+  }
+  .trip-more-item:hover { background: rgba(255,255,255,0.06); }
   .chip {
     display: inline-flex; align-items: center; gap: 5px;
     background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
@@ -810,10 +858,32 @@
   }
   /* Ready pulse when packing just completed */
   @keyframes ov-deploy-ready {
-    0%, 100% { box-shadow: 0 0 20px rgba(6,182,212,0.25); }
-    50% { box-shadow: 0 0 34px rgba(6,182,212,0.55); }
+    0%, 100% { box-shadow: 0 0 20px rgba(16,185,129,0.3); }
+    50% { box-shadow: 0 0 34px rgba(16,185,129,0.6); }
   }
   .deploy-btn.ready { animation: ov-deploy-ready 2s infinite ease-in-out; }
+  /* Review state: warnings must be seen before acknowledging (amber, actionable) */
+  .deploy-btn.pre-deploy.review {
+    background: linear-gradient(135deg, rgba(245,158,11,0.22), rgba(245,158,11,0.1));
+    border-color: rgba(245,158,11,0.5);
+    color: var(--warning);
+  }
+  .deploy-btn.pre-deploy.review:hover {
+    background: linear-gradient(135deg, rgba(245,158,11,0.3), rgba(245,158,11,0.15));
+    box-shadow: 0 0 24px rgba(245,158,11,0.35);
+    transform: translateY(-1px);
+  }
+  /* Ready = unlocked & cleared to deploy → green "go" state */
+  .deploy-btn.pre-deploy.ready {
+    background: linear-gradient(135deg, rgba(16,185,129,0.25), rgba(16,185,129,0.12));
+    border-color: rgba(16,185,129,0.5);
+    color: var(--success);
+  }
+  .deploy-btn.pre-deploy.ready:hover {
+    background: linear-gradient(135deg, rgba(16,185,129,0.35), rgba(16,185,129,0.18));
+    box-shadow: 0 0 30px rgba(16,185,129,0.4);
+    transform: translateY(-1px);
+  }
 
   /* ── Next Action callout ──────────────────────────────────────────── */
   .next-action {
@@ -1009,31 +1079,6 @@
   .ov-badge.warning { background: rgba(245,158,11,0.12); color: var(--warning); border: 1px solid rgba(245,158,11,0.25); }
   .ov-badge.accent { background: rgba(6,182,212,0.12); color: var(--accent); border: 1px solid rgba(6,182,212,0.25); }
 
-  .ov-roadmap { display: flex; flex-direction: column; gap: 0; position: relative; padding-left: 20px; }
-  .ov-roadmap::before {
-    content: '';
-    position: absolute;
-    left: 7px; top: 8px; bottom: 8px;
-    width: 2px;
-    background: linear-gradient(180deg, var(--accent) 0%, rgba(255,255,255,0.08) 100%);
-    border-radius: 99px;
-  }
-  .ov-step { position: relative; padding: 0 0 14px 16px; }
-  .ov-step:last-child { padding-bottom: 0; }
-  .ov-step::before {
-    content: '';
-    position: absolute;
-    left: -17px; top: 4px;
-    width: 12px; height: 12px;
-    border-radius: 50%;
-    background: var(--bg-dark);
-    border: 2px solid rgba(255,255,255,0.15);
-    z-index: 1;
-  }
-  .ov-step.active::before { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 10px rgba(6,182,212,0.5); }
-  .ov-step.done::before { border-color: var(--success); background: var(--success); box-shadow: 0 0 8px rgba(16,185,129,0.4); }
-  .ov-step-title { font-family: 'Outfit'; font-weight: 800; font-size: 12px; color: var(--text-primary); margin-bottom: 2px; }
-  .ov-step-desc { font-size: 10px; color: var(--text-secondary); line-height: 1.4; }
   .ov-step-cta {
     display: inline-flex; align-items: center; gap: 4px;
     margin-top: 6px;
@@ -1044,8 +1089,30 @@
     transition: all 0.15s;
   }
   .ov-step-cta:hover { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.35); }
-  .ov-step.done .ov-step-title { color: var(--text-secondary); }
-  .ov-step.done .ov-step-title::after { content: ' ✓'; color: var(--success); }
+
+  /* ── Prominent "acknowledge forecast" CTA (Weather card) ──── */
+  .ov-ack-btn {
+    width: 100%; margin-top: 14px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 16px; border-radius: 10px; cursor: pointer;
+    font-family: 'Outfit'; font-weight: 850; font-size: 13px; letter-spacing: 0.2px;
+    color: #fff;
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    border: 1px solid rgba(245,158,11,0.5);
+    box-shadow: 0 6px 18px rgba(245,158,11,0.32);
+    transition: all 0.15s ease;
+    animation: ov-ack-pulse 2.2s infinite ease-in-out;
+  }
+  .ov-ack-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(245,158,11,0.45);
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  }
+  .ov-ack-btn .ack-ic { font-size: 15px; }
+  @keyframes ov-ack-pulse {
+    0%, 100% { box-shadow: 0 6px 18px rgba(245,158,11,0.3); }
+    50% { box-shadow: 0 6px 26px rgba(245,158,11,0.6); }
+  }
 
   /* ── Overview: responsive grid layout ─────────────────────── */
   .ov-grid {
@@ -1059,6 +1126,133 @@
     .ov-grid { grid-template-columns: 1fr; }
     .ov-grid .span-2 { grid-column: auto; }
   }
+
+  /* ── Overview: Focus / Everything-else sections ───────────────
+     Cards are moved between #ov-focus-grid and #ov-secondary-grid by
+     JS per trip phase. Focus = what to do right now; secondary =
+     demoted, dimmed context below. */
+  .ov-section-head {
+    display: flex; align-items: center; gap: 10px;
+    margin: 4px 2px 2px;
+  }
+  .ov-section-head .lbl {
+    font-family: 'Outfit'; font-weight: 850; font-size: 12px;
+    letter-spacing: 0.4px; text-transform: uppercase;
+    color: var(--text-secondary);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .ov-section-head .lbl .ic { font-size: 13px; }
+  .ov-section-head .rule { flex: 1; height: 1px; background: rgba(255,255,255,0.08); }
+  .ov-section-head .cnt {
+    font-size: 10px; font-weight: 800; color: var(--text-tertiary);
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 999px; padding: 2px 9px;
+  }
+  /* Focus section header gets an accent tint */
+  #ov-focus-head .lbl { color: var(--accent); }
+
+  /* Secondary section: demoted + dimmed until hover/focus */
+  #ov-secondary-wrap { margin-top: 18px; }
+  #ov-secondary-grid { opacity: 0.72; transition: opacity 0.2s ease; }
+  #ov-secondary-grid:hover, #ov-secondary-grid:focus-within { opacity: 1; }
+  /* Hide an empty section entirely (no header dangling) */
+  .ov-section-empty { display: none !important; }
+
+
+  /* Debrief card: celebratory, full-width summary */
+  .ov-card.span-2.complete-debrief {
+    border-left: 4px solid var(--success);
+    background: linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(16,185,129,0.02) 100%);
+  }
+  .ov-debrief-hero {
+    display: flex; align-items: center; gap: 14px; margin-bottom: 14px;
+  }
+  .ov-debrief-emblem {
+    width: 54px; height: 54px; border-radius: 14px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 28px;
+    background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4);
+  }
+  .ov-debrief-stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+  }
+  @media (max-width: 560px) { .ov-debrief-stats { grid-template-columns: repeat(2, 1fr); } }
+  .ov-debrief-stat {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px; padding: 12px; text-align: center;
+  }
+  .ov-debrief-stat .k { font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
+  .ov-debrief-stat .v { font-size: 18px; font-weight: 850; color: var(--text-primary); margin-top: 4px; }
+  .ov-debrief-stat .v small { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+  .ov-debrief-compare {
+    display: flex; align-items: center; gap: 8px; margin-top: 12px;
+    font-size: 12px; color: var(--text-secondary);
+  }
+  .ov-debrief-compare .delta { font-weight: 800; }
+  .ov-debrief-compare .delta.up { color: var(--success); }
+  .ov-debrief-compare .delta.down { color: var(--warning); }
+  .ov-debrief-actions {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px;
+  }
+  .ov-debrief-actions button {
+    flex: 1; min-width: 140px; height: 42px; border-radius: 12px; cursor: pointer;
+    font-size: 12px; font-weight: 800; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.05); color: var(--text-primary);
+    transition: all 0.2s ease;
+  }
+  .ov-debrief-actions button:hover { background: rgba(255,255,255,0.1); transform: translateY(-1px); }
+  .ov-debrief-actions button.primary {
+    background: linear-gradient(135deg, rgba(16,185,129,0.25), rgba(16,185,129,0.12));
+    border-color: rgba(16,185,129,0.5); color: var(--success);
+  }
+
+  /* ── Overview: Map card ───────────────────────────────────── */
+  .ov-mapmini {
+    position: relative; height: 120px; border-radius: 10px; overflow: hidden;
+    margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.08);
+    background:
+      radial-gradient(circle at 30% 35%, rgba(6,182,212,0.18), transparent 45%),
+      radial-gradient(circle at 70% 65%, rgba(16,185,129,0.14), transparent 45%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 22px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 22px),
+      linear-gradient(135deg, #0e1726, #0a0f1a);
+    cursor: pointer;
+  }
+  .ov-mapmini svg { position: absolute; inset: 0; }
+  .ov-mapmini .pin { position: absolute; transform: translate(-50%, -100%); font-size: 13px; }
+  .ov-map-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ov-map-stat { text-align: center; padding: 8px 4px; background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; }
+  .ov-map-stat .k { font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
+  .ov-map-stat .v { font-family: 'Outfit'; font-weight: 850; font-size: 13px; color: var(--text-primary); margin-top: 2px; }
+
+  /* ── Overview: Hydration card ─────────────────────────────── */
+  .ov-hydro-hero { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .ov-hydro-hero .big { font-size: 30px; line-height: 1; }
+  .ov-hydro-hero .amt { font-family: 'Outfit'; font-weight: 850; font-size: 24px; color: var(--text-primary); }
+  .ov-hydro-hero .amt .u { font-size: 12px; font-weight: 700; color: var(--text-tertiary); margin-left: 2px; }
+  .ov-hydro-hero .sub { font-size: 10px; color: var(--text-secondary); margin-top: 1px; }
+  .ov-hydro-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ov-hydro-cell { text-align: center; padding: 8px 4px; background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; }
+  .ov-hydro-cell .k { font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
+  .ov-hydro-cell .v { font-family: 'Outfit'; font-weight: 800; font-size: 12px; color: var(--text-primary); margin-top: 2px; }
+
+  /* ── Overview: Location (origin/destination) card ─────────── */
+  .ov-loc-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; background: rgba(0,0,0,0.22);
+    border: 1px solid rgba(255,255,255,0.06); border-radius: 10px;
+  }
+  .ov-loc-row + .ov-loc-row { margin-top: 8px; }
+  .ov-loc-thumb {
+    flex-shrink: 0; width: 42px; height: 42px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.25), rgba(16,185,129,0.18));
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .ov-loc-body { min-width: 0; flex: 1; }
+  .ov-loc-kind { font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.6px; }
+  .ov-loc-name { font-family: 'Outfit'; font-weight: 800; font-size: 12px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ov-loc-coord { font-size: 9px; color: var(--text-secondary); font-family: 'Outfit'; font-weight: 600; margin-top: 1px; }
+  .ov-loc-link { font-size: 9px; color: var(--accent); font-weight: 800; flex-shrink: 0; text-decoration: none; }
 
   /* ── Progress bars ────────────────────────────────────────── */
   .ov-progress {
@@ -1126,7 +1320,7 @@
   .ov-jstat .k { font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
   .ov-jstat .v { font-family: 'Outfit'; font-weight: 850; font-size: 15px; color: var(--text-primary); margin-top: 2px; }
 
-  /* ── Mission Score badge (hero) ───────────────────────────── */
+  /* ── Trip Score badge (hero) — clickable, scrolls to the score card ── */
   .ov-score {
     position: relative;
     display: inline-flex; align-items: center; gap: 6px;
@@ -1135,26 +1329,55 @@
     border: 1px solid var(--score-color, #2ecc71);
     color: var(--score-color, #2ecc71);
     font-family: 'Outfit'; font-weight: 850; font-size: 13px;
-    cursor: help; user-select: none; white-space: nowrap;
-    align-self: flex-start;
+    cursor: pointer; user-select: none; white-space: nowrap;
+    align-self: flex-start; transition: all 0.15s ease;
   }
+  .ov-score:hover { background: rgba(0,0,0,0.45); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+  .ov-score:hover .ov-score-arrow { transform: translateX(2px); }
   .ov-score .ov-score-label { font-size: 8px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; opacity: 0.75; }
+  .ov-score .ov-score-arrow { font-size: 12px; opacity: 0.8; transition: transform 0.15s ease; }
   .ov-score.critical { animation: ov-score-pulse 2s infinite ease-in-out; }
   @keyframes ov-score-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.72; } }
-  .ov-score-tip {
-    visibility: hidden; opacity: 0;
-    position: absolute; top: 120%; right: 0; z-index: 200;
-    width: 240px; padding: 12px;
-    background: #1a1a1a; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-    text-align: left; white-space: pre-line;
-    font-family: inherit; font-weight: 500; color: #fff;
-    transition: opacity 0.2s ease;
+
+  /* ── Trip Score widget (Overview card) ────────────────────── */
+  .ov-scorecard-top { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .ov-score-dial {
+    position: relative; width: 96px; height: 96px; flex-shrink: 0;
+    border-radius: 50%;
+    background:
+      conic-gradient(var(--sc-color, #f1c40f) calc(var(--sc-pct, 78) * 1%), rgba(255,255,255,0.08) 0);
+    display: flex; align-items: center; justify-content: center;
   }
-  .ov-score:hover .ov-score-tip { visibility: visible; opacity: 1; }
-  .ov-score-tip-head { font-weight: 900; font-size: 11px; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.1); color: var(--score-color, #2ecc71); }
-  .ov-score-tip-body { font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.85); }
-  .ov-score-tip-foot { margin-top: 8px; font-size: 9px; opacity: 0.6; border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 4px; }
+  .ov-score-dial::before {
+    content: ''; position: absolute; inset: 9px; border-radius: 50%;
+    background: var(--surface-2, #131a2a);
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .ov-score-dial .num {
+    position: relative; z-index: 1; text-align: center;
+    font-family: 'Outfit'; font-weight: 850; color: var(--text-primary); line-height: 1;
+  }
+  .ov-score-dial .num b { font-size: 30px; }
+  .ov-score-dial .num .den { font-size: 11px; color: var(--text-tertiary); font-weight: 700; }
+  .ov-scorecard-lead { min-width: 0; }
+  .ov-scorecard-advice { font-family: 'Outfit'; font-weight: 850; font-size: 15px; color: var(--text-primary); }
+  .ov-scorecard-sub { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+  .ov-score-breakdown { display: flex; flex-direction: column; gap: 8px; }
+  .ov-score-ded {
+    display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 9px;
+  }
+  .ov-score-ded .di { font-size: 14px; text-align: center; }
+  .ov-score-ded .dl { font-size: 11px; color: var(--text-secondary); }
+  .ov-score-ded .dv { font-family: 'Outfit'; font-weight: 850; font-size: 12px; color: #ff7675; }
+  .ov-score-ded .dtrack { grid-column: 2 / 3; height: 4px; margin-top: 3px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
+  .ov-score-ded .dfill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #ff7675); }
+  .ov-score-base {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.12);
+    font-size: 11px; color: var(--text-secondary);
+  }
+  .ov-score-base b { font-family: 'Outfit'; color: var(--text-primary); }
+  .ov-score-window { font-size: 9px; color: var(--text-tertiary); margin-top: 6px; }
 
   /* ── Trip Insights (warnings) card ────────────────────────── */
   .ov-insight-summary { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; background: rgba(0,0,0,0.22); border-radius: var(--radius); }
@@ -1189,6 +1412,50 @@
   .ov-hero-warn .warn-count .high { color: #ff7675; }
   .ov-hero-warn .warn-count .med { color: #f1c40f; }
   .ov-hero-warn .warn-arrow { font-size: 11px; color: var(--text-tertiary); flex-shrink: 0; }
+
+  /* ── Hero: horizontal mission stepper ─────────────────────── */
+  .ov-stepper {
+    display: flex; align-items: stretch;
+    margin: 0 0 12px; padding: 4px;
+    border-radius: 12px;
+    background: rgba(0,0,0,0.22);
+    border: 1px solid rgba(255,255,255,0.06);
+    overflow-x: auto;
+  }
+  .ov-hstep {
+    position: relative; flex: 1 1 0; min-width: 92px;
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: 9px;
+    cursor: pointer; background: transparent;
+    border: none; text-align: left; font-family: inherit;
+    transition: background 0.15s ease;
+  }
+  .ov-hstep:hover { background: rgba(255,255,255,0.04); }
+  .ov-hstep:not(:last-child)::after {
+    content: ''; position: absolute; right: -1px; top: 50%;
+    width: 12px; height: 2px; transform: translateY(-50%);
+    background: rgba(255,255,255,0.1);
+  }
+  .ov-hstep-dot {
+    flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 850; font-family: 'Outfit';
+    color: var(--text-tertiary);
+    background: rgba(255,255,255,0.06);
+    border: 1.5px solid rgba(255,255,255,0.14);
+    transition: all 0.2s ease;
+  }
+  .ov-hstep-body { min-width: 0; }
+  .ov-hstep-k { font-family: 'Outfit'; font-weight: 800; font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+  .ov-hstep-v { font-size: 9px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* done */
+  .ov-hstep.done .ov-hstep-dot { color: #fff; background: var(--success); border-color: var(--success); box-shadow: 0 0 8px rgba(16,185,129,0.4); }
+  .ov-hstep.done .ov-hstep-k { color: var(--text-primary); }
+  /* active */
+  .ov-hstep.active { background: rgba(6,182,212,0.08); }
+  .ov-hstep.active .ov-hstep-dot { color: #fff; background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px rgba(6,182,212,0.55); animation: ov-score-pulse 2s infinite ease-in-out; }
+  .ov-hstep.active .ov-hstep-k { color: var(--text-primary); }
+  .ov-hstep.active .ov-hstep-v { color: var(--accent); }
 
   .ov-advice-list { display: flex; flex-direction: column; gap: 8px; }
   .ov-advice-item {
@@ -1231,6 +1498,87 @@
   .hy-driver .v { font-family: 'Outfit'; font-weight: 800; font-size: 14px; color: var(--text-primary); margin-top: 3px; }
   .hy-driver .x { font-size: 9px; color: var(--accent); font-weight: 800; margin-top: 1px; }
   .hy-note { margin-top: 12px; font-size: 10px; color: var(--text-secondary); line-height: 1.5; padding: 10px; background: rgba(6,182,212,0.06); border-left: 2px solid var(--accent); border-radius: 6px; }
+
+  /* ── Overview: celestial / sky tiles ──────────────────────── */
+  .ov-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ov-tile {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    text-align: center; padding: 12px 8px;
+    background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .ov-tile:hover { border-color: rgba(139,92,246,0.35); background: rgba(139,92,246,0.06); transform: translateY(-2px); }
+  .ov-tile .ti { font-size: 22px; line-height: 1; }
+  .ov-tile .tk { font-family: 'Outfit'; font-weight: 800; font-size: 11px; color: var(--text-primary); }
+  .ov-tile .tv { font-size: 9px; color: var(--text-secondary); }
+
+  /* ── Overview: quick add note ─────────────────────────────── */
+  .ov-note-row { display: flex; gap: 8px; }
+  .ov-note-input {
+    flex: 1; min-width: 0;
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px; padding: 10px 12px;
+    color: var(--text-primary); font-size: 12px; font-family: inherit; outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .ov-note-input:focus { border-color: rgba(139,92,246,0.4); }
+  .ov-note-input::placeholder { color: var(--text-tertiary); }
+  .ov-note-btn {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
+    padding: 0 14px; border-radius: 8px; cursor: pointer;
+    font-family: 'Outfit'; font-weight: 800; font-size: 11px;
+    color: var(--accent-purple, #8b5cf6);
+    background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.3);
+    transition: all 0.15s ease;
+  }
+  .ov-note-btn:hover { background: rgba(139,92,246,0.2); border-color: rgba(139,92,246,0.5); }
+  .ov-note-hint { font-size: 10px; color: var(--text-tertiary); margin-top: 8px; }
+
+  /* ── Map panel (inspector) ────────────────────────────────── */
+  .mp-canvas {
+    position: relative;
+    height: 260px; border-radius: var(--radius-lg); overflow: hidden;
+    margin-bottom: 12px;
+    background:
+      radial-gradient(circle at 30% 35%, rgba(6,182,212,0.18), transparent 45%),
+      radial-gradient(circle at 70% 65%, rgba(16,185,129,0.14), transparent 45%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 28px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 28px),
+      linear-gradient(135deg, #0e1726, #0a0f1a);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .mp-route { position: absolute; inset: 0; }
+  .mp-pin {
+    position: absolute; transform: translate(-50%, -100%);
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 18px; cursor: pointer;
+  }
+  .mp-pin .lbl {
+    font-size: 8px; font-weight: 800; letter-spacing: 0.4px;
+    padding: 1px 5px; border-radius: 4px; white-space: nowrap;
+    background: rgba(0,0,0,0.7); color: var(--text-primary);
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .mp-badge {
+    position: absolute; top: 10px; left: 10px; z-index: 2;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;
+    padding: 4px 8px; border-radius: 6px;
+    background: rgba(0,0,0,0.6); color: var(--accent);
+    border: 1px solid rgba(6,182,212,0.3);
+  }
+  .mp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .mp-stat { text-align: center; padding: 10px 6px; background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; }
+  .mp-stat .k { font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
+  .mp-stat .v { font-family: 'Outfit'; font-weight: 850; font-size: 15px; color: var(--text-primary); margin-top: 3px; }
+  .mp-waypoints { display: flex; flex-direction: column; gap: 8px; }
+  .mp-wp {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; background: rgba(0,0,0,0.22);
+    border: 1px solid rgba(255,255,255,0.06); border-radius: 10px;
+  }
+  .mp-wp .wi { font-size: 15px; flex-shrink: 0; }
+  .mp-wp .wk { flex: 1; font-family: 'Outfit'; font-weight: 800; font-size: 12px; color: var(--text-primary); }
+  .mp-wp .wv { font-size: 10px; color: var(--text-secondary); font-family: 'Outfit'; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -1246,7 +1594,7 @@
       <div class="topbar-right">
         <span>📡 Live</span>
         <span>·</span>
-        <span>4°C / 18km/h wind</span>
+        <span>18°C / 32km/h wind</span>
         <span>·</span>
         <span>synced 3s ago</span>
         <div class="user-pill" style="margin-left: 10px;">
@@ -1267,11 +1615,34 @@
               <span>📅 Aug 14 → Aug 17, 2026  ·  🚶 Hiking  ·  👤 Solo  ·  ⚡ Hard</span>
               <span id="trip-state-badge" class="trip-state-badge pre-deploy">Planning</span>
             </div>
+            <!-- Origin → destination -->
+            <div class="trip-route">
+              <span class="pt"><span class="ic" aria-hidden="true">🅰️</span> Whitney Portal <span class="co">2,550 m</span></span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="pt"><span class="ic" aria-hidden="true">🏁</span> Mt. Whitney Summit <span class="co">4,421 m</span></span>
+            </div>
           </div>
-          <div class="quick-acts">
-            <button class="qa-btn">✏️ Edit</button>
-            <button class="qa-btn">📤 Share</button>
-            <button class="qa-btn">📍 Save</button>
+          <!-- Big weather block + warnings -->
+          <div class="trip-weather" role="button" tabindex="0" aria-label="Open weather briefing" onclick="showPanel('briefing')">
+            <div class="wx-ico" aria-hidden="true">⛅</div>
+            <div class="wx-main">
+              <div class="wx-temp">18°C <span class="lo">/ -2°C</span></div>
+              <div class="wx-desc">Partly cloudy · feels 14°C · wind 32km/h</div>
+              <div class="wx-warn" id="trip-wx-warn">
+                <span class="trip-wx-chip high" title="High winds at summit" onclick="event.stopPropagation(); globalScrollToInsights();">🚩 Wind</span>
+                <span class="trip-wx-chip high" title="Multi-day cold snap" onclick="event.stopPropagation(); globalScrollToInsights();">❄️ Cold</span>
+                <span class="trip-wx-chip med" title="High UV at altitude" onclick="event.stopPropagation(); globalScrollToInsights();">☀️ UV</span>
+              </div>
+            </div>
+          </div>
+          <!-- Overflow: secondary actions -->
+          <div class="trip-more">
+            <button type="button" class="trip-more-btn" id="trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More trip actions">⋯</button>
+            <div class="trip-more-menu" id="trip-more-menu" role="menu">
+              <button type="button" class="trip-more-item" role="menuitem">✏️ Edit trip</button>
+              <button type="button" class="trip-more-item" role="menuitem">📤 Share</button>
+              <button type="button" class="trip-more-item" role="menuitem">📍 Save</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1283,21 +1654,21 @@
         📡
         <span class="rail-tooltip">Briefing</span>
       </div>
-      <div class="rail-icon" data-panel="gear">
+      <div class="rail-icon" role="button" tabindex="0" data-panel="map">
+        🗺️
+        <span class="rail-tooltip">Map</span>
+      </div>
+      <div class="rail-icon" role="button" tabindex="0" data-panel="gear">
         🎒
         <span class="rail-tooltip">Gear Pack</span>
-      </div>
-      <div class="rail-icon" data-panel="journal">
-        📓
-        <span class="rail-tooltip">Journal</span>
       </div>
       <div class="rail-icon" role="button" tabindex="0" data-panel="hydration">
         💧
         <span class="rail-tooltip">Hydration</span>
       </div>
-      <div class="rail-icon active" role="button" tabindex="0" aria-current="page" data-panel="overview">
-        📋
-        <span class="rail-tooltip">Overview</span>
+      <div class="rail-icon" role="button" tabindex="0" data-panel="journal">
+        📓
+        <span class="rail-tooltip">Journal</span>
       </div>
       <div class="rail-spacer"></div>
       <div class="rail-icon">
@@ -1309,7 +1680,7 @@
     <!-- ── Overview Canvas ─────────────────────────────────────── -->
      <main class="canvas">
        <div class="canvas-head">
-         <div class="canvas-title" id="canvas-title">Mission Overview</div>
+          <div class="canvas-title" id="canvas-title">Trip Overview</div>
        </div>
 
        <div id="overview-container" style="display: block;">
@@ -1318,130 +1689,113 @@
            <div class="ov-hero-row" style="margin-bottom: 14px;">
              <div class="ov-hero-icon">🚀</div>
              <div style="flex: 1; min-width: 0;">
-               <div class="ov-hero-title" id="ov-state-title">Mission Planning</div>
-               <div class="ov-hero-sub" id="ov-state-sub">Review your plan and deploy when ready</div>
+                <div class="ov-hero-title" id="ov-state-title">Trip Planning</div>
+                <div class="ov-hero-sub" id="ov-state-sub">Review your plan and start when ready</div>
              </div>
              <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
                <span class="ov-badge accent" id="ov-state-badge">Planning</span>
-               <div class="ov-score" id="ov-score" style="--score-color: #f1c40f;">
-                 <span aria-hidden="true">🛡️</span>
-                 <span class="ov-score-label">Score</span>
-                 <b id="ov-score-value">78</b><span style="opacity:0.6;">/100</span>
-                 <div class="ov-score-tip">
-                   <div class="ov-score-tip-head" id="ov-score-advice">CAUTION: Good Conditions.</div>
-                   <div class="ov-score-tip-body">Base: 100
-• -10: Dangerous UV levels
-• -8: Thermal Caution Chill
-• -4: Wind impact</div>
-                   <div class="ov-score-tip-foot">Analyzed: Aug 14 06:00 → Aug 17 20:00</div>
-                 </div>
-               </div>
+                <div class="ov-score" id="ov-score" style="--score-color: #f1c40f;" role="button" tabindex="0" aria-label="Trip score 78 of 100 — view details" onclick="globalScrollToScore()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalScrollToScore();}">
+                  <span aria-hidden="true">🛡️</span>
+                  <span class="ov-score-label">Score</span>
+                  <b id="ov-score-value">78</b><span style="opacity:0.6;">/100</span>
+                  <span class="ov-score-arrow" aria-hidden="true">→</span>
+                </div>
              </div>
            </div>
-           <!-- Hero warning strip: shown only when the trip has warnings -->
+           <!-- Horizontal trip stepper: shows where you are + what's next -->
+           <div class="ov-stepper" id="ov-stepper" role="list" aria-label="Trip progress">
+             <button type="button" class="ov-hstep done" role="listitem" onclick="globalOpenBriefing('weather')">
+               <span class="ov-hstep-dot" aria-hidden="true">1</span>
+               <span class="ov-hstep-body">
+                 <span class="ov-hstep-k">Weather</span>
+                 <span class="ov-hstep-v" id="ov-hstep-weather-v">Confirmed</span>
+               </span>
+             </button>
+             <button type="button" class="ov-hstep active" role="listitem" onclick="showPanel('gear')">
+               <span class="ov-hstep-dot" aria-hidden="true">2</span>
+               <span class="ov-hstep-body">
+                 <span class="ov-hstep-k">Gear</span>
+                 <span class="ov-hstep-v" id="ov-hstep-gear-v">9/14 packed</span>
+               </span>
+             </button>
+              <button type="button" class="ov-hstep" role="listitem" onclick="globalDeployMission()">
+                <span class="ov-hstep-dot" aria-hidden="true">3</span>
+                <span class="ov-hstep-body">
+                  <span class="ov-hstep-k">Start</span>
+                  <span class="ov-hstep-v" id="ov-hstep-deploy-v">Locked</span>
+                </span>
+              </button>
+              <button type="button" class="ov-hstep" role="listitem" onclick="globalDeployMission()">
+                <span class="ov-hstep-dot" aria-hidden="true">4</span>
+                <span class="ov-hstep-body">
+                  <span class="ov-hstep-k">On Trail</span>
+                  <span class="ov-hstep-v" id="ov-hstep-trail-v">Not started</span>
+                </span>
+              </button>
+              <button type="button" class="ov-hstep" role="listitem" onclick="globalHandleDebriefStep()">
+                <span class="ov-hstep-dot" aria-hidden="true">5</span>
+                <span class="ov-hstep-body">
+                  <span class="ov-hstep-k">Summary</span>
+                  <span class="ov-hstep-v" id="ov-hstep-debrief-v">Pending</span>
+                </span>
+              </button>
+           </div>
+           <!-- Hero warning teaser: slim one-line pointer to the Insights card below -->
            <div class="ov-hero-warn" id="ov-hero-warn" onclick="globalScrollToInsights()" role="button" tabindex="0">
              <span class="warn-ic" aria-hidden="true">🚩</span>
              <div class="warn-body">
                <div class="warn-title">High winds &amp; cold snap flagged</div>
-               <div class="warn-sub">30+ km/h gusts Wed · RealFeel -4°C Sat/Sun</div>
              </div>
              <span class="warn-count"><span class="high">2 HIGH</span> · <span class="med">3 MED</span></span>
-             <span class="warn-arrow" aria-hidden="true">→</span>
+             <span class="warn-arrow" aria-hidden="true">Review →</span>
            </div>
-           <button id="deploy-mission-btn" class="deploy-btn ov-deploy-btn pre-deploy locked" onclick="globalDeployMission()">🔒 PACK 5 MORE TO DEPLOY</button>
+            <button id="deploy-mission-btn" class="deploy-btn ov-deploy-btn pre-deploy locked" onclick="globalPrimaryAction()">🔒 PACK 5 MORE TO START</button>
          </div>
 
-         <!-- Summary Grid -->
-         <div class="ov-grid">
+          <!-- Focus section: cards relevant to the current step (JS-managed) -->
+          <div class="ov-section-head" id="ov-focus-head">
+            <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>
+            <span class="rule"></span>
+            <span class="cnt" id="ov-focus-count">0</span>
+          </div>
+          <div class="ov-grid" id="ov-focus-grid">
 
-           <!-- Weather Snapshot -->
-           <div class="ov-card">
-             <div class="ov-card-head">
-               <div class="ov-card-title"><span>🌡</span> Weather Snapshot</div>
-               <span class="ov-badge accent">Live</span>
-             </div>
-             <div class="ov-wx-hero">
-               <div class="big">⛅</div>
-               <div style="flex: 1;">
-                 <div class="temp">18°C <span class="lo">/ -2°C</span></div>
-                 <div class="desc">Partly cloudy · feels like 14°C</div>
-               </div>
-             </div>
-             <div class="ov-wx-days">
-               <div class="ov-wx-day"><div class="d">Wed</div><div class="i">⛅</div><div class="h">18°</div><div class="l">6°</div></div>
-               <div class="ov-wx-day"><div class="d">Thu</div><div class="i">☀️</div><div class="h">21°</div><div class="l">9°</div></div>
-               <div class="ov-wx-day"><div class="d">Fri</div><div class="i">🌦</div><div class="h">15°</div><div class="l">3°</div></div>
-               <div class="ov-wx-day"><div class="d">Sat</div><div class="i">❄️</div><div class="h">8°</div><div class="l">-4°</div></div>
-             </div>
-             <div class="ov-wx-meta">
-               <div class="ov-wx-metacell"><div class="k">Wind</div><div class="v">32 km/h</div></div>
-               <div class="ov-wx-metacell"><div class="k">Rain</div><div class="v">30%</div></div>
-               <div class="ov-wx-metacell"><div class="k">UV</div><div class="v">8</div></div>
-             </div>
-           </div>
+            <!-- Trip Summary (full width) — only shown once the trip is complete -->
+            <div class="ov-card span-2 complete-debrief" id="ov-debrief-card" style="display: none;">
+              <div class="ov-card-head">
+                <div class="ov-card-title"><span>🏅</span> Trip Summary</div>
+                <span class="ov-badge success">Completed Aug 17</span>
+              </div>
+              <div class="ov-debrief-hero">
+                <div class="ov-debrief-emblem" aria-hidden="true">🏔️</div>
+                <div style="flex:1; min-width:0;">
+                  <div class="ov-text-primary" style="font-family:'Outfit'; font-weight:850; font-size:17px;">Mt. Whitney Summit — done!</div>
+                  <div class="ov-text-secondary">4-day Sierra hike · summited Aug 16, 09:42 · back safe</div>
+                </div>
+              </div>
+              <div class="ov-debrief-stats">
+                <div class="ov-debrief-stat"><div class="k">Duration</div><div class="v">3d 22h</div></div>
+                <div class="ov-debrief-stat"><div class="k">Distance</div><div class="v">57.6<small> km</small></div></div>
+                <div class="ov-debrief-stat"><div class="k">Ascent</div><div class="v">2,930<small> m</small></div></div>
+                <div class="ov-debrief-stat"><div class="k">Max altitude</div><div class="v">4,421<small> m</small></div></div>
+                <div class="ov-debrief-stat"><div class="k">Journal entries</div><div class="v">11</div></div>
+                <div class="ov-debrief-stat"><div class="k">Photos</div><div class="v">34</div></div>
+                <div class="ov-debrief-stat"><div class="k">Avg energy</div><div class="v">78<small>%</small></div></div>
+                <div class="ov-debrief-stat"><div class="k">Trip score</div><div class="v">86<small>/100</small></div></div>
+              </div>
+              <div class="ov-debrief-compare">
+                <span aria-hidden="true">🌡</span>
+                <span>Conditions vs forecast: coldest night <b>-6°C</b> <span class="delta down">(2°C colder)</span> · winds peaked <b>38 km/h</b> <span class="delta down">(as flagged)</span> · no rain <span class="delta up">(better)</span></span>
+              </div>
+              <div class="ov-debrief-actions">
+                <button type="button" class="primary" onclick="globalShowToast('Summary ready', 'Trip report compiled — export coming soon.')">📄 Export report</button>
+                <button type="button" onclick="showPanel('journal')">📓 Review journal</button>
+                <button type="button" onclick="globalShowToast('Shared', 'Trip summary link copied.')">🔗 Share summary</button>
+                <button type="button" onclick="globalReopenMission()">↩︎ Reopen trip</button>
+              </div>
+            </div>
 
-           <!-- Gear Progress -->
-           <div class="ov-card">
-             <div class="ov-card-head">
-               <div class="ov-card-title"><span>🎒</span> Gear Progress</div>
-               <span class="ov-badge warning" id="ov-gear-badge">5 left</span>
-             </div>
-             <div class="ov-progress-head">
-               <div class="ov-progress-num"><span id="ov-gear-packed">9</span><span class="u">/14 packed</span></div>
-               <div class="ov-progress-num" style="font-size: 16px;">6.4<span class="u">kg</span></div>
-             </div>
-             <div class="ov-progress"><div class="fill warning" id="ov-gear-fill" style="width: 64%;"></div></div>
-             <div class="ov-progress-cap" id="ov-gear-cap">Auto-flagged: 20°F quilt · rain cover · microspikes</div>
-             <div class="ov-catbars">
-               <div class="ov-catbar"><span class="cat-name">⛺ Shelter</span><div class="cat-track"><div class="cat-fill full" style="width:100%;"></div></div><span class="cat-count">3/3</span></div>
-               <div class="ov-catbar" id="ov-cat-sleep"><span class="cat-name">🛌 Sleep</span><div class="cat-track"><div class="cat-fill" style="width:66%;"></div></div><span class="cat-count">2/3</span></div>
-               <div class="ov-catbar" id="ov-cat-kitchen"><span class="cat-name">🍳 Kitchen</span><div class="cat-track"><div class="cat-fill" style="width:50%;"></div></div><span class="cat-count">2/4</span></div>
-               <div class="ov-catbar" id="ov-cat-clothing"><span class="cat-name">🧥 Clothing</span><div class="cat-track"><div class="cat-fill" style="width:50%;"></div></div><span class="cat-count">2/4</span></div>
-             </div>
-             <button id="ov-finish-packing" class="ov-step-cta" style="width: 100%; justify-content: center; margin-top: 12px;" onclick="globalFinishPacking()">✓ Mark remaining as packed</button>
-           </div>
-
-           <!-- Latest Journal -->
-           <div class="ov-card">
-             <div class="ov-card-head">
-               <div class="ov-card-title"><span>📓</span> Latest Journal</div>
-               <span class="ov-badge success">Day 0</span>
-             </div>
-             <div class="ov-row">
-               <div class="ov-icon journal">✍️</div>
-               <div class="ov-text">
-                 <div class="ov-text-primary">Trailhead Prep &amp; Gear Check</div>
-                 <div class="ov-text-secondary">Last entry — just now</div>
-               </div>
-             </div>
-             <div class="ov-jstats">
-               <div class="ov-jstat"><div class="k">Mood</div><div class="v">🙂 Good</div></div>
-               <div class="ov-jstat"><div class="k">Energy</div><div class="v">85%</div></div>
-               <div class="ov-jstat"><div class="k">Sleep</div><div class="v">7h</div></div>
-             </div>
-           </div>
-
-           <!-- Trip Timer -->
-           <div class="ov-card">
-             <div class="ov-card-head">
-               <div class="ov-card-title"><span>⏱️</span> Trip Timer</div>
-               <span class="ov-badge accent" id="ov-day-badge">Day 0</span>
-             </div>
-             <div class="ov-row">
-               <div class="ov-icon timer">🕒</div>
-               <div class="ov-text">
-                 <div class="ov-text-primary" id="ov-timer" style="font-family:'Outfit'; font-weight:850; font-size:20px;">00:00</div>
-                 <div class="ov-text-secondary">Not deployed yet</div>
-               </div>
-             </div>
-             <div class="ov-progress-head" style="margin-top: 12px;">
-               <span style="font-size:9px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase; letter-spacing:0.5px;">Trip progress</span>
-               <span style="font-size:10px; font-weight:800; color:var(--text-secondary);"><span id="ov-day">0</span> / 4 days</span>
-             </div>
-             <div class="ov-progress"><div class="fill success" id="ov-day-fill" style="width: 0%;"></div></div>
-           </div>
-
-           <!-- Trip Insights / Warnings (full width) -->
+            <!-- Trip Insights / Warnings (full width) — readiness-first, right under hero -->
            <div class="ov-card span-2" id="ov-insights-card" style="border-left: 4px solid #e74c3c;">
              <div class="ov-card-head">
                <div class="ov-card-title"><span>🛡️</span> Trip Insights &amp; Warnings</div>
@@ -1451,7 +1805,7 @@
                <div class="big" aria-hidden="true">⚠️</div>
                <div style="flex: 1;">
                  <div class="ov-insight-count"><span class="high">2 HIGH</span> · <span class="med">3 MED</span></div>
-                 <div class="ov-insight-sub">5 advisories found for your mission window</div>
+                  <div class="ov-insight-sub">5 advisories found for your trip window</div>
                </div>
              </div>
              <div class="ov-advice-list">
@@ -1487,48 +1841,294 @@
                  <div class="ai" aria-hidden="true">⚠️</div>
                  <div>
                    <div class="at">Black-ice risk on trail <span class="ov-sev-badge med">WARNING</span></div>
-                   <div class="as">Sub-freezing nights + daytime thaw → slick rockwork. Microspikes recommended.</div>
-                 </div>
+                    <div class="as">Sub-freezing nights + daytime thaw → slick rockwork. Microspikes recommended.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Trip Score widget — full detail moved out of the hero tooltip -->
+            <div class="ov-card" id="ov-score-card" style="border-left: 4px solid #f1c40f;">
+              <div class="ov-card-head">
+                <div class="ov-card-title"><span>🛡️</span> Trip Score</div>
+                <span class="ov-badge warning" id="ov-scorecard-badge">Caution</span>
+              </div>
+              <div class="ov-scorecard-top">
+                <div class="ov-score-dial" style="--sc-pct: 78; --sc-color: #f1c40f;">
+                  <div class="num"><b id="ov-scorecard-num">78</b><div class="den">/ 100</div></div>
+                </div>
+                <div class="ov-scorecard-lead">
+                  <div class="ov-scorecard-advice" id="ov-scorecard-advice">Good conditions, with caution</div>
+                  <div class="ov-scorecard-sub">3 factors reduced your score. Review the flagged items and pack accordingly.</div>
+                </div>
+              </div>
+              <div class="ov-score-breakdown">
+                <div class="ov-score-ded">
+                  <span class="di" aria-hidden="true">☀️</span>
+                  <span class="dl">Dangerous UV levels</span>
+                  <span class="dv">−10</span>
+                  <div class="dtrack"><div class="dfill" style="width: 100%;"></div></div>
+                </div>
+                <div class="ov-score-ded">
+                  <span class="di" aria-hidden="true">❄️</span>
+                  <span class="dl">Thermal caution — chill</span>
+                  <span class="dv">−8</span>
+                  <div class="dtrack"><div class="dfill" style="width: 80%;"></div></div>
+                </div>
+                <div class="ov-score-ded">
+                  <span class="di" aria-hidden="true">💨</span>
+                  <span class="dl">Wind impact</span>
+                  <span class="dv">−4</span>
+                  <div class="dtrack"><div class="dfill" style="width: 40%;"></div></div>
+                </div>
+              </div>
+              <div class="ov-score-base">
+                <span>Base score <b>100</b></span>
+                <span>Deductions <b style="color:#ff7675;">−22</b></span>
+              </div>
+              <div class="ov-score-window">Analyzed: Aug 14 06:00 → Aug 17 20:00</div>
+            </div>
+
+
+           <!-- Gear Progress (readiness driver) -->
+           <div class="ov-card" id="ov-gear-card">
+             <div class="ov-card-head">
+               <div class="ov-card-title"><span>🎒</span> Gear Progress</div>
+               <span class="ov-badge warning" id="ov-gear-badge">5 left</span>
+             </div>
+             <div class="ov-progress-head">
+               <div class="ov-progress-num"><span id="ov-gear-packed">9</span><span class="u">/14 packed</span></div>
+               <div class="ov-progress-num" style="font-size: 16px;">6.4<span class="u">kg</span></div>
+             </div>
+             <div class="ov-progress"><div class="fill warning" id="ov-gear-fill" style="width: 64%;"></div></div>
+             <div class="ov-progress-cap" id="ov-gear-cap">Auto-flagged: 20°F quilt · rain cover · microspikes</div>
+             <div class="ov-catbars">
+               <div class="ov-catbar"><span class="cat-name">⛺ Shelter</span><div class="cat-track"><div class="cat-fill full" style="width:100%;"></div></div><span class="cat-count">3/3</span></div>
+               <div class="ov-catbar" id="ov-cat-sleep"><span class="cat-name">🛌 Sleep</span><div class="cat-track"><div class="cat-fill" style="width:66%;"></div></div><span class="cat-count">2/3</span></div>
+               <div class="ov-catbar" id="ov-cat-kitchen"><span class="cat-name">🍳 Kitchen</span><div class="cat-track"><div class="cat-fill" style="width:50%;"></div></div><span class="cat-count">2/4</span></div>
+               <div class="ov-catbar" id="ov-cat-clothing"><span class="cat-name">🧥 Clothing</span><div class="cat-track"><div class="cat-fill" style="width:50%;"></div></div><span class="cat-count">2/4</span></div>
+             </div>
+             <button id="ov-finish-packing" class="ov-step-cta" style="width: 100%; justify-content: center; margin-top: 12px;" onclick="globalFinishPacking()">✓ Mark remaining as packed</button>
+           </div>
+
+           <!-- Weather Snapshot (readiness driver) -->
+           <div class="ov-card" id="ov-weather-card">
+             <div class="ov-card-head">
+               <div class="ov-card-title"><span>🌡</span> Weather Snapshot</div>
+               <span class="ov-badge warning" id="ov-weather-badge">Unconfirmed</span>
+             </div>
+             <div class="ov-wx-hero">
+               <div class="big">⛅</div>
+               <div style="flex: 1;">
+                 <div class="temp">18°C <span class="lo">/ -2°C</span></div>
+                 <div class="desc">Partly cloudy · feels like 14°C</div>
+               </div>
+             </div>
+             <div class="ov-wx-days">
+               <div class="ov-wx-day"><div class="d">Wed</div><div class="i">⛅</div><div class="h">18°</div><div class="l">6°</div></div>
+               <div class="ov-wx-day"><div class="d">Thu</div><div class="i">☀️</div><div class="h">21°</div><div class="l">9°</div></div>
+               <div class="ov-wx-day"><div class="d">Fri</div><div class="i">🌦</div><div class="h">15°</div><div class="l">3°</div></div>
+               <div class="ov-wx-day"><div class="d">Sat</div><div class="i">❄️</div><div class="h">8°</div><div class="l">-4°</div></div>
+             </div>
+             <div class="ov-wx-meta">
+               <div class="ov-wx-metacell"><div class="k">Wind</div><div class="v">32 km/h</div></div>
+               <div class="ov-wx-metacell"><div class="k">Rain</div><div class="v">30%</div></div>
+               <div class="ov-wx-metacell"><div class="k">UV</div><div class="v">8</div></div>
+             </div>
+             <button id="ov-confirm-weather" class="ov-ack-btn" onclick="globalConfirmWeather()"><span class="ack-ic" aria-hidden="true">✓</span> Acknowledge forecast &amp; warnings</button>
+           </div>
+
+           <!-- Location (origin → destination) -->
+           <div class="ov-card" id="ov-location-card">
+             <div class="ov-card-head">
+               <div class="ov-card-title"><span>📍</span> Route Endpoints</div>
+               <span class="ov-badge accent">Sierra</span>
+             </div>
+             <div class="ov-loc-row">
+               <div class="ov-loc-thumb" aria-hidden="true">🅰️</div>
+               <div class="ov-loc-body">
+                 <div class="ov-loc-kind">Origin</div>
+                 <div class="ov-loc-name">Whitney Portal, Lone Pine, CA</div>
+                 <div class="ov-loc-coord">36.5872° N, 118.2398° W · 2,550 m</div>
+               </div>
+               <a class="ov-loc-link" href="https://en.wikipedia.org/wiki/Whitney_Portal" target="_blank" rel="noopener">Wiki →</a>
+             </div>
+             <div class="ov-loc-row">
+               <div class="ov-loc-thumb" aria-hidden="true">🏁</div>
+               <div class="ov-loc-body">
+                 <div class="ov-loc-kind">Destination</div>
+                 <div class="ov-loc-name">Mt. Whitney Summit</div>
+                 <div class="ov-loc-coord">36.5785° N, 118.2923° W · 4,421 m</div>
+               </div>
+               <a class="ov-loc-link" href="https://en.wikipedia.org/wiki/Mount_Whitney" target="_blank" rel="noopener">Wiki →</a>
+             </div>
+           </div>
+
+           <!-- Map (compact route thumbnail → opens full Map panel) -->
+           <div class="ov-card" id="ov-map-card">
+             <div class="ov-card-head">
+               <div class="ov-card-title"><span>🗺️</span> Route Map</div>
+               <span class="ov-badge accent" role="button" tabindex="0" style="cursor:pointer;" onclick="showPanel('map')">Open →</span>
+             </div>
+             <div class="ov-mapmini" role="button" tabindex="0" aria-label="Open full route map" onclick="showPanel('map')">
+               <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                 <polyline points="18,80 34,58 52,64 66,38 84,26" fill="none" stroke="#06b6d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" opacity="0.9" />
+               </svg>
+               <span class="pin" style="left:18%; top:80%;">🚩</span>
+               <span class="pin" style="left:84%; top:26%;">🗻</span>
+             </div>
+             <div class="ov-map-stats">
+               <div class="ov-map-stat"><div class="k">Distance</div><div class="v">58 km</div></div>
+               <div class="ov-map-stat"><div class="k">Ascent</div><div class="v">2,930 m</div></div>
+               <div class="ov-map-stat"><div class="k">Days</div><div class="v">4</div></div>
+             </div>
+           </div>
+
+           <!-- Hydration (compact → opens full Hydration panel) -->
+           <div class="ov-card" id="ov-hydration-card">
+             <div class="ov-card-head">
+               <div class="ov-card-title"><span>💧</span> Hydration</div>
+               <span class="ov-badge accent" role="button" tabindex="0" style="cursor:pointer;" onclick="showPanel('hydration')">Open →</span>
+             </div>
+             <div class="ov-hydro-hero">
+               <div class="big" aria-hidden="true">💧</div>
+               <div style="flex:1; min-width:0;">
+                 <div class="amt">4.4<span class="u">L/day</span></div>
+                 <div class="sub">Heat-scaled target · ~0.6 L/hr on climbs</div>
+               </div>
+             </div>
+             <div class="ov-hydro-meta">
+               <div class="ov-hydro-cell"><div class="k">Rate</div><div class="v">0.6 L/hr</div></div>
+               <div class="ov-hydro-cell"><div class="k">Electrolytes</div><div class="v">2 tabs</div></div>
+               <div class="ov-hydro-cell"><div class="k">Sources</div><div class="v">2 confirmed</div></div>
+             </div>
+           </div>
+
+           <!-- Journal (merged: latest entry + quick add) -->
+           <div class="ov-card" id="ov-journal-card">
+             <div class="ov-card-head">
+               <div class="ov-card-title"><span>📓</span> Journal</div>
+               <span class="ov-badge success" id="ov-journal-badge">Day 0</span>
+             </div>
+             <div class="ov-row">
+               <div class="ov-icon journal">✍️</div>
+               <div class="ov-text">
+                 <div class="ov-text-primary" id="ov-latest-note">Trailhead Prep &amp; Gear Check</div>
+                 <div class="ov-text-secondary" id="ov-latest-note-time">Last entry — just now</div>
+               </div>
+             </div>
+             <div class="ov-jstats">
+               <div class="ov-jstat"><div class="k">Mood</div><div class="v">🙂 Good</div></div>
+               <div class="ov-jstat"><div class="k">Energy</div><div class="v">85%</div></div>
+               <div class="ov-jstat"><div class="k">Sleep</div><div class="v">7h</div></div>
+             </div>
+             <div class="ov-note-row" style="margin-top: 12px;">
+               <input type="text" id="ov-note-input" class="ov-note-input" aria-label="Add a note to your trip journal" placeholder="💭 Jot a quick note…" onkeydown="if(event.key==='Enter'){globalQuickAddNote();}" />
+               <button class="ov-note-btn" onclick="globalQuickAddNote()">＋ Add</button>
+             </div>
+           </div>
+
+           <!-- Celestial & Sky -->
+           <div class="ov-card" id="ov-celestial-card">
+             <div class="ov-card-head">
+               <div class="ov-card-title"><span>🌌</span> Celestial &amp; Sky</div>
+               <span class="ov-badge accent" role="button" tabindex="0" style="cursor:pointer;" onclick="globalOpenBriefing('lunar')">Open →</span>
+             </div>
+             <div class="ov-tiles">
+               <div class="ov-tile" role="button" tabindex="0" onclick="globalOpenBriefing('lunar')">
+                 <span class="ti" aria-hidden="true">🌒</span>
+                 <span class="tk">Lunar</span>
+                 <span class="tv">Waxing · 35%</span>
+               </div>
+               <div class="ov-tile" role="button" tabindex="0" onclick="globalOpenBriefing('sky')">
+                 <span class="ti" aria-hidden="true">☀️</span>
+                 <span class="tk">Sun</span>
+                 <span class="tv">06:20–19:46</span>
+               </div>
+               <div class="ov-tile" role="button" tabindex="0" onclick="globalOpenBriefing('trends')">
+                 <span class="ti" aria-hidden="true">🔭</span>
+                 <span class="tk">Celestial</span>
+                 <span class="tv">Stargaze Thu</span>
                </div>
              </div>
            </div>
 
-           <!-- Roadmap (full width) -->
-           <div class="ov-card span-2" style="background: linear-gradient(135deg, rgba(6,182,212,0.06) 0%, rgba(15,23,42,0.6) 100%); border-color: rgba(6,182,212,0.2);">
+           <!-- Trip Timer (full width, demoted; only meaningful once active) -->
+           <div class="ov-card span-2" id="ov-timer-card">
              <div class="ov-card-head">
-               <div class="ov-card-title"><span>🗺️</span> Mission Roadmap</div>
+               <div class="ov-card-title"><span>⏱️</span> Trip Timer</div>
+               <span class="ov-badge accent" id="ov-day-badge">Day 0</span>
              </div>
-             <div class="ov-card-body">
-               <div class="ov-roadmap" id="ov-roadmap">
-                 <div class="ov-step done">
-                   <div class="ov-step-title">Weather confirmed</div>
-                   <div class="ov-step-desc">Forecast reviewed · Wind 32km/h Wed · Cold snap Sat</div>
-                 </div>
-                 <div class="ov-step active">
-                   <div class="ov-step-title">Gear packed</div>
-                   <div class="ov-step-desc">9/14 items · Auto-flagged: quilt, microspikes, rain cover</div>
-                   <button class="ov-step-cta" onclick="showPanel('gear')">Open Gear Pack →</button>
-                 </div>
-                 <div class="ov-step">
-                   <div class="ov-step-title">Briefing reviewed</div>
-                   <div class="ov-step-desc">Lunar, risks, sky timeline, pitches</div>
-                   <button class="ov-step-cta" onclick="showPanel('briefing')">View Briefing →</button>
-                 </div>
-                 <div class="ov-step">
-                   <div class="ov-step-title">Deploy mission</div>
-                   <div class="ov-step-desc">Start tracking and begin Day 1</div>
-                   <button class="ov-step-cta" onclick="globalDeployMission()">Deploy Now →</button>
-                 </div>
+             <div class="ov-row">
+               <div class="ov-icon timer">🕒</div>
+               <div class="ov-text">
+                 <div class="ov-text-primary" id="ov-timer" style="font-family:'Outfit'; font-weight:850; font-size:20px;">00:00</div>
+                  <div class="ov-text-secondary" id="ov-timer-sub">Not started yet</div>
                </div>
+             </div>
+             <div class="ov-progress-head" style="margin-top: 12px;">
+               <span style="font-size:9px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase; letter-spacing:0.5px;">Trip progress</span>
+               <span style="font-size:10px; font-weight:800; color:var(--text-secondary);"><span id="ov-day">0</span> / 4 days</span>
+             </div>
+              <div class="ov-progress"><div class="fill success" id="ov-day-fill" style="width: 0%;"></div></div>
             </div>
+
           </div>
 
-         </div>
-       </div>
-     </main>
+          <!-- Everything else: demoted context cards (JS-managed) -->
+          <div id="ov-secondary-wrap">
+            <div class="ov-section-head" id="ov-secondary-head">
+              <span class="lbl"><span class="ic" aria-hidden="true">🗂️</span> Everything else</span>
+              <span class="rule"></span>
+              <span class="cnt" id="ov-secondary-count">0</span>
+            </div>
+            <div class="ov-grid" id="ov-secondary-grid"></div>
+          </div>
+        </div>
+      </main>
 
      <!-- ── Inspector (Gear panel) ──────────────────────────────── -->
       <aside class="inspector" role="complementary" aria-label="Inspector pane">
+        <div class="at-map-panel" style="display: none;">
+          <div class="insp-card" style="padding: 14px 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+              <div class="h">
+                <span class="emoji">🗺️</span>
+                <span class="title">Route Map</span>
+              </div>
+              <span class="ic" style="font-size: 10px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Sierra Loop</span>
+            </div>
+
+            <div class="mp-canvas">
+              <span class="mp-badge">Whitney Portal · 4,050m</span>
+              <svg class="mp-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <polyline points="18,80 34,58 52,64 66,38 84,26" fill="none" stroke="#06b6d4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" opacity="0.9" />
+              </svg>
+              <div class="mp-pin" style="left: 18%; top: 80%;">🚩<span class="lbl">Trailhead</span></div>
+              <div class="mp-pin" style="left: 52%; top: 64%;">⛺<span class="lbl">Camp 1</span></div>
+              <div class="mp-pin" style="left: 66%; top: 38%;">⛺<span class="lbl">Camp 2</span></div>
+              <div class="mp-pin" style="left: 84%; top: 26%;">🗻<span class="lbl">Summit</span></div>
+            </div>
+
+            <div class="mp-stats">
+              <div class="mp-stat"><div class="k">Distance</div><div class="v">58 km</div></div>
+              <div class="mp-stat"><div class="k">Ascent</div><div class="v">2,930 m</div></div>
+              <div class="mp-stat"><div class="k">Days</div><div class="v">4</div></div>
+            </div>
+
+            <div class="mp-waypoints">
+              <div class="mp-wp"><span class="wi">🚩</span><span class="wk">Whitney Portal</span><span class="wv">Day 0 · 2,550 m</span></div>
+              <div class="mp-wp"><span class="wi">⛺</span><span class="wk">Consultation Lake</span><span class="wv">Day 1 · 3,530 m</span></div>
+              <div class="mp-wp"><span class="wi">⛺</span><span class="wk">Bighorn Plateau</span><span class="wv">Day 2 · 3,570 m</span></div>
+              <div class="mp-wp"><span class="wi">🗻</span><span class="wk">Mt. Whitney Summit</span><span class="wv">Day 3 · 4,421 m</span></div>
+            </div>
+
+            <div class="hy-note" style="border-left-color: var(--success); background: rgba(16,185,129,0.06);">
+              Water sources confirmed at Consultation Lake and Bighorn Plateau. Bear-canister zone begins after Camp 1.
+            </div>
+          </div>
+        </div>
+
         <div class="at-gear-panel" style="display: none;">
       <div class="insp-card">
         <div class="insp-head">
@@ -1910,32 +2510,73 @@
 
           <!-- Overview (default) -->
           <div id="briefing-overview">
-            <!-- Context Map -->
+            <!-- 1) Route Map — the most important briefing element (from → to) -->
             <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
-              <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px;">Context Map</div>
-              <div style="height: 160px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='rgba(6,182,212,0.3)'" onmouseout="this.style.borderColor='rgba(255,255,255,0.08)'">
-                <span style="font-size: 28px;">Map</span>
-                <span style="font-size: 10px; font-weight: 700; color: var(--text-secondary);">Whitney Portal · 4,050m</span>
-                <span style="font-size: 9px; color: var(--text-tertiary);">Click to locate</span>
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px;">Route Map</div>
+                <span style="font-size: 10px; color: var(--accent); cursor: pointer;" role="button" tabindex="0" onclick="showPanel('map')">Full map →</span>
+              </div>
+              <div class="mp-canvas" style="height: 150px; margin-bottom: 10px;" role="button" tabindex="0" aria-label="Open full route map" onclick="showPanel('map')">
+                <span class="mp-badge">Whitney Portal → Summit</span>
+                <svg class="mp-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  <polyline points="18,80 34,58 52,64 66,38 84,26" fill="none" stroke="#06b6d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" opacity="0.9" />
+                </svg>
+                <div class="mp-pin" style="left: 18%; top: 80%;">🅰️<span class="lbl">From</span></div>
+                <div class="mp-pin" style="left: 84%; top: 26%;">🏁<span class="lbl">To</span></div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <div class="ov-loc-row" style="padding: 8px 10px;">
+                  <div class="ov-loc-thumb" style="width: 34px; height: 34px; font-size: 16px;" aria-hidden="true">🅰️</div>
+                  <div class="ov-loc-body">
+                    <div class="ov-loc-kind">From</div>
+                    <div class="ov-loc-name">Whitney Portal, Lone Pine, CA</div>
+                    <div class="ov-loc-coord">36.5872° N, 118.2398° W · 2,550 m</div>
+                  </div>
+                </div>
+                <div class="ov-loc-row" style="padding: 8px 10px; margin-top: 0;">
+                  <div class="ov-loc-thumb" style="width: 34px; height: 34px; font-size: 16px;" aria-hidden="true">🏁</div>
+                  <div class="ov-loc-body">
+                    <div class="ov-loc-kind">To</div>
+                    <div class="ov-loc-name">Mt. Whitney Summit</div>
+                    <div class="ov-loc-coord">36.5785° N, 118.2923° W · 4,421 m</div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- Weather Window -->
+            <!-- 2) Sun — sunrise / sunset -->
             <div class="insp-card" style="padding: 10px; margin-bottom: 10px;">
-              <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;">Weather Window</div>
-              <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-                <div style="flex: 1; text-align: center; padding: 8px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2); border-radius: 8px;">
-                  <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Leave</div>
-                  <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--accent);">06:20</div>
+              <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;">Sun · Trip Start (Aug 14)</div>
+              <div style="display: flex; gap: 8px;">
+                <div style="flex: 1; text-align: center; padding: 10px 8px; background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.2); border-radius: 8px;">
+                  <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">🌅 Sunrise</div>
+                  <div style="font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: #f59e0b;">06:20</div>
                 </div>
-                <div style="flex: 1; text-align: center; padding: 8px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2); border-radius: 8px;">
-                  <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Return</div>
-                  <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; color: var(--accent);">19:46</div>
+                <div style="flex: 1; text-align: center; padding: 10px 8px; background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.2); border-radius: 8px;">
+                  <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">🌇 Sunset</div>
+                  <div style="font-family: 'Outfit'; font-weight: 850; font-size: 18px; color: #a78bfa;">19:46</div>
                 </div>
               </div>
-              <div style="font-size: 10px; color: var(--text-secondary); line-height: 1.5; padding: 8px; background: rgba(0,0,0,0.2); border-radius: 6px; border-left: 2px solid var(--accent);">
-                Best window: <strong style="color: var(--text-primary);">06:20–19:46</strong> — clear skies, light winds &lt;15km/h. Avoid exposed ridges after 15:00 when gusts reach 32km/h.
+              <div style="font-size: 10px; color: var(--text-secondary); margin-top: 8px; text-align: center;">13h 26m of daylight</div>
+            </div>
+
+            <!-- 3) Start conditions — min / max temperature for trip start -->
+            <div class="insp-card" style="padding: 10px; margin-bottom: 10px; cursor: pointer; transition: all 0.15s;" onmouseover="this.style.borderColor='rgba(6,182,212,0.2)'" onmouseout="this.style.borderColor=''" onclick="globalOpenBriefingDetail('weather')">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                <div style="font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.8px;">Start Conditions · Aug 14</div>
+                <span style="font-size: 10px; color: var(--accent);">Forecast →</span>
               </div>
+              <div style="display: flex; gap: 8px;">
+                <div style="flex: 1; text-align: center; padding: 10px 8px; background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.2); border-radius: 8px;">
+                  <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Max</div>
+                  <div style="font-family: 'Outfit'; font-weight: 850; font-size: 20px; color: #ef4444;">18°C</div>
+                </div>
+                <div style="flex: 1; text-align: center; padding: 10px 8px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.2); border-radius: 8px;">
+                  <div style="font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;">Min</div>
+                  <div style="font-family: 'Outfit'; font-weight: 850; font-size: 20px; color: var(--accent);">6°C</div>
+                </div>
+              </div>
+              <div style="font-size: 10px; color: var(--text-secondary); margin-top: 8px;">⛅ Partly cloudy · feels like 14°C · wind 32 km/h</div>
             </div>
 
             <!-- Lunar & Celestial -->
@@ -2018,14 +2659,21 @@
          var gearPanel = document.querySelector('.at-gear-panel');
          var journalPanel = document.querySelector('.at-journal-panel');
          var hydrationPanel = document.querySelector('.at-hydration-panel');
+         var mapPanel = document.querySelector('.at-map-panel');
         var noteInput = document.getElementById('at-journal-input');
         var addNoteBtn = document.getElementById('at-journal-add');
 
-        // Overview is always the center canvas. Briefing, Gear, Journal, and
-        // Hydration open as right-side inspector panels. Clicking the active
-        // rail icon again (or selecting overview) closes the inspector.
+        // Overview is always the center canvas, and the inspector always keeps
+        // one panel open. Briefing / Map / Gear / Journal / Hydration open on
+        // the right. Any request that isn't a real panel (or an attempt to
+        // close everything) falls back to Briefing so the inspector is never
+        // left empty while on the Mission Overview.
+        var validPanels = ['briefing', 'map', 'gear', 'journal', 'hydration'];
         function showPanel(panelName) {
           if (!inspector) return;
+
+          // Never leave the inspector empty — default to Briefing.
+          if (validPanels.indexOf(panelName) === -1) panelName = 'briefing';
 
           // Update rail icons
           railIcons.forEach(function(icon) {
@@ -2035,15 +2683,15 @@
             }
           });
 
-          // Inspector panels (overview keeps the inspector closed)
+          // Inspector panels
           if (briefingPanel) briefingPanel.style.display = panelName === 'briefing' ? 'block' : 'none';
+          if (mapPanel) mapPanel.style.display = panelName === 'map' ? 'block' : 'none';
           if (gearPanel) gearPanel.style.display = panelName === 'gear' ? 'block' : 'none';
           if (journalPanel) journalPanel.style.display = panelName === 'journal' ? 'block' : 'none';
           if (hydrationPanel) hydrationPanel.style.display = panelName === 'hydration' ? 'block' : 'none';
 
-          // Show/hide the inspector column based on whether a panel is open
-          var anyPanel = panelName === 'briefing' || panelName === 'gear' || panelName === 'journal' || panelName === 'hydration';
-          inspector.style.display = anyPanel ? '' : 'none';
+          // The inspector is always shown (a panel is always open).
+          inspector.style.display = '';
         }
 
         // Wire rail icon clicks
@@ -2064,9 +2712,26 @@
           });
         });
 
+        // Trip header ⋯ overflow menu (Edit / Share / Save)
+        var moreBtn = document.getElementById('trip-more-btn');
+        var moreMenu = document.getElementById('trip-more-menu');
+        if (moreBtn && moreMenu) {
+          moreBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var isOpen = moreMenu.classList.toggle('open');
+            moreBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          });
+          document.addEventListener('click', function() {
+            moreMenu.classList.remove('open');
+            moreBtn.setAttribute('aria-expanded', 'false');
+          });
+          moreMenu.addEventListener('click', function(e) { e.stopPropagation(); });
+        }
+
 
         // Trip state machine
         var tripState = 'pre-deploy'; // pre-deploy | active | complete
+        var weatherConfirmed = false; // gate: user must acknowledge the forecast
         var packedComplete = false;   // gate: deploy unlocks only when packing is done
         var itemsRemaining = 5;       // starts at 9/14 packed
 
@@ -2082,6 +2747,10 @@
 
         // Show/hide + style the hero warning strip based on tripWarnings.
         function globalUpdateHeroWarnings() {
+          // Trip header weather chips mirror the same warning state.
+          var hdrWarn = document.getElementById('trip-wx-warn');
+          if (hdrWarn) hdrWarn.style.display = ((tripWarnings.high || 0) + (tripWarnings.med || 0)) === 0 ? 'none' : 'flex';
+
           var strip = document.getElementById('ov-hero-warn');
           if (!strip) return;
           var total = (tripWarnings.high || 0) + (tripWarnings.med || 0);
@@ -2119,23 +2788,34 @@
           var ovTitle = document.getElementById('ov-state-title');
           var ovSub = document.getElementById('ov-state-sub');
           var ovDay = document.getElementById('ov-day');
-          var ovSteps = document.querySelectorAll('#ov-roadmap .ov-step');
+          var ovSteps = document.querySelectorAll('#ov-stepper .ov-hstep');
           
           if (deployBtn) {
-            if (tripState === 'pre-deploy' && !packedComplete) {
-              // Locked: packing not complete
+            var totalWarn = (tripWarnings.high || 0) + (tripWarnings.med || 0);
+            if (tripState === 'pre-deploy' && !weatherConfirmed) {
+              // Step 1 — weather. With warnings: force a review (amber, not locked).
+              // Clean forecast: one-tap Continue that acknowledges directly.
+              if (totalWarn > 0) {
+                deployBtn.className = 'deploy-btn ov-deploy-btn pre-deploy review';
+                deployBtn.innerHTML = '🔍 REVIEW ' + totalWarn + ' WARNING' + (totalWarn === 1 ? '' : 'S');
+              } else {
+                deployBtn.className = 'deploy-btn ov-deploy-btn pre-deploy ready';
+                deployBtn.innerHTML = '✓ CONTINUE';
+              }
+            } else if (tripState === 'pre-deploy' && !packedComplete) {
+              // Step 2 — gear. Guide to pack the recommended items.
               deployBtn.className = 'deploy-btn ov-deploy-btn pre-deploy locked';
-              deployBtn.innerHTML = '🔒 PACK ' + itemsRemaining + ' MORE TO DEPLOY';
+              deployBtn.innerHTML = '🎒 PACK ALL RECOMMENDED GEAR (' + itemsRemaining + ' LEFT)';
             } else if (tripState === 'pre-deploy') {
-              // Ready: packing complete, deploy unlocked
+              // Step 3 — ready to go.
               deployBtn.className = 'deploy-btn ov-deploy-btn pre-deploy ready';
-              deployBtn.innerHTML = '🚀 DEPLOY MISSION';
+              deployBtn.innerHTML = '🥾 START TRIP';
             } else if (tripState === 'active') {
               deployBtn.className = 'deploy-btn ov-deploy-btn active';
-              deployBtn.innerHTML = '🟢 MISSION ACTIVE';
+              deployBtn.innerHTML = '🏁 FINISH TRIP';
             } else if (tripState === 'complete') {
               deployBtn.className = 'deploy-btn ov-deploy-btn complete';
-              deployBtn.innerHTML = '✅ MISSION COMPLETE';
+              deployBtn.innerHTML = '📄 VIEW SUMMARY';
             }
           }
           
@@ -2152,16 +2832,18 @@
           
           if (ovTitle && ovSub) {
             if (tripState === 'pre-deploy') {
-              ovTitle.textContent = 'Mission Planning';
-              ovSub.textContent = packedComplete
-                ? 'All packed — you\u0027re cleared to deploy'
-                : 'Finish packing your gear to unlock deploy';
+              ovTitle.textContent = 'Trip Planning';
+              ovSub.textContent = !weatherConfirmed
+                ? 'Review the forecast & warnings, then acknowledge to continue'
+                : (packedComplete
+                    ? 'All set — you\u0027re ready to go'
+                    : 'Finish packing your gear to get started');
             } else if (tripState === 'active') {
-              ovTitle.textContent = 'Mission Active';
+              ovTitle.textContent = 'Trip in Progress';
               ovSub.textContent = 'Tracking your progress. Log entries in Journal.';
             } else if (tripState === 'complete') {
-              ovTitle.textContent = 'Mission Complete';
-              ovSub.textContent = 'Great adventure! Review your trip summary.';
+              ovTitle.textContent = 'Trip Complete';
+              ovSub.textContent = 'Great adventure! Your trip summary is below.';
             }
           }
           
@@ -2176,40 +2858,144 @@
             ovStateBadge.textContent = tripState === 'pre-deploy' ? 'Planning' : (tripState === 'active' ? 'Active' : 'Complete');
           }
 
-          // Trip Timer card: day badge + progress fill
+          // Trip Timer card: day badge + progress fill.
+          // Timer is meaningless before deploy, so hide the whole card pre-deploy.
           var dayNum = tripState === 'pre-deploy' ? 0 : (tripState === 'active' ? 1 : 4);
+          var timerCard = document.getElementById('ov-timer-card');
+          if (timerCard) timerCard.style.display = tripState === 'pre-deploy' ? 'none' : '';
+          // Mission Debrief card only exists once the trip is complete.
+          var debriefCard = document.getElementById('ov-debrief-card');
+          if (debriefCard) debriefCard.style.display = tripState === 'complete' ? '' : 'none';
           var ovDayBadge = document.getElementById('ov-day-badge');
           if (ovDayBadge) ovDayBadge.textContent = 'Day ' + dayNum;
           var ovDayFill = document.getElementById('ov-day-fill');
           if (ovDayFill) ovDayFill.style.width = (dayNum / 4 * 100) + '%';
           var ovTimer = document.getElementById('ov-timer');
           if (ovTimer && tripState === 'pre-deploy') ovTimer.textContent = '00:00';
+          var ovTimerSub = document.getElementById('ov-timer-sub');
+          if (ovTimerSub) {
+            ovTimerSub.textContent = tripState === 'active'
+              ? 'Elapsed on trail'
+              : (tripState === 'complete' ? 'Trip complete' : 'Not started yet');
+          }
+
+          // Journal card badge tracks the current day.
+          var ovJournalBadge = document.getElementById('ov-journal-badge');
+          if (ovJournalBadge) ovJournalBadge.textContent = 'Day ' + dayNum;
           
           ovSteps.forEach(function(step) {
             step.classList.remove('active', 'done');
           });
           
           if (tripState === 'pre-deploy') {
-            if (ovSteps[0]) ovSteps[0].classList.add('done');
-            if (packedComplete) {
-              if (ovSteps[1]) ovSteps[1].classList.add('done');
-              if (ovSteps[3]) ovSteps[3].classList.add('active'); // Deploy is next
+            if (!weatherConfirmed) {
+              if (ovSteps[0]) ovSteps[0].classList.add('active'); // Review weather is next
             } else {
-              if (ovSteps[1]) ovSteps[1].classList.add('active'); // Packing is next
+              if (ovSteps[0]) ovSteps[0].classList.add('done');
+              if (packedComplete) {
+                if (ovSteps[1]) ovSteps[1].classList.add('done');
+                if (ovSteps[2]) ovSteps[2].classList.add('active'); // Deploy is next
+              } else {
+                if (ovSteps[1]) ovSteps[1].classList.add('active'); // Packing is next
+              }
             }
           }
           if (tripState === 'active') {
-            if (ovSteps[0]) ovSteps[0].classList.add('done');
-            if (ovSteps[1]) ovSteps[1].classList.add('done');
-            if (ovSteps[2]) ovSteps[2].classList.add('active');
-          }
-          if (tripState === 'complete') {
-            ovSteps.forEach(function(s) { s.classList.add('done'); });
+            // Weather + Gear + Deploy done; On Trail is where you are now.
+            [0, 1, 2].forEach(function(i) { if (ovSteps[i]) ovSteps[i].classList.add('done'); });
             if (ovSteps[3]) ovSteps[3].classList.add('active');
           }
+          if (tripState === 'complete') {
+            [0, 1, 2, 3].forEach(function(i) { if (ovSteps[i]) ovSteps[i].classList.add('done'); });
+            if (ovSteps[4]) ovSteps[4].classList.add('active'); // Debrief is the final step
+          }
+
+          // Stepper: swap the dot number → ✓ for done steps, and refresh the
+          // per-step value line so it reflects the live gear/deploy state.
+          ovSteps.forEach(function(step, i) {
+            var dot = step.querySelector('.ov-hstep-dot');
+            if (dot) dot.textContent = step.classList.contains('done') ? '✓' : String(i + 1);
+          });
+          var weatherV = document.getElementById('ov-hstep-weather-v');
+          if (weatherV) weatherV.textContent = weatherConfirmed ? 'Confirmed' : 'Review';
+          var gearV = document.getElementById('ov-hstep-gear-v');
+          if (gearV) gearV.textContent = packedComplete ? 'All packed' : (itemsRemaining + ' left');
+          var deployV = document.getElementById('ov-hstep-deploy-v');
+          if (deployV) {
+            deployV.textContent = tripState === 'active' ? 'Started'
+              : (tripState === 'complete' ? 'Started'
+              : ((weatherConfirmed && packedComplete) ? 'Ready' : 'Locked'));
+          }
+          var trailV = document.getElementById('ov-hstep-trail-v');
+          if (trailV) {
+            trailV.textContent = tripState === 'active' ? ('Day ' + dayNum + ' of 4')
+              : (tripState === 'complete' ? 'Returned safe' : 'Not started');
+          }
+          var debriefV = document.getElementById('ov-hstep-debrief-v');
+          if (debriefV) debriefV.textContent = tripState === 'complete' ? 'Ready' : 'Pending';
+
+          // Overview: distribute cards between Focus (what to do now) and
+          // Everything-else (demoted context) based on the current phase.
+          globalArrangeOverviewSections();
 
           // Surface warnings on the hero banner (hidden when there are none).
           globalUpdateHeroWarnings();
+        }
+
+        // Which cards belong in Focus per phase; everything else drops to the
+        // secondary section (in a sensible default order). Insights rides along
+        // in Focus during weather/gear steps since warnings drive those steps.
+        function globalOverviewFocusIDs() {
+          if (tripState === 'complete') return ['ov-debrief-card', 'ov-insights-card', 'ov-score-card'];
+          if (tripState === 'active')   return ['ov-timer-card', 'ov-map-card', 'ov-hydration-card'];
+          // pre-deploy
+          if (!weatherConfirmed)        return ['ov-weather-card', 'ov-insights-card', 'ov-score-card'];
+          if (!packedComplete)          return ['ov-gear-card', 'ov-insights-card'];
+          // ready to deploy → recap the two cleared gates
+          return ['ov-weather-card', 'ov-gear-card', 'ov-insights-card', 'ov-score-card'];
+        }
+
+        // Preferred order for whatever lands in the secondary section.
+        var OV_SECONDARY_ORDER = [
+          'ov-insights-card', 'ov-score-card', 'ov-gear-card', 'ov-weather-card', 'ov-map-card',
+          'ov-hydration-card', 'ov-location-card', 'ov-journal-card',
+          'ov-celestial-card', 'ov-timer-card', 'ov-debrief-card'
+        ];
+
+        function globalArrangeOverviewSections() {
+          var focusGrid = document.getElementById('ov-focus-grid');
+          var secGrid = document.getElementById('ov-secondary-grid');
+          if (!focusGrid || !secGrid) return;
+
+          var focusIDs = globalOverviewFocusIDs();
+          // The debrief card only exists when complete; never show it otherwise.
+          var complete = tripState === 'complete';
+
+          // Move focus cards up, in the specified order.
+          focusIDs.forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el) focusGrid.appendChild(el);
+          });
+
+          // Everything not in focus (and visible) goes to secondary, ordered.
+          OV_SECONDARY_ORDER.forEach(function(id) {
+            if (focusIDs.indexOf(id) !== -1) return;
+            var el = document.getElementById(id);
+            if (!el) return;
+            if (id === 'ov-debrief-card' && !complete) return; // stays hidden
+            if (id === 'ov-timer-card' && tripState === 'pre-deploy') return; // hidden pre-deploy
+            secGrid.appendChild(el);
+          });
+
+          // Update counts + hide an empty secondary section.
+          var fCount = focusGrid.querySelectorAll('.ov-card:not([style*="display: none"])').length;
+          var sCount = secGrid.querySelectorAll('.ov-card:not([style*="display: none"])').length;
+          var fc = document.getElementById('ov-focus-count');
+          if (fc) fc.textContent = String(fCount);
+          var sc = document.getElementById('ov-secondary-count');
+          if (sc) sc.textContent = String(sCount);
+          var secWrap = document.getElementById('ov-secondary-wrap');
+          if (secWrap) secWrap.classList.toggle('ov-section-empty', sCount === 0);
         }
         
         window.globalHandleNextAction = function() {
@@ -2225,26 +3011,112 @@
           card.style.boxShadow = '0 0 0 2px rgba(255,118,117,0.5)';
           setTimeout(function() { card.style.boxShadow = ''; }, 1200);
         };
+
+        // Hero score badge → scroll to the full Trip Score card + flash it
+        window.globalScrollToScore = function() {
+          var card = document.getElementById('ov-score-card');
+          if (!card) return;
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          card.style.transition = 'box-shadow 0.3s ease';
+          card.style.boxShadow = '0 0 0 2px rgba(241,196,15,0.6)';
+          setTimeout(function() { card.style.boxShadow = ''; }, 1200);
+        };
         
+        // Context-relevant primary action — the hero button dispatches here and
+        // does the right thing for the current step instead of a single "deploy".
+        window.globalPrimaryAction = function() {
+          if (tripState === 'active') { globalFinishMission(); return; }
+          if (tripState === 'complete') { globalHandleDebriefStep(); return; }
+          // pre-deploy
+          if (!weatherConfirmed) {
+            var totalWarn = (tripWarnings.high || 0) + (tripWarnings.med || 0);
+            if (totalWarn > 0) {
+              // Warnings present → make them review before acknowledging.
+              globalShowToast('Review your warnings', 'Check the ' + totalWarn + ' advisory item(s) below, then acknowledge.');
+              globalScrollToInsights();
+            } else {
+              // Clean forecast → fast-path one-tap acknowledge.
+              globalConfirmWeather();
+            }
+            return;
+          }
+          if (!packedComplete) {
+            // Guide to packing.
+            showPanel('gear');
+            globalShowToast('Pack your gear', 'Add the ' + itemsRemaining + ' recommended item(s) to continue.');
+            return;
+          }
+          // Cleared → deploy.
+          globalDeployMission();
+        };
+
         // Deploy button handler
         window.globalDeployMission = function() {
           if (tripState === 'pre-deploy') {
+            if (!weatherConfirmed) {
+              // Locked: guide the user to review + acknowledge the forecast
+              globalShowToast('Review the weather first', 'Check the forecast & warnings, then acknowledge to continue.');
+              showPanel('briefing');
+              return;
+            }
             if (!packedComplete) {
               // Locked: guide the user to finish packing
-              globalShowToast('Finish packing first', 'Pack ' + itemsRemaining + ' more item(s) to unlock deploy.');
+              globalShowToast('Finish packing first', 'Pack ' + itemsRemaining + ' more item(s) to get started.');
               showPanel('gear');
               return;
             }
             tripState = 'active';
             globalUpdateTripUI();
-            globalShowToast('Mission deployed', 'Trip is now active. Stay safe out there.');
+            globalShowToast('Trip started', 'Your trip is now in progress. Have a great hike!');
           } else if (tripState === 'active') {
-            globalShowToast('Mission active', 'Tracking your progress. Log entries in Journal.');
+            globalFinishMission();
           } else if (tripState === 'complete') {
-            tripState = 'pre-deploy';
-            globalUpdateTripUI();
-            globalShowToast('Mission reopened', 'You can now edit the trip plan again.');
+            globalReopenMission();
           }
+        };
+
+        // Finish an active mission → wraps up the trip + shows the debrief.
+        window.globalFinishMission = function() {
+          if (tripState !== 'active') return;
+          tripState = 'complete';
+          globalUpdateTripUI();
+          var debrief = document.getElementById('ov-debrief-card');
+          if (debrief) debrief.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          globalShowToast('Trip complete', 'Nice work! Your trip summary is ready to review.');
+        };
+
+        // Reopen a completed trip → back to planning (reset gates).
+        window.globalReopenMission = function() {
+          tripState = 'pre-deploy';
+          globalUpdateTripUI();
+          globalShowToast('Trip reopened', 'You can now edit the trip plan again.');
+        };
+
+        // Debrief roadmap step → jump to the debrief once complete, else nudge.
+        window.globalHandleDebriefStep = function() {
+          if (tripState === 'complete') {
+            var debrief = document.getElementById('ov-debrief-card');
+            if (debrief) debrief.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } else if (tripState === 'active') {
+            globalShowToast('Trip in progress', 'Finish the trip to see your summary.');
+          } else {
+            globalShowToast('Not on the trail yet', 'Start and complete the trip to see your summary.');
+          }
+        };
+
+        // Acknowledge the forecast → unlocks the packing step + reorders the grid
+        window.globalConfirmWeather = function() {
+          if (weatherConfirmed) return;
+          weatherConfirmed = true;
+
+          // Weather card: badge + acknowledge button reflect the confirmed state
+          var wxBadge = document.getElementById('ov-weather-badge');
+          if (wxBadge) { wxBadge.className = 'ov-badge success'; wxBadge.textContent = 'Confirmed'; }
+          var wxBtn = document.getElementById('ov-confirm-weather');
+          if (wxBtn) wxBtn.style.display = 'none';
+
+          globalUpdateTripUI();
+          globalShowToast('Forecast acknowledged', 'Weather reviewed. Finish packing to get started.');
         };
 
         // Simulate finishing packing → unlocks deploy
@@ -2281,7 +3153,7 @@
           if (finishBtn) finishBtn.style.display = 'none';
 
           globalUpdateTripUI();
-          globalShowToast('Gear complete', 'All 14 items packed. Deploy is now unlocked.');
+          globalShowToast('Gear complete', 'All 14 items packed. You\u0027re ready to start.');
         };
         
         window.globalShowToast = function(title, message) {
@@ -2563,6 +3435,31 @@
           }
         };
 
+        // Quick Add Note from the Overview → writes to the journal + reflects
+        // in the Latest Journal card and the journal panel's latest entry.
+        window.globalQuickAddNote = function() {
+          var input = document.getElementById('ov-note-input');
+          if (!input) return;
+          var text = input.value.trim();
+          if (!text) { input.focus(); return; }
+          var time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+          // Latest Journal card on the overview
+          var latestPrimary = document.getElementById('ov-latest-note');
+          if (latestPrimary) latestPrimary.textContent = text;
+          var latestTime = document.getElementById('ov-latest-note-time');
+          if (latestTime) latestTime.textContent = 'Last entry — just now · ' + time;
+
+          // Journal inspector panel latest note (if present)
+          var latestNote = document.querySelector('.at-latest-note');
+          if (latestNote) {
+            latestNote.innerHTML = '<div style="font-size: 12px; line-height: 1.5; color: var(--text-primary);">' + text + '<div class="muted" style="font-size: 10px; margin-top: 8px;">— just now · ' + time + '</div></div>';
+          }
+
+          input.value = '';
+          globalShowToast('Note added', 'Saved to your trip journal.');
+        };
+
         window.globalCloseBriefingDetail = function() {
           var detailView = document.getElementById('briefing-detail-view');
           var overview = document.getElementById('briefing-overview');
@@ -2589,15 +3486,13 @@
           if (!section) return;
           section.classList.toggle('collapsed');
         };
-        // Overview is the default view: inspector closed, all panels hidden.
-        if (briefingPanel) briefingPanel.style.display = 'none';
-        if (gearPanel) gearPanel.style.display = 'none';
-        if (journalPanel) journalPanel.style.display = 'none';
-        if (hydrationPanel) hydrationPanel.style.display = 'none';
-        if (inspector) inspector.style.display = 'none';
+        // Initial paint: render full trip UI (state badge, deploy button,
+        // roadmap, hero warning strip, and hide the Timer card pre-deploy).
+        globalUpdateTripUI();
 
-        // Initial paint: render hero warning strip from tripWarnings.
-        globalUpdateHeroWarnings();
+        // The inspector always keeps a panel open on the Mission Overview.
+        // Open the Briefing by default.
+        showPanel('briefing');
 
         // Journal input handler
         if (addNoteBtn && noteInput) {
