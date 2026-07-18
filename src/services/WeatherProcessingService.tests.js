@@ -78,7 +78,7 @@ function loadJson5Fixture(absolutePath) {
 // this Node-side test (running via vm.runInContext, not a real browser), we
 // load the canonical JSON5s directly from disk and stash them on the sandbox
 // so the rule logic runs against the SAME shape production sees.
-const fixturesDir = path.join(__dirname, 'fixtures');
+const fixturesDir = path.join(__dirname, '..', '..', 'fixtures');
 const WGEAR_CONFIG_FROM_FIXTURE = loadJson5Fixture(path.join(fixturesDir, 'weather-gear-config.json5'));
 const SCORE_THRESHOLDS_FROM_FIXTURE = loadJson5Fixture(path.join(fixturesDir, 'score-thresholds.json5'));
 
@@ -118,7 +118,7 @@ vm.createContext(sandbox);
 // already provided as sandbox globals above, and the body-level
 // `export const` becomes a plain `const` whose identifier is re-published
 // as `globalThis.WeatherProcessingService` by the suffix appended below.
-const SOURCE_PATH = path.join(__dirname, 'src/services/WeatherProcessingService.mjs');
+const SOURCE_PATH = path.join(__dirname, 'WeatherProcessingService.mjs');
 let source = fs.readFileSync(SOURCE_PATH, 'utf8');
 source = source.replace(/^\s*import\s+[^;]+;\s*$/gm, '');  // strip ESM imports
 source = source.replace(/^\s*export\s+/gm, '');            // strip "export " kw

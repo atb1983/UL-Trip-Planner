@@ -69,22 +69,18 @@ class SimpleTester {
 
 const sandbox = {
   console,
+  __dirname: path.join(__dirname, '..'),
   // The renderer reads THEME.GEAR_CATEGORIES['navigation'].color for an
   // unused `navColor` const in render(); provide a stub so the lookup
   // resolves without a ReferenceError.
   THEME: { GEAR_CATEGORIES: { 'navigation': { color: '#3498db' } } }
 };
 vm.createContext(sandbox);
-const source = fs.readFileSync(path.join(__dirname, '..', 'Component_Inspiration.mjs'), 'utf8');
-// The source declares `InspirationComponent` with `const`, which is
-// captured by the SCRIPT's lexical scope only (per Node's vm semantics);
-// it does NOT propagate to the contextObject (sandbox). To make the
-// renderer accessible from outside the script boundary, append an
-// explicit assignment to `globalThis`. Inside the VM `globalThis` IS
-// the sandbox, so this single line bridges script-scope-out to sandbox.
-// The RHS `InspirationComponent` still resolves within the same
-// runInContext call because top-level const bindings are visible to
-// any inner code that runs in that script.
+let source = fs.readFileSync(path.join(__dirname, '..', 'Component_Inspiration.mjs'), 'utf8');
+// Strip ESM imports/exports for vm.runInContext compatibility
+source = source.replace(/^\s*import\b[^;\n]*;/gm, '');
+source = source.replace(/\bexport\s+const\s+InspirationComponent\b/g, 'const InspirationComponent');
+source = source.replace(/\bimport\.meta\.dirname\b/g, '__dirname');
 const exportedSource = source + '\n;globalThis.InspirationComponent = InspirationComponent;\n';
 vm.runInContext(exportedSource, sandbox);
 

@@ -800,6 +800,8 @@
         rowTags.forEach(t => { if (t) tagsSet.add(t); });
       } catch (e) { }
     });
+    const presets = ['ultralight', 'coldweather', 'waterproof', 'cooking', 'sleep-system', 'shelter', 'first-aid', 'apparel', 'electronics'];
+    presets.forEach(p => tagsSet.add(p));
     window._allAvailableGearTags = tagsSet;
 
     const brandDatalistOptions = Array.from(brandsSet).sort().map(b => `<option value="${b.replace(/"/g, '&quot;')}">`).join('');

@@ -120,6 +120,7 @@ function getPreviewSvg(activityText, isSleep, gear, hasDog = false) {
     `;
 
     actionFigureSvg = `
+      <!-- Realistic Cycling Silhouette -->
       <circle cx="70" cy="142" r="22" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5" />
       <circle cx="150" cy="142" r="22" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="2.5" />
       <polyline points="70,142 110,142 135,108 95,108 70,142" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2" />
@@ -130,8 +131,8 @@ function getPreviewSvg(activityText, isSleep, gear, hasDog = false) {
 
       <circle cx="106" cy="52" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
       <path d="M 86 64 C 92 60 98 56 104 60 C 110 64 112 72 108 80 C 104 88 98 94 92 102 Q 82 98, 80 84 C 78 72 82 66 86 64 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
-      <ellipse cx="94" cy="66" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
-      <ellipse cx="86" cy="98" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+      <ellipse cx="94" cy="66" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" /> <!-- Phase 18.2 -->
+      <ellipse cx="86" cy="98" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" /> <!-- Phase 18.2 -->
       <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
       <path d="M 94 66 C 104 70 114 74 124 82" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
       <path d="M 86 98 Q 94 118, 102 136" fill="none" stroke="${gear.bottom !== '-' ? '#3498db' : 'rgba(255,255,255,0.25)'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
@@ -152,11 +153,12 @@ function getPreviewSvg(activityText, isSleep, gear, hasDog = false) {
     `;
 
     actionFigureSvg = `
+      <!-- Realistic Running Silhouette -->
       <circle cx="112" cy="40" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
       <path d="M 92 56 C 96 50 102 46 108 48 C 114 50 118 58 116 68 C 114 78 110 88 104 96 Q 94 92, 90 80 C 88 72 90 62 92 56 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
-      <ellipse cx="94" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
-      <ellipse cx="106" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
-      <ellipse cx="102" cy="54" rx="3" ry="3" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+      <ellipse cx="94" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" /> <!-- Phase 18.2 -->
+      <ellipse cx="106" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" /> <!-- Phase 18.2 -->
+      <ellipse cx="102" cy="54" rx="3" ry="3" fill="rgba(255,255,255,0.25)" pointer-events="none" /> <!-- Phase 18.2 -->
       <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
       <path d="M 102 54 C 112 60, 118 68, 114 80" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
       <path d="M 102 54 C 94 60, 88 68, 92 78" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="10" stroke-linecap="round" />
@@ -181,15 +183,16 @@ function getPreviewSvg(activityText, isSleep, gear, hasDog = false) {
     `;
 
     actionFigureSvg = `
+      <!-- Realistic Hiker Silhouette -->
       <line x1="72" y1="65" x2="68" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
       <line x1="126" y1="68" x2="128" y2="152" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" />
 
       <circle cx="100" cy="42" r="10" fill="rgba(241,196,15,0.15)" stroke="${gear.accessories !== '-' ? '#f1c40f' : 'rgba(241,196,15,0.4)'}" stroke-width="2" />
       <path d="M 84 54 C 88 48 94 46 100 48 C 106 50 110 56 108 66 C 106 76, 102 86, 96 94 Q 88 90, 84 78 C 82 72 82 62 84 54 Z" fill="${(gear.active !== '-' || gear.shell !== '-') ? 'rgba(46,204,113,0.25)' : 'rgba(255,255,255,0.12)'}" stroke="${(gear.active !== '-' || gear.shell !== '-') ? '#2ecc71' : 'rgba(255,255,255,0.35)'}" stroke-width="2.5" />
-      <ellipse cx="94" cy="56" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
-      <ellipse cx="106" cy="56" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
-      <ellipse cx="88" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
-      <ellipse cx="112" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" />
+      <ellipse cx="94" cy="56" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" /> <!-- Phase 18.2 -->
+      <ellipse cx="106" cy="56" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" /> <!-- Phase 18.2 -->
+      <ellipse cx="88" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" /> <!-- Phase 18.2 -->
+      <ellipse cx="112" cy="94" rx="3.5" ry="3.5" fill="rgba(255,255,255,0.25)" pointer-events="none" /> <!-- Phase 18.2 -->
       <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
       <path d="M 94 56 C 84 64, 76 68, 70 68" fill="none" stroke="${gear.gloves !== '-' ? 'rgba(230,126,34,0.45)' : 'rgba(255,255,255,0.12)'}" stroke-width="8" stroke-linecap="round" />
       <path d="M 106 56 C 116 64, 124 68, 130 68" fill="none" stroke="${gear.gloves !== '-' ? '#e67e22' : 'rgba(255,255,255,0.25)'}" stroke-width="12" stroke-linecap="round" />
@@ -960,7 +963,7 @@ function globalShowGearPreview(params) {
         hs.classList.add('active-hotspot');
       } else {
         hs.classList.add('empty');
-        if (hs.tagName === 'circle' && hs.hasAttribute('cx') && hs.hasAttribute('cy')) {
+        if (hs.tagName === 'circle' && hs.hasAttribute('cx') && hs.hasAttribute('cy')) { // Phase 18.4
           const warn = document.createElementNS('http://www.w3.org/2000/svg', 'text');
           warn.setAttribute('x', String(parseFloat(hs.getAttribute('cx')) + 9));
           warn.setAttribute('y', String(parseFloat(hs.getAttribute('cy')) - 9));

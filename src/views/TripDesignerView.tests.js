@@ -282,10 +282,11 @@ function buildSandbox(opts) {
     URLSearchParams,
     document: mockDoc,
     window: win,
+    localStorage: localStorageMock,
     Date: Date,
   };
   vm.createContext(sb);
-  return { sandbox: sb, canvas: canvas, win: win };
+  return { sandbox: sb, canvas: canvas, win: win, localStorage: localStorageMock };
 }
 
 function minimalI18nDict() {

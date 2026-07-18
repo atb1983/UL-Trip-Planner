@@ -11,6 +11,56 @@ export var Component_AllGearManager = {
     const hasItems = items && items.length > 0;
     const itemsList = hasItems ? items : [];
 
+    // Calculate summary statistics
+    const baseItems = itemsList.filter(i => !i.markedAsWeightType);
+    const wornItems = itemsList.filter(i => i.markedAsWeightType === 1);
+    const consumableItems = itemsList.filter(i => i.markedAsWeightType === 2);
+
+    const baseWeight = baseItems.reduce((sum, i) => sum + (Number(i.weight) || 0), 0);
+    const wornWeight = wornItems.reduce((sum, i) => sum + (Number(i.weight) || 0), 0);
+    const consumableWeight = consumableItems.reduce((sum, i) => sum + (Number(i.weight) || 0), 0);
+    const totalWeight = baseWeight + wornWeight + consumableWeight;
+
+    const formatWeight = (wG) => {
+      if (currentWeightUnit === 'oz') {
+        const totalOz = wG * 0.035274;
+        if (totalOz >= 16) {
+          return `${(totalOz / 16).toFixed(2)} lb`;
+        }
+        return `${totalOz.toFixed(1)} oz`;
+      } else {
+        if (wG >= 1000) {
+          return `${(wG / 1000).toFixed(2)} kg`;
+        }
+        return `${wG} g`;
+      }
+    };
+
+    const summaryHtml = `
+      <div class="gc-summary" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px;">
+        <div class="gc-sum-cell" style="background: rgba(0,0,0,0.22); border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px;">
+          <span class="gc-sum-k" style="font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-mute, rgba(255,255,255,0.55)); display: inline-flex; align-items: center; gap: 5px;"><span class="gc-wt-badge pack" style="background: rgba(52, 152, 219, 0.12); color: #3498db; padding: 2px 6px; border-radius: 4px;">Pack</span> Base</span>
+          <span class="gc-sum-v" id="gc-sum-base-val" style="font-family: 'Outfit'; font-weight: 850; font-size: 17px;">${formatWeight(baseWeight)}</span>
+          <span class="gc-sum-n" id="gc-sum-base-count" style="font-size: 10px; color: var(--text-mute, rgba(255,255,255,0.55));">${baseItems.length} items</span>
+        </div>
+        <div class="gc-sum-cell" style="background: rgba(0,0,0,0.22); border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px;">
+          <span class="gc-sum-k" style="font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-mute, rgba(255,255,255,0.55)); display: inline-flex; align-items: center; gap: 5px;"><span class="gc-wt-badge worn" style="background: rgba(46, 204, 113, 0.12); color: #2ecc71; padding: 2px 6px; border-radius: 4px;">Worn</span> On body</span>
+          <span class="gc-sum-v" id="gc-sum-worn-val" style="font-family: 'Outfit'; font-weight: 850; font-size: 17px;">${formatWeight(wornWeight)}</span>
+          <span class="gc-sum-n" id="gc-sum-worn-count" style="font-size: 10px; color: var(--text-mute, rgba(255,255,255,0.55));">${wornItems.length} items</span>
+        </div>
+        <div class="gc-sum-cell" style="background: rgba(0,0,0,0.22); border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px;">
+          <span class="gc-sum-k" style="font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-mute, rgba(255,255,255,0.55)); display: inline-flex; align-items: center; gap: 5px;"><span class="gc-wt-badge consumable" style="background: rgba(245, 158, 11, 0.12); color: #f1c40f; padding: 2px 6px; border-radius: 4px;">Consumable</span> Food/fuel</span>
+          <span class="gc-sum-v" id="gc-sum-consumable-val" style="font-family: 'Outfit'; font-weight: 850; font-size: 17px;">${formatWeight(consumableWeight)}</span>
+          <span class="gc-sum-n" id="gc-sum-consumable-count" style="font-size: 10px; color: var(--text-mute, rgba(255,255,255,0.55));">${consumableItems.length} items</span>
+        </div>
+        <div class="gc-sum-cell total" style="background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(16,185,129,0.05)); border-color: rgba(6,182,212,0.25); display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px;">
+          <span class="gc-sum-k" style="font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-mute, rgba(255,255,255,0.55));">Total pack-out</span>
+          <span class="gc-sum-v" id="gc-sum-total-val" style="font-family: 'Outfit'; font-weight: 850; font-size: 17px;">${formatWeight(totalWeight)}</span>
+          <span class="gc-sum-n" id="gc-sum-total-count" style="font-size: 10px; color: var(--text-mute, rgba(255,255,255,0.55));">${itemsList.length} items</span>
+        </div>
+      </div>
+    `;
+
     if (itemsList.length === 0) {
       return `
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -493,6 +543,10 @@ export var Component_AllGearManager = {
 
       return `
         <tr class="agm-gear-row"
+            onclick="window.globalHandleRowClick(this, event)"
+            style="cursor: pointer;"
+            data-id="${item.id || ''}"
+            data-price="${escapeHtmlAttr(item.price || '')}"
             data-index="${idx}"
             data-name="${escapeHtmlAttr(item.name)}"
             data-display="${escapeHtmlAttr(item.displayName || '')}"
@@ -623,7 +677,9 @@ export var Component_AllGearManager = {
 
         return `
           <div class="agm-gear-row agm-gear-card" 
+            onclick="window.globalHandleRowClick(this, event)"
             data-id="${item.id}"
+            data-price="${escapeHtmlAttr(item.price || '')}"
             data-index="${idx}"
             data-name="${escapeHtmlAttr(item.name)}"
             data-display="${escapeHtmlAttr(item.displayName || '')}"
@@ -640,7 +696,7 @@ export var Component_AllGearManager = {
             data-weight-type="${item.markedAsWeightType || 0}"
             data-tags="${escapeHtmlAttr(JSON.stringify(tagsList))}"
             data-search="${escapeHtmlAttr(searchStr)}"
-            style="background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; backdrop-filter: blur(8px); transition: all 0.2s ease;">
+            style="background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; backdrop-filter: blur(8px); transition: all 0.2s ease; cursor: pointer;">
             
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
               <div style="display: flex; align-items: center; gap: 8px;">
@@ -809,6 +865,27 @@ export var Component_AllGearManager = {
 
         <!-- Right Side: Toolbar & Table -->
         <div class="agm-table-column">
+          <!-- gc-head -->
+          <div class="gc-head" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.06);">
+            <div>
+              <div class="eyebrow" style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-mute, rgba(255,255,255,0.55)); letter-spacing: 0.5px;">Master Inventory</div>
+              <div class="gc-head-total" style="font-size: 13px; font-weight: 600; color: #fff; margin-top: 2px;">
+                <span id="gc-head-total-count">${itemsList.length}</span> items · 
+                <span id="gc-head-base-wt" class="gc-total-base">${formatWeight(baseWeight)} base</span> · 
+                <span id="gc-head-total-wt">${formatWeight(totalWeight)} total</span>
+              </div>
+            </div>
+            <div class="gc-head-actions" style="display: flex; gap: 8px;">
+              <div class="gc-unit-toggle gc-unit-global" role="group" aria-label="Weight unit" style="display: flex; background: rgba(0,0,0,0.2); border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 8px; padding: 2px;">
+                <button type="button" class="agm-unit-btn ${currentWeightUnit === 'g' ? 'active-unit' : ''}" onclick="window.globalSetWeightUnit('g')" style="background: transparent; border: none; color: var(--text-soft, #cdd6f4); padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 6px; cursor: pointer;">g</button>
+                <button type="button" class="agm-unit-btn ${currentWeightUnit === 'oz' ? 'active-unit' : ''}" onclick="window.globalSetWeightUnit('oz')" style="background: transparent; border: none; color: var(--text-soft, #cdd6f4); padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 6px; cursor: pointer;">oz</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- gc-summary -->
+          ${summaryHtml}
+
           <div class="agm-toolbar">
             <div class="agm-toolbar-row agm-top-row">
               <div class="agm-search-wrap">
@@ -845,6 +922,43 @@ export var Component_AllGearManager = {
 
           <div class="gear-manager-container">
             ${tableHtml}
+          </div>
+
+          <!-- Drawer: gc-drawer (item detail/edit, slide over from right) -->
+          <div class="gc-dialog" id="gc-drawer" aria-hidden="true" style="position: fixed; inset: 0; z-index: 9600; display: none; align-items: center; justify-content: flex-end; padding: 0;">
+            <div class="gc-dialog-backdrop" onclick="window.globalCloseGcDrawer()" style="position: absolute; inset: 0; background: rgba(2,6,23,0.7); backdrop-filter: blur(3px);"></div>
+            <div class="gc-dialog-card drawer" style="position: relative; height: 100%; border-radius: 16px 0 0 16px; width: 420px; max-width: 90vw; background: var(--color-bg, #0f121e); border-left: 1px solid var(--border-soft); box-shadow: -10px 0 30px rgba(0,0,0,0.5); display: flex; flex-direction: column;" role="dialog" aria-modal="true" aria-label="Item details">
+              <div class="gc-dialog-head" style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 0;">
+                <div class="gc-dialog-title" style="font-family: 'Outfit'; font-weight: 850; font-size: 18px;">ℹ️ Item details</div>
+                <button class="gc-dialog-x" onclick="window.globalCloseGcDrawer()" style="background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border-soft); color: var(--text-mute); width: 28px; height: 28px; border-radius: 8px; cursor: pointer;">✕</button>
+              </div>
+              <div class="gc-dialog-body" style="padding: 20px; flex: 1; overflow-y: auto;">
+                <div style="display:flex; gap:16px; align-items:center; margin-bottom:20px;">
+                  <div id="gcd-img" style="width:72px; height:72px; border-radius:12px; background:rgba(255,255,255,0.04); border:1px solid var(--border-soft); display:flex; align-items:center; justify-content:center; font-size:32px;">🏕️</div>
+                  <div>
+                    <div id="gcd-brand" style="font-size:11px; text-transform:uppercase; color:var(--text-mute); font-weight:700;">Zpacks</div>
+                    <div id="gcd-name" style="font-family:'Outfit'; font-weight:850; font-size:18px; color:#fff;">Plex Solo</div>
+                  </div>
+                </div>
+                <div class="mini-section" style="margin-bottom: 20px;">
+                  <div class="mini-h" style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-mute); border-bottom: 1px solid var(--border-soft); padding-bottom: 6px; margin-bottom: 10px;"><span>Specs</span></div>
+                  <table class="mini-table" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);"><td style="padding: 6px 0; color: var(--text-mute);">Weight</td><td class="wt" id="gcd-weight" style="padding: 6px 0; text-align: right; font-weight: 600;">538 g</td></tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);"><td style="padding: 6px 0; color: var(--text-mute);">Category</td><td class="wt" id="gcd-cat" style="padding: 6px 0; text-align: right; font-weight: 600;">SHELTER</td></tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);"><td style="padding: 6px 0; color: var(--text-mute);">Type</td><td class="wt" id="gcd-type" style="padding: 6px 0; text-align: right; font-weight: 600;">Pack</td></tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);"><td style="padding: 6px 0; color: var(--text-mute);">Price</td><td class="wt" id="gcd-price" style="padding: 6px 0; text-align: right; font-weight: 600;">$599</td></tr>
+                  </table>
+                </div>
+                <div class="mini-section">
+                  <div class="mini-h" style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-mute); border-bottom: 1px solid var(--border-soft); padding-bottom: 6px; margin-bottom: 10px;"><span>Description</span></div>
+                  <p id="gcd-desc" style="font-size:12px; line-height:1.5; color:var(--text-mute); margin: 0;">Ultralight 1-person dyneema shelter.</p>
+                </div>
+              </div>
+              <div class="gc-dialog-foot" style="display: flex; gap: 8px; padding: 20px;">
+                <button class="btn" id="gcd-edit" style="flex:1; padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer;">✎ Edit item</button>
+                <button class="btn danger" id="gcd-delete" style="flex:1; padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer; background: #e74c3c; color: #fff; border: none;">🗑️ Delete</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

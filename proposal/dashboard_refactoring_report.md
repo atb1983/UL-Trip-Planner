@@ -238,11 +238,11 @@ PR-P.* and PR-G.* ────────────────────�
 ### Sprint 4 — Gear surfaces *(after Sprint 1; can overlap Sprint 3 tail)*
 **Goal:** the two most interactive surfaces. Sequential within the sprint because `PR-G.2`/`PR-G.3` reuse dialog patterns from `PR-G.1`.
 
-| PR | Depends on | Parallel? |
-|---|---|---|
-| `PR-G.1` — Gear Closet master inventory (views, summary, g/oz, drawer) | `PR-S.2` | — |
-| `PR-G.2` — Add/Edit gear dialog (`gc-dialog`) | `PR-G.1` | ✅ with `PR-G.3` |
-| `PR-G.3` — Gear Optimizer table + swap + rule editor | `PR-S.2`, (patterns from `PR-G.1`) | ✅ with `PR-G.2` |
+| PR | Depends on | Parallel? | Status |
+|---|---|---|---|
+| `PR-G.1` — Gear Closet master inventory (views, summary, g/oz, drawer) | `PR-S.2` | — | Completed |
+| `PR-G.2` — Add/Edit gear dialog (`gc-dialog`) | `PR-G.1` | ✅ with `PR-G.3` | Completed |
+| `PR-G.3` — Gear Optimizer table + swap + rule editor | `PR-S.2`, (patterns from `PR-G.1`) | ✅ with `PR-G.2` | Completed |
 
 **Exit gate:** closet view switch + unit toggle + row→drawer; add/edit round-trips via `GearRepository`; swap saves an override via `openLogicTunerModal`; rule editor persists via `GearLogicService`.
 
@@ -251,9 +251,9 @@ PR-P.* and PR-G.* ────────────────────�
 ### Sprint 5 — States & gating *(after Sprints 3 & 4)*
 **Goal:** wire the cross-cutting states that reference sheets + pro-only widgets.
 
-| PR | Depends on | Parallel? |
-|---|---|---|
-| `PR-S.3` — Scenarios, banners, Basic/Pro gating | sheets (S3) + pro widgets (S2/S4) | — |
+| PR | Depends on | Parallel? | Status |
+|---|---|---|---|
+| `PR-S.3` — Scenarios, banners, Basic/Pro gating | sheets (S3) + pro widgets (S2/S4) | — | Pending |
 
 **Exit gate:** scenario switcher reproduces active-trip / no-location / missing-key / new-user; tier toggle hides/shows every `.pro-only` surface; banners render inside `.hero`.
 
@@ -262,9 +262,9 @@ PR-P.* and PR-G.* ────────────────────�
 ### Sprint 6 — Parity & hardening *(last)*
 **Goal:** exact visual parity + build verification.
 
-| PR | Depends on | Parallel? |
-|---|---|---|
-| `PR-Q.1` — Parity audit & quality gate | everything | — |
+| PR | Depends on | Parallel? | Status |
+|---|---|---|---|
+| `PR-Q.1` — Parity audit & quality gate | everything | — | Pending |
 
 **Exit gate:** `npm run build` clean; side-by-side parity across all 13 sheets, 5 dialogs, and every scenario; fonts/margins/hover states synced.
 

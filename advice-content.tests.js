@@ -247,7 +247,9 @@ async function runTests() {
     // Strip <? ... ?> GAS template tags from AdviceEngine.js so the vm parser
     // doesn't choke. AdviceEngine.js has none in practice, but the strip is
     // harmless and matches the parse-guard pattern in api.service.tests.js.
-    const stripped = engineSrc.replace(/<\?[^>]+>/g, 'null');
+    let stripped = engineSrc.replace(/<\?[^>]+>/g, 'null');
+    stripped = stripped.replace(/^\s*import\b[^;\n]*;/gm, '');
+    stripped = stripped.replace(/^\s*export\s+/gm, '');
     vm.runInContext(stripped + '\n;globalThis.getRandomULTip = getRandomULTip;\n', sandbox);
 
     // Determinism: stub Math.random to always return 0 so the tip picker
@@ -277,7 +279,9 @@ async function runTests() {
       window: { /* ADVICE_CONTENT intentionally NOT set */ },
     };
     vm.createContext(sandbox);
-    const stripped = engineSrc.replace(/<\?[^>]+>/g, 'null');
+    let stripped = engineSrc.replace(/<\?[^>]+>/g, 'null');
+    stripped = stripped.replace(/^\s*import\b[^;\n]*;/gm, '');
+    stripped = stripped.replace(/^\s*export\s+/gm, '');
     vm.runInContext(stripped + '\n;globalThis.getRandomULTip = getRandomULTip;\n', sandbox);
     // Now poke the bare global onto the sandbox (mirrors the GAS
     // auto-include semantics: a top-level `const ADVICE_CONTENT = {...}`
@@ -307,7 +311,9 @@ async function runTests() {
       window: { /* ADVICE_CONTENT NOT set */ },
     };
     vm.createContext(sandbox);
-    const stripped = engineSrc.replace(/<\?[^>]+>/g, 'null');
+    let stripped = engineSrc.replace(/<\?[^>]+>/g, 'null');
+    stripped = stripped.replace(/^\s*import\b[^;\n]*;/gm, '');
+    stripped = stripped.replace(/^\s*export\s+/gm, '');
     vm.runInContext(stripped + '\n;globalThis.getRandomULTip = getRandomULTip;\n', sandbox);
     // No ADVICE_CONTENT global, no window.ADVICE_CONTENT — the
     // hard-coded fallback should fire.

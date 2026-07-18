@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const SERVICE_PATH = path.resolve(__dirname, 'src/services/WindowNetworkMonitorService.mjs');
+const SERVICE_PATH = path.resolve(__dirname, 'WindowNetworkMonitorService.mjs');
 const SERVICE_SRC = fs.readFileSync(SERVICE_PATH, 'utf8');
 // vm can't execute ESM `export` as classic-script — strip both forms,
 // leaving the `window.NetworkMonitor = NetworkMonitor` attachment at the
