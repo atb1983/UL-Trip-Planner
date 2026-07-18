@@ -247,7 +247,16 @@
   .widget:hover { transform: translateY(-2px); border-color: rgba(16,185,129,0.25); box-shadow: 0 12px 30px rgba(16,185,129,0.10); }
   .widget.featured { grid-column: span 2; min-height: 240px; }
   .widget .w-h { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-  .clickable-widget .activity-item { cursor: pointer; }
+  .clickable-widget .activity-item { cursor: pointer; border-radius: 9px; padding: 6px 8px; outline: none; transition: background .12s, box-shadow .12s; }
+  .clickable-widget .activity-item:hover { background: rgba(255,255,255,0.045); }
+  .clickable-widget .activity-item:focus-visible { background: rgba(6,182,212,0.10); box-shadow: inset 0 0 0 1.5px rgba(6,182,212,0.5); }
+  .widget[data-cat] { transition: all 0.25s cubic-bezier(0.25,0.8,0.25,1); }
+  .widget.filtered-out { display: none; }
+  .pill { user-select: none; }
+  .pill:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.18); }
+  .pill.on { background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+  .widget-cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; border: none; border-radius: 10px; padding: 10px 14px; font-family: inherit; font-weight: 800; font-size: 11.5px; cursor: pointer; box-shadow: 0 4px 14px rgba(16,185,129,0.4); }
+  .widget-cta:hover { filter: brightness(1.08); }
   .widget-empty-state {
     text-align: center;
     padding: 10px;
@@ -779,27 +788,91 @@
   .ach-badge-strip .ach { aspect-ratio: 1; width: 40px; border-radius: 10px; font-size: 18px; }
 
   /* Panel 5 — Gear Optimizer */
-  .opt-grid { display: grid; grid-template-columns: 300px 1fr; gap: 14px; }
-  .opt-list { background: rgba(0,0,0,0.20); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
-  .opt-rule { padding: 10px 12px; border-radius: 8px; cursor: pointer; margin-bottom: 4px; }
-  .opt-rule:hover { background: rgba(255,255,255,0.03); }
-  .opt-rule.on { background: rgba(6,182,212,0.10); border: 1px solid rgba(6,182,212,0.30); }
-  .opt-rule .orn { font-weight: 700; font-size: 12px; }
-  .opt-rule .ord { font-size: 10px; color: var(--text-tertiary); }
-  .opt-detail { background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
-  .opt-cond { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
-  .opt-cond-cell { background: rgba(0,0,0,0.20); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-  .opt-cond-cell label { display: block; font-size: 9px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 4px; }
-  .opt-cond-cell .val { font-family: 'Outfit'; font-weight: 850; font-size: 16px; }
-  .opt-cond-cell .range { font-size: 10px; color: var(--text-tertiary); }
-  .opt-result { background: linear-gradient(135deg, rgba(16,185,129,0.06), rgba(6,182,212,0.04)); border: 1px solid rgba(16,185,129,0.20); border-radius: 10px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; }
-  .opt-status { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
-  .opt-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; }
-  .opt-status.on { color: var(--success); }
-  .opt-status.on::before { background: var(--success); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
-  .opt-status.off { color: var(--text-tertiary); }
-  .opt-status.off::before { background: var(--text-tertiary); }
-  @media (max-width: 720px) { .opt-grid { grid-template-columns: 1fr; } }
+  .go-hint { font-size: 11px; color: var(--text-secondary); background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-radius: 10px; padding: 8px 12px; margin: 0 0 14px; line-height: 1.5; }
+  .go-hint b { color: var(--text-primary); }
+  .go-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: rgba(255,255,255,0.02); }
+  .go-table { width: 100%; border-collapse: collapse; min-width: 760px; }
+  .go-table thead th { text-align: left; font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); padding: 10px 12px; background: rgba(0,0,0,0.25); position: sticky; top: 0; z-index: 1; }
+  .go-table thead th:first-child { border-top-left-radius: 14px; }
+  .go-table tbody tr { border-top: 1px solid var(--border); transition: background .12s; }
+  .go-row:hover { background: rgba(255,255,255,0.035); }
+  .go-table td { padding: 9px 12px; font-size: 12px; vertical-align: middle; }
+  .go-act { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 12px; padding: 3px 8px; border-radius: 999px; }
+  .go-act.hiking { background: rgba(34,197,94,0.12); color: #6ee7b7; }
+  .go-act.alpine { background: rgba(239,68,68,0.12); color: #fca5a5; }
+  .go-act.trailrun { background: rgba(168,85,247,0.12); color: #d8b4fe; }
+  .go-temp { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11px; }
+  .go-temp.cold { background: rgba(56,189,248,0.14); color: #7dd3fc; }
+  .go-temp.cool { background: rgba(16,185,129,0.14); color: #6ee7b7; }
+  .go-temp.warm { background: rgba(251,191,36,0.14); color: #fcd34d; }
+  .go-loadout { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-weight: 800; font-size: 11px; }
+  .go-loadout.ul { background: rgba(6,182,212,0.14); color: #67e8f9; }
+  .go-loadout.comfort { background: rgba(251,146,60,0.14); color: #fdba74; }
+  .go-cell { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid transparent; cursor: pointer; font-size: 11px; font-weight: 700; color: var(--text-primary); transition: border-color .12s, background .12s; }
+  .go-cell:hover { border-color: rgba(6,182,212,0.5); background: rgba(6,182,212,0.10); }
+  .go-cell.empty { color: var(--text-tertiary); font-style: italic; background: transparent; }
+  .go-actions { white-space: nowrap; }
+  .go-ic { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 12px; margin-left: 4px; }
+  .go-ic:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+  .go-ic.danger:hover { background: rgba(239,68,68,0.14); color: #fca5a5; border-color: rgba(239,68,68,0.3); }
+
+  /* Swap / Tuner dialog */
+  .go-swap-ctx { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 18px 12px; font-size: 12px; color: var(--text-secondary); }
+  .go-slot-pill { font-weight: 800; font-size: 11px; padding: 3px 10px; border-radius: 999px; background: rgba(6,182,212,0.14); color: #67e8f9; }
+  .go-swap-for b { color: var(--text-primary); }
+  .go-compare { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 12px; margin: 0 18px 12px; background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 12px; }
+  .go-compare-block { padding: 10px 12px; border-radius: 10px; }
+  .go-compare-block.current { background: rgba(255,255,255,0.03); }
+  .go-compare-block.newpick { background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.25); }
+  .go-compare-label { font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 4px; }
+  .go-compare-val { font-weight: 800; font-size: 13px; }
+  .go-compare-wt { font-size: 10px; color: var(--text-tertiary); margin-top: 2px; }
+  .go-compare-arrow { color: var(--success); font-size: 18px; }
+  .go-swap-tools { display: flex; align-items: center; gap: 8px; padding: 0 18px 10px; }
+  .go-search-ico { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); pointer-events: none; opacity: .6; }
+  .gc-input-unit { position: relative; }
+  .gc-input { width: 100%; background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px 9px 32px; color: var(--text-primary); font-family: inherit; font-size: 13px; }
+  .go-reco-label { font-size: 10px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--text-secondary); padding: 0 18px 8px; }
+  .go-reco-list { display: flex; flex-direction: column; gap: 6px; padding: 0 18px 18px; max-height: 220px; overflow-y: auto; }
+  .go-reco { display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: var(--text-primary); cursor: pointer; font-family: inherit; }
+  .go-reco:hover { border-color: rgba(6,182,212,0.5); background: rgba(6,182,212,0.08); }
+  .go-reco.best { border-color: rgba(16,185,129,0.4); }
+  .go-reco-ico { font-size: 18px; }
+  .go-reco-body { flex: 1; display: flex; flex-direction: column; }
+  .go-reco-name { font-weight: 800; font-size: 12px; }
+  .go-reco-tag { font-size: 10px; color: var(--text-tertiary); }
+  .go-reco-wt { font-weight: 800; font-size: 12px; color: var(--text-secondary); }
+  .gc-item-brand { font-weight: 600; font-size: 10px; color: var(--text-tertiary); margin-left: 4px; }
+
+  /* New / Edit rule dialog */
+  .go-when-lead { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; }
+  .go-when-lead b { color: var(--text-primary); }
+  .gc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .gc-lbl { display: block; font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 5px; }
+  .gc-input { width: 100%; background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; color: var(--text-primary); font-family: inherit; font-size: 13px; box-sizing: border-box; }
+  select.gc-input { appearance: none; }
+  .go-temp-band { background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .go-range { width: 100%; accent-color: var(--accent); }
+  .go-temp-out { margin-top: 8px; font-size: 13px; } .go-temp-out b { font-family: 'Outfit'; font-size: 18px; color: var(--text-primary); }
+  .go-temp-out span { color: var(--text-tertiary); font-size: 11px; }
+  .go-band-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .go-band-chip { padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .go-band-chip.on { background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+  .go-slot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .go-slot { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 11px 13px; border-radius: 11px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: var(--text-primary); cursor: pointer; font-family: inherit; }
+  .go-slot:hover { border-color: rgba(6,182,212,0.5); background: rgba(6,182,212,0.08); }
+  .go-slot-k { font-size: 9px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); }
+  .go-slot-v { font-weight: 800; font-size: 12px; }
+  .go-review { background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .go-review-h { font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; }
+  .go-review-when { display: flex; gap: 6px; margin-bottom: 10px; }
+  .go-review-then { display: flex; flex-direction: column; gap: 6px; }
+  .go-review-item { font-size: 12px; color: var(--text-secondary); }
+  .go-review-item b { color: var(--text-primary); }
+  .go-review-total { margin-top: 10px; font-size: 12px; }
+  .go-sim { display: flex; gap: 10px; align-items: center; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-radius: 10px; padding: 10px 12px; }
+  .muted { color: var(--text-tertiary); }
+  @media (max-width: 720px) { .gc-two, .go-slot-grid { grid-template-columns: 1fr; } .go-compare { grid-template-columns: 1fr; } .go-compare-arrow { transform: rotate(90deg); } }
 
   /* Skytime Line — sun/moon daylight timeline */
   .sky-track { position: relative; height: 92px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06);
@@ -913,6 +986,131 @@
   .gc-table .wt { font-family: monospace; color: var(--text-tertiary); font-size: 11px; text-align: right; }
   .pill { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); padding: 6px 12px; border-radius: 99px; font-size: 11px; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
   .pill.on { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.3); color: var(--accent); }
+
+  /* Gear Closet — enhanced master inventory */
+  .gc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+  .gc-head-total { font-family: 'Outfit'; font-weight: 850; font-size: 16px; margin-top: 4px; }
+  .gc-total-base { color: var(--success); }
+  .gc-head-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .gc-view-switch { display: flex; gap: 4px; background: rgba(0,0,0,0.20); border-radius: 8px; padding: 4px; }
+  .gc-view { background: transparent; border: none; color: var(--text-secondary); font-family: inherit; font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  .gc-view.on { background: rgba(6,182,212,0.18); color: var(--accent); }
+  .gc-tab { display: inline-flex; align-items: center; gap: 6px; border: none; font-family: inherit; }
+  .gc-tab-n { background: rgba(255,255,255,0.08); border-radius: 99px; padding: 1px 6px; font-size: 9px; }
+  .gc-tab.on .gc-tab-n { background: rgba(0,0,0,0.25); }
+  .gc-item-name { font-weight: 700; color: var(--text-primary); display: block; }
+  .gc-item-brand { font-size: 10px; color: var(--text-tertiary); }
+  .gc-spons { font-size: 8px; font-weight: 800; background: rgba(245,158,11,0.15); color: var(--warning); padding: 1px 4px; border-radius: 3px; letter-spacing: 0.5px; }
+  .gc-cat-tag.cook { background: rgba(239,68,68,0.15); color: #f87171; }
+  .gc-cat-tag.water { background: rgba(59,130,246,0.15); color: #60a5fa; }
+  .gc-cat-tag.accessories { background: rgba(148,163,184,0.15); color: #cbd5e1; }
+  .gc-wt-badge { font-size: 9px; font-weight: 800; padding: 2px 7px; border-radius: 4px; letter-spacing: 0.4px; }
+  .gc-wt-badge.pack { background: rgba(6,182,212,0.12); color: var(--accent); }
+  .gc-wt-badge.worn { background: rgba(16,185,129,0.12); color: var(--success); }
+  .gc-wt-badge.consumable { background: rgba(245,158,11,0.12); color: var(--warning); }
+  .gc-row { cursor: pointer; }
+  .gc-table tbody tr.gc-row:hover td { background: rgba(6,182,212,0.06); }
+  .gc-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 10.5px; color: var(--text-tertiary); text-align: center; }
+  /* List/card view */
+  .gc-cards { display: flex; flex-direction: column; gap: 8px; }
+  .gc-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 12px 14px; cursor: pointer; font-family: inherit; transition: all 0.15s ease; }
+  .gc-card:hover { border-color: rgba(6,182,212,0.35); background: rgba(15,23,42,0.6); }
+  .gc-card-ico { width: 40px; height: 40px; border-radius: 10px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .gc-card-body { flex: 1; min-width: 0; }
+  .gc-card-name { font-weight: 800; font-size: 13px; color: var(--text-primary); display: block; }
+  .gc-card-brand { color: var(--text-tertiary); font-weight: 500; }
+  .gc-card-meta { font-size: 10.5px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+  .gc-card-wt { font-family: monospace; font-size: 12px; color: var(--text-secondary); flex-shrink: 0; }
+  /* Grouped view */
+  .gc-group { margin-bottom: 14px; }
+  .gc-group-head { display: flex; align-items: center; justify-content: space-between; font-family: 'Outfit'; font-weight: 800; font-size: 12px; padding: 8px 10px; background: rgba(255,255,255,0.03); border-radius: 8px; margin-bottom: 4px; }
+  .gc-group-n { color: var(--text-tertiary); font-weight: 600; font-size: 10px; margin-left: 6px; }
+  .gc-group-wt { font-family: monospace; color: var(--text-secondary); font-size: 11px; }
+  .gc-grow { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.04); padding: 10px 12px; cursor: pointer; font-family: inherit; color: var(--text-primary); font-size: 12px; }
+  .gc-grow:hover { background: rgba(6,182,212,0.06); }
+  .gc-grow-wt { font-family: monospace; color: var(--text-tertiary); font-size: 11px; }
+
+  /* Gear item detail drawer (nested over the sheet) */
+  .gc-drawer { position: absolute; inset: 0; z-index: 20; display: flex; justify-content: flex-end; pointer-events: none; visibility: hidden; }
+  .gc-drawer.open { pointer-events: auto; visibility: visible; }
+  .gc-drawer::before { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,0.45); opacity: 0; transition: opacity 0.2s ease; }
+  .gc-drawer.open::before { opacity: 1; }
+  .gc-drawer-panel { position: relative; width: 380px; max-width: 92%; height: 100%; background: var(--bg-mid); border-left: 1px solid var(--border-strong); box-shadow: -8px 0 32px rgba(0,0,0,0.45); transform: translateX(100%); transition: transform 0.25s cubic-bezier(0.22,0.61,0.36,1); display: flex; flex-direction: column; }
+  .gc-drawer.open .gc-drawer-panel { transform: translateX(0); }
+  .gc-drawer-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .gc-drawer-back { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+  .gc-drawer-title { flex: 1; font-family: 'Outfit'; font-weight: 800; font-size: 15px; }
+  .gc-drawer-x { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; }
+  .gc-drawer-body { flex: 1; overflow-y: auto; padding: 18px 16px; }
+  .gc-d-hero { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+  .gc-d-hero-ico { width: 64px; height: 64px; border-radius: 14px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 32px; flex-shrink: 0; }
+  .gc-d-hero-name { font-family: 'Outfit'; font-weight: 850; font-size: 18px; }
+  .gc-d-hero-brand { font-size: 12px; color: var(--text-tertiary); }
+  .gc-d-hero-wt { font-family: 'Outfit'; font-weight: 800; font-size: 15px; color: var(--accent); margin-top: 4px; }
+  .gc-d-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin-bottom: 18px; }
+  .gc-d-field { display: flex; flex-direction: column; gap: 3px; }
+  .gc-d-field .k { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-tertiary); font-weight: 700; }
+  .gc-d-field .v { font-size: 13px; color: var(--text-primary); }
+  .gc-d-block { margin-bottom: 16px; }
+  .gc-d-block-h { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-tertiary); font-weight: 700; margin-bottom: 6px; }
+  .gc-d-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .gc-tag { font-size: 10px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text-secondary); padding: 3px 8px; border-radius: 6px; }
+  .gc-d-notes { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+  .gc-drawer-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .btn.danger { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3); color: #f87171; }
+
+  /* Add/Edit gear dialog */
+  .gc-dialog { position: fixed; inset: 0; z-index: 9600; display: none; align-items: center; justify-content: center; padding: 24px; }
+  .gc-dialog.open { display: flex; }
+  .gc-dialog-backdrop { position: absolute; inset: 0; background: rgba(2,6,23,0.7); backdrop-filter: blur(3px); }
+  .gc-dialog-card { position: relative; width: 540px; max-width: 100%; max-height: 90vh; overflow-y: auto; background: var(--bg-mid); border: 1px solid var(--border-strong); border-radius: 16px; box-shadow: 0 24px 64px rgba(0,0,0,0.5); }
+  .gc-dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 0; }
+  .gc-dialog-title { font-family: 'Outfit'; font-weight: 850; font-size: 18px; }
+  .gc-dialog-x { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; }
+  .gc-steps { display: flex; align-items: center; gap: 8px; padding: 16px 20px; }
+  .gc-step-dot { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; color: var(--text-tertiary); }
+  .gc-step-dot span { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,0.06); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; }
+  .gc-step-dot.on { color: var(--text-primary); }
+  .gc-step-dot.on span { background: var(--accent); border-color: var(--accent); color: var(--bg-dark); }
+  .gc-step-line { flex: 1; height: 1px; background: var(--border); }
+  .gc-dialog-body { padding: 4px 20px 8px; }
+  .gc-lbl { display: block; font-size: 11px; font-weight: 700; color: var(--text-secondary); margin: 12px 0 6px; }
+  .gc-lbl .req { color: #f87171; }
+  .gc-input { width: 100%; background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; color: var(--text-primary); font-family: inherit; font-size: 13px; outline: none; }
+  .gc-input:focus { border-color: rgba(6,182,212,0.5); }
+  select.gc-input { cursor: pointer; }
+  .gc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .gc-detect { margin-top: 12px; font-size: 11px; color: var(--text-tertiary); background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.15); border-radius: 8px; padding: 8px 10px; }
+  .gc-input-unit { display: flex; gap: 6px; }
+  .gc-unit-toggle { display: flex; background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .gc-unit-toggle button { background: transparent; border: none; color: var(--text-secondary); font-family: inherit; font-weight: 700; font-size: 12px; padding: 0 12px; cursor: pointer; }
+  .gc-unit-toggle button.on { background: var(--accent); color: var(--bg-dark); }
+  .gc-wt-choose { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .gc-wt-opt { display: flex; flex-direction: column; gap: 3px; text-align: left; background: rgba(255,255,255,0.03); border: 1.5px solid var(--border); border-radius: 10px; padding: 10px; cursor: pointer; font-family: inherit; }
+  .gc-wt-opt b { font-size: 12px; color: var(--text-primary); }
+  .gc-wt-opt span { font-size: 9.5px; color: var(--text-tertiary); line-height: 1.3; }
+  .gc-wt-opt.on { border-color: var(--accent); background: rgba(6,182,212,0.08); }
+  .gc-dialog-foot { display: flex; align-items: center; gap: 8px; padding: 14px 20px 20px; }
+  /* Edit dialog — 3-step additions */
+  .gc-opt { font-weight: 500; color: var(--text-tertiary); text-transform: none; letter-spacing: 0; }
+  .gc-name-row { display: flex; gap: 8px; align-items: stretch; }
+  .gc-name-row .gc-input { flex: 1; }
+  .gc-wand { width: 42px; flex-shrink: 0; border-radius: 10px; background: rgba(162,155,254,0.15); border: 1px solid rgba(162,155,254,0.4); color: #a29bfe; font-size: 18px; cursor: pointer; transition: all 0.2s; }
+  .gc-wand:hover { background: rgba(162,155,254,0.28); border-color: rgba(162,155,254,0.7); }
+  textarea.gc-input { resize: vertical; min-height: 46px; font-family: inherit; }
+  .gc-ul-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); margin: 4px 0 10px; cursor: pointer; }
+  .gc-ul-toggle input { accent-color: var(--accent); width: 15px; height: 15px; }
+  .gc-ul-toggle b { color: var(--accent); }
+  .gc-tags-input { display: flex; flex-direction: column; gap: 8px; }
+  .gc-tags-display { display: flex; flex-wrap: wrap; gap: 6px; }
+  .gc-tag-bubble { display: inline-flex; align-items: center; gap: 5px; background: rgba(6,182,212,0.12); border: 1px solid rgba(6,182,212,0.28); color: #67e8f9; font-size: 11px; font-weight: 700; padding: 3px 6px 3px 10px; border-radius: 999px; }
+  .gc-tag-x { background: transparent; border: none; color: inherit; cursor: pointer; font-size: 10px; opacity: .7; padding: 0 2px; }
+  .gc-tag-x:hover { opacity: 1; }
+  .gc-tag-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  .gc-sug-label { font-size: 10px; color: var(--text-tertiary); }
+  .gc-tag-sug { background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--text-secondary); font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; cursor: pointer; font-family: inherit; }
+  .gc-tag-sug:hover { border-color: rgba(6,182,212,0.5); color: #67e8f9; }
+  .gc-detect.detected { background: rgba(162,155,254,0.10); border-color: rgba(162,155,254,0.3); color: #cbb9ff; }
 
   /* Panel 6 — Crew */
   .crew-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 4px; }
@@ -1071,6 +1269,399 @@
       });
     });
   })();
+
+  // Gear Closet — views, item drawer, add/edit dialog
+  (function () {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('DOMContentLoaded', function () {
+      var sheet = document.getElementById('sheet-gear-closet');
+      if (!sheet) return;
+
+      // Mock item catalog keyed by data-gc-item
+      var ITEMS = {
+        'plex-solo':    { icon:'🏕️', name:'Plex Solo', brand:'Zpacks', cat:'shelter', catLabel:'SHELTER', type:'pack', weight:538, unit:'g', qty:1, price:'$599', temp:'Any', activity:'Backpacking', tags:['ultralight','single-wall','trekking-pole'], notes:'Pitches with a single 122 cm trekking pole. Storm-worthy for 3-season alpine.' },
+        'xlite':        { icon:'🛏️', name:'NeoAir XLite NXT', brand:'Therm-a-Rest', cat:'sleep', catLabel:'SLEEP', type:'pack', weight:354, unit:'g', qty:1, price:'$239', temp:'Cool', activity:'Backpacking', tags:['inflatable','r-4.5'], notes:'Insulated inflatable pad, R-value 4.5. Regular/wide.' },
+        'flex22':       { icon:'🛌', name:'Flex 22°F Quilt', brand:'Katabatic Gear', cat:'sleep', catLabel:'SLEEP', type:'pack', weight:445, unit:'g', qty:1, price:'$385', temp:'Cold', activity:'Backpacking', tags:['down','850fp','quilt'], notes:'850fp down quilt, 22°F comfort. Pad-attachment system.' },
+        'circuit':      { icon:'🎒', name:'Circuit', brand:'ULA Equipment', cat:'pack', catLabel:'PACK', type:'pack', weight:652, unit:'g', qty:1, price:'$280', temp:'Any', activity:'Backpacking', tags:['68l','frameless'], notes:'68L frameless pack, ~9 kg comfortable carry.' },
+        'alpha60':      { icon:'🧥', name:'Alpha 60 Hoodie', brand:'Senchi Designs', cat:'clothing', catLabel:'ACTIVE LAYER', type:'worn', weight:128, unit:'g', qty:1, price:'$99', temp:'Cool', activity:'Hiking', tags:['alpha-direct','breathable'], notes:'Alpha Direct 60 active-insulation hoodie. Sponsored item.' },
+        'das':          { icon:'👕', name:'DAS Light Hoody', brand:'Patagonia', cat:'clothing', catLabel:'CARRY (STATIC)', type:'pack', weight:285, unit:'g', qty:1, price:'$329', temp:'Cold', activity:'Alpine', tags:['synthetic','static'], notes:'Static synthetic belay puffy for stops.' },
+        'pocketrocket': { icon:'🔥', name:'PocketRocket 2', brand:'MSR', cat:'cook', catLabel:'COOK', type:'pack', weight:73, unit:'g', qty:1, price:'$50', temp:'Any', activity:'Any', tags:['canister-stove'], notes:'Canister stove, boils 1L in ~3.5 min.' },
+        'toaks':        { icon:'🍲', name:'Titanium 750 Pot', brand:'TOAKS', cat:'cook', catLabel:'COOK', type:'pack', weight:103, unit:'g', qty:1, price:'$45', temp:'Any', activity:'Any', tags:['titanium','750ml'], notes:'750 ml titanium pot with lid.' },
+        'sawyer':       { icon:'💧', name:'Squeeze Filter', brand:'Sawyer', cat:'water', catLabel:'WATER', type:'pack', weight:85, unit:'g', qty:1, price:'$39', temp:'Any', activity:'Any', tags:['hollow-fiber','0.1-micron'], notes:'Hollow-fiber filter, 0.1 micron.' },
+        'cnoc':         { icon:'🫗', name:'Vecto 2L Bladder', brand:'CNOC', cat:'water', catLabel:'WATER', type:'pack', weight:39, unit:'g', qty:1, price:'$25', temp:'Any', activity:'Any', tags:['2l','dirty-water'], notes:'2L dirty-water bladder, threads to Sawyer.' },
+        'nitecore':     { icon:'🔦', name:'NU25 Headlamp', brand:'Nitecore', cat:'accessories', catLabel:'ACCESSORY', type:'pack', weight:50, unit:'g', qty:1, price:'$37', temp:'Any', activity:'Any', tags:['rechargeable','400lm'], notes:'USB-C rechargeable, 400 lumens.' },
+        'fuel':         { icon:'⛽', name:'Iso Fuel 110g', brand:'MSR', cat:'cook', catLabel:'COOK', type:'consumable', weight:208, unit:'g', qty:1, price:'$6', temp:'Any', activity:'Any', tags:['isobutane','consumable'], notes:'110 g net isobutane canister (208 g full).' }
+      };
+
+      var wtLabel = { pack:'Pack (base)', worn:'Worn (excluded)', consumable:'Consumable' };
+
+      // ── Item drawer ──────────────────────────────────────────────
+      var drawer = document.getElementById('gc-drawer');
+      function setText(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; }
+      function openDrawer(key) {
+        var it = ITEMS[key];
+        if (!it || !drawer) return;
+        setText('gc-d-icon', it.icon); setText('gc-d-name', it.name);
+        setText('gc-d-hero-ico', it.icon); setText('gc-d-hero-name', it.name);
+        setText('gc-d-hero-brand', it.brand);
+        setText('gc-d-weight', it.weight); setText('gc-d-unit', it.unit);
+        setText('gc-d-qty', it.qty); setText('gc-d-price', it.price);
+        setText('gc-d-temp', it.temp); setText('gc-d-activity', it.activity);
+        setText('gc-d-notes', it.notes);
+        var catEl = document.getElementById('gc-d-cat');
+        if (catEl) catEl.innerHTML = '<span class="gc-cat-tag ' + it.cat + '">' + it.catLabel + '</span>';
+        var typeEl = document.getElementById('gc-d-type');
+        if (typeEl) typeEl.innerHTML = '<span class="gc-wt-badge ' + it.type + '">' + (wtLabel[it.type] || it.type) + '</span>';
+        var tagsEl = document.getElementById('gc-d-tags');
+        if (tagsEl) tagsEl.innerHTML = it.tags.map(function (t) { return '<span class="gc-tag">' + t + '</span>'; }).join('');
+        drawer.classList.add('open');
+        drawer.setAttribute('aria-hidden', 'false');
+      }
+      function closeDrawer() { if (drawer) { drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); } }
+
+      // Row / card / grouped-row taps open the drawer
+      Array.prototype.slice.call(sheet.querySelectorAll('.gc-row')).forEach(function (row) {
+        row.addEventListener('click', function () { openDrawer(row.getAttribute('data-gc-item')); });
+      });
+      Array.prototype.slice.call(sheet.querySelectorAll('[data-gc-drawer-close]')).forEach(function (b) {
+        b.addEventListener('click', closeDrawer);
+      });
+
+      // ── Views: table / list / grouped ────────────────────────────
+      var views = Array.prototype.slice.call(sheet.querySelectorAll('.gc-view'));
+      var panes = Array.prototype.slice.call(sheet.querySelectorAll('.gc-view-pane'));
+      views.forEach(function (v) {
+        v.addEventListener('click', function () {
+          views.forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-selected', 'false'); });
+          v.classList.add('on'); v.setAttribute('aria-selected', 'true');
+          var want = v.getAttribute('data-gc-view');
+          panes.forEach(function (p) { p.hidden = (p.getAttribute('data-gc-pane') !== want); });
+        });
+      });
+
+      // ── Category filter tabs (visual active state only for mock) ──
+      var tabs = Array.prototype.slice.call(sheet.querySelectorAll('.gc-tab'));
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          tabs.forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-selected', 'false'); });
+          t.classList.add('on'); t.setAttribute('aria-selected', 'true');
+          var cat = t.getAttribute('data-gc-filter');
+          // Filter table rows in place
+          Array.prototype.slice.call(sheet.querySelectorAll('.gc-table tbody .gc-row')).forEach(function (r) {
+            r.style.display = (cat === 'all' || r.getAttribute('data-cat') === cat) ? '' : 'none';
+          });
+        });
+      });
+
+      // ── Search (table rows) ──────────────────────────────────────
+      var search = sheet.querySelector('.gc-search');
+      if (search) {
+        search.addEventListener('input', function () {
+          var q = search.value.toLowerCase();
+          Array.prototype.slice.call(sheet.querySelectorAll('.gc-table tbody .gc-row')).forEach(function (r) {
+            r.style.display = r.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+          });
+        });
+      }
+
+      // ── Add / Edit dialog ────────────────────────────────────────
+      var dialog = document.getElementById('gc-dialog');
+      function openDialog(editing) {
+        if (!dialog) return;
+        setText('gc-dialog-title', editing ? '✎ Edit gear item' : '➕ Add gear item');
+        showStep(1);
+        dialog.classList.add('open');
+        dialog.setAttribute('aria-hidden', 'false');
+      }
+      function closeDialog() { if (dialog) { dialog.classList.remove('open'); dialog.setAttribute('aria-hidden', 'true'); } }
+      function showStep(n) {
+        if (!dialog) return;
+        Array.prototype.slice.call(dialog.querySelectorAll('[data-step]')).forEach(function (s) {
+          s.hidden = (parseInt(s.getAttribute('data-step'), 10) !== n);
+        });
+        Array.prototype.slice.call(dialog.querySelectorAll('[data-step-dot]')).forEach(function (d) {
+          d.classList.toggle('on', parseInt(d.getAttribute('data-step-dot'), 10) <= n);
+        });
+        var prev = dialog.querySelector('[data-gc-step-prev]');
+        var next = dialog.querySelector('[data-gc-step-next]');
+        var save = dialog.querySelector('[data-gc-save]');
+        if (prev) prev.hidden = (n === 1);
+        if (next) { next.hidden = (n === 3); next.textContent = (n === 1) ? 'Next: Specs ›' : 'Next: Details ›'; }
+        if (save) save.hidden = (n !== 3);
+      }
+      Array.prototype.slice.call(document.querySelectorAll('[data-gc-add]')).forEach(function (b) {
+        b.addEventListener('click', function () { openDialog(false); });
+      });
+      Array.prototype.slice.call(document.querySelectorAll('[data-gc-dialog-close]')).forEach(function (b) {
+        b.addEventListener('click', closeDialog);
+      });
+      function curStep() {
+        var s = Array.prototype.slice.call(dialog.querySelectorAll('[data-step]')).filter(function (x) { return !x.hidden; })[0];
+        return s ? parseInt(s.getAttribute('data-step'), 10) : 1;
+      }
+      var nextBtn = dialog && dialog.querySelector('[data-gc-step-next]');
+      var prevBtn = dialog && dialog.querySelector('[data-gc-step-prev]');
+      var saveBtn = dialog && dialog.querySelector('[data-gc-save]');
+      if (nextBtn) nextBtn.addEventListener('click', function () { showStep(Math.min(curStep() + 1, 3)); });
+      if (prevBtn) prevBtn.addEventListener('click', function () { showStep(Math.max(curStep() - 1, 1)); });
+      if (saveBtn) saveBtn.addEventListener('click', function () { closeDialog(); alert('Would save the gear item to your closet.'); });
+
+      // Weight-type chooser + unit toggle inside dialog
+      if (dialog) {
+        var wtOpts = Array.prototype.slice.call(dialog.querySelectorAll('.gc-wt-opt'));
+        wtOpts.forEach(function (o) {
+          o.addEventListener('click', function () { wtOpts.forEach(function (x) { x.classList.remove('on'); }); o.classList.add('on'); });
+        });
+        var unitBtns = Array.prototype.slice.call(dialog.querySelectorAll('.gc-unit-toggle button'));
+        unitBtns.forEach(function (u) {
+          u.addEventListener('click', function () { unitBtns.forEach(function (x) { x.classList.remove('on'); }); u.classList.add('on'); });
+        });
+
+        // 🪄 Auto-detect from the item name (mock heuristic, mirrors detectRecommendations)
+        var wand = dialog.querySelector('[data-gc-detect]');
+        if (wand) wand.addEventListener('click', function () {
+          var nm = (document.getElementById('gc-f-name').value || '').toLowerCase();
+          var out = document.getElementById('gc-detect-out');
+          if (!nm) { out.textContent = '💡 Type a name first, then tap 🪄.'; return; }
+          var cat = '📦 Others', wt = 0, temp = 'any', tags = [];
+          if (/tent|tarp|shelter|mid|plex|duomid/.test(nm)) { cat = '⛺ Carry (Stops / Static)'; tags = ['#shelter']; }
+          else if (/quilt|bag|pad|sleep|neoair/.test(nm)) { cat = '🛌 Sleep System'; temp = 'range0_2'; tags = ['#down']; }
+          else if (/pack|backpack|circuit|kakwa/.test(nm)) { cat = '🎒 Pack'; }
+          else if (/hood(ie|y)|fleece|alpha|puff|jacket/.test(nm)) { cat = '🏃 Active Layer (Moving)'; wt = 1; temp = 'range8_12'; }
+          else if (/shell|rain|vertice|houdini/.test(nm)) { cat = '🛡️ Shell'; wt = 1; }
+          else if (/sock/.test(nm)) { cat = '🧦 Socks'; wt = 1; }
+          else if (/shoe|lone peak|speedgoat/.test(nm)) { cat = '👟 Shoes'; wt = 1; }
+          else if (/stove|pot|cook|fuel/.test(nm)) { cat = '🔥 Cook'; }
+          else if (/filter|water|squeeze|bladder|vecto/.test(nm)) { cat = '💧 Water'; }
+          if (/ul|ultralight|dyneema|dcf/.test(nm)) tags.push('#ultralight');
+          var catSel = document.getElementById('gc-f-cat'); if (catSel) catSel.value = Array.prototype.slice.call(catSel.options).map(function (o) { return o.value; }).indexOf(cat) !== -1 ? cat : catSel.value;
+          var tempSel = document.getElementById('gc-f-temp'); if (tempSel) tempSel.value = temp;
+          wtOpts.forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-wt') === String(wt)); });
+          out.classList.add('detected');
+          out.textContent = '🪄 Detected → ' + cat + ' · ' + ['Pack', 'Worn', 'Consumable'][wt] + (tags.length ? ' · ' + tags.join(' ') : '');
+          // seed tags
+          tags.forEach(addTag);
+        });
+
+        // 🏷️ Tag bubbles: add / remove / suggest / #ultralight toggle
+        var tagsDisplay = document.getElementById('gc-tags-display');
+        function addTag(t) {
+          if (!tagsDisplay || !t) return;
+          t = t.trim(); if (t && t[0] !== '#') t = '#' + t; t = t.toLowerCase();
+          var exists = Array.prototype.slice.call(tagsDisplay.querySelectorAll('.gc-tag-bubble')).some(function (b) { return b.textContent.trim().replace('✕', '').trim() === t; });
+          if (exists) return;
+          var span = document.createElement('span');
+          span.className = 'gc-tag-bubble';
+          span.innerHTML = t + ' <button type="button" class="gc-tag-x" data-gc-tag-remove>✕</button>';
+          tagsDisplay.appendChild(span);
+          if (t === '#ultralight') { var ul = document.getElementById('gc-f-ul'); if (ul) ul.checked = true; }
+        }
+        function removeTag(t) {
+          Array.prototype.slice.call(tagsDisplay.querySelectorAll('.gc-tag-bubble')).forEach(function (b) {
+            if (b.textContent.trim().replace('✕', '').trim() === t) b.remove();
+          });
+        }
+        dialog.addEventListener('click', function (e) {
+          if (e.target && e.target.hasAttribute('data-gc-tag-remove')) {
+            var b = e.target.closest('.gc-tag-bubble');
+            if (b && b.textContent.indexOf('#ultralight') !== -1) { var ul = document.getElementById('gc-f-ul'); if (ul) ul.checked = false; }
+            if (b) b.remove();
+          }
+        });
+        var tagInput = document.getElementById('gc-tag-input');
+        if (tagInput) tagInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' && tagInput.value.trim()) { e.preventDefault(); addTag(tagInput.value); tagInput.value = ''; }
+        });
+        Array.prototype.slice.call(dialog.querySelectorAll('.gc-tag-sug')).forEach(function (s) {
+          s.addEventListener('click', function () { addTag(s.textContent); });
+        });
+        var ulToggle = document.getElementById('gc-f-ul');
+        if (ulToggle) ulToggle.addEventListener('change', function () { if (ulToggle.checked) addTag('#ultralight'); else removeTag('#ultralight'); });
+      }
+
+      // Drawer Edit / Delete
+      var editBtn = document.querySelector('[data-gc-edit]');
+      if (editBtn) editBtn.addEventListener('click', function () { closeDrawer(); openDialog(true); });
+      var delBtn = document.querySelector('[data-gc-delete]');
+      if (delBtn) delBtn.addEventListener('click', function () { closeDrawer(); alert('Would remove this item from your closet.'); });
+
+      // Escape closes drawer/dialog first (before the sheet handler)
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (dialog && dialog.classList.contains('open')) { e.stopPropagation(); closeDialog(); }
+        else if (drawer && drawer.classList.contains('open')) { e.stopPropagation(); closeDrawer(); }
+      }, true);
+    });
+  })();
+
+  // Gear Optimizer — rules table, swap dialog, new-rule wizard
+  (function () {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('DOMContentLoaded', function () {
+      var sheet = document.getElementById('sheet-gear-optimizer');
+      if (!sheet) return;
+
+      // ── Section switch: clothing / sleep ────────────────────────
+      var secBtns = Array.prototype.slice.call(sheet.querySelectorAll('[data-go-section]'));
+      var panes = Array.prototype.slice.call(sheet.querySelectorAll('[data-go-pane]'));
+      secBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          secBtns.forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-selected', 'false'); });
+          b.classList.add('on'); b.setAttribute('aria-selected', 'true');
+          var want = b.getAttribute('data-go-section');
+          panes.forEach(function (p) { p.hidden = (p.getAttribute('data-go-pane') !== want); });
+        });
+      });
+
+      // Rule search (rows)
+      var search = sheet.querySelector('#go-search');
+      if (search) {
+        search.addEventListener('input', function () {
+          var q = search.value.toLowerCase();
+          Array.prototype.slice.call(sheet.querySelectorAll('.go-row')).forEach(function (r) {
+            r.style.display = r.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+          });
+        });
+      }
+
+      // ── Swap / Tuner dialog ─────────────────────────────────────
+      var swap = document.getElementById('go-swap');
+      var swapSlot = document.getElementById('go-swap-slot');
+      var swapCond = document.getElementById('go-swap-cond');
+      var swapCur = document.getElementById('go-swap-current');
+      var swapNew = document.getElementById('go-swap-new');
+      var swapNewWt = document.getElementById('go-swap-new-wt');
+      var swapList = document.getElementById('go-swap-list');
+      var swapSearch = document.getElementById('go-swap-search');
+      var openSwapCell = null;
+      function openSwap(cell) {
+        if (!swap) return;
+        swapSlot.textContent = cell.getAttribute('data-slot') || 'Gear';
+        swapCur.textContent = cell.getAttribute('data-cur') || '—';
+        swapNew.textContent = '— pick below —'; swapNewWt.textContent = '';
+        swapCond.textContent = (cell.closest('.go-row') ? cell.closest('.go-row').textContent.replace(/\s+/g, ' ').trim().slice(0, 48) : '') || 'this trip';
+        if (swapSearch) swapSearch.value = '';
+        if (swapList) Array.prototype.slice.call(swapList.querySelectorAll('.go-reco')).forEach(function (r) { r.hidden = false; });
+        openSwapCell = cell;
+        swap.classList.add('open'); swap.setAttribute('aria-hidden', 'false');
+      }
+      function closeSwap() { if (swap) { swap.classList.remove('open'); swap.setAttribute('aria-hidden', 'true'); } }
+      Array.prototype.slice.call(sheet.querySelectorAll('[data-go-swap]')).forEach(function (cell) {
+        cell.addEventListener('click', function () { openSwap(cell); });
+      });
+      Array.prototype.slice.call(document.querySelectorAll('[data-go-swap-close]')).forEach(function (b) { b.addEventListener('click', closeSwap); });
+      if (swapList) {
+        Array.prototype.slice.call(swapList.querySelectorAll('.go-reco')).forEach(function (r) {
+          r.addEventListener('click', function () {
+            swapNew.textContent = r.getAttribute('data-pick') || r.textContent;
+            swapNewWt.textContent = r.getAttribute('data-wt') || '';
+          });
+        });
+      }
+      var bestBtn = document.getElementById('go-swap-best');
+      if (bestBtn) bestBtn.addEventListener('click', function () {
+        if (!swapList) return;
+        var best = swapList.querySelector('.go-reco.best') || swapList.querySelector('.go-reco');
+        if (best) { best.click(); }
+      });
+      if (swapSearch) {
+        swapSearch.addEventListener('input', function () {
+          var q = swapSearch.value.toLowerCase();
+          Array.prototype.slice.call(swapList.querySelectorAll('.go-reco')).forEach(function (r) {
+            r.hidden = r.textContent.toLowerCase().indexOf(q) === -1;
+          });
+        });
+      }
+      var clearBtn = document.querySelector('[data-go-swap-clear]');
+      if (clearBtn) clearBtn.addEventListener('click', function () {
+        if (openSwapCell) { openSwapCell.textContent = '—'; openSwapCell.classList.add('empty'); }
+        closeSwap();
+      });
+      var saveBtn = document.querySelector('[data-go-swap-save]');
+      if (saveBtn) saveBtn.addEventListener('click', function () {
+        if (openSwapCell && swapNew.textContent !== '— pick below —') {
+          openSwapCell.textContent = swapNew.textContent;
+          openSwapCell.classList.remove('empty');
+        }
+        closeSwap();
+      });
+
+      // ── New / Edit rule wizard ──────────────────────────────────
+      var ruleDlg = document.getElementById('go-rule');
+      var ruleTitle = document.getElementById('go-rule-title');
+      function openRule(editing) {
+        if (!ruleDlg) return;
+        ruleTitle.textContent = editing ? '✎ Edit rule' : '➕ New rule';
+        showRuleStep(1);
+        ruleDlg.classList.add('open'); ruleDlg.setAttribute('aria-hidden', 'false');
+      }
+      function closeRule() { if (ruleDlg) { ruleDlg.classList.remove('open'); ruleDlg.setAttribute('aria-hidden', 'true'); } }
+      function showRuleStep(n) {
+        if (!ruleDlg) return;
+        Array.prototype.slice.call(ruleDlg.querySelectorAll('[data-go-step]')).forEach(function (s) {
+          s.hidden = (parseInt(s.getAttribute('data-go-step'), 10) !== n);
+        });
+        Array.prototype.slice.call(ruleDlg.querySelectorAll('[data-go-dot]')).forEach(function (d) {
+          d.classList.toggle('on', parseInt(d.getAttribute('data-go-dot'), 10) <= n);
+        });
+        var prev = ruleDlg.querySelector('[data-go-rule-prev]');
+        var next = ruleDlg.querySelector('[data-go-rule-next]');
+        var save = ruleDlg.querySelector('[data-go-rule-save]');
+        if (prev) prev.hidden = (n === 1);
+        if (next) next.hidden = (n === 3);
+        if (save) save.hidden = (n !== 3);
+      }
+      Array.prototype.slice.call(document.querySelectorAll('[data-go-add]')).forEach(function (b) {
+        b.addEventListener('click', function () { openRule(false); });
+      });
+      Array.prototype.slice.call(document.querySelectorAll('[data-go-rule-close]')).forEach(function (b) { b.addEventListener('click', closeRule); });
+      var nextR = ruleDlg && ruleDlg.querySelector('[data-go-rule-next]');
+      var prevR = ruleDlg && ruleDlg.querySelector('[data-go-rule-prev]');
+      var saveR = ruleDlg && ruleDlg.querySelector('[data-go-rule-save]');
+      if (nextR) nextR.addEventListener('click', function () {
+        var cur = Array.prototype.slice.call(ruleDlg.querySelectorAll('[data-go-step]')).filter(function (s) { return !s.hidden; })[0];
+        var n = cur ? parseInt(cur.getAttribute('data-go-step'), 10) + 1 : 2;
+        showRuleStep(Math.min(n, 3));
+      });
+      if (prevR) prevR.addEventListener('click', function () {
+        var cur = Array.prototype.slice.call(ruleDlg.querySelectorAll('[data-go-step]')).filter(function (s) { return !s.hidden; })[0];
+        var n = cur ? parseInt(cur.getAttribute('data-go-step'), 10) - 1 : 1;
+        showRuleStep(Math.max(n, 1));
+      });
+      if (saveR) saveR.addEventListener('click', function () { closeRule(); alert('Would save the rule to the optimizer engine.'); });
+      // Temp range slider + band chips
+      var range = document.getElementById('go-range');
+      var rangeOut = document.getElementById('go-range-out');
+      if (range && rangeOut) range.addEventListener('input', function () { rangeOut.textContent = range.value + '°C'; });
+      var bandChips = ruleDlg ? Array.prototype.slice.call(ruleDlg.querySelectorAll('.go-band-chip')) : [];
+      bandChips.forEach(function (c) {
+        c.addEventListener('click', function () { bandChips.forEach(function (x) { x.classList.remove('on'); }); c.classList.add('on'); });
+      });
+      // Slot buttons inside the wizard open the swap dialog (single-cell swap)
+      if (ruleDlg) {
+        Array.prototype.slice.call(ruleDlg.querySelectorAll('.go-slot')).forEach(function (slot) {
+          slot.addEventListener('click', function () { openSwap(slot); });
+        });
+      }
+
+      // Edit-rule buttons in table open the wizard in edit mode
+      Array.prototype.slice.call(sheet.querySelectorAll('[data-go-edit]')).forEach(function (b) {
+        b.addEventListener('click', function () { openRule(true); });
+      });
+      // Delete buttons (mock)
+      Array.prototype.slice.call(sheet.querySelectorAll('.go-ic.danger')).forEach(function (b) {
+        b.addEventListener('click', function () { alert('Would delete this rule.'); });
+      });
+
+      // Escape closes GO dialogs first
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (ruleDlg && ruleDlg.classList.contains('open')) { e.stopPropagation(); closeRule(); }
+        else if (swap && swap.classList.contains('open')) { e.stopPropagation(); closeSwap(); }
+      }, true);
+    });
+  })();
+
 
   // Demo scenarios + onboarding (Basic/Pro) — single controller
   (function () {
@@ -1883,88 +2474,320 @@
         </div>
       </div>
       <div class="rail-sheet-body">
-        <!-- Condensed summary: weight-by-category bars + top items -->
+        <!-- Condensed summary: base weight, weight-type split, heaviest items -->
         <div class="sheet-condensed">
           <div class="donut-wrap mini-section">
-            <div class="mini-donut" style="background: conic-gradient(var(--accent) 0% 72%, rgba(255,255,255,0.08) 72% 100%);">
-              <div class="dv"><div class="n">28.6</div><div class="u">kg base</div></div>
+            <div class="mini-donut" style="background: conic-gradient(var(--accent) 0% 68%, var(--accent-purple) 68% 88%, var(--warning) 88% 100%);">
+              <div class="dv"><div class="n">4.86</div><div class="u">kg base</div></div>
             </div>
             <div class="donut-legend">
-              <div style="font-family:'Outfit'; font-weight:850; font-size:15px;">142 items packed</div>
-              <div style="font-size:11px; color: var(--text-secondary); margin-top:2px;">72% of 40 kg carry limit</div>
+              <div style="font-family:'Outfit'; font-weight:850; font-size:15px;">63 items in closet</div>
+              <div style="font-size:11px; color: var(--text-secondary); margin-top:2px;">Base 4.86 kg · Worn 1.42 kg · Consumables 0.61 kg</div>
               <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
-                <span class="chip on">🟢 Ultralight</span>
-                <span class="chip">7 categories</span>
+                <span class="chip on">🟢 Sub-5kg base</span>
+                <span class="chip">10 categories</span>
               </div>
             </div>
           </div>
           <div class="mini-section">
-            <div class="mini-h"><span>Weight by category</span></div>
-            <div class="bar-row"><span class="bl">Pack</span><div class="bar-track"><div class="bar-fill w" style="width:42%;"></div></div><span class="bv">1.20 kg</span></div>
-            <div class="bar-row"><span class="bl">Sleep</span><div class="bar-track"><div class="bar-fill p" style="width:31%;"></div></div><span class="bv">894 g</span></div>
-            <div class="bar-row"><span class="bl">Shelter</span><div class="bar-track"><div class="bar-fill" style="width:18%;"></div></div><span class="bv">510 g</span></div>
-            <div class="bar-row"><span class="bl">Clothing</span><div class="bar-track"><div class="bar-fill" style="width:10%;"></div></div><span class="bv">285 g</span></div>
+            <div class="mini-h"><span>Base weight by category</span></div>
+            <div class="bar-row"><span class="bl">Pack</span><div class="bar-track"><div class="bar-fill w" style="width:100%;"></div></div><span class="bv">652 g</span></div>
+            <div class="bar-row"><span class="bl">Shelter</span><div class="bar-track"><div class="bar-fill" style="width:82%;"></div></div><span class="bv">538 g</span></div>
+            <div class="bar-row"><span class="bl">Sleep</span><div class="bar-track"><div class="bar-fill p" style="width:68%;"></div></div><span class="bv">443 g</span></div>
+            <div class="bar-row"><span class="bl">Cook</span><div class="bar-track"><div class="bar-fill" style="width:28%;"></div></div><span class="bv">184 g</span></div>
+            <div class="bar-row"><span class="bl">Water</span><div class="bar-track"><div class="bar-fill" style="width:19%;"></div></div><span class="bv">124 g</span></div>
           </div>
           <div class="mini-section">
-            <div class="mini-h"><span>Heaviest items</span><span class="lnk" data-sheet-fullscreen>View all 142 →</span></div>
+            <div class="mini-h"><span>Heaviest items</span><span class="lnk" data-sheet-fullscreen>Open inventory →</span></div>
             <table class="mini-table">
-              <tr><td>🎒 ULA Circuit 68L</td><td class="wt">1.20 kg</td></tr>
-              <tr><td>🛌 Aegismax 20°F quilt</td><td class="wt">540 g</td></tr>
-              <tr><td>🏕️ ZPacks Plex Solo</td><td class="wt">510 g</td></tr>
+              <tr><td>🎒 ULA Circuit</td><td class="wt">652 g</td></tr>
+              <tr><td>🏕️ Zpacks Plex Solo</td><td class="wt">538 g</td></tr>
+              <tr><td>🛌 Katabatic Flex 22°F</td><td class="wt">445 g</td></tr>
             </table>
           </div>
         </div>
-        <!-- Full content -->
+        <!-- Full content: master inventory -->
         <div class="sheet-full-only">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap;">
-          <div>
-            <div class="eyebrow">Master Inventory</div>
-            <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; margin-top: 4px;">142 items · 28.6 kg total</div>
+          <div class="gc-head">
+            <div>
+              <div class="eyebrow">Master Inventory</div>
+              <div class="gc-head-total">63 items · <span class="gc-total-base">4.86 kg base</span> · 6.89 kg total</div>
+            </div>
+            <div class="gc-head-actions">
+              <button class="btn">📥 Import CSV</button>
+              <button class="btn">📤 Export</button>
+              <button class="btn primary" data-gc-add>+ Add item</button>
+            </div>
           </div>
-          <div style="display: flex; gap: 6px;">
-            <button class="btn">📥 Import CSV</button>
-            <button class="btn">📤 Export</button>
-            <button class="btn primary">+ Add item</button>
+
+          <div class="gc-toolbar">
+            <input type="text" class="gc-search" placeholder="🔍 Search 63 items by name, brand or tag…" aria-label="Search gear">
+            <div class="gc-view-switch" role="tablist" aria-label="View mode">
+              <button class="gc-view on" data-gc-view="table" role="tab" aria-selected="true" title="Table view">▦ Table</button>
+              <button class="gc-view" data-gc-view="list" role="tab" aria-selected="false" title="List view">☰ List</button>
+              <button class="gc-view" data-gc-view="grouped" role="tab" aria-selected="false" title="Grouped by category">▤ Grouped</button>
+            </div>
           </div>
-        </div>
-        <div class="gc-toolbar">
-          <input type="text" class="gc-search" placeholder="🔍 Search 142 items…" aria-label="Search gear">
-          <div class="gc-tabs" role="tablist" aria-label="Gear category">
-            <div class="gc-tab on" role="tab" aria-selected="true">All</div>
-            <div class="gc-tab" role="tab">Shelter</div>
-            <div class="gc-tab" role="tab">Sleep</div>
-            <div class="gc-tab" role="tab">Pack</div>
-            <div class="gc-tab" role="tab">Clothing</div>
-            <div class="gc-tab" role="tab">Cook</div>
-            <div class="gc-tab" role="tab">Water</div>
-            <div class="gc-tab" role="tab">Misc</div>
+
+          <div class="gc-tabs" role="tablist" aria-label="Filter by category">
+            <button class="gc-tab on" role="tab" aria-selected="true" data-gc-filter="all">All <span class="gc-tab-n">63</span></button>
+            <button class="gc-tab" role="tab" data-gc-filter="shelter">⛺ Shelter <span class="gc-tab-n">3</span></button>
+            <button class="gc-tab" role="tab" data-gc-filter="sleep">🛌 Sleep <span class="gc-tab-n">3</span></button>
+            <button class="gc-tab" role="tab" data-gc-filter="pack">🎒 Pack <span class="gc-tab-n">2</span></button>
+            <button class="gc-tab" role="tab" data-gc-filter="clothing">👕 Clothing <span class="gc-tab-n">14</span></button>
+            <button class="gc-tab" role="tab" data-gc-filter="cook">🔥 Cook <span class="gc-tab-n">5</span></button>
+            <button class="gc-tab" role="tab" data-gc-filter="water">💧 Water <span class="gc-tab-n">3</span></button>
+            <button class="gc-tab" role="tab" data-gc-filter="accessories">🧭 Accessories <span class="gc-tab-n">9</span></button>
           </div>
-        </div>
-        <table class="gc-table" role="table" aria-label="Gear inventory">
-          <thead>
-            <tr><th>Item</th><th>Category</th><th>Notes</th><th style="text-align: right;">Weight</th><th></th></tr>
-          </thead>
-          <tbody>
-            <tr><td>🏕️ <strong>ZPacks Plex Solo</strong></td><td><span class="gc-cat-tag shelter">SHELTER</span></td><td class="muted">Trekking pole tent, 1P</td><td class="wt">510 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
-            <tr><td>🛏️ <strong>NeoAir XLite NXT</strong></td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td class="muted">Insulated inflatable pad, R=4.5</td><td class="wt">354 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
-            <tr><td>🛌 <strong>Aegismax 20°F quilt</strong></td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td class="muted">Down quilt, 850fp</td><td class="wt">540 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
-            <tr><td>🎒 <strong>ULA Circuit 68L</strong></td><td><span class="gc-cat-tag pack">PACK</span></td><td class="muted">Frameless backpack</td><td class="wt">1.20 kg</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
-            <tr><td>👕 <strong>Patagonia DAS puffy</strong></td><td><span class="gc-cat-tag clothing">CLOTHING</span></td><td class="muted">Static insulation</td><td class="wt">285 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
-            <tr><td>🔥 <strong>MSR PocketRocket 2</strong></td><td><span class="gc-cat-tag shelter">COOK</span></td><td class="muted">Canister stove</td><td class="wt">73 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
-            <tr><td>💧 <strong>Sawyer Squeeze</strong></td><td><span class="gc-cat-tag shelter">WATER</span></td><td class="muted">Hollow-fiber filter</td><td class="wt">85 g</td><td style="text-align: right;"><button class="btn" style="padding: 4px 8px; font-size: 9px;">Edit</button></td></tr>
-          </tbody>
-        </table>
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 10.5px; color: var(--text-tertiary);">
-          <span>Showing 7 of 142 items</span>
-          <div style="display: flex; gap: 6px;">
-            <span class="pill">← Prev</span>
-            <span class="pill on">1</span>
-            <span class="pill">2</span>
-            <span class="pill">3</span>
-            <span class="pill">Next →</span>
+
+          <!-- View: TABLE -->
+          <div class="gc-view-pane" data-gc-pane="table">
+            <table class="gc-table" role="table" aria-label="Gear inventory">
+              <thead>
+                <tr><th>Item</th><th>Category</th><th>Type</th><th>Qty</th><th style="text-align:right;">Weight</th></tr>
+              </thead>
+              <tbody>
+                <tr class="gc-row" data-gc-item="plex-solo" data-cat="shelter"><td><span class="gc-item-name">🏕️ Plex Solo</span><span class="gc-item-brand">Zpacks</span></td><td><span class="gc-cat-tag shelter">SHELTER</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">538 g</td></tr>
+                <tr class="gc-row" data-gc-item="xlite" data-cat="sleep"><td><span class="gc-item-name">🛏️ NeoAir XLite NXT</span><span class="gc-item-brand">Therm-a-Rest</span></td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">354 g</td></tr>
+                <tr class="gc-row" data-gc-item="flex22" data-cat="sleep"><td><span class="gc-item-name">🛌 Flex 22°F Quilt</span><span class="gc-item-brand">Katabatic Gear</span></td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">445 g</td></tr>
+                <tr class="gc-row" data-gc-item="circuit" data-cat="pack"><td><span class="gc-item-name">🎒 Circuit</span><span class="gc-item-brand">ULA Equipment</span></td><td><span class="gc-cat-tag pack">PACK</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">652 g</td></tr>
+                <tr class="gc-row" data-gc-item="alpha60" data-cat="clothing"><td><span class="gc-item-name">🧥 Alpha 60 Hoodie</span><span class="gc-item-brand">Senchi Designs</span> <span class="gc-spons">SPON</span></td><td><span class="gc-cat-tag clothing">ACTIVE LAYER</span></td><td><span class="gc-wt-badge worn">Worn</span></td><td>1</td><td class="wt">128 g</td></tr>
+                <tr class="gc-row" data-gc-item="das" data-cat="clothing"><td><span class="gc-item-name">👕 DAS Light Hoody</span><span class="gc-item-brand">Patagonia</span></td><td><span class="gc-cat-tag clothing">CARRY (STATIC)</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">285 g</td></tr>
+                <tr class="gc-row" data-gc-item="pocketrocket" data-cat="cook"><td><span class="gc-item-name">🔥 PocketRocket 2</span><span class="gc-item-brand">MSR</span></td><td><span class="gc-cat-tag cook">COOK</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">73 g</td></tr>
+                <tr class="gc-row" data-gc-item="toaks" data-cat="cook"><td><span class="gc-item-name">🍲 Titanium 750 Pot</span><span class="gc-item-brand">TOAKS</span></td><td><span class="gc-cat-tag cook">COOK</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">103 g</td></tr>
+                <tr class="gc-row" data-gc-item="sawyer" data-cat="water"><td><span class="gc-item-name">💧 Squeeze Filter</span><span class="gc-item-brand">Sawyer</span></td><td><span class="gc-cat-tag water">WATER</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">85 g</td></tr>
+                <tr class="gc-row" data-gc-item="cnoc" data-cat="water"><td><span class="gc-item-name">🫗 Vecto 2L Bladder</span><span class="gc-item-brand">CNOC</span></td><td><span class="gc-cat-tag water">WATER</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">39 g</td></tr>
+                <tr class="gc-row" data-gc-item="nitecore" data-cat="accessories"><td><span class="gc-item-name">🔦 NU25 Headlamp</span><span class="gc-item-brand">Nitecore</span></td><td><span class="gc-cat-tag accessories">ACCESSORY</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="wt">50 g</td></tr>
+                <tr class="gc-row" data-gc-item="fuel" data-cat="cook"><td><span class="gc-item-name">⛽ Iso Fuel 110g</span><span class="gc-item-brand">MSR</span></td><td><span class="gc-cat-tag cook">COOK</span></td><td><span class="gc-wt-badge consumable">Consumable</span></td><td>1</td><td class="wt">208 g</td></tr>
+              </tbody>
+            </table>
           </div>
-        </div>
+
+          <!-- View: LIST (cards) -->
+          <div class="gc-view-pane" data-gc-pane="list" hidden>
+            <div class="gc-cards">
+              <button class="gc-card gc-row" data-gc-item="plex-solo" data-cat="shelter"><span class="gc-card-ico">🏕️</span><span class="gc-card-body"><span class="gc-card-name">Plex Solo <span class="gc-card-brand">· Zpacks</span></span><span class="gc-card-meta"><span class="gc-cat-tag shelter">SHELTER</span> <span class="gc-wt-badge pack">Pack</span> · Trekking-pole 1P</span></span><span class="gc-card-wt">538 g</span></button>
+              <button class="gc-card gc-row" data-gc-item="circuit" data-cat="pack"><span class="gc-card-ico">🎒</span><span class="gc-card-body"><span class="gc-card-name">Circuit <span class="gc-card-brand">· ULA Equipment</span></span><span class="gc-card-meta"><span class="gc-cat-tag pack">PACK</span> <span class="gc-wt-badge pack">Pack</span> · 68L frameless</span></span><span class="gc-card-wt">652 g</span></button>
+              <button class="gc-card gc-row" data-gc-item="flex22" data-cat="sleep"><span class="gc-card-ico">🛌</span><span class="gc-card-body"><span class="gc-card-name">Flex 22°F Quilt <span class="gc-card-brand">· Katabatic Gear</span></span><span class="gc-card-meta"><span class="gc-cat-tag sleep">SLEEP</span> <span class="gc-wt-badge pack">Pack</span> · 850fp down</span></span><span class="gc-card-wt">445 g</span></button>
+              <button class="gc-card gc-row" data-gc-item="alpha60" data-cat="clothing"><span class="gc-card-ico">🧥</span><span class="gc-card-body"><span class="gc-card-name">Alpha 60 Hoodie <span class="gc-card-brand">· Senchi Designs</span></span><span class="gc-card-meta"><span class="gc-cat-tag clothing">ACTIVE LAYER</span> <span class="gc-wt-badge worn">Worn</span> · Alpha Direct</span></span><span class="gc-card-wt">128 g</span></button>
+              <button class="gc-card gc-row" data-gc-item="sawyer" data-cat="water"><span class="gc-card-ico">💧</span><span class="gc-card-body"><span class="gc-card-name">Squeeze Filter <span class="gc-card-brand">· Sawyer</span></span><span class="gc-card-meta"><span class="gc-cat-tag water">WATER</span> <span class="gc-wt-badge pack">Pack</span> · Hollow-fiber</span></span><span class="gc-card-wt">85 g</span></button>
+            </div>
+          </div>
+
+          <!-- View: GROUPED by category -->
+          <div class="gc-view-pane" data-gc-pane="grouped" hidden>
+            <div class="gc-group">
+              <div class="gc-group-head"><span>⛺ Shelter <span class="gc-group-n">1 item</span></span><span class="gc-group-wt">538 g</span></div>
+              <button class="gc-grow gc-row" data-gc-item="plex-solo" data-cat="shelter"><span class="gc-grow-name">🏕️ Plex Solo <span class="gc-item-brand">Zpacks</span></span><span class="gc-grow-wt">538 g</span></button>
+            </div>
+            <div class="gc-group">
+              <div class="gc-group-head"><span>🛌 Sleep <span class="gc-group-n">2 items</span></span><span class="gc-group-wt">799 g</span></div>
+              <button class="gc-grow gc-row" data-gc-item="xlite" data-cat="sleep"><span class="gc-grow-name">🛏️ NeoAir XLite NXT <span class="gc-item-brand">Therm-a-Rest</span></span><span class="gc-grow-wt">354 g</span></button>
+              <button class="gc-grow gc-row" data-gc-item="flex22" data-cat="sleep"><span class="gc-grow-name">🛌 Flex 22°F Quilt <span class="gc-item-brand">Katabatic Gear</span></span><span class="gc-grow-wt">445 g</span></button>
+            </div>
+            <div class="gc-group">
+              <div class="gc-group-head"><span>🎒 Pack <span class="gc-group-n">1 item</span></span><span class="gc-group-wt">652 g</span></div>
+              <button class="gc-grow gc-row" data-gc-item="circuit" data-cat="pack"><span class="gc-grow-name">🎒 Circuit <span class="gc-item-brand">ULA Equipment</span></span><span class="gc-grow-wt">652 g</span></button>
+            </div>
+            <div class="gc-group">
+              <div class="gc-group-head"><span>🔥 Cook <span class="gc-group-n">2 items</span></span><span class="gc-group-wt">176 g</span></div>
+              <button class="gc-grow gc-row" data-gc-item="pocketrocket" data-cat="cook"><span class="gc-grow-name">🔥 PocketRocket 2 <span class="gc-item-brand">MSR</span></span><span class="gc-grow-wt">73 g</span></button>
+              <button class="gc-grow gc-row" data-gc-item="toaks" data-cat="cook"><span class="gc-grow-name">🍲 Titanium 750 Pot <span class="gc-item-brand">TOAKS</span></span><span class="gc-grow-wt">103 g</span></button>
+            </div>
+          </div>
+
+          <div class="gc-foot">All 63 items shown · sorted by weight (heaviest first)</div>
         </div><!-- /.sheet-full-only -->
+      </div>
+
+      <!-- Item detail / edit drawer (slides in over the sheet) -->
+      <div class="gc-drawer" id="gc-drawer" aria-hidden="true">
+        <div class="gc-drawer-panel" role="dialog" aria-label="Gear item detail">
+          <div class="gc-drawer-head">
+            <button class="gc-drawer-back" data-gc-drawer-close aria-label="Back to inventory">‹</button>
+            <div class="gc-drawer-title"><span id="gc-d-icon">🏕️</span> <span id="gc-d-name">Plex Solo</span></div>
+            <button class="gc-drawer-x" data-gc-drawer-close aria-label="Close">✕</button>
+          </div>
+          <div class="gc-drawer-body">
+            <div class="gc-d-hero">
+              <div class="gc-d-hero-ico" id="gc-d-hero-ico">🏕️</div>
+              <div>
+                <div class="gc-d-hero-name" id="gc-d-hero-name">Plex Solo</div>
+                <div class="gc-d-hero-brand" id="gc-d-hero-brand">Zpacks</div>
+                <div class="gc-d-hero-wt"><span id="gc-d-weight">538</span> <span id="gc-d-unit">g</span></div>
+              </div>
+            </div>
+            <div class="gc-d-fields">
+              <div class="gc-d-field"><span class="k">Category</span><span class="v" id="gc-d-cat"><span class="gc-cat-tag shelter">SHELTER</span></span></div>
+              <div class="gc-d-field"><span class="k">Weight type</span><span class="v" id="gc-d-type"><span class="gc-wt-badge pack">Pack (base)</span></span></div>
+              <div class="gc-d-field"><span class="k">Quantity</span><span class="v" id="gc-d-qty">1</span></div>
+              <div class="gc-d-field"><span class="k">Price</span><span class="v" id="gc-d-price">$599</span></div>
+              <div class="gc-d-field"><span class="k">Best for temp</span><span class="v" id="gc-d-temp">Any</span></div>
+              <div class="gc-d-field"><span class="k">Best for activity</span><span class="v" id="gc-d-activity">Backpacking</span></div>
+            </div>
+            <div class="gc-d-block">
+              <div class="gc-d-block-h">Tags</div>
+              <div class="gc-d-tags" id="gc-d-tags"><span class="gc-tag">ultralight</span><span class="gc-tag">single-wall</span><span class="gc-tag">trekking-pole</span></div>
+            </div>
+            <div class="gc-d-block">
+              <div class="gc-d-block-h">Notes</div>
+              <div class="gc-d-notes" id="gc-d-notes">Pitches with a single 122 cm trekking pole. Storm-worthy for 3-season alpine.</div>
+            </div>
+          </div>
+          <div class="gc-drawer-foot">
+            <button class="btn danger" data-gc-delete>🗑 Delete</button>
+            <div style="flex:1;"></div>
+            <button class="btn" data-gc-drawer-close>Close</button>
+            <button class="btn primary" data-gc-edit>✎ Edit item</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add / Edit gear dialog (2 steps: Details → Specs) -->
+      <div class="gc-dialog" id="gc-dialog" aria-hidden="true">
+        <div class="gc-dialog-backdrop" data-gc-dialog-close></div>
+        <div class="gc-dialog-card" role="dialog" aria-modal="true" aria-label="Add gear item">
+          <div class="gc-dialog-head">
+            <div class="gc-dialog-title" id="gc-dialog-title">➕ Add gear item</div>
+            <button class="gc-dialog-x" data-gc-dialog-close aria-label="Close">✕</button>
+          </div>
+          <div class="gc-steps">
+            <div class="gc-step-dot on" data-step-dot="1"><span>1</span> Basics</div>
+            <div class="gc-step-line"></div>
+            <div class="gc-step-dot" data-step-dot="2"><span>2</span> Specs</div>
+            <div class="gc-step-line"></div>
+            <div class="gc-step-dot" data-step-dot="3"><span>3</span> Details</div>
+          </div>
+          <div class="gc-dialog-body">
+            <datalist id="gc-brands"><option value="Zpacks"><option value="ULA Equipment"><option value="Katabatic Gear"><option value="Senchi Designs"><option value="Therm-a-Rest"><option value="MSR"><option value="TOAKS"><option value="Sawyer"><option value="CNOC"><option value="Nitecore"><option value="Patagonia"></datalist>
+
+            <!-- Step 1: Basics -->
+            <div class="gc-step" data-step="1">
+              <label class="gc-lbl">Item name <span class="req">*</span></label>
+              <div class="gc-name-row">
+                <input type="text" class="gc-input" id="gc-f-name" placeholder="e.g. Plex Solo" value="">
+                <button type="button" class="gc-wand" data-gc-detect title="🪄 Auto-detect category, weight type, temp &amp; tags from the name">🪄</button>
+              </div>
+              <div class="gc-detect" id="gc-detect-out">💡 Type a name and tap 🪄 — we'll suggest category, weight type, best-for temp &amp; tags.</div>
+              <div class="gc-two">
+                <div>
+                  <label class="gc-lbl">Brand</label>
+                  <input type="text" class="gc-input" id="gc-f-brand" list="gc-brands" placeholder="e.g. Zpacks">
+                </div>
+                <div>
+                  <label class="gc-lbl">Category <span class="req">*</span></label>
+                  <select class="gc-input" id="gc-f-cat">
+                    <option value="">— Select category —</option>
+                    <option>⛺ Carry (Stops / Static)</option>
+                    <option>🏃 Active Layer (Moving)</option>
+                    <option>🛡️ Shell</option>
+                    <option>👖 Bottoms</option>
+                    <option>🧦 Socks</option>
+                    <option>🧤 Gloves</option>
+                    <option>👟 Shoes</option>
+                    <option>🛌 Sleep System</option>
+                    <option>🎒 Pack</option>
+                    <option>🔥 Cook</option>
+                    <option>💧 Water</option>
+                    <option>🧭 Accessories</option>
+                    <option>🐕 Dog Gear</option>
+                    <option>📦 Others</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 2: Specs -->
+            <div class="gc-step" data-step="2" hidden>
+              <div class="gc-two">
+                <div>
+                  <label class="gc-lbl">Weight</label>
+                  <div class="gc-input-unit"><input type="number" class="gc-input" id="gc-f-weight" placeholder="0" value=""><div class="gc-unit-toggle"><button type="button" class="on">g</button><button type="button">oz</button></div></div>
+                </div>
+                <div>
+                  <label class="gc-lbl">Quantity</label>
+                  <input type="number" class="gc-input" id="gc-f-qty" value="1" min="1">
+                </div>
+              </div>
+              <label class="gc-lbl">Weight type</label>
+              <div class="gc-wt-choose">
+                <button type="button" class="gc-wt-opt on" data-wt="0"><b>📦 Pack</b><span>Carried in bag — counts to base weight</span></button>
+                <button type="button" class="gc-wt-opt" data-wt="1"><b>👕 Worn</b><span>On body — excluded from base</span></button>
+                <button type="button" class="gc-wt-opt" data-wt="2"><b>🍫 Consumable</b><span>Food / fuel — used up on trip</span></button>
+              </div>
+              <div class="gc-two">
+                <div>
+                  <label class="gc-lbl">🌡️ Best for temp</label>
+                  <select class="gc-input" id="gc-f-temp">
+                    <option value="any">🌡️ Any temp (default)</option>
+                    <option value="gt18">🔥 &gt;18°C</option>
+                    <option value="range15_18">☀️ 15–18°C</option>
+                    <option value="range12_15">🍃 12–15°C</option>
+                    <option value="range8_12">🌤️ 8–12°C</option>
+                    <option value="range5_8">🥶 5–8°C</option>
+                    <option value="range2_5">❄️ 2–5°C</option>
+                    <option value="range0_2">🧊 0–2°C</option>
+                    <option value="lt0">🏔️ &lt;0°C</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="gc-lbl">🏃 Best for activity</label>
+                  <select class="gc-input" id="gc-f-activity"><option value="any">Any activity</option><option>Walk 🚶</option><option>Hiking 🏔️</option><option>Cycling 🚴</option><option>Running 🏃</option></select>
+                </div>
+              </div>
+              <div class="gc-two">
+                <div>
+                  <label class="gc-lbl">💲 Price <span class="gc-opt">(optional)</span></label>
+                  <input type="text" class="gc-input" id="gc-f-price" placeholder="$0">
+                </div>
+                <div>
+                  <label class="gc-lbl">✨ Nickname <span class="gc-opt">(optional)</span></label>
+                  <input type="text" class="gc-input" id="gc-f-nick" placeholder="e.g. My storm setup">
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 3: Details -->
+            <div class="gc-step" data-step="3" hidden>
+              <div class="gc-two">
+                <div>
+                  <label class="gc-lbl">🌐 Product URL <span class="gc-opt">(optional)</span></label>
+                  <input type="url" class="gc-input" id="gc-f-url" placeholder="https://…">
+                </div>
+                <div>
+                  <label class="gc-lbl">📷 Image URL <span class="gc-opt">(optional)</span></label>
+                  <input type="url" class="gc-input" id="gc-f-img" placeholder="https://…">
+                </div>
+              </div>
+              <label class="gc-lbl">📝 Description <span class="gc-opt">(optional)</span></label>
+              <textarea class="gc-input" id="gc-f-desc" rows="2" placeholder="Notes about this item…"></textarea>
+              <label class="gc-lbl">🏷️ Tags</label>
+              <label class="gc-ul-toggle"><input type="checkbox" id="gc-f-ul"> <span>Mark as <b>#ultralight</b></span></label>
+              <div class="gc-tags-input">
+                <div class="gc-tags-display" id="gc-tags-display">
+                  <span class="gc-tag-bubble">#down <button type="button" class="gc-tag-x" data-gc-tag-remove>✕</button></span>
+                  <span class="gc-tag-bubble">#3-season <button type="button" class="gc-tag-x" data-gc-tag-remove>✕</button></span>
+                </div>
+                <input type="text" class="gc-input" id="gc-tag-input" placeholder="Type a tag + Enter (e.g. #dcf)">
+              </div>
+              <div class="gc-tag-suggestions">
+                <span class="gc-sug-label">Suggestions:</span>
+                <button type="button" class="gc-tag-sug">#ultralight</button>
+                <button type="button" class="gc-tag-sug">#trekking-pole</button>
+                <button type="button" class="gc-tag-sug">#single-wall</button>
+                <button type="button" class="gc-tag-sug">#dcf</button>
+                <button type="button" class="gc-tag-sug">#waterproof</button>
+              </div>
+            </div>
+          </div>
+          <div class="gc-dialog-foot">
+            <button class="btn" data-gc-dialog-close>Cancel</button>
+            <div style="flex:1;"></div>
+            <button class="btn" data-gc-step-prev hidden>‹ Back</button>
+            <button class="btn primary" data-gc-step-next>Next: Specs ›</button>
+            <button class="btn primary" data-gc-save hidden>✓ Save item</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -2455,61 +3278,247 @@
             </div>
           </div>
         </div>
-        <!-- Full content -->
+        <!-- Full content: rule engine table (activity × temp × loadout → gear slots) -->
         <div class="sheet-full-only">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap:10px; flex-wrap:wrap;">
-          <div>
-            <div class="eyebrow">Rule Engine · Bulk Operations</div>
-            <div style="font-family: 'Outfit'; font-weight: 850; font-size: 16px; margin-top: 4px;">18 rules active</div>
-          </div>
-          <div style="display: flex; gap: 6px;">
-            <button class="btn">↺ Reset</button>
-            <button class="btn">📤 Export rules</button>
-            <button class="btn primary">+ New rule</button>
-          </div>
-        </div>
-        <div class="opt-grid">
-          <div class="opt-list" role="listbox" aria-label="Rule list">
-            <div class="opt-rule on" role="option" aria-selected="true"><div class="orn">🌡️ Min temp &lt; 0°C</div><div class="ord">Auto-add 20°F quilt</div></div>
-            <div class="opt-rule" role="option"><div class="orn">💨 Wind &gt; 25 km/h</div><div class="ord">Flag wind shell + secure stakes</div></div>
-            <div class="opt-rule" role="option"><div class="orn">🌧️ Rain &gt; 40%</div><div class="ord">Add rain cover + dry bags</div></div>
-            <div class="opt-rule" role="option"><div class="orn">☀️ UV &gt; 8</div><div class="ord">Recommend sun hoody + hat</div></div>
-            <div class="opt-rule" role="option"><div class="orn">🐻 Bear zone</div><div class="ord">Auto-flag bear canister</div></div>
-            <div class="opt-rule" role="option"><div class="orn">⛰️ Altitude &gt; 3,000m</div><div class="ord">Recommend microspikes</div></div>
-            <div class="opt-rule" role="option"><div class="orn">🌙 Multi-day</div><div class="ord">Boost food + water capacity</div></div>
-          </div>
-          <div class="opt-detail">
-            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
-              <span style="font-size: 22px;">🌡️</span>
-              <div>
-                <div style="font-family: 'Outfit'; font-weight: 800; font-size: 15px;">Min temp &lt; 0°C</div>
-                <div style="font-size: 11px; color: var(--text-secondary);">Trigger when forecast min temperature drops below freezing</div>
-              </div>
-              <div style="margin-left: auto;"><span class="opt-status on">Enabled</span></div>
+          <div class="gc-head">
+            <div>
+              <div class="eyebrow">Pack Optimiser Rules</div>
+              <div class="gc-head-total">18 rules · <span class="gc-total-base">clothing + sleep</span></div>
             </div>
-            <div class="opt-cond">
-              <div class="opt-cond-cell"><label>Min temp threshold</label><div class="val">0°C</div><div class="range">Triggers at or below</div></div>
-              <div class="opt-cond-cell"><label>Auto-add item</label><div class="val">Aegismax 20°F quilt</div><div class="range">540 g · warm bag</div></div>
-              <div class="opt-cond-cell"><label>Severity</label><div class="val" style="color: var(--critical);">HIGH</div><div class="range">Always show in advisory</div></div>
-              <div class="opt-cond-cell"><label>Trips affected (30d)</label><div class="val">3 of 8</div><div class="range">38% match rate</div></div>
-            </div>
-            <div class="opt-result">
-              <span style="font-size: 22px;">✅</span>
-              <div style="flex: 1;">
-                <div style="font-weight: 800; font-size: 12px;">Simulator: 4-day Sierra Loop · Aug 14–17</div>
-                <div class="muted" style="font-size: 11px;">Min temp reaches -2°C on Day 4 → rule fires. Aegismax quilt auto-included. Net weight +540 g.</div>
-              </div>
-              <button class="btn">Run again</button>
-            </div>
-            <div style="display: flex; gap: 8px; margin-top: 14px;">
-              <button class="btn">Edit rule</button>
-              <button class="btn">Duplicate</button>
-              <div style="flex: 1;"></div>
-              <button class="btn" style="color: var(--critical); border-color: rgba(239,68,68,0.20);">Disable rule</button>
+            <div class="gc-head-actions">
+              <button class="btn">↺ Reset defaults</button>
+              <button class="btn">📤 Export CSV</button>
+              <button class="btn primary" data-go-add>+ New rule</button>
             </div>
           </div>
-        </div>
+
+          <div class="gc-toolbar">
+            <input type="text" class="gc-search" id="go-search" placeholder="🔍 Search by activity, temp or gear…" aria-label="Search rules">
+            <div class="gc-view-switch" role="tablist" aria-label="Rule section">
+              <button class="gc-view on" data-go-section="clothing" role="tab" aria-selected="true">👕 Clothing</button>
+              <button class="gc-view" data-go-section="sleep" role="tab" aria-selected="false">🛌 Sleep</button>
+            </div>
+          </div>
+
+          <div class="go-hint">💡 Recommendations fire from <b>activity</b> + <b>temperature</b>. Click any gear cell to <b>swap</b> it (see a recommendation or search your closet), <b>↩</b> resets to default.</div>
+
+          <!-- Clothing rules table -->
+          <div class="go-table-wrap" data-go-pane="clothing">
+            <table class="go-table" role="table" aria-label="Clothing rules">
+              <thead>
+                <tr>
+                  <th>Activity</th><th>Temp</th><th>Loadout</th>
+                  <th>Active</th><th>Static</th><th>Shell</th><th>Bottom</th><th>Socks</th><th>Shoes</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="go-row">
+                  <td><span class="go-act hiking">🥾 Hiking</span></td>
+                  <td><span class="go-temp cool">5°C</span></td>
+                  <td><span class="go-loadout ul">UL</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Active layer" data-cur="Alpha 60 Hoodie">Alpha 60 Hoodie</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Static insulation" data-cur="DAS Light Hoody">DAS Light Hoody</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Shell" data-cur="Houdini Air">Houdini Air</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Bottom" data-cur="Wander Pant">Wander Pant</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Socks" data-cur="Darn Tough Hiker">Darn Tough</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Shoes" data-cur="Lone Peak 8">Lone Peak 8</span></td>
+                  <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
+                </tr>
+                <tr class="go-row">
+                  <td><span class="go-act hiking">🥾 Hiking</span></td>
+                  <td><span class="go-temp cold">-2°C</span></td>
+                  <td><span class="go-loadout ul">UL</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Active layer" data-cur="Alpha 90 Hoodie">Alpha 90 Hoodie</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Static insulation" data-cur="DAS Light Hoody">DAS Light Hoody</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Shell" data-cur="Zpacks Vertice">Zpacks Vertice</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Bottom" data-cur="Alpha Leggings">Alpha Leggings</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Socks" data-cur="DT Mountaineer">DT Mountaineer</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Shoes" data-cur="Lone Peak Mid">Lone Peak Mid</span></td>
+                  <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
+                </tr>
+                <tr class="go-row">
+                  <td><span class="go-act alpine">⛰️ Alpine</span></td>
+                  <td><span class="go-temp cold">-8°C</span></td>
+                  <td><span class="go-loadout comfort">Comfort</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Active layer" data-cur="R1 Air Hoody">R1 Air Hoody</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Static insulation" data-cur="Micro Puff">Micro Puff</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Shell" data-cur="Beta AR">Beta AR</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Bottom" data-cur="Gamma Pant">Gamma Pant</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Socks" data-cur="DT Mountaineer">DT Mountaineer</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Shoes" data-cur="Aequilibrium">Aequilibrium</span></td>
+                  <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
+                </tr>
+                <tr class="go-row">
+                  <td><span class="go-act trailrun">🏃 Trail run</span></td>
+                  <td><span class="go-temp warm">18°C</span></td>
+                  <td><span class="go-loadout ul">UL</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Active layer" data-cur="Sun Hoody">Sun Hoody</span></td>
+                  <td><span class="go-cell empty" data-go-swap data-slot="Static insulation" data-cur="-">—</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Shell" data-cur="Houdini Air">Houdini Air</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Bottom" data-cur="Strider Pro">Strider Pro</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Socks" data-cur="DT Run">DT Run</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Shoes" data-cur="Speedgoat 6">Speedgoat 6</span></td>
+                  <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Sleep rules table -->
+          <div class="go-table-wrap" data-go-pane="sleep" hidden>
+            <table class="go-table" role="table" aria-label="Sleep rules">
+              <thead>
+                <tr><th>Loadout</th><th>Temp</th><th>Pad</th><th>Tent</th><th>Bag / Quilt</th><th>Base layer</th><th></th></tr>
+              </thead>
+              <tbody>
+                <tr class="go-row">
+                  <td><span class="go-loadout ul">UL</span></td>
+                  <td><span class="go-temp cool">5°C</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Pad" data-cur="NeoAir XLite">NeoAir XLite</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Tent" data-cur="Plex Solo">Plex Solo</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Bag" data-cur="Flex 22°F">Flex 22°F</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Base layer" data-cur="Alpha Bottoms">Alpha Bottoms</span></td>
+                  <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
+                </tr>
+                <tr class="go-row">
+                  <td><span class="go-loadout comfort">Comfort</span></td>
+                  <td><span class="go-temp cold">-8°C</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Pad" data-cur="NeoAir XTherm">NeoAir XTherm</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Tent" data-cur="UltaMid 2">UltaMid 2</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Bag" data-cur="Sawatch 15°F">Sawatch 15°F</span></td>
+                  <td><span class="go-cell" data-go-swap data-slot="Base layer" data-cur="Merino 200">Merino 200</span></td>
+                  <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="gc-foot">18 rules shown · sorted by activity, then temperature</div>
         </div><!-- /.sheet-full-only -->
+      </div>
+
+      <!-- Swap / Logic Tuner dialog: pick a recommendation or search the closet -->
+      <div class="gc-dialog" id="go-swap" aria-hidden="true">
+        <div class="gc-dialog-backdrop" data-go-swap-close></div>
+        <div class="gc-dialog-card" role="dialog" aria-modal="true" aria-label="Tune gear suggestion">
+          <div class="gc-dialog-head">
+            <div class="gc-dialog-title">⚙️ Tune Gear Suggestion</div>
+            <button class="gc-dialog-x" data-go-swap-close aria-label="Close">✕</button>
+          </div>
+          <div class="go-swap-ctx"><span class="go-slot-pill" id="go-swap-slot">Active layer</span> <span class="go-swap-for">ACTIVE for <b id="go-swap-cond">🥾 Hiking · 5°C · UL</b></span></div>
+          <div class="gc-dialog-body">
+            <div class="go-compare">
+              <div class="go-compare-block current">
+                <div class="go-compare-label">Current</div>
+                <div class="go-compare-val" id="go-swap-current">Alpha 60 Hoodie</div>
+                <div class="go-compare-wt">128 g</div>
+              </div>
+              <div class="go-compare-arrow">→</div>
+              <div class="go-compare-block newpick">
+                <div class="go-compare-label">New</div>
+                <div class="go-compare-val" id="go-swap-new">— pick below —</div>
+                <div class="go-compare-wt" id="go-swap-new-wt"></div>
+              </div>
+            </div>
+            <div class="go-swap-tools">
+              <div class="gc-input-unit" style="flex:1;">
+                <span class="go-search-ico">🔍</span>
+                <input type="text" class="gc-input" id="go-swap-search" placeholder="Search entire gear closet…">
+              </div>
+              <button class="btn" id="go-swap-best" title="Auto-select lightest">✨ Best</button>
+            </div>
+            <div class="go-reco-label">✨ Recommended alternatives</div>
+            <div class="go-reco-list" id="go-swap-list">
+              <button class="go-reco" data-pick="Senchi Alpha 90 · 142 g" data-wt="142 g"><span class="go-reco-ico">🧥</span><span class="go-reco-body"><span class="go-reco-name">Alpha 90 Hoodie <span class="gc-item-brand">Senchi Designs</span></span><span class="go-reco-tag">Warmer · +14 g</span></span><span class="go-reco-wt">142 g</span></button>
+              <button class="go-reco best" data-pick="Farpointe Alpha · 108 g" data-wt="108 g"><span class="go-reco-ico">🧥</span><span class="go-reco-body"><span class="go-reco-name">Alpha Hoodie <span class="gc-item-brand">Farpointe</span></span><span class="go-reco-tag">✨ Lightest · −20 g</span></span><span class="go-reco-wt">108 g</span></button>
+              <button class="go-reco" data-pick="R1 Air Hoody · 275 g" data-wt="275 g"><span class="go-reco-ico">🧥</span><span class="go-reco-body"><span class="go-reco-name">R1 Air Hoody <span class="gc-item-brand">Patagonia</span></span><span class="go-reco-tag">Grid fleece · +147 g</span></span><span class="go-reco-wt">275 g</span></button>
+              <button class="go-reco" data-pick="Octa Hoodie · 156 g" data-wt="156 g"><span class="go-reco-ico">🧥</span><span class="go-reco-body"><span class="go-reco-name">Octa Hoodie <span class="gc-item-brand">Timmermade</span></span><span class="go-reco-tag">Durable · +28 g</span></span><span class="go-reco-wt">156 g</span></button>
+            </div>
+          </div>
+          <div class="gc-dialog-foot">
+            <button class="btn danger" data-go-swap-clear>Clear cell</button>
+            <div style="flex:1;"></div>
+            <button class="btn" data-go-swap-close>Cancel</button>
+            <button class="btn primary" data-go-swap-save>💾 Save override</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- New / Edit rule dialog -->
+      <div class="gc-dialog" id="go-rule" aria-hidden="true">
+        <div class="gc-dialog-backdrop" data-go-rule-close></div>
+        <div class="gc-dialog-card" role="dialog" aria-modal="true" aria-label="New rule">
+          <div class="gc-dialog-head">
+            <div class="gc-dialog-title" id="go-rule-title">➕ New rule</div>
+            <button class="gc-dialog-x" data-go-rule-close aria-label="Close">✕</button>
+          </div>
+          <div class="gc-steps">
+            <div class="gc-step-dot on" data-go-dot="1"><span>1</span> When</div>
+            <div class="gc-step-line"></div>
+            <div class="gc-step-dot" data-go-dot="2"><span>2</span> Recommend</div>
+            <div class="gc-step-line"></div>
+            <div class="gc-step-dot" data-go-dot="3"><span>3</span> Review</div>
+          </div>
+          <div class="gc-dialog-body">
+            <!-- Step 1: WHEN (conditions) -->
+            <div class="go-rstep" data-go-step="1">
+              <div class="go-when-lead">Fire this recommendation <b>when</b>:</div>
+              <div class="gc-two">
+                <div><label class="gc-lbl">Activity</label><select class="gc-input"><option>🥾 Hiking</option><option>⛰️ Alpine</option><option>🏃 Trail run</option><option>🎒 Backpacking</option><option>Any</option></select></div>
+                <div><label class="gc-lbl">Loadout</label><select class="gc-input"><option>UL (ultralight)</option><option>Comfort</option></select></div>
+              </div>
+              <label class="gc-lbl">Temperature band</label>
+              <div class="go-temp-band">
+                <input type="range" min="-20" max="30" value="5" class="go-range" id="go-range">
+                <div class="go-temp-out"><b id="go-range-out">5°C</b> <span>trigger at or below</span></div>
+              </div>
+              <div class="go-band-chips">
+                <button class="go-band-chip">Cold ≤ -5°</button>
+                <button class="go-band-chip on">Cool ≤ 5°</button>
+                <button class="go-band-chip">Mild ≤ 15°</button>
+                <button class="go-band-chip">Warm ≤ 25°</button>
+              </div>
+            </div>
+            <!-- Step 2: RECOMMEND (gear slots) -->
+            <div class="go-rstep" data-go-step="2" hidden>
+              <div class="go-when-lead">Then <b>recommend</b> these layers (tap to choose from your closet):</div>
+              <div class="go-slot-grid">
+                <button class="go-slot" data-go-swap data-slot="Active layer" data-cur="Alpha 60 Hoodie"><span class="go-slot-k">Active</span><span class="go-slot-v">Alpha 60 Hoodie</span></button>
+                <button class="go-slot" data-go-swap data-slot="Static insulation" data-cur="DAS Light Hoody"><span class="go-slot-k">Static</span><span class="go-slot-v">DAS Light Hoody</span></button>
+                <button class="go-slot" data-go-swap data-slot="Shell" data-cur="Houdini Air"><span class="go-slot-k">Shell</span><span class="go-slot-v">Houdini Air</span></button>
+                <button class="go-slot" data-go-swap data-slot="Bottom" data-cur="Wander Pant"><span class="go-slot-k">Bottom</span><span class="go-slot-v">Wander Pant</span></button>
+                <button class="go-slot" data-go-swap data-slot="Socks" data-cur="Darn Tough"><span class="go-slot-k">Socks</span><span class="go-slot-v">Darn Tough</span></button>
+                <button class="go-slot" data-go-swap data-slot="Shoes" data-cur="Lone Peak 8"><span class="go-slot-k">Shoes</span><span class="go-slot-v">Lone Peak 8</span></button>
+              </div>
+            </div>
+            <!-- Step 3: REVIEW -->
+            <div class="go-rstep" data-go-step="3" hidden>
+              <div class="go-review">
+                <div class="go-review-h">Rule summary</div>
+                <div class="go-review-when"><span class="go-act hiking">🥾 Hiking</span> <span class="go-temp cool">≤ 5°C</span> <span class="go-loadout ul">UL</span></div>
+                <div class="go-review-then">
+                  <div class="go-review-item">🧥 Active · <b>Alpha 60 Hoodie</b> <span class="go-reco-wt">128 g</span></div>
+                  <div class="go-review-item">👕 Static · <b>DAS Light Hoody</b> <span class="go-reco-wt">285 g</span></div>
+                  <div class="go-review-item">🧥 Shell · <b>Houdini Air</b> <span class="go-reco-wt">109 g</span></div>
+                  <div class="go-review-item">👖 Bottom · <b>Wander Pant</b> <span class="go-reco-wt">241 g</span></div>
+                </div>
+                <div class="go-review-total">Adds <b>763 g</b> to the pack when this rule fires.</div>
+              </div>
+              <div class="go-sim">
+                <span style="font-size:18px;">🧪</span>
+                <div style="flex:1;"><div style="font-weight:800; font-size:12px;">Simulate on next trip</div><div class="muted" style="font-size:11px;">4-Day Sierra Loop · Day 4 min -2°C → this rule fires.</div></div>
+                <button class="btn">Run</button>
+              </div>
+            </div>
+          </div>
+          <div class="gc-dialog-foot">
+            <button class="btn" data-go-rule-close>Cancel</button>
+            <div style="flex:1;"></div>
+            <button class="btn" data-go-rule-prev hidden>‹ Back</button>
+            <button class="btn primary" data-go-rule-next>Next ›</button>
+            <button class="btn primary" data-go-rule-save hidden>✓ Save rule</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
