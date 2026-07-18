@@ -110,6 +110,11 @@ var HEADER_TEMPLATE = `
       <span class="pn" data-i18n="designer.preset.thruhike">Thru-hike Section</span>
       <span class="pd" data-i18n="designer.preset.thruhike.d">5–14d · Resupply</span>
     </button>
+    <button type="button" class="td-preset" data-preset="ai" aria-pressed="false">
+      <span class="pi" aria-hidden="true">🪄</span>
+      <span class="pn" data-i18n="designer.preset.ai">AI Suggestion</span>
+      <span class="pd" data-i18n="designer.preset.ai.d">Mood-based prompt</span>
+    </button>
     <button type="button" class="td-preset active" data-preset="custom" aria-pressed="true">
       <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
@@ -123,7 +128,7 @@ var HEADER_TEMPLATE = `
   var WHERE_TEMPLATE = `
   <section class="td-form-section" role="region" aria-labelledby="td-where-title" id="td-sec-where">
     <div class="sec-h">
-      <span class="num">1</span>
+      <span class="num">2</span>
       <span class="title" id="td-where-title" data-i18n="designer.where.title">Where</span>
       <span class="badge" data-badge="where">✓ Set</span>
     </div>
@@ -157,21 +162,11 @@ var HEADER_TEMPLATE = `
   </section>
   `;
 
-// Section 2 — What (activity, intensity derived; crew).
-// The activity picker mirrors the app's canonical activity model
-// (src/utils/Config.mjs → UNIFIED_ACTIVITIES): exactly 4 standard
-// activities, each with a FIXED intensity derived from the choice
-// (walk→low, hike→mod, run→high, cycle→high). The 5th slot is a
-// ✏️ Custom option — user names the activity and picks an intensity
-// profile so the calculation engine still works with a real multiplier.
-// Intensity is a derived, read-only indicator for the 4 standard
-// slots; the Custom slot has its OWN intensity picker (low/mod/high)
-// because that's how the math gets its multiplier when the user owns
-// the label.
+// Section 2 — What (activity, intensity derived).
 var WHAT_TEMPLATE = `
 <section class="td-form-section" role="region" aria-labelledby="td-what-title" id="td-sec-what">
   <div class="sec-h">
-    <span class="num">2</span>
+    <span class="num">1</span>
     <span class="title" id="td-what-title" data-i18n="designer.what.title">What</span>
     <span class="badge" data-badge="what">✓ Set</span>
   </div>
@@ -217,25 +212,33 @@ var WHAT_TEMPLATE = `
         <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #f87171;">●</span> High</span>
       </div>
     </div>
-    <div>
-      <label class="td-field-label" data-i18n="designer.what.crewLabel">Adventure Crew</label>
-      <div class="td-crew-row">
-        <div class="td-crew-grid" role="radiogroup" aria-label="Adventure crew" id="td-crew-grid">
-          <button type="button" class="td-crew-opt" role="radio" aria-checked="false" data-crew="solo">👤 <span data-i18n="designer.what.crew.solo">Solo</span></button>
-          <button type="button" class="td-crew-opt" role="radio" aria-checked="false" data-crew="team">👥 <span data-i18n="designer.what.crew.team">Team</span></button>
-        </div>
-        <button type="button" class="td-icon-btn" id="td-crew-config" aria-label="Crew configuration" style="width: 44px;">⚙️</button>
-      </div>
-    </div>
   </div>
 </section>
 `;
 
-  // Section 3 — When (start date + duration slider).
+// Section 3 — Who (Adventure Crew list of avatars).
+var WHO_TEMPLATE = `
+<section class="td-form-section" role="region" aria-labelledby="td-who-title" id="td-sec-who">
+  <div class="sec-h">
+    <span class="num">3</span>
+    <span class="title" id="td-who-title" data-i18n="designer.who.title">Who</span>
+    <span class="badge" data-badge="who">✓ Set</span>
+  </div>
+  <div class="td-section-body">
+    <label class="td-field-label" data-i18n="designer.what.crewLabel">Adventure Crew</label>
+    <div class="crew-members" id="td-crew-members-list" style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px;">
+      <!-- Rendered dynamically -->
+    </div>
+    <div style="font-size: 10px; color: var(--text-tertiary, #64748b); margin-top: 8px;" data-i18n="designer.who.help">Tap avatars to toggle. Supports people and pet companions.</div>
+  </div>
+</section>
+`;
+
+  // Section 4 — When (start date + duration slider).
   var WHEN_TEMPLATE = `
   <section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
     <div class="sec-h">
-      <span class="num">3</span>
+      <span class="num">4</span>
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
       <span class="badge" data-badge="when">✓ Set</span>
     </div>
@@ -244,6 +247,7 @@ var WHAT_TEMPLATE = `
         <label class="td-field-label" for="td-start" data-i18n="designer.when.startLabel">Trip Start Date & Time</label>
         <input type="datetime-local" id="td-start" class="td-form-input" data-field="startDate" />
         <div class="td-date-hint" id="td-date-hint">📅 Pick a future date</div>
+        <div class="when-quick-info" id="when-quick-info" style="display: flex; gap: 8px; margin-top: 8px;"></div>
       </div>
       <div>
         <label class="td-field-label" for="td-duration" data-i18n="designer.when.durationLabel">Trip Duration</label>
@@ -268,11 +272,11 @@ var WHAT_TEMPLATE = `
   </section>
   `;
 
-// Section 4 — Conditions (forecast source radios).
+// Section 5 — Conditions (forecast source radios).
 var CONDITIONS_TEMPLATE = `
 <section class="td-form-section" role="region" aria-labelledby="td-cond-title" id="td-sec-cond">
   <div class="sec-h">
-    <span class="num">4</span>
+    <span class="num">5</span>
     <span class="title" id="td-cond-title" data-i18n="designer.cond.title">Conditions</span>
     <span class="badge" data-badge="cond">✓ Set</span>
   </div>
@@ -297,6 +301,10 @@ var CONDITIONS_TEMPLATE = `
     <div class="td-hint">
       <span class="h-ico" aria-hidden="true">🔑</span>
       <span><strong data-i18n="designer.cond.apikey">OpenWeather API key required</strong> — <span data-i18n="designer.cond.apikey.note">your Live forecast will use the cached key from Preferences → Integrations.</span> <a type="button" id="td-add-key" data-i18n="designer.cond.apikey.add">Add key →</a></span>
+    </div>
+    <div class="td-trends-box" id="td-trends-box" style="margin-top: 14px; padding: 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; display: none;">
+      <div style="font-size: 11px; font-weight: 700; color: var(--td-accent-purple, #a78bfa); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">8-Year Climate Trends</div>
+      <div style="font-size: 12px; color: #fff;" id="td-trends-text">Loading trends...</div>
     </div>
   </div>
 </section>
@@ -535,12 +543,13 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
 // 1-column collapse happens at <1180px via CSS @media.
 var TRIPDESIGNER_TEMPLATE =
   '<div class="tripdesigner-view" id="tripdesigner-view">' +
-    '<a href="#td-sec-where" class="td-skip-link" data-i18n="designer.a11y.skipLink">Skip to trip form</a>' +
+    '<a href="#td-sec-what" class="td-skip-link" data-i18n="designer.a11y.skipLink">Skip to trip form</a>' +
     HEADER_TEMPLATE +
     '<div class="td-canvas-grid">' +
       '<div class="td-canvas-forms">' +
-        WHERE_TEMPLATE +
         WHAT_TEMPLATE +
+        WHERE_TEMPLATE +
+        WHO_TEMPLATE +
         WHEN_TEMPLATE +
         CONDITIONS_TEMPLATE +
       '</div>' +
@@ -548,6 +557,27 @@ var TRIPDESIGNER_TEMPLATE =
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
         TRIP_SUMMARY_CANVAS_PLACEHOLDER +
       '</aside>' +
+    '</div>' +
+    '<div id="ai-suggestion-modal" class="ai-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000; align-items: center; justify-content: center;">' +
+      '<div class="ai-modal-backdrop" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);"></div>' +
+      '<div class="ai-modal-card" style="position: relative; background: rgba(30, 30, 40, 0.85); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; max-width: 480px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.5); backdrop-filter: blur(10px); z-index: 1001;">' +
+        '<button class="ai-modal-close" aria-label="Close" style="position: absolute; top: 12px; right: 12px; background: transparent; border: none; color: #fff; font-size: 24px; cursor: pointer;">&times;</button>' +
+        '<div class="ai-modal-header" style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">' +
+          '<span class="ai-modal-icon" style="font-size: 24px;">🪄</span>' +
+          '<h3 class="ai-modal-title" style="margin: 0; font-size: 18px; color: #fff;" data-i18n="designer.ai.modal.title">What kind of trip are you in the mood for?</h3>' +
+        '</div>' +
+        '<div class="ai-modal-body" style="margin-bottom: 20px;">' +
+          '<div class="ai-options-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">' +
+            '<button class="ai-option" data-preset="weekend-relax" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; color: #fff; cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; transition: all 0.2s;">A relaxing weekend</button>' +
+            '<button class="ai-option" data-preset="peak-challenge" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; color: #fff; cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; transition: all 0.2s;">A challenging peak</button>' +
+            '<button class="ai-option" data-preset="scenic-views" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; color: #fff; cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; transition: all 0.2s;">Something with great views</button>' +
+            '<button class="ai-option" data-preset="multi-day" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; color: #fff; cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; transition: all 0.2s;">A multi-day trek</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ai-modal-footer" style="display: flex; justify-content: flex-end;">' +
+          '<button class="td-qa-btn td-qa-primary" id="ai-generate-btn" disabled style="padding: 10px 20px; font-size: 12px; border-radius: 8px; font-weight: 700; text-transform: uppercase;">Generate Trip</button>' +
+        '</div>' +
+      '</div>' +
     '</div>' +
   '</div>';
 
@@ -767,6 +797,7 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdWireHeader(canvasEl);
   tdWireWhere(canvasEl);
   tdWireWhat(canvasEl);
+  tdWireWho(canvasEl);
   tdWireWhen(canvasEl);
   tdWireConditions(canvasEl);
 
@@ -893,6 +924,13 @@ function tdWireHeader(canvasEl) {
   for (let i = 0; i < presets.length; i++) {
     presets[i].addEventListener('click', function () {
       var presetId = presets[i].getAttribute('data-preset');
+      if (presetId === 'ai') {
+        const modal = canvasEl.querySelector('#ai-suggestion-modal');
+        if (modal) {
+          modal.style.display = 'flex';
+        }
+        return;
+      }
       // Single-select: clear all, set clicked as active.
       for (let j = 0; j < presets.length; j++) presets[j].setAttribute('aria-pressed', 'false');
       presets[i].setAttribute('aria-pressed', 'true');
@@ -900,6 +938,7 @@ function tdWireHeader(canvasEl) {
       tdApplyPreset(canvasEl, presetId);
     });
   }
+  tdSetupAiModal(canvasEl);
   // Clear all — reset form to defaults.
   // T.12 — Reset CTA click handler. handleResetClick toggles a 2-step
   // inline confirm UX: first click → enters confirm-mode (warn text +
@@ -1111,39 +1150,205 @@ function tdWireWhat(canvasEl) {
       tdScheduleInspectorRefresh(canvasEl);
     });
   }
-  const crewOpts = canvasEl.querySelectorAll('#td-crew-grid .td-crew-opt');
-  for (let i = 0; i < crewOpts.length; i++) {
-    crewOpts[i].addEventListener('click', function () {
-      for (let j = 0; j < crewOpts.length; j++) {
-        crewOpts[j].setAttribute('aria-checked', 'false');
+}
+
+function tdRenderCrewMembers(canvasEl) {
+  const container = canvasEl.querySelector('#td-crew-members-list');
+  if (!container) return;
+
+  var members = [];
+  try {
+    var raw = window.localStorage && window.localStorage.getItem('crew_explorers_list');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) members = parsed;
+    }
+  } catch (_) {}
+
+  if (!members.length) {
+    members = [
+      { id: 'alex', name: 'Alex', weight: 68, emoji: 'A', bg: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' },
+      { id: 'sam', name: 'Sam', weight: 72, emoji: 'S', bg: 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)' }
+    ];
+  }
+
+  const state = tdGetState();
+  const selectedIds = new Set();
+  if (state.crew) {
+    state.crew.split(',').forEach(function (id) {
+      if (id.trim()) selectedIds.add(id.trim());
+    });
+  } else {
+    if (members[0]) {
+      var firstId = members[0].id || members[0].name;
+      selectedIds.add(firstId);
+      state.crew = firstId;
+    }
+  }
+
+  var html = '';
+  for (var i = 0; i < members.length; i++) {
+    var m = members[i];
+    var id = m.id || m.name;
+    var isSelected = selectedIds.has(id);
+    var bg = m.bg || 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)';
+    var weight = m.weight || 70;
+    var emoji = m.emoji || (m.name ? m.name.charAt(0).toUpperCase() : '?');
+
+    html += '<div class="crew-member ' + (isSelected ? 'selected' : '') + '" role="button" aria-pressed="' + (isSelected ? 'true' : 'false') + '" tabindex="0" data-id="' + id + '" aria-label="' + m.name + ' - ' + weight + 'kg" style="display: inline-flex; flex-direction: column; align-items: center; cursor: pointer; margin-right: 12px; position: relative;">'
+      + '<div class="avatar" style="width: 40px; height: 40px; border-radius: 50%; background: ' + bg + '; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; border: 2px solid ' + (isSelected ? 'var(--td-accent-purple, #a78bfa)' : 'transparent') + '; transition: all 0.2s;">' + emoji + '</div>'
+      + '<div class="name" style="font-size: 11px; margin-top: 4px; font-weight: 700; color: ' + (isSelected ? '#fff' : 'var(--text-secondary, #94a3b8)') + '">' + m.name + '</div>'
+      + '<div class="weight" style="font-size: 9px; color: var(--text-tertiary, #64748b); font-family: monospace;">' + weight + 'kg</div>'
+      + (isSelected ? '<div class="check" style="position: absolute; top: -4px; right: -4px; background: var(--td-accent-purple, #a78bfa); color: #000; font-size: 8px; font-weight: 900; border-radius: 50%; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center;">✓</div>' : '')
+      + '</div>';
+  }
+  html += '<div class="crew-member" role="button" aria-pressed="false" tabindex="0" aria-label="Add person or pet companion" id="td-add-crew-member" style="display: inline-flex; flex-direction: column; align-items: center; cursor: pointer;">'
+    + '<div class="avatar" style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.05); border: 1px dashed rgba(255,255,255,0.2); color: var(--text-secondary, #94a3b8); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px;">+</div>'
+    + '<div class="name" style="font-size: 11px; margin-top: 4px; font-weight: 700; color: var(--text-secondary, #94a3b8)">Add</div>'
+    + '</div>';
+
+  container.innerHTML = html;
+
+  // Update badge
+  const badge = canvasEl.querySelector('[data-badge="who"]');
+  if (badge) {
+    badge.textContent = '✓ ' + selectedIds.size + ' selected';
+    badge.classList.toggle('complete', selectedIds.size > 0);
+  }
+
+  // Wire avatar click handlers
+  members.forEach(function (m) {
+    const memberId = m.id || m.name;
+    const el = canvasEl.querySelector('[data-id="' + memberId + '"]');
+    if (el && typeof el.addEventListener === 'function') {
+      el.addEventListener('click', function () {
+        if (selectedIds.has(memberId)) {
+          selectedIds.delete(memberId);
+        } else {
+          selectedIds.add(memberId);
+        }
+        state.crew = Array.from(selectedIds).join(',');
+        tdRenderCrewMembers(canvasEl);
+        tdRefreshCompletion(canvasEl, state);
+        tdScheduleInspectorRefresh(canvasEl);
+      });
+    }
+  });
+
+  const addBtn = canvasEl.querySelector('#td-add-crew-member');
+  if (addBtn && typeof addBtn.addEventListener === 'function') {
+    addBtn.addEventListener('click', function () {
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('crew');
+      } else if (typeof window.globalOpenCrewQuickEditor === 'function') {
+        window.globalOpenCrewQuickEditor();
       }
-      crewOpts[i].setAttribute('aria-checked', 'true');
-      const state = tdGetState();
-      state.crew = crewOpts[i].getAttribute('data-crew');
-      tdRefreshCompletion(canvasEl, state);
-      // P3.2: debounced inspector refresh.
-      tdScheduleInspectorRefresh(canvasEl);
     });
   }
-  const crewCfg = canvasEl.querySelector('#td-crew-config');
-  if (crewCfg && typeof crewCfg.addEventListener === 'function') {
-    crewCfg.addEventListener('click', function () {
-      // CrewQuickEditor is opened via the shared-modal system.
-      // The CrewQuickEditor.html component is included in index-shell.html
-      // and exposes globalMountCrewQuickEditor on window.
-      // T.2 PR-N: open the Crew panel in the inspector slot.
-      if (typeof window !== 'undefined') {
-        try {
-          if (typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel('crew');
-          } else if (typeof window.globalMountCrewQuickEditor === 'function') {
-            var state = tdGetState();
-            window.globalMountCrewQuickEditor({ crew: state.crew || 'solo', name: state.origin || 'New Trip' });
-          } else if (typeof window.globalOpenCrewQuickEditor === 'function') {
-            window.globalOpenCrewQuickEditor();
-          }
-        } catch (_) { /* best-effort */ }
+}
+
+function tdWireWho(canvasEl) {
+  tdRenderCrewMembers(canvasEl);
+}
+
+function tdSetupAiModal(canvasEl) {
+  const modal = canvasEl.querySelector('#ai-suggestion-modal');
+  if (!modal) return;
+
+  const closeBtn = canvasEl.querySelector('.ai-modal-close');
+  const backdrop = canvasEl.querySelector('.ai-modal-backdrop');
+  const generateBtn = canvasEl.querySelector('#ai-generate-btn');
+
+  const options = [];
+  const presetKeys = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'];
+  presetKeys.forEach(function (preset) {
+    const opt = canvasEl.querySelector('[data-preset="' + preset + '"]');
+    if (opt) options.push(opt);
+  });
+
+  var selectedPreset = null;
+
+  function closeModal() {
+    modal.style.display = 'none';
+    selectedPreset = null;
+    if (generateBtn) generateBtn.disabled = true;
+    options.forEach(function (opt) {
+      opt.style.background = 'rgba(255,255,255,0.05)';
+      opt.style.borderColor = 'rgba(255,255,255,0.1)';
+      opt.classList.remove('selected');
+    });
+  }
+
+  if (closeBtn && typeof closeBtn.addEventListener === 'function') {
+    closeBtn.addEventListener('click', closeModal);
+  }
+  if (backdrop && typeof backdrop.addEventListener === 'function') {
+    backdrop.addEventListener('click', closeModal);
+  }
+
+  options.forEach(function (opt) {
+    if (typeof opt.addEventListener === 'function') {
+      opt.addEventListener('click', function () {
+        options.forEach(function (o) {
+          o.style.background = 'rgba(255,255,255,0.05)';
+          o.style.borderColor = 'rgba(255,255,255,0.1)';
+          o.classList.remove('selected');
+        });
+        opt.style.background = 'rgba(167, 139, 250, 0.2)';
+        opt.style.borderColor = 'var(--td-accent-purple, #a78bfa)';
+        opt.classList.add('selected');
+        selectedPreset = opt.getAttribute('data-preset');
+        if (generateBtn) generateBtn.disabled = false;
+      });
+    }
+  });
+
+  if (generateBtn && typeof generateBtn.addEventListener === 'function') {
+    generateBtn.addEventListener('click', function () {
+      if (!selectedPreset) return;
+
+      var presetData = {
+        'weekend-relax': { origin: 'Yosemite Valley', activity: 'walk', durationDays: 2, crew: 'alex' },
+        'peak-challenge': { origin: 'Mt Whitney', activity: 'hike', durationDays: 1, crew: 'alex,sam' },
+        'scenic-views': { origin: 'Lake Tahoe', activity: 'hike', durationDays: 3, crew: 'alex' },
+        'multi-day': { origin: 'PCT Section J', activity: 'hike', durationDays: 5, crew: 'alex,sam' }
+      }[selectedPreset];
+
+      if (presetData) {
+        const state = tdGetState();
+        state.origin = presetData.origin;
+        state.activity = presetData.activity;
+        state.intensity = tdIntensityFor(presetData.activity);
+        state.durationDays = presetData.durationDays;
+        state.crew = presetData.crew;
+        state.forecastSource = 'live';
+
+        tdSetField(canvasEl, 'origin', presetData.origin);
+        tdSetField(canvasEl, 'activity', presetData.activity);
+        tdSetDuration(canvasEl, presetData.durationDays);
+        tdRenderCrewMembers(canvasEl);
+        
+        const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+        if (activityOpts && activityOpts.length) {
+          activityOpts.forEach(function (opt) {
+            const act = opt.getAttribute('data-activity');
+            opt.setAttribute('aria-checked', String(act === presetData.activity));
+          });
+        }
+
+        const forecastOpts = canvasEl.querySelectorAll('#td-forecast-grid .td-radio-opt');
+        if (forecastOpts && forecastOpts.length) {
+          forecastOpts.forEach(function (opt) {
+            const fc = opt.getAttribute('data-forecast');
+            opt.setAttribute('aria-checked', String(fc === 'live'));
+          });
+        }
+
+        tdRefreshCompletion(canvasEl, state);
+        tdScheduleInspectorRefresh(canvasEl);
       }
+
+      closeModal();
     });
   }
 }
@@ -1306,8 +1511,115 @@ function tdSetField(canvasEl, field, value) {
   tdScheduleInspectorRefresh(canvasEl);
 }
 
+function tdRefreshTrendsAndChips(canvasEl, state) {
+  if (!canvasEl || !state) return;
+
+  // 1. Quick Info Chips (When Section)
+  const chipsContainer = canvasEl.querySelector('#when-quick-info');
+  const dateHint = canvasEl.querySelector('#td-date-hint');
+  if (chipsContainer && dateHint) {
+    if (!state.startDate) {
+      chipsContainer.innerHTML = '';
+      chipsContainer.style.display = 'none';
+    } else {
+      chipsContainer.style.display = 'flex';
+      var d = new Date(state.startDate);
+      if (!isNaN(d.getTime())) {
+        var sun = tdComputeSunTimes(d);
+        var fmt = function (mins) {
+          var hh = Math.floor(mins / 60) % 24;
+          var mm = mins % 60;
+          return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+        };
+
+        var tempText = '14°C - 26°C';
+        var region = state.origin || 'unknown';
+        var month = d.getMonth() + 1;
+        var repo = (typeof window !== 'undefined' && window.ClimateTrendsRepository) ||
+                   (typeof globalThis !== 'undefined' && globalThis.ClimateTrendsRepository);
+        if (repo && typeof repo.get === 'function') {
+          try {
+            var trends = repo.get({ region: region, month: month });
+            if (trends) {
+              var baseTemp = 18 - Math.abs(month - 7) * 2;
+              var low = Math.round(baseTemp - 6 + trends.deltaC);
+              var high = Math.round(baseTemp + 6 + trends.deltaC);
+              tempText = low + '°C - ' + high + '°C';
+            }
+          } catch (_) {}
+        }
+
+        chipsContainer.innerHTML =
+          '<div class="quick-chip" data-type="sun" tabindex="0" role="button" aria-label="Sunlight Info" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 12px; font-size: 11px; color: #fff; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s; margin-right: 8px;">' +
+            '🌅 <span style="font-weight:700;">Sunlight</span>: ' + fmt(sun.sunrise) + ' - ' + fmt(sun.sunset) +
+          '</div>' +
+          '<div class="quick-chip" data-type="temp" tabindex="0" role="button" aria-label="Temperature Info" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 12px; font-size: 11px; color: #fff; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s;">' +
+            '🌡️ <span style="font-weight:700;">Temp Averages</span>: ' + tempText +
+          '</div>';
+
+        const sunChip = canvasEl.querySelector('[data-type="sun"]');
+        const tempChip = canvasEl.querySelector('[data-type="temp"]');
+
+        const attachChipListener = function (chip) {
+          if (chip && typeof chip.addEventListener === 'function') {
+            chip.addEventListener('click', function () {
+              const other = chip === sunChip ? tempChip : sunChip;
+              if (other) other.classList.remove('active');
+              chip.classList.toggle('active');
+
+              if (chip.classList.contains('active')) {
+                var type = chip.getAttribute('data-type');
+                if (type === 'sun') {
+                  dateHint.textContent = '🌅 Approx ' + (Math.round((sun.sunset - sun.sunrise) / 6) / 10) + ' hours of daylight.';
+                } else {
+                  dateHint.textContent = '🌡️ Climate average: ' + tempText + ' for this region.';
+                }
+              } else {
+                tdRefreshDateHint(canvasEl, state.startDate);
+              }
+            });
+          }
+        };
+
+        attachChipListener(sunChip);
+        attachChipListener(tempChip);
+      }
+    }
+  }
+
+  // 2. Climate Trends (Conditions Section)
+  const trendsBox = canvasEl.querySelector('#td-trends-box');
+  const trendsText = canvasEl.querySelector('#td-trends-text');
+  if (trendsBox && trendsText) {
+    if (state.origin && state.startDate) {
+      var d = new Date(state.startDate);
+      if (!isNaN(d.getTime())) {
+        trendsBox.style.display = 'block';
+        var region = state.origin || 'unknown';
+        var month = d.getMonth() + 1;
+        var repo = (typeof window !== 'undefined' && window.ClimateTrendsRepository) ||
+                   (typeof globalThis !== 'undefined' && globalThis.ClimateTrendsRepository);
+        var trends = null;
+        if (repo && typeof repo.get === 'function') {
+          try { trends = repo.get({ region: region, month: month }); } catch (_) {}
+        }
+        if (trends) {
+          trendsText.innerHTML = '📈 <strong>' + (trends.region === 'unknown' ? 'This region' : trends.region) + '</strong>: +' + trends.deltaC + '°C above historical average (Aug-Sept window trend).';
+        } else {
+          trendsText.innerHTML = '📈 Climate averages trend set for ' + region;
+        }
+      } else {
+        trendsBox.style.display = 'none';
+      }
+    } else {
+      trendsBox.style.display = 'none';
+    }
+  }
+}
+
 function tdRefreshCompletion(canvasEl, state) {
   if (!canvasEl || !state) return;
+  tdRefreshTrendsAndChips(canvasEl, state);
   const filled = {
     origin: !!state.origin,
     destination: !!state.destination, // optional — never blocks
@@ -1328,7 +1640,7 @@ function tdRefreshCompletion(canvasEl, state) {
     chips[i].classList.toggle('incomplete', !isComplete);
   }
   // Section badges.
-  const map = { where: 'origin', what: 'activity', when: 'startDate', cond: 'forecastSource' };
+  const map = { where: 'origin', what: 'activity', who: 'crew', when: 'startDate', cond: 'forecastSource' };
   for (const sec in map) {
     if (!Object.prototype.hasOwnProperty.call(map, sec)) continue;
     const badge = canvasEl.querySelector('[data-badge="' + sec + '"]');
@@ -1336,7 +1648,10 @@ function tdRefreshCompletion(canvasEl, state) {
       const on = !!filled[map[sec]];
       badge.classList.toggle('complete', on);
       // Section 1 (Where) partial state: origin filled but destination empty.
-      if (sec === 'where' && on && !filled.destination) {
+      if (sec === 'who') {
+        const count = state.crew ? state.crew.split(',').filter(Boolean).length : 0;
+        badge.textContent = count > 0 ? ('✓ ' + count + ' selected') : 'Set';
+      } else if (sec === 'where' && on && !filled.destination) {
         badge.textContent = tdResolveBadgeText('designer.where.badge.originOnly', '✓ Origin set');
       } else {
         badge.textContent = on ? '✓ Set' : 'Set';
