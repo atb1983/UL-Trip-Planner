@@ -75,7 +75,7 @@ var HEADER_TEMPLATE = `
     </div>
   </div>
 
-  <div class="td-strip" role="status" aria-live="polite" id="td-strip">
+  <div class="td-strip" id="td-strip" role="group" aria-label="Trip completion status">
     <span class="td-chip incomplete" data-field="origin"><span class="dot"></span><span data-i18n="designer.strip.origin">Origin set</span></span>
     <span class="td-chip incomplete" data-field="destination"><span class="dot"></span><span data-i18n="designer.strip.destination">Destination optional</span></span>
     <span class="td-chip incomplete" data-field="activity"><span class="dot"></span><span data-i18n="designer.strip.activity">Activity set</span></span>
@@ -86,7 +86,7 @@ var HEADER_TEMPLATE = `
     <span class="td-chip incomplete" data-field="apikey"><span class="dot"></span><span data-i18n="designer.strip.apikey">API key check</span></span>
     <div class="td-progress" style="margin-left: auto;"><div class="bar" id="td-progress-bar" style="width: 0%;"></div></div>
     <span class="td-progress-num" id="td-progress-num">0/6</span>
-    <span class="td-progress-label" data-i18n="designer.strip.required">REQ'D · 1 OPTIONAL</span>
+    <span class="td-progress-label" id="td-progress-label" role="status" aria-live="polite">REQ'D · 1 OPTIONAL</span>
   </div>
 
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
@@ -1342,10 +1342,36 @@ function tdRefreshCompletion(canvasEl, state) {
   const complete = tdRequiredComplete(state);
   const total = REQUIRED_FIELDS.length;
   const pct = (complete / total) * 100;
+  const allDone = complete >= total;
   const bar = canvasEl.querySelector('#td-progress-bar');
   if (bar) bar.style.width = pct + '%';
+  // Counter pill — keeps the leading "X/Y" prefix so the legacy test
+  // assert (TripDesignerView.tests.js Group 5 ~line 411) still passes
+  // regardless of the suffix length.
   const num = canvasEl.querySelector('#td-progress-num');
   if (num) num.textContent = complete + '/' + total;
+  // T.10 — unified progress summary text per mockup spec. The .td-progress-
+  // label DOM node gets the localized sentence ("X/Y required — Destination
+  // optional" or "All required set — Destination optional"); the placeholder
+  // substitution runs in JS so we keep the i18nDict values template-shape
+  // friendly. See proposal/trip_designer_mockup.html:553.
+  const labelEl = canvasEl.querySelector('#td-progress-label');
+  if (labelEl) {
+    const text = allDone
+      ? tdResolveBadgeText('designer.strip.label.complete', 'All required set — Destination optional')
+      : tdResolveBadgeText(
+          'designer.strip.label.partial',
+          '{complete}/{total} required — Destination optional'
+        )
+          .replace('{complete}', String(complete))
+          .replace('{total}', String(total));
+    labelEl.textContent = text;
+  }
+  // T.10 — green-when-done bar. Toggle .complete on the .td-progress host so
+  // CSS flips the bar to var(--td-success) via the .td-progress.complete .bar
+  // rule in TripDesignerView.html.
+  const progressHost = canvasEl.querySelector('#td-strip .td-progress');
+  if (progressHost) progressHost.classList.toggle('complete', allDone);
   // CREATE TRIP button enabled only when all required complete.
   const createBtn = canvasEl.querySelector('#td-btn-create');
   if (createBtn) {
