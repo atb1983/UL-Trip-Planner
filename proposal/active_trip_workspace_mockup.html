@@ -786,6 +786,34 @@
     content: '✓';
     font-size: 12px;
   }
+  /* Hero variant: full-width prominent action inside the overview hero */
+  .deploy-btn.ov-deploy-btn {
+    width: 100%;
+    height: 44px;
+    justify-content: center;
+    font-size: 12px;
+    border-radius: 12px;
+  }
+  /* Locked state: packing not complete, deploy disabled */
+  .deploy-btn.locked {
+    background: rgba(148,163,184,0.08);
+    border-color: rgba(148,163,184,0.2);
+    color: var(--text-tertiary);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+  .deploy-btn.locked:hover {
+    background: rgba(148,163,184,0.12);
+    border-color: rgba(148,163,184,0.3);
+    box-shadow: none;
+    transform: none;
+  }
+  /* Ready pulse when packing just completed */
+  @keyframes ov-deploy-ready {
+    0%, 100% { box-shadow: 0 0 20px rgba(6,182,212,0.25); }
+    50% { box-shadow: 0 0 34px rgba(6,182,212,0.55); }
+  }
+  .deploy-btn.ready { animation: ov-deploy-ready 2s infinite ease-in-out; }
 
   /* ── Next Action callout ──────────────────────────────────────────── */
   .next-action {
@@ -1138,7 +1166,6 @@
             <button class="qa-btn">✏️ Edit</button>
             <button class="qa-btn">📤 Share</button>
             <button class="qa-btn">📍 Save</button>
-            <button id="deploy-mission-btn" class="deploy-btn pre-deploy" onclick="globalDeployMission()">🚀 DEPLOY MISSION</button>
           </div>
         </div>
       </div>
@@ -1178,7 +1205,7 @@
        <div id="overview-container" style="display: block;">
          <!-- Hero Status -->
          <div class="ov-hero">
-           <div class="ov-hero-row" style="margin-bottom: 0;">
+           <div class="ov-hero-row" style="margin-bottom: 14px;">
              <div class="ov-hero-icon">🚀</div>
              <div style="flex: 1; min-width: 0;">
                <div class="ov-hero-title" id="ov-state-title">Mission Planning</div>
@@ -1186,6 +1213,7 @@
              </div>
              <span class="ov-badge accent" id="ov-state-badge" style="align-self: flex-start;">Planning</span>
            </div>
+           <button id="deploy-mission-btn" class="deploy-btn ov-deploy-btn pre-deploy locked" onclick="globalDeployMission()">🔒 PACK 5 MORE TO DEPLOY</button>
          </div>
 
          <!-- Summary Grid -->
@@ -1224,17 +1252,18 @@
                <span class="ov-badge warning" id="ov-gear-badge">5 left</span>
              </div>
              <div class="ov-progress-head">
-               <div class="ov-progress-num">9<span class="u">/14 packed</span></div>
+               <div class="ov-progress-num"><span id="ov-gear-packed">9</span><span class="u">/14 packed</span></div>
                <div class="ov-progress-num" style="font-size: 16px;">6.4<span class="u">kg</span></div>
              </div>
-             <div class="ov-progress"><div class="fill warning" style="width: 64%;"></div></div>
-             <div class="ov-progress-cap">Auto-flagged: 20°F quilt · rain cover · microspikes</div>
+             <div class="ov-progress"><div class="fill warning" id="ov-gear-fill" style="width: 64%;"></div></div>
+             <div class="ov-progress-cap" id="ov-gear-cap">Auto-flagged: 20°F quilt · rain cover · microspikes</div>
              <div class="ov-catbars">
                <div class="ov-catbar"><span class="cat-name">⛺ Shelter</span><div class="cat-track"><div class="cat-fill full" style="width:100%;"></div></div><span class="cat-count">3/3</span></div>
-               <div class="ov-catbar"><span class="cat-name">🛌 Sleep</span><div class="cat-track"><div class="cat-fill" style="width:66%;"></div></div><span class="cat-count">2/3</span></div>
-               <div class="ov-catbar"><span class="cat-name">🍳 Kitchen</span><div class="cat-track"><div class="cat-fill" style="width:50%;"></div></div><span class="cat-count">2/4</span></div>
-               <div class="ov-catbar"><span class="cat-name">🧥 Clothing</span><div class="cat-track"><div class="cat-fill" style="width:50%;"></div></div><span class="cat-count">2/4</span></div>
+               <div class="ov-catbar" id="ov-cat-sleep"><span class="cat-name">🛌 Sleep</span><div class="cat-track"><div class="cat-fill" style="width:66%;"></div></div><span class="cat-count">2/3</span></div>
+               <div class="ov-catbar" id="ov-cat-kitchen"><span class="cat-name">🍳 Kitchen</span><div class="cat-track"><div class="cat-fill" style="width:50%;"></div></div><span class="cat-count">2/4</span></div>
+               <div class="ov-catbar" id="ov-cat-clothing"><span class="cat-name">🧥 Clothing</span><div class="cat-track"><div class="cat-fill" style="width:50%;"></div></div><span class="cat-count">2/4</span></div>
              </div>
+             <button id="ov-finish-packing" class="ov-step-cta" style="width: 100%; justify-content: center; margin-top: 12px;" onclick="globalFinishPacking()">✓ Mark remaining as packed</button>
            </div>
 
            <!-- Latest Journal -->
@@ -1786,7 +1815,9 @@
 
         // Trip state machine
         var tripState = 'pre-deploy'; // pre-deploy | active | complete
-        
+        var packedComplete = false;   // gate: deploy unlocks only when packing is done
+        var itemsRemaining = 5;       // starts at 9/14 packed
+
         window.globalGetTripState = function() {
           return tripState;
         };
@@ -1805,12 +1836,19 @@
           var ovSteps = document.querySelectorAll('#ov-roadmap .ov-step');
           
           if (deployBtn) {
-            deployBtn.className = 'deploy-btn ' + tripState;
-            if (tripState === 'pre-deploy') {
+            if (tripState === 'pre-deploy' && !packedComplete) {
+              // Locked: packing not complete
+              deployBtn.className = 'deploy-btn ov-deploy-btn pre-deploy locked';
+              deployBtn.innerHTML = '🔒 PACK ' + itemsRemaining + ' MORE TO DEPLOY';
+            } else if (tripState === 'pre-deploy') {
+              // Ready: packing complete, deploy unlocked
+              deployBtn.className = 'deploy-btn ov-deploy-btn pre-deploy ready';
               deployBtn.innerHTML = '🚀 DEPLOY MISSION';
             } else if (tripState === 'active') {
+              deployBtn.className = 'deploy-btn ov-deploy-btn active';
               deployBtn.innerHTML = '🟢 MISSION ACTIVE';
             } else if (tripState === 'complete') {
+              deployBtn.className = 'deploy-btn ov-deploy-btn complete';
               deployBtn.innerHTML = '✅ MISSION COMPLETE';
             }
           }
@@ -1829,7 +1867,9 @@
           if (ovTitle && ovSub) {
             if (tripState === 'pre-deploy') {
               ovTitle.textContent = 'Mission Planning';
-              ovSub.textContent = 'Review your plan and deploy when ready';
+              ovSub.textContent = packedComplete
+                ? 'All packed — you\u0027re cleared to deploy'
+                : 'Finish packing your gear to unlock deploy';
             } else if (tripState === 'active') {
               ovTitle.textContent = 'Mission Active';
               ovSub.textContent = 'Tracking your progress. Log entries in Journal.';
@@ -1863,10 +1903,19 @@
             step.classList.remove('active', 'done');
           });
           
-          if (tripState === 'pre-deploy' && ovSteps[0]) ovSteps[0].classList.add('done');
+          if (tripState === 'pre-deploy') {
+            if (ovSteps[0]) ovSteps[0].classList.add('done');
+            if (packedComplete) {
+              if (ovSteps[1]) ovSteps[1].classList.add('done');
+              if (ovSteps[3]) ovSteps[3].classList.add('active'); // Deploy is next
+            } else {
+              if (ovSteps[1]) ovSteps[1].classList.add('active'); // Packing is next
+            }
+          }
           if (tripState === 'active') {
             if (ovSteps[0]) ovSteps[0].classList.add('done');
-            if (ovSteps[1]) ovSteps[1].classList.add('active');
+            if (ovSteps[1]) ovSteps[1].classList.add('done');
+            if (ovSteps[2]) ovSteps[2].classList.add('active');
           }
           if (tripState === 'complete') {
             ovSteps.forEach(function(s) { s.classList.add('done'); });
@@ -1881,6 +1930,12 @@
         // Deploy button handler
         window.globalDeployMission = function() {
           if (tripState === 'pre-deploy') {
+            if (!packedComplete) {
+              // Locked: guide the user to finish packing
+              globalShowToast('Finish packing first', 'Pack ' + itemsRemaining + ' more item(s) to unlock deploy.');
+              showPanel('gear');
+              return;
+            }
             tripState = 'active';
             globalUpdateTripUI();
             globalShowToast('Mission deployed', 'Trip is now active. Stay safe out there.');
@@ -1891,6 +1946,43 @@
             globalUpdateTripUI();
             globalShowToast('Mission reopened', 'You can now edit the trip plan again.');
           }
+        };
+
+        // Simulate finishing packing → unlocks deploy
+        window.globalFinishPacking = function() {
+          if (packedComplete) return;
+          packedComplete = true;
+          itemsRemaining = 0;
+
+          // Gear Progress card → 14/14, full green bar
+          var packedNum = document.getElementById('ov-gear-packed');
+          if (packedNum) packedNum.textContent = '14';
+          var gearFill = document.getElementById('ov-gear-fill');
+          if (gearFill) { gearFill.style.width = '100%'; gearFill.className = 'fill success'; }
+          var gearBadge = document.getElementById('ov-gear-badge');
+          if (gearBadge) { gearBadge.className = 'ov-badge success'; gearBadge.textContent = 'All packed'; }
+          var gearCap = document.getElementById('ov-gear-cap');
+          if (gearCap) gearCap.textContent = 'Every item checked off — ready for the trail.';
+
+          // Category mini-bars → all full green
+          ['ov-cat-sleep', 'ov-cat-kitchen', 'ov-cat-clothing'].forEach(function(id) {
+            var row = document.getElementById(id);
+            if (!row) return;
+            var fill = row.querySelector('.cat-fill');
+            if (fill) { fill.style.width = '100%'; fill.classList.add('full'); }
+            var count = row.querySelector('.cat-count');
+            if (count) {
+              var total = (count.textContent.split('/')[1] || '').trim();
+              if (total) count.textContent = total + '/' + total;
+            }
+          });
+
+          // Hide the finish-packing CTA now that it's done
+          var finishBtn = document.getElementById('ov-finish-packing');
+          if (finishBtn) finishBtn.style.display = 'none';
+
+          globalUpdateTripUI();
+          globalShowToast('Gear complete', 'All 14 items packed. Deploy is now unlocked.');
         };
         
         window.globalShowToast = function(title, message) {
