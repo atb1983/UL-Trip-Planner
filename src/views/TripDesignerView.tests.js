@@ -800,7 +800,7 @@ async function runTests() {
       // Forward opts (e.g. { locale: 'es' }) so mount-time tdApplyI18n picks
       // them up; without opts the mount's locale defaults to 'en' inside
       // globalMountTripDesignerView:719 (`const locale = props.locale || 'en'`).
-      sb.sandbox.window.globalMountTripDesignerView(sb.canvas, opts || undefined);
+      sb.sandbox.window.globalMountTripDesignerView(sb.canvas, opts);
       return st;
     }
 
@@ -852,11 +852,14 @@ async function runTests() {
         'all required: bar width is 100% or empty (got "' + w + '")');
     }
 
-    // (3a) Spanish locale at PARTIAL (origin-only) — confirms the partial
-    // template's "requerido — Destino opcional" suffix lands in es at any
-    // non-complete state. Closes the language-coverage gap: the English
-    // partial regex `/required — Destination optional$/` would NOT match
-    // Spanish, so partial coverage needs an es-specific regex.
+    // (3a) Spanish locale at PARTIAL — force-reset state to truly empty first
+    // so the partial assertion isn't poisoned by default-state fills of 5/6
+    // (initial mount populates crew='solo', activity='hike',
+    // forecastSource='mock', startDate, and durationDays=4 \u2014 that's 5 of
+    // 6 REQUIRED_FIELDS already). After the reset, adding only origin='X'
+    // yields a genuine 1/6 partial state which writes the partial template
+    // "{complete}/{total} requerido \u2014 Destino opcional" into the label.
+    setState({ origin: '', activity: '', crew: '', startDate: '', durationDays: 0, forecastSource: '' }, { locale: 'es' });
     setState({ origin: 'Lone Pine, CA' }, { locale: 'es' });
     {
       const label = sb.canvas.querySelector('#td-progress-label');
@@ -878,6 +881,12 @@ async function runTests() {
       t.assert(label && label.textContent === 'Todo listo — Destino opcional',
         'es/all required: label verbatim Spanish success sentence (got "' + (label && label.textContent) + '")');
     }
+    // Defensive locale reset — leave the sandbox-global at default 'en' so
+    // any future Group 15+ that reads locale at write time isn't surprised.
+    // (No Group 15+ reads locale today, but the Group 14 \u2192 exit-state
+    // asymmetry vs Group 1's en-by-default setup is unprincipled without
+    // this reset.)
+    sb.sandbox.window.__tripDesignerLocale = 'en';
   });
 
   return tester.report();
