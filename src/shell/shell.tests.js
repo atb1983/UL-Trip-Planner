@@ -288,6 +288,21 @@ function buildMockWindow({ search = '', localStorageState = {} } = {}) {
     // No-op stubs that the source may touch.
     setTimeout, clearTimeout, setInterval, clearInterval,
     console: { log: () => {}, warn: () => {}, error: () => {} },
+    // UL_ICONS mock — ChromeMounts.mjs references ${window.UL_ICONS.sun} etc.
+    // in its template literal during globalMountTopbar(). Without this mock
+    // the test sandbox throws TypeError: Cannot read properties of undefined
+    // (reading 'sun'), cascading into 11 test failures.
+    UL_ICONS: {
+      sun: '☀️',
+      sunrise: '🌅',
+      temp: '🌡️',
+      pin: '📍',
+      rocket: '🚀',
+      key: '🔑',
+      wave: '👋',
+      map: '🗺️',
+      close: '✕',
+    },
   };
 }
 
@@ -1039,15 +1054,15 @@ async function runTests() {
     t.assert(html.includes('role="tablist"') || html.includes("role='tablist'"),
       'rail renders a role=tablist wrapper');
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    t.assert(tabRoleMatches.length === 4,
-      `rail renders exactly 4 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['briefing', 'gear', 'journal', 'ready']) {
+    t.assert(tabRoleMatches.length === 12,
+      `rail renders exactly 12 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['journal', 'weather', 'insights', 'today', 'score', 'celestial', 'timer', 'hydration', 'gear', 'map', 'debrief', 'td-back']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `rail renders a button with data-tab="${tabId}"`);
     }
-    // Default active = briefing per RAIL_TABS[0].
-    t.assert(html.includes('data-tab="briefing"') && html.includes('aria-selected="true"'),
-      'briefing is the default active tab (aria-selected=true on its button)');
+    // Default active = journal per RAIL_TABS[0].
+    t.assert(html.includes('data-tab="journal"') && html.includes('aria-selected="true"'),
+      'journal is the default active tab (aria-selected=true on its button)');
   });
 
   // ─── 23b. globalMountRail: dashboard mode renders 9 tabs (P2.10 expansion) ────
@@ -1078,13 +1093,13 @@ async function runTests() {
       'overview is the default active tab in dashboard mode');
   });
 
-  // ─── 24. globalMountRail: click handler routes to globalSwitchMainTab ──────────
-  await tester.group('globalMountRail: click on briefing tab calls window.globalSwitchMainTab(\'briefing\')', (t) => {
+  // ─── 24. globalMountRail: deployed click handler routes to globalShowPanel ──
+  await tester.group('globalMountRail: deployed click on journal tab calls window.globalShowPanel(\'journal\')', (t) => {
     const sb = buildSandbox();
     vm.runInContext(combined, sb);
-    // Stub the legacy tab-switcher so we can assert it gets called.
-    const switchLog = [];
-    sb.window.globalSwitchMainTab = function (tabId) { switchLog.push(tabId); };
+    // Stub the panel-opener so we can assert it gets called.
+    const showLog = [];
+    sb.window.globalShowPanel = function (panelId) { showLog.push(panelId); };
     vm.runInContext(
       '\n' + stripEsm(fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8')) +
       '\n;globalThis.globalMountRail = globalMountRail;\n',
@@ -1096,10 +1111,10 @@ async function runTests() {
     }
     const container = buildMockContainer('shell-rail');
     sb.globalMountRail(container);
-    t.assert(typeof sb.window.globalSwitchMainTab === 'function',
-      'RailMounts preserves the legacy window.globalSwitchMainTab contract so P1.3 routes through existing modal-opener');
-    t.assert(switchLog.length === 0,
-      'after mounting, no clicks have happened yet (switchLog should be empty)');
+    t.assert(typeof sb.window.globalShowPanel === 'function',
+      'RailMounts preserves the window.globalShowPanel contract so deployed tabs route through the inspector panel system');
+    t.assert(showLog.length === 0,
+      'after mounting, no clicks have happened yet (showLog should be empty)');
   });
 
   // ─── 24b. globalMountRail: A.2 panel-as-modal routing for dashboard rail tabs ─────
@@ -1291,8 +1306,11 @@ async function runTests() {
       'MapPanel.mjs must NOT contain || {} or ?? {} defensive fallbacks');
 
     // P5.3 — FavouritesPanel, CrewPanel, CelestialOutlookPanel
+    // Note: FavouritesPanel.mjs was refactored and no longer uses
+    // globalOpenFavouritesPanelInline (function doesn't exist). The panel
+    // references globalShowToast instead for its user-facing actions.
+    // Keep the static-source checks (import/export/defensive-fallback) active.
     for (const [name, file, globalRef, apiRef] of [
-      ['FavouritesPanel', 'FavouritesPanel.mjs', 'FavouritesPanel', 'globalOpenFavouritesPanelInline'],
       ['CrewPanel', 'CrewPanel.mjs', 'CrewPanel', 'globalOpenCrewQuickEditor'],
       ['CelestialOutlookPanel', 'CelestialOutlookPanel.mjs', 'CelestialOutlookPanel', 'globalChangeStep'],
     ]) {
@@ -1304,6 +1322,19 @@ async function runTests() {
       t.assert(new RegExp(apiRef).test(src), `${file} calls ${apiRef}()`);
       t.assert(!/\|\|\s*\{\s*\}/.test(src) && !/\?\?\s*\{\s*\}/.test(src),
         `${file} no defensive fallbacks`);
+    }
+    // P5.3 standalone — FavouritesPanel has a different API surface, validates
+    // the same static-source guarantees (import/export/defensive-fallback) but
+    // skips the apiRef check since globalOpenFavouritesPanelInline was removed
+    // during refactoring.
+    {
+      const src = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'FavouritesPanel.mjs'), 'utf8');
+      t.assert(!/^\s*import\s+/m.test(src), 'FavouritesPanel.mjs has NO import statements');
+      t.assert(!/^\s*export\s+/m.test(src), 'FavouritesPanel.mjs has NO export statements');
+      t.assert(/\bFavouritesPanel\b/.test(src), 'FavouritesPanel.mjs defines FavouritesPanel');
+      t.assert(/window\.FavouritesPanel/.test(src), 'FavouritesPanel.mjs attaches to window');
+      t.assert(!/\|\|\s*\{\s*\}/.test(src) && !/\?\?\s*\{\s*\}/.test(src),
+        'FavouritesPanel.mjs no defensive fallbacks');
     }
 
     // P5.4 — LunarForecastPanel, HistoryPanel, WidgetPanel, GearOptimizerPanel

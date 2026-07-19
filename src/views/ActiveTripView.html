@@ -374,6 +374,83 @@
     color: var(--text-primary); margin-top: 2px;
   }
 
+  /* ── AT-29: Debrief panel ─────────────────────────────────── */
+  .at-insp-debrief-stats {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px;
+  }
+  .at-insp-debrief-stat {
+    padding: 10px; border-radius: 8px;
+  }
+  .at-insp-debrief-stat .k {
+    font-size: 8px; font-weight: 800; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.3px;
+  }
+  .at-insp-debrief-stat .v {
+    font-family: 'Outfit'; font-weight: 850; font-size: 18px;
+    margin-top: 2px;
+  }
+  .at-insp-debrief-stat.success { background: rgba(16,185,129,0.07); border: 1px solid rgba(16,185,129,0.2); }
+  .at-insp-debrief-stat.success .v { color: var(--success); }
+  .at-insp-debrief-stat.accent { background: rgba(6,182,212,0.07); border: 1px solid rgba(6,182,212,0.2); }
+  .at-insp-debrief-stat.accent .v { color: var(--accent); }
+  .at-insp-debrief-stat.purple { background: rgba(167,139,250,0.07); border: 1px solid rgba(167,139,250,0.2); }
+  .at-insp-debrief-stat.purple .v { color: #a78bfa; }
+  .at-insp-debrief-stat.warning { background: rgba(245,158,11,0.07); border: 1px solid rgba(245,158,11,0.2); }
+  .at-insp-debrief-stat.warning .v { color: var(--warning); }
+  .at-insp-debrief-note {
+    display: flex; gap: 8px;
+    border-left: 3px solid var(--success);
+    background: rgba(16,185,129,0.06);
+    padding: 8px 10px; font-size: 11px; line-height: 1.4;
+    border-radius: 0 8px 8px 0;
+    color: var(--text-secondary);
+  }
+
+  /* ── AT-23: Weather detail inspector panel ─────────────────────── */
+  .at-insp-wx-hero {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; margin-bottom: 12px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.1), rgba(15,23,42,0.4));
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+  }
+  .at-insp-wx-icon { font-size: 42px; line-height: 1; flex-shrink: 0; }
+  .at-insp-wx-temp {
+    font-family: 'Outfit'; font-weight: 850; font-size: 26px; line-height: 1;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-insp-wx-temp .lo { font-size: 14px; font-weight: 700; color: var(--text-tertiary, #64748b); }
+  .at-insp-wx-desc { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 3px; }
+
+  /* AT-23: 4-day forecast tiles (reuses .ov-wx-day from weather focus card) */
+  .at-insp-wx-days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+
+  /* AT-23: Conditions grid */
+  .at-insp-wx-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .at-insp-wx-metacell {
+    text-align: center; padding: 8px;
+    background: rgba(0,0,0,0.22);
+    border-radius: 8px;
+  }
+  .at-insp-wx-metacell .k {
+    font-size: 8px; font-weight: 800; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .at-insp-wx-metacell .v {
+    font-family: 'Outfit'; font-weight: 850; font-size: 15px;
+    color: var(--text-primary); margin-top: 2px;
+  }
+
+  /* AT-23: Warnings note */
+  .at-insp-wx-warn {
+    padding: 10px 14px; border-radius: 10px;
+    border-left: 4px solid var(--warning, #f59e0b);
+    background: rgba(245,158,11,0.06);
+    font-size: 11px; line-height: 1.5;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-insp-wx-warn strong { color: #fcd34d; }
+
   /* ── Briefing cards (P4.2) ─────────────────────────────────────────────
      Mirrors the mockup's `.card`/`.expanded`/`.preview`/`.collapse` pattern
      1:1 but namespaced under `.at-card`. Two cards start expanded by default
@@ -700,6 +777,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     .deploy-btn.active::before { animation: none; }
+    .at-chip .dot { animation: none; }
+    .at-trip-state-badge.active::before { animation: none; }
+    .ov-daydot.current .dot { animation: none; box-shadow: 0 0 0 4px rgba(6,182,212,0.2); }
   }
 
   /* ── AT-10: Focus cards — ov-card + insights/advice ──────────── */
@@ -1167,6 +1247,8 @@
     .ov-hero-title { font-size: 17px; }
     .ov-score-ring { width: 50px; height: 50px; }
     .ov-score-ring .rv b { font-size: 15px; }
+    .ov-grid { grid-template-columns: 1fr; }
+    .ov-grid .span-2 { grid-column: auto; }
   }
   .at-card h3 {
     margin: 0 0 10px;
@@ -1628,4 +1710,291 @@
 
   /* ── chip.ok variant for strip ──────────────────────────────────── */
   .at-chip-ok .dot { background: var(--success, #10b981); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
+
+  /* ── AT-30: Rail navigation ─────────────────────────────────────── */
+  /* Panel visibility container */
+  .at-inspector-panels {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    padding: 14px;
+  }
+
+  /* ── AT-34: Focus card collapse toggles ─────────────────────────── */
+  .ov-card-head-actions { display: flex; align-items: center; gap: 6px; }
+  .ov-collapse-btn {
+    width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-tertiary); cursor: pointer; font-size: 10px; line-height: 1;
+    transition: all 0.15s ease;
+  }
+  .ov-collapse-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.2); }
+  .ov-collapse-btn .chev { transition: transform 0.2s ease; display: inline-block; }
+  .ov-card.collapsed .ov-collapse-btn .chev { transform: rotate(-90deg); }
+  .ov-card.collapsed > *:not(.ov-card-head) { display: none !important; }
+  .ov-card.collapsed { padding-bottom: 14px; }
+  .ov-card.collapsed .ov-card-head { margin-bottom: 0; }
+
+  /* ── Overview quick-note row (mockup :2248) ──────────────────── */
+  .ov-note-row { display: flex; gap: 8px; }
+  .ov-note-input {
+    flex: 1; min-width: 0;
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px; padding: 10px 12px;
+    color: var(--text-primary); font-size: 12px; font-family: inherit; outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .ov-note-input:focus { border-color: rgba(139,92,246,0.4); }
+  .ov-note-input::placeholder { color: var(--text-tertiary); }
+  .ov-note-btn {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
+    padding: 0 14px; border-radius: 8px; cursor: pointer;
+    font-family: 'Outfit'; font-weight: 800; font-size: 11px;
+    color: var(--accent-purple, #8b5cf6);
+    background: rgba(139,92,246,0.12); border: 1px solid rgba(139,92,246,0.3);
+    transition: all 0.15s ease;
+  }
+  .ov-note-btn:hover { background: rgba(139,92,246,0.2); border-color: rgba(139,92,246,0.5); }
+  .ov-note-hint { font-size: 10px; color: var(--text-tertiary); margin-top: 8px; }
+
+  /* ── AT-26: Today's Plan inspector panel ───────────────────────── */
+  .at-insp-today-hero {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  }
+  .at-insp-today-daybadge {
+    width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(6,182,212,0.12); border: 1px solid rgba(6,182,212,0.25);
+  }
+  .at-insp-today-daybadge .dn {
+    font-family: 'Outfit'; font-weight: 850; font-size: 16px;
+    color: var(--accent); line-height: 1;
+  }
+  .at-insp-today-daybadge .dl {
+    font-size: 7px; font-weight: 800; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.3px;
+  }
+  .at-insp-today-lead { flex: 1; min-width: 0; }
+  .at-insp-today-seg {
+    font-family: 'Outfit'; font-weight: 800; font-size: 13px;
+    color: var(--text-primary);
+  }
+  .at-insp-today-note {
+    font-size: 11px; color: var(--text-secondary); margin-top: 2px;
+  }
+  .at-insp-today-stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px;
+  }
+  .at-insp-today-stat {
+    text-align: center; padding: 8px 4px;
+    background: rgba(0,0,0,0.2); border-radius: 8px;
+  }
+  .at-insp-today-stat .k {
+    font-size: 8px; font-weight: 800; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .at-insp-today-stat .v {
+    font-family: 'Outfit'; font-weight: 850; font-size: 12px;
+    color: var(--text-primary); margin-top: 2px;
+  }
+  .at-insp-today-note-box {
+    display: flex; gap: 8px;
+    border-left: 3px solid var(--accent);
+    padding: 8px 10px; font-size: 11px; line-height: 1.4;
+    border-radius: 6px; color: var(--text-primary);
+    background: rgba(6,182,212,0.06);
+  }
+
+  /* ── AT-28: Timer detail panel ──────────────────────────────────── */
+  .at-insp-timer-clock {
+    font-family: 'Outfit'; font-weight: 850; font-size: 32px;
+    text-align: center; color: var(--text-primary); margin-bottom: 6px;
+  }
+  .at-insp-timer-sub {
+    font-size: 11px; color: var(--text-secondary);
+    text-align: center; margin-bottom: 14px;
+  }
+  .at-insp-timer-dots { margin-bottom: 10px; }
+  .at-insp-timer-dots .ov-daydots {
+    display: flex; align-items: center; gap: 0;
+  }
+  .at-insp-timer-note {
+    display: flex; gap: 8px;
+    border-left: 3px solid var(--accent);
+    padding: 8px 10px; font-size: 11px; line-height: 1.4;
+    border-radius: 6px; color: var(--text-primary);
+    background: rgba(6,182,212,0.06);
+  }
+
+  /* ── AT-27: Celestial detail panel ──────────────────────────────── */
+  .at-insp-celestial-tiles {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+  }
+  .at-insp-celestial-tiles .ov-tile {
+    background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.18);
+    border-radius: 10px; padding: 10px 6px; text-align: center;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .at-insp-celestial-tiles .ov-tile:hover {
+    background: rgba(139,92,246,0.16); border-color: rgba(139,92,246,0.35);
+  }
+  .at-insp-celestial-tiles .ov-tile .ti { font-size: 22px; display: block; margin-bottom: 4px; }
+  .at-insp-celestial-tiles .ov-tile .tk {
+    display: block; font-size: 8px; font-weight: 800; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px;
+  }
+  .at-insp-celestial-tiles .ov-tile .tv {
+    display: block; font-family: 'Outfit'; font-weight: 850; font-size: 11px;
+    color: var(--text-primary);
+  }
+  .at-insp-celestial-times {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+  }
+  .at-insp-celestial-timecell {
+    padding: 8px; background: rgba(0,0,0,0.2); border-radius: 8px;
+  }
+  .at-insp-celestial-timecell .k {
+    font-size: 8px; font-weight: 800; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.6px;
+  }
+  .at-insp-celestial-timecell .v {
+    font-family: 'Outfit'; font-weight: 800; font-size: 15px;
+    color: var(--text-primary); margin-top: 2px;
+  }
+  .at-insp-celestial-note {
+    border-left: 3px solid #8b5cf6; padding: 10px 8px; font-size: 11px; line-height: 1.4;
+    border-radius: 6px; color: var(--text-primary);
+    background: rgba(167,139,250,0.06);
+  }
+  .at-insp-celestial-note strong { color: #c4b5fd; }
+
+  /* ── AT-33: Secondary grid (demoted cards) ──────────────────────── */
+  #ov-secondary-wrap { margin-top: 18px; }
+  #ov-secondary-grid { opacity: 0.72; transition: opacity 0.2s ease; }
+  #ov-secondary-grid:hover, #ov-secondary-grid:focus-within { opacity: 1; }
+  .ov-section-empty { display: none !important; }
+
+  /* ── AT-25: Insights panel tip cards ────────────────────────────── */
+  .insp-tip {
+    background: linear-gradient(135deg, rgba(6,182,212,0.08) 0%, transparent 100%);
+    border: 1px solid rgba(6,182,212,0.18);
+    border-radius: 8px; padding: 8px 10px;
+    font-size: 11px; line-height: 1.4;
+    color: var(--text-primary);
+    margin-bottom: 10px;
+    display: flex; gap: 8px;
+  }
+  .insp-tip:last-child { margin-bottom: 0; }
+  .insp-tip strong { color: var(--accent); }
+
+  /* ── AT-24: Score detail panel ───────────────────────────────────── */
+  .at-insp-score-hero {
+    display: flex; align-items: center; gap: 16px; margin-bottom: 14px;
+  }
+  .at-insp-score-ring {
+    width: 80px; height: 80px; border-radius: 50%; flex-shrink: 0;
+    background: conic-gradient(var(--ring-color, #10b981) calc(var(--ring-pct, 0) * 1%), rgba(255,255,255,0.06) calc(var(--ring-pct, 0) * 1%));
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .at-insp-score-ring .rv { text-align: center; }
+  .at-insp-score-ring .rv b {
+    display: block; font-family: 'Outfit'; font-weight: 850; font-size: 20px;
+    color: var(--text-primary); line-height: 1;
+  }
+  .at-insp-score-ring .rv .rl {
+    display: block; font-size: 8px; font-weight: 800; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.3px;
+  }
+  .at-insp-score-verdict {
+    font-family: 'Outfit'; font-weight: 850; font-size: 15px; color: var(--success);
+  }
+  .at-insp-score-sub {
+    font-size: 11px; color: var(--text-secondary); margin-top: 2px;
+  }
+  .at-insp-score-subs {
+    display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;
+  }
+  .at-insp-score-subrow {
+    display: grid; grid-template-columns: 18px 1fr auto;
+    align-items: center; gap: 9px;
+  }
+  .at-insp-score-subrow .si { font-size: 14px; text-align: center; }
+  .at-insp-score-subrow .sl { font-size: 11px; color: var(--text-secondary); }
+  .at-insp-score-subrow .sv {
+    font-family: 'Outfit'; font-weight: 850; font-size: 12px;
+    color: var(--text-primary); text-align: right;
+  }
+  .at-insp-score-subrow .strack {
+    grid-column: 2 / 3; height: 4px; margin-top: 3px;
+    border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden;
+  }
+  .at-insp-score-subrow .sfill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #f59e0b, #10b981);
+  }
+  .at-insp-score-base {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 12px; padding-top: 10px;
+    border-top: 1px dashed rgba(255,255,255,0.12);
+    font-size: 11px; color: var(--text-secondary);
+  }
+  .at-insp-score-base b { font-family: 'Outfit'; font-weight: 850; color: var(--text-primary); }
+
+  /* ── AT-35: Toast notification system ──────────────────────────── */
+  .at-toast-container {
+    position: fixed; bottom: 70px; right: 20px; z-index: 99999;
+    display: flex; flex-direction: column-reverse; gap: 8px;
+    pointer-events: none;
+  }
+  .at-toast {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px 12px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.12);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2);
+    pointer-events: auto;
+    max-width: 380px;
+    transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+    transform: translateY(10px); opacity: 0;
+  }
+  .at-toast.show { transform: translateY(0); opacity: 1; }
+  .at-toast.hide { transform: translateY(-6px); opacity: 0; }
+  .at-toast-default { background: rgba(10,15,30,0.92); }
+  .at-toast-success { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.3); }
+  .at-toast-warning { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.3); }
+  .at-toast-error { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.3); }
+  .at-toast-icon {
+    font-size: 18px; flex-shrink: 0;
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.06);
+  }
+  .at-toast-body {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .at-toast-title {
+    font-family: 'Outfit'; font-weight: 800; font-size: 12px;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-toast-msg {
+    font-size: 10.5px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.3;
+  }
+  .at-toast-close {
+    background: none; border: none;
+    color: var(--text-tertiary, #64748b);
+    font-size: 12px; cursor: pointer; padding: 2px;
+    flex-shrink: 0; transition: color 0.15s;
+    font-family: inherit;
+  }
+  .at-toast-close:hover { color: var(--text-primary); }
+  @media (prefers-reduced-motion: reduce) {
+    .at-toast { transition: none; }
+    .at-toast.show, .at-toast.hide { transform: none; opacity: 1; }
+  }
 </style>

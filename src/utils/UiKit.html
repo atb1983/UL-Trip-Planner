@@ -1,0 +1,141 @@
+<script>
+/**
+ * src/utils/UiKit.html
+ * ============================================================
+ * Central UI kit for icon + badge + button rendering.
+ *
+ * WHY THIS EXISTS (recurring-defect fix):
+ *   The team repeatedly introduced icon/CSS drift by hand-typing Unicode
+ *   escapes (`\uD83D\uDE80`) and duplicating component CSS across the
+ *   mockup, DashboardView.html, Styles.html, and compiled public/. That
+ *   produced (a) emoji typos, (b) inconsistent icon glyphs for the same
+ *   concept, and (c) the same `.at-banner-*` / `.setup-banner` rules living
+ *   in 2+ places. This file is the SINGLE SOURCE OF TRUTH for:
+ *     1. Every UI icon (semantic name → glyph) via `window.UL_ICONS`.
+ *     2. Reusable badge / icon-span / button markup builders so render
+ *        code composes from data instead of concatenated strings.
+ *
+ * CONTRACT (see scripts/audit-uikit.mjs):
+ *   - No render code may inline a raw emoji/Unicode-escape icon. It MUST
+ *     reference `UL_ICONS.<name>`. The audit greps every `src/**` .mjs/.html
+ *     for raw emoji glyphs in string-template/innerHTML contexts and fails
+ *     when an icon that exists in UL_ICONS is hand-inlined instead.
+ *   - The builders HTML-escape all dynamic text (per the
+ *     gas.panels_escape_user_input constraint) so user-controlled trip
+ *     names can never inject markup.
+ *
+ * NO `import`/`export` — this module is inlined by the GAS include pipeline
+ * (same pattern as src/utils/UiRenderers.html). It attaches everything to
+ * `window` so later-included modules (ChromeMounts.mjs, DashboardView.mjs)
+ * can call the globals directly.
+ */
+
+(function () {
+  'use strict';
+
+  // ── 1. Central icon map ──────────────────────────────────────────────
+  // Semantic-name → glyph. Add new icons HERE, never as a raw inline glyph.
+  // Grouped by domain so the map stays navigable as it grows.
+  window.UL_ICONS = Object.assign({}, window.UL_ICONS, {
+    // Travel / trip
+    rocket:   '\uD83D\uDE80', // 🚀 active trip
+    map:      '\uD83D\uDEA7', // 🗺️ trip / navigation
+    flag:     '\uD83C\uDFC1', // 🏁 finish / complete
+    plane:    '\u2708\uFE0F', // ✈️ travel
+    // Calendar / time
+    calendar: '\uD83D\uDCC5', // 📅 dates
+    clock:    '\u231B',       // ⏳ duration
+    sunrise:  '\uD83C\uDF05', // 🌅
+    // Activity
+    hiking:   '\uD83E\uDD3B', // 🥾
+    water:    '\uD83D\uDEB2', // 🚲 generic activity fallback
+    camp:     '\u26FA',       // ⛺
+    // People
+    person:   '\uD83E\uDDD1', // 🧍 solo / crew
+    group:    '\uD83E\uDDC0', // 👥 group
+    // Intensity
+    fire:     '\uD83D\uDD25', // 🔥 intensity / hard
+    // Location
+    pin:      '\uD83D\uDCCD', // 📍 location
+    home:     '\uD83C\uDFE0', // 🏠 home base
+    // Status / misc
+    key:      '\uD83D\uDD11', // 🔑 api key
+    check:    '\u2705',       // ✅
+    warn:     '\u26A0\uFE0F', // ⚠️
+    close:    '\u2716\uFE0F', // ✖️ dismiss
+    gear:     '\u2699\uFE0F', // ⚙️
+    star:     '\u2B50',       // ⭐
+    heart:    '\u2764\uFE0F', // ❤️
+    bolt:     '\u26A1',       // ⚡
+    // Greeting / weather (topbar + new-user banner)
+    wave:     '\uD83D\uDC4B', // 👋
+    sun:      '\u2600\uFE0F', // ☀️
+    temp:     '\uD83C\uDF21\uFE0F', // 🌡️
+  });
+
+  // ── 2. HTML-escape helper (loud-failure-safe) ────────────────────────
+  function _esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // ── 3. Icon span builder ─────────────────────────────────────────────
+  /**
+   * Returns an `<span class="ul-ico" aria-hidden="true">GLYPH</span>`.
+   * `name` MUST be a key of UL_ICONS. Silently renders an empty span for
+   * unknown names (loud-failure contract: do not throw inside render loops,
+   * but the audit catches unknown-name references at build time).
+   */
+  window.globalIconSpan = function globalIconSpan(name, extraClass) {
+    var glyph = window.UL_ICONS[name] || '';
+    var cls = 'ul-ico' + (extraClass ? ' ' + extraClass : '');
+    return '<span class="' + cls + '" aria-hidden="true">' + glyph + '</span>';
+  };
+
+  // ── 4. Badge builder ─────────────────────────────────────────────────
+  /**
+   * Pill badge with optional leading icon. Mirrors the mockup
+   * `.at-badge` / `.at-badge--hard` pattern.
+   *   opts = { icon, text, hard, cls }
+   * `text` is HTML-escaped; `icon` is a UL_ICONS key (not a raw glyph).
+   */
+  window.globalBadge = function globalBadge(opts) {
+    opts = opts || {};
+    var cls = 'at-badge' + (opts.hard ? ' at-badge--hard' : '') + (opts.cls ? ' ' + opts.cls : '');
+    var inner = '';
+    if (opts.icon) {
+      inner += '<span class="at-badge-ico" aria-hidden="true">' + (window.UL_ICONS[opts.icon] || '') + '</span>';
+    }
+    inner += _esc(opts.text || '');
+    return '<span class="' + cls + '">' + inner + '</span>';
+  };
+
+  // ── 5. Button builder ───────────────────────────────────────────────
+  /**
+   * Accessible button. opts:
+   *   { type, cls, icon, label, ariaLabel, title }
+   * `label`/`title`/`ariaLabel` are HTML-escaped. `icon` is a UL_ICONS key.
+   * Returns the markup string; the CALLER wires the click handler after
+   * inserting (so this stays a pure markup builder, testable + side-effect
+   * free).
+   */
+  window.globalButton = function globalButton(opts) {
+    opts = opts || {};
+    var cls = (opts.cls || '');
+    var attrs = 'type="button" class="' + _esc(cls) + '"';
+    if (opts.ariaLabel) attrs += ' aria-label="' + _esc(opts.ariaLabel) + '"';
+    if (opts.title) attrs += ' title="' + _esc(opts.title) + '"';
+    var inner = '';
+    if (opts.icon) inner += window.globalIconSpan(opts.icon);
+    inner += _esc(opts.label || '');
+    return '<button ' + attrs + '>' + inner + '</button>';
+  };
+
+  // Expose the escape helper for reuse / tests.
+  window.globalEscapeHtml = _esc;
+})();
+</script>
