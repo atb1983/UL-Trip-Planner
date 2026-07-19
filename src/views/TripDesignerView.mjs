@@ -63,16 +63,16 @@ var HEADER_TEMPLATE = `
     </div>
     <div class="quick-acts">
       <button type="button" class="td-qa-btn td-qa-btn-back" id="td-btn-back" aria-label="Back to Dashboard">⬅️ Dashboard</button>
-      <button type="button" class="td-qa-btn" id="td-btn-favourites" data-i18n="designer.action.favourites">🌟 Favourites</button>
-      <button type="button" class="td-qa-btn" id="td-btn-drafts" data-i18n="designer.action.drafts">📂 Saved Drafts</button>
-      <button type="button" class="td-qa-btn" id="td-btn-preset" data-i18n="designer.action.preset">✏️ Save as Preset</button>
-      <!-- T.12 — Reset CTA. Replaces the legacy "Clear all" affordance.
-           2-step inline confirm UX is implemented in handleResetClick:
-           first click morphs the label to "⚠ Click again to confirm"
-           and applies .confirm-mode (amber border) for ~4s; second
-           click within the window calls TripDesignerView.resetDraft(). -->
-      <button type="button" class="td-qa-btn" id="td-btn-reset" style="color: var(--text-tertiary, #64748b); border-color: transparent; background: transparent; padding: 6px 4px;" data-i18n="designer.action.reset">↺ Reset</button>
       <button type="button" class="td-qa-btn td-qa-primary" id="td-btn-create" aria-disabled="true" data-i18n="designer.action.create">🚀 CREATE TRIP</button>
+      <div class="td-more" id="td-more-menu">
+        <button type="button" class="td-more-btn" id="td-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More actions">⋯</button>
+        <div class="td-more-menu" role="menu" id="td-more-dropdown">
+          <button type="button" class="td-more-item" role="menuitem" id="td-more-favourites">🌟 Favourites</button>
+          <button type="button" class="td-more-item" role="menuitem" id="td-more-drafts">📂 Saved Drafts</button>
+          <button type="button" class="td-more-item" role="menuitem" id="td-more-preset">✏️ Save as Preset</button>
+          <button type="button" class="td-more-item" role="menuitem" id="td-more-clear">↺ Clear all</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -137,27 +137,35 @@ var HEADER_TEMPLATE = `
       <div>
         <label class="td-field-label" for="td-origin" data-i18n="designer.where.originLabel">Origin</label>
         <div class="td-location-input-wrap">
-          <input type="text" class="td-location-input" id="td-origin" data-field="origin"
-            placeholder="City name or lat, lon"
-            aria-label="Origin location — type a city or coordinates"
-            autocomplete="off" spellcheck="false" />
-          <button type="button" class="td-validate-btn" id="td-origin-validate" data-i18n="designer.where.validate">✓ Validate</button>
-          <span class="td-origin-check" id="td-origin-check" aria-hidden="true" style="display: none; color: var(--td-success); font-size: 14px; font-weight: 700;">✓</span>
+          <div class="td-location-input" id="td-origin-container">
+            <span class="td-li-ico" aria-hidden="true">📍</span>
+            <input type="text" class="td-li-val" id="td-origin" data-field="origin"
+              placeholder="City name or lat, lon"
+              aria-label="Origin location — type a city or coordinates"
+              autocomplete="off" spellcheck="false" />
+            <span class="td-li-check" id="td-origin-check" aria-hidden="true" hidden>✓</span>
+          </div>
           <button type="button" class="td-loc-icon-btn" id="td-origin-geo" aria-label="Use my current location" title="Use my current location">📍</button>
-          <button type="button" class="td-loc-icon-btn" id="td-origin-map" aria-label="Pick on map" title="Pick on map">🗺️</button>
+          <button type="button" class="td-loc-icon-btn" id="td-origin-validate" aria-label="Validate location" title="Validate location">🔍</button>
           <button type="button" class="td-loc-icon-btn" id="td-origin-fav" aria-label="Open favourite locations" title="Favourite locations">🌟</button>
         </div>
+        <div class="td-location-msg" id="td-origin-msg" hidden aria-hidden="true"></div>
       </div>
       <div>
         <label class="td-field-label" for="td-dest" data-i18n="designer.where.destLabel">Destination <span style="opacity:0.6; font-weight:600;" data-i18n="designer.where.dest.note">(optional, requires Map plugin)</span></label>
         <div class="td-location-input-wrap">
-          <input type="text" class="td-location-input" id="td-dest" data-field="destination"
-            placeholder="City name or lat, lon"
-            aria-label="Destination location — type a city or coordinates"
-            autocomplete="off" spellcheck="false" />
-          <button type="button" class="td-validate-btn" id="td-dest-validate" data-i18n="designer.where.validate">✓ Validate</button>
+          <div class="td-location-input" id="td-dest-container">
+            <span class="td-li-ico" aria-hidden="true">📍</span>
+            <input type="text" class="td-li-val" id="td-dest" data-field="destination"
+              placeholder="City name or lat, lon"
+              aria-label="Destination location — type a city or coordinates"
+              autocomplete="off" spellcheck="false" />
+            <span class="td-li-check" id="td-dest-check" aria-hidden="true" hidden>✓</span>
+          </div>
+          <button type="button" class="td-loc-icon-btn" id="td-dest-validate" aria-label="Validate destination" title="Validate destination">🔍</button>
           <button type="button" class="td-loc-icon-btn" id="td-dest-map" aria-label="Pick destination on map" title="Pick destination on map">🗺️</button>
         </div>
+        <div class="td-location-msg" id="td-dest-msg" hidden aria-hidden="true"></div>
       </div>
     </div>
   </section>
@@ -593,6 +601,9 @@ var TRIPDESIGNER_TEMPLATE =
         WHO_TEMPLATE +
         WHEN_TEMPLATE +
         CONDITIONS_TEMPLATE +
+        '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
+          '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.create">🚀 CREATE TRIP</button>' +
+        '</div>' +
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
@@ -847,13 +858,14 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdWireWho(canvasEl);
   tdWireWhen(canvasEl);
   tdWireConditions(canvasEl);
+  tdWireRailSteps(canvasEl);
 
   // Recompute completion state + reflect it in the strip + CREATE button.
   tdRefreshCompletion(canvasEl, state);
 
   // P3.2: Open inspector + initial live preview render.
-  tdInspectorOpen();
-  tdRefreshInspector(canvasEl);
+  // Inspector panel removed — canvas-side previews (td-canvas-side)
+  // handle live preview natively. No right drawer needed.
   tdRefreshRailSteps(canvasEl);
   // Canvas-side mirror of the trip summary — must run even when the
   // inspector slot is absent (test sandbox, early-boot case). Reads the
@@ -904,7 +916,7 @@ function tdWireHeader(canvasEl) {
   // CREATE TRIP — P3.2: stores a trip draft + shows success toast.
   const createBtn = canvasEl.querySelector('#td-btn-create');
   if (createBtn && typeof createBtn.addEventListener === 'function') {
-    createBtn.addEventListener('click', function () {
+    var createHandler = function () {
       const state = tdGetState();
       if (!tdAllRequiredComplete(state)) return; // disabled guard
       // Store trip as a draft in localStorage.
@@ -944,27 +956,44 @@ function tdWireHeader(canvasEl) {
           typeof window.globalShellMode.set === 'function') {
         try { window.globalShellMode.set('deployed'); } catch (_) {}
       }
-    });
+    };
+    createBtn.addEventListener('click', createHandler);
+    // Wire sticky deploy button to the same handler.
+    var stickyBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
+    if (stickyBtn && typeof stickyBtn.addEventListener === 'function') {
+      stickyBtn.addEventListener('click', createHandler);
+    }
   }
-  // ── P5.0: Favourites — open the saved-location picker dialog ────────
-  const favBtn = canvasEl.querySelector('#td-btn-favourites');
-  if (favBtn && typeof favBtn.addEventListener === 'function') {
-    favBtn.addEventListener('click', function () {
+  // ── P5.0: More-menu items — wired to the same handlers as the old individual buttons ──
+  const moreFav = canvasEl.querySelector('#td-more-favourites');
+  if (moreFav && typeof moreFav.addEventListener === 'function') {
+    moreFav.addEventListener('click', function () {
       tdOpenFavouriteLocations();
+      // Close dropdown after selection.
+      var dd = canvasEl.querySelector('#td-more-dropdown');
+      var btn = canvasEl.querySelector('#td-more-btn');
+      if (dd) { dd.classList.remove('open'); }
+      if (btn) { btn.setAttribute('aria-expanded', 'false'); }
     });
   }
-  // ── P5.0: Saved Drafts — load the most recent draft into the form ───
-  const draftsBtn = canvasEl.querySelector('#td-btn-drafts');
-  if (draftsBtn && typeof draftsBtn.addEventListener === 'function') {
-    draftsBtn.addEventListener('click', function () {
+  const moreDrafts = canvasEl.querySelector('#td-more-drafts');
+  if (moreDrafts && typeof moreDrafts.addEventListener === 'function') {
+    moreDrafts.addEventListener('click', function () {
       tdLoadMostRecentDraft(canvasEl);
+      var dd = canvasEl.querySelector('#td-more-dropdown');
+      var btn = canvasEl.querySelector('#td-more-btn');
+      if (dd) { dd.classList.remove('open'); }
+      if (btn) { btn.setAttribute('aria-expanded', 'false'); }
     });
   }
-  // ── P5.0: Save as Preset — persist current form as a named preset ───
-  const presetBtn = canvasEl.querySelector('#td-btn-preset');
-  if (presetBtn && typeof presetBtn.addEventListener === 'function') {
-    presetBtn.addEventListener('click', function () {
+  const morePreset = canvasEl.querySelector('#td-more-preset');
+  if (morePreset && typeof morePreset.addEventListener === 'function') {
+    morePreset.addEventListener('click', function () {
       tdSaveAsPreset(canvasEl);
+      var dd = canvasEl.querySelector('#td-more-dropdown');
+      var btn = canvasEl.querySelector('#td-more-btn');
+      if (dd) { dd.classList.remove('open'); }
+      if (btn) { btn.setAttribute('aria-expanded', 'false'); }
     });
   }
   // P3.3: Quick presets — select one + fill form from preset data.
@@ -987,19 +1016,7 @@ function tdWireHeader(canvasEl) {
     });
   }
   tdSetupAiModal(canvasEl);
-  // Clear all — reset form to defaults.
-  // T.12 — Reset CTA click handler. handleResetClick toggles a 2-step
-  // inline confirm UX: first click → enters confirm-mode (warn text +
-  // amber border + 4s timer); second click within the window → calls
-  // TripDesignerView.resetDraft() (defined just below tdClearForm, which
-  // clears form + removes localStorage draft + re-applies the Custom
-  // preset + re-syncs completion / inspector panels).
-  const resetBtn = canvasEl.querySelector('#td-btn-reset');
-  if (resetBtn && typeof resetBtn.addEventListener === 'function') {
-    resetBtn.addEventListener('click', function () {
-      handleResetClick(canvasEl, resetBtn);
-    });
-  }
+  // Clear all (in the ⋯ menu) — wired to the same 2-step confirm UX.
   // Add key hint — opens Preferences → Integrations if the global
   // handler exists (defined in src/new_onboarding/Onboarding_Home.html).
   const addKey = canvasEl.querySelector('#td-add-key');
@@ -1015,6 +1032,118 @@ function tdWireHeader(canvasEl) {
         }
       }
     });
+  }
+
+  // PR-TD.3: ⋯ more menu — toggle dropdown, close on outside click.
+  var moreBtn = canvasEl.querySelector('#td-more-btn');
+  var moreDropdown = canvasEl.querySelector('#td-more-dropdown');
+  if (moreBtn && moreDropdown) {
+    moreBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var isOpen = moreDropdown.classList.contains('open');
+      if (isOpen) {
+        moreDropdown.classList.remove('open');
+        moreBtn.setAttribute('aria-expanded', 'false');
+      } else {
+        moreDropdown.classList.add('open');
+        moreBtn.setAttribute('aria-expanded', 'true');
+      }
+    });
+    // Close on click outside.
+    canvasEl.addEventListener('click', function (ev) {
+      if (!moreBtn.contains(ev.target) && !moreDropdown.contains(ev.target)) {
+        moreDropdown.classList.remove('open');
+        moreBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    // Wire "Clear all" menu item to the reset handler.
+    var clearBtn = canvasEl.querySelector('#td-more-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        moreDropdown.classList.remove('open');
+        moreBtn.setAttribute('aria-expanded', 'false');
+        if (typeof handleResetClick === 'function') handleResetClick(canvasEl, clearBtn);
+      });
+    }
+  }
+}
+
+// ─── PR-TD.3: Rail step navigation helpers ─────────────────────────
+// tdWireRailSteps: click + keyboard handlers for the 5 rail-step
+// buttons. Each step has data-jump-to pointing to a section ID;
+// clicking smooth-scrolls to that section. Keyboard: Enter/Space.
+function tdWireRailSteps(canvasEl) {
+  if (!canvasEl) return;
+  var rail = canvasEl.querySelector('#td-rail-steps');
+  if (!rail || typeof rail.querySelectorAll !== 'function') return;
+  rail.addEventListener('click', function (ev) {
+    var step = ev.target.closest('.td-rail-step[data-jump-to]');
+    if (!step) return;
+    var targetId = step.getAttribute('data-jump-to');
+    var target = canvasEl.querySelector('#' + targetId);
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+  rail.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    var step = ev.target.closest('.td-rail-step[data-jump-to]');
+    if (!step || ev.target !== step) return;
+    ev.preventDefault();
+    step.click();
+  });
+}
+
+// tdRefreshRailSteps: update active/completed states on each rail step
+// based on current form state. Called after tdRefreshInspector so the
+// rail always reflects the latest field completion.
+//
+// Section-to-field mapping:
+//   What   → activity
+//   Where  → origin (destination is optional)
+//   Who    → crew
+//   When   → startDate + durationDays
+//   Cond   → forecastSource
+function tdRefreshRailSteps(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  var rail = canvasEl.querySelector('#td-rail-steps');
+  if (!rail || typeof rail.querySelectorAll !== 'function') return;
+  // Field requirements per step.
+  var stepFields = {
+    'td-sec-what':  ['activity'],
+    'td-sec-where': ['origin'],
+    'td-sec-who':   ['crew'],
+    'td-sec-when':  ['startDate', 'durationDays'],
+    'td-sec-cond':  ['forecastSource'],
+  };
+  var steps = rail.querySelectorAll('.td-rail-step[data-jump-to]');
+  // First pass: determine which step is "active" (first incomplete one).
+  var activeFound = false;
+  for (var i = 0; i < steps.length; i++) {
+    var step = steps[i];
+    var targetId = step.getAttribute('data-jump-to');
+    var fields = stepFields[targetId] || [];
+    var allFilled = true;
+    for (var f = 0; f < fields.length; f++) {
+      var val = state[fields[f]];
+      if (!val || (typeof val === 'string' && val.trim() === '')) {
+        allFilled = false;
+        break;
+      }
+    }
+    // Clear all states first.
+    step.classList.remove('active', 'completed', 'incomplete');
+    step.removeAttribute('aria-current');
+    if (allFilled) {
+      step.classList.add('completed');
+    } else if (!activeFound) {
+      step.classList.add('active');
+      step.setAttribute('aria-current', 'step');
+      activeFound = true;
+    } else {
+      step.classList.add('incomplete');
+    }
   }
 }
 
@@ -1103,11 +1232,16 @@ function tdValidateManualLocation(canvasEl, field, rawValue) {
   if (!canvasEl || typeof window === 'undefined') return;
   var val = (rawValue || '').trim();
   var input = canvasEl.querySelector(field === 'origin' ? '#td-origin' : '#td-dest');
+  // PR-TD.3: Validation classes target the .td-location-input wrapper div,
+  // not the inner .td-li-val input. CSS uses :focus-within on the wrapper.
+  var wrapper = canvasEl.querySelector(field === 'origin' ? '#td-origin-container' : '#td-dest-container');
+  var msg = canvasEl.querySelector(field === 'origin' ? '#td-origin-msg' : '#td-dest-msg');
   if (!val) {
     // Clear validation state when empty.
     if (input) {
-      try { input.classList.remove('valid', 'invalid', 'validating'); } catch (_) {}
+      try { if (wrapper) wrapper.classList.remove('valid', 'invalid', 'validating'); } catch (_) {}
     }
+    if (msg) { msg.hidden = true; }
     return;
   }
 
@@ -1117,7 +1251,7 @@ function tdValidateManualLocation(canvasEl, field, rawValue) {
 
   // Set validating state.
   if (input) {
-    try { input.classList.remove('valid', 'invalid'); input.classList.add('validating'); } catch (_) {}
+    try { if (wrapper) { wrapper.classList.remove('valid', 'invalid'); wrapper.classList.add('validating'); } } catch (_) {}
   }
 
   // Check if the input looks like "lat, lon" coordinates.
@@ -1132,28 +1266,33 @@ function tdValidateManualLocation(canvasEl, field, rawValue) {
           .then(function (name) {
             var display = (name && typeof name === 'string') ? name : (lat.toFixed(4) + ', ' + lon.toFixed(4));
             tdSetField(canvasEl, field, display);
-            if (input) { input.value = display; input.classList.remove('validating'); input.classList.add('valid'); }
+            if (input) { input.value = display; if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
+            if (msg) { msg.hidden = true; }
           })
           .catch(function () {
             var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
             tdSetField(canvasEl, field, display);
-            if (input) { input.value = display; input.classList.remove('validating'); input.classList.add('valid'); }
+            if (input) { input.value = display; if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
+            if (msg) { msg.hidden = true; }
           });
       } else {
         var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
         tdSetField(canvasEl, field, display);
-        if (input) { input.classList.remove('validating'); input.classList.add('valid'); }
+        if (input) { if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
+        if (msg) { msg.hidden = true; }
       }
       return;
     } else {
       // Invalid coordinate range.
-      if (input) { input.classList.remove('validating'); input.classList.add('invalid'); }
+      if (input) { if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('invalid'); } }
+      if (msg) { msg.textContent = 'Invalid coordinates. Use: lat, lon (e.g. 42.3, -122.8)'; msg.hidden = false; }
       return;
     }
   }
   // Not coordinates — treat as a city/place name. Store as-is.
   tdSetField(canvasEl, field, val);
-  if (input) { input.classList.remove('validating'); input.classList.add('valid'); }
+  if (input) { if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
+  if (msg) { msg.hidden = true; }
 }
 
 // ─── Section 2: What ────────────────────────────────────────────────────────
@@ -1823,11 +1962,18 @@ function tdRefreshCompletion(canvasEl, state) {
   const progressHost = canvasEl.querySelector('#td-strip .td-progress');
   if (progressHost) progressHost.classList.toggle('complete', allDone);
   // CREATE TRIP button enabled only when all required complete.
-  const createBtn = canvasEl.querySelector('#td-btn-create');
-  if (createBtn) {
-    const all = tdAllRequiredComplete(state);
-    if (all) createBtn.removeAttribute('aria-disabled');
-    else createBtn.setAttribute('aria-disabled', 'true');
+  var createBtn = canvasEl.querySelector('#td-btn-create');
+  var stickyBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
+  if (createBtn || stickyBtn) {
+    var all = tdAllRequiredComplete(state);
+    if (createBtn) {
+      if (all) { createBtn.removeAttribute('aria-disabled'); createBtn.disabled = false; }
+      else { createBtn.setAttribute('aria-disabled', 'true'); createBtn.disabled = true; }
+    }
+    if (stickyBtn) {
+      if (all) { stickyBtn.removeAttribute('aria-disabled'); stickyBtn.disabled = false; }
+      else { stickyBtn.setAttribute('aria-disabled', 'true'); stickyBtn.disabled = true; }
+    }
   }
 }
 
@@ -1863,8 +2009,7 @@ function tdScheduleInspectorRefresh(canvasEl) {
   if (_tdInspectorTimer) clearTimeout(_tdInspectorTimer);
   _tdInspectorTimer = setTimeout(function () {
     _tdInspectorTimer = null;
-    tdRefreshInspector(canvasEl);
-  tdRefreshRailSteps(canvasEl);
+    tdRefreshRailSteps(canvasEl);
     // Canvas-side mirror — fires alongside the inspector refresh so users
     // see the trip summary update on the canvas-side card regardless of
     // whether the shell-inspector slot is mounted.
@@ -2562,7 +2707,7 @@ function resetDraft(canvasEl) {
   var st = typeof tdGetState === 'function' ? tdGetState() : null;
   if (st && typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
   if (typeof tdRefreshCanvasSummary === 'function') tdRefreshCanvasSummary(canvasEl);
-  if (typeof tdRefreshInspector === 'function') tdRefreshInspector(canvasEl);
+  // Inspector panel removed — no right-drawer refresh needed.
   if (typeof tdApplyI18n === 'function') tdApplyI18n(canvasEl);
 }
 

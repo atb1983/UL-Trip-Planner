@@ -1,0 +1,111 @@
+/**
+ * TripQuickWidget.mjs — active-trip dashboard widget.
+ * =====================================================================
+ *
+ * Shows quick-link tiles that jump back into the active trip workspace
+ * (proposal/dashboard_mockup.html .trip-quick-widget): Itinerary, Gear,
+ * Journal, Crew, Conditions. Each tile flips the shell to the relevant
+ * mode/panel.
+ *
+ * Mount contract (SRP, mirrors sibling widgets + DashboardView.mjs):
+ *   window.mountTripQuickWidget(slotEl, props) → fills slot.innerHTML
+ *     props.draft:  the active designer draft object (or null)
+ *     props.canvas: the #shell-canvas root (for class scoping)
+ *     props.locale: 'en' | 'es' (default: detectLocale())
+ *   window.unmountTripQuickWidget(slotEl)     → clears slot
+ *
+ * Conventions (mirrors sibling widgets + AGENTS.md):
+ *   - NO `import` / `export` statements (GAS include-pipeline gotcha).
+ *   - Window-attached; tests use vm.runInContext.
+ */
+
+(function () {
+  'use strict';
+
+  var TEMPLATE =
+    '<div class="widget featured trip-quick-widget" role="region" aria-labelledby="tq-title">' +
+      '<div class="w-h">' +
+        '<span class="w-emoji" aria-hidden="true">🧭</span>' +
+        '<span class="w-title" id="tq-title" data-i18n="dashboard.widget.tripQuick.title"></span>' +
+        '<span class="w-meta" data-i18n="dashboard.widget.tripPrep.departs"></span>' +
+      '</div>' +
+      '<div class="tp-quick-grid">' +
+        '<button type="button" class="tp-quick" data-tp-link="itinerary"><span class="tp-quick-ico" aria-hidden="true">🗺️</span><span class="tp-quick-label">Itinerary</span><span class="tp-quick-sub">Plan · map</span></button>' +
+        '<button type="button" class="tp-quick" data-tp-link="gear"><span class="tp-quick-ico" aria-hidden="true">🎒</span><span class="tp-quick-label">Gear list</span><span class="tp-quick-sub">Packed</span></button>' +
+        '<button type="button" class="tp-quick alert" data-tp-link="gearcheck"><span class="tp-quick-ico" aria-hidden="true">⚠️</span><span class="tp-quick-label">Gear check</span><span class="tp-quick-sub">Needs attention</span></button>' +
+        '<button type="button" class="tp-quick" data-tp-link="journal"><span class="tp-quick-ico" aria-hidden="true">📓</span><span class="tp-quick-label">Journal</span><span class="tp-quick-sub">Add note</span></button>' +
+        '<button type="button" class="tp-quick" data-tp-link="crew"><span class="tp-quick-ico" aria-hidden="true">🧥</span><span class="tp-quick-label">Crew</span><span class="tp-quick-sub">Solo</span></button>' +
+        '<button type="button" class="tp-quick" data-tp-link="conditions"><span class="tp-quick-ico" aria-hidden="true">🌡️</span><span class="tp-quick-label">Conditions</span><span class="tp-quick-sub">Trailhead</span></button>' +
+      '</div>' +
+    '</div>';
+
+  function applyI18n(rootHtml, locale) {
+    if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
+    if (typeof window === 'undefined' || !window.i18nDict) return rootHtml;
+    var dict = window.i18nDict;
+    return rootHtml.replace(
+      /<([a-z0-9]+)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
+      function (_m, tag, b, key, a, inner) {
+        var value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
+        return '<' + tag + b + a + '>' + value + '</' + tag + '>';
+      }
+    );
+  }
+
+  function detectLocale() {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      var s = window.localStorage && window.localStorage.getItem('td_locale');
+      if (s === 'en' || s === 'es') return s;
+    } catch (_) {}
+    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+      var l = String(navigator.language).slice(0, 2).toLowerCase();
+      if (l === 'en' || l === 'es') return l;
+    }
+    return 'en';
+  }
+
+  function mountTripQuickWidget(slotEl, props) {
+    props = props || {};
+    if (!slotEl) return;
+    var locale = props.locale || detectLocale();
+    slotEl.innerHTML = applyI18n(TEMPLATE, locale);
+
+    var grid = slotEl.querySelector('.tp-quick-grid');
+    if (grid && typeof grid.addEventListener === 'function') {
+      grid.addEventListener('click', function (ev) {
+        var tile = ev.target.closest ? ev.target.closest('.tp-quick') : null;
+        if (!tile) return;
+        var link = tile.getAttribute('data-tp-link');
+        if (!link) return;
+        if (typeof window === 'undefined') return;
+        if (link === 'gear' || link === 'gearcheck') {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            try { window.globalRightInspector.mountPanel('gear-closet'); } catch (_) {}
+          }
+        } else if (link === 'crew') {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            try { window.globalRightInspector.mountPanel('crew'); } catch (_) {}
+          }
+        } else if (link === 'conditions' || link === 'itinerary') {
+          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+            try { window.globalShellMode.set('deployed'); } catch (_) {}
+          }
+        } else if (link === 'journal') {
+          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+            try { window.globalShellMode.set('deployed'); } catch (_) {}
+          }
+        }
+      });
+    }
+  }
+
+  function unmountTripQuickWidget(slotEl) {
+    if (slotEl) slotEl.innerHTML = '';
+  }
+
+  if (typeof window !== 'undefined') {
+    window.mountTripQuickWidget = mountTripQuickWidget;
+    window.unmountTripQuickWidget = unmountTripQuickWidget;
+  }
+})();
