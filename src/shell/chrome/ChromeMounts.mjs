@@ -265,16 +265,50 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     banner.setAttribute('role', 'status');
     banner.setAttribute('aria-live', 'polite');
     
-    let titleText = t('dashboard.activeTrip.title', 'Trip in progress');
-    let subText = t('dashboard.activeTrip.sub', 'Your trip is active — check the briefing, pack your gear, or add journal entries.');
-    let ctaText = t('dashboard.activeTrip.cta', 'Resume Trip');
+    // Try to pull real trip data from the designer draft
+    var draft = _getDesignerDraft();
+    var tripName = draft ? (draft.origin || draft.activity || '') : '';
+    var tripSub = '';
+    if (draft) {
+      var parts = [];
+      if (draft.startDate) parts.push(draft.startDate);
+      if (draft.durationDays) parts.push(draft.startDate ? (draft.durationDays + 'd') : '');
+      if (draft.activity) parts.push(draft.activity);
+      if (draft.crew) parts.push(draft.crew);
+      if (draft.intensity) parts.push(draft.intensity);
+      tripSub = parts.filter(Boolean).join(' · ');
+    }
+    var titleText = tripName || t('dashboard.activeTrip.title', 'Trip in progress');
+    var subText = tripSub || t('dashboard.activeTrip.sub', 'Your trip is active — check the briefing, pack your gear, or add journal entries.');
+    var ctaText = '\u25B6 ' + t('dashboard.activeTrip.cta', 'Resume Trip');
 
-    banner.innerHTML = '<span class="atb-emoji" aria-hidden="true">🗺️</span>' +
-      '<div class="atb-body"><div class="atb-title">' + titleText + '</div>' +
-      '<div class="atb-sub">' + subText + '</div></div>' +
-      '<button type="button" class="atb-cta">' + ctaText + '</button>';
+    // Compute a real gear-packing progress percentage from localStorage
+    var progressPct = 35;
+    var progressTitle = 'Packing progress';
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var gearData = window.localStorage.getItem('td_gear_checklist');
+        if (gearData) {
+          var parsed = JSON.parse(gearData);
+          if (parsed && Array.isArray(parsed)) {
+            var packed = parsed.filter(function (item) { return item && item.packed; }).length;
+            var total = parsed.length;
+            if (total > 0) {
+              progressPct = Math.round(packed / total * 100);
+              progressTitle = 'Packed ' + packed + '/' + total + ' items';
+            }
+          }
+        }
+      }
+    } catch (_) { /* fall back to default 35% */ }
+
+    banner.innerHTML =      '<div class="at-banner-icon" aria-hidden="true">\uD83D\uDE80</div>' +
+      '<div class="at-banner-body"><div class="at-banner-title">' + titleText + '</div>' +
+      '<div class="at-banner-sub">' + subText + '</div></div>' +
+      '<div class="at-banner-actions"><div class="at-progress-mini" title="' + progressTitle + '"><div class="bar" style="width:' + progressPct + '%"></div></div>' +
+      '<button type="button" class="at-resume-btn">' + ctaText + '</button></div>';
       
-    const ctaBtn = banner.querySelector('.atb-cta');
+    const ctaBtn = banner.querySelector('.at-resume-btn');
     if (ctaBtn) {
       ctaBtn.addEventListener('click', function () {
         if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
@@ -282,7 +316,7 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
         }
       });
     }
-    heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+    heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
   if (showNoLocation) {
@@ -310,7 +344,7 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     if (dismissBtn) {
       dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
     }
-    heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+    heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
   if (showApiKey) {
@@ -338,7 +372,7 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     if (dismissBtn) {
       dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
     }
-    heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+    heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
   if (showNewUser && viewType === 'dashboard') {
@@ -366,7 +400,7 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     if (dismissBtn) {
       dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
     }
-    heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+    heroCard.parentNode.insertBefore(banner, heroCard);
   }
 };
 
@@ -385,8 +419,7 @@ function globalMountTopbar(container) {
           <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>
           <span class="topbar-brand-text">TRIP DIALED</span>
         </span>
-        <span class="topbar-shell-version" data-shell-version="v2" aria-label="Workspace shell version 2" title="New workspace shell — default since P1.5">SHELL v2</span>
-        <select id="scenario-switcher" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 10px; border-radius: 4px; padding: 1px 4px; margin-left: 10px; outline: none; cursor: pointer; height: 18px; vertical-align: middle;">
+        <select id="scenario-switcher" style="display:none;background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 10px; border-radius: 4px; padding: 1px 4px; margin-left: 10px; outline: none; cursor: pointer; height: 18px; vertical-align: middle;">
           <option value="none">-- Select Scenario --</option>
           <option value="active-trip">Active Trip</option>
           <option value="no-location">No Location Set</option>
@@ -401,28 +434,28 @@ function globalMountTopbar(container) {
         <span class="topbar-draft-pill" id="topbar-draft-pill" role="status" aria-live="polite" aria-atomic="true" style="display: none;" title="Draft auto-saved">
           <span aria-hidden="true">📝</span> <span id="topbar-draft-pill-text">Draft auto-saved</span>
         </span>
-        <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true">
+        <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true" style="display:none">
           <span class="topbar-status-dot-led" aria-hidden="true"></span>
           <span class="topbar-status-dot-label">ONLINE</span>
         </span>
-        <span class="topbar-context-chip" id="topbar-sunrise" title="Sunrise time">
+        <span class="topbar-context-chip" id="topbar-sunrise" title="Sunrise time" style="display:none">
           <span aria-hidden="true">☀️</span> <span data-i18n="shell.topbar.sunrise">--:--</span>
         </span>
-        <span class="topbar-context-chip" id="topbar-sunset" title="Sunset time">
+        <span class="topbar-context-chip" id="topbar-sunset" title="Sunset time" style="display:none">
           <span aria-hidden="true">🌅</span> <span data-i18n="shell.topbar.sunset">--:--</span>
         </span>
-        <span class="topbar-context-chip" id="topbar-temp" title="Temperature">
+        <span class="topbar-context-chip" id="topbar-temp" title="Temperature" style="display:none">
           <span aria-hidden="true">🌡️</span> <span data-i18n="shell.topbar.temp">—°</span>
         </span>
-        <span class="topbar-context-chip" id="topbar-location" title="Current location">
+        <span class="topbar-context-chip" id="topbar-location" title="Current location" style="display:none">
           <span aria-hidden="true">📍</span> <span data-i18n="shell.topbar.location">Location</span>
         </span>
-        <span class="topbar-sync" id="topbar-sync" title="Last sync">
+        <span class="topbar-sync" id="topbar-sync" title="Last sync" style="display:none">
           <span data-i18n="shell.topbar.synced">synced</span> <span data-i18n="shell.topbar.justNow">just now</span>
         </span>
         <span class="topbar-user-pill" id="topbar-user" title="User profile">
           <span class="topbar-user-avatar" aria-hidden="true"><span class="topbar-user-avatar-initial">?</span></span>
-          <span class="topbar-user-name" data-i18n="shell.topbar.guest">Guest</span>
+          <span class="topbar-user-name">User</span>
         </span>
       </div>
     </div>
@@ -801,7 +834,7 @@ function globalMountFooter(container) {
   function render(mode) {
     container.innerHTML = `
       <div class="footer-inner">
-        <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"></span>
+        <span id="footer-mode-pulse" class="footer-mode-pulse" style="display:none" role="status" aria-live="polite" aria-atomic="true"></span>
         ${shortcutsHtml(mode)}
         <span class="footer-build-info">
           <span class="footer-build-label">BUILD</span>
