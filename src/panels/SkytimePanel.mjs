@@ -90,33 +90,32 @@
   }
 
   /**
-   * Generate the 24-hour timeline bar HTML showing sunrise → daylight → sunset → night.
+   * Build the sun-path arc SVG with a sun dot positioned by current time
+   * relative to sunrise/sunset. Mirrors the mockup's .sky-track.
    */
-  function _buildTimelineBar(sky) {
-    if (!sky.sunrise || !sky.sunset) return '';
+  function _buildSunArc(sky, height) {
     var riseH = _parseTimeToHours(sky.sunrise);
     var setH = _parseTimeToHours(sky.sunset);
     if (isNaN(riseH) || isNaN(setH)) return '';
-
-    var risePct = (riseH / 24) * 100;
-    var setPct = (setH / 24) * 100;
-    var dayPct = setPct - risePct;
-    var nightBeforePct = risePct;
-    var nightAfterPct = 100 - setPct;
-
-    return '<div style="margin:12px 20px;position:relative;height:28px;border-radius:14px;overflow:hidden;background:rgba(15,23,42,.8);border:1px solid rgba(255,255,255,.06)">'
-      // Night before
-      + '<div style="position:absolute;left:0;top:0;height:100%;width:' + nightBeforePct + '%;background:linear-gradient(180deg,rgba(30,41,59,1),rgba(15,23,42,1))"></div>'
-      // Daylight
-      + '<div style="position:absolute;left:' + risePct + '%;top:0;height:100%;width:' + dayPct + '%;background:linear-gradient(180deg,rgba(251,191,36,.25),rgba(245,158,11,.10))"></div>'
-      // Night after
-      + '<div style="position:absolute;left:' + setPct + '%;top:0;height:100%;width:' + nightAfterPct + '%;background:linear-gradient(180deg,rgba(30,41,59,1),rgba(15,23,42,1))"></div>'
-      // Sunrise marker
-      + '<div style="position:absolute;left:' + (risePct - 0.3) + '%;top:2px;font-size:14px;line-height:24px" title="Sunrise ' + _esc(sky.sunrise) + '">☀️</div>'
-      // Sunset marker
-      + '<div style="position:absolute;left:' + (setPct - 0.3) + '%;top:2px;font-size:14px;line-height:24px" title="Sunset ' + _esc(sky.sunset) + '">🌅</div>'
-      // Sun icon center — transform:translateX(-50%) for precise centering regardless of emoji width
-      + '<div style="position:absolute;left:' + (risePct + dayPct / 2) + '%;top:3px;font-size:20px;line-height:1;text-align:center;transform:translateX(-50%)">☀️</div>'
+    var now = new Date();
+    var nowH = now.getHours() + now.getMinutes() / 60;
+    // Fraction of the way through the daylight window (clamped 0..1).
+    var frac = (nowH - riseH) / (setH - riseH);
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    // Position along the parabola M2,38 Q50,-8 98,38 (viewBox 0 0 100 40).
+    var t = frac;
+    var x = (1 - t) * (1 - t) * 2 + 2 * (1 - t) * t * 50 + t * t * 98;
+    var y = (1 - t) * (1 - t) * 38 + 2 * (1 - t) * t * (-8) + t * t * 38;
+    var leftPct = x;
+    var topPct = (y / 40) * 100;
+    var isDay = nowH >= riseH && nowH <= setH;
+    return '<div class="sky-track" style="position:relative;height:' + (height || 56) + 'px;margin:4px 0 2px;">'
+      + '<svg class="sky-arc" viewBox="0 0 100 40" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;">'
+      + '<path d="M2,38 Q50,-8 98,38" fill="none" stroke="rgba(251,191,36,0.35)" stroke-width="1.2"/></svg>'
+      + '<div class="horizon" style="position:absolute;left:0;right:0;bottom:5%;height:1px;background:rgba(255,255,255,0.12);"></div>'
+      + '<div class="sky-sun" style="position:absolute;left:' + leftPct.toFixed(1) + '%;top:' + topPct.toFixed(1) + '%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;'
+      + 'background:' + (isDay ? 'radial-gradient(circle,#fde68a,#f59e0b)' : '#64748b') + ';box-shadow:0 0 10px ' + (isDay ? 'rgba(251,191,36,0.7)' : 'transparent') + ';"></div>'
       + '</div>';
   }
 
@@ -132,34 +131,29 @@
       + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Daylight and twilight transitions</div></div>';
 
     if (hasData) {
-      // Key times row
-      html += '<div style="padding:8px 20px;display:flex;gap:10px">'
-        + '<div style="flex:1;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.15);border-radius:8px;padding:8px;text-align:center">'
-        + '<div style="font-size:9px;color:#fbbf24;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px">Sunrise</div>'
-        + '<div style="font-size:14px;font-weight:800;color:#f8fafc">' + _esc(sky.sunrise) + '</div></div>'
-        + '<div style="flex:1;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.15);border-radius:8px;padding:8px;text-align:center">'
-        + '<div style="font-size:9px;color:#f59e0b;font-weight:700;text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px">Sunset</div>'
-        + '<div style="font-size:14px;font-weight:800;color:#f8fafc">' + _esc(sky.sunset) + '</div></div>'
-        + '</div>';
+      // Mini-stats: Daylight / Sunrise / Sunset.
+      html += '<div class="mini-section"><div class="mini-stats">'
+        + '<div class="mini-stat"><div class="v">' + _esc(sky.daylightHrs || '—') + '</div><div class="l">Daylight</div></div>'
+        + '<div class="mini-stat"><div class="v">' + _esc(sky.sunrise) + '</div><div class="l">Sunrise</div></div>'
+        + '<div class="mini-stat"><div class="v">' + _esc(sky.sunset) + '</div><div class="l">Sunset</div></div>'
+        + '</div></div>';
 
-      // Daylight duration
-      html += '<div style="padding:6px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.04)">'
-        + '<span style="font-size:11px;color:#64748b">☀️ Daylight</span>'
-        + '<span style="font-size:14px;font-weight:800;color:#fbbf24">' + _esc(sky.daylightHrs || '—') + '</span></div>';
+      // Sun path arc.
+      html += '<div class="mini-section"><div class="mini-h"><span>Sun path · now</span></div>'
+        + _buildSunArc(sky, 56)
+        + '<div class="sky-labels" style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px;">'
+        + '<span>' + _esc(sky.sunrise) + '</span><span>☀️ noon</span><span>' + _esc(sky.sunset) + '</span></div></div>';
 
-      // Golden hour if available
+      // Golden / blue hour + moon phase.
+      html += '<div class="mini-section"><div class="mini-h"><span>Golden hour & moon</span></div>'
+        + '<div class="sky-events" style="display:flex;flex-direction:column;gap:4px;">';
       if (sky.goldenHour) {
-        html += '<div style="padding:6px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.04)">'
-          + '<span style="font-size:11px;color:#64748b">✨ Golden Hour</span>'
-          + '<span style="font-size:13px;font-weight:600;color:#f59e0b">' + _esc(sky.goldenHour) + '</span></div>';
+        html += '<div class="sky-ev" style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;"><span>🌇 Golden hour</span><span style="color:#f59e0b;font-weight:600;">' + _esc(sky.goldenHour) + '</span></div>';
       }
-
-      // Moon phase if available
       if (sky.moonPhase) {
-        html += '<div style="padding:6px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.04)">'
-          + '<span style="font-size:11px;color:#64748b">🌙 Moon Phase</span>'
-          + '<span style="font-size:13px;font-weight:600;color:#a78bfa">' + _esc(sky.moonPhase) + '</span></div>';
+        html += '<div class="sky-ev" style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;"><span>🌙 Moon phase</span><span style="color:#a78bfa;font-weight:600;">' + _esc(sky.moonPhase) + '</span></div>';
       }
+      html += '</div></div>';
     } else {
       html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6">'
         + '<div style="font-size:36px;margin-bottom:8px;opacity:.6">🌇</div>'
@@ -175,15 +169,26 @@
 
     // ── Full-only view ──
     html += '<div class="sheet-full-only">'
-      + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">🌇</div>'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Skytime Line</div>'
-      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full daylight timeline — expanded mode</div></div>';
+      + '<div style="display:flex;justify-content:space-between;align-items:center;padding:20px 20px 8px;gap:8px;flex-wrap:wrap;">'
+      + '<h3 style="margin:0;color:#f8fafc;font-size:16px;">🌇 Skytime Line · <span style="color:#94a3b8;font-weight:600;">today</span></h3>'
+      + '</div>';
 
     if (hasData) {
-      // 24-hour timeline bar
-      html += _buildTimelineBar(sky);
+      // Larger sun-path arc.
+      html += '<div style="padding:0 20px;">' + _buildSunArc(sky, 110)
+        + '<div class="sky-labels" style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px;">'
+        + '<span>' + _esc(sky.sunrise) + ' ↑</span><span>noon</span><span>' + _esc(sky.sunset) + ' ↓</span></div></div>';
 
-      // All solar events table
+      // Day-phase bar + legend.
+      html += _buildPhaseBar(sky);
+      html += '<div class="sky-legend" style="display:flex;gap:12px;flex-wrap:wrap;padding:6px 20px 4px;font-size:10px;color:#94a3b8;">'
+        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#1e293b;vertical-align:middle;"></span> Night</span>'
+        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#6366f1;vertical-align:middle;"></span> Twilight</span>'
+        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#f59e0b;vertical-align:middle;"></span> Golden hour</span>'
+        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#38bdf8;vertical-align:middle;"></span> Daylight</span>'
+        + '</div>';
+
+      // All solar events table.
       html += '<div style="padding:8px 20px">';
       var rows = [];
       if (sky.sunrise) rows.push(['☀️ Sunrise', sky.sunrise, '#fbbf24']);
@@ -213,6 +218,37 @@
     html += '</div>';
 
     return html;
+  }
+
+  /**
+   * Build a proportional day-phase bar (night · twilight · golden · day)
+   * from sunrise/sunset, mirroring the mockup's .sky-phase-bar.
+   */
+  function _buildPhaseBar(sky) {
+    var riseH = _parseTimeToHours(sky.sunrise);
+    var setH = _parseTimeToHours(sky.sunset);
+    if (isNaN(riseH) || isNaN(setH)) return '';
+    // Twilight/golden windows ~ 45 min either side of sunrise/sunset.
+    var tw = 0.75; // hours
+    var pct = function (h) { return (h / 24) * 100; };
+    var nightBefore = pct(riseH - tw);
+    var twAM = pct(tw);
+    var goldenAM = pct(tw);
+    var day = pct((setH - tw) - (riseH + tw));
+    var goldenPM = pct(tw);
+    var twPM = pct(tw);
+    var nightAfter = 100 - (nightBefore + twAM + goldenAM + day + goldenPM + twPM);
+    if (nightAfter < 0) nightAfter = 0;
+    var seg = function (w, c) { return '<span style="height:100%;width:' + w.toFixed(1) + '%;background:' + c + ';"></span>'; };
+    return '<div class="sky-phase-bar" title="Night · twilight · golden · day" style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:12px 20px 2px;">'
+      + seg(nightBefore, '#1e293b')
+      + seg(twAM, '#6366f1')
+      + seg(goldenAM, '#f59e0b')
+      + seg(day, '#38bdf8')
+      + seg(goldenPM, '#f59e0b')
+      + seg(twPM, '#6366f1')
+      + seg(nightAfter, '#1e293b')
+      + '</div>';
   }
 
   function mount(slotEl, props) {

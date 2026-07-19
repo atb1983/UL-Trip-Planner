@@ -31,13 +31,98 @@ function _escH(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function _formatWhenH(ts) {
-  if (typeof ts !== 'number' || !isFinite(ts)) return '';
-  try {
-    var d = new Date(ts * (ts > 1e11 ? 1 : 1000));
-    var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
-  } catch (_) { return ''; }
+/** Read lifetime aggregate stats (mirrors StatsPanel data source). */
+function _historyPanelReadStats(trips) {
+  var tripsCount = 0, totalKm = 0, totalElev = 0, totalHrs = 0;
+  if (typeof window !== 'undefined' && window.UserStatsRepository) {
+    try {
+      var data = window.UserStatsRepository.get();
+      if (data && typeof data === 'object') {
+        tripsCount = data.tripsCount || 0;
+        totalKm = data.totalDistance || data.totalKm || 0;
+        totalElev = data.totalElevation || 0;
+      }
+    } catch (_) {}
+  }
+  // Hours aren't aggregated upstream — sum them from the trip rows directly.
+  if (Array.isArray(trips)) {
+    if (!tripsCount) tripsCount = trips.length;
+    for (var i = 0; i < trips.length; i++) {
+      var t = trips[i];
+      var k = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : 0);
+      var e = (typeof t.elevationGain === 'number') ? t.elevationGain : (typeof t.elevation === 'number' ? t.elevation : 0);
+      var h = (typeof t.durationHrs === 'number') ? t.durationHrs
+        : (typeof t.hours === 'number' ? t.hours : (typeof t.durationDays === 'number' ? t.durationDays * 24 : 0));
+      totalKm += k; totalElev += e; totalHrs += h;
+    }
+  }
+  return {
+    trips: tripsCount,
+    km: Math.round(totalKm),
+    elevation: Math.round(totalElev),
+    hours: Math.round(totalHrs),
+  };
+}
+
+/** Read the per-year trip buckets for the filter chips + distance bars. */
+function _historyPanelReadYearBuckets(trips) {
+  var byYear = {};
+  for (var i = 0; i < trips.length; i++) {
+    var t = trips[i];
+    var ts = t.endTs || t.startTs || t.date || t.timestamp;
+    if (typeof ts !== 'number') {
+      ts = (typeof ts === 'string' || ts instanceof Date) ? new Date(ts).getTime() : 0;
+    }
+    if (!ts) continue;
+    var y = new Date(ts * (ts > 1e11 ? 1 : 1000)).getFullYear();
+    if (!byYear[y]) byYear[y] = { year: y, count: 0, km: 0 };
+    byYear[y].count++;
+    var k = (typeof t.km === 'number') ? t.km
+      : (typeof t.distanceKm === 'number' ? t.distanceKm : 0);
+    byYear[y].km += k;
+  }
+  var years = [];
+  for (var key in byYear) {
+    if (Object.prototype.hasOwnProperty.call(byYear, key)) years.push(byYear[key]);
+  }
+  years.sort(function (a, b) { return b.year - a.year; });
+  return years;
+}
+
+/** Extract a single trip row's display fields. */
+function _historyPanelTripFields(t) {
+  var name = t.name || t.locationName || 'Trip';
+  var ts = t.endTs || t.startTs || t.date || t.timestamp;
+  if (typeof ts !== 'number') {
+    ts = (typeof ts === 'string' || ts instanceof Date) ? new Date(ts).getTime() : 0;
+  }
+  var dateObj = ts ? new Date(ts * (ts > 1e11 ? 1 : 1000)) : null;
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var day = dateObj ? String(dateObj.getDate()) : '—';
+  var month = dateObj ? months[dateObj.getMonth()] : '';
+  var km = (typeof t.km === 'number') ? t.km
+    : (typeof t.distanceKm === 'number' ? t.distanceKm : null);
+  var elev = (typeof t.elevationGain === 'number') ? t.elevationGain
+    : (typeof t.elevation === 'number' ? t.elevation : null);
+  var hrs = (typeof t.durationHrs === 'number') ? t.durationHrs
+    : (typeof t.hours === 'number' ? t.hours
+      : (typeof t.durationDays === 'number' ? t.durationDays * 24 : null));
+  var loc = t.locationName || t.location || t.region || '';
+  var crew = t.crew || t.companions || t.partners || '';
+  if (typeof crew === 'number') crew = crew === 1 ? 'solo' : (crew + ' people');
+  else if (Array.isArray(crew)) crew = crew.join(', ');
+  var subBits = [];
+  if (loc) subBits.push('📍 ' + loc);
+  if (crew) subBits.push('with ' + crew);
+  var statBits = [];
+  if (km !== null) statBits.push('📏 ' + Math.round(km) + ' km');
+  if (elev !== null) statBits.push('⛰️ ' + Math.round(elev) + ' m');
+  if (hrs !== null) statBits.push('⏱️ ' + Math.round(hrs) + ' hrs');
+  return {
+    name: name, day: day, month: month,
+    sub: subBits.join(' · '),
+    stats: statBits.join(' '),
+  };
 }
 
 /**
@@ -82,58 +167,102 @@ function _historyPanelReadTrips() {
  */
 function _historyPanelBuildBodyHtml(props) {
   var trips = _historyPanelReadTrips();
-  // ── Condensed view ──
-  var html = '<div class="sheet-condensed">'
-    + '<div style="padding:16px 20px 8px">'
-    + '<div style="font-size:22px;margin-bottom:6px">📜</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Trip History</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Past trips and logs</div></div>';
-  if (trips.length) {
-    for (var i = 0; i < Math.min(trips.length, 4); i++) {
-      var t = trips[i];
-      var name = t.name || t.locationName || 'Trip';
-      var when = _formatWhenH(t.endTs || t.startTs || t.date);
-      var km = (typeof t.km === 'number') ? t.km : (typeof t.distanceKm === 'number' ? t.distanceKm : null);
-      var sub = [];
-      if (when) sub.push('📅 ' + when);
-      if (km !== null) sub.push(Math.round(km) + ' km');
-      html += '<div style="padding:10px 20px;border-bottom:1px solid rgba(255,255,255,.06)">'
-        + '<div style="font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'
-        + _escH(name) + '</div>';
-      if (sub.length) html += '<div style="font-size:11px;color:#94a3b8">' + sub.join(' · ') + '</div>';
-      html += '</div>';
+  var stats = _historyPanelReadStats(trips);
+  var years = _historyPanelReadYearBuckets(trips);
+  var hasTrips = trips.length > 0;
+
+  // ── Condensed view (drawer) ──
+  var html = '<div class="sheet-condensed">';
+  // Lifetime mini-stats
+  html += '<div class="mini-section"><div class="mini-stats">'
+    + '<div class="mini-stat"><div class="v">' + stats.trips + '</div><div class="l">Trips</div></div>'
+    + '<div class="mini-stat"><div class="v">' + stats.km + '<span style="font-size:10px;color:var(--text-tertiary);">km</span></div><div class="l">Distance</div></div>'
+    + '<div class="mini-stat"><div class="v">' + (stats.elevation / 1000).toFixed(1) + '<span style="font-size:10px;color:var(--text-tertiary);">km</span></div><div class="l">Elevation</div></div>'
+    + '</div></div>';
+  // Distance by year
+  if (years.length) {
+    html += '<div class="mini-section"><div class="mini-h"><span>Distance by year</span></div>';
+    var maxYearKm = 0;
+    for (var y = 0; y < years.length; y++) {
+      if (years[y].km > maxYearKm) maxYearKm = years[y].km;
     }
-  } else {
-    html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
-      + 'No trips recorded yet.<br>Plan and complete a trip to see your history.</div>';
-  }
-  html += '</div>';
-  // ── Full-only view ──
-  html += '<div class="sheet-full-only">'
-    + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">📜</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Trip History</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full trip log — expanded mode</div></div>';
-  if (trips.length) {
-    html += '<div style="padding:8px 20px">';
-    for (var j = 0; j < Math.min(trips.length, 20); j++) {
-      var tf = trips[j];
-      var nf = tf.name || tf.locationName || 'Trip';
-      var wf = _formatWhenH(tf.endTs || tf.startTs || tf.date);
-      var kf = (typeof tf.km === 'number') ? tf.km : (typeof tf.distanceKm === 'number' ? tf.distanceKm : null);
-      var sf = [];
-      if (wf) sf.push('📅 ' + wf);
-      if (kf !== null) sf.push(Math.round(kf) + ' km');
-      html += '<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);display:flex;justify-content:space-between;align-items:center">'
-        + '<span style="font-size:13px;font-weight:700;color:#f8fafc">' + _escH(nf) + '</span>';
-      if (sf.length) html += '<span style="font-size:11px;color:#94a3b8">' + sf.join(' · ') + '</span>';
-      html += '</div>';
+    for (var yi = 0; yi < years.length; yi++) {
+      var yr = years[yi];
+      var pct = maxYearKm > 0 ? Math.round((yr.km / maxYearKm) * 100) : 0;
+      html += '<div class="bar-row"><span class="bl">' + yr.year + '</span>'
+        + '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div>'
+        + '<span class="bv">' + yr.count + ' ' + (yr.count === 1 ? 'trip' : 'trips') + '</span></div>';
     }
     html += '</div>';
+  }
+  // Recent trips (top 3)
+  html += '<div class="mini-section"><div class="mini-h"><span>Recent trips</span></div><div class="mini-list">';
+  if (hasTrips) {
+    for (var i = 0; i < Math.min(trips.length, 3); i++) {
+      var rc = _historyPanelTripFields(trips[i]);
+      html += '<div class="mini-row">'
+        + '<div class="ava" style="background:rgba(6,182,212,0.15);color:var(--accent);">' + _escH(rc.day) + '</div>'
+        + '<div class="mr-body"><div class="mr-title">' + _escH(rc.name) + '</div>'
+        + (rc.sub ? '<div class="mr-sub">' + _escH(rc.sub) + '</div>' : '')
+        + '</div>'
+        + (rc.stats ? '<div class="mr-val">' + _escH(rc.stats) + '</div>' : '')
+        + '</div>';
+    }
   } else {
-    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
-      + '<p>Your trip history logs every completed mission with distance, elevation, '
-      + 'gear weight, crew, and journal entries.</p>'
+    html += '<div class="mr-body"><div class="mr-sub">No trips logged yet.</div></div>';
+  }
+  html += '</div></div></div>';
+
+  // ── Full-only view (expanded sheet) ──
+  html += '<div class="sheet-full-only">';
+  if (!hasTrips) {
+    html += '<div class="sheet-empty-state" style="padding:40px 20px;text-align:center;">'
+      + '<div style="font-size:40px;">📚</div>'
+      + '<h3 style="margin:12px 0 6px;color:#f8fafc;">No trips logged yet</h3>'
+      + '<p style="color:#94a3b8;font-size:13px;line-height:1.6;">Your completed trips will appear here with stats, routes, and gear used.</p>'
+      + '<button class="btn primary" style="margin-top:14px;" onclick="window.globalOpenTripDesigner && window.globalOpenTripDesigner()">+ Plan your first trip</button>'
       + '</div>';
+  } else {
+    // Header
+    html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:20px 20px 12px;flex-wrap:wrap;gap:8px;">'
+      + '<h3 style="margin:0;color:#f8fafc;font-size:16px;">📚 Past Trips · <span style="color:#94a3b8;font-weight:600;">' + trips.length + ' logged</span></h3>'
+      + '<div style="display:flex;gap:6px;">'
+      + '<button class="btn btn-secondary" style="font-size:12px;padding:6px 10px;">📤 Export CSV</button>'
+      + '<button class="btn btn-secondary" style="font-size:12px;padding:6px 10px;">🗺️ View on map</button>'
+      + '</div></div>';
+    // Lifetime stat tiles
+    html += '<div class="history-stats" role="group" aria-label="Lifetime stats summary" style="display:flex;gap:10px;padding:0 20px 14px;flex-wrap:wrap;">'
+      + '<div class="stat-tile" style="flex:1;min-width:90px;background:rgba(255,255,255,0.04);border-radius:10px;padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:#f8fafc;">' + stats.trips + '</div><div style="font-size:11px;color:#94a3b8;">Total Trips</div></div>'
+      + '<div class="stat-tile" style="flex:1;min-width:90px;background:rgba(255,255,255,0.04);border-radius:10px;padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:#f8fafc;">' + stats.km + '<span style="font-size:13px;color:#94a3b8;"> km</span></div><div style="font-size:11px;color:#94a3b8;">Distance</div></div>'
+      + '<div class="stat-tile" style="flex:1;min-width:90px;background:rgba(255,255,255,0.04);border-radius:10px;padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:#f8fafc;">' + (stats.elevation / 1000).toFixed(1) + '<span style="font-size:13px;color:#94a3b8;"> km</span></div><div style="font-size:11px;color:#94a3b8;">Elevation</div></div>'
+      + '<div class="stat-tile" style="flex:1;min-width:90px;background:rgba(255,255,255,0.04);border-radius:10px;padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:#f8fafc;">' + stats.hours + '<span style="font-size:13px;color:#94a3b8;"> hrs</span></div><div style="font-size:11px;color:#94a3b8;">Time Out</div></div>'
+      + '</div>';
+    // Year filter chips
+    if (years.length) {
+      html += '<div class="history-filters" role="group" aria-label="Filter trips by year" style="display:flex;gap:6px;padding:0 20px 14px;flex-wrap:wrap;">'
+        + '<button class="chip on" style="font-size:12px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);background:var(--accent);color:#04121a;font-weight:700;">All time</button>';
+      for (var fi = 0; fi < years.length; fi++) {
+        var fy = years[fi];
+        html += '<button class="chip" style="font-size:12px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:#cbd5e1;">' + fy.year + ' (' + fy.count + ')</button>';
+      }
+      html += '</div>';
+    }
+    // Full trip list
+    html += '<div class="history-list" role="list" style="padding:0 12px 16px;">';
+    for (var j = 0; j < trips.length; j++) {
+      var rf = _historyPanelTripFields(trips[j]);
+      html += '<div class="history-trip" role="listitem" style="display:flex;gap:12px;align-items:center;padding:12px 8px;border-bottom:1px solid rgba(255,255,255,0.05);">'
+        + '<div class="history-date" style="flex:0 0 auto;width:46px;text-align:center;background:rgba(6,182,212,0.12);border-radius:8px;padding:6px 0;">'
+        + '<div class="history-date-d" style="font-size:18px;font-weight:800;color:#f8fafc;line-height:1;">' + _escH(rf.day) + '</div>'
+        + '<div class="history-date-m" style="font-size:11px;color:#94a3b8;text-transform:uppercase;">' + _escH(rf.month) + '</div></div>'
+        + '<div class="history-info" style="flex:1;min-width:0;">'
+        + '<div class="history-name" style="font-size:14px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escH(rf.name) + '</div>'
+        + (rf.sub ? '<div class="history-loc" style="font-size:12px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escH(rf.sub) + '</div>' : '')
+        + '</div>'
+        + (rf.stats ? '<div class="history-stats-mini" style="flex:0 0 auto;display:flex;gap:8px;font-size:11px;color:#94a3b8;flex-wrap:wrap;justify-content:flex-end;">' + _escH(rf.stats) + '</div>' : '')
+        + '</div>';
+    }
+    html += '</div>';
   }
   html += '</div>';
   return html;

@@ -21,8 +21,23 @@
 var CREW_PANEL_ID = 'crew';
 
 function _escC(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Initials for an avatar (first letters of up to two name words). */
+function _crewInitials(name) {
+  if (!name) return '?';
+  var parts = String(name).trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+}
+
+/** Per-member weight in kg (best-effort across field names). */
+function _crewWeight(m) {
+  if (typeof m.packWeight === 'number') return m.packWeight;
+  if (typeof m.weight === 'number') return m.weight;
+  return null;
 }
 
 /**
@@ -47,26 +62,66 @@ function _crewPanelBuildBodyHtml(props) {
       if (Array.isArray(parsed)) members = parsed;
     }
   } catch (_) { /* fall through */ }
+
+  // Aggregate weight stats.
+  var totalW = 0, weighted = 0, maxW = 0;
+  for (var w = 0; w < members.length; w++) {
+    var mw = _crewWeight(members[w]);
+    if (mw != null) { totalW += mw; weighted++; if (mw > maxW) maxW = mw; }
+  }
+  var avgW = weighted > 0 ? (totalW / weighted) : 0;
+
   // ── Condensed view ──
-  html += '<div class="sheet-condensed">'
-    + '<div style="padding:16px 20px 8px">'
-    + '<div style="font-size:22px;margin-bottom:6px">👥</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Adventure Crew</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Trip companions</div></div>';
+  html += '<div class="sheet-condensed">';
   if (members.length) {
-    for (var i = 0; i < Math.min(members.length, 4); i++) {
+    // Mini-stats: Members / kg total / kg avg.
+    html += '<div class="mini-section"><div class="mini-stats">'
+      + '<div class="mini-stat"><div class="v">' + members.length + '</div><div class="l">Members</div></div>'
+      + '<div class="mini-stat"><div class="v">' + (Math.round(totalW * 10) / 10) + '</div><div class="l">kg total</div></div>'
+      + '<div class="mini-stat"><div class="v">' + (Math.round(avgW * 10) / 10) + '</div><div class="l">kg avg</div></div>'
+      + '</div></div>';
+
+    // Weight spread bars (sorted desc).
+    if (weighted > 0) {
+      var sorted = members.slice().sort(function (a, b) {
+        return (_crewWeight(b) || 0) - (_crewWeight(a) || 0);
+      });
+      html += '<div class="mini-section"><div class="mini-h"><span>Pack weight spread</span></div>';
+      for (var s = 0; s < Math.min(sorted.length, 6); s++) {
+        var sm = sorted[s];
+        var smw = _crewWeight(sm);
+        if (smw == null) continue;
+        var pct = maxW > 0 ? Math.round((smw / maxW) * 100) : 0;
+        html += '<div class="bar-row"><span class="bl">' + _escC(sm.name || sm.displayName || 'Member') + '</span>'
+          + '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div>'
+          + '<span class="bv">' + (Math.round(smw * 10) / 10) + ' kg</span></div>';
+      }
+      html += '</div>';
+    }
+
+    // Roster mini-list (top 2, mockup style).
+    html += '<div class="mini-section"><div class="mini-h"><span>Roster</span></div><div class="mini-list">';
+    for (var i = 0; i < Math.min(members.length, 3); i++) {
       var m = members[i];
       var name = m.name || m.displayName || 'Member';
       var role = m.role || m.type || '';
-      var emoji = m.emoji || '👤';
-      html += '<div style="padding:10px 20px;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:10px">'
-        + '<span style="font-size:18px">' + emoji + '</span>'
-        + '<div><div style="font-size:13px;font-weight:700;color:#f8fafc">' + _escC(name) + '</div>';
-      if (role) html += '<div style="font-size:11px;color:#94a3b8">' + _escC(role) + '</div>';
-      html += '</div></div>';
+      var home = m.home || m.homeBase || m.location || '';
+      var sub = [role, home].filter(Boolean).join(' · ');
+      var avaBg = m.bg ? m.bg : 'linear-gradient(135deg,#06b6d4,#3b82f6)';
+      html += '<div class="mini-row">'
+        + '<div class="ava" style="background:' + _escC(avaBg) + ';color:#fff;">' + _escC(_crewInitials(name)) + '</div>'
+        + '<div class="mr-body"><div class="mr-title">' + _escC(name) + '</div>'
+        + (sub ? '<div class="mr-sub">' + _escC(sub) + '</div>' : '') + '</div>'
+        + (typeof m.tripsTogether === 'number' ? '<div class="mr-val">' + m.tripsTogether + ' trips</div>' : '')
+        + '</div>';
     }
+    html += '</div></div>';
   } else {
-    html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
+    html += '<div style="padding:16px 20px 8px">'
+      + '<div style="font-size:22px;margin-bottom:6px">👥</div>'
+      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Adventure Crew</div>'
+      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Trip companions</div></div>'
+      + '<div style="padding:24px 20px;text-align:center;color:#94a3b8;font-size:12px">'
       + 'No crew members added yet.<br>Add companions for your trips.</div>';
   }
   html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
@@ -74,22 +129,29 @@ function _crewPanelBuildBodyHtml(props) {
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
     + 'id="crew-panel-open-full">Open Crew Editor</button>'
     + '</div>';
+
   // ── Full-only view ──
-  html += '<div class="sheet-full-only">'
-    + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">👥</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Adventure Crew</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full crew roster — expanded mode</div></div>';
+  html += '<div class="sheet-full-only">';
+  html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:20px 20px 12px;gap:8px;flex-wrap:wrap;">'
+    + '<h3 style="margin:0;color:#f8fafc;font-size:16px;">👥 Adventure Crew · <span style="color:#94a3b8;font-weight:600;">' + members.length + ' member' + (members.length === 1 ? '' : 's') + '</span></h3>'
+    + '</div>';
   if (members.length) {
-    html += '<div style="padding:8px 20px">';
-    for (var j = 0; j < Math.min(members.length, 16); j++) {
+    // Crew grid of cards.
+    html += '<div class="crew-grid" role="list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:0 20px 16px;">';
+    for (var j = 0; j < Math.min(members.length, 24); j++) {
       var mf = members[j];
       var nf = mf.name || mf.displayName || 'Member';
       var rf = mf.role || mf.type || '';
-      var ef = mf.emoji || '👤';
-      html += '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
-        + '<span style="font-size:16px">' + ef + '</span>'
-        + '<span style="font-size:13px;font-weight:700;color:#f8fafc">' + _escC(nf) + '</span>';
-      if (rf) html += '<span style="font-size:11px;color:#94a3b8;margin-left:auto">' + _escC(rf) + '</span>';
+      var homef = mf.home || mf.homeBase || mf.location || '';
+      var wf = _crewWeight(mf);
+      var avaBgf = mf.bg ? mf.bg : 'linear-gradient(135deg,#06b6d4,#3b82f6)';
+      html += '<div class="crew-card" role="listitem" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:12px;padding:14px;text-align:center;">'
+        + '<div class="crew-avatar" aria-hidden="true" style="width:44px;height:44px;border-radius:50%;margin:0 auto 8px;background:' + _escC(avaBgf) + ';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;">' + _escC(_crewInitials(nf)) + '</div>'
+        + '<div class="crew-name" style="font-size:14px;font-weight:800;color:#f8fafc;">' + _escC(nf) + '</div>'
+        + (rf ? '<div class="crew-role" style="font-size:11px;color:#94a3b8;margin-top:2px;">' + _escC(rf) + '</div>' : '');
+      if (homef) html += '<div class="crew-stat" style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:8px;"><span>📍 Home</span><span style="color:#cbd5e1;">' + _escC(homef) + '</span></div>';
+      if (wf != null) html += '<div class="crew-stat" style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:4px;"><span>🎒 Weight</span><span style="color:#cbd5e1;">' + (Math.round(wf * 10) / 10) + ' kg</span></div>';
+      if (typeof mf.tripsTogether === 'number') html += '<div class="crew-stat" style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:4px;"><span>⭐ Trips</span><span style="color:#cbd5e1;">' + mf.tripsTogether + '</span></div>';
       html += '</div>';
     }
     html += '</div>';

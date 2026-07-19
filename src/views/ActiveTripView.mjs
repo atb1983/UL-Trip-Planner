@@ -417,7 +417,237 @@ var AT_FOCUS_GRID_TEMPLATE = `
     <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">—</span>
   </div>
   <div class="ov-grid" id="ov-focus-grid">
-    <!-- AT-10+: focus cards populated here -->
+    <div class="ov-card span-2" id="ov-insights-card">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">🛡️</span> Trip Insights &amp; Warnings</div>
+        <span class="ov-badge accent">Live analysis</span>
+      </div>
+      <div class="ov-insight-summary" id="ov-insight-summary">
+        <div class="big" aria-hidden="true">⚠️</div>
+        <div style="flex:1">
+          <div class="ov-insight-count" id="ov-insight-count">
+            <span class="high" id="ov-insight-high" data-bind="ov-insight-high">--</span>
+            &nbsp;·&nbsp;
+            <span class="med" id="ov-insight-med" data-bind="ov-insight-med">--</span>
+          </div>
+          <div class="ov-insight-sub" id="ov-insight-sub" data-bind="ov-insight-sub">Loading advisories…</div>
+        </div>
+      </div>
+      <div class="ov-advice-list" id="ov-advice-list">
+        <!-- Populated by atHydrateInsightsCard -->
+      </div>
+      <button type="button" class="ov-open-link" id="ov-insights-expand">
+        Full report <span class="arw" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="ov-card" id="ov-score-card">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">🛡️</span> Trip Score</div>
+        <span class="ov-badge warning" id="ov-scorecard-badge" data-bind="ov-scorecard-badge">--</span>
+      </div>
+      <div class="ov-scorecard-top">
+        <div class="ov-score-dial" id="ov-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">
+          <div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">--</b><div class="den">/ 100</div></div>
+        </div>
+        <div class="ov-scorecard-lead">
+          <div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">Loading score…</div>
+          <div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>
+        </div>
+      </div>
+      <div class="ov-score-breakdown" id="ov-score-breakdown">
+        <!-- Populated by atHydrateScoreCard -->
+      </div>
+      <div class="ov-score-base" id="ov-score-base">
+        <span>Base score <b>100</b></span>
+        <span>Deductions <b id="ov-score-ded-total" data-bind="ov-score-ded-total" style="color:#ff7675;">--</b></span>
+      </div>
+      <div class="ov-score-window" id="ov-score-window" data-bind="ov-score-window">--</div>
+      <button type="button" class="ov-open-link" id="ov-score-expand">
+        Open trip score <span class="arw" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="ov-card" id="ov-today-card">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">📋</span> Today&apos;s Plan</div>
+        <span class="ov-badge accent" id="ov-today-badge" data-bind="ov-today-badge">--</span>
+      </div>
+      <div class="ov-today-hero">
+        <div class="ov-today-daybadge">
+          <span class="dn" id="ov-today-daynum" data-bind="ov-today-daynum">--</span>
+          <span class="dl" id="ov-today-dayof" data-bind="ov-today-dayof">--</span>
+        </div>
+        <div class="ov-today-lead">
+          <div class="ov-today-seg" id="ov-today-seg" data-bind="ov-today-seg">--</div>
+          <div class="ov-today-note" id="ov-today-note" data-bind="ov-today-note">--</div>
+        </div>
+      </div>
+      <div class="ov-today-elev" id="ov-today-elev" aria-hidden="true">
+        <svg viewBox="0 0 200 40" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="at-today-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.05"/>
+            </linearGradient>
+          </defs>
+          <polyline id="ov-today-spark" fill="url(#at-today-grad)" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points=""/>
+        </svg>
+      </div>
+      <div class="ov-today-stats" id="ov-today-stats">
+        <div class="ov-today-stat"><div class="k">Distance</div><div class="v" id="ov-today-dist" data-bind="ov-today-dist">--</div></div>
+        <div class="ov-today-stat"><div class="k">Ascent</div><div class="v" id="ov-today-ascent" data-bind="ov-today-ascent">--</div></div>
+        <div class="ov-today-stat"><div class="k">Est. time</div><div class="v" id="ov-today-time" data-bind="ov-today-time">--</div></div>
+        <div class="ov-today-stat"><div class="k">Camp</div><div class="v" id="ov-today-camp" data-bind="ov-today-camp">--</div></div>
+      </div>
+      <button type="button" class="ov-open-link" id="ov-today-expand">
+        Open today&apos;s plan <span class="arw" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="ov-card span-2" id="ov-timer-card">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">⏱️</span> Trip Timer</div>
+        <span class="ov-badge accent" id="ov-day-badge" data-bind="ov-day-badge">--</span>
+      </div>
+      <div class="ov-timer-row">
+        <div class="ov-timer-icon" aria-hidden="true">🕒</div>
+        <div>
+          <div class="ov-timer-clock" id="ov-timer" data-bind="ov-timer">--:--</div>
+          <div class="ov-timer-sub" id="ov-timer-sub" data-bind="ov-timer-sub">--</div>
+        </div>
+      </div>
+      <div class="ov-progress-head">
+        <span style="font-size:9px;font-weight:800;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.5px;">Trip progress</span>
+        <span style="font-size:10px;font-weight:800;color:var(--text-secondary);"><span id="ov-day-num" data-bind="ov-day-num">0</span> / <span id="ov-day-total" data-bind="ov-day-total">?</span> days</span>
+      </div>
+      <div class="ov-daydots" id="ov-daydots">
+        <!-- Populated by atHydrateTimerCard -->
+      </div>
+      <div class="ov-progress" id="ov-day-progress" style="display:none;">
+        <div class="fill success" id="ov-day-fill" style="width:0%;"></div>
+      </div>
+      <button type="button" class="ov-open-link" id="ov-timer-expand">
+        Open trip timer <span class="arw" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="ov-card" id="ov-weather-card">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">🌡</span> Weather Snapshot</div>
+        <span class="ov-badge warning" id="ov-weather-badge" data-bind="ov-weather-badge">--</span>
+      </div>
+      <div class="ov-wx-hero">
+        <div class="big" aria-hidden="true"><span id="ov-wx-icon">⛅</span></div>
+        <div style="flex:1">
+          <div class="temp"><span id="ov-wx-temp" data-bind="ov-wx-temp">--</span><span class="lo" id="ov-wx-lo" data-bind="ov-wx-lo">--</span></div>
+          <div class="desc" id="ov-wx-desc" data-bind="ov-wx-desc">Loading conditions…</div>
+        </div>
+      </div>
+      <div class="ov-wx-spark" id="ov-wx-spark" aria-hidden="true">
+        <svg viewBox="0 0 100 48" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="wxHiFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/>
+              <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path id="ov-wx-fill" d="M6,17 L37,7 L68,19 L99,34 L99,48 L6,48 Z" fill="url(#wxHiFill)"/>
+          <polyline class="line" id="ov-wx-hi-line" points="6,17 37,7 68,19 99,34" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline id="ov-wx-lo-line" points="6,31 37,27 68,34 99,44" fill="none" stroke="#64748b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2" opacity="0.8"/>
+          <circle class="hi-dot" cx="37" cy="7" r="2.4" fill="#06b6d4"/>
+          <circle cx="99" cy="34" r="2.2" fill="#ef4444"/>
+        </svg>
+      </div>
+      <div class="ov-wx-days" id="ov-wx-days">
+        <!-- Populated by atHydrateWeatherFocusCard -->
+      </div>
+      <div class="ov-wx-meta" id="ov-wx-meta">
+        <div class="ov-wx-metacell"><div class="k">Wind</div><div class="v" id="ov-wx-wind" data-bind="ov-wx-wind">--</div></div>
+        <div class="ov-wx-metacell"><div class="k">Rain</div><div class="v" id="ov-wx-rain" data-bind="ov-wx-rain">--</div></div>
+        <div class="ov-wx-metacell"><div class="k">UV</div><div class="v" id="ov-wx-uv" data-bind="ov-wx-uv">--</div></div>
+      </div>
+      <button id="ov-confirm-weather" class="ov-ack-btn"><span class="ack-ic" aria-hidden="true">✓</span> Acknowledge forecast &amp; warnings</button>
+      <button type="button" class="ov-open-link" id="ov-weather-expand">
+        Open weather detail <span class="arw" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="ov-card" id="ov-gear-card">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">🎒</span> Gear Progress</div>
+        <span class="ov-badge warning" id="ov-gear-badge" data-bind="ov-gear-badge">--</span>
+      </div>
+      <div class="ov-gear-top">
+        <div class="ov-gear-ring" id="ov-gear-ring">
+          <span class="gv"><b><span id="ov-gear-packed" data-bind="ov-gear-packed">--</span>/<span id="ov-gear-total" data-bind="ov-gear-total">--</span></b><span class="gu">packed</span></span>
+        </div>
+        <div class="ov-gear-info">
+          <div class="ov-gear-weight" style="font-family:'Outfit';font-weight:850;font-size:18px;color:var(--text-primary);"><span id="ov-gear-weight" data-bind="ov-gear-weight">--</span><span class="u" style="font-size:11px;color:var(--text-tertiary);"> kg</span></div>
+          <div class="ov-progress" style="margin-top:8px;"><div class="fill warning" id="ov-gear-fill" style="width:0%;"></div></div>
+          <div class="ov-progress-cap" id="ov-gear-cap" data-bind="ov-gear-cap">--</div>
+        </div>
+      </div>
+      <div class="ov-catbars" id="ov-catbars">
+        <div class="ov-catbar"><span class="cat-name">⛺ Shelter</span><div class="cat-track"><div class="cat-fill full" id="ov-cat-shelter-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-shelter-count" data-bind="ov-cat-shelter-count">--</span></div>
+        <div class="ov-catbar"><span class="cat-name">🛌 Sleep</span><div class="cat-track"><div class="cat-fill" id="ov-cat-sleep-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-sleep-count" data-bind="ov-cat-sleep-count">--</span></div>
+        <div class="ov-catbar"><span class="cat-name">🍳 Kitchen</span><div class="cat-track"><div class="cat-fill" id="ov-cat-kitchen-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-kitchen-count" data-bind="ov-cat-kitchen-count">--</span></div>
+        <div class="ov-catbar"><span class="cat-name">🧥 Clothing</span><div class="cat-track"><div class="cat-fill" id="ov-cat-clothing-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-clothing-count" data-bind="ov-cat-clothing-count">--</span></div>
+      </div>
+      <button type="button" id="ov-finish-packing" class="ov-finish-btn" data-bind="ov-finish-packing">✓ Mark remaining as packed</button>
+      <button type="button" class="ov-open-link" id="ov-gear-expand">
+        Open gear list <span class="arw" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="ov-card" id="ov-hydration-card">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">💧</span> Hydration</div>
+        <span class="ov-badge accent" id="ov-hydro-badge" data-bind="ov-hydro-badge">--</span>
+      </div>
+      <div class="ov-hydro-hero">
+        <div class="ov-hydro-gauge" aria-hidden="true"><span class="ic">💧</span></div>
+        <div style="flex:1;min-width:0">
+          <div class="amt"><span id="ov-hydro-amt" data-bind="ov-hydro-amt">--</span><span class="u">L/day</span></div>
+          <div class="sub" id="ov-hydro-sub" data-bind="ov-hydro-sub">Heat-scaled target</div>
+        </div>
+      </div>
+      <div class="ov-hydro-meta">
+        <div class="ov-hydro-cell"><div class="k">Rate</div><div class="v" id="ov-hydro-rate" data-bind="ov-hydro-rate">--</div></div>
+        <div class="ov-hydro-cell"><div class="k">Electrolytes</div><div class="v" id="ov-hydro-lytes" data-bind="ov-hydro-lytes">--</div></div>
+        <div class="ov-hydro-cell"><div class="k">Sources</div><div class="v" id="ov-hydro-src" data-bind="ov-hydro-src">--</div></div>
+      </div>
+      <button type="button" class="ov-open-link" id="ov-hydration-expand">
+        Open hydration plan <span class="arw" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="ov-card" id="ov-map-card">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">🗺️</span> Route Map</div>
+        <span class="ov-badge accent" id="ov-map-badge" data-bind="ov-map-badge">--</span>
+      </div>
+      <div class="ov-mapmini" id="ov-mapmini" role="button" tabindex="0" aria-label="Open full route map">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points="18,80 34,58 52,64 66,38 84,26" fill="none" stroke="#06b6d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" opacity="0.9"/>
+        </svg>
+        <span class="pin" style="left:18%;top:80%;">🚩</span>
+        <span class="pin" style="left:84%;top:26%;">🗻</span>
+      </div>
+      <div class="ov-loc-row">
+        <div class="ov-loc-thumb" aria-hidden="true">🅰️</div>
+        <div class="ov-loc-body">
+          <div class="ov-loc-kind">Start</div>
+          <div class="ov-loc-name" id="ov-map-start" data-bind="ov-map-start">--</div>
+        </div>
+        <div class="ov-loc-thumb" aria-hidden="true" style="background:linear-gradient(135deg,rgba(16,185,129,0.25),rgba(59,130,246,0.18));">🏁</div>
+        <div class="ov-loc-body">
+          <div class="ov-loc-kind">Summit / End</div>
+          <div class="ov-loc-name" id="ov-map-end" data-bind="ov-map-end">--</div>
+        </div>
+      </div>
+      <div class="ov-map-stats">
+        <div class="ov-map-stat"><div class="k">Distance</div><div class="v" id="ov-map-dist" data-bind="ov-map-dist">--</div></div>
+        <div class="ov-map-stat"><div class="k">Ascent</div><div class="v" id="ov-map-ascent" data-bind="ov-map-ascent">--</div></div>
+        <div class="ov-map-stat"><div class="k">Days</div><div class="v" id="ov-map-days" data-bind="ov-map-days">--</div></div>
+      </div>
+      <button type="button" class="ov-open-link" id="ov-map-expand">
+        Open full map <span class="arw" aria-hidden="true">→</span>
+      </button>
+    </div>
   </div>
 `;
 
@@ -1832,6 +2062,593 @@ function atWireDeployBtn(canvas) {
   });
 }
 
+// ── AT-10: Trip Insights & Warnings card ──────────────────────────
+// Ports .ov-insights-card from mockup :1972. Uses atDeriveAdvisories()
+// (the same data source as the briefing advisory card) so advisory
+// data stays in sync across both views.
+function atHydrateInsightsCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-insights-card');
+  if (!card) return;
+  if (!draft) draft = atReadTripDraft();
+  var advisories = atDeriveAdvisories(draft);
+  if (!advisories || !advisories.length) {
+    // No advisories — hide the card entirely. TODO: also hide ov-section-head
+    // when no focus cards are visible (AT-11+ will fill the grid).
+    if (card.style) card.style.display = 'none';
+    return;
+  }
+  // Classify severity: HIGH if icon matches critical patterns.
+  var highCount = 0;
+  var medCount = 0;
+  for (var i = 0; i < advisories.length; i++) {
+    if (/🚩|⚠️|❄️|🐻/.test(advisories[i].icon)) highCount++;
+    else medCount++;
+  }
+  if (card.style) {
+    card.style.display = '';
+    // Set accent border based on whether there are HIGH advisories.
+    card.style.borderLeft = highCount > 0
+      ? '4px solid #e74c3c'
+      : '4px solid rgba(255,255,255,0.15)';
+  }
+  // Update counts.
+  atSetBind(canvas, 'ov-insight-high', highCount + ' HIGH');
+  atSetBind(canvas, 'ov-insight-med', medCount + ' MED');
+  // Update sub text.
+  atSetBind(canvas, 'ov-insight-sub',
+    advisories.length + ' advisories found for your trip window');
+  // Populate advice list (up to 5 items).
+  var list = canvas.querySelector('#ov-advice-list');
+  if (!list || typeof list.innerHTML === 'undefined') return;
+  var html = '';
+  var maxItems = Math.min(advisories.length, 5);
+  for (var j = 0; j < maxItems; j++) {
+    var a = advisories[j];
+    var cls = /🚩|⚠️|❄️|🐻/.test(a.icon) ? 'critical' : 'advisory';
+    html += '<div class="ov-advice-item ' + cls + '">' +
+      '<div class="ai" aria-hidden="true">' + (a.icon || '⚠️') + '</div>' +
+      '<div>' +
+        '<div class="at">' + (a.title || '') + '</div>' +
+        '<div class="as">' + (a.sub || '') + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+  list.innerHTML = html;
+}
+
+// ── AT-11: Trip Score card ───────────────────────────────────────
+// Ports .ov-score-card from mockup :2024. Uses atComputeWeatherScore()
+// for the total and replicates heuristic penalties for breakdown items.
+function atHydrateScoreCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-score-card');
+  if (!card) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  // Score total — same source as the hero score ring.
+  var score = atComputeWeatherScore(draft);
+  if (typeof score !== 'number' || isNaN(score)) return;
+  // ── Dial ────────────────────────────────────────────────────
+  atSetBind(canvas, 'ov-scorecard-num', score);
+  var dial = canvas.querySelector('#ov-score-dial');
+  if (dial && dial.style && typeof dial.style.setProperty === 'function') {
+    dial.style.setProperty('--sc-pct', score);
+    var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
+    dial.style.setProperty('--sc-color', dialColor);
+  }
+  // ── Badge ────────────────────────────────────────────────────
+  var badgeLabel, badgeClass;
+  if (score >= 80) { badgeLabel = 'Good'; badgeClass = 'success'; }
+  else if (score >= 60) { badgeLabel = 'Caution'; badgeClass = 'warning'; }
+  else { badgeLabel = 'Danger'; badgeClass = ''; }
+  atSetBind(canvas, 'ov-scorecard-badge', badgeLabel);
+  var badge = canvas.querySelector('#ov-scorecard-badge');
+  if (badge && badge.classList) {
+    badge.classList.remove('success', 'warning', 'accent');
+    if (badgeClass) badge.classList.add(badgeClass);
+    else badge.classList.add('accent'); /* danger → accent as fallback */
+  }
+  // ── Advice ───────────────────────────────────────────────────
+  var advice = score >= 80 ? 'Good conditions, no major concerns'
+    : (score >= 60 ? 'Good conditions, with caution'
+    : 'Challenging conditions — review advisories');
+  atSetBind(canvas, 'ov-scorecard-advice', advice);
+  // ── Breakdown: replicate heuristic penalties ──────────────────
+  var deductions = [];
+  var totalDed = 0;
+  try {
+    if (typeof window !== 'undefined' && window.__tdWeatherService &&
+        typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var origin = draft.origin || '';
+      var fcSource = draft.forecastSource || 'live';
+      var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+      if (wData && wData.current) {
+        var c = wData.current;
+        var wind = typeof c.wind === 'number' ? c.wind : 0;
+        var rain = typeof c.rain === 'number' ? c.rain : 0;
+        var temp = typeof c.temp === 'number' ? c.temp : 0;
+        var feel = typeof c.feel === 'number' ? c.feel : (typeof c.temp === 'number' ? c.temp : 0);
+        var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
+        if (wind >= 30) {
+          var windPen = Math.round((wind - 25) * 1.2);
+          deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
+          totalDed += windPen;
+        }
+        if (rain >= 20) {
+          var rainPen = Math.round(rain / 5);
+          deductions.push({ icon: '🌧️', label: 'Rain impact', val: rainPen, pct: Math.min(100, rainPen * 5) });
+          totalDed += rainPen;
+        }
+        if (feel <= 0 || temp >= 35) {
+          deductions.push({ icon: '🌡️', label: 'Extreme temperature', val: 25, pct: 100 });
+          totalDed += 25;
+        } else if (feel < 5) {
+          deductions.push({ icon: '❄️', label: 'Thermal caution — chill', val: 8, pct: 80 });
+          totalDed += 8;
+        }
+        if (uvi >= 8) {
+          deductions.push({ icon: '☀️', label: 'Dangerous UV levels', val: 10, pct: 100 });
+          totalDed += 10;
+        }
+      }
+    }
+  } catch (_) {}
+  // Render deduction items.
+  var list = canvas.querySelector('#ov-score-breakdown');
+  if (list && typeof list.innerHTML !== 'undefined') {
+    var html = '';
+    for (var i = 0; i < deductions.length; i++) {
+      var d = deductions[i];
+      html += '<div class="ov-score-ded">' +
+        '<span class="di" aria-hidden="true">' + d.icon + '</span>' +
+        '<span class="dl">' + d.label + '</span>' +
+        '<span class="dv">−' + d.val + '</span>' +
+        '<div class="dtrack"><div class="dfill" style="width:' + d.pct + '%;"></div></div>' +
+      '</div>';
+    }
+    list.innerHTML = html;
+  }
+  // ── Base + deductions footer ──────────────────────────────────
+  var dedTotal = totalDed || (100 - score);
+  atSetBind(canvas, 'ov-score-ded-total', '−' + dedTotal);
+  atSetBind(canvas, 'ov-scorecard-sub',
+    (deductions.length || 'No') + ' factors' + (deductions.length !== 1 ? 's' : '') + ' reduced your score');
+  // ── Analysis window ───────────────────────────────────────────
+  var windowText = 'Analyzed: ';
+  if (draft.startDate) windowText += draft.startDate;
+  else windowText += 'your trip window';
+  if (draft.duration) windowText += ' · ' + draft.duration + ' days';
+  atSetBind(canvas, 'ov-score-window', windowText);
+  // ── Border-left accent ────────────────────────────────────────
+  if (card.style) {
+    card.style.borderLeft = score >= 80
+      ? '4px solid #10b981'
+      : (score >= 60 ? '4px solid #f1c40f' : '4px solid #ff7675');
+  }
+}
+
+// ── AT-12: Today's Plan card ────────────────────────────────────
+// Ports .ov-today-card from mockup :2193. Populates day badge,
+// segment name, note, stats, and elevation sparkline from trip draft.
+function atHydrateTodayCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-today-card');
+  if (!card) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  // ── Day badge ────────────────────────────────────────────────
+  // TODO: draft.todayDay/todaySegment/etc are new properties not yet
+  // in the draft schema. Card shows fallback defaults until wired.
+  var dayNum = draft.todayDay != null ? draft.todayDay : 1;
+  var totalDays = draft.duration || draft.totalDays || '?';
+  atSetBind(canvas, 'ov-today-daynum', dayNum);
+  atSetBind(canvas, 'ov-today-dayof', 'of ' + totalDays);
+  atSetBind(canvas, 'ov-today-badge', 'Day ' + dayNum);
+  // ── Segment + note ───────────────────────────────────────────
+  var seg = draft.todaySegment || (draft.origin || '') + (draft.destination ? ' → ' + draft.destination : '');
+  atSetBind(canvas, 'ov-today-seg', seg || 'Plan your first segment');
+  atSetBind(canvas, 'ov-today-note', draft.todayNote || 'No route notes yet');
+  // ── Stats grid ───────────────────────────────────────────────
+  atSetBind(canvas, 'ov-today-dist', draft.todayDist || (draft.distance || '--'));
+  atSetBind(canvas, 'ov-today-ascent', draft.todayAscent || (draft.ascent || '--'));
+  atSetBind(canvas, 'ov-today-time', draft.todayTime || (draft.estTime || '--'));
+  atSetBind(canvas, 'ov-today-camp', draft.todayCamp || (draft.campElev || '--'));
+  // ── Elevation sparkline ──────────────────────────────────────
+  var spark = canvas.querySelector('#ov-today-spark');
+  if (spark && typeof spark.setAttribute === 'function') {
+    var pts = draft.elevationPoints || '0,35 50,20 100,10 150,25 200,15';
+    spark.setAttribute('points', pts);
+  }
+  // ── Border-left accent (purple per mockup) ───────────────────
+  if (card.style) card.style.borderLeft = '4px solid #a78bfa';
+}
+
+// ── AT-13: Day-dots timer card ──────────────────────────────────
+// Ports .ov-timer-card from mockup :2279. Populates timer, daydots,
+// progress bar, and day badge from trip deployment state.
+function atHydrateTimerCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-timer-card');
+  if (!card) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  // ── Timer display ────────────────────────────────────────────
+  var state = atDeriveTripState();
+  var isActive = state === 'active';
+  var timerText = '--:--';
+  var subText = isActive ? 'Mission in progress' : 'Not started yet';
+  if (isActive && window.mission_deployed_at) {
+    try {
+      var deployed = new Date(window.mission_deployed_at);
+      if (!isNaN(deployed.getTime())) {
+        var elapsed = Math.floor((Date.now() - deployed.getTime()) / 1000);
+        var h = Math.floor(elapsed / 3600);
+        var m = Math.floor((elapsed % 3600) / 60);
+        timerText = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+        subText = 'Elapsed since deployment';
+      }
+    } catch (_) {}
+  }
+  atSetBind(canvas, 'ov-timer', timerText);
+  atSetBind(canvas, 'ov-timer-sub', subText);
+  // ── Day badge ────────────────────────────────────────────────
+  var dayNum = draft.todayDay != null ? draft.todayDay : 0;
+  atSetBind(canvas, 'ov-day-badge', 'Day ' + dayNum);
+  // ── Progress head ────────────────────────────────────────────
+  var totalDays = draft.duration || draft.totalDays || 4;
+  atSetBind(canvas, 'ov-day-num', dayNum);
+  atSetBind(canvas, 'ov-day-total', totalDays);
+  // ── Daydots ──────────────────────────────────────────────────
+  var dotsEl = canvas.querySelector('#ov-daydots');
+  if (dotsEl && typeof dotsEl.innerHTML !== 'undefined') {
+    var labels = draft.dayLabels || ['Portal', 'Outpost', 'Summit', 'Exit'];
+    var html = '';
+    for (var i = 1; i <= totalDays; i++) {
+      var cls = i < dayNum ? 'done' : (i === dayNum ? 'current' : '');
+      html += '<div class="ov-daydot' + (cls ? ' ' + cls : '') + '" data-day="' + i + '">' +
+        '<span class="dot">' + i + '</span>' +
+        '<span class="dl">' + (labels[i - 1] || 'D' + i) + '</span>' +
+      '</div>';
+    }
+    dotsEl.innerHTML = html;
+  }
+  // ── Progress bar ─────────────────────────────────────────────
+  var pct = totalDays > 0 ? Math.min(100, Math.round((dayNum / totalDays) * 100)) : 0;
+  var fillEl = canvas.querySelector('#ov-day-fill');
+  var progEl = canvas.querySelector('#ov-day-progress');
+  if (progEl && progEl.style) {
+    progEl.style.display = pct > 0 ? '' : 'none';
+  }
+  if (fillEl && fillEl.style) fillEl.style.width = pct + '%';
+  // ── Border accent ────────────────────────────────────────────
+  if (card.style) card.style.borderLeft = '4px solid #10b981';
+}
+
+// ── AT-14: Weather Snapshot card ────────────────────────────────
+// Ports .ov-weather-card from mockup :2093. Uses live weather data
+// from __tdWeatherService (same source as briefing weather card).
+function atHydrateWeatherFocusCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-weather-card');
+  if (!card) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  // Fetch live weather data.
+  var wData = null;
+  try {
+    if (typeof window !== 'undefined' && window.__tdWeatherService &&
+        typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var origin = draft.origin || '';
+      var fcSource = draft.forecastSource || 'live';
+      wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+    }
+  } catch (_) {}
+  var hasLive = !!(wData && wData.current);
+  // ── Hero temp + description ──────────────────────────────────
+  if (hasLive) {
+    var nowTemp = Math.round(wData.current.temp);
+    // tempMin is rarely in current-weather; fall back to daily[0] low.
+    var nowLow = wData.current.tempMin != null ? wData.current.tempMin
+      : ((wData.daily && wData.daily[0] && wData.daily[0].tempMin != null) ? wData.daily[0].tempMin : null);
+    atSetBind(canvas, 'ov-wx-temp', (nowTemp != null ? nowTemp : '--') + '°C');
+    atSetBind(canvas, 'ov-wx-lo', nowLow != null ? ' / ' + Math.round(nowLow) + '°C' : '');
+    var feel = wData.current.feel != null ? Math.round(wData.current.feel) : nowTemp;
+    atSetBind(canvas, 'ov-wx-desc', 'feels like ' + feel + '°C');
+    atSetBind(canvas, 'ov-wx-wind', (wData.current.wind || '--') + ' km/h');
+    atSetBind(canvas, 'ov-wx-rain', (wData.current.rain || '--') + '%');
+    atSetBind(canvas, 'ov-wx-uv', wData.current.uvi != null ? wData.current.uvi : '--');
+    atSetBind(canvas, 'ov-weather-badge', 'Live');
+    var badge = canvas.querySelector('#ov-weather-badge');
+    if (badge && badge.classList) {
+      badge.classList.remove('warning', 'success');
+      badge.classList.add('success');
+    }
+  } else {
+    atSetBind(canvas, 'ov-wx-temp', '--°C');
+    atSetBind(canvas, 'ov-wx-lo', '');
+    atSetBind(canvas, 'ov-wx-desc', 'Weather data unavailable');
+    atSetBind(canvas, 'ov-wx-wind', '-- km/h');
+    atSetBind(canvas, 'ov-wx-rain', '--%');
+    atSetBind(canvas, 'ov-wx-uv', '--');
+    atSetBind(canvas, 'ov-weather-badge', 'Unconfirmed');
+  }
+  // ── 4-day forecast tiles ─────────────────────────────────────
+  // TODO: regenerate ov-wx-spark SVG points from wData.daily so the
+  // sparkline matches the tile data instead of showing static mockup coords.
+  var daysEl = canvas.querySelector('#ov-wx-days');
+  if (daysEl && typeof daysEl.innerHTML !== 'undefined') {
+    var daily = (wData && wData.daily) ? wData.daily : [];
+    var dayNames = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    var html = '';
+    for (var d = 0; d < 4; d++) {
+      var day = daily[d] || {};
+      var hi = day.tempMax != null ? Math.round(day.tempMax) + '°' : '--';
+      var lo = day.tempMin != null ? Math.round(day.tempMin) + '°' : '--';
+      var icon = day.icon || '⛅';
+      var now = new Date();
+      now.setDate(now.getDate() + d);
+      var name = dayNames[now.getDay()];
+      html += '<div class="ov-wx-day">' +
+        '<div class="d">' + name + '</div>' +
+        '<div class="i">' + icon + '</div>' +
+        '<div class="h">' + hi + '</div>' +
+        '<div class="l">' + lo + '</div>' +
+      '</div>';
+    }
+    daysEl.innerHTML = html;
+  }
+  // ── Border accent ────────────────────────────────────────────
+  if (card.style) card.style.borderLeft = '4px solid #06b6d4';
+}
+
+// ── AT-15: Gear Progress card ─────────────────────────────────
+// Ports .ov-gear-card from mockup :2068. Uses gear data from
+// window.appDataStore when available, falls back to placeholders.
+function atHydrateGearFocusCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-gear-card');
+  if (!card) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  // Try to read gear data from the data store.
+  var gearTotal = 14;
+  var gearPacked = 0;
+  var gearWeight = 0;
+  var categories = [
+    { id: 'shelter', label: 'Shelter', packed: 0, total: 0 },
+    { id: 'sleep', label: 'Sleep', packed: 0, total: 0 },
+    { id: 'kitchen', label: 'Kitchen', packed: 0, total: 0 },
+    { id: 'clothing', label: 'Clothing', packed: 0, total: 0 }
+  ];
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getGearList === 'function') {
+      var gearList = window.appDataStore.getGearList();
+      if (Array.isArray(gearList) && gearList.length > 0) {
+        gearTotal = gearList.length;
+        for (var g = 0; g < gearList.length; g++) {
+          var item = gearList[g];
+          if (item.packed) gearPacked++;
+          if (typeof item.weight === 'number') gearWeight += item.weight;
+          var cat = (item.category || '').toLowerCase();
+          for (var c = 0; c < categories.length; c++) {
+            if (categories[c].id === cat || cat.indexOf(categories[c].id) !== -1) {
+              categories[c].total++;
+              if (item.packed) categories[c].packed++;
+            }
+          }
+        }
+      }
+    }
+  } catch (_) {}
+  var leftCount = gearTotal - gearPacked;
+  // Ring + badge
+  var pct = gearTotal > 0 ? Math.round((gearPacked / gearTotal) * 100) : 0;
+  atSetBind(canvas, 'ov-gear-packed', gearPacked);
+  atSetBind(canvas, 'ov-gear-total', gearTotal);
+  atSetBind(canvas, 'ov-gear-badge', leftCount > 0 ? leftCount + ' left' : 'Done');
+  var ring = canvas.querySelector('#ov-gear-ring');
+  if (ring && ring.style && typeof ring.style.setProperty === 'function') {
+    ring.style.setProperty('--gp', pct);
+    ring.style.setProperty('--gc', pct >= 100 ? '#10b981' : '#f59e0b');
+  }
+  // Weight
+  atSetBind(canvas, 'ov-gear-weight', gearWeight > 0 ? gearWeight.toFixed(1) : '--');
+  // Progress bar
+  var fillEl = canvas.querySelector('#ov-gear-fill');
+  if (fillEl && fillEl.style) fillEl.style.width = pct + '%';
+  // Cap text
+  atSetBind(canvas, 'ov-gear-cap', leftCount > 0 ? leftCount + ' items remaining' : 'All gear packed');
+  // Category bars
+  for (var c2 = 0; c2 < categories.length; c2++) {
+    var cat = categories[c2];
+    var catPct = cat.total > 0 ? Math.round((cat.packed / cat.total) * 100) : 0;
+    atSetBind(canvas, 'ov-cat-' + cat.id + '-count', cat.packed + '/' + cat.total);
+    var catFill = canvas.querySelector('#ov-cat-' + cat.id + '-fill');
+    if (catFill && catFill.style) catFill.style.width = catPct + '%';
+    if (catFill && catFill.classList && catPct >= 100) catFill.classList.add('full');
+  }
+  // Finish button visibility
+  var finishBtn = canvas.querySelector('#ov-finish-packing');
+  if (finishBtn && finishBtn.style) {
+    finishBtn.style.display = leftCount > 0 ? '' : 'none';
+  }
+  // Border accent
+  if (card.style) card.style.borderLeft = '4px solid #f59e0b';
+}
+
+// ── AT-16: Hydration card ────────────────────────────────────
+// Simple card showing daily water target + meta. Hydration data
+// isn't wired to a live service yet — uses draft or placeholders.
+function atHydrateHydrationFocusCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-hydration-card');
+  if (!card) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  var waterTarget = draft.hydrationTarget || 4.4;
+  atSetBind(canvas, 'ov-hydro-amt', waterTarget.toFixed(1));
+  atSetBind(canvas, 'ov-hydro-badge', waterTarget.toFixed(1) + ' L/day');
+  atSetBind(canvas, 'ov-hydro-sub', 'Heat-scaled target · ~0.6 L/hr on climbs');
+  atSetBind(canvas, 'ov-hydro-rate', '0.6 L/hr');
+  atSetBind(canvas, 'ov-hydro-lytes', draft.electrolytes || '2 tabs');
+  atSetBind(canvas, 'ov-hydro-src', draft.waterSources || '2 confirmed');
+  if (card.style) card.style.borderLeft = '4px solid #38bdf8';
+}
+
+// ── AT-17: Route Map card ─────────────────────────────────────
+// Ports .ov-map-card from mockup :2139. Static SVG route thumbnail
+// with pins + location rows + stats grid from draft data.
+function atHydrateMapFocusCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-map-card');
+  if (!card) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  atSetBind(canvas, 'ov-map-badge', draft.region || 'Sierra');
+  atSetBind(canvas, 'ov-map-start', (draft.origin || 'Trailhead') + ' · ' + (draft.startElev || '-- m'));
+  atSetBind(canvas, 'ov-map-end', (draft.destination || 'Summit') + ' · ' + (draft.endElev || '-- m'));
+  var dist = draft.distance || draft.tripDistance;
+  var asc = draft.ascent || draft.tripAscent;
+  atSetBind(canvas, 'ov-map-dist', dist != null ? (typeof dist === 'number' ? dist + ' km' : dist) : '--');
+  atSetBind(canvas, 'ov-map-ascent', asc != null ? (typeof asc === 'number' ? asc + ' m' : asc) : '--');
+  atSetBind(canvas, 'ov-map-days', draft.duration || draft.totalDays || '--');
+  if (card.style) card.style.borderLeft = '4px solid #06b6d4';
+}
+
+function atWireMapFocusCard(canvas) {
+  if (!canvas) return;
+  // Map thumbnail → open map panel.
+  var mini = canvas.querySelector('#ov-mapmini');
+  if (mini && typeof mini.getAttribute === 'function' && mini.getAttribute('data-wired-mapmini') === null) {
+    mini.setAttribute('data-wired-mapmini', '');
+    mini.addEventListener('click', function () {
+      try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('map'); } catch (_) {}
+    });
+  }
+  var btn = canvas.querySelector('#ov-map-expand');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-map') !== null) return;
+  btn.setAttribute('data-wired-map', '');
+  btn.addEventListener('click', function () {
+    try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('map'); } catch (_) {}
+  });
+}
+
+function atWireHydrationFocusCard(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#ov-hydration-expand');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-hydro') !== null) return;
+  btn.setAttribute('data-wired-hydro', '');
+  btn.addEventListener('click', function () {
+    try {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration');
+    } catch (_) {}
+  });
+}
+
+function atWireGearFocusCard(canvas) {
+  if (!canvas) return;
+  var finish = canvas.querySelector('#ov-finish-packing');
+  if (finish && typeof finish.getAttribute === 'function' && finish.getAttribute('data-wired-gear-finish') === null) {
+    finish.setAttribute('data-wired-gear-finish', '');
+    finish.addEventListener('click', function () {
+      try { if (typeof window.globalFinishPacking === 'function') window.globalFinishPacking(); } catch (_) {}
+    });
+  }
+  var btn = canvas.querySelector('#ov-gear-expand');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-gear-detail') !== null) return;
+  btn.setAttribute('data-wired-gear-detail', '');
+  btn.addEventListener('click', function () {
+    try {
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear');
+    } catch (_) {}
+  });
+}
+
+// Wire the weather card's acknowledge + open-detail buttons.
+function atWireWeatherFocusCard(canvas) {
+  if (!canvas) return;
+  // Acknowledge button → mark weather as confirmed.
+  var ack = canvas.querySelector('#ov-confirm-weather');
+  if (ack && typeof ack.getAttribute === 'function' && ack.getAttribute('data-wired-wx-ack') === null) {
+    ack.setAttribute('data-wired-wx-ack', '');
+    ack.addEventListener('click', function () {
+      try {
+        var badge = canvas.querySelector('#ov-weather-badge');
+        if (badge && badge.classList) {
+          badge.classList.remove('warning');
+          badge.classList.add('success');
+        }
+        atSetBind(canvas, 'ov-weather-badge', 'Confirmed');
+      } catch (_) {}
+    });
+  }
+  // Open detail → expand briefing weather card.
+  var btn = canvas.querySelector('#ov-weather-expand');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-wx-detail') !== null) return;
+  btn.setAttribute('data-wired-wx-detail', '');
+  btn.addEventListener('click', function () {
+    try { atToggleBriefingCard('weather', true); } catch (_) {}
+  });
+}
+
+// Wire the timer card's "Open trip timer" button.
+function atWireTimerCard(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#ov-timer-expand');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-timer') !== null) return;
+  btn.setAttribute('data-wired-timer', '');
+  btn.addEventListener('click', function () {
+    try { atToggleBriefingCard('weather', true); } catch (_) {}
+  });
+}
+
+// Wire the today card's "Open today's plan" button → expand briefing section.
+function atWireTodayCard(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#ov-today-expand');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-today') !== null) return;
+  btn.setAttribute('data-wired-today', '');
+  btn.addEventListener('click', function () {
+    try { atToggleBriefingCard('weather', true); } catch (_) {}
+  });
+}
+
+// Wire the score card's "Open trip score" button → scroll to hero score ring.
+function atWireScoreCard(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#ov-score-expand');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-score') !== null) return;
+  btn.setAttribute('data-wired-score', '');
+  btn.addEventListener('click', function () {
+    try {
+      var ring = canvas.querySelector('#at-ov-score');
+      if (ring && typeof ring.scrollIntoView === 'function') {
+        ring.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    } catch (_) {}
+  });
+}
+
+// Wire the insights card's "Full report" button → expand advisory card.
+function atWireInsightsCard(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#ov-insights-expand');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-insights') !== null) return;
+  btn.setAttribute('data-wired-insights', '');
+  btn.addEventListener('click', function () {
+    // Scroll to + expand the briefing advisory card.
+    try {
+      atToggleBriefingCard('advisory', true);
+      var target = canvas.querySelector('#at-card-advisory');
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    } catch (_) {}
+  });
+}
+
 // ── AT-7: Warning teaser click → expand Advisory card + scroll to it ─
 function atWireHeroWarnTeaser(canvas) {
   if (!canvas) return;
@@ -1952,6 +2769,23 @@ function globalActiveTripOnModeChange(mode) {
   // Deploy button: hydrate state + wire click.
   atHydrateDeployBtn(canvas);
   atWireDeployBtn(canvas);
+  // Focus grid cards.
+  atHydrateInsightsCard(canvas);
+  atWireInsightsCard(canvas);
+  atHydrateScoreCard(canvas);
+  atWireScoreCard(canvas);
+  atHydrateTodayCard(canvas);
+  atWireTodayCard(canvas);
+  atHydrateTimerCard(canvas);
+  atWireTimerCard(canvas);
+  atHydrateWeatherFocusCard(canvas);
+  atWireWeatherFocusCard(canvas);
+  atHydrateGearFocusCard(canvas);
+  atWireGearFocusCard(canvas);
+  atHydrateHydrationFocusCard(canvas);
+  atWireHydrationFocusCard(canvas);
+  atHydrateMapFocusCard(canvas);
+  atWireMapFocusCard(canvas);
   // Open the inspector with the persistent journal sidebar.
   if (window.globalRightInspector) {
     try {

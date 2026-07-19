@@ -44,22 +44,38 @@
 
     // ── Weight breakdown by type ──
     var packWeight = 0, wornWeight = 0, consumableWeight = 0;
-    var categories = {};
+    var categories = {};       // count per category
+    var categoryWeight = {};   // base weight (g) per category
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       var w = (typeof it.weight === 'number' && isFinite(it.weight)) ? it.weight : 0;
       var cat = (it.category || 'Other').toString().trim();
       categories[cat] = (categories[cat] || 0) + 1;
-      if (it.isWorn === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 1)) wornWeight += w;
-      else if (it.isConsumable === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 2)) consumableWeight += w;
-      else packWeight += w;
+      var isWorn = it.isWorn === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 1);
+      var isConsumable = it.isConsumable === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 2);
+      if (isWorn) wornWeight += w;
+      else if (isConsumable) consumableWeight += w;
+      else { packWeight += w; categoryWeight[cat] = (categoryWeight[cat] || 0) + w; }
     }
     var totalWeight = packWeight + wornWeight + consumableWeight;
 
-    // Sort categories by count desc
+    // Sort categories by count desc (for the category list)
     var catList = Object.keys(categories).sort(function (a, b) {
       return categories[b] - categories[a];
     });
+    // Sort categories by BASE WEIGHT desc (for the mockup's weight bars)
+    var catByWeight = Object.keys(categoryWeight).sort(function (a, b) {
+      return categoryWeight[b] - categoryWeight[a];
+    });
+    // Heaviest individual items (base + worn + consumable all considered).
+    var heaviest = items.slice().filter(function (x) {
+      return typeof x.weight === 'number' && isFinite(x.weight) && x.weight > 0;
+    }).sort(function (a, b) { return b.weight - a.weight; }).slice(0, 3);
+
+    // Donut split percentages.
+    var basePct = totalWeight > 0 ? Math.round((packWeight / totalWeight) * 100) : 0;
+    var wornPct = totalWeight > 0 ? Math.round((wornWeight / totalWeight) * 100) : 0;
+    var baseKg = (packWeight / 1000).toFixed(2);
 
     // ── Condensed view ──
     var html = '<div class="sheet-condensed">'
@@ -71,38 +87,46 @@
       + '</div></div>';
 
     if (totalItems > 0) {
-      // ── Base-weight summary strip (Pack / Worn / Consumable / Total) ──
-      html += '<div class="gc-summary" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;padding:0 20px 12px;border-bottom:1px solid rgba(255,255,255,0.06)">'
-        + '<div class="gc-stat" style="text-align:center">'
-        + '<div class="gc-stat-val" style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:15px;color:#f8fafc">' + _fmtWeight(packWeight) + '</div>'
-        + '<div class="gc-stat-lbl" style="font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;letter-spacing:0.5px;text-transform:uppercase;margin-top:2px">Pack</div>'
-        + '</div>'
-        + '<div class="gc-stat" style="text-align:center">'
-        + '<div class="gc-stat-val" style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:15px;color:#a78bfa">' + _fmtWeight(wornWeight) + '</div>'
-        + '<div class="gc-stat-lbl" style="font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;letter-spacing:0.5px;text-transform:uppercase;margin-top:2px">Worn</div>'
-        + '</div>'
-        + '<div class="gc-stat" style="text-align:center">'
-        + '<div class="gc-stat-val" style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:15px;color:#f59e0b">' + _fmtWeight(consumableWeight) + '</div>'
-        + '<div class="gc-stat-lbl" style="font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;letter-spacing:0.5px;text-transform:uppercase;margin-top:2px">Consum.</div>'
-        + '</div>'
-        + '<div class="gc-stat" style="text-align:center">'
-        + '<div class="gc-stat-val" style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:15px;color:#06b6d4">' + _fmtWeight(totalWeight) + '</div>'
-        + '<div class="gc-stat-lbl" style="font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;letter-spacing:0.5px;text-transform:uppercase;margin-top:2px">Total</div>'
-        + '</div>'
-        + '</div>';
+      // ── Donut + legend (mockup .donut-wrap) ──
+      html += '<div class="mini-section" style="display:flex;align-items:center;gap:16px;padding:8px 20px 12px;">'
+        + '<div class="mini-donut" style="flex:0 0 auto;width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;'
+        + 'background:conic-gradient(#06b6d4 0% ' + basePct + '%, #a78bfa ' + basePct + '% ' + (basePct + wornPct) + '%, #f59e0b ' + (basePct + wornPct) + '% 100%);">'
+        + '<div style="width:60px;height:60px;border-radius:50%;background:#0b1220;display:flex;flex-direction:column;align-items:center;justify-content:center;">'
+        + '<div style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:16px;color:#f8fafc;">' + baseKg + '</div>'
+        + '<div style="font-size:9px;color:#94a3b8;">kg base</div></div></div>'
+        + '<div style="flex:1;min-width:0;">'
+        + '<div style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:15px;color:#f8fafc;">' + totalItems + ' items in closet</div>'
+        + '<div style="font-size:11px;color:#94a3b8;margin-top:2px;">Base ' + _fmtWeight(packWeight) + ' · Worn ' + _fmtWeight(wornWeight) + ' · Consum. ' + _fmtWeight(consumableWeight) + '</div>'
+        + '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">'
+        + (packWeight > 0 && packWeight < 5000 ? '<span class="chip on" style="font-size:10px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:#34d399;">🟢 Sub-5kg base</span>' : '')
+        + '<span class="chip" style="font-size:10px;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);color:#cbd5e1;">' + catList.length + ' categories</span>'
+        + '</div></div></div>';
 
-      // ── Top categories (condensed: first 5) ──
-      html += '<div style="padding:8px 20px">'
-        + '<div style="font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Top Categories</div>';
-      for (var j = 0; j < Math.min(catList.length, 5); j++) {
-        var c = catList[j];
-        var pct = Math.round(categories[c] / totalItems * 100);
-        html += '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04)">'
-          + '<span style="font-size:12px;color:#f8fafc;font-weight:600">' + _esc(c) + '</span>'
-          + '<span style="font-size:11px;color:#94a3b8">' + categories[c] + ' (' + pct + '%)</span>'
-          + '</div>';
+      // ── Base weight by category (grams, mockup parity) ──
+      if (catByWeight.length) {
+        html += '<div class="mini-section"><div class="mini-h"><span>Base weight by category</span></div>';
+        var maxCatW = categoryWeight[catByWeight[0]] || 1;
+        for (var j = 0; j < Math.min(catByWeight.length, 5); j++) {
+          var c = catByWeight[j];
+          var pct = Math.round((categoryWeight[c] / maxCatW) * 100);
+          html += '<div class="bar-row"><span class="bl">' + _esc(c) + '</span>'
+            + '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div>'
+            + '<span class="bv">' + _fmtWeight(categoryWeight[c]) + '</span></div>';
+        }
+        html += '</div>';
       }
-      html += '</div>';
+
+      // ── Heaviest items mini-table ──
+      if (heaviest.length) {
+        html += '<div class="mini-section"><div class="mini-h"><span>Heaviest items</span></div>'
+          + '<div style="padding:2px 0;">';
+        for (var h = 0; h < heaviest.length; h++) {
+          html += '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px;">'
+            + '<span style="color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70%;">' + _esc(heaviest[h].name || heaviest[h].title || 'Item') + '</span>'
+            + '<span style="color:#94a3b8;font-weight:600;">' + _fmtWeight(heaviest[h].weight) + '</span></div>';
+        }
+        html += '</div></div>';
+      }
     } else {
       html += '<div style="padding:24px 20px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6">'
         + '<span style="font-size:30px;display:block;margin-bottom:8px;opacity:0.5">📦</span>'

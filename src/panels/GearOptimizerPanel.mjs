@@ -32,6 +32,11 @@
 
 var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
+function _escG(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 
 /**
  * Build the panel body HTML string. Extracted from mount() so `getContent()`
@@ -69,21 +74,26 @@ function _gearOptimizerPanelBuildBodyHtml(props) {
 
   var statsHtml = '';
   if (totalItems > 0) {
-    statsHtml += '<div style="padding:12px 20px;border-bottom:1px solid rgba(255,255,255,.06)">'
-      + '<div style="display:flex;justify-content:space-between;margin-bottom:8px">'
-      + '<span style="font-size:12px;color:#94a3b8">Items</span>'
-      + '<span style="font-size:13px;font-weight:700;color:#f8fafc">' + totalItems + '</span></div>'
-      + '<div style="display:flex;justify-content:space-between">'
-      + '<span style="font-size:12px;color:#94a3b8">Total Weight</span>'
-      + '<span style="font-size:13px;font-weight:700;color:#f8fafc">' + (totalWeight / 1000).toFixed(1) + ' kg</span></div></div>';
-    var cats = Object.keys(categories);
-    if (cats.length) {
-      statsHtml += '<div style="padding:8px 20px">';
-      for (var j = 0; j < Math.min(cats.length, 6); j++) {
-        var c = cats[j];
-        statsHtml += '<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px">'
-          + '<span style="color:#94a3b8">' + _escG(c) + '</span>'
-          + '<span style="color:#f8fafc">' + categories[c] + '</span></div>';
+    // Mockup-parity: mini-stats headline (Items / Weight / Categories).
+    var catKeys = Object.keys(categories);
+    statsHtml += '<div class="mini-section"><div class="mini-stats">'
+      + '<div class="mini-stat"><div class="v">' + totalItems + '</div><div class="l">Items</div></div>'
+      + '<div class="mini-stat"><div class="v">' + (totalWeight / 1000).toFixed(1) + '<span style="font-size:10px;color:var(--text-tertiary);">kg</span></div><div class="l">Total weight</div></div>'
+      + '<div class="mini-stat"><div class="v">' + catKeys.length + '</div><div class="l">Categories</div></div>'
+      + '</div></div>';
+    // Category breakdown as bar-rows (share of closet), like the mockup's
+    // "Rule match rate" section.
+    if (catKeys.length) {
+      // Sort categories by count desc for a meaningful ranking.
+      catKeys.sort(function (a, b) { return categories[b] - categories[a]; });
+      statsHtml += '<div class="mini-section"><div class="mini-h"><span>Closet by category</span></div>';
+      var maxCat = categories[catKeys[0]] || 1;
+      for (var j = 0; j < Math.min(catKeys.length, 6); j++) {
+        var c = catKeys[j];
+        var pct = Math.round((categories[c] / maxCat) * 100);
+        statsHtml += '<div class="bar-row"><span class="bl">' + _escG(c) + '</span>'
+          + '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div>'
+          + '<span class="bv">' + categories[c] + '</span></div>';
       }
       statsHtml += '</div>';
     }
