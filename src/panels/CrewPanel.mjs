@@ -38,10 +38,6 @@ function _crewPanelBuildBodyHtml(props) {
   if (props && props.designingContext === true) {
     html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 0 8px 0;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="crew-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
   }
-  html += '<div style="padding:16px 20px 8px">'
-    + '<div style="font-size:22px;margin-bottom:6px">👥</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Adventure Crew</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Trip companions</div></div>';
   // Read crew from localStorage.
   var members = [];
   try {
@@ -51,8 +47,14 @@ function _crewPanelBuildBodyHtml(props) {
       if (Array.isArray(parsed)) members = parsed;
     }
   } catch (_) { /* fall through */ }
+  // ── Condensed view ──
+  html += '<div class="sheet-condensed">'
+    + '<div style="padding:16px 20px 8px">'
+    + '<div style="font-size:22px;margin-bottom:6px">👥</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Adventure Crew</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Trip companions</div></div>';
   if (members.length) {
-    for (var i = 0; i < Math.min(members.length, 8); i++) {
+    for (var i = 0; i < Math.min(members.length, 4); i++) {
       var m = members[i];
       var name = m.name || m.displayName || 'Member';
       var role = m.role || m.type || '';
@@ -67,11 +69,37 @@ function _crewPanelBuildBodyHtml(props) {
     html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
       + 'No crew members added yet.<br>Add companions for your trips.</div>';
   }
-  // CTA to open full crew editor.
   html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
     + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
-    + 'id="crew-panel-open-full">Open Crew Editor</button>';
+    + 'id="crew-panel-open-full">Open Crew Editor</button>'
+    + '</div>';
+  // ── Full-only view ──
+  html += '<div class="sheet-full-only">'
+    + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">👥</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Adventure Crew</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full crew roster — expanded mode</div></div>';
+  if (members.length) {
+    html += '<div style="padding:8px 20px">';
+    for (var j = 0; j < Math.min(members.length, 16); j++) {
+      var mf = members[j];
+      var nf = mf.name || mf.displayName || 'Member';
+      var rf = mf.role || mf.type || '';
+      var ef = mf.emoji || '👤';
+      html += '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
+        + '<span style="font-size:16px">' + ef + '</span>'
+        + '<span style="font-size:13px;font-weight:700;color:#f8fafc">' + _escC(nf) + '</span>';
+      if (rf) html += '<span style="font-size:11px;color:#94a3b8;margin-left:auto">' + _escC(rf) + '</span>';
+      html += '</div>';
+    }
+    html += '</div>';
+  } else {
+    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
+      + '<p>Add crew members to track weight distribution per person, assign roles, '
+      + 'and manage shared gear across your group.</p>'
+      + '</div>';
+  }
+  html += '</div>';
   return html;
 }
 

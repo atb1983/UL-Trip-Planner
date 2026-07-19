@@ -81,13 +81,15 @@ function _historyPanelReadTrips() {
  * @returns {string} HTML markup
  */
 function _historyPanelBuildBodyHtml(props) {
-  var html = '<div style="padding:16px 20px 8px">'
+  var trips = _historyPanelReadTrips();
+  // ── Condensed view ──
+  var html = '<div class="sheet-condensed">'
+    + '<div style="padding:16px 20px 8px">'
     + '<div style="font-size:22px;margin-bottom:6px">📜</div>'
     + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Trip History</div>'
     + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Past trips and logs</div></div>';
-  var trips = _historyPanelReadTrips();
   if (trips.length) {
-    for (var i = 0; i < Math.min(trips.length, 10); i++) {
+    for (var i = 0; i < Math.min(trips.length, 4); i++) {
       var t = trips[i];
       var name = t.name || t.locationName || 'Trip';
       var when = _formatWhenH(t.endTs || t.startTs || t.date);
@@ -105,6 +107,35 @@ function _historyPanelBuildBodyHtml(props) {
     html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
       + 'No trips recorded yet.<br>Plan and complete a trip to see your history.</div>';
   }
+  html += '</div>';
+  // ── Full-only view ──
+  html += '<div class="sheet-full-only">'
+    + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">📜</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Trip History</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full trip log — expanded mode</div></div>';
+  if (trips.length) {
+    html += '<div style="padding:8px 20px">';
+    for (var j = 0; j < Math.min(trips.length, 20); j++) {
+      var tf = trips[j];
+      var nf = tf.name || tf.locationName || 'Trip';
+      var wf = _formatWhenH(tf.endTs || tf.startTs || tf.date);
+      var kf = (typeof tf.km === 'number') ? tf.km : (typeof tf.distanceKm === 'number' ? tf.distanceKm : null);
+      var sf = [];
+      if (wf) sf.push('📅 ' + wf);
+      if (kf !== null) sf.push(Math.round(kf) + ' km');
+      html += '<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);display:flex;justify-content:space-between;align-items:center">'
+        + '<span style="font-size:13px;font-weight:700;color:#f8fafc">' + _escH(nf) + '</span>';
+      if (sf.length) html += '<span style="font-size:11px;color:#94a3b8">' + sf.join(' · ') + '</span>';
+      html += '</div>';
+    }
+    html += '</div>';
+  } else {
+    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
+      + '<p>Your trip history logs every completed mission with distance, elevation, '
+      + 'gear weight, crew, and journal entries.</p>'
+      + '</div>';
+  }
+  html += '</div>';
   return html;
 }
 

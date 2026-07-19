@@ -35,23 +35,40 @@ var PREFERENCES_PANEL_ID = 'preferences';
 function _preferencesPanelBuildBodyHtml(props) {
   // The global getMarkup() function (defined in Preferences.html)
   // returns the full HTML string for the Preferences hub.
-  var html = '';
+  var markup = '';
   if (typeof window !== 'undefined' && typeof window.getMarkup === 'function') {
-    try { html = window.getMarkup(); } catch (_) { html = ''; }
+    try { markup = window.getMarkup(); } catch (_) { markup = ''; }
   }
-  if (!html) {
-    // A.4 — wrap the fallback in standard panel chrome so it doesn't look
-    // completely unstyled if getMarkup() parsing fails. Mirrors the empty-
-    // state pattern in FavouritesPanel + CelestialOutlookPanel (cyan
-    // tint, centered icon + message).
-    return '<div style="padding:16px 20px 8px">'
+  if (!markup) {
+    // A.4 — fallback when getMarkup() is unavailable.
+    return '<div class="sheet-condensed">'
+      + '<div style="padding:16px 20px 8px">'
       + '<div style="font-size:22px;margin-bottom:6px">⚙️</div>'
       + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Preferences</div>'
       + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Settings hub</div></div>'
       + '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
-      + 'Preferences markup unavailable.<br>Reload the page to retry.</div>';
+      + 'Preferences markup unavailable.<br>Reload the page to retry.</div>'
+      + '</div>'
+      + '<div class="sheet-full-only">'
+      + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">⚙️</div>'
+      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Preferences</div>'
+      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full settings — expanded mode</div></div>'
+      + '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
+      + '<p>Preferences markup currently unavailable. The settings panel requires the application bundle to fully load.</p>'
+      + '</div></div>';
   }
-  return html;
+  // Wrap the full getMarkup() output in .sheet-condensed (it already
+  // contains the complete Preferences UI) and add an expanded-view header.
+  return '<div class="sheet-condensed">' + markup + '</div>'
+    + '<div class="sheet-full-only">'
+    + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">⚙️</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Preferences</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full settings panel — expanded mode</div></div>'
+    + '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
+    + '<p>The Preferences panel manages API keys, plugin tiers, locale, and theme settings. '
+    + 'Switch back to the condensed view for a quick overview, or use the full Preferences modal '
+    + 'for the complete settings interface.</p>'
+    + '</div></div>';
 }
 
 /**

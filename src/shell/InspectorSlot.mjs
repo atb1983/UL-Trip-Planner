@@ -236,10 +236,13 @@ export class InspectorSlot {
 
     const body = this._ensureSheetChrome(c);
 
-    // Apply header details and reset fullscreen
+    // Apply header details + stable sheet id + reset fullscreen
     if (body && c) {
       const wrapper = c.querySelector('.rail-sheet-wrapper');
-      if (wrapper) wrapper.classList.remove('fullscreen');
+      if (wrapper) {
+        wrapper.classList.remove('fullscreen');
+        wrapper.id = 'sheet-' + panelId;
+      }
 
       const iconEl = c.querySelector('.sheet-title-icon');
       const textEl = c.querySelector('.sheet-title-text');

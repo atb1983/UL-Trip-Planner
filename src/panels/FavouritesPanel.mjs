@@ -128,6 +128,9 @@ function _favouritesPanelBuildBodyHtml(props) {
   // panel swap so this wrapper is gone before the next mount, leaving
   // no style leak to sibling panels (Map / Crew / Celestial / Lunar /
   // Preferences / etc.).
+  //
+  // The .sheet-condensed / .sheet-full-only wrappers live INSIDE the
+  // .fav-panel-inner so the flex column layout (height:100%) still works.
   var html = '<div class="fav-panel-inner" style="display:flex;flex-direction:column;height:100%;overflow:hidden">';
   // T.15 — designing-context back-to-designer bar.
   if (props && props.designingContext === true) {
@@ -137,10 +140,10 @@ function _favouritesPanelBuildBodyHtml(props) {
   var places = _readPlaces();
   var count = places.length;
 
-  // ── Header bar — title + "<n> saved" chip + close ✕ (mirrors mockup's
-  //    .fav-panel-head on a 420px column). Higher flex weight on the
-  //    "Favourites" wordmark keeps it from being clipped when the
-  //    saved-count chip is empty vs populated.
+  // ── Condensed wrapper ──
+  html += '<div class="sheet-condensed"><div style="display:flex;flex-direction:column;flex:1;min-height:0">';
+
+  // Header bar
   html += '<div class="fav-panel-head" id="fav-panel-head" style="padding:14px 14px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(255,255,255,.06);background:linear-gradient(135deg,rgba(245,158,11,.06) 0%,transparent 70%)">'
     +   '<div style="display:flex;align-items:center;gap:8px;min-width:0">'
     +     '<span aria-hidden="true" style="font-size:18px;line-height:1">⭐</span>'
@@ -153,12 +156,10 @@ function _favouritesPanelBuildBodyHtml(props) {
     +   '<button type="button" id="fav-panel-close" aria-label="Close favourites" style="background:transparent;border:1px solid rgba(255,255,255,.08);color:#94a3b8;cursor:pointer;font-size:14px;line-height:1;padding:6px 8px;border-radius:6px;font-family:inherit;flex-shrink:0;transition:all .15s ease">✕</button>'
     + '</div>';
 
-  // ── Body — `.fav-quick-grid` mirror of the mockup. Cards are full-width
-  //    buttons (clickable) instead of plain divs so AT users can land on
-  //    them via Tab and activate via Enter/Space.
+  // Body — first 4 favourites
   if (count > 0) {
     html += '<div class="fav-quick-grid" id="fav-quick-grid" style="padding:8px 10px 4px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;flex:1;min-height:0">';
-    var maxCards = Math.min(count, 24);
+    var maxCards = Math.min(count, 4);
     for (var i = 0; i < maxCards; i++) {
       var p = places[i];
       var name = (p && (p.name || p.locationName || p.city)) || 'Location';
@@ -197,9 +198,6 @@ function _favouritesPanelBuildBodyHtml(props) {
     }
     html += '</div>';
   } else {
-    // Empty-state mirror — keep the user's existing wording (they read
-    // the truncated version and called it out) but back it with the
-    // same chrome vocabulary the mockup uses.
     html += '<div class="fav-empty" id="fav-empty" style="padding:34px 24px 24px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px">'
       +   '<span aria-hidden="true" style="font-size:30px;opacity:.55;margin-bottom:2px">⭐</span>'
       +   '<strong style="color:#f8fafc;font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase">No favourites yet</strong>'
@@ -207,16 +205,49 @@ function _favouritesPanelBuildBodyHtml(props) {
       + '</div>';
   }
 
-  // ── Footer CTA — "Open Full Favourites Panel" (full table view in
-  //    #favourites-inline-container via globalOpenFavouritesPanelInline).
-  //    Existing test (panel-content.tests.js) asserts id="fav-panel-open-full"
-  //    is present in getContent() output — preserved.
+  // Footer CTA
   html += '<button type="button" id="fav-panel-open-full" aria-label="Open full favourites panel" style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:calc(100% - 24px);margin:10px 12px 14px;padding:11px 14px;border:1px solid rgba(6,182,212,.30);border-radius:10px;background:rgba(6,182,212,.08);color:#06b6d4;cursor:pointer;text-align:left;font-family:inherit;flex-shrink:0">'
     +   '<span style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase"><span aria-hidden="true" style="font-size:14px;line-height:1">⭐</span> Open Full Favourites Panel</span>'
     +   '<span style="font-size:9.5px;color:#94a3b8;letter-spacing:.2px;text-transform:none;font-weight:600">Search · filter · add new locations</span>'
     + '</button>';
 
-  // Close the .fav-panel-inner wrapper (opened at the top of this fn).
+  html += '</div></div>'; // close inner flex .sheet-condensed
+
+  // ── Full-only wrapper ──
+  html += '<div class="sheet-full-only"><div style="display:flex;flex-direction:column;flex:1;min-height:0">';
+  html += '<div style="padding:24px 14px 8px"><div style="font-size:22px;margin-bottom:4px">⭐</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Favourites</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">All saved locations — expanded mode</div></div>';
+  if (count > 0) {
+    html += '<div class="fav-quick-grid" style="padding:8px 10px 4px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;flex:1;min-height:0">';
+    var allCards = Math.min(count, 24);
+    for (var k = 0; k < allCards; k++) {
+      var pf = places[k];
+      var nf = (pf && (pf.name || pf.locationName || pf.city)) || 'Location';
+      var rf = (pf && pf.region) || '';
+      var cf = (pf && pf.country) || '';
+      var lf = [rf, cf].filter(Boolean).join(', ');
+      var latf = (pf && typeof pf.lat === 'number') ? pf.lat : null;
+      var lonf = (pf && typeof pf.lon === 'number') ? pf.lon : null;
+      var thumbf = _thumbForPlace(pf);
+      var tagsf = _tagsForPlace(pf);
+      var cardIdf = (pf && (pf.id || pf._id)) ? (pf.id || pf._id) : ('fav-full-' + k);
+      html += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
+        + '<span style="font-size:18px;line-height:1">' + _esc(thumbf) + '</span>'
+        + '<div style="flex:1;min-width:0">'
+        + '<div style="font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(nf) + '</div>'
+        + '<div style="font-size:10.5px;color:#94a3b8">📍 ' + _esc(_locString(lf, latf, lonf)) + '</div>'
+        + '</div></div>';
+    }
+    html += '</div>';
+  } else {
+    html += '<div style="padding:34px 24px 24px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6;flex:1">'
+      + '<p>Save locations from the map or trip planner to build your favourites list.</p>'
+      + '</div>';
+  }
+  html += '</div></div>'; // close inner flex .sheet-full-only
+
+  // Close the .fav-panel-inner wrapper
   html += '</div>';
 
   return html;

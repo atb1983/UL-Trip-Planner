@@ -27,11 +27,7 @@ function _escCele(s) {
  * @returns {string} HTML markup
  */
 function _celestialPanelBuildBodyHtml(props) {
-  var html = '<div style="padding:16px 20px 8px">'
-    + '<div style="font-size:22px;margin-bottom:6px">🌌</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Celestial Outlook</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Astronomical events</div></div>';
-  // Try to read celestial data from AstroEventsService or localStorage.
+  // Read celestial data
   var sunrise = null, sunset = null, goldenHour = null, moonPhase = null;
   try {
     var svc = window.AstroEventsService;
@@ -40,7 +36,6 @@ function _celestialPanelBuildBodyHtml(props) {
       if (times) { sunrise = times.sunrise; sunset = times.sunset; goldenHour = times.goldenHour; }
     }
   } catch (_) { /* fall through */ }
-  // Fallback: read from localStorage.
   try {
     var raw = window.localStorage && window.localStorage.getItem('td_astro_events');
     if (raw) {
@@ -57,9 +52,15 @@ function _celestialPanelBuildBodyHtml(props) {
   if (sunset) rows.push(['🌅 Sunset', sunset]);
   if (goldenHour) rows.push(['✨ Golden Hour', goldenHour]);
   if (moonPhase) rows.push(['🌙 Moon Phase', moonPhase]);
+  // ── Condensed view ──
+  var html = '<div class="sheet-condensed">'
+    + '<div style="padding:16px 20px 8px">'
+    + '<div style="font-size:22px;margin-bottom:6px">🌌</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Celestial Outlook</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Astronomical events</div></div>';
   if (rows.length) {
     html += '<div style="padding:8px 20px">';
-    for (var i = 0; i < rows.length; i++) {
+    for (var i = 0; i < Math.min(rows.length, 4); i++) {
       html += '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
         + '<span style="font-size:12px;color:#94a3b8">' + rows[i][0] + '</span>'
         + '<span style="font-size:13px;font-weight:600;color:#f8fafc">' + _escCele(rows[i][1]) + '</span></div>';
@@ -69,11 +70,35 @@ function _celestialPanelBuildBodyHtml(props) {
     html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
       + 'Set your home location to see<br>sunrise, sunset, and celestial events.</div>';
   }
-  // CTA.
   html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
     + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
-    + 'id="celestial-panel-open-full">Open Full Outlook</button>';
+    + 'id="celestial-panel-open-full">Open Full Outlook</button>'
+    + '</div>';
+  // ── Full-only view ──
+  html += '<div class="sheet-full-only">'
+    + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">🌌</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Celestial Outlook</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full astronomical view — expanded mode</div></div>';
+  if (rows.length) {
+    html += '<div style="padding:8px 20px">';
+    for (var j = 0; j < rows.length; j++) {
+      html += '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
+        + '<span style="font-size:12px;color:#94a3b8">' + rows[j][0] + '</span>'
+        + '<span style="font-size:13px;font-weight:600;color:#f8fafc">' + _escCele(rows[j][1]) + '</span></div>';
+    }
+    html += '</div>';
+    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6;margin-top:8px">'
+      + '<p>Click "Open Full Outlook" for the complete celestial dialog with sun path, '
+      + 'moon calendar, meteor showers, and planet visibility charts.</p>'
+      + '</div>';
+  } else {
+    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
+      + '<p>Set your home location to activate sunrise, sunset, golden hour, '
+      + 'and moon phase calculations. The Celestial Outlook syncs with your coordinates.</p>'
+      + '</div>';
+  }
+  html += '</div>';
   return html;
 }
 
