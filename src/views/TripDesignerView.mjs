@@ -542,11 +542,51 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
 // HEADER spans full width above the grid. The outer .tripdesigner-view
 // keeps gap:12px so the header sits ~12px above the grid wrapper.
 // 1-column collapse happens at <1180px via CSS @media.
+// ── PR-TD.3: Rail step navigation ──────────────────────────────────
+// Vertical step indicators (What/Where/Who/When/Conditions) matching
+// the mockup's .rail-step pattern. Each step has a number circle, title,
+// and checkmark. States: active (cyan glow + left accent bar), completed
+// (green border), incomplete (warning border). Click jumps to section.
+var RAIL_STEPS_TEMPLATE = `
+<nav class="td-rail" id="td-rail-steps" aria-label="Trip designer sections">
+  <div class="td-rail-step" data-jump-to="td-sec-what" role="button" tabindex="0" aria-label="What — activity type">
+    <div class="td-rail-step-num">1</div>
+    <div class="td-rail-step-title">What</div>
+    <div class="td-rail-step-check" aria-hidden="true">✓</div>
+  </div>
+  <div class="td-rail-path" aria-hidden="true"></div>
+  <div class="td-rail-step" data-jump-to="td-sec-where" role="button" tabindex="0" aria-label="Where — origin and destination">
+    <div class="td-rail-step-num">2</div>
+    <div class="td-rail-step-title">Where</div>
+    <div class="td-rail-step-check" aria-hidden="true">✓</div>
+  </div>
+  <div class="td-rail-path" aria-hidden="true"></div>
+  <div class="td-rail-step" data-jump-to="td-sec-who" role="button" tabindex="0" aria-label="Who — crew members">
+    <div class="td-rail-step-num">3</div>
+    <div class="td-rail-step-title">Who</div>
+    <div class="td-rail-step-check" aria-hidden="true">✓</div>
+  </div>
+  <div class="td-rail-path" aria-hidden="true"></div>
+  <div class="td-rail-step" data-jump-to="td-sec-when" role="button" tabindex="0" aria-label="When — dates and duration">
+    <div class="td-rail-step-num">4</div>
+    <div class="td-rail-step-title">When</div>
+    <div class="td-rail-step-check" aria-hidden="true">✓</div>
+  </div>
+  <div class="td-rail-path" aria-hidden="true"></div>
+  <div class="td-rail-step" data-jump-to="td-sec-cond" role="button" tabindex="0" aria-label="Conditions — forecast and intensity">
+    <div class="td-rail-step-num">5</div>
+    <div class="td-rail-step-title">Cond</div>
+    <div class="td-rail-step-check" aria-hidden="true">✓</div>
+  </div>
+</nav>
+`;
+
 var TRIPDESIGNER_TEMPLATE =
   '<div class="tripdesigner-view" id="tripdesigner-view">' +
     '<a href="#td-sec-what" class="td-skip-link" data-i18n="designer.a11y.skipLink">Skip to trip form</a>' +
     HEADER_TEMPLATE +
     '<div class="td-canvas-grid">' +
+      RAIL_STEPS_TEMPLATE +
       '<div class="td-canvas-forms">' +
         WHAT_TEMPLATE +
         WHERE_TEMPLATE +
@@ -814,6 +854,7 @@ function globalMountTripDesignerView(canvasEl, props) {
   // P3.2: Open inspector + initial live preview render.
   tdInspectorOpen();
   tdRefreshInspector(canvasEl);
+  tdRefreshRailSteps(canvasEl);
   // Canvas-side mirror of the trip summary — must run even when the
   // inspector slot is absent (test sandbox, early-boot case). Reads the
   // same state and writes to the canvas-side selectors so the user sees
@@ -1823,6 +1864,7 @@ function tdScheduleInspectorRefresh(canvasEl) {
   _tdInspectorTimer = setTimeout(function () {
     _tdInspectorTimer = null;
     tdRefreshInspector(canvasEl);
+  tdRefreshRailSteps(canvasEl);
     // Canvas-side mirror — fires alongside the inspector refresh so users
     // see the trip summary update on the canvas-side card regardless of
     // whether the shell-inspector slot is mounted.

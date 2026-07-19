@@ -246,6 +246,42 @@
   }
   .widget:hover { transform: translateY(-2px); border-color: rgba(16,185,129,0.25); box-shadow: 0 12px 30px rgba(16,185,129,0.10); }
   .widget.featured { grid-column: span 2; min-height: 240px; }
+
+  /* Context-aware widgets: when a trip is in progress, swap the dead
+     "Last Adventure" slot for a live "Active Trip" prep widget. */
+  .trip-prep-widget { display: none; }
+  .dashboard-view.active-trip .trip-prep-widget { display: flex; flex-direction: column; }
+  .dashboard-view.active-trip .last-adventure-widget { display: none; }
+  /* The hero active-trip banner already surfaces trip name + day + progress,
+     so hide the redundant hero meta trip-chip in active-trip mode. */
+  .dashboard-view.active-trip .hero-meta .chip.trip-chip { display: none; }
+  .tp-progress { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
+  .tp-progress .tp-bar { flex: 1; height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .tp-progress .tp-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--success)); border-radius: 999px; }
+  .tp-progress .tp-pct { font-family: 'Outfit'; font-weight: 850; font-size: 14px; color: var(--success); }
+  .tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tp-cell { background: rgba(0,0,0,0.22); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .tp-cell .k { font-size: 9px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--text-tertiary); }
+  .tp-cell .v { font-size: 13px; font-weight: 800; color: var(--text-primary); margin-top: 3px; }
+  .tp-cell .v small { font-size: 10px; font-weight: 600; color: var(--text-tertiary); }
+  .tp-countdown .v { color: var(--accent); }
+
+  /* Active-trip quick-link tiles (only when a trip is in progress) */
+  .trip-quick-widget { display: none; }
+  .dashboard-view.active-trip .trip-quick-widget { display: flex; flex-direction: column; }
+  .tp-quick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; }
+  .tp-quick {
+    display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+    text-align: left; background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px; cursor: pointer; font-family: inherit; color: var(--text-primary);
+    transition: border-color .12s, background .12s, transform .12s;
+  }
+  .tp-quick:hover { border-color: rgba(6,182,212,0.5); background: rgba(6,182,212,0.08); transform: translateY(-1px); }
+  .tp-quick-ico { font-size: 20px; }
+  .tp-quick-label { font-size: 12px; font-weight: 800; }
+  .tp-quick-sub { font-size: 9.5px; color: var(--text-tertiary); font-weight: 600; }
+  .tp-quick.alert .tp-quick-sub { color: #fca5a5; }
+
   .widget .w-h { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
   .clickable-widget .activity-item { cursor: pointer; border-radius: 9px; padding: 6px 8px; outline: none; transition: background .12s, box-shadow .12s; }
   .clickable-widget .activity-item:hover { background: rgba(255,255,255,0.045); }
@@ -578,7 +614,10 @@
   .at-banner-icon { font-size: 20px; }
   .at-banner-body { flex: 1; min-width: 0; }
   .at-banner-title { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary); }
-  .at-banner-sub { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+  .at-banner-sub { font-size: 11px; color: var(--text-secondary); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .at-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; color: var(--text-primary); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); border-radius: 999px; padding: 2px 9px 2px 7px; }
+  .at-badge-ico { font-size: 11px; line-height: 1; }
+  .at-badge--hard { color: #fca5a5; background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.30); }
   .at-banner-actions { display: flex; gap: 8px; align-items: center; }
   .at-resume-btn {
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
@@ -587,6 +626,11 @@
     display: inline-flex; align-items: center; gap: 6px;
   }
   .at-resume-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .at-end-btn {
+    background: transparent; border: 1px solid rgba(255,255,255,0.14); color: var(--text-secondary);
+    border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .at-end-btn:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.28); }
   .at-progress-mini {
     width: 120px; height: 6px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden;
   }
@@ -1104,6 +1148,14 @@
   #go-swap { position: fixed; z-index: 9700; }
   #go-rule-edit .gc-drawer-panel { width: 460px; }
 
+  /* Add/Edit gear drawer (right-side, consistent with item detail) */
+  .gc-add-drawer .gc-drawer-panel { width: 440px; }
+  .gc-add-panel .gc-steps { padding: 14px 16px 4px; border-bottom: 1px solid var(--border); }
+  .gc-add-panel .gc-drawer-body { padding: 16px; }
+  .gc-add-panel .gc-step { margin-top: 4px; }
+  .gc-val-hint { margin-top: 14px; font-size: 11px; color: var(--text-tertiary); background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.22); border-radius: 8px; padding: 8px 10px; }
+  .gc-val-hint.warn { color: #fcd34d; background: rgba(251,191,36,0.10); border-color: rgba(251,191,36,0.35); }
+  .gc-add-foot .btn.primary:disabled { opacity: 0.4; cursor: not-allowed; }
   /* Add/Edit gear dialog */
   .gc-dialog { position: fixed; inset: 0; z-index: 9600; display: none; align-items: center; justify-content: center; padding: 24px; }
   .gc-dialog.open { display: flex; }
@@ -1497,12 +1549,33 @@
 
       // ── Add / Edit dialog ────────────────────────────────────────
       var dialog = document.getElementById('gc-dialog');
+      function gcValid() {
+        var name = document.getElementById('gc-f-name');
+        var cat = document.getElementById('gc-f-cat');
+        var n = name ? name.value.trim() : '';
+        var c = cat ? cat.value : '';
+        return !!(n && c);
+      }
+      function gcRefreshValid() {
+        var ok = gcValid();
+        var save = dialog && dialog.querySelector('[data-gc-save]');
+        var hint = document.getElementById('gc-val-hint');
+        if (save) { save.disabled = !ok; }
+        if (hint) {
+          hint.hidden = ok;
+          hint.classList.toggle('warn', !ok);
+        }
+      }
       function openDialog(editing) {
         if (!dialog) return;
         setText('gc-dialog-title', editing ? '✎ Edit gear item' : '➕ Add gear item');
+        var name = document.getElementById('gc-f-name'); if (name) name.value = '';
+        var cat = document.getElementById('gc-f-cat'); if (cat) cat.value = '';
         showStep(1);
+        gcRefreshValid();
         dialog.classList.add('open');
         dialog.setAttribute('aria-hidden', 'false');
+        if (name && typeof name.focus === 'function') { try { name.focus(); } catch (_) {} }
       }
       function closeDialog() { if (dialog) { dialog.classList.remove('open'); dialog.setAttribute('aria-hidden', 'true'); } }
       function showStep(n) {
@@ -1518,13 +1591,21 @@
         var save = dialog.querySelector('[data-gc-save]');
         if (prev) prev.hidden = (n === 1);
         if (next) { next.hidden = (n === 3); next.textContent = (n === 1) ? 'Next: Specs ›' : 'Next: Details ›'; }
-        if (save) save.hidden = (n !== 3);
+        // Save is always available (quick-add from step 1) but gated by validation.
+        if (save) { save.hidden = false; }
+        gcRefreshValid();
       }
       Array.prototype.slice.call(document.querySelectorAll('[data-gc-add]')).forEach(function (b) {
         b.addEventListener('click', function () { openDialog(false); });
       });
       Array.prototype.slice.call(document.querySelectorAll('[data-gc-dialog-close]')).forEach(function (b) {
         b.addEventListener('click', closeDialog);
+      });
+      // Live validation as the user types / picks category
+      ['gc-f-name', 'gc-f-cat'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', gcRefreshValid);
+        if (el && el.tagName === 'SELECT') el.addEventListener('change', gcRefreshValid);
       });
       function curStep() {
         var s = Array.prototype.slice.call(dialog.querySelectorAll('[data-step]')).filter(function (x) { return !x.hidden; })[0];
@@ -2210,11 +2291,23 @@
         });
       });
 
-      // Active-trip banner "Resume" + hero "View active trip"
+      // Active-trip actions (single "open trip" entry point + distinct helpers)
+      function resumeTrip() { alert('Would navigate to active trip workspace (resume trip)'); }
       var resumeBtn = document.getElementById('at-resume-btn');
-      if (resumeBtn) resumeBtn.addEventListener('click', function () { alert('Would navigate to active trip view (resume trip)'); });
-      var viewActive = document.getElementById('hero-view-active');
-      if (viewActive) viewActive.addEventListener('click', function () { alert('Would open the active trip workspace'); });
+      if (resumeBtn) resumeBtn.addEventListener('click', resumeTrip);
+      // Hero CTA = plan the NEXT trip (new-trip path, available during active trip)
+      var planNext = document.getElementById('hero-plan-next');
+      if (planNext) planNext.addEventListener('click', function () { window.location.href = 'trip_designer_mockup.html'; });
+      // Widget CTA = open the gear check (distinct from resume)
+      var gearCheck = document.getElementById('tp-gearcheck-btn');
+      if (gearCheck) gearCheck.addEventListener('click', function () { alert('Would open the gear check — 3 items need attention.'); });
+      // End trip = clear active status, return to planning
+      var endBtn = document.getElementById('at-end-btn');
+      if (endBtn) endBtn.addEventListener('click', function () {
+        var dash = document.querySelector('.dashboard-view');
+        if (dash) dash.classList.remove('active-trip');
+        alert('Trip marked complete — back to planning mode.');
+      });
 
       // New-user hero CTA re-opens the plan chooser
       var choosePlan = document.getElementById('hero-choose-plan');
@@ -2367,11 +2460,17 @@
         <div class="at-banner-icon">🚀</div>
         <div class="at-banner-body">
           <div class="at-banner-title">4-Day Sierra Loop · Mt. Whitney, CA</div>
-          <div class="at-banner-sub">Aug 14 → Aug 17 · Hiking · Solo · Hard</div>
+          <div class="at-banner-sub">
+            <span class="at-badge"><span class="at-badge-ico">📅</span> Aug 14 → Aug 17</span>
+            <span class="at-badge"><span class="at-badge-ico">🥾</span> Hiking</span>
+            <span class="at-badge"><span class="at-badge-ico">🧍</span> Solo</span>
+            <span class="at-badge at-badge--hard"><span class="at-badge-ico">🔥</span> Hard</span>
+          </div>
         </div>
         <div class="at-banner-actions">
           <div class="at-progress-mini" title="Packed 9/14 items"><div class="bar" style="width: 64%;"></div></div>
           <button type="button" class="at-resume-btn" id="at-resume-btn">▶ Resume Trip</button>
+          <button type="button" class="at-end-btn" id="at-end-btn" title="Mark the trip complete and return to planning">End trip</button>
         </div>
       </div>
 
@@ -2416,7 +2515,7 @@
         </div>
         <div class="hero-actions">
           <button class="qa-btn qa-primary plan-cta" onclick="window.location.href='trip_designer_mockup.html'">🚀 PLAN NEW TRIP</button>
-          <button class="qa-btn qa-primary trip-cta" id="hero-view-active">📋 VIEW ACTIVE TRIP</button>
+          <button class="qa-btn qa-primary trip-cta" id="hero-plan-next" onclick="window.location.href='trip_designer_mockup.html'">📋 PLAN NEXT TRIP</button>
           <button class="qa-btn qa-primary newuser-cta" id="hero-choose-plan">✨ CHOOSE YOUR SETUP</button>
           <div class="hero-more">
             <button type="button" class="hero-more-btn" aria-haspopup="true" aria-expanded="false">⋯</button>
@@ -2552,8 +2651,8 @@
           </div>
         </div>
 
-        <!-- Last Adventure -->
-        <div class="widget" role="region" aria-labelledby="adv-title">
+        <!-- Last Adventure (hidden when a trip is in progress; swapped for Active Trip) -->
+        <div class="widget last-adventure-widget" role="region" aria-labelledby="adv-title">
           <div class="w-h">
             <span class="w-emoji">🥾</span>
             <span class="w-title" id="adv-title">Last Adventure</span>
@@ -2562,6 +2661,79 @@
           <div class="widget-empty-state">
             <h3>Your adventures will appear here.</h3>
             <p>Let's plan your first one!</p>
+          </div>
+        </div>
+
+        <!-- Active Trip prep widget (only shows when a trip is in progress) -->
+        <div class="widget featured trip-prep-widget" role="region" aria-labelledby="tp-title">
+          <div class="w-h">
+            <span class="w-emoji">🚀</span>
+            <span class="w-title" id="tp-title">Active Trip · 4-Day Sierra Loop</span>
+            <span class="w-meta">Day 2 of 4</span>
+          </div>
+          <div class="tp-progress">
+            <div class="tp-bar"><i style="width: 64%;"></i></div>
+            <span class="tp-pct">9/14 packed</span>
+          </div>
+          <div class="tp-grid">
+            <div class="tp-cell tp-countdown">
+              <div class="k">Departs in</div>
+              <div class="v">2d 4h</div>
+            </div>
+            <div class="tp-cell">
+              <div class="k">Trailhead now</div>
+              <div class="v">11° · wind 22km/h <small>Whitney Portal</small></div>
+            </div>
+            <div class="tp-cell">
+              <div class="k">Next milestone</div>
+              <div class="v">Summit window · Aug 16</div>
+            </div>
+            <div class="tp-cell">
+              <div class="k">Gear check</div>
+              <div class="v">3 items need attention</div>
+            </div>
+          </div>
+          <button type="button" class="widget-cta" id="tp-gearcheck-btn" style="margin-top:14px;">⚠ Review gear check (3)</button>
+        </div>
+
+        <!-- Active Trip quick links (only shows when a trip is in progress) -->
+        <div class="widget featured trip-quick-widget" role="region" aria-labelledby="tq-title">
+          <div class="w-h">
+            <span class="w-emoji">🧭</span>
+            <span class="w-title" id="tq-title">Trip workspace</span>
+            <span class="w-meta">Jump back in</span>
+          </div>
+          <div class="tp-quick-grid">
+            <button type="button" class="tp-quick" data-tp-link="itinerary">
+              <span class="tp-quick-ico">🗺️</span>
+              <span class="tp-quick-label">Itinerary</span>
+              <span class="tp-quick-sub">4 days · map</span>
+            </button>
+            <button type="button" class="tp-quick" data-tp-link="gear">
+              <span class="tp-quick-ico">🎒</span>
+              <span class="tp-quick-label">Gear list</span>
+              <span class="tp-quick-sub">14 items · 9 packed</span>
+            </button>
+            <button type="button" class="tp-quick alert" data-tp-link="gearcheck">
+              <span class="tp-quick-ico">⚠️</span>
+              <span class="tp-quick-label">Gear check</span>
+              <span class="tp-quick-sub">3 need attention</span>
+            </button>
+            <button type="button" class="tp-quick" data-tp-link="journal">
+              <span class="tp-quick-ico">📓</span>
+              <span class="tp-quick-label">Journal</span>
+              <span class="tp-quick-sub">2 entries · add note</span>
+            </button>
+            <button type="button" class="tp-quick" data-tp-link="crew">
+              <span class="tp-quick-ico">🧥</span>
+              <span class="tp-quick-label">Crew</span>
+              <span class="tp-quick-sub">Solo</span>
+            </button>
+            <button type="button" class="tp-quick" data-tp-link="conditions">
+              <span class="tp-quick-ico">🌡️</span>
+              <span class="tp-quick-label">Conditions</span>
+              <span class="tp-quick-sub">Trailhead 11°</span>
+            </button>
           </div>
         </div>
 
@@ -2631,6 +2803,27 @@
           </div>
         </div>
 
+        <!-- Today's Tips (moved out of the right inspector into the grid) -->
+        <div class="widget tips-widget" role="region" aria-labelledby="tips-title">
+          <div class="w-h">
+            <span class="w-emoji">💡</span>
+            <span class="w-title" id="tips-title">Today's Tips</span>
+            <span class="w-meta">Curated</span>
+          </div>
+          <div class="tip">
+            <span class="tip-ico">🥾</span>
+            <div class="tip-body"><strong>Try a quick preset.</strong> The Weekend preset covers tent + sleep setup in 2 clicks — fastest path to your first trip.</div>
+          </div>
+          <div class="tip" style="margin-top: 8px;">
+            <span class="tip-ico">📍</span>
+            <div class="tip-body">Your <strong>home base</strong> is set to Mt Whitney. You can change it any time via the status badge in the topbar.</div>
+          </div>
+          <div class="tip" style="margin-top: 8px;">
+            <span class="tip-ico">🔑</span>
+            <div class="tip-body"><strong>Live weather</strong> needs an OpenWeather API key. Add one in Preferences → Integrations to unlock forecasts.</div>
+          </div>
+        </div>
+
       </div>
     </main>
 
@@ -2639,29 +2832,6 @@
       <div id="inspector-content">
 
       <!-- Lifetime Stats + Achievements moved to the 🏆 rail sheet (data-sheet="stats") -->
-
-      <!-- Tips -->
-      <div class="insp-card">
-        <div class="insp-head">
-          <div class="h">
-            <span class="emoji">💡</span>
-            <span class="title">Today's Tips</span>
-          </div>
-          <span class="ic">Curated</span>
-        </div>
-        <div class="tip">
-          <span class="tip-ico">🥾</span>
-          <div class="tip-body"><strong>Try a quick preset.</strong> The Weekend preset covers tent + sleep setup in 2 clicks — fastest path to your first trip.</div>
-        </div>
-        <div class="tip" style="margin-top: 8px;">
-          <span class="tip-ico">📍</span>
-          <div class="tip-body">Your <strong>home base</strong> is set to Mt Whitney. You can change it any time via the status badge in the topbar.</div>
-        </div>
-        <div class="tip" style="margin-top: 8px;">
-          <span class="tip-ico">🔑</span>
-          <div class="tip-body"><strong>Live weather</strong> needs an OpenWeather API key. Add one in Preferences → Integrations to unlock forecasts.</div>
-        </div>
-      </div>
 
       <!-- Sponsor / community -->
       <div class="insp-card" style="background: linear-gradient(135deg, rgba(16,185,129,0.06) 0%, transparent 100%); border-color: rgba(16,185,129,0.20);">
@@ -3192,13 +3362,12 @@
         </div>
       </div>
 
-      <!-- Add / Edit gear dialog (2 steps: Details → Specs) -->
-      <div class="gc-dialog" id="gc-dialog" aria-hidden="true">
-        <div class="gc-dialog-backdrop" data-gc-dialog-close></div>
-        <div class="gc-dialog-card" role="dialog" aria-modal="true" aria-label="Add gear item">
-          <div class="gc-dialog-head">
-            <div class="gc-dialog-title" id="gc-dialog-title">➕ Add gear item</div>
-            <button class="gc-dialog-x" data-gc-dialog-close aria-label="Close">✕</button>
+      <!-- Add / Edit gear drawer (right-side, consistent with item detail) -->
+      <div class="gc-drawer gc-add-drawer" id="gc-dialog" aria-hidden="true">
+        <div class="gc-drawer-panel gc-add-panel" role="dialog" aria-modal="true" aria-label="Add gear item">
+          <div class="gc-drawer-head">
+            <div class="gc-drawer-title" id="gc-dialog-title">➕ Add gear item</div>
+            <button class="gc-drawer-x" data-gc-dialog-close aria-label="Close">✕</button>
           </div>
           <div class="gc-steps">
             <div class="gc-step-dot on" data-step-dot="1"><span>1</span> Basics</div>
@@ -3207,7 +3376,7 @@
             <div class="gc-step-line"></div>
             <div class="gc-step-dot" data-step-dot="3"><span>3</span> Details</div>
           </div>
-          <div class="gc-dialog-body">
+          <div class="gc-drawer-body gc-add-body">
             <datalist id="gc-brands"><option value="Zpacks"><option value="ULA Equipment"><option value="Katabatic Gear"><option value="Senchi Designs"><option value="Therm-a-Rest"><option value="MSR"><option value="TOAKS"><option value="Sawyer"><option value="CNOC"><option value="Nitecore"><option value="Patagonia"></datalist>
 
             <!-- Step 1: Basics -->
@@ -3244,6 +3413,7 @@
                   </select>
                 </div>
               </div>
+              <div class="gc-val-hint" id="gc-val-hint" hidden>Add a name and category to save — or keep going to add specs &amp; details.</div>
             </div>
 
             <!-- Step 2: Specs -->
@@ -3329,12 +3499,12 @@
               </div>
             </div>
           </div>
-          <div class="gc-dialog-foot">
+          <div class="gc-drawer-foot gc-add-foot">
             <button class="btn" data-gc-dialog-close>Cancel</button>
             <div style="flex:1;"></div>
             <button class="btn" data-gc-step-prev hidden>‹ Back</button>
             <button class="btn primary" data-gc-step-next>Next: Specs ›</button>
-            <button class="btn primary" data-gc-save hidden>✓ Save item</button>
+            <button class="btn primary" data-gc-save>✓ Save item</button>
           </div>
         </div>
       </div>

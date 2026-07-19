@@ -751,4 +751,575 @@
     .at-cta-btn { transition: none; }
     .at-cta-btn:hover { transform: none; }
   }
+
+  /* ── PR-AT.2: Rail tabs ──────────────────────────────────────────── */
+  .at-rail-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 0 4px 12px;
+    background: transparent;
+  }
+  .at-rail-tab {
+    flex: 1;
+    padding: 8px 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.03);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 10px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+  }
+  .at-rail-tab:hover {
+    background: rgba(255,255,255,0.06);
+    border-color: rgba(255,255,255,0.12);
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-rail-tab.active {
+    background: rgba(6,182,212,0.12);
+    border-color: rgba(6,182,212,0.35);
+    color: var(--accent, #06b6d4);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.25);
+  }
+  .at-rail-tab span[aria-hidden] { font-size: 14px; }
+
+  /* ── PR-AT.2: Content sections ───────────────────────────────────── */
+  .at-content-section {
+    animation: at-tab-fade-in 0.25s ease-out;
+  }
+  @keyframes at-tab-fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── PR-AT.2: Journal panel (canvas-side) ────────────────────────── */
+  .at-journal-panel {
+    background: var(--glass-strong, rgba(7,10,19,0.75));
+    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    border-radius: var(--radius-lg, 16px);
+    padding: 16px 18px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+  }
+  .at-journal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .at-journal-header h2 {
+    margin: 0;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--text-primary, #f8fafc);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: 0.5px;
+  }
+  .at-journal-add-entry {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(6,182,212,0.3);
+    background: rgba(6,182,212,0.1);
+    color: var(--accent, #06b6d4);
+    font-size: 10px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .at-journal-add-entry:hover {
+    background: rgba(6,182,212,0.2);
+    border-color: rgba(6,182,212,0.5);
+  }
+
+  /* Mood buttons (canvas-side journal) */
+  .at-journal-mood-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .at-journal-mood-btn {
+    flex: 1;
+    padding: 8px 4px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.03);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 10px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .at-journal-mood-btn:hover {
+    background: rgba(255,255,255,0.06);
+    border-color: rgba(255,255,255,0.2);
+  }
+  .at-journal-mood-btn.active {
+    background: rgba(6,182,212,0.12);
+    border-color: rgba(6,182,212,0.4);
+    color: var(--accent, #06b6d4);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.3);
+  }
+  .at-journal-mood-btn .mood-emoji { font-size: 18px; }
+
+  .at-journal-empty {
+    text-align: center;
+    padding: 24px;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .at-journal-empty strong {
+    color: var(--text-primary, #f8fafc);
+    font-weight: 800;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .at-journal-textarea {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    color: var(--text-primary, #f8fafc);
+    padding: 10px 12px;
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+    resize: vertical;
+    transition: border-color 0.15s;
+  }
+  .at-journal-textarea:focus {
+    border-color: rgba(6,182,212,0.5);
+    box-shadow: 0 0 0 2px rgba(6,182,212,0.1);
+  }
+  .at-journal-textarea::placeholder { color: var(--text-tertiary, #64748b); }
+
+  /* ── PR-AT.2: Inspector-side mood buttons ────────────────────────── */
+  .at-insp-journal-mood {
+    display: flex;
+    gap: 4px;
+    padding: 6px 0;
+    justify-content: center;
+  }
+  .at-insp-mood-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.03);
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .at-insp-mood-btn:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.16);
+  }
+  .at-insp-mood-btn.active {
+    background: rgba(6,182,212,0.15);
+    border-color: rgba(6,182,212,0.4);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.3);
+  }
+
+  /* ── PR-AT.2: Gear packing panel ─────────────────────────────────── */
+  .at-gear-panel {
+    background: var(--glass-strong, rgba(7,10,19,0.75));
+    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    border-radius: var(--radius-lg, 16px);
+    padding: 16px 18px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+  }
+  .at-gear-header { margin-bottom: 14px; }
+  .at-gear-header h2 {
+    margin: 0 0 10px;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--text-primary, #f8fafc);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: 0.5px;
+  }
+  .at-gear-summary {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    padding: 10px 12px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 10px;
+  }
+  .at-gear-stat {
+    text-align: center;
+  }
+  .at-gear-stat .label {
+    display: block;
+    font-size: 8px;
+    font-weight: 800;
+    color: var(--text-tertiary, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin-bottom: 2px;
+  }
+  .at-gear-stat .value {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 14px;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-gear-stat .value.accent { color: var(--accent, #06b6d4); }
+  .at-gear-stat .value.worn { color: #a78bfa; }
+  .at-gear-stat .value.consum { color: #f59e0b; }
+  .at-gear-stat.total { border-left: 1px solid rgba(255,255,255,0.1); padding-left: 8px; }
+
+  .at-gear-empty {
+    text-align: center;
+    padding: 32px 20px;
+    color: var(--text-secondary, #94a3b8);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .at-gear-empty strong {
+    color: var(--text-primary, #f8fafc);
+    font-weight: 800;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .at-gear-cat {
+    margin-bottom: 8px;
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .at-gear-cat-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+    background: rgba(255,255,255,0.03);
+    cursor: pointer;
+    user-select: none;
+  }
+  .at-gear-cat-h .name {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .at-gear-cat-h .count {
+    font-size: 9px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 700;
+  }
+  .at-gear-cat-b {
+    padding: 4px;
+  }
+  .at-gear-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .at-gear-item:hover { background: rgba(6,182,212,0.06); }
+  .at-gear-item .at-gear-cb {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    border: 1.5px solid rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.15s;
+    background: transparent;
+  }
+  .at-gear-item.checked .at-gear-cb {
+    background: var(--success, #10b981);
+    border-color: var(--success, #10b981);
+    box-shadow: 0 0 6px rgba(16,185,129,0.5);
+  }
+  .at-gear-item.checked .at-gear-cb::after {
+    content: '✓';
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+  }
+  .at-gear-item .nm { flex: 1; color: var(--text-primary, #f8fafc); font-weight: 600; }
+  .at-gear-item.checked .nm { color: var(--text-secondary, #94a3b8); text-decoration: line-through; }
+  .at-gear-item .wt { font-family: monospace; font-size: 9px; color: var(--text-tertiary, #64748b); }
+
+  /* ── PR-AT.2: Map panel ──────────────────────────────────────────── */
+  .at-map-panel {
+    background: var(--glass-strong, rgba(7,10,19,0.75));
+    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    border-radius: var(--radius-lg, 16px);
+    padding: 16px 18px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+  }
+  .at-map-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .at-map-header h2 {
+    margin: 0;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--text-primary, #f8fafc);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .at-map-coords {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+    background: rgba(255,255,255,0.04);
+    padding: 3px 9px;
+    border-radius: 99px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .at-map-placeholder {
+    min-height: 280px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.2);
+    border-radius: 12px;
+    border: 1px dashed rgba(255,255,255,0.08);
+  }
+  .at-map-empty-state {
+    text-align: center;
+    padding: 32px;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-map-empty-state strong {
+    color: var(--text-primary, #f8fafc);
+    font-weight: 800;
+    display: block;
+    margin-bottom: 4px;
+    font-size: 14px;
+  }
+
+  /* ── PR-AT.2: Ready checklist ────────────────────────────────────── */
+  .at-ready-panel {
+    background: var(--glass-strong, rgba(7,10,19,0.75));
+    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    border-radius: var(--radius-lg, 16px);
+    padding: 16px 18px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+  }
+  .at-ready-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .at-ready-header h2 {
+    margin: 0;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--text-primary, #f8fafc);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .at-ready-progress {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 14px;
+    color: var(--accent, #06b6d4);
+    background: rgba(6,182,212,0.1);
+    padding: 3px 10px;
+    border-radius: 99px;
+    border: 1px solid rgba(6,182,212,0.25);
+  }
+  .at-ready-checks {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .at-ready-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .at-ready-check:hover {
+    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.1);
+  }
+  .at-ready-check input[type="checkbox"] {
+    margin-top: 2px;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--success, #10b981);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .at-ready-check-body strong {
+    display: block;
+    font-size: 12px;
+    color: var(--text-primary, #f8fafc);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .at-ready-check-body small {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    line-height: 1.4;
+  }
+
+  /* ── PR-AT.2: Deploy button (ready checklist) ────────────────────── */
+  .deploy-btn.ov-deploy-btn {
+    width: 100%;
+    height: 44px;
+    justify-content: center;
+    font-size: 12px;
+    border-radius: 12px;
+  }
+  .deploy-btn {
+    padding: 0 16px;
+    border-radius: 8px;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .deploy-btn.pre-deploy {
+    background: linear-gradient(135deg, rgba(6,182,212,0.2), rgba(6,182,212,0.1));
+    border-color: rgba(6,182,212,0.4);
+    color: var(--accent, #06b6d4);
+    box-shadow: 0 0 20px rgba(6,182,212,0.2);
+  }
+  .deploy-btn.pre-deploy:hover:not(:disabled) {
+    background: linear-gradient(135deg, rgba(6,182,212,0.3), rgba(6,182,212,0.15));
+    box-shadow: 0 0 30px rgba(6,182,212,0.3);
+    transform: translateY(-1px);
+  }
+  .deploy-btn.locked {
+    background: rgba(148,163,184,0.08);
+    border-color: rgba(148,163,184,0.2);
+    color: var(--text-tertiary, #64748b);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+  .deploy-btn.locked:hover {
+    background: rgba(148,163,184,0.12);
+    border-color: rgba(148,163,184,0.3);
+    box-shadow: none;
+    transform: none;
+  }
+  @keyframes ov-deploy-ready {
+    0%, 100% { box-shadow: 0 0 20px rgba(16,185,129,0.3); }
+    50% { box-shadow: 0 0 34px rgba(16,185,129,0.6); }
+  }
+  .deploy-btn.ready {
+    animation: ov-deploy-ready 2s infinite ease-in-out;
+    background: linear-gradient(135deg, rgba(16,185,129,0.25), rgba(16,185,129,0.12));
+    border-color: rgba(16,185,129,0.5);
+    color: var(--success, #10b981);
+  }
+  .deploy-btn.ready:hover:not(:disabled) {
+    background: linear-gradient(135deg, rgba(16,185,129,0.35), rgba(16,185,129,0.18));
+    box-shadow: 0 0 30px rgba(16,185,129,0.4);
+    transform: translateY(-1px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .deploy-btn.ready { animation: none; }
+  }
+
+  /* ── PR-G.3: Weather sparkline (collapsed card preview) ─────────── */
+  .at-weather-spark {
+    margin: 6px 0 2px;
+    height: 44px;
+    position: relative;
+  }
+  .at-weather-spark .at-spark-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+  .at-weather-spark .at-spark-svg polyline {
+    animation: at-spark-draw 1.2s ease forwards;
+    stroke-dasharray: 200;
+    stroke-dashoffset: 200;
+  }
+  @keyframes at-spark-draw {
+    to { stroke-dashoffset: 0; }
+  }
+  .at-spark-label {
+    font-family: 'Outfit', sans-serif;
+    font-size: 7px;
+    font-weight: 700;
+    fill: var(--text-tertiary, #64748b);
+    letter-spacing: 0.3px;
+  }
+  .at-spark-temp {
+    font-family: 'Outfit', sans-serif;
+    font-size: 7.5px;
+    font-weight: 800;
+    fill: #06b6d4;
+    opacity: 0.85;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .at-weather-spark .at-spark-svg polyline { animation: none; stroke-dashoffset: 0; }
+  }
 </style>

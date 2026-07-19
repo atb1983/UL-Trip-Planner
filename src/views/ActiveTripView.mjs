@@ -77,6 +77,7 @@ var AT_CARD_WEATHER = `
         <div class="ts" data-bind="at-card-weather-summary">High wind 32 km/h Wed · 30% rain Fri</div>
       </div>
     </div>
+    <div class="at-weather-spark" id="at-weather-sparkline" aria-hidden="true"></div>
   </div>
   <div class="at-card-collapse">
     <div class="at-big-temp">
@@ -248,6 +249,12 @@ var AT_JOURNAL_SIDEBAR_TEMPLATE = `
     </div>
     <span class="ic" data-bind="at-journal-source">local</span>
   </div>
+  <div class="at-insp-journal-mood" id="at-insp-mood-row" role="radiogroup" aria-label="Current mood">
+    <button class="at-insp-mood-btn" role="radio" aria-checked="false" data-mood="great" title="Great">🤩</button>
+    <button class="at-insp-mood-btn active" role="radio" aria-checked="true" data-mood="good" title="Good">😊</button>
+    <button class="at-insp-mood-btn" role="radio" aria-checked="false" data-mood="okay" title="Okay">😐</button>
+    <button class="at-insp-mood-btn" role="radio" aria-checked="false" data-mood="tired" title="Tired">😓</button>
+  </div>
   <div class="at-insp-journal-input">
     <input type="text" id="at-journal-input" aria-label="Trip journal note"
       placeholder="💭 Trip context, observations, route notes…" />
@@ -326,7 +333,193 @@ var AT_OVERVIEW_TEMPLATE = `
 </section>
 `;
 
-var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_BRIEFING_TEMPLATE + AT_STICKY_CTA_TEMPLATE;
+// ── PR-AT.2: Rail tabs ── switch canvas content between Overview /
+// Journal / Gear / Map / Ready views. Mirrors the mockup's left-rail
+// panel-switching pattern but rendered as horizontal pill tabs inside
+// the canvas. Active tab persisted to localStorage.
+var AT_RAIL_TABS_KEY = 'td_active_trip_rail_tab';
+var AT_RAIL_TABS_TEMPLATE = `
+<div class="at-rail-tabs" role="tablist" aria-label="Workspace sections" id="at-rail-tabs">
+  <button type="button" class="at-rail-tab active" role="tab" aria-selected="true" data-at-tab="overview">
+    <span aria-hidden="true">📋</span> Overview
+  </button>
+  <button type="button" class="at-rail-tab" role="tab" aria-selected="false" data-at-tab="journal">
+    <span aria-hidden="true">📓</span> Journal
+  </button>
+  <button type="button" class="at-rail-tab" role="tab" aria-selected="false" data-at-tab="gear">
+    <span aria-hidden="true">🎒</span> Gear
+  </button>
+  <button type="button" class="at-rail-tab" role="tab" aria-selected="false" data-at-tab="map">
+    <span aria-hidden="true">🗺️</span> Map
+  </button>
+  <button type="button" class="at-rail-tab" role="tab" aria-selected="false" data-at-tab="ready">
+    <span aria-hidden="true">✅</span> Ready
+  </button>
+</div>
+`;
+
+// ── PR-AT.2: Journal content panel (shown when Journal tab is active) ──
+var AT_JOURNAL_CONTENT_TEMPLATE = `
+<section class="at-content-section" id="at-section-journal" hidden aria-hidden="true">
+  <div class="at-journal-panel">
+    <div class="at-journal-header">
+      <h2><span aria-hidden="true">📓</span> Trip Journal</h2>
+      <button type="button" class="at-journal-add-entry" id="at-journal-new-entry">+ New Entry</button>
+    </div>
+    <div class="at-journal-mood-row" id="at-journal-mood-row" role="radiogroup" aria-label="How are you feeling?">
+      <button class="at-journal-mood-btn active" role="radio" aria-checked="true" data-mood="great">
+        <span class="mood-emoji" aria-hidden="true">🤩</span>Great
+      </button>
+      <button class="at-journal-mood-btn" role="radio" aria-checked="false" data-mood="good">
+        <span class="mood-emoji" aria-hidden="true">😊</span>Good
+      </button>
+      <button class="at-journal-mood-btn" role="radio" aria-checked="false" data-mood="okay">
+        <span class="mood-emoji" aria-hidden="true">😐</span>Okay
+      </button>
+      <button class="at-journal-mood-btn" role="radio" aria-checked="false" data-mood="tired">
+        <span class="mood-emoji" aria-hidden="true">😓</span>Tired
+      </button>
+      <button class="at-journal-mood-btn" role="radio" aria-checked="false" data-mood="stoked">
+        <span class="mood-emoji" aria-hidden="true">🔥</span>Stoked
+      </button>
+    </div>
+    <div class="at-journal-entries" id="at-journal-entries">
+      <div class="at-journal-empty">
+        <span style="font-size:32px;display:block;margin-bottom:8px;opacity:0.5">📝</span>
+        <strong>No journal entries yet.</strong>
+        <p style="margin-top:4px;color:var(--text-tertiary,#64748b)">Add your first observation, photo, or trail note.</p>
+      </div>
+    </div>
+    <div class="at-journal-new-entry-form" id="at-journal-entry-form" hidden>
+      <textarea class="at-journal-textarea" id="at-journal-textarea" placeholder="What happened? Trail conditions, wildlife, weather, route notes…" rows="4"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;align-items:center;justify-content:flex-end">
+        <button type="button" class="btn at-journal-cancel" id="at-journal-cancel">Cancel</button>
+        <button type="button" class="btn primary at-journal-save" id="at-journal-save">💾 Save Entry</button>
+      </div>
+    </div>
+  </div>
+</section>
+`;
+
+// ── PR-AT.2: Gear packing panel (shown when Gear tab is active) ──
+// Reuses GearRepository.getAll() from GearClosetPanel.mjs pattern.
+// Items are grouped by category with checkboxes.
+var AT_PACKING_TEMPLATE = `
+<section class="at-content-section" id="at-section-gear" hidden aria-hidden="true">
+  <div class="at-gear-panel">
+    <div class="at-gear-header">
+      <h2><span aria-hidden="true">🎒</span> Packing List</h2>
+      <div class="at-gear-summary" id="at-packing-summary">
+        <span class="at-gear-stat"><span class="label">Items</span><span class="value" data-bind="at-pack-total-items">0</span></span>
+        <span class="at-gear-stat"><span class="label">Pack</span><span class="value accent" data-bind="at-pack-pack-weight">0 g</span></span>
+        <span class="at-gear-stat"><span class="label">Worn</span><span class="value worn" data-bind="at-pack-worn-weight">0 g</span></span>
+        <span class="at-gear-stat"><span class="label">Consum.</span><span class="value consum" data-bind="at-pack-consum-weight">0 g</span></span>
+        <span class="at-gear-stat total"><span class="label">Total</span><span class="value" data-bind="at-pack-total-weight">0 g</span></span>
+      </div>
+    </div>
+    <div class="at-gear-categories" id="at-packing-categories">
+      <div class="at-gear-empty">
+        <span style="font-size:32px;display:block;margin-bottom:8px;opacity:0.5">🎒</span>
+        <strong>No gear loaded.</strong>
+        <p style="margin-top:4px;color:var(--text-tertiary,#64748b)">Import gear from your closet or a CSV file to start packing.</p>
+        <button type="button" class="btn primary" id="at-pack-import" style="margin-top:12px">📥 Import from Gear Closet</button>
+      </div>
+    </div>
+  </div>
+</section>
+`;
+
+// ── PR-AT.2: Map view placeholder (shown when Map tab is active) ──
+var AT_MAP_CONTENT_TEMPLATE = `
+<section class="at-content-section" id="at-section-map" hidden aria-hidden="true">
+  <div class="at-map-panel">
+    <div class="at-map-header">
+      <h2><span aria-hidden="true">🗺️</span> Trip Map</h2>
+      <span class="at-map-coords" data-bind="at-map-coords">—</span>
+    </div>
+    <div class="at-map-placeholder" id="at-map-container">
+      <div class="at-map-empty-state">
+        <span style="font-size:48px;display:block;margin-bottom:12px;opacity:0.6">🗺️</span>
+        <strong>Map view coming soon</strong>
+        <p style="margin-top:4px;color:var(--text-tertiary,#64748b);font-size:12px">Full topographic map with route overlay, waypoints, and campsite pins launches in P4.5.</p>
+        <button type="button" class="btn" id="at-map-open-full" style="margin-top:12px">🗺️ Open in Full Map View</button>
+      </div>
+    </div>
+  </div>
+</section>
+`;
+
+// ── PR-AT.2: Ready checklist (shown when Ready tab is active) ──
+var AT_READY_CONTENT_TEMPLATE = `
+<section class="at-content-section" id="at-section-ready" hidden aria-hidden="true">
+  <div class="at-ready-panel">
+    <div class="at-ready-header">
+      <h2><span aria-hidden="true">✅</span> Pre-Deployment Checklist</h2>
+      <span class="at-ready-progress" data-bind="at-ready-progress">0/6</span>
+    </div>
+    <div class="at-ready-checks" id="at-ready-checks">
+      <label class="at-ready-check">
+        <input type="checkbox" data-ready-check="weather" />
+        <span class="at-ready-check-body">
+          <strong>Weather window verified</strong>
+          <small>Confirm forecast is within safe parameters for the full trip duration.</small>
+        </span>
+      </label>
+      <label class="at-ready-check">
+        <input type="checkbox" data-ready-check="gear" />
+        <span class="at-ready-check-body">
+          <strong>Gear packed &amp; weighed</strong>
+          <small>All essential gear checked off. Base weight under target.</small>
+        </span>
+      </label>
+      <label class="at-ready-check">
+        <input type="checkbox" data-ready-check="food" />
+        <span class="at-ready-check-body">
+          <strong>Food &amp; water planned</strong>
+          <small>Calories, water sources, and resupply points mapped.</small>
+        </span>
+      </label>
+      <label class="at-ready-check">
+        <input type="checkbox" data-ready-check="nav" />
+        <span class="at-ready-check-body">
+          <strong>Navigation loaded</strong>
+          <small>GPX track, offline maps, and key waypoints downloaded.</small>
+        </span>
+      </label>
+      <label class="at-ready-check">
+        <input type="checkbox" data-ready-check="permits" />
+        <span class="at-ready-check-body">
+          <strong>Permits secured</strong>
+          <small>Wilderness permit, campfire permit, and any zone-specific passes.</small>
+        </span>
+      </label>
+      <label class="at-ready-check">
+        <input type="checkbox" data-ready-check="comms" />
+        <span class="at-ready-check-body">
+          <strong>Comms plan shared</strong>
+          <small>Satellite messenger tested. Itinerary shared with emergency contact.</small>
+        </span>
+      </label>
+    </div>
+    <div style="padding:16px 0 0;text-align:center">
+      <button type="button" class="deploy-btn ov-deploy-btn pre-deploy locked" id="at-ready-deploy" disabled>
+        🚀 Deploy Mission
+      </button>
+      <p style="font-size:10px;color:var(--text-tertiary,#64748b);margin-top:6px">Complete all 6 checks to unlock deployment.</p>
+    </div>
+  </div>
+</section>
+`;
+
+var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_RAIL_TABS_TEMPLATE
+  + '<div id="at-content-wrapper">'
+  + '<div id="at-content-overview">' + AT_BRIEFING_TEMPLATE + '</div>'
+  + AT_JOURNAL_CONTENT_TEMPLATE
+  + AT_PACKING_TEMPLATE
+  + AT_MAP_CONTENT_TEMPLATE
+  + AT_READY_CONTENT_TEMPLATE
+  + '</div>'
+  + AT_STICKY_CTA_TEMPLATE;
 
 // ─── P4.2 briefing card state helpers ────────────────────────────────────────
 //
@@ -511,6 +704,128 @@ function atDeriveTemp(intensity) {
   return 15; // mod or unset
 }
 
+// ── PR-G.3: Weather sparkline SVG ──────────────────────────────────
+// Renders a compact 4-day temp-trend sparkline into the weather card's
+// collapsed preview. Shows high temps (solid cyan polyline) and low
+// temps (dashed muted polyline) with a subtle gradient fill beneath
+// the high line. Dot markers at each data point.
+//
+// Uses deterministic temps when no live WeatherService data is available
+// (mirrors atHydrateWeatherCard's heuristic fallback). When live data
+// is available, the sparkline reflects the real forecast.
+function atRenderWeatherSparkline(canvas, draft) {
+  if (!canvas) return;
+  var sparkEl = canvas.querySelector('#at-weather-sparkline');
+  if (!sparkEl) return;
+
+  // Derive 4-day forecast temps — same heuristic as atHydrateWeatherCard.
+  var intensity = (draft && draft.intensity) || 'mod';
+  var baseTemp = (intensity === 'low') ? 21 : (intensity === 'high') ? 10 : 15;
+  var forecast = (draft && draft.forecastSource) || 'live';
+  var isLive = forecast !== 'mock';
+
+  // 4-day trend: gradual variation from baseTemp
+  var highs = [
+    baseTemp + (isLive ? 3 : 1),
+    baseTemp + (isLive ? 5 : 2),
+    baseTemp + (isLive ? 1 : 3),
+    baseTemp + (isLive ? -2 : 0)
+  ];
+  var lows = [
+    baseTemp - (isLive ? 5 : 4),
+    baseTemp - (isLive ? 3 : 3),
+    baseTemp - (isLive ? 6 : 5),
+    baseTemp - (isLive ? 8 : 6)
+  ];
+
+  // Try to use live weather data if available.
+  if (typeof window !== 'undefined' && window.__tdWeatherService &&
+      typeof window.__tdWeatherService.getWeatherData === 'function') {
+    try {
+      var origin = (draft && draft.origin) || '';
+      if (origin) {
+        var data = window.__tdWeatherService.getWeatherData(origin, false, forecast);
+        if (data && data.daily && Array.isArray(data.daily)) {
+          var liveHighs = [];
+          var liveLows = [];
+          for (var d = 0; d < Math.min(data.daily.length, 4); d++) {
+            var day = data.daily[d];
+            liveHighs.push(typeof day.tempMax === 'number' ? Math.round(day.tempMax) : highs[d]);
+            liveLows.push(typeof day.tempMin === 'number' ? Math.round(day.tempMin) : lows[d]);
+          }
+          if (liveHighs.length >= 2) { highs = liveHighs; lows = liveLows; }
+        }
+      }
+    } catch (_) { /* fall through to heuristic */ }
+  }
+
+  // Build SVG — 100×40 viewBox, y-axis inverted (smaller y = higher temp).
+  var allTemps = highs.concat(lows);
+  var tMin = Math.min.apply(null, allTemps) - 2;
+  var tMax = Math.max.apply(null, allTemps) + 2;
+  var range = tMax - tMin || 1;
+  var w = 100, h = 40;
+  var padX = 6, padY = 8;
+  var usableW = w - padX * 2;
+  var usableH = h - padY * 2;
+  var stepX = usableW / 3; // 4 points = 3 gaps
+
+  function toY(t) { return padY + usableH - ((t - tMin) / range) * usableH; }
+  function toX(i) { return padX + i * stepX; }
+
+  // High-line points
+  var hiPoints = '';
+  for (var i = 0; i < 4; i++) {
+    hiPoints += (i > 0 ? ' ' : '') + toX(i).toFixed(1) + ',' + toY(highs[i]).toFixed(1);
+  }
+  // Low-line points
+  var loPoints = '';
+  for (var j = 0; j < 4; j++) {
+    loPoints += (j > 0 ? ' ' : '') + toX(j).toFixed(1) + ',' + toY(lows[j]).toFixed(1);
+  }
+
+  // Area fill path — follows high line then returns along bottom edge.
+  var areaPath = 'M' + toX(0).toFixed(1) + ',' + toY(highs[0]).toFixed(1);
+  for (var k = 1; k < 4; k++) {
+    areaPath += ' L' + toX(k).toFixed(1) + ',' + toY(highs[k]).toFixed(1);
+  }
+  areaPath += ' L' + toX(3).toFixed(1) + ',' + (h - padY) + ' L' + toX(0).toFixed(1) + ',' + (h - padY) + ' Z';
+
+  // Dot markers on high line
+  var dots = '';
+  for (var m = 0; m < 4; m++) {
+    dots += '<circle cx="' + toX(m).toFixed(1) + '" cy="' + toY(highs[m]).toFixed(1) + '" r="1.8" fill="#06b6d4" stroke="rgba(6,182,212,0.3)" stroke-width="0.5"/>';
+  }
+
+  // Day labels (3-letter) beneath the sparkline
+  var days = ['Wed', 'Thu', 'Fri', 'Sat'];
+  var dayLabels = '';
+  for (var n = 0; n < 4; n++) {
+    dayLabels += '<text x="' + toX(n).toFixed(1) + '" y="' + (h - 1) + '" text-anchor="middle" class="at-spark-label">' + days[n] + '</text>';
+  }
+
+  // Temp labels at each high point
+  var tempLabels = '';
+  for (var p = 0; p < 4; p++) {
+    tempLabels += '<text x="' + toX(p).toFixed(1) + '" y="' + (toY(highs[p]) - 3).toFixed(1) + '" text-anchor="middle" class="at-spark-temp">' + highs[p] + '°</text>';
+  }
+
+  var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" class="at-spark-svg" role="img" aria-label="4-day temperature trend: ' + highs.join('° ') + '°">'
+    + '<defs><linearGradient id="at-spark-fill" x1="0" y1="0" x2="0" y2="1">'
+    + '<stop offset="0%" stop-color="rgba(6,182,212,0.20)"/>'
+    + '<stop offset="100%" stop-color="rgba(6,182,212,0.02)"/>'
+    + '</linearGradient></defs>'
+    + '<path d="' + areaPath + '" fill="url(#at-spark-fill)" stroke="none"/>'
+    + tempLabels
+    + '<polyline points="' + hiPoints + '" fill="none" stroke="#06b6d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '<polyline points="' + loPoints + '" fill="none" stroke="#64748b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2" opacity="0.7"/>'
+    + dots
+    + dayLabels
+    + '</svg>';
+
+  sparkEl.innerHTML = svg;
+}
+
 function atHydrateWeatherCard(canvas, draft) {
   if (!canvas) return;
   // P6.1 DI: try the injected WeatherService from TripDesignerView first.
@@ -539,6 +854,8 @@ function atHydrateWeatherCard(canvas, draft) {
           atSetBind(canvas, 'at-card-weather-sun', (data.sunrise || '06:00'));
           atSetBind(canvas, 'at-card-weather-summary', 'Wind ' + (typeof data.current.wind === 'number' ? Math.round(data.current.wind) : 18) + ' km/h');
           atSetBind(canvas, 'at-card-weather-updated', 'Updated via WeatherService');
+          // PR-G.3: Render sparkline with live data.
+          atRenderWeatherSparkline(canvas, draft);
           return; // Real data written — skip heuristic fallback.
         }
       }
@@ -567,6 +884,8 @@ function atHydrateWeatherCard(canvas, draft) {
   const summary = 'Wind ' + wind + ' km/h · ' + rain + '% rain';
   atSetBind(canvas, 'at-card-weather-summary', summary);
   atSetBind(canvas, 'at-card-weather-updated', 'Updated just now');
+  // PR-G.3: Render the sparkline in collapsed preview.
+  atRenderWeatherSparkline(canvas, draft);
 }
 
 var AT_LUNAR_PHASE_NAMES = [
@@ -782,9 +1101,9 @@ function atHydrateOverview(canvas, draft) {
   var activityIcons = { walk: '🚶', hike: '🏔️', run: '🏃', cycle: '🚴' };
   var ovIcon = (draft.activity && activityIcons[draft.activity]) ? activityIcons[draft.activity] : '🏔️';
   atSetBind(canvas, 'at-ov-icon', ovIcon);
-  // Route: origin → destination — use atSetBind (consistent pattern).
-  atSetBind(canvas, 'at-ov-route-origin', origin);
-  atSetBind(canvas, 'at-ov-route-dest', dest);
+  // Route: origin → destination — use draft fields directly.
+  atSetBind(canvas, 'at-ov-route-origin', draft.origin || '—');
+  atSetBind(canvas, 'at-ov-route-dest', draft.destination || '—');
   // Badge: "⚡ Deployed" / "🟢 Active"
   atSetBind(canvas, 'at-ov-badge', '⚡ Deployed');
   // Weather snapshot — read from the draft + intensity.
@@ -807,6 +1126,416 @@ function atHydrateOverview(canvas, draft) {
   var crewLabel = draft.crew || 'solo';
   atSetBind(canvas, 'at-ov-m-crew', crewLabel.charAt(0).toUpperCase() + crewLabel.slice(1));
   atSetBind(canvas, 'at-ov-m-forecast', (draft.forecastSource === 'live' ? '📡 Live' : '🧪 Mock'));
+}
+
+// ─── PR-AT.2: Rail tab switching ──────────────────────────────────────
+
+function atReadRailTab() {
+  try {
+    var raw = window.localStorage && window.localStorage.getItem(AT_RAIL_TABS_KEY);
+    if (raw) return raw;
+  } catch (_) {}
+  return 'overview';
+}
+
+function atWriteRailTab(tabId) {
+  try {
+    if (window.localStorage) window.localStorage.setItem(AT_RAIL_TABS_KEY, tabId);
+  } catch (_) {}
+}
+
+/**
+ * Switch the active rail tab. Shows the corresponding content section,
+ * hides others, updates aria-selected + .active on tab buttons.
+ * @param {Element} canvas
+ * @param {string} tabId - overview | journal | gear | map | ready
+ */
+function atSwitchTab(canvas, tabId) {
+  if (!canvas) return;
+  // Update tab buttons.
+  var tabs = canvas.querySelectorAll('.at-rail-tab[data-at-tab]');
+  for (var i = 0; i < tabs.length; i++) {
+    var t = tabs[i];
+    if (t.getAttribute('data-at-tab') === tabId) {
+      t.classList.add('active');
+      t.setAttribute('aria-selected', 'true');
+    } else {
+      t.classList.remove('active');
+      t.setAttribute('aria-selected', 'false');
+    }
+  }
+  // Show/hide content sections.
+  var overviewEl = canvas.querySelector('#at-content-overview');
+  var sectionIds = ['at-section-journal', 'at-section-gear', 'at-section-map', 'at-section-ready'];
+  if (tabId === 'overview') {
+    if (overviewEl) { overviewEl.hidden = false; overviewEl.setAttribute('aria-hidden', 'false'); }
+    for (var j = 0; j < sectionIds.length; j++) {
+      var sec = canvas.querySelector('#' + sectionIds[j]);
+      if (sec) { sec.hidden = true; sec.setAttribute('aria-hidden', 'true'); }
+    }
+  } else {
+    if (overviewEl) { overviewEl.hidden = true; overviewEl.setAttribute('aria-hidden', 'true'); }
+    for (var k = 0; k < sectionIds.length; k++) {
+      var s = canvas.querySelector('#' + sectionIds[k]);
+      if (!s) continue;
+      var isTarget = sectionIds[k] === 'at-section-' + tabId;
+      s.hidden = !isTarget;
+      s.setAttribute('aria-hidden', isTarget ? 'false' : 'true');
+    }
+  }
+  atWriteRailTab(tabId);
+}
+
+function atWireRailTabs(canvas) {
+  if (!canvas) return;
+  var tablist = canvas.querySelector('#at-rail-tabs');
+  if (!tablist) return;
+  tablist.addEventListener('click', function (ev) {
+    var tab = ev.target.closest('.at-rail-tab[data-at-tab]');
+    if (!tab) return;
+    var tabId = tab.getAttribute('data-at-tab');
+    atSwitchTab(canvas, tabId);
+    // When switching to gear tab, hydrate the packing panel.
+    if (tabId === 'gear') atHydratePackingPanel(canvas);
+    // When switching to ready tab, refresh the checklist.
+    if (tabId === 'ready') atRefreshReadyProgress(canvas);
+  });
+  // Restore persisted tab.
+  var savedTab = atReadRailTab();
+  if (savedTab && savedTab !== 'overview') {
+    atSwitchTab(canvas, savedTab);
+  }
+}
+
+// ─── PR-AT.2: Journal mood buttons (canvas-side journal tab) ─────────
+
+function atWireMoodButtons(canvas) {
+  if (!canvas) return;
+  var moodRow = canvas.querySelector('#at-journal-mood-row');
+  if (!moodRow) return;
+  moodRow.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('.at-journal-mood-btn[data-mood]');
+    if (!btn) return;
+    var buttons = moodRow.querySelectorAll('.at-journal-mood-btn');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].classList.remove('active');
+      buttons[i].setAttribute('aria-checked', 'false');
+    }
+    btn.classList.add('active');
+    btn.setAttribute('aria-checked', 'true');
+    try {
+      if (window.localStorage) window.localStorage.setItem('td_at_journal_mood', btn.getAttribute('data-mood'));
+    } catch (_) {}
+  });
+  // Restore persisted mood.
+  try {
+    var savedMood = window.localStorage && window.localStorage.getItem('td_at_journal_mood');
+    if (savedMood) {
+      var savedBtn = moodRow.querySelector('.at-journal-mood-btn[data-mood="' + savedMood + '"]');
+      if (savedBtn) {
+        var all = moodRow.querySelectorAll('.at-journal-mood-btn');
+        for (var j = 0; j < all.length; j++) {
+          all[j].classList.remove('active');
+          all[j].setAttribute('aria-checked', 'false');
+        }
+        savedBtn.classList.add('active');
+        savedBtn.setAttribute('aria-checked', 'true');
+      }
+    }
+  } catch (_) {}
+}
+
+// ─── PR-AT.2: Journal mood buttons (inspector-side sidebar) ─────────
+
+function atWireInspectorMoodButtons(canvas) {
+  if (!canvas) return;
+  if (typeof document === 'undefined') return;
+  var moodRow = document.getElementById('at-insp-mood-row');
+  if (!moodRow) return;
+  moodRow.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('.at-insp-mood-btn[data-mood]');
+    if (!btn) return;
+    var buttons = moodRow.querySelectorAll('.at-insp-mood-btn');
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].classList.remove('active');
+      buttons[i].setAttribute('aria-checked', 'false');
+    }
+    btn.classList.add('active');
+    btn.setAttribute('aria-checked', 'true');
+    try {
+      if (window.localStorage) window.localStorage.setItem('td_at_insp_mood', btn.getAttribute('data-mood'));
+    } catch (_) {}
+  });
+}
+
+// ─── PR-AT.2: Journal entry form (canvas-side) ───────────────────────
+
+function atWireJournalEntryForm(canvas) {
+  if (!canvas) return;
+  var newBtn = canvas.querySelector('#at-journal-new-entry');
+  var cancelBtn = canvas.querySelector('#at-journal-cancel');
+  var saveBtn = canvas.querySelector('#at-journal-save');
+  var form = canvas.querySelector('#at-journal-entry-form');
+  var textarea = canvas.querySelector('#at-journal-textarea');
+  var entries = canvas.querySelector('#at-journal-entries');
+  if (newBtn) {
+    newBtn.addEventListener('click', function () {
+      if (form) form.hidden = false;
+    });
+  }
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', function () {
+      if (form) form.hidden = true;
+      if (textarea) textarea.value = '';
+    });
+  }
+  if (saveBtn && textarea && entries && form) {
+    saveBtn.addEventListener('click', function () {
+      var text = (textarea.value || '').trim();
+      if (!text) return;
+      var now = new Date();
+      var timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      var dateStr = now.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      // Read saved mood.
+      var moodEmoji = '📝';
+      try {
+        var savedMood = window.localStorage && window.localStorage.getItem('td_at_journal_mood');
+        var moodMap = { great: '🤩', good: '😊', okay: '😐', tired: '😓', stoked: '🔥' };
+        if (savedMood && moodMap[savedMood]) moodEmoji = moodMap[savedMood];
+      } catch (_) {}
+      // Remove empty state if present.
+      var emptyEl = entries.querySelector('.at-journal-empty');
+      if (emptyEl) emptyEl.remove();
+      // Prepend new entry.
+      var entryHtml = '<div class="at-journal-entry" style="display:flex;gap:10px;padding:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;margin-bottom:8px;align-items:flex-start">'
+        + '<span style="font-size:20px;flex-shrink:0" aria-hidden="true">' + moodEmoji + '</span>'
+        + '<div style="flex:1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">'
+        + '<span style="font-size:10px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px">' + dateStr + ' · ' + timeStr + '</span>'
+        + '</div><div style="font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.5">' + text.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div></div></div>';
+      entries.insertAdjacentHTML('afterbegin', entryHtml);
+      // Persist to localStorage.
+      atSaveJournalEntry(text, moodEmoji);
+      textarea.value = '';
+      form.hidden = true;
+    });
+  }
+}
+
+function atSaveJournalEntry(text, moodEmoji) {
+  try {
+    if (!window.localStorage) return;
+    var raw = window.localStorage.getItem(AT_JOURNAL_KEY);
+    var entries = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(entries)) entries = [];
+    entries.unshift({ text: text, mood: moodEmoji || '📝', time: Date.now() });
+    window.localStorage.setItem(AT_JOURNAL_KEY, JSON.stringify(entries.slice(0, 50)));
+  } catch (_) {}
+}
+
+// ─── PR-AT.2: Packing panel hydration ────────────────────────────────
+// Reads from GearRepository.getAll() (same source as GearClosetPanel).
+
+function _atFmtWeight(g) {
+  if (g >= 1000) return (g / 1000).toFixed(1) + ' kg';
+  return Math.round(g) + ' g';
+}
+
+function atReadGearItems() {
+  if (typeof window === 'undefined') return [];
+  try {
+    var repo = window.GearRepository;
+    if (repo && typeof repo.getAll === 'function') {
+      var all = repo.getAll();
+      if (Array.isArray(all)) return all;
+    }
+  } catch (_) {}
+  return [];
+}
+
+function atHydratePackingPanel(canvas) {
+  if (!canvas) return;
+  var items = atReadGearItems();
+  var catsEl = canvas.querySelector('#at-packing-categories');
+  if (!catsEl) return;
+  if (items.length === 0) return; // Keep the empty state.
+
+  // Calculate weight breakdown.
+  var packWeight = 0, wornWeight = 0, consumableWeight = 0;
+  var categories = {};
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    var w = (typeof it.weight === 'number' && isFinite(it.weight)) ? it.weight : 0;
+    var cat = (it.category || 'Other').toString().trim();
+    if (!categories[cat]) categories[cat] = [];
+    categories[cat].push(it);
+    if (it.isWorn === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 1)) wornWeight += w;
+    else if (it.isConsumable === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 2)) consumableWeight += w;
+    else packWeight += w;
+  }
+  var totalWeight = packWeight + wornWeight + consumableWeight;
+
+  // Update summary stats.
+  atSetBind(canvas, 'at-pack-total-items', items.length);
+  atSetBind(canvas, 'at-pack-pack-weight', _atFmtWeight(packWeight));
+  atSetBind(canvas, 'at-pack-worn-weight', _atFmtWeight(wornWeight));
+  atSetBind(canvas, 'at-pack-consum-weight', _atFmtWeight(consumableWeight));
+  atSetBind(canvas, 'at-pack-total-weight', _atFmtWeight(totalWeight));
+
+  // Build category accordions.
+  var catNames = Object.keys(categories).sort();
+  var html = '';
+  for (var c = 0; c < catNames.length; c++) {
+    var catName = catNames[c];
+    var catItems = categories[catName];
+    var catWeight = 0;
+    for (var ci = 0; ci < catItems.length; ci++) {
+      var ciw = (typeof catItems[ci].weight === 'number' && isFinite(catItems[ci].weight)) ? catItems[ci].weight : 0;
+      catWeight += ciw;
+    }
+    html += '<div class="at-gear-cat"><div class="at-gear-cat-h"><span class="name">' + catName + '</span><span class="count">' + catItems.length + ' · ' + _atFmtWeight(catWeight) + '</span></div><div class="at-gear-cat-b">';
+    for (var gi = 0; gi < catItems.length; gi++) {
+      var gItem = catItems[gi];
+      var gName = gItem.name || 'Unnamed item';
+      var gWeight = (typeof gItem.weight === 'number' && isFinite(gItem.weight)) ? gItem.weight : 0;
+      html += '<div class="at-gear-item" data-gear-id="' + (gi) + '"><span class="at-gear-cb" tabindex="0" role="checkbox" aria-checked="false"></span><span class="nm">' + gName.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span><span class="wt">' + _atFmtWeight(gWeight) + '</span></div>';
+    }
+    html += '</div></div>';
+  }
+  catsEl.innerHTML = html;
+}
+
+function atWirePackingPanel(canvas) {
+  if (!canvas) return;
+  var importBtn = canvas.querySelector('#at-pack-import');
+  if (importBtn) {
+    importBtn.addEventListener('click', function () {
+      atHydratePackingPanel(canvas);
+    });
+  }
+  // Delegate checkbox clicks on gear items.
+  var catsEl = canvas.querySelector('#at-packing-categories');
+  if (catsEl) {
+    catsEl.addEventListener('click', function (ev) {
+      var cb = ev.target.closest('.at-gear-cb');
+      if (!cb) return;
+      var item = cb.closest('.at-gear-item');
+      if (!item) return;
+      var isChecked = cb.getAttribute('aria-checked') === 'true';
+      if (isChecked) {
+        cb.setAttribute('aria-checked', 'false');
+        item.classList.remove('checked');
+      } else {
+        cb.setAttribute('aria-checked', 'true');
+        item.classList.add('checked');
+      }
+    });
+    // Keyboard support.
+    catsEl.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      var cb = ev.target.closest('.at-gear-cb');
+      if (!cb || ev.target !== cb) return;
+      ev.preventDefault();
+      cb.click();
+    });
+  }
+}
+
+// ─── PR-AT.2: Map panel ──────────────────────────────────────────────
+
+function atWireMapPanel(canvas) {
+  if (!canvas) return;
+  var openBtn = canvas.querySelector('#at-map-open-full');
+  if (openBtn) {
+    openBtn.addEventListener('click', function () {
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('map'); } catch (_) {}
+      }
+    });
+  }
+  // Show coordinates if origin is set in draft.
+  var draft = atReadTripDraft();
+  if (draft && draft.origin) {
+    atSetBind(canvas, 'at-map-coords', '📍 ' + draft.origin);
+  }
+}
+
+// ─── PR-AT.2: Ready checklist ────────────────────────────────────────
+
+function atRefreshReadyProgress(canvas) {
+  if (!canvas) return;
+  var checks = canvas.querySelectorAll('#at-ready-checks input[type="checkbox"]');
+  var checked = 0;
+  for (var i = 0; i < checks.length; i++) {
+    if (checks[i].checked) checked++;
+  }
+  var progressEl = canvas.querySelector('[data-bind="at-ready-progress"]');
+  if (progressEl) progressEl.textContent = checked + '/' + checks.length;
+  var deployBtn = canvas.querySelector('#at-ready-deploy');
+  if (deployBtn && deployBtn.classList) {
+    if (checked === checks.length) {
+      deployBtn.disabled = false;
+      deployBtn.classList.remove('locked');
+      deployBtn.classList.add('ready');
+    } else {
+      deployBtn.disabled = true;
+      deployBtn.classList.add('locked');
+      deployBtn.classList.remove('ready');
+    }
+  }
+}
+
+function atWireReadyChecklist(canvas) {
+  if (!canvas) return;
+  var checksContainer = canvas.querySelector('#at-ready-checks');
+  if (checksContainer) {
+    checksContainer.addEventListener('change', function (ev) {
+      if (ev.target.matches('input[type="checkbox"][data-ready-check]')) {
+        atRefreshReadyProgress(canvas);
+        // Persist checks.
+        atSaveReadyChecks(canvas);
+      }
+    });
+    // Restore persisted checks.
+    atLoadReadyChecks(canvas);
+    atRefreshReadyProgress(canvas);
+  }
+  var deployBtn = canvas.querySelector('#at-ready-deploy');
+  if (deployBtn) {
+    deployBtn.addEventListener('click', function () {
+      if (deployBtn.disabled) return;
+      // TODO: actual deploy flow in P4.6.
+      if (typeof window !== 'undefined' && window.alert) {
+        window.alert('🚀 Mission deployed! Safe travels.');
+      }
+    });
+  }
+}
+
+function atSaveReadyChecks(canvas) {
+  try {
+    if (!window.localStorage || !canvas) return;
+    var checks = canvas.querySelectorAll('#at-ready-checks input[type="checkbox"][data-ready-check]');
+    var state = {};
+    for (var i = 0; i < checks.length; i++) {
+      state[checks[i].getAttribute('data-ready-check')] = checks[i].checked;
+    }
+    window.localStorage.setItem('td_at_ready_checks', JSON.stringify(state));
+  } catch (_) {}
+}
+
+function atLoadReadyChecks(canvas) {
+  try {
+    if (!window.localStorage || !canvas) return;
+    var raw = window.localStorage.getItem('td_at_ready_checks');
+    if (!raw) return;
+    var state = JSON.parse(raw);
+    if (!state || typeof state !== 'object') return;
+    var checks = canvas.querySelectorAll('#at-ready-checks input[type="checkbox"][data-ready-check]');
+    for (var i = 0; i < checks.length; i++) {
+      var key = checks[i].getAttribute('data-ready-check');
+      if (state[key] === true) checks[i].checked = true;
+    }
+  } catch (_) {}
 }
 
 function atHydrateBriefingCards(canvas) {
@@ -1315,6 +2044,17 @@ function globalActiveTripOnModeChange(mode) {
   }
   // Wire the sticky CTA bar (lives in the canvas).
   atWireStickyCtaBar(canvas);
+  // PR-AT.2: Wire rail tabs (overview/journal/gear/map/ready).
+  atWireRailTabs(canvas);
+  // PR-AT.2: Wire canvas-side journal mood buttons + entry form.
+  atWireMoodButtons(canvas);
+  atWireJournalEntryForm(canvas);
+  // PR-AT.2: Wire packing panel (import button + gear checkboxes).
+  atWirePackingPanel(canvas);
+  // PR-AT.2: Wire map panel.
+  atWireMapPanel(canvas);
+  // PR-AT.2: Wire ready checklist.
+  atWireReadyChecklist(canvas);
   // Open the inspector with the persistent journal sidebar, THEN wire the
   // input/button (they live in the inspector DOM, not the canvas).
   if (window.globalRightInspector) {
@@ -1324,6 +2064,7 @@ function globalActiveTripOnModeChange(mode) {
     } catch (_) {}
   }
   atWireJournalSidebar();
+  atWireInspectorMoodButtons(canvas);
   atRenderLatestNote();
 }
 
