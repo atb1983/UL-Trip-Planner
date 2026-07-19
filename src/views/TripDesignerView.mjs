@@ -2108,25 +2108,33 @@ function tdRefreshCanvasMapPreview(canvasEl, state) {
  */
 function tdRefreshReadinessRing(canvasEl, state) {
   if (!canvasEl || !state) return;
+  // Query via canvasEl (not ring) — mock DOM in tests has no querySelector on child nodes.
   var ring = canvasEl.querySelector('#td-readiness-ring');
   if (!ring) return;
-  var ringEl = ring.querySelector('.td-ring');
-  var countEl = ring.querySelector('[data-bind="canvas-ring-count"]');
-  var labelEl = ring.querySelector('[data-bind="canvas-ring-label"]');
-  var leadEl = ring.querySelector('[data-bind="canvas-ring-lead"]');
-  var subEl = ring.querySelector('[data-bind="canvas-ring-sub"]');
+  var ringEl = canvasEl.querySelector('#td-readiness-ring .td-ring');
+  var countEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-count"]');
+  var labelEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-label"]');
+  var leadEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-lead"]');
+  var subEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-sub"]');
 
   var total = REQUIRED_FIELDS.length; // 6
   var complete = tdRequiredComplete(state);
   var pct = Math.round((complete / total) * 100);
 
   // Determine color based on completion thresholds.
-  var color;
-  if (pct >= 100)      color = '#10b981'; // green
-  else if (pct >= 85)  color = '#10b981'; // green
-  else if (pct >= 50)  color = '#3b82f6'; // blue
-  else if (pct >= 1)   color = '#f59e0b'; // amber
-  else                  color = '#64748b'; // gray
+  var color, lead, sub, leadColor;
+  if (pct >= 100) {
+    color = '#10b981'; lead = 'All set!'; sub = 'Ready to create your trip.'; leadColor = 'var(--td-success)';
+  } else if (pct >= 83) {
+    // 5/6 = 83% — almost ready, green ring.
+    color = '#10b981'; lead = 'Almost ready'; sub = 'Add an origin to unlock CREATE TRIP.'; leadColor = 'var(--td-success)';
+  } else if (pct >= 50) {
+    color = '#3b82f6'; lead = 'Halfway there'; sub = 'Keep filling the required fields.'; leadColor = 'var(--td-accent-blue)';
+  } else if (pct >= 1) {
+    color = '#f59e0b'; lead = 'Getting started'; sub = 'Fill activity, crew, and dates to continue.'; leadColor = 'var(--td-warning)';
+  } else {
+    color = '#64748b'; lead = 'Get started'; sub = 'Fill the form to unlock CREATE TRIP.'; leadColor = 'var(--td-text-tertiary)';
+  }
 
   if (ringEl) {
     ringEl.style.setProperty('--ring-pct', String(pct));
@@ -2137,26 +2145,7 @@ function tdRefreshReadinessRing(canvasEl, state) {
   }
   if (countEl) countEl.textContent = String(complete);
   if (labelEl) labelEl.textContent = '/ ' + total + ' set';
-
-  // Dynamic lead + sub text based on completion.
-  var lead, sub;
-  if (pct >= 100) {
-    lead = 'All set!';
-    sub = 'Ready to create your trip.';
-  } else if (pct >= 85) {
-    lead = 'Almost ready';
-    sub = 'Add an origin to unlock CREATE TRIP.';
-  } else if (pct >= 50) {
-    lead = 'Halfway there';
-    sub = 'Keep filling the required fields.';
-  } else if (pct >= 1) {
-    lead = 'Getting started';
-    sub = 'Fill activity, crew, and dates to continue.';
-  } else {
-    lead = 'Get started';
-    sub = 'Fill the form to unlock CREATE TRIP.';
-  }
-  if (leadEl) { leadEl.textContent = lead; leadEl.style.color = pct >= 100 ? 'var(--td-success)' : (pct >= 85 ? 'var(--td-success)' : (pct >= 50 ? 'var(--td-accent-blue)' : (pct >= 1 ? 'var(--td-warning)' : 'var(--td-text-tertiary)'))); }
+  if (leadEl) { leadEl.textContent = lead; leadEl.style.color = leadColor; }
   if (subEl) subEl.textContent = sub;
 }
 
