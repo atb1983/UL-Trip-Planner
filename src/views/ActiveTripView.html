@@ -277,6 +277,103 @@
   }
   .at-latest-note .empty strong { color: var(--shell-chroma, #06b6d4); }
 
+  /* ── AT-20: Inspector panels (hydra / gear / map) ────────────────────── */
+  .at-insp-panel {
+    background: rgba(7,10,19,0.75);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    margin-bottom: 12px;
+  }
+  .at-insp-panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .at-insp-panel-icon { font-size: 16px; }
+  .at-insp-panel-title {
+    font-family: 'Outfit', sans-serif; font-weight: 800;
+    font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-insp-panel-badge {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 3px 9px; border-radius: 99px;
+    font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  /* AT-20: Hydration inspector detail */
+  .at-insp-hydro-hero { margin-bottom: 12px; }
+  .at-insp-hydro-amt {
+    font-family: 'Outfit'; font-weight: 850; font-size: 26px;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-insp-hydro-amt .u {
+    font-size: 13px; font-weight: 700;
+    color: var(--text-tertiary, #64748b);
+    margin-left: 3px;
+  }
+  .at-insp-hydro-sub {
+    font-size: 10.5px; color: var(--text-secondary, #94a3b8);
+    margin-top: 2px;
+  }
+
+  /* AT-20: Inspector rows (used by hydro + map) */
+  .at-insp-rows { display: flex; flex-direction: column; gap: 10px; }
+  .at-insp-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 10px;
+    background: rgba(0,0,0,0.22);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+  }
+  .at-insp-row .k {
+    font-size: 9.5px; font-weight: 700;
+    color: var(--text-tertiary, #64748b);
+  }
+  .at-insp-row .v {
+    font-family: 'Outfit'; font-weight: 800; font-size: 11.5px;
+    color: var(--text-primary, #f8fafc);
+  }
+
+  /* AT-20: Gear list */
+  .at-insp-gear-list { display: flex; flex-direction: column; gap: 6px; }
+  .at-insp-gear-empty {
+    font-size: 11px; color: var(--text-tertiary, #64748b);
+    line-height: 1.5; padding: 8px 0;
+  }
+  .at-insp-gear-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 10px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.06); border-radius: 8px;
+  }
+  .at-insp-gear-item .nm { font-size: 11px; font-weight: 700; color: var(--text-primary); }
+  .at-insp-gear-item .wt {
+    font-size: 10px; font-weight: 800; color: var(--text-tertiary);
+    font-family: 'Outfit';
+  }
+
+  /* AT-20: Map stats */
+  .at-insp-map-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .at-insp-map-stat {
+    text-align: center; padding: 10px 4px;
+    background: rgba(0,0,0,0.22);
+    border: 1px solid rgba(255,255,255,0.06); border-radius: 8px;
+  }
+  .at-insp-map-stat .k {
+    font-size: 8px; font-weight: 800; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .at-insp-map-stat .v {
+    font-family: 'Outfit'; font-weight: 850; font-size: 13px;
+    color: var(--text-primary); margin-top: 2px;
+  }
+
   /* ── Briefing cards (P4.2) ─────────────────────────────────────────────
      Mirrors the mockup's `.card`/`.expanded`/`.preview`/`.collapse` pattern
      1:1 but namespaced under `.at-card`. Two cards start expanded by default
@@ -1011,6 +1108,56 @@
   }
   .ov-loc-kind { font-size: 8px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
   .ov-loc-name { font-size: 11px; color: var(--text-primary); font-weight: 700; margin-top: 1px; }
+
+  /* ── AT-18: Celestial & Sky tiles ───────────────────────────── */
+  #ov-celestial-card { --card-accent: #8b5cf6; }
+  .ov-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ov-tile {
+    text-align: center; padding: 10px 4px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.06); border-radius: 10px;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .ov-tile:hover { border-color: rgba(139,92,246,0.35); background: rgba(139,92,246,0.06); transform: translateY(-2px); }
+  .ov-tile .ti { font-size: 22px; line-height: 1; }
+  .ov-tile .tk { font-family: 'Outfit'; font-weight: 800; font-size: 11px; color: var(--text-primary); margin-top: 4px; }
+  .ov-tile .tv { font-size: 9px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* ── AT-19: Debrief / Trip Summary card ─────────────────────── */
+  #ov-debrief-card { --card-accent: #10b981; }
+  .ov-debrief-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .ov-debrief-emblem { font-size: 32px; line-height: 1; flex-shrink: 0; }
+  .ov-debrief-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 560px) { .ov-debrief-stats { grid-template-columns: repeat(2, 1fr); } }
+  .ov-debrief-stat {
+    text-align: center; padding: 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07); border-radius: 12px;
+  }
+  .ov-debrief-stat .k { font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
+  .ov-debrief-stat .v { font-size: 18px; font-weight: 850; color: var(--text-primary); margin-top: 4px; }
+  .ov-debrief-stat .v small { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+  .ov-debrief-compare {
+    display: flex; align-items: flex-start; gap: 8px;
+    margin-top: 12px; padding: 10px 12px;
+    background: rgba(0,0,0,0.22); border-radius: 10px;
+    font-size: 10.5px; color: var(--text-secondary); line-height: 1.5;
+  }
+  .ov-debrief-compare .delta.down { color: #ff7675; }
+  .ov-debrief-compare .delta.up { color: #10b981; }
+  .ov-debrief-actions {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;
+  }
+  .ov-debrief-actions button {
+    padding: 8px 14px; border-radius: 8px;
+    font-family: 'Outfit'; font-weight: 800; font-size: 11px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text-secondary); cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .ov-debrief-actions button:hover { background: rgba(255,255,255,0.12); color: var(--text-primary); }
+  .ov-debrief-actions button.primary { background: rgba(16,185,129,0.2); border-color: rgba(16,185,129,0.3); color: #10b981; }
 
 @media (max-width: 720px) {
     .ov-hero-meta { flex-wrap: wrap; gap: 8px; }

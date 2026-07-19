@@ -36,8 +36,22 @@ function _preferencesPanelBuildBodyHtml(props) {
   // The global getMarkup() function (defined in Preferences.html)
   // returns the full HTML string for the Preferences hub.
   var markup = '';
+  var markupErr = null;
   if (typeof window !== 'undefined' && typeof window.getMarkup === 'function') {
-    try { markup = window.getMarkup(); } catch (_) { markup = ''; }
+    try {
+      markup = window.getMarkup();
+    } catch (err) {
+      // Surface the real cause — silently swallowing it here is what made
+      // the "Preferences markup unavailable" fallback undiagnosable.
+      markupErr = err;
+      markup = '';
+      if (typeof console !== 'undefined' && console.error) {
+        console.error('[PreferencesPanel] window.getMarkup() threw:', err);
+      }
+    }
+  } else if (typeof window !== 'undefined' && console && console.warn) {
+    console.warn('[PreferencesPanel] window.getMarkup is not a function — '
+      + 'is src/components/Preferences.html included before PreferencesPanel.mjs?');
   }
   if (!markup) {
     // A.4 — fallback when getMarkup() is unavailable.

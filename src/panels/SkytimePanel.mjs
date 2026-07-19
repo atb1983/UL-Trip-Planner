@@ -258,10 +258,13 @@
     if (cta) {
       cta.addEventListener('click', function () {
         try {
-          // Open celestial outlook for the full sky timeline
-          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-            window.globalRightInspector.mountPanel('celestial');
-          }
+          // Reveal this panel's own .sheet-full-only content via the shell's
+          // fullscreen toggle (same class InspectorSlot's
+          // [data-sheet-fullscreen] button sets). No cross-navigation.
+          var wrapper = slotEl.closest
+            ? slotEl.closest('.rail-sheet-wrapper')
+            : null;
+          if (wrapper) { wrapper.classList.add('fullscreen'); }
         } catch (err) { console.warn('[SkytimePanel] open-full click threw:', err); }
       });
     }
