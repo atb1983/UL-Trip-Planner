@@ -761,6 +761,12 @@ function globalMountTripDesignerView(canvasEl, props) {
   const localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
   canvasEl.innerHTML = localized;
 
+  if (typeof window.globalRenderScenarioBanners === 'function') {
+    try {
+      window.globalRenderScenarioBanners(canvasEl, '.designer-card', 'designing');
+    } catch (_) { /* swallow — non-blocking */ }
+  }
+
   // Read form state early so the start-date input can reflect a
   // pre-populated value (P2.10: Resume draft populates state before
   // mount fires).
