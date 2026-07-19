@@ -114,7 +114,7 @@ var HEADER_TEMPLATE = `
       <span class="pn" data-i18n="designer.preset.thruhike">Thru-hike Section</span>
       <span class="pd" data-i18n="designer.preset.thruhike.d">5–14d · Resupply</span>
     </button>
-    <button type="button" class="td-preset" data-preset="ai" aria-pressed="false">
+    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false">
       <span class="pi" aria-hidden="true">🪄</span>
       <span class="pn" data-i18n="designer.preset.ai">AI Suggestion</span>
       <span class="pd" data-i18n="designer.preset.ai.d">Mood-based prompt</span>
@@ -521,6 +521,13 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
       <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
     </div>
     <span class="ic" data-bind="canvas-summary-counter">0/6 REQ'D · 1 OPTIONAL</span>
+  </div>
+  <div class="td-readiness" id="td-readiness-ring">
+    <div class="td-ring"><span class="rv"><b data-bind="canvas-ring-count">0</b><span class="rl" data-bind="canvas-ring-label">/ 7 set</span></span></div>
+    <div>
+      <div class="td-lead" data-bind="canvas-ring-lead">Get started</div>
+      <div class="td-sub" data-bind="canvas-ring-sub">Fill the form to unlock CREATE TRIP.</div>
+    </div>
   </div>
   <div class="td-insp-summary">
     <div class="td-insp-summary-row incomplete" data-field="origin">
@@ -2088,6 +2095,72 @@ function tdRefreshCanvasMapPreview(canvasEl, state) {
 }
 
 /**
+ * PR-TD.4: Update the readiness ring conic-gradient in the canvas-side
+ * Trip Summary card. Sets --ring-pct and --ring-color CSS variables
+ * on the .td-ring element based on required-field completion.
+ *
+ * Ring color thresholds matching mockup:
+ *   0%     → gray (#64748b)
+ *   1-49%  → amber (#f59e0b)
+ *   50-84% → blue (#3b82f6)
+ *   85-99% → green (#10b981)
+ *   100%   → green (#10b981) with stronger glow
+ */
+function tdRefreshReadinessRing(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var ring = canvasEl.querySelector('#td-readiness-ring');
+  if (!ring) return;
+  var ringEl = ring.querySelector('.td-ring');
+  var countEl = ring.querySelector('[data-bind="canvas-ring-count"]');
+  var labelEl = ring.querySelector('[data-bind="canvas-ring-label"]');
+  var leadEl = ring.querySelector('[data-bind="canvas-ring-lead"]');
+  var subEl = ring.querySelector('[data-bind="canvas-ring-sub"]');
+
+  var total = REQUIRED_FIELDS.length; // 6
+  var complete = tdRequiredComplete(state);
+  var pct = Math.round((complete / total) * 100);
+
+  // Determine color based on completion thresholds.
+  var color;
+  if (pct >= 100)      color = '#10b981'; // green
+  else if (pct >= 85)  color = '#10b981'; // green
+  else if (pct >= 50)  color = '#3b82f6'; // blue
+  else if (pct >= 1)   color = '#f59e0b'; // amber
+  else                  color = '#64748b'; // gray
+
+  if (ringEl) {
+    ringEl.style.setProperty('--ring-pct', String(pct));
+    ringEl.style.setProperty('--ring-color', color);
+    ringEl.style.filter = pct >= 100
+      ? 'drop-shadow(0 0 14px rgba(16,185,129,0.5))'
+      : 'drop-shadow(0 0 10px rgba(100,116,139,0.3))';
+  }
+  if (countEl) countEl.textContent = String(complete);
+  if (labelEl) labelEl.textContent = '/ ' + total + ' set';
+
+  // Dynamic lead + sub text based on completion.
+  var lead, sub;
+  if (pct >= 100) {
+    lead = 'All set!';
+    sub = 'Ready to create your trip.';
+  } else if (pct >= 85) {
+    lead = 'Almost ready';
+    sub = 'Add an origin to unlock CREATE TRIP.';
+  } else if (pct >= 50) {
+    lead = 'Halfway there';
+    sub = 'Keep filling the required fields.';
+  } else if (pct >= 1) {
+    lead = 'Getting started';
+    sub = 'Fill activity, crew, and dates to continue.';
+  } else {
+    lead = 'Get started';
+    sub = 'Fill the form to unlock CREATE TRIP.';
+  }
+  if (leadEl) { leadEl.textContent = lead; leadEl.style.color = pct >= 100 ? 'var(--td-success)' : (pct >= 85 ? 'var(--td-success)' : (pct >= 50 ? 'var(--td-accent-blue)' : (pct >= 1 ? 'var(--td-warning)' : 'var(--td-text-tertiary)'))); }
+  if (subEl) subEl.textContent = sub;
+}
+
+/**
  * Refresh the canvas-side Trip Summary card (TRIP_SUMMARY_CANVAS_PLACEHOLDER).
  * No-op when the canvas surface is absent (sandboxed / pre-mount case).
  * Called from globalMountTripDesignerView on initial render + from
@@ -2099,6 +2172,8 @@ function tdRefreshCanvasSummary(canvasEl) {
   if (!canvasEl.querySelector('#td-canvas-summary')) return;
   var state = tdGetState();
   tdRefreshTripSummary(canvasEl, state, 'canvas-summary-');
+  // PR-TD.4: update readiness ring conic-gradient from completion state.
+  tdRefreshReadinessRing(canvasEl, state);
   // T.8/T.9: init real Leaflet map in the canvas-side map preview.
   tdTryInitLeafletMap(canvasEl, state);
   // PR-TD.2: update canvas-side map preview (pin, pill, coords, hint).

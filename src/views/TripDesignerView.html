@@ -1671,6 +1671,8 @@
     margin-bottom: 12px;
   }
   .td-ring {
+    --ring-pct: 0;
+    --ring-color: #64748b;
     position: relative;
     width: 64px;
     height: 64px;
@@ -1679,6 +1681,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    background: conic-gradient(var(--ring-color) calc(var(--ring-pct) * 1%), rgba(255,255,255,0.09) 0);
+    filter: drop-shadow(0 0 10px rgba(100,116,139,0.3));
+    transition: background 0.4s ease, filter 0.4s ease;
   }
   .td-ring::before {
     content: '';
@@ -1705,6 +1710,18 @@
     text-transform: uppercase;
     color: var(--td-text-tertiary);
     margin-top: 1px;
+  }
+  .td-readiness .td-lead {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 14px;
+    color: var(--td-success);
+    transition: color 0.3s ease;
+  }
+  .td-readiness .td-sub {
+    font-size: 10px;
+    color: var(--td-text-secondary);
+    margin-top: 2px;
   }
 
   /* ── PR-TD.4: Date presets — matches mockup .date-presets / .preset-chip ── */
@@ -1760,6 +1777,7 @@
     // ── Designer card header ──────────────────────────────────────
     'designer.header.title':    { en: 'PLAN YOUR NEXT ADVENTURE', es: 'PLANEA TU PRÓXIMA AVENTURA' },
     'designer.header.sub':      { en: 'Tell us where, when, and how — we will dial in the rest.', es: 'Dinos dónde, cuándo y cómo — nosotros afinamos el resto.' },
+    'designer.header.draftSaved': { en: 'Draft auto-saved', es: 'Borrador auto-guardado' },
     'designer.action.favourites': { en: '🌟 Favourites', es: '🌟 Favoritos' },
     'designer.action.drafts':     { en: '📂 Saved Drafts', es: '📂 Borradores' },
     'designer.action.preset':     { en: '✏️ Save as Preset', es: '✏️ Guardar ajuste' },
