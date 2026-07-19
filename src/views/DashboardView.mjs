@@ -66,23 +66,31 @@ var HERO_TEMPLATE = `
       <div class="dashboard-hero-emoji" data-bind="hero-emoji">☀️</div>
       <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder">GOOD DAY, SCOUT</h1>
       <p class="dashboard-hero-sub" data-i18n="dashboard.hero.subquote.standard"></p>
-      <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
-        <span class="dashboard-chip ok" aria-label="Tracker online">
-          <span class="dot" aria-hidden="true"></span>
-          <span data-i18n="dashboard.hero.chip.tracker"></span>
-        </span>
-        <span class="dashboard-chip">
-          <span class="emoji" aria-hidden="true">🏔️</span>
-          <span class="num" data-bind="total-km">0</span>
-          <span data-i18n="dashboard.hero.chip.totalDist"></span>
-        </span>
+        <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
+          <span class="dashboard-chip ok" aria-label="Tracker online">
+            <span class="dot" aria-hidden="true"></span>
+            <span data-i18n="dashboard.hero.chip.tracker"></span>
+          </span>
+          <span class="dashboard-chip">
+            <span class="emoji" aria-hidden="true">🏔️</span>
+            <span class="num" data-bind="total-km">0</span>
+            <span data-i18n="dashboard.hero.chip.totalDist"></span>
+          </span>
+          <span class="dashboard-chip dashboard-trip-chip" hidden>
+            <span class="dot" style="background:var(--palette-success,#10b981);"></span>
+            <span data-bind="active-trip-chip">Active trip</span>
+          </span>
+        </div>
       </div>
-    </div>
-    <div class="dashboard-hero-actions">
-      <button type="button" class="dashboard-qa-btn dashboard-qa-primary" id="dashboard-btn-plan-new"
-              aria-label="Plan new trip — opens Trip Designer">
-        <span data-i18n="dashboard.hero.action.plan"></span>
-      </button>
+      <div class="dashboard-hero-actions">
+        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-cta" id="dashboard-btn-plan-new"
+                aria-label="Plan new trip — opens Trip Designer">
+          <span data-i18n="dashboard.hero.action.plan"></span>
+        </button>
+        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-trip-cta" id="dashboard-btn-plan-next" hidden
+                aria-label="Plan next trip — opens Trip Designer">
+          <span data-i18n="dashboard.hero.action.planNext"></span>
+        </button>
       <div class="dashboard-hero-more">
         <button type="button" class="dashboard-qa-btn dashboard-hero-more-btn" id="dashboard-hero-more-btn" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">⋯</button>
         <div class="dashboard-dropdown-menu" id="dashboard-hero-more-menu" role="menu" hidden>
@@ -117,6 +125,14 @@ var WIDGET_GRID_TEMPLATE = `
     <div id="slot-inspiration" data-widget-cat="activity"></div>
     <div id="slot-stats" data-widget-cat="gear activity"></div>
     <div id="slot-history" data-widget-cat="cond activity"></div>
+  </div>
+  <div class="dashboard-widget-row feature-row dashboard-trip-prep-row" data-widget-cat="activity" hidden>
+    <div id="slot-trip-prep" class="widget featured" data-widget-cat="activity"></div>
+    <div id="slot-trip-quick" class="widget featured" data-widget-cat="activity"></div>
+    <div id="slot-trip-spacer"></div>
+  </div>
+  <div class="dashboard-widget-row">
+    <div id="slot-sponsor" data-widget-cat="activity"></div>
   </div>
 </div>
 `;
@@ -521,8 +537,59 @@ function globalMountDashboardView(canvasEl, props) {
   // Banners rendering logic based on active scenario or real state
   if (typeof window.globalRenderScenarioBanners === 'function') {
     try {
-      window.globalRenderScenarioBanners(heroRoot, '.dashboard-hero-card', 'dashboard');
+      window.globalRenderScenarioBanners(heroRoot, '.dashboard-hero-card', 'dashboard', canvasEl);
     } catch (_) { /* swallow — non-blocking */ }
+  }
+
+  // ── Active-trip context swap ─────────────────────────────────────
+  // Mirror proposal/dashboard_mockup.html "Active trip in progress":
+  // when an active trip exists, show the trip-prep + trip-quick widgets,
+  // hide the Last Adventure widget, surface a hero trip-chip, and swap the
+  // primary CTA to "Plan Next Trip". Driven by the same scenario flags the
+  // banner uses so the header banner + widget swap stay in sync.
+  const atDraft = globalGetDesignerDraft();
+  const atScenario = (typeof window !== 'undefined' && window.localStorage)
+    ? (window.localStorage.getItem('mock_scenario') || 'none') : 'none';
+  const atActive = (atScenario === 'active-trip') || (atScenario === 'none' && !!atDraft);
+  let canvasRoot = canvasEl;
+  if (!canvasRoot && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    try { canvasRoot = document.getElementById('shell-canvas'); } catch (_) { canvasRoot = null; }
+  }
+  if (canvasRoot && canvasRoot.classList && typeof canvasRoot.classList.toggle === 'function') {
+    canvasRoot.classList.toggle('dashboard-active-trip', atActive);
+  }
+  // Hero trip-chip + CTA swap.
+  const isEl = function (n) {
+    return n && typeof n.querySelector === 'function' && typeof n.setAttribute === 'function';
+  };
+  const tripChip = heroRoot.querySelector('.dashboard-trip-chip');
+  const planCta = heroRoot.querySelector('#dashboard-btn-plan-new');
+  const planNext = heroRoot.querySelector('#dashboard-btn-plan-next');
+  if (atActive) {
+    if (isEl(tripChip)) {
+      tripChip.hidden = false;
+      const chipText = tripChip.querySelector('[data-bind="active-trip-chip"]');
+      const label = atDraft ? (atDraft.origin || atDraft.activity || 'Active trip') : 'Active trip';
+      if (chipText && typeof chipText.textContent !== 'undefined') chipText.textContent = 'Active: ' + label;
+    }
+    if (isEl(planCta)) planCta.hidden = true;
+    if (isEl(planNext)) planNext.hidden = false;
+    if (typeof window.globalMountTripPrepWidget === 'function') {
+      try { window.globalMountTripPrepWidget(canvasRoot.querySelector('#slot-trip-prep'), { draft: atDraft, canvas: canvasRoot }); }
+      catch (_) { /* best-effort */ }
+    }
+    if (typeof window.globalMountTripQuickWidget === 'function') {
+      try { window.globalMountTripQuickWidget(canvasRoot.querySelector('#slot-trip-quick'), { draft: atDraft, canvas: canvasRoot }); }
+      catch (_) { /* best-effort */ }
+    }
+  } else {
+    if (isEl(tripChip)) tripChip.hidden = true;
+    if (isEl(planCta)) planCta.hidden = false;
+    if (isEl(planNext)) planNext.hidden = true;
+    const prepSlot = canvasRoot.querySelector('#slot-trip-prep');
+    const quickSlot = canvasRoot.querySelector('#slot-trip-quick');
+    if (prepSlot) prepSlot.innerHTML = '';
+    if (quickSlot) quickSlot.innerHTML = '';
   }
 
   // Wire hero action buttons.
@@ -760,6 +827,20 @@ function globalMountDashboardView(canvasEl, props) {
     } catch (e) {
       if (window.console && window.console.warn) {
         window.console.warn('[DashboardView] LifetimeStatsWidget mount failed:', e && e.message);
+      }
+    }
+  }
+  // ── Sponsor widget (the "Enjoying Trip Dialed?" card, lives in the grid
+  //    now that the right inspector drawer is retired) ────────────────
+  if (typeof window.mountSponsorWidget === 'function') {
+    try {
+      window.mountSponsorWidget(
+        canvasEl.querySelector('#slot-sponsor'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] SponsorWidget mount failed:', e && e.message);
       }
     }
   }

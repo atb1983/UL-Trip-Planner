@@ -741,22 +741,27 @@ async function runTests() {
              typeof sb13.sandbox.window.TripDesignerView.resetDraft === 'function',
       'window.TripDesignerView.resetDraft is a function');
 
-    // (2) Button id flipped from Clear all → Reset
-    const resetBtn = sb13.canvas.querySelector('#td-btn-reset');
-    t.assert(!!resetBtn, '#td-btn-reset button exists in the canvas template');
+    // (2) Reset button removed — Clear all now lives in the ⋯ more menu.
+    t.assert(!sb13.canvas.querySelector('#td-btn-reset'),
+      '#td-btn-reset button is NOT present (removed in header consolidation)');
     t.assert(!sb13.canvas.querySelector('#td-btn-clear'),
       '#td-btn-clear (legacy "Clear all" id) is NOT present any more');
+    t.assert(!!sb13.canvas.querySelector('#td-more-clear'),
+      '#td-more-clear ("Clear all" in ⋯ menu) exists in the canvas template');
 
-    // (3) First click arms confirm-mode + warn label + 4s timer handle.
-    if (resetBtn && resetBtn._clickHandlers && resetBtn._clickHandlers.click) {
-      resetBtn._clickHandlers.click.forEach(function (fn) { fn({}); });
+    // (3) First click on #td-more-clear arms confirm-mode + warn label + 4s timer handle.
+    const clearBtn = sb13.canvas.querySelector('#td-more-clear');
+    if (clearBtn && clearBtn._clickHandlers && clearBtn._clickHandlers.click) {
+      clearBtn._clickHandlers.click.forEach(function (fn) { fn({}); });
     }
-    t.assert(!!(resetBtn && resetBtn.classList && resetBtn.classList.contains('confirm-mode')),
-      'after 1st click, #td-btn-reset has .confirm-mode class');
-    t.assert(!!(resetBtn && resetBtn._tdResetConfirmTimer),
-      'after 1st click, #td-btn-reset carries a setTimeout handle on _tdResetConfirmTimer (jsdom may return Timeout object vs number)');
-    t.assert(!!(resetBtn && /\u26A0|Click again/i.test(resetBtn.textContent || '')),
-      'after 1st click, button label is the warn copy ("⚠ Click again…")');
+    // handleResetClick applies confirm-mode to the button element passed in.
+    // The more-menu wire passes #td-more-clear as the button arg.
+    t.assert(!!(clearBtn && clearBtn.classList && clearBtn.classList.contains('confirm-mode')),
+      'after 1st click, #td-more-clear has .confirm-mode class');
+    t.assert(!!(clearBtn && clearBtn._tdResetConfirmTimer),
+      'after 1st click, #td-more-clear carries a setTimeout handle on _tdResetConfirmTimer');
+    t.assert(!!(clearBtn && /\u26A0|Click again/i.test(clearBtn.textContent || '')),
+      'after 1st click, #td-more-clear label is the warn copy ("⚠ Click again…")');
 
     // Seed the localStorage draft so resetDraft removal can be asserted.
     sb13.sandbox.window.localStorage.setItem('td_shell_designer_draft', '{"origin":"Mt.Whitney"}');
