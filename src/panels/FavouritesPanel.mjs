@@ -4,17 +4,10 @@
  *
  * Renders saved places into the inspector slot (`#shell-inspector`, 420px).
  * Design aligned to `proposal/dashboard_mockup.html` Favourites rail-sheet:
- *   - Header bar with title + dynamic "<n> saved" status chip + close ✕
- *   - Body `.fav-quick-grid` of `.fav-quick-card` items (44×44 thumb + name +
- *     location + chip-style tags); click selects destination + closes panel.
- *   - Empty-state matching mockup's `.sheet-empty-state`
- *   - Footer CTA "Open Full Favourites Panel"
- *
- * P.1: Removed auto-call to globalOpenFavouritesPanelInline.
- * T.22 — designingContext:true prepends a purple "← Back to Trip Designer" bar.
- *
- * Migration (data_driven_inversion_plan.md Step 4): _readPlaces() reads from
- * window.appDataStore.getFavourites(). Subscribe/unsubscribe for async re-render.
+ *   - The sheet chrome (.rail-sheet-head) provides the title + count + close + fullscreen.
+ *   - Panel body: "Recently saved" mini-heading + `.fav-quick-grid` of 44×44 cards
+ *     (thumb + name + location + chip-style tags); click selects destination.
+ *   - Empty state: `.sheet-empty-state` with "Add your first favourite" CTA.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/panels/panel-content.tests.js
@@ -62,12 +55,7 @@ function _readPlaces() {
   return [];
 }
 
-function _savedCountLabel(count) {
-  return count + ' saved';
-}
-
 function _thumbForPlace(p) {
-  if (!p || typeof p !== 'object') return '📍';
   if (p.icon) return String(p.icon).slice(0, 2);
   if (Array.isArray(p.tags) && p.tags[0]) return '🏷️';
   return '📍';
@@ -105,25 +93,22 @@ function _favouritesPanelBuildBodyHtml(props) {
   var places = _readPlaces();
   var count = places.length;
 
-  // ── Condensed wrapper ──
+  // ── Condensed wrapper (matches mockup .rail-sheet-body) ──
   html += '<div class="sheet-condensed"><div style="display:flex;flex-direction:column;flex:1;min-height:0">';
 
-  // Header bar (matches mockup rail-sheet-head style)
-  html += '<div class="fav-panel-head" id="fav-panel-head" style="padding:14px 14px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(255,255,255,.06);background:linear-gradient(135deg,rgba(245,158,11,.06) 0%,transparent 70%)">'
-    +   '<div style="display:flex;align-items:center;gap:8px;min-width:0">'
-    +     '<span aria-hidden="true" style="font-size:18px;line-height:1">⭐</span>'
-    +     '<span style="font-size:13px;font-weight:800;color:#f8fafc;letter-spacing:.6px;text-transform:uppercase;white-space:nowrap">Favourites</span>'
-    +     '<span id="fav-saved-chip" class="chip ok" style="display:inline-flex;align-items:center;gap:5px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.25);color:#10b981;padding:4px 9px;border-radius:20px;font-size:10.5px;font-weight:700;flex-shrink:0;white-space:nowrap" aria-label="' + _escAttr(_savedCountLabel(count)) + '">'
-    +       '<span aria-hidden="true" style="width:6px;height:6px;border-radius:50%;background:#10b981;box-shadow:0 0 6px rgba(16,185,129,.6);display:inline-block"></span>'
-    +       _esc(_savedCountLabel(count))
-    +     '</span>'
-    +   '</div>'
-    +   '<button type="button" id="fav-panel-close" aria-label="Close favourites" style="background:transparent;border:1px solid rgba(255,255,255,.08);color:#94a3b8;cursor:pointer;font-size:14px;line-height:1;padding:6px 8px;border-radius:6px;font-family:inherit;flex-shrink:0;transition:all .15s ease">✕</button>'
-    + '</div>';
-
-  // Body — first 4 favourites (matches mockup .fav-quick-card: 44×44 thumb, 12px gap/padding, 10px grid gap)
+  // Mini-section heading matching mockup "Recently saved" + "All N →"
   if (count > 0) {
-    html += '<div class="fav-quick-grid" id="fav-quick-grid" style="padding:8px 10px 4px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1;min-height:0">';
+    html += '<div class="mini-section" style="padding:12px 14px 6px">'
+      +   '<div class="mini-h" style="display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#64748b;margin-bottom:0">'
+      +     '<span>Recently saved</span>'
+      +     '<span class="lnk" style="color:#06b6d4;cursor:pointer" data-sheet-fullscreen="true">All ' + count + ' →</span>'
+      +   '</div>'
+      + '</div>';
+  }
+
+  // Card grid — first 4 favourites (matches mockup .fav-quick-card)
+  if (count > 0) {
+    html += '<div class="fav-quick-grid" id="fav-quick-grid" style="padding:0 10px 4px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1;min-height:0">';
     var maxCards = Math.min(count, 4);
     for (var i = 0; i < maxCards; i++) {
       var p = places[i];
@@ -172,19 +157,10 @@ function _favouritesPanelBuildBodyHtml(props) {
       + '</div>';
   }
 
-  // Footer CTA
-  html += '<button type="button" id="fav-panel-open-full" aria-label="Open full favourites panel" style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:calc(100% - 24px);margin:10px 12px 14px;padding:11px 14px;border:1px solid rgba(6,182,212,.30);border-radius:10px;background:rgba(6,182,212,.08);color:#06b6d4;cursor:pointer;text-align:left;font-family:inherit;flex-shrink:0;transition:all .15s ease">'
-    +   '<span style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase"><span aria-hidden="true" style="font-size:14px;line-height:1">⭐</span> Open Full Favourites Panel</span>'
-    +   '<span style="font-size:9.5px;color:#94a3b8;letter-spacing:.2px;text-transform:none;font-weight:600">Search · filter · add new locations</span>'
-    + '</button>';
-
   html += '</div></div>'; // close inner flex .sheet-condensed
 
-  // ── Full-only wrapper (matches mockup .sheet-full-only pattern) ──
+  // ── Full-only wrapper ──
   html += '<div class="sheet-full-only"><div style="display:flex;flex-direction:column;flex:1;min-height:0">';
-  html += '<div style="padding:24px 14px 8px"><div style="font-size:22px;margin-bottom:4px">⭐</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Favourites</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">All saved locations — expanded mode</div></div>';
   if (count > 0) {
     html += '<div class="fav-quick-grid" style="padding:8px 10px 4px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1;min-height:0">';
     var allCards = Math.min(count, 24);
@@ -242,15 +218,7 @@ function favouritesPanelMount(slotEl, props) {
     });
   }
 
-  var closeBtn = slotEl.querySelector('#fav-panel-close');
-  if (closeBtn) {
-    closeBtn.addEventListener('click', function () {
-      try {
-        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') window.globalRightInspector.close();
-      } catch (err) { console.warn('[FavouritesPanel] close click threw:', err); }
-    });
-  }
-
+  // T.22 — quick-card select+closes.
   var cards = slotEl.querySelectorAll('.fav-quick-card');
   cards.forEach(function (card) {
     card.addEventListener('click', function () {
@@ -270,20 +238,16 @@ function favouritesPanelMount(slotEl, props) {
     });
   });
 
-  var cta = slotEl.querySelector('#fav-panel-open-full');
-  if (cta) {
-    cta.addEventListener('click', function () {
-      try {
-        if (typeof window.globalOpenFavouritesPanelInline === 'function') {
-          window.globalOpenFavouritesPanelInline();
-        }
-      } catch (err) { console.warn('[FavouritesPanel] open-full click threw:', err); }
+  // "All N →" mini-heading link — toggles the sheet wrapper to fullscreen.
+  var fullscreenLinks = slotEl.querySelectorAll('[data-sheet-fullscreen]');
+  fullscreenLinks.forEach(function (link) {
+    link.addEventListener('click', function () {
+      var wrapper = slotEl.closest('.rail-sheet-wrapper');
+      if (wrapper) wrapper.classList.toggle('fullscreen');
     });
-  }
+  });
 
   // Empty-state "Add" CTA — opens the V2 Favourites panel to add a location.
-  // Use class selector (not id) because both .sheet-condensed and .sheet-full-only
-  // empty states have this button; only one is visible at a time.
   var addBtns = slotEl.querySelectorAll('.fav-empty-add');
   addBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -322,7 +286,9 @@ var FavouritesPanel = {
   mount: favouritesPanelMount,
   unmount: favouritesPanelUnmount,
   refresh: favouritesPanelRefresh,
-  getContent: function (props) { return _favouritesPanelBuildBodyHtml(props); }
+  getContent: function (props) { return _favouritesPanelBuildBodyHtml(props); },
+  // The sheet chrome (.rail-sheet-head) provides the title + count + close +
+  // fullscreen toggle — the panel body is just the card grid + empty state.
 };
 
 if (typeof window !== 'undefined') {

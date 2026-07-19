@@ -483,6 +483,38 @@
   .fav-quick-loc { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
   .fav-quick-tags { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
 
+  /* ── Favourites full panel redesign ── */
+  .fav-toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .fav-toolbar .fav-search { flex: 1; min-width: 200px; }
+  .fav-search { background: rgba(0,0,0,0.30); border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 9px 14px; color: var(--text-primary); font-family: inherit; font-size: 12px; outline: none; }
+  .fav-sort { background: rgba(0,0,0,0.30); border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 9px 12px; color: var(--text-primary); font-family: inherit; font-size: 11px; font-weight: 700; outline: none; cursor: pointer; }
+  .fav-sort option { background: var(--bg-mid); color: var(--text-primary); }
+  .fav-card-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .fav-card-grid { grid-template-columns: 1fr; } }
+  .fav-card { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: all 0.2s ease; display: flex; flex-direction: column; }
+  .fav-card:hover { border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.05); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+  .fav-card-img { width: 100%; height: 100px; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  .fav-card-img img { width: 100%; height: 100%; object-fit: cover; }
+  .fav-emoji-fallback { font-size: 38px; line-height: 1; }
+  .fav-card-body { padding: 12px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .fav-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .fav-card-name { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary); line-height: 1.2; }
+  .fav-card-loc { font-size: 10.5px; color: var(--text-secondary); line-height: 1.4; }
+  .fav-card-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fav-dist { display: inline-flex; align-items: center; gap: 3px; font-size: 9.5px; font-weight: 800; color: var(--accent); background: rgba(6,182,212,0.10); border: 1px solid rgba(6,182,212,0.22); border-radius: 5px; padding: 2px 7px; }
+  .fav-wiki-link { font-size: 9.5px; font-weight: 700; color: var(--text-secondary); text-decoration: none; }
+  .fav-wiki-link:hover { color: var(--text-primary); }
+  .fav-card-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+  .fav-wiki-excerpt { font-size: 10px; color: var(--text-secondary); line-height: 1.5; margin-top: 4px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,0.06); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .fav-wiki-excerpt strong { color: var(--text-primary); font-weight: 700; }
+  .fav-card.selected { border-color: rgba(6,182,212,0.35); background: rgba(6,182,212,0.04); }
+  .fav-add-form { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .fav-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .fav-form-grid .fav-input { width: 100%; height: 40px; background: rgba(0,0,0,0.30); border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; color: var(--text-primary); font-size: 12px; padding: 0 10px; font-family: inherit; outline: none; }
+  .fav-form-grid .fav-input:focus { border-color: var(--accent); }
+  .fav-form-actions { grid-column: span 2; display: flex; gap: 8px; justify-content: flex-end; }
+  .fav-card.editing { border-color: rgba(6,182,212,0.35); box-shadow: 0 0 0 3px rgba(6,182,212,0.08); }
+
 
   /* ── Dashboard scenario states (driven by demo dropdown) ─────────── */
   /* Hero chips + greeting variants: default visible, others hidden until their scenario */
@@ -2818,15 +2850,15 @@
             <div class="fav-quick-grid">
               <div class="fav-quick-card">
                 <div class="fav-quick-thumb">⛰️</div>
-                <div class="fav-quick-body"><div class="fav-quick-name">Mt Whitney Trailhead</div><div class="fav-quick-loc">📍 Lone Pine, CA</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏞️ Park</span></div></div>
+                <div class="fav-quick-body"><div class="fav-quick-name">Mt Whitney Trailhead</div><div class="fav-quick-loc">📍 Lone Pine, CA · <span class="fav-dist">380 km</span></div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏞️ Park</span></div></div>
               </div>
               <div class="fav-quick-card">
                 <div class="fav-quick-thumb">🌲</div>
-                <div class="fav-quick-body"><div class="fav-quick-name">Half Dome · Yosemite</div><div class="fav-quick-loc">📍 Yosemite NP</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">🏞️ Park</span><span class="chip" style="font-size: 9px;">🥾 Day hike</span></div></div>
+                <div class="fav-quick-body"><div class="fav-quick-name">Half Dome · Yosemite</div><div class="fav-quick-loc">📍 Yosemite NP · <span class="fav-dist">270 km</span></div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">🏞️ Park</span><span class="chip" style="font-size: 9px;">🥾 Day hike</span></div></div>
               </div>
               <div class="fav-quick-card">
                 <div class="fav-quick-thumb">🍂</div>
-                <div class="fav-quick-body"><div class="fav-quick-name">Maple Pass Loop</div><div class="fav-quick-loc">📍 North Cascades</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🍂 Autumn</span></div></div>
+                <div class="fav-quick-body"><div class="fav-quick-name">Maple Pass Loop</div><div class="fav-quick-loc">📍 North Cascades · <span class="fav-dist">890 km</span></div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🍂 Autumn</span></div></div>
               </div>
             </div>
           </div>
@@ -2837,29 +2869,140 @@
             <div style="font-size: 40px;">⭐</div>
             <h3>No favourites saved</h3>
             <p>Save trailheads, camps, and viewpoints to quickly access them from the dashboard.</p>
-            <button class="btn primary sheet-empty-cta">+ Add location</button>
+            <button class="btn primary sheet-empty-cta" id="fav-empty-add">+ Add location</button>
           </div>
-          <div class="ph">
-            <h3 class="ph-title">⭐ Favourites · <span class="ph-sub">12 saved locations</span></h3>
-            <button class="btn btn-secondary">+ Add location</button>
+          <div class="ph" id="fav-ph">
+            <h3 class="ph-title">⭐ Favourites · <span class="ph-sub" id="fav-count-sub">12 saved locations</span></h3>
+            <button class="btn btn-primary" id="fav-add-toggle">+ Add location</button>
           </div>
-          <div id="fav-data">
-          <div class="fav-quick-grid">
-            <div class="fav-quick-card">
-              <div class="fav-quick-thumb">⛰️</div>
-              <div class="fav-quick-body"><div class="fav-quick-name">Mt Whitney Trailhead</div><div class="fav-quick-loc">📍 36.5786°N · 118.2923°W · Lone Pine, CA</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏞️ Park</span></div></div>
+          <div class="fav-toolbar">
+            <input type="text" class="fav-search" placeholder="🔍 Search favourites…" aria-label="Search favourites" id="fav-search-input">
+            <select class="fav-sort" aria-label="Sort favourites" id="fav-sort-select">
+              <option value="name-asc">Name A → Z</option>
+              <option value="name-desc">Name Z → A</option>
+              <option value="recent">Most Recent</option>
+              <option value="distance-asc">Distance ↑</option>
+              <option value="distance-desc">Distance ↓</option>
+            </select>
+          </div>
+          <div class="fav-add-form" id="fav-add-form" hidden>
+            <div class="fav-form-grid">
+              <input class="fav-input" placeholder="Name" id="fav-add-name">
+              <input class="fav-input" placeholder="Region / Country" id="fav-add-region">
+              <input class="fav-input" placeholder="Latitude" id="fav-add-lat">
+              <input class="fav-input" placeholder="Longitude" id="fav-add-lon">
+              <input class="fav-input" placeholder="Tags (comma separated)" id="fav-add-tags">
+              <input class="fav-input" placeholder="Wikipedia URL (optional)" id="fav-add-wiki">
+              <div class="fav-form-actions">
+                <button class="btn btn-secondary" id="fav-add-cancel">Cancel</button>
+                <button class="btn btn-primary" id="fav-add-save">💾 Save favourite</button>
+              </div>
             </div>
-            <div class="fav-quick-card">
-              <div class="fav-quick-thumb">🌲</div>
-              <div class="fav-quick-body"><div class="fav-quick-name">Half Dome · Yosemite</div><div class="fav-quick-loc">📍 37.7459°N · 119.5332°W · Yosemite NP</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">🏞️ Park</span><span class="chip" style="font-size: 9px;">🥾 Day hike</span></div></div>
+          </div>
+          <div class="fav-card-grid" id="fav-data">
+            <div class="fav-card selected" data-id="1" data-lat="36.5786" data-lon="-118.2923">
+              <div class="fav-card-img">
+                <img src="https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=400&q=80" alt="Mt Whitney" onerror="this.parentNode.innerHTML='<span class=\\'fav-emoji-fallback\\'>⛰️</span>'">
+              </div>
+              <div class="fav-card-body">
+                <div class="fav-card-header">
+                  <div class="fav-card-name">Mt Whitney Trailhead</div>
+                  <div class="fav-card-actions">
+                    <button class="fav-action-btn" aria-label="Edit" data-action="edit">✏️</button>
+                    <button class="fav-action-btn danger" aria-label="Delete" data-action="delete">🗑️</button>
+                  </div>
+                </div>
+                <div class="fav-card-loc">📍 Lone Pine, CA · 36.5786°N · 118.2923°W</div>
+                <div class="fav-card-meta">
+                  <span class="fav-dist">📍 380 km</span>
+                  <a href="https://en.wikipedia.org/wiki/Mount_Whitney" target="_blank" class="fav-wiki-link">🌐 Wikipedia</a>
+                </div>
+                <div class="fav-card-tags">
+                  <span class="chip" style="font-size: 9px;">⛰️ Peak</span>
+                  <span class="chip" style="font-size: 9px;">🏞️ Park</span>
+                </div>
+                <div class="fav-wiki-excerpt">
+                  <strong>Wikipedia:</strong> Mount Whitney is the highest mountain in the contiguous United States with an elevation of 4,421 m (14,505 ft). It is located in the Sierra Nevada mountains of California.
+                </div>
+              </div>
             </div>
-            <div class="fav-quick-card">
-              <div class="fav-quick-thumb">🍂</div>
-              <div class="fav-quick-body"><div class="fav-quick-name">Maple Pass Loop</div><div class="fav-quick-loc">📍 48.4945°N · 120.7262°W · North Cascades</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🍂 Autumn</span></div></div>
+            <div class="fav-card" data-id="2" data-lat="37.7459" data-lon="-119.5332">
+              <div class="fav-card-img">
+                <img src="https://images.unsplash.com/photo-1536510648852-7d5b8f8a8e0d?auto=format&fit=crop&w=400&q=80" alt="Yosemite Valley" onerror="this.parentNode.innerHTML='<span class=\\'fav-emoji-fallback\\'>🌲</span>'">
+              </div>
+              <div class="fav-card-body">
+                <div class="fav-card-header">
+                  <div class="fav-card-name">Half Dome · Yosemite</div>
+                  <div class="fav-card-actions">
+                    <button class="fav-action-btn" aria-label="Edit" data-action="edit">✏️</button>
+                    <button class="fav-action-btn danger" aria-label="Delete" data-action="delete">🗑️</button>
+                  </div>
+                </div>
+                <div class="fav-card-loc">📍 Yosemite NP · 37.7459°N · 119.5332°W</div>
+                <div class="fav-card-meta">
+                  <span class="fav-dist">📍 270 km</span>
+                  <a href="https://en.wikipedia.org/wiki/Half_Dome" target="_blank" class="fav-wiki-link">🌐 Wikipedia</a>
+                </div>
+                <div class="fav-card-tags">
+                  <span class="chip" style="font-size: 9px;">🏞️ Park</span>
+                  <span class="chip" style="font-size: 9px;">🥾 Day hike</span>
+                </div>
+                <div class="fav-wiki-excerpt">
+                  <strong>Wikipedia:</strong> Half Dome is a granite dome at the eastern end of Yosemite Valley in Yosemite National Park, California. It is a popular hiking and rock climbing destination.
+                </div>
+              </div>
             </div>
-            <div class="fav-quick-card">
-              <div class="fav-quick-thumb">🏕️</div>
-              <div class="fav-quick-body"><div class="fav-quick-name">Enchantments TH</div><div class="fav-quick-loc">📍 47.4719°N · 120.7878°W · Wenatchee NF</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏕️ Permit</span></div></div>
+            <div class="fav-card" data-id="3" data-lat="48.4945" data-lon="-120.7262">
+              <div class="fav-card-img">
+                <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80" alt="Maple Pass" onerror="this.parentNode.innerHTML='<span class=\\'fav-emoji-fallback\\'>🍂</span>'">
+              </div>
+              <div class="fav-card-body">
+                <div class="fav-card-header">
+                  <div class="fav-card-name">Maple Pass Loop</div>
+                  <div class="fav-card-actions">
+                    <button class="fav-action-btn" aria-label="Edit" data-action="edit">✏️</button>
+                    <button class="fav-action-btn danger" aria-label="Delete" data-action="delete">🗑️</button>
+                  </div>
+                </div>
+                <div class="fav-card-loc">📍 North Cascades · 48.4945°N · 120.7262°W</div>
+                <div class="fav-card-meta">
+                  <span class="fav-dist">📍 890 km</span>
+                  <a href="https://en.wikipedia.org/wiki/Maple_Pass_Loop" target="_blank" class="fav-wiki-link">🌐 Wikipedia</a>
+                </div>
+                <div class="fav-card-tags">
+                  <span class="chip" style="font-size: 9px;">⛰️ Peak</span>
+                  <span class="chip" style="font-size: 9px;">🍂 Autumn</span>
+                </div>
+                <div class="fav-wiki-excerpt">
+                  <strong>Wikipedia:</strong> Maple Pass Loop is a popular hiking trail in the Okanogan-Wenatchee National Forest of Washington state, known for its views of the Cascade Mountains and alpine lakes.
+                </div>
+              </div>
+            </div>
+            <div class="fav-card" data-id="4" data-lat="47.4719" data-lon="-120.7878">
+              <div class="fav-card-img">
+                <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=400&q=80" alt="Enchantments" onerror="this.parentNode.innerHTML='<span class=\\'fav-emoji-fallback\\'>🏕️</span>'">
+              </div>
+              <div class="fav-card-body">
+                <div class="fav-card-header">
+                  <div class="fav-card-name">Enchantments TH</div>
+                  <div class="fav-card-actions">
+                    <button class="fav-action-btn" aria-label="Edit" data-action="edit">✏️</button>
+                    <button class="fav-action-btn danger" aria-label="Delete" data-action="delete">🗑️</button>
+                  </div>
+                </div>
+                <div class="fav-card-loc">📍 Wenatchee NF · 47.4719°N · 120.7878°W</div>
+                <div class="fav-card-meta">
+                  <span class="fav-dist">📍 800 km</span>
+                  <a href="https://en.wikipedia.org/wiki/The_Enchantments" target="_blank" class="fav-wiki-link">🌐 Wikipedia</a>
+                </div>
+                <div class="fav-card-tags">
+                  <span class="chip" style="font-size: 9px;">⛰️ Peak</span>
+                  <span class="chip" style="font-size: 9px;">🏕️ Permit</span>
+                </div>
+                <div class="fav-wiki-excerpt">
+                  <strong>Wikipedia:</strong> The Enchantments is a region in the Alpine Lakes Wilderness of Washington state, featuring stunning alpine scenery, granite peaks, and over 700 alpine lakes.
+                </div>
+              </div>
             </div>
           </div>
         </div><!-- /#fav-data -->

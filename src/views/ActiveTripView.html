@@ -1322,4 +1322,132 @@
   @media (prefers-reduced-motion: reduce) {
     .at-weather-spark .at-spark-svg polyline { animation: none; stroke-dashoffset: 0; }
   }
+
+  /* ── Trip header: route pills (origin → destination) ───────────── */
+  .at-trip-route {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 8px; font-size: 11px;
+  }
+  .at-route-pt {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px;
+    background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08);
+    font-family: 'Outfit', sans-serif; font-weight: 800; color: var(--text-primary, #f8fafc);
+  }
+  .at-route-pt .ic { font-size: 12px; }
+  .at-route-pt .co { font-weight: 600; color: var(--text-tertiary, #64748b); font-size: 9px; }
+  .at-route-arrow { color: var(--shell-chroma, #06b6d4); font-size: 13px; font-weight: 900; }
+
+  /* ── Trip header: weather block ─────────────────────────────────── */
+  .at-trip-weather {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 14px; border-radius: 14px; margin-top: 10px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.1), rgba(15,23,42,0.4));
+    border: 1px solid rgba(255,255,255,0.08); cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .at-trip-weather:hover {
+    border-color: rgba(6,182,212,0.25);
+    background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(15,23,42,0.5));
+  }
+  .at-trip-weather .wx-ico { font-size: 40px; line-height: 1; }
+  .at-trip-weather .wx-temp {
+    font-family: 'Outfit', sans-serif; font-weight: 850;
+    font-size: 26px; color: var(--text-primary, #f8fafc); line-height: 1;
+  }
+  .at-trip-weather .wx-temp .lo {
+    font-size: 14px; font-weight: 700; color: var(--text-tertiary, #64748b);
+  }
+  .at-trip-weather .wx-desc {
+    font-size: 11px; color: var(--text-secondary, #94a3b8);
+    margin-top: 3px; white-space: nowrap;
+  }
+  .at-trip-weather .wx-warn { display: flex; gap: 5px; margin-top: 5px; }
+  .at-trip-wx-chip {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 7px; border-radius: 999px;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.3px;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .at-trip-wx-chip.high {
+    background: rgba(239,68,68,0.14); border: 1px solid rgba(239,68,68,0.4); color: #ff7675;
+  }
+  .at-trip-wx-chip.med {
+    background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.4); color: #f59e0b;
+  }
+  .at-trip-wx-chip:hover { transform: translateY(-1px); }
+
+  /* ── Trip header: ⋯ more menu ───────────────────────────────────── */
+  .at-trip-more { position: relative; display: inline-flex; }
+  .at-trip-more-btn {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary, #94a3b8);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 16px; transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .at-trip-more-btn:hover {
+    color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18);
+  }
+  .at-trip-more-menu {
+    position: absolute; top: calc(100% + 6px); right: 0;
+    background: rgba(15,23,42,0.96); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; padding: 6px; min-width: 170px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5); z-index: 50; display: none;
+  }
+  .at-trip-more-menu.open { display: block; }
+  .at-trip-more-item {
+    display: flex; align-items: center; gap: 8px;
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    background: transparent; border: none; color: var(--text-primary, #f8fafc);
+    font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+    text-align: left;
+  }
+  .at-trip-more-item:hover { background: rgba(255,255,255,0.06); }
+
+  /* ── Trip state badge ───────────────────────────────────────────── */
+  .at-trip-state-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 999px;
+    font-size: 9px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.6px; flex-shrink: 0;
+  }
+  .at-trip-state-badge.active {
+    background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3);
+    color: var(--success, #10b981);
+  }
+  .at-trip-state-badge.active::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--success, #10b981);
+    animation: at-pulse 2s infinite ease-in-out;
+  }
+  .at-trip-state-badge.pre-deploy {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-trip-state-badge.complete {
+    background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3);
+    color: var(--warning, #f59e0b);
+  }
+
+  /* ── Progress bar in strip ──────────────────────────────────────── */
+  .at-progress {
+    flex: 1; min-width: 80px; height: 8px;
+    background: rgba(255,255,255,0.05); border-radius: 99px;
+    overflow: hidden; position: relative;
+  }
+  .at-progress .bar {
+    position: absolute; inset: 0 35% 0 0;
+    background: linear-gradient(90deg, var(--shell-chroma, #06b6d4) 0%, #3b82f6 100%);
+    box-shadow: 0 0 10px rgba(6,182,212,0.5); transition: right 0.5s ease;
+  }
+  .at-progress-num {
+    font-family: 'Outfit', sans-serif; font-weight: 850;
+    font-size: 11px; color: var(--text-primary, #f8fafc);
+    margin-left: 8px; flex-shrink: 0;
+  }
+
+  /* ── chip.ok variant for strip ──────────────────────────────────── */
+  .at-chip-ok .dot { background: var(--success, #10b981); box-shadow: 0 0 6px rgba(16,185,129,0.6); }
 </style>
