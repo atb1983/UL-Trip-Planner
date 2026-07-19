@@ -49,8 +49,6 @@
         '<span class="w-title" id="qa-widget-title" data-i18n="dashboard.widget.quickAction.title"></span>' +
       '</div>' +
       '<div class="qa-widget-body">' +
-        '<h2 class="qa-widget-title" data-i18n="dashboard.widget.quickAction.heading"></h2>' +
-        '<p class="qa-widget-sub" data-i18n="dashboard.widget.quickAction.sub"></p>' +
         '<button type="button" class="qa-widget-cta" id="qa-widget-cta-start" ' +
                 'aria-label="Open Trip Designer to plan new adventure">' +
           '<span data-i18n="dashboard.widget.quickAction.cta"></span>' +

@@ -44,72 +44,6 @@
 // Hero block lives at the top of the canvas (grid-area: header via .dashboard-hero
 // class). Widget grid lives below (3-col responsive).
 
-// --- P2.7 PR-N: delegate achievements to AchievementRepository ---------
-// Before P2.7, the 12 badges were hardcoded with 7 earned / 5 locked.
-// Now AchievementRepository.computeFromLogs(logs) evaluates each badge
-// against the user's actual trip history. The emoji + titleKey metadata
-// still lives here for the grid renderer (keeps display separate from
-// business logic).
-function globalGetDashboardAchievements() {
-  // Default emoji + titleKey map — used when AchievementRepository is
-  // not available (pre-load, test sandbox, build failure).
-  var DEFAULTS = [
-    { id: 'first_trip',      emoji: '\uD83E\uDD7E', titleKey: 'dashboard.inspector.achievements.badges.first_trip'      },
-    { id: 'ten_trips',       emoji: '\uD83D\uDD1F', titleKey: 'dashboard.inspector.achievements.badges.ten_trips'       },
-    { id: 'hundred_km',      emoji: '\uD83D\uDCAF', titleKey: 'dashboard.inspector.achievements.badges.hundred_km'       },
-    { id: 'ul_pioneer',      emoji: '\u26A1',       titleKey: 'dashboard.inspector.achievements.badges.ul_pioneer'       },
-    { id: 'pathfinder',      emoji: '\uD83E\uDDED', titleKey: 'dashboard.inspector.achievements.badges.pathfinder'      },
-    { id: 'multi_day',       emoji: '\uD83C\uDF19', titleKey: 'dashboard.inspector.achievements.badges.multi_day'       },
-    { id: 'storm_watcher',   emoji: '\u26C8\uFE0F', titleKey: 'dashboard.inspector.achievements.badges.storm_watcher'   },
-    { id: 'pioneer',         emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.pioneer'         },
-    { id: 'five_hundred_km', emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.five_hundred_km' },
-    { id: 'summit_master',   emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.summit_master'   },
-    { id: 'year_round',      emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.year_round'      },
-    { id: 'legend',          emoji: '\uD83D\uDD12', titleKey: 'dashboard.inspector.achievements.badges.legend'          },
-  ];
-
-  if (typeof window === 'undefined') {
-    return DEFAULTS.map(function (d) { return { id: d.id, emoji: d.emoji, titleKey: d.titleKey, earned: false }; });
-  }
-
-  try {
-    var repo = window.AchievementRepository;
-    if (repo && typeof repo.getAll === 'function') {
-      var badges = repo.getAll();
-      if (Array.isArray(badges) && badges.length > 0) return badges;
-    }
-  } catch (_) { /* fall through to defaults */ }
-
-  return DEFAULTS.map(function (d) { return { id: d.id, emoji: d.emoji, titleKey: d.titleKey, earned: false }; });
-}
-
-var TIPS = [
-  { id: 'preset',  ico: '\uD83E\uDD7E', bodyKey: 'dashboard.inspector.tips.preset.body'  },
-  { id: 'home',    ico: '\uD83D\uDCCD', bodyKey: 'dashboard.inspector.tips.home.body'    },
-  { id: 'weather', ico: '\uD83D\uDD11', bodyKey: 'dashboard.inspector.tips.weather.body' },
-];
-function globalGetDashboardTips() { return TIPS.slice(); }
-
-// Best-effort probe for an OpenWeather API key. Mirrors the same defensive
-// pattern used by ConditionsWidget / globalGetDashboardHeroStats so a
-// missing surface (test sandbox, private browsing, localStorage quota
-// errors) doesn't throw.
-function globalHasOpenWeatherKey() {
-  if (typeof window === 'undefined') return false;
-  try {
-    const keys = window.localStorage && window.localStorage.getItem('td_api_keys');
-    if (keys) {
-      try {
-        const parsed = JSON.parse(keys);
-        if (parsed && typeof parsed === 'object' && parsed.openweather && String(parsed.openweather).trim()) return true;
-      } catch (_) { /* parse errors fall through to legacy */ }
-    }
-    const legacy = window.localStorage && window.localStorage.getItem('openweather_key');
-    if (legacy && String(legacy).trim()) return true;
-  } catch (_) { /* swallow */ }
-  return false;
-}
-
 // Read the in-progress Trip Designer draft from the canonical localStorage
 // key (td_shell_designer_draft, pinned by TripDesignerView P4.1). Returns
 // the parsed draft object, or null when none exists / unreadable. Used by
@@ -142,10 +76,6 @@ var HERO_TEMPLATE = `
           <span class="num" data-bind="total-km">0</span>
           <span data-i18n="dashboard.hero.chip.totalDist"></span>
         </span>
-        <button type="button" class="dashboard-chip dashboard-chip-toggle" id="dashboard-hero-details-toggle" aria-expanded="false" aria-controls="dashboard-hero-details-row">
-          <span data-i18n="dashboard.hero.toggle.details">Details</span>
-          <span class="caret" aria-hidden="true">▾</span>
-        </button>
       </div>
       <div class="hero-details-row" id="dashboard-hero-details-row" hidden aria-hidden="true">
         <span class="dashboard-chip">
@@ -156,21 +86,6 @@ var HERO_TEMPLATE = `
         <span class="dashboard-chip">
           <span class="emoji" aria-hidden="true">🏆</span>
           <span class="num" data-bind="level">Scout</span>
-        </span>
-        <span class="dashboard-chip" data-i18n-chip="home">
-          <span class="emoji" aria-hidden="true">📍</span>
-          <span data-i18n="dashboard.hero.chip.home"></span>
-        </span>
-        <span class="dashboard-chip" id="dashboard-hero-location-chip">
-          <span class="emoji" aria-hidden="true">📍</span>
-          <span data-bind="hero-location">--</span>
-        </span>
-          <span class="dashboard-chip" id="dashboard-hero-sunrise-chip">
-            <span class="emoji" aria-hidden="true">☀️</span>
-            <span data-i18n="dashboard.hero.chip.sunrise"></span> <span data-bind="hero-sunrise">--:--</span>
-          </span>
-        <span class="dashboard-chip" id="dashboard-hero-sync-chip">
-          <span data-bind="hero-sync">synced</span>
         </span>
       </div>
     </div>
@@ -186,6 +101,7 @@ var HERO_TEMPLATE = `
           <button type="button" class="dashboard-dropdown-item" role="menuitem" id="dashboard-btn-import"><span data-i18n="dashboard.hero.action.import"></span></button>
         </div>
       </div>
+      <button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize" style="margin-left:8px">⚙️</button>
     </div>
   </div>
 </section>
@@ -219,68 +135,6 @@ var WIDGET_GRID_TEMPLATE = `
 // DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE (concatenated at
 // mount time). Kept as separate consts so the hero test surface remains
 // stable + widget slot IDs are visibly anchored in their own block.
-
-// D.9 PR-N — Hero Details toggle handler. Self-invoking; uses
-// MutationObserver to detect when the toggle button is added to the DOM
-// (handles SPA view swaps correctly). The `dataset.d9Wired` flag prevents
-// double-wiring on repeated observer triggers. Always persists to
-// localStorage regardless of viewport (mobile still forces-collapsed on
-// initial load via checkMobile()).
-(function tdWireHeroDetailsToggle() {
-  if (typeof document === 'undefined' || typeof window === 'undefined') return;
-  var STORAGE_KEY = 'dashboard_hero_details_expanded';
-  function checkMobile() {
-    return (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
-      ? window.matchMedia('(max-width: 600px)').matches
-      : false;
-  }
-  function applyInitialState(btn, row) {
-    var mobile = checkMobile();
-    var stored = false;
-    if (!mobile) {
-      try { stored = window.localStorage && window.localStorage.getItem(STORAGE_KEY) === 'true'; } catch (_) {}
-    }
-    btn.setAttribute('aria-expanded', stored ? 'true' : 'false');
-    row.hidden = !stored;
-    row.setAttribute('aria-hidden', stored ? 'false' : 'true');
-  }
-  function wireToggle(btn) {
-    if (!btn || btn.dataset.d9Wired === 'true') return;
-    var row = document.getElementById('dashboard-hero-details-row');
-    if (!row) return;
-    applyInitialState(btn, row);
-    btn.addEventListener('click', function () {
-      var expanded = btn.getAttribute('aria-expanded') === 'true';
-      var next = !expanded;
-      btn.setAttribute('aria-expanded', next ? 'true' : 'false');
-      row.hidden = !next;
-      row.setAttribute('aria-hidden', next ? 'false' : 'true');
-      // Always persist — the toggle remembers its state regardless of viewport.
-      try { window.localStorage.setItem(STORAGE_KEY, next ? 'true' : 'false'); } catch (_) {}
-    });
-    btn.dataset.d9Wired = 'true';
-  }
-  // Initial pass (in case the dashboard is already mounted when the IIFE runs).
-  var initialBtn = document.getElementById('dashboard-hero-details-toggle');
-  if (initialBtn) wireToggle(initialBtn);
-  // MutationObserver: detect when the button is added to DOM (SPA view swap).
-  if (typeof MutationObserver !== 'undefined') {
-    var observer = new MutationObserver(function () {
-      var btn = document.getElementById('dashboard-hero-details-toggle');
-      if (btn && btn.dataset.d9Wired !== 'true') wireToggle(btn);
-    });
-    observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
-  } else {
-    // Fallback: poll (older browsers without MutationObserver).
-    var attempts = 0;
-    var interval = setInterval(function () {
-      attempts++;
-      var btn = document.getElementById('dashboard-hero-details-toggle');
-      if (btn) wireToggle(btn);
-      if (attempts > 50) clearInterval(interval);
-    }, 100);
-  }
-})();
 
 // D.10 PR-N — Hero More-actions dropdown handler. Self-invoking; uses
 // MutationObserver to detect when the ⋯ button is added to the DOM
@@ -429,51 +283,16 @@ var WIDGET_GRID_TEMPLATE = `
       if (attempts > 50) clearInterval(interval);
     }, 100);
   }
-})();// --- P2.5 polish: canvas head (filter pills + Customize) + 4-card inspector pane ---
-// CANVAS_HEAD_TEMPLATE is composed ABOVE the hero so the orchestrator
-// can show the dashboard title + filter pills above the welcome hero.
-// DASH_INSPECTOR_TEMPLATE is the 4-card right column (Lifetime Stats,
-// Achievements, Today's Tips, Sponsor).
-var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2><div class="canvas-tools" id="dashboard-canvas-tools"><button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button><button type="button" class="pill" data-filter="cond" data-i18n="dashboard.canvas.filter.cond"></button><button type="button" class="pill" data-filter="gear" data-i18n="dashboard.canvas.filter.gear"></button><button type="button" class="pill" data-filter="activity" data-i18n="dashboard.canvas.filter.activity"></button><button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize"></button></div></div>';
-var LIFETIME_STATS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83c\udfc6</span><span class="title" data-i18n="dashboard.inspector.lifetimeStats.title"></span></div><span class="ic" data-i18n="dashboard.inspector.lifetimeStats.tier"></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.trips"></span><span class="val"><strong data-bind="insp-stats-trips">0</strong></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.distance"></span><span class="val"><strong data-bind="insp-stats-distance">0</strong><span class="u">km</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.elevation"></span><span class="val"><strong data-bind="insp-stats-elevation">0</strong><span class="u">m</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.longest"></span><span class="val"><strong data-bind="insp-stats-longest">0</strong><span class="u">d</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.ulBase"></span><span class="val"><strong data-bind="insp-stats-ul-base">0</strong><span class="u">kg</span></span></div><div class="stat-row"><span class="lbl" data-i18n="dashboard.inspector.lifetimeStats.activeSince"></span><span class="val"><strong data-bind="insp-stats-active-since">--</strong></span></div></div>';
-var ACHIEVEMENTS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83c\udfc5</span><span class="title" data-i18n="dashboard.inspector.achievements.title"></span></div><span class="ic"><span data-bind="ach-count-earned">7</span> <span data-i18n="dashboard.inspector.achievements.counter"></span></span></div><div class="ach-grid" role="list" id="dash-ach-grid"></div></div>';
-var TIPS_CARD_TEMPLATE = '<div class="insp-card"><div class="insp-head"><div class="h"><span class="emoji">\ud83d\udca1</span><span class="title" data-i18n="dashboard.inspector.tips.title"></span></div><span class="ic" data-i18n="dashboard.inspector.tips.pill"></span></div><div class="tip" data-bind="tip-item" data-tip-id="preset"><span class="tip-ico">\ud83e\udd7e</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.preset.body"></div></div><div class="tip" data-bind="tip-item" data-tip-id="home"><span class="tip-ico">\ud83d\udccd</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.home.body"></div></div><div class="tip" data-bind="tip-item" data-tip-id="weather"><span class="tip-ico">\ud83d\udd11</span><div class="tip-body" data-bind="tip-body" data-i18n="dashboard.inspector.tips.weather.body"></div></div></div>';
-var SPONSOR_CARD_TEMPLATE = '<div class="insp-card sponsor-card"><div class="sponsor-row"><div class="sponsor-emoji">☕</div><div class="sponsor-body"><div class="sponsor-title" data-i18n="dashboard.inspector.sponsor.title"></div><p class="sponsor-sub" data-i18n="dashboard.inspector.sponsor.body"></p></div><a class="sponsor-cta" id="dash-sponsor-link" target="_blank" rel="noopener" data-i18n-href="dashboard.inspector.sponsor.url"><span data-i18n="dashboard.inspector.sponsor.cta"></span></a></div></div>';
-// Scoped name (DASH_*) avoids `var DASH_INSPECTOR_TEMPLATE` collision with the
-// same-named `var DASH_INSPECTOR_TEMPLATE` declared in TripDesignerView.mjs.
-// Vite's minifier rewrites both `var`s to `const` in public/index.html,
-// which produces `SyntaxError: redeclaration of const DASH_INSPECTOR_TEMPLATE`
-// at console-load time. Scoping the name prevents the collision.
-var DASH_INSPECTOR_TEMPLATE = LIFETIME_STATS_CARD_TEMPLATE + ACHIEVEMENTS_CARD_TEMPLATE + TIPS_CARD_TEMPLATE + SPONSOR_CARD_TEMPLATE;
-
-// --- P2.11: Inspector slot migration ---
-// When the shell's #shell-inspector slot is available, the dashboard renders
-// the canvas only (full width) and pushes the 4-card inspector into the
-// shell slot via globalRightInspector.setContent() + .open(). This matches
-// proposal/dashboard_mockup.html where the inspector is a shell-level grid
-// column (grid-template-columns: 56px 1fr 420px).
-//
-// When the slot is missing (test sandbox, minimal env), the fallback template
-// wraps the canvas + inspector in .dashboard-view-wrapper (the pre-P2.11
-// 2-col layout) so the dashboard never shows a blank right pane.
+})();var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2><div class="canvas-tools" id="dashboard-canvas-tools"><button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button><button type="button" class="pill" data-filter="cond" data-i18n="dashboard.canvas.filter.cond"></button><button type="button" class="pill" data-filter="gear" data-i18n="dashboard.canvas.filter.gear"></button><button type="button" class="pill" data-filter="activity" data-i18n="dashboard.canvas.filter.activity"></button></div></div>';
 
 // --- P2.12: Hero-to-header split ---
-// HERO_TEMPLATE is now mounted into the shell's dedicated #shell-header
-// slot (grid-area: "header", spans all 3 columns above rail/canvas/inspector)
-// instead of staying inside the canvas column. Mirrors
-// proposal/dashboard_mockup.html's `<section class="hero">` which sits
-// above the rail/canvas/inspector row. Without this split the inspector
-// column — a sibling of canvas in the same grid row — extends to the
-// top of the canvas row, visually "taking space" of the hero even though
-// they share zero pixels.
-//
+// HERO_TEMPLATE is mounted into the shell's #shell-header slot (grid-area: "header").
 // DASHBOARD_HEADER_TEMPLATE  → just HERO_TEMPLATE (rendered into #shell-header).
 // DASHBOARD_CANVAS_TEMPLATE → CANVAS_HEAD + WIDGET_GRID (rendered into #shell-canvas).
 // DASHBOARD_TEMPLATE         → concatenation of both (kept for the no-shell fallback).
 var DASHBOARD_HEADER_TEMPLATE = HERO_TEMPLATE;
 var DASHBOARD_CANVAS_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
 var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + WIDGET_GRID_TEMPLATE + '</div>';
-var DASHBOARD_TEMPLATE_FALLBACK = '<div class="dashboard-view-wrapper">' + DASHBOARD_TEMPLATE + '<aside id="dashboard-inspector" class="dashboard-inspector">' + DASH_INSPECTOR_TEMPLATE + '</aside></div>';
 
 // ─── Shell slot helpers ────────────────────────────────────────────────────
 // P2.12 cross-view helper: clear the shell's #shell-header slot so the
@@ -722,10 +541,6 @@ function globalMountDashboardView(canvasEl, props) {
   const stats = props.stats || globalGetDashboardHeroStats();
   const locale = props.locale || detectLocale();
 
-  // --- P2.11: Inspector slot migration ---
-  // Prefer the shell's #shell-inspector grid column. Fallback to inline
-  // rendering inside .dashboard-view-wrapper when the slot is missing.
-  const hasInspectorSlot = (typeof window !== 'undefined' && window.globalRightInspector && window.globalRightInspector.container);
   // --- P2.12: Hero-to-header slot probe ---
   // When the shell's #shell-header slot is present, the canvas template
   // is split (hero goes to header, canvas head + widgets stay in canvas).
@@ -733,9 +548,7 @@ function globalMountDashboardView(canvasEl, props) {
   // concatenated DASHBOARD_TEMPLATE so all selectors still resolve
   // inside the canvas element exactly as before.
   const hasShellHeaderSlot = !!document.getElementById('shell-header');
-  const template = hasInspectorSlot
-    ? (hasShellHeaderSlot ? DASHBOARD_CANVAS_TEMPLATE : DASHBOARD_TEMPLATE)
-    : DASHBOARD_TEMPLATE_FALLBACK;
+  const template = hasShellHeaderSlot ? DASHBOARD_CANVAS_TEMPLATE : DASHBOARD_TEMPLATE;
 
   // Apply i18n first so the final innerHTML is locale-correct.
   const localized = applyI18n(template, locale);
@@ -769,28 +582,6 @@ function globalMountDashboardView(canvasEl, props) {
   // fallback / no-shell envs → canvasEl (hero still inline there).
   const heroRoot = headerEl || canvasEl;
 
-  // If the inspector slot is available, push the inspector content there
-  // and open the slot. The shell's CSS handles the 420px width transition.
-  let inspectorRoot = null;
-  if (hasInspectorSlot) {
-    try {
-      window.globalRightInspector.setContent(DASH_INSPECTOR_TEMPLATE);
-      window.globalRightInspector.open();
-      inspectorRoot = window.globalRightInspector.container;
-      // Apply the dashboard-inspector class so the card + scrollbar CSS
-      // in DashboardView.html applies to the shell slot too.
-      if (inspectorRoot && typeof inspectorRoot.classList.add === 'function') {
-        inspectorRoot.classList.add('dashboard-inspector');
-      }
-    } catch (_) { /* fall through to fallback query below */ }
-  }
-  // Query root for inspector wiring:
-  //   slot path    → #shell-inspector (full DOM, nested querySelector works)
-  //   fallback path → canvasEl (inspector is inline inside canvas, mock
-  //                   container supports nested selectors unlike the
-  //                   makeMockNode proxy returned by querySelector)
-  const inspectorQueryRoot = hasInspectorSlot ? inspectorRoot : canvasEl;
-
   // Mutate the post-render DOM:
   // - Add the time-of-day gradient class to the h1.
   // - Set the hero emoji.
@@ -816,17 +607,6 @@ function globalMountDashboardView(canvasEl, props) {
   if (kmEl) kmEl.textContent = String(stats.totalKm);
   const levelEl = heroRoot.querySelector('[data-bind="level"]');
   if (levelEl) levelEl.textContent = stats.level;
-
-  // Populate expanded hero detail chips.
-  const locationEl = heroRoot.querySelector('#dashboard-hero-location-chip [data-bind="hero-location"]');
-  if (locationEl) locationEl.textContent = getHomeLocationName();
-  const sunriseEl = heroRoot.querySelector('#dashboard-hero-sunrise-chip [data-bind="hero-sunrise"]');
-  if (sunriseEl) {
-    var sunrise = computeSunrise();
-    if (sunrise) sunriseEl.textContent = sunrise;
-  }
-  const syncEl = heroRoot.querySelector('#dashboard-hero-sync-chip [data-bind="hero-sync"]');
-  if (syncEl) syncEl.textContent = 'synced';
 
   // Banners rendering logic based on active scenario or real state
   if (typeof window.globalRenderScenarioBanners === 'function') {
@@ -1115,7 +895,7 @@ function globalMountDashboardView(canvasEl, props) {
 
   // D.4 PR-N — Customize button: opens the Preferences panel in the
   // inspector slot (or falls back to the legacy preferences modal).
-  const customizeBtn = canvasEl.querySelector('#dashboard-btn-customize');
+  const customizeBtn = heroRoot.querySelector('#dashboard-btn-customize');
   if (customizeBtn && typeof customizeBtn.addEventListener === 'function') {
     customizeBtn.addEventListener('click', function () {
       try {
@@ -1177,87 +957,6 @@ function globalMountDashboardView(canvasEl, props) {
     });
   } catch (_) { /* swallow */ }
 
-  // Inspector pane post-mount: achievements grid + lifetime stats + tips
-  // + sponsor href. Defensive try/catch wraps so any DOM mutation failure
-  // doesn't crash the whole dashboard mount. Queries target `inspectorQueryRoot`
-  // (either #shell-inspector or canvasEl in the fallback path).
-
-  // Achievements grid: the grid container (#dash-ach-grid) is empty in
-  // ACHIEVEMENTS_CARD_TEMPLATE; we render the 12 badges here by walking
-  // ACHIEVEMENTS and assigning `.earned` vs `.locked` classes by data.
-  try {
-    const grid = inspectorQueryRoot ? inspectorQueryRoot.querySelector('#dash-ach-grid') : null;
-    if (grid) {
-      const items = globalGetDashboardAchievements();
-      let earnedCount = 0;
-      let html = '';
-      for (let i = 0; i < items.length; i++) {
-        const a = items[i];
-        if (a.earned) earnedCount++;
-        const cls = a.earned ? 'ach earned' : 'ach locked';
-        // Resolve title from i18nDict if present (defensive).
-        let titleText = a.id;
-        try {
-          if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[a.titleKey]) {
-            const dict = window.i18nDict[a.titleKey];
-            titleText = (dict && (dict[locale] || dict.en)) || a.id;
-          }
-        } catch (_) { /* ignore */ }
-        html += '<div class="' + cls + '" data-bind="ach-item" data-id="' + a.id + '" role="listitem" tabindex="0" aria-label="' + titleText + '" title="' + titleText + '">' + a.emoji + '</div>';
-      }
-      grid.innerHTML = html;
-      const earnedEl = inspectorQueryRoot ? inspectorQueryRoot.querySelector('[data-bind="ach-count-earned"]') : null;
-      if (earnedEl) earnedEl.textContent = String(earnedCount);
-    }
-  } catch (_) { /* swallow */ }
-
-  // P2.6 PR-N: Lifetime stats inspector — populate all 6 stat rows from
-  // UserStatsRepository. Before P2.6 only trips + distance were filled
-  // (from heroStats); elevation / longest / UL base / active-since were
-  // template defaults. Now the full repo shape drives every row.
-  try {
-    const repo = window.UserStatsRepository;
-    const full = (repo && typeof repo.get === 'function') ? repo.get() : null;
-    const setIns = function (bind, val) {
-      const el = inspectorQueryRoot ? inspectorQueryRoot.querySelector('[data-bind="' + bind + '"]') : null;
-      if (el) el.textContent = String(val != null ? val : (bind === 'insp-stats-active-since' ? '--' : '0'));
-    };
-    if (full) {
-      setIns('insp-stats-trips',        full.tripsCount);
-      setIns('insp-stats-distance',     full.totalKm);
-      setIns('insp-stats-elevation',    full.totalElevation);
-      setIns('insp-stats-longest',      full.longestTripDays);
-      setIns('insp-stats-ul-base',      full.avgBaseWeight);
-      setIns('insp-stats-active-since', full.activeSince ? full.activeSince.slice(0, 10) : '--');
-    }
-  } catch (_) { /* swallow */ }
-
-  // Tips — the applyI18n pass already filled each body with the locale-
-  // resolved string. The weather tip has 2 variants: one with the call-to-
-  // action ("needs OpenWeather key"), one for when the key IS set. We probe
-  // globalHasOpenWeatherKey() and swap the body variant when a key is set.
-  try {
-    if (globalHasOpenWeatherKey()) {
-      const weatherTipBody = inspectorQueryRoot ? inspectorQueryRoot.querySelector('[data-tip-id="weather"] [data-bind="tip-body"]') : null;
-      if (weatherTipBody && window.i18nDict) {
-        const variant = window.i18nDict['dashboard.inspector.tips.weather.body.hasKey'];
-        if (variant) {
-          weatherTipBody.innerHTML = (variant[locale] || variant.en || '');
-        }
-      }
-    }
-  } catch (_) { /* swallow */ }
-
-  // Sponsor CTA href — applyI18n doesn't process data-i18n-href, so we
-  // resolve the href manually here using the same i18n lookup pattern.
-  try {
-    const sponsorLink = inspectorQueryRoot ? inspectorQueryRoot.querySelector('#dash-sponsor-link') : null;
-    if (sponsorLink && window.i18nDict && window.i18nDict['dashboard.inspector.sponsor.url']) {
-      const urlDict = window.i18nDict['dashboard.inspector.sponsor.url'];
-      const url = urlDict[locale] || urlDict.en || '#';
-      sponsorLink.setAttribute('href', url);
-    }
-  } catch (_) { /* swallow */ }
 }
 
 /**

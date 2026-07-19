@@ -278,6 +278,32 @@
     color: var(--text-secondary);
     margin: 0;
   }
+  .sheet-empty-state {
+    text-align: center;
+    padding: 32px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 180px;
+  }
+  .sheet-empty-state h3 {
+    font-family: 'Outfit';
+    font-weight: 800;
+    font-size: 15px;
+    margin: 0;
+  }
+  .sheet-empty-state p {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 0;
+    max-width: 320px;
+    line-height: 1.5;
+  }
+  .sheet-empty-state .sheet-empty-cta {
+    margin-top: 6px;
+  }
   .widget .w-h .w-emoji { font-size: 16px; }
   .widget .w-h .w-title { font-family: 'Outfit'; font-weight: 800; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--text-secondary); }
   .widget .w-h .w-meta { margin-left: auto; font-size: 9.5px; color: var(--text-tertiary); font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; }
@@ -724,6 +750,7 @@
   .rail-sheet.fullscreen .rail-sheet-full .fs-ico { transform: rotate(180deg); }
   .rail-sheet.fullscreen .rail-sheet-full .fs-enter-label { display: none; }
   .rail-sheet.fullscreen .rail-sheet-full .fs-exit-label { display: inline; }
+  .rail-sheet.fullscreen .rail-sheet-full { display: none; }
 
   /* Condensed (default) vs full content: toggled by the fullscreen class. */
   .sheet-full-only { display: none; }
@@ -869,6 +896,53 @@
   .go-sim { display: flex; gap: 10px; align-items: center; background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-radius: 10px; padding: 10px 12px; }
   .muted { color: var(--text-tertiary); }
   @media (max-width: 720px) { .gc-two, .go-slot-grid, .go-ctx-fields { grid-template-columns: 1fr; } .go-compare { grid-template-columns: 1fr; } .go-compare-arrow { transform: rotate(90deg); } }
+
+  /* Gear Optimizer — view toggle (table vs compact digest) */
+  .go-view-switch { display: flex; gap: 4px; background: rgba(0,0,0,0.20); border-radius: 8px; padding: 4px; }
+  .go-view { background: transparent; border: none; color: var(--text-secondary); font-family: inherit; font-size: 11px; font-weight: 700; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  .go-view.on { background: rgba(6,182,212,0.18); color: var(--accent); }
+  .go-view-pane { display: none; }
+
+  /* Gear Optimizer — enable/disable rule toggle */
+  .go-enabled-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
+  .go-enabled-toggle input { accent-color: var(--accent); width: 14px; height: 14px; }
+  .go-row.disabled { opacity: 0.45; }
+  .go-row.disabled .go-cell { text-decoration: line-through; text-decoration-color: rgba(255,255,255,0.15); }
+
+  /* Gear Closet — bulk actions bar */
+  .gc-bulk-bar { display: none; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.22); border-radius: 10px; margin-bottom: 12px; font-size: 12px; }
+  .gc-bulk-bar.open { display: flex; }
+  .gc-bulk-count { font-weight: 800; color: var(--accent); }
+  .gc-bulk-actions { display: flex; gap: 6px; margin-left: auto; }
+  .gc-checkbox { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .gc-row.selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .gc-row.selected { background: rgba(6,182,212,0.06) !important; }
+
+  /* Gear Closet — sort controls */
+  .gc-sort-select { background: rgba(0,0,0,0.30); border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; padding: 6px 10px; color: var(--text-secondary); font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; outline: none; }
+  .gc-sort-select option { background: var(--bg-mid); color: var(--text-primary); }
+
+  /* Optimizer row actions — larger hit area */
+  .go-actions { white-space: nowrap; display: flex; gap: 4px; }
+  .go-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease; }
+  .go-ic:hover { background: rgba(255,255,255,0.05); color: var(--text-primary); }
+  .go-ic.danger:hover { background: rgba(239,68,68,0.14); color: #fca5a5; border-color: rgba(239,68,68,0.3); }
+
+  /* Swap dialog — weight delta */
+  .go-delta { font-size: 11px; font-weight: 800; margin-top: 2px; }
+  .go-delta.negative { color: var(--success); }
+  .go-delta.positive { color: var(--critical); }
+  .go-delta.neutral { color: var(--text-tertiary); }
+
+  /* Optimizer table responsive below 760px */
+  @media (max-width: 760px) {
+    .go-table-wrap { border-radius: 10px; }
+    .go-table { min-width: 640px; }
+    .go-table thead th { font-size: 8px; padding: 8px 8px; }
+    .go-table td { padding: 7px 8px; font-size: 11px; }
+    .go-actions { flex-direction: column; gap: 3px; }
+    .go-ic { width: 28px; height: 28px; font-size: 12px; }
+  }
 
   /* Skytime Line — sun/moon daylight timeline */
   .sky-track { position: relative; height: 92px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06);
@@ -1065,6 +1139,10 @@
   .gc-d-notes { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
   .gc-drawer-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
   .btn.danger { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3); color: #f87171; }
+
+  /* Optimizer drawers — right-side overlay, works from both sheet and dialogs */
+  #go-swap { position: fixed; z-index: 9700; }
+  #go-rule-edit .gc-drawer-panel { width: 460px; }
 
   /* Add/Edit gear dialog */
   .gc-dialog { position: fixed; inset: 0; z-index: 9600; display: none; align-items: center; justify-content: center; padding: 24px; }
@@ -1346,6 +1424,62 @@
         });
       });
 
+      // ── Select-all + bulk actions ────────────────────────────────
+      var bulkBar = document.getElementById('gc-bulk-bar');
+      var checkAll = sheet.querySelector('.gc-check-all');
+      var checkRows = Array.prototype.slice.call(sheet.querySelectorAll('.gc-check-row'));
+      function updateBulkBar() {
+        var count = checkRows.filter(function (c) { return c.checked; }).length;
+        if (bulkBar) {
+          bulkBar.classList.toggle('open', count > 0);
+          var countEl = bulkBar.querySelector('.gc-bulk-count');
+          if (countEl) countEl.textContent = count + ' selected';
+        }
+        checkRows.forEach(function (c) {
+          var row = c.closest('.gc-row');
+          if (row) row.classList.toggle('selected', c.checked);
+        });
+      }
+      checkRows.forEach(function (c) {
+        c.addEventListener('change', updateBulkBar);
+      });
+      if (checkAll) {
+        checkAll.addEventListener('change', function () {
+          checkRows.forEach(function (c) { c.checked = checkAll.checked; updateBulkBar(); });
+        });
+      }
+      if (bulkBar) {
+        Array.prototype.slice.call(bulkBar.querySelectorAll('.btn')).forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (btn.textContent.indexOf('Cancel') !== -1) {
+              checkAll.checked = false;
+              checkRows.forEach(function (c) { c.checked = false; updateBulkBar(); });
+            } else {
+              alert('Would apply bulk action: ' + btn.textContent.trim());
+            }
+          });
+        });
+      }
+
+      // ── Sort controls ────────────────────────────────────────────
+      var sortSelect = sheet.querySelector('.gc-sort-select');
+      if (sortSelect) {
+        sortSelect.addEventListener('change', function () {
+          var val = sortSelect.value;
+          var tbody = sheet.querySelector('.gc-table tbody');
+          if (!tbody) return;
+          var rows = Array.prototype.slice.call(tbody.querySelectorAll('.gc-row'));
+          rows.sort(function (a, b) {
+            if (val === 'weight-desc') return (parseFloat(b.querySelector('.wt').textContent) || 0) - (parseFloat(a.querySelector('.wt').textContent) || 0);
+            if (val === 'weight-asc') return (parseFloat(a.querySelector('.wt').textContent) || 0) - (parseFloat(b.querySelector('.wt').textContent) || 0);
+            if (val === 'name-asc') return a.querySelector('.gc-item-name').textContent.localeCompare(b.querySelector('.gc-item-name').textContent);
+            if (val === 'name-desc') return b.querySelector('.gc-item-name').textContent.localeCompare(a.querySelector('.gc-item-name').textContent);
+            return 0;
+          });
+          rows.forEach(function (r) { tbody.appendChild(r); });
+        });
+      }
+
       // ── Global weight unit toggle (g ↔ oz) — converts every weight cell ──
       var unitBtns = Array.prototype.slice.call(sheet.querySelectorAll('.gc-unit-global button'));
       function convertWeights(unit) {
@@ -1540,15 +1674,97 @@
 
       // ── Section switch: clothing / sleep ────────────────────────
       var secBtns = Array.prototype.slice.call(sheet.querySelectorAll('[data-go-section]'));
-      var panes = Array.prototype.slice.call(sheet.querySelectorAll('[data-go-pane]'));
+      var secPanes = Array.prototype.slice.call(sheet.querySelectorAll('[data-go-section]'));
       secBtns.forEach(function (b) {
         b.addEventListener('click', function () {
           secBtns.forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-selected', 'false'); });
           b.classList.add('on'); b.setAttribute('aria-selected', 'true');
           var want = b.getAttribute('data-go-section');
-          panes.forEach(function (p) { p.hidden = (p.getAttribute('data-go-pane') !== want); });
+          secPanes.forEach(function (p) { p.hidden = (p.getAttribute('data-go-section') !== want); });
         });
       });
+
+      // ── View toggle: table / compact / grouped ───────────────────
+      var goViews = Array.prototype.slice.call(sheet.querySelectorAll('.go-view'));
+      var goViewPanes = Array.prototype.slice.call(sheet.querySelectorAll('.go-view-pane'));
+      goViews.forEach(function (v) {
+        v.addEventListener('click', function () {
+          goViews.forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-selected', 'false'); });
+          v.classList.add('on'); v.setAttribute('aria-selected', 'true');
+          var want = v.getAttribute('data-go-view');
+          goViewPanes.forEach(function (p) { p.hidden = (p.getAttribute('data-go-view-pane') !== want); });
+          var secToggle = sheet.querySelector('.gc-toolbar .gc-view-switch');
+          if (secToggle) secToggle.style.display = (want === 'compact' || want === 'grouped') ? 'none' : '';
+        });
+      });
+
+      // ── Enable/disable rule toggle ───────────────────────────────
+      var enabledFilter = document.getElementById('go-show-enabled');
+      var goRows = Array.prototype.slice.call(sheet.querySelectorAll('.go-row'));
+      function applyEnabledFilter() {
+        var showOnly = enabledFilter ? enabledFilter.checked : true;
+        goRows.forEach(function (r) {
+          var enabled = r.getAttribute('data-go-enabled') === 'true';
+          r.style.display = (showOnly && !enabled) ? 'none' : '';
+        });
+      }
+      if (enabledFilter) enabledFilter.addEventListener('change', applyEnabledFilter);
+
+      // Row enable toggle via checkbox
+      goRows.forEach(function (r) {
+        var cb = r.querySelector('.go-check-row');
+        if (!cb) return;
+        cb.addEventListener('change', function () {
+          var enabled = cb.checked;
+          r.setAttribute('data-go-enabled', String(enabled));
+          r.classList.toggle('disabled', !enabled);
+          applyEnabledFilter();
+        });
+      });
+
+      // ── Select-all checkboxes ────────────────────────────────────
+      Array.prototype.slice.call(sheet.querySelectorAll('.go-check-all')).forEach(function (cb) {
+        cb.addEventListener('change', function () {
+          var tbody = cb.closest('table').querySelector('tbody');
+          if (!tbody) return;
+          Array.prototype.slice.call(tbody.querySelectorAll('.go-check-row')).forEach(function (rowCb) {
+            if (!rowCb.disabled) { rowCb.checked = cb.checked; }
+          });
+          updateGoBulkBar();
+        });
+      });
+
+      // ── Optimizer bulk actions bar ────────────────────────────────
+      var goBulkBar = document.getElementById('go-bulk-bar');
+      var goCheckRows = Array.prototype.slice.call(sheet.querySelectorAll('.go-check-row'));
+      function updateGoBulkBar() {
+        var count = goCheckRows.filter(function (c) { return c.checked; }).length;
+        if (goBulkBar) {
+          goBulkBar.classList.toggle('open', count > 0);
+          var countEl = goBulkBar.querySelector('.gc-bulk-count');
+          if (countEl) countEl.textContent = count + ' selected';
+        }
+        goCheckRows.forEach(function (c) {
+          var row = c.closest('.go-row');
+          if (row) row.classList.toggle('selected', c.checked);
+        });
+      }
+      goCheckRows.forEach(function (c) {
+        c.addEventListener('change', updateGoBulkBar);
+      });
+      if (goBulkBar) {
+        Array.prototype.slice.call(goBulkBar.querySelectorAll('.btn')).forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            if (btn.textContent.indexOf('Cancel') !== -1) {
+              var allCb = sheet.querySelector('.go-check-all');
+              if (allCb) allCb.checked = false;
+              goCheckRows.forEach(function (c) { c.checked = false; updateGoBulkBar(); });
+            } else {
+              alert('Would apply bulk action: ' + btn.textContent.trim());
+            }
+          });
+        });
+      }
 
       // Rule search (rows)
       var search = sheet.querySelector('#go-search');
@@ -1575,12 +1791,17 @@
         if (!swap) return;
         var slotV = cell.querySelector && cell.querySelector('.go-slot-v');
         var curName = slotV ? slotV.textContent.trim() : (cell.getAttribute('data-cur') || cell.textContent.trim() || '—');
+        var curWt = slotV ? (slotV.parentElement.querySelector('.go-slot-wt') ? slotV.parentElement.querySelector('.go-slot-wt').textContent.trim() : '') : '';
         swapSlot.textContent = cell.getAttribute('data-slot') || 'Gear';
         swapCur.textContent = curName || '—';
         swapNew.textContent = '— pick below —'; swapNewWt.textContent = '';
         swapCond.textContent = (cell.closest('.go-row') ? cell.closest('.go-row').textContent.replace(/\s+/g, ' ').trim().slice(0, 48) : 'this recommendation');
         if (swapSearch) swapSearch.value = '';
         if (swapList) Array.prototype.slice.call(swapList.querySelectorAll('.go-reco')).forEach(function (r) { r.hidden = false; });
+        var curWtEl = document.getElementById('go-swap-cur-wt');
+        if (curWtEl) curWtEl.textContent = curWt || '—';
+        var deltaEl = document.getElementById('go-swap-delta');
+        if (deltaEl) { deltaEl.hidden = true; deltaEl.textContent = ''; deltaEl.className = 'go-delta neutral'; }
         openSwapCell = cell;
         swap.classList.add('open'); swap.setAttribute('aria-hidden', 'false');
       }
@@ -1624,6 +1845,17 @@
           var grams = parseFloat((swapNewWt.textContent || '').replace(/[^\d.]/g, '')) || 0;
           setSwapTarget(openSwapCell, name, grams);
           openSwapCell.classList.remove('empty');
+          var deltaEl = document.getElementById('go-swap-delta');
+          if (deltaEl && grams) {
+            var curGrams = 0;
+            var curWtText = (openSwapCell.getAttribute('data-wt') || '');
+            if (curWtText) curGrams = parseFloat(curWtText);
+            var diff = grams - curGrams;
+            deltaEl.hidden = false;
+            if (diff > 0) { deltaEl.textContent = '+' + diff + ' g'; deltaEl.className = 'go-delta positive'; }
+            else if (diff < 0) { deltaEl.textContent = diff + ' g'; deltaEl.className = 'go-delta negative'; }
+            else { deltaEl.textContent = '0 g'; deltaEl.className = 'go-delta neutral'; }
+          }
         }
         closeSwap();
         if (typeof recalcRule === 'function') recalcRule();
@@ -1652,6 +1884,39 @@
         ruleDlg.classList.add('open'); ruleDlg.setAttribute('aria-hidden', 'false');
       }
       function closeRule() { if (ruleDlg) { ruleDlg.classList.remove('open'); ruleDlg.setAttribute('aria-hidden', 'true'); } }
+
+      // Edit rule drawer (right-side, inside the Optimizer sheet)
+      var ruleEditDrawer = document.getElementById('go-rule-edit');
+      function openRuleEdit() {
+        if (!ruleEditDrawer) return;
+        recalcRuleEdit();
+        ruleEditDrawer.classList.add('open'); ruleEditDrawer.setAttribute('aria-hidden', 'false');
+      }
+      function closeRuleEdit() { if (ruleEditDrawer) { ruleEditDrawer.classList.remove('open'); ruleEditDrawer.setAttribute('aria-hidden', 'true'); } }
+
+      // Live context preview for edit drawer
+      function recalcRuleEdit() {
+        var actSel = document.getElementById('go-re-act');
+        var loadSel = document.getElementById('go-re-load');
+        var tempSel = document.getElementById('go-re-temp');
+        var pvAct = document.getElementById('go-re-pv-act');
+        var pvTemp = document.getElementById('go-re-pv-temp');
+        var pvLoad = document.getElementById('go-re-pv-load');
+        if (pvAct && actSel) { pvAct.textContent = badgeOf(actSel); pvAct.className = 'go-act ' + (actSel.value || 'hiking'); }
+        if (pvTemp && tempSel) { pvTemp.textContent = '≤ ' + badgeOf(tempSel); pvTemp.className = 'go-temp ' + (tempSel.value || 'cool'); }
+        if (pvLoad && loadSel) { pvLoad.textContent = badgeOf(loadSel); pvLoad.className = 'go-loadout ' + (loadSel.value || 'ul'); }
+        var slots = Array.prototype.slice.call(ruleEditDrawer.querySelectorAll('.go-slot'));
+        var total = 0, count = 0;
+        slots.forEach(function (s) {
+          var v = s.querySelector('.go-slot-v');
+          if (v && v.textContent.trim() && v.textContent.trim() !== '—') { count++; total += parseFloat(s.getAttribute('data-wt')) || 0; }
+        });
+        var totalEl = document.getElementById('go-re-total'); if (totalEl) totalEl.textContent = total.toLocaleString() + ' g';
+        var countEl = document.getElementById('go-re-count'); if (countEl) countEl.textContent = count;
+      }
+      ['go-re-act', 'go-re-load', 'go-re-temp'].forEach(function (id) {
+        var el = document.getElementById(id); if (el) el.addEventListener('change', recalcRuleEdit);
+      });
 
       // Live context preview (activity/temp/loadout badges) + running total
       function badgeOf(sel) { var o = sel && sel.options[sel.selectedIndex]; return o ? (o.getAttribute('data-badge') || o.textContent) : ''; }
@@ -1684,32 +1949,196 @@
         b.addEventListener('click', function () { openRule(false); });
       });
       Array.prototype.slice.call(document.querySelectorAll('[data-go-rule-close]')).forEach(function (b) { b.addEventListener('click', closeRule); });
+      Array.prototype.slice.call(document.querySelectorAll('[data-go-rule-edit-close]')).forEach(function (b) { b.addEventListener('click', closeRuleEdit); });
       var saveR = ruleDlg && ruleDlg.querySelector('[data-go-rule-save]');
-      if (saveR) saveR.addEventListener('click', function () { closeRule(); alert('Would save this recommendation to the optimizer engine.'); });
+      if (saveR) saveR.addEventListener('click', function () {
+        closeRule();
+        addRuleFromDialog();
+      });
       var delR = ruleDlg && ruleDlg.querySelector('[data-go-rule-delete]');
       if (delR) delR.addEventListener('click', function () { closeRule(); alert('Would delete this recommendation.'); });
+      var saveEdit = ruleEditDrawer && ruleEditDrawer.querySelector('[data-go-rule-edit-save]');
+      if (saveEdit) saveEdit.addEventListener('click', function () {
+        closeRuleEdit();
+        if (editingRuleRow) { updateRuleRow(editingRuleRow); }
+      });
+      var delEdit = ruleEditDrawer && ruleEditDrawer.querySelector('[data-go-rule-edit-delete]');
+      if (delEdit) delEdit.addEventListener('click', function () {
+        if (editingRuleRow) { editingRuleRow.parentNode.removeChild(editingRuleRow); }
+        closeRuleEdit();
+      });
 
-      // Slot buttons inside the editor open the swap dialog (single-cell swap)
-      if (ruleDlg) {
-        Array.prototype.slice.call(ruleDlg.querySelectorAll('.go-slot')).forEach(function (slot) {
-          slot.addEventListener('click', function () { openSwap(slot); });
+      // Track which row is being edited
+      var editingRuleRow = null;
+      function setEditingRuleRow(row) { editingRuleRow = row; }
+
+      // Build a table row from dialog slot values
+      function buildRuleRow(actSel, loadSel, tempSel, slots, isEdit) {
+        var actBadge = badgeOf(actSel) || '🥾 Hiking';
+        var loadBadge = badgeOf(loadSel) || 'UL';
+        var tempBadge = badgeOf(tempSel) || '5°C';
+        var actClass = (actSel ? actSel.value : 'hiking');
+        var loadClass = (loadSel ? loadSel.value : 'ul');
+        var tempClass = (tempSel ? tempSel.value : 'cool');
+        var slotValues = {};
+        slots.forEach(function (s) {
+          var k = s.getAttribute('data-slot');
+          var v = s.querySelector('.go-slot-v');
+          var w = s.querySelector('.go-slot-wt');
+          slotValues[k] = { name: v ? v.textContent.trim() : '—', wt: w ? w.textContent.trim() : '' };
         });
+        var total = 0;
+        Object.keys(slotValues).forEach(function (k) {
+          var wt = parseFloat((slotValues[k].wt || '').replace(/[^\d.]/g, '')) || 0;
+          total += wt;
+        });
+        var isSleep = slotValues['Pad'] || slotValues['Tent'] || slotValues['Bag'] || slotValues['Base layer'];
+        var tr = document.createElement('tr');
+        tr.className = 'go-row' + (isEdit ? '' : '');
+        tr.setAttribute('data-go-enabled', 'true');
+        var cells = '';
+        if (isSleep) {
+          cells += '<td><input type="checkbox" class="go-check-row" aria-label="Select rule"></td>';
+          cells += '<td><span class="go-loadout ' + loadClass + '">' + loadBadge + '</span></td>';
+          cells += '<td><span class="go-temp ' + tempClass + '">' + tempBadge + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Pad" data-cur="' + (slotValues['Pad'] ? slotValues['Pad'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Pad'] ? slotValues['Pad'].name : '—') + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Tent" data-cur="' + (slotValues['Tent'] ? slotValues['Tent'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Tent'] ? slotValues['Tent'].name : '—') + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Bag" data-cur="' + (slotValues['Bag'] ? slotValues['Bag'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Bag'] ? slotValues['Bag'].name : '—') + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Base layer" data-cur="' + (slotValues['Base layer'] ? slotValues['Base layer'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Base layer'] ? slotValues['Base layer'].name : '—') + '</span></td>';
+          cells += '<td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>';
+        } else {
+          cells += '<td><input type="checkbox" class="go-check-row" aria-label="Select rule"></td>';
+          cells += '<td><span class="go-act ' + actClass + '">' + actBadge + '</span></td>';
+          cells += '<td><span class="go-temp ' + tempClass + '">' + tempBadge + '</span></td>';
+          cells += '<td><span class="go-loadout ' + loadClass + '">' + loadBadge + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Active layer" data-cur="' + (slotValues['Active layer'] ? slotValues['Active layer'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Active layer'] ? slotValues['Active layer'].name : '—') + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Static insulation" data-cur="' + (slotValues['Static insulation'] ? slotValues['Static insulation'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Static insulation'] ? slotValues['Static insulation'].name : '—') + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Shell" data-cur="' + (slotValues['Shell'] ? slotValues['Shell'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Shell'] ? slotValues['Shell'].name : '—') + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Bottom" data-cur="' + (slotValues['Bottom'] ? slotValues['Bottom'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Bottom'] ? slotValues['Bottom'].name : '—') + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Socks" data-cur="' + (slotValues['Socks'] ? slotValues['Socks'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Socks'] ? slotValues['Socks'].name : '—') + '</span></td>';
+          cells += '<td><span class="go-cell" data-go-swap data-slot="Shoes" data-cur="' + (slotValues['Shoes'] ? slotValues['Shoes'].name.replace(/"/g, '&quot;') : '') + '">' + (slotValues['Shoes'] ? slotValues['Shoes'].name : '—') + '</span></td>';
+          cells += '<td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>';
+        }
+        tr.innerHTML = cells;
+        return tr;
+      }
+
+      function addRuleFromDialog() {
+        var actSel = document.getElementById('go-r-act');
+        var loadSel = document.getElementById('go-r-load');
+        var tempSel = document.getElementById('go-r-temp');
+        var slots = Array.prototype.slice.call(ruleDlg.querySelectorAll('.go-slot'));
+        var row = buildRuleRow(actSel, loadSel, tempSel, slots, false);
+        var isSleep = row.querySelector('.go-temp') && row.innerHTML.indexOf('Pad') !== -1;
+        var tbody = sheet.querySelector(isSleep ? '[data-go-section="sleep"] .go-table tbody' : '[data-go-section="clothing"] .go-table tbody');
+        if (tbody) {
+          tbody.appendChild(row);
+          rebindRuleRow(row);
+          updateGoRuleCount();
+          setEmptyState('go-empty', false);
+        }
+      }
+
+      function updateRuleRow(row) {
+        var actSel = document.getElementById('go-re-act');
+        var loadSel = document.getElementById('go-re-load');
+        var tempSel = document.getElementById('go-re-temp');
+        var slots = Array.prototype.slice.call(ruleEditDrawer.querySelectorAll('.go-slot'));
+        var newRow = buildRuleRow(actSel, loadSel, tempSel, slots, true);
+        if (row && row.parentNode) {
+          row.parentNode.replaceChild(newRow, row);
+          rebindRuleRow(newRow);
+        }
+      }
+
+      function rebindRuleRow(row) {
+        Array.prototype.slice.call(row.querySelectorAll('.go-check-row')).forEach(function (cb) {
+          cb.addEventListener('change', updateGoBulkBar);
+        });
+        Array.prototype.slice.call(row.querySelectorAll('[data-go-swap]')).forEach(function (cell) {
+          cell.addEventListener('click', function () { openSwap(cell); });
+        });
+        var editBtn = row.querySelector('[data-go-edit]');
+        if (editBtn) {
+          editBtn.addEventListener('click', function () {
+            setEditingRuleRow(row);
+            openRuleEdit();
+          });
+        }
+        var delBtn = row.querySelector('.go-ic.danger');
+        if (delBtn) {
+          delBtn.addEventListener('click', function () { if (confirm('Delete this rule?')) { row.parentNode.removeChild(row); updateGoRuleCount(); } });
+        }
+      }
+
+      function updateGoRuleCount() {
+        var count = sheet.querySelectorAll('.go-row').length;
+        var headTotal = sheet.querySelector('.gc-head-total');
+        if (headTotal) headTotal.innerHTML = count + ' rules · <span class="gc-total-base">clothing + sleep</span>';
+        var sheetTitle = sheet.querySelector('.rail-sheet-head .sub');
+        if (sheetTitle) sheetTitle.textContent = count + ' rules active';
+        if (count > 0) { setEmptyState('go-empty', false); }
       }
 
       // Edit-rule buttons in table open the editor in edit mode
       Array.prototype.slice.call(sheet.querySelectorAll('[data-go-edit]')).forEach(function (b) {
-        b.addEventListener('click', function () { openRule(true); });
+        b.addEventListener('click', function () {
+          var row = b.closest('.go-row');
+          setEditingRuleRow(row);
+          openRuleEdit();
+        });
       });
       // Delete buttons (mock)
       Array.prototype.slice.call(sheet.querySelectorAll('.go-ic.danger')).forEach(function (b) {
         b.addEventListener('click', function () { alert('Would delete this rule.'); });
       });
 
-      // Escape closes GO dialogs first
+      // Use defaults — populate with starter rules
+      var defaultsBtn = document.getElementById('go-use-defaults');
+      if (defaultsBtn) {
+        defaultsBtn.addEventListener('click', function () {
+          var defaults = [
+            { act: 'hiking', actBadge: '🥾 Hiking', actClass: 'hiking', load: 'ul', loadBadge: 'UL', loadClass: 'ul', temp: 'cool', tempBadge: '5°C', tempClass: 'cool', slots: { 'Active layer': ['Alpha 60 Hoodie', '128'], 'Static insulation': ['DAS Light Hoody', '285'], 'Shell': ['Houdini Air', '109'], 'Bottom': ['Wander Pant', '241'], 'Socks': ['Darn Tough', '62'], 'Shoes': ['Lone Peak 8', '620'] } },
+            { act: 'hiking', actBadge: '🥾 Hiking', actClass: 'hiking', load: 'ul', loadBadge: 'UL', loadClass: 'ul', temp: 'cold', tempBadge: '-2°C', tempClass: 'cold', slots: { 'Active layer': ['Alpha 90 Hoodie', '142'], 'Static insulation': ['DAS Light Hoody', '285'], 'Shell': ['Zpacks Vertice', '89'], 'Bottom': ['Alpha Leggings', '198'], 'Socks': ['DT Mountaineer', '78'], 'Shoes': ['Lone Peak Mid', '720'] } },
+            { act: 'alpine', actBadge: '⛰️ Alpine', actClass: 'alpine', load: 'comfort', loadBadge: 'Comfort', loadClass: 'comfort', temp: 'cold', tempBadge: '-8°C', tempClass: 'cold', slots: { 'Active layer': ['R1 Air Hoody', '275'], 'Static insulation': ['Micro Puff', '215'], 'Shell': ['Beta AR', '340'], 'Bottom': ['Gamma Pant', '290'], 'Socks': ['DT Mountaineer', '78'], 'Shoes': ['Aequilibrium', '890'] } },
+            { act: 'trailrun', actBadge: '🏃 Trail run', actClass: 'trailrun', load: 'ul', loadBadge: 'UL', loadClass: 'ul', temp: 'warm', tempBadge: '18°C', tempClass: 'warm', slots: { 'Active layer': ['Sun Hoody', '95'], 'Static insulation': ['—', '0'], 'Shell': ['Houdini Air', '109'], 'Bottom': ['Strider Pro', '145'], 'Socks': ['DT Run', '45'], 'Shoes': ['Speedgoat 6', '280'] } }
+          ];
+          var clothingTbody = sheet.querySelector('[data-go-section="clothing"] .go-table tbody');
+          if (clothingTbody) { clothingTbody.innerHTML = ''; }
+          defaults.forEach(function (d) {
+            var tr = document.createElement('tr');
+            tr.className = 'go-row';
+            tr.setAttribute('data-go-enabled', 'true');
+            var cells = '<td><input type="checkbox" class="go-check-row" aria-label="Select rule"></td>';
+            cells += '<td><span class="go-act ' + d.actClass + '">' + d.actBadge + '</span></td>';
+            cells += '<td><span class="go-temp ' + d.tempClass + '">' + d.tempBadge + '</span></td>';
+            cells += '<td><span class="go-loadout ' + d.loadClass + '">' + d.loadBadge + '</span></td>';
+            ['Active layer', 'Static insulation', 'Shell', 'Bottom', 'Socks', 'Shoes'].forEach(function (slot) {
+              var vals = d.slots[slot] || ['—', '0'];
+              cells += '<td><span class="go-cell" data-go-swap data-slot="' + slot + '" data-cur="' + vals[0] + '">' + vals[0] + '</span></td>';
+            });
+            cells += '<td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>';
+            tr.innerHTML = cells;
+            if (clothingTbody) { clothingTbody.appendChild(tr); rebindRuleRow(tr); }
+          });
+          updateGoRuleCount();
+          setEmptyState('go-empty', false);
+        });
+      }
+
+      // Import from CSV (mock)
+      Array.prototype.slice.call(sheet.querySelectorAll('.btn')).forEach(function (btn) {
+        if (btn.textContent.indexOf('Import from CSV') !== -1) {
+          btn.addEventListener('click', function () { alert('Would open CSV import dialog for optimization rules.'); });
+        }
+      });
+
+      // Escape closes the topmost overlay first (swap > edit drawer > new-rule dialog)
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
-        if (ruleDlg && ruleDlg.classList.contains('open')) { e.stopPropagation(); closeRule(); }
-        else if (swap && swap.classList.contains('open')) { e.stopPropagation(); closeSwap(); }
+        if (swap && swap.classList.contains('open')) { e.stopPropagation(); closeSwap(); }
+        else if (ruleEditDrawer && ruleEditDrawer.classList.contains('open')) { e.stopPropagation(); closeRuleEdit(); }
+        else if (ruleDlg && ruleDlg.classList.contains('open')) { e.stopPropagation(); closeRule(); }
       }, true);
     });
   })();
@@ -1726,6 +2155,31 @@
       var SCENARIO_CLASSES = ['active-trip', 'has-history', 'new-user', 'no-location', 'missing-key'];
       var select = document.getElementById('scenario-select');
       var onboard = document.getElementById('onboard-modal');
+
+      // Empty-state demo toggles
+      var EMPTY_STATES = {
+        'gc-empty': document.getElementById('gc-empty'),
+        'go-empty': document.getElementById('go-empty'),
+        'crew-empty': document.getElementById('crew-empty'),
+        'fav-empty': document.getElementById('fav-empty'),
+        'hist-empty': document.getElementById('hist-empty')
+      };
+      var DATA_CONTAINERS = {
+        'gc-empty': document.getElementById('gc-data'),
+        'go-empty': document.getElementById('go-data'),
+        'crew-empty': document.getElementById('crew-data'),
+        'fav-empty': document.getElementById('fav-data'),
+        'hist-empty': document.getElementById('hist-data')
+      };
+      function setEmptyState(id, show) {
+        var el = EMPTY_STATES[id];
+        if (el) el.hidden = !show;
+        var dataEl = DATA_CONTAINERS[id];
+        if (dataEl) dataEl.hidden = show;
+      }
+      function clearAllEmptyStates() {
+        Object.keys(EMPTY_STATES).forEach(function (id) { setEmptyState(id, false); });
+      }
 
       function clearDismissals() {
         Array.prototype.slice.call(document.querySelectorAll('.setup-banner')).forEach(function (b) {
@@ -1747,9 +2201,16 @@
       function applyScenario(name) {
         SCENARIO_CLASSES.forEach(function (c) { dashboard.classList.remove(c); });
         clearDismissals();
+        clearAllEmptyStates();
         if (name && name !== 'default') dashboard.classList.add(name);
         if (name === 'new-user') { openOnboard(); } else { closeOnboard(); }
         if (select && select.value !== (name || 'default')) select.value = name || 'default';
+        // Empty-state demos
+        if (name === 'empty-closet') setEmptyState('gc-empty', true);
+        if (name === 'empty-optimizer') setEmptyState('go-empty', true);
+        if (name === 'empty-crew') setEmptyState('crew-empty', true);
+        if (name === 'empty-favourites') setEmptyState('fav-empty', true);
+        if (name === 'empty-history') setEmptyState('hist-empty', true);
       }
 
       if (select) {
@@ -1903,6 +2364,11 @@
             <option value="new-user">Brand-new user (empty)</option>
             <option value="no-location">No location set</option>
             <option value="missing-key">Missing API key</option>
+            <option value="empty-closet">Empty gear closet</option>
+            <option value="empty-optimizer">Empty optimizer rules</option>
+            <option value="empty-crew">Empty crew</option>
+            <option value="empty-favourites">Empty favourites</option>
+            <option value="empty-history">Empty trip history</option>
           </select>
         </label>
         <div class="user-pill" data-sheet="profile" role="button" tabindex="0" aria-label="Open user profile"><div class="av">A</div><span class="name">Alex</span></div>
@@ -2326,7 +2792,7 @@
         </div>
         <!-- Full content -->
         <div class="sheet-full-only">
-          <div class="ph">
+        <div class="ph">
             <h3 class="ph-title">⚙️ Preferences · <span class="ph-sub">Plugin integrations</span></h3>
             <span class="chip on"><span class="dot"></span> 8 of 12 enabled</span>
           </div>
@@ -2415,10 +2881,17 @@
         </div>
         <!-- Full content -->
         <div class="sheet-full-only">
+          <div class="sheet-empty-state" id="fav-empty" hidden>
+            <div style="font-size: 40px;">⭐</div>
+            <h3>No favourites saved</h3>
+            <p>Save trailheads, camps, and viewpoints to quickly access them from the dashboard.</p>
+            <button class="btn primary sheet-empty-cta">+ Add location</button>
+          </div>
           <div class="ph">
             <h3 class="ph-title">⭐ Favourites · <span class="ph-sub">12 saved locations</span></h3>
             <button class="btn btn-secondary">+ Add location</button>
           </div>
+          <div id="fav-data">
           <div class="fav-quick-grid">
             <div class="fav-quick-card">
               <div class="fav-quick-thumb">⛰️</div>
@@ -2437,6 +2910,7 @@
               <div class="fav-quick-body"><div class="fav-quick-name">Enchantments TH</div><div class="fav-quick-loc">📍 47.4719°N · 120.7878°W · Wenatchee NF</div><div class="fav-quick-tags"><span class="chip" style="font-size: 9px;">⛰️ Peak</span><span class="chip" style="font-size: 9px;">🏕️ Permit</span></div></div>
             </div>
           </div>
+        </div><!-- /#fav-data -->
         </div><!-- /.sheet-full-only -->
       </div>
     </div>
@@ -2483,10 +2957,10 @@
                 <span class="loc-item-add">Set</span>
               </button>
             </div>
-          </div>
         </div>
+        <!-- Full content -->
         <div class="sheet-full-only">
-          <div class="ph">
+        <div class="ph">
             <h3 class="ph-title">📍 Set home base · <span class="ph-sub">Search or pick on the map</span></h3>
             <button class="btn btn-secondary" data-set-home="My current location">📡 Use my location</button>
           </div>
@@ -2560,12 +3034,27 @@
         </div>
         <!-- Full content: master inventory -->
         <div class="sheet-full-only">
+          <div class="sheet-empty-state" id="gc-empty" hidden>
+            <div style="font-size: 40px;">📦</div>
+            <h3>Your gear closet is empty</h3>
+            <p>Add your first item to start building your master inventory and unlock base-weight insights.</p>
+            <button class="btn primary sheet-empty-cta" data-gc-add>+ Add your first item</button>
+          </div>
+          <div id="gc-data">
           <div class="gc-head">
             <div>
               <div class="eyebrow">Master Inventory</div>
               <div class="gc-head-total">63 items · <span class="gc-total-base">4.86 kg base</span> · 6.89 kg total</div>
             </div>
             <div class="gc-head-actions">
+              <select class="gc-sort-select" aria-label="Sort items">
+                <option value="weight-desc">Weight ↓</option>
+                <option value="weight-asc">Weight ↑</option>
+                <option value="name-asc">Name A–Z</option>
+                <option value="name-desc">Name Z–A</option>
+                <option value="category">Category</option>
+                <option value="added-desc">Recently added</option>
+              </select>
               <div class="gc-unit-toggle gc-unit-global" role="group" aria-label="Weight unit">
                 <button type="button" class="on" data-gc-unit="g">g</button>
                 <button type="button" data-gc-unit="oz">oz</button>
@@ -2573,6 +3062,16 @@
               <button class="btn">📥 Import CSV</button>
               <button class="btn">📤 Export</button>
               <button class="btn primary" data-gc-add>+ Add item</button>
+            </div>
+          </div>
+
+          <div class="gc-bulk-bar" id="gc-bulk-bar">
+            <span class="gc-bulk-count">0 selected</span>
+            <div class="gc-bulk-actions">
+              <button class="btn btn-secondary" style="padding:6px 10px; font-size:10px;">Change category</button>
+              <button class="btn btn-secondary" style="padding:6px 10px; font-size:10px;">Change weight type</button>
+              <button class="btn danger" style="padding:6px 10px; font-size:10px;">Delete</button>
+              <button class="btn" style="padding:6px 10px; font-size:10px;">Cancel</button>
             </div>
           </div>
 
@@ -2608,21 +3107,21 @@
           <div class="gc-view-pane" data-gc-pane="table">
             <table class="gc-table" role="table" aria-label="Gear inventory">
               <thead>
-                <tr><th>Item</th><th>Brand</th><th>Category</th><th>Type</th><th>Qty</th><th style="text-align:right;">Price</th><th style="text-align:right;">Weight</th></tr>
+                <tr><th style="width: 32px;"><input type="checkbox" class="gc-check-all" aria-label="Select all items"></th><th>Item</th><th>Brand</th><th>Category</th><th>Type</th><th>Qty</th><th style="text-align:right;">Price</th><th style="text-align:right;">Weight</th></tr>
               </thead>
               <tbody>
-                <tr class="gc-row" data-gc-item="plex-solo" data-cat="shelter"><td><span class="gc-item-name">🏕️ Plex Solo</span></td><td class="gc-col-brand">Zpacks</td><td><span class="gc-cat-tag shelter">SHELTER</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$599</td><td class="wt">538 g</td></tr>
-                <tr class="gc-row" data-gc-item="xlite" data-cat="sleep"><td><span class="gc-item-name">🛏️ NeoAir XLite NXT</span></td><td class="gc-col-brand">Therm-a-Rest</td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$239</td><td class="wt">354 g</td></tr>
-                <tr class="gc-row" data-gc-item="flex22" data-cat="sleep"><td><span class="gc-item-name">🛌 Flex 22°F Quilt</span></td><td class="gc-col-brand">Katabatic Gear</td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$385</td><td class="wt">445 g</td></tr>
-                <tr class="gc-row" data-gc-item="circuit" data-cat="pack"><td><span class="gc-item-name">🎒 Circuit</span></td><td class="gc-col-brand">ULA Equipment</td><td><span class="gc-cat-tag pack">PACK</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$280</td><td class="wt">652 g</td></tr>
-                <tr class="gc-row" data-gc-item="alpha60" data-cat="clothing"><td><span class="gc-item-name">🧥 Alpha 60 Hoodie</span> <span class="gc-spons">SPON</span></td><td class="gc-col-brand">Senchi Designs</td><td><span class="gc-cat-tag clothing">ACTIVE LAYER</span></td><td><span class="gc-wt-badge worn">Worn</span></td><td>1</td><td class="gc-col-price">$99</td><td class="wt">128 g</td></tr>
-                <tr class="gc-row" data-gc-item="das" data-cat="clothing"><td><span class="gc-item-name">👕 DAS Light Hoody</span></td><td class="gc-col-brand">Patagonia</td><td><span class="gc-cat-tag clothing">CARRY (STATIC)</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$329</td><td class="wt">285 g</td></tr>
-                <tr class="gc-row" data-gc-item="pocketrocket" data-cat="cook"><td><span class="gc-item-name">🔥 PocketRocket 2</span></td><td class="gc-col-brand">MSR</td><td><span class="gc-cat-tag cook">COOK</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$50</td><td class="wt">73 g</td></tr>
-                <tr class="gc-row" data-gc-item="toaks" data-cat="cook"><td><span class="gc-item-name">🍲 Titanium 750 Pot</span></td><td class="gc-col-brand">TOAKS</td><td><span class="gc-cat-tag cook">COOK</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$45</td><td class="wt">103 g</td></tr>
-                <tr class="gc-row" data-gc-item="sawyer" data-cat="water"><td><span class="gc-item-name">💧 Squeeze Filter</span></td><td class="gc-col-brand">Sawyer</td><td><span class="gc-cat-tag water">WATER</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$39</td><td class="wt">85 g</td></tr>
-                <tr class="gc-row" data-gc-item="cnoc" data-cat="water"><td><span class="gc-item-name">🫗 Vecto 2L Bladder</span></td><td class="gc-col-brand">CNOC</td><td><span class="gc-cat-tag water">WATER</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$25</td><td class="wt">39 g</td></tr>
-                <tr class="gc-row" data-gc-item="nitecore" data-cat="accessories"><td><span class="gc-item-name">🔦 NU25 Headlamp</span></td><td class="gc-col-brand">Nitecore</td><td><span class="gc-cat-tag accessories">ACCESSORY</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$37</td><td class="wt">50 g</td></tr>
-                <tr class="gc-row" data-gc-item="fuel" data-cat="cook"><td><span class="gc-item-name">⛽ Iso Fuel 110g</span></td><td class="gc-col-brand">MSR</td><td><span class="gc-cat-tag cook">COOK</span></td><td><span class="gc-wt-badge consumable">Consumable</span></td><td>1</td><td class="gc-col-price">$6</td><td class="wt">208 g</td></tr>
+                <tr class="gc-row" data-gc-item="plex-solo" data-cat="shelter"><td><input type="checkbox" class="gc-check-row" aria-label="Select Plex Solo"></td><td><span class="gc-item-name">🏕️ Plex Solo</span></td><td class="gc-col-brand">Zpacks</td><td><span class="gc-cat-tag shelter">SHELTER</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$599</td><td class="wt">538 g</td></tr>
+                <tr class="gc-row" data-gc-item="xlite" data-cat="sleep"><td><input type="checkbox" class="gc-check-row" aria-label="Select NeoAir XLite NXT"></td><td><span class="gc-item-name">🛏️ NeoAir XLite NXT</span></td><td class="gc-col-brand">Therm-a-Rest</td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$239</td><td class="wt">354 g</td></tr>
+                <tr class="gc-row" data-gc-item="flex22" data-cat="sleep"><td><input type="checkbox" class="gc-check-row" aria-label="Select Flex 22°F Quilt"></td><td><span class="gc-item-name">🛌 Flex 22°F Quilt</span></td><td class="gc-col-brand">Katabatic Gear</td><td><span class="gc-cat-tag sleep">SLEEP</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$385</td><td class="wt">445 g</td></tr>
+                <tr class="gc-row" data-gc-item="circuit" data-cat="pack"><td><input type="checkbox" class="gc-check-row" aria-label="Select Circuit"></td><td><span class="gc-item-name">🎒 Circuit</span></td><td class="gc-col-brand">ULA Equipment</td><td><span class="gc-cat-tag pack">PACK</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$280</td><td class="wt">652 g</td></tr>
+                <tr class="gc-row" data-gc-item="alpha60" data-cat="clothing"><td><input type="checkbox" class="gc-check-row" aria-label="Select Alpha 60 Hoodie"></td><td><span class="gc-item-name">🧥 Alpha 60 Hoodie</span> <span class="gc-spons">SPON</span></td><td class="gc-col-brand">Senchi Designs</td><td><span class="gc-cat-tag clothing">ACTIVE LAYER</span></td><td><span class="gc-wt-badge worn">Worn</span></td><td>1</td><td class="gc-col-price">$99</td><td class="wt">128 g</td></tr>
+                <tr class="gc-row" data-gc-item="das" data-cat="clothing"><td><input type="checkbox" class="gc-check-row" aria-label="Select DAS Light Hoody"></td><td><span class="gc-item-name">👕 DAS Light Hoody</span></td><td class="gc-col-brand">Patagonia</td><td><span class="gc-cat-tag clothing">CARRY (STATIC)</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$329</td><td class="wt">285 g</td></tr>
+                <tr class="gc-row" data-gc-item="pocketrocket" data-cat="cook"><td><input type="checkbox" class="gc-check-row" aria-label="Select PocketRocket 2"></td><td><span class="gc-item-name">🔥 PocketRocket 2</span></td><td class="gc-col-brand">MSR</td><td><span class="gc-cat-tag cook">COOK</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$50</td><td class="wt">73 g</td></tr>
+                <tr class="gc-row" data-gc-item="toaks" data-cat="cook"><td><input type="checkbox" class="gc-check-row" aria-label="Select Titanium 750 Pot"></td><td><span class="gc-item-name">🍲 Titanium 750 Pot</span></td><td class="gc-col-brand">TOAKS</td><td><span class="gc-cat-tag cook">COOK</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$45</td><td class="wt">103 g</td></tr>
+                <tr class="gc-row" data-gc-item="sawyer" data-cat="water"><td><input type="checkbox" class="gc-check-row" aria-label="Select Squeeze Filter"></td><td><span class="gc-item-name">💧 Squeeze Filter</span></td><td class="gc-col-brand">Sawyer</td><td><span class="gc-cat-tag water">WATER</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$39</td><td class="wt">85 g</td></tr>
+                <tr class="gc-row" data-gc-item="cnoc" data-cat="water"><td><input type="checkbox" class="gc-check-row" aria-label="Select Vecto 2L Bladder"></td><td><span class="gc-item-name">🫗 Vecto 2L Bladder</span></td><td class="gc-col-brand">CNOC</td><td><span class="gc-cat-tag water">WATER</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$25</td><td class="wt">39 g</td></tr>
+                <tr class="gc-row" data-gc-item="nitecore" data-cat="accessories"><td><input type="checkbox" class="gc-check-row" aria-label="Select NU25 Headlamp"></td><td><span class="gc-item-name">🔦 NU25 Headlamp</span></td><td class="gc-col-brand">Nitecore</td><td><span class="gc-cat-tag accessories">ACCESSORY</span></td><td><span class="gc-wt-badge pack">Pack</span></td><td>1</td><td class="gc-col-price">$37</td><td class="wt">50 g</td></tr>
+                <tr class="gc-row" data-gc-item="fuel" data-cat="cook"><td><input type="checkbox" class="gc-check-row" aria-label="Select Iso Fuel 110g"></td><td><span class="gc-item-name">⛽ Iso Fuel 110g</span></td><td class="gc-col-brand">MSR</td><td><span class="gc-cat-tag cook">COOK</span></td><td><span class="gc-wt-badge consumable">Consumable</span></td><td>1</td><td class="gc-col-price">$6</td><td class="wt">208 g</td></tr>
               </tbody>
             </table>
           </div>
@@ -2661,6 +3160,7 @@
           </div>
 
           <div class="gc-foot">All 63 items shown · sorted by weight (heaviest first)</div>
+        </div><!-- /#gc-data -->
         </div><!-- /.sheet-full-only -->
       </div>
 
@@ -2894,6 +3394,13 @@
         </div>
         <!-- Full content -->
         <div class="sheet-full-only">
+        <div class="sheet-empty-state" id="crew-empty" hidden>
+          <div style="font-size: 40px;">🧥</div>
+          <h3>No crew members yet</h3>
+          <p>Invite adventure buddies to coordinate pack weights, roles, and trip compatibility.</p>
+          <button class="btn primary sheet-empty-cta">+ Add member</button>
+        </div>
+        <div id="crew-data">
         <div class="ph">
           <h3 class="ph-title">👥 Adventure Crew · <span class="ph-sub">4 active members</span></h3>
           <div style="display: flex; gap: 8px;">
@@ -2939,6 +3446,7 @@
             <div class="crew-stat"><span>⭐ Trips together</span><span>5</span></div>
           </div>
         </div>
+        </div><!-- /#crew-data -->
         </div><!-- /.sheet-full-only -->
       </div>
     </div>
@@ -3149,6 +3657,13 @@
         </div>
         <!-- Full content -->
         <div class="sheet-full-only">
+        <div class="sheet-empty-state" id="hist-empty" hidden>
+          <div style="font-size: 40px;">📚</div>
+          <h3>No trips logged yet</h3>
+          <p>Your completed trips will appear here with stats, routes, and gear used.</p>
+          <button class="btn primary sheet-empty-cta" onclick="window.location.href='trip_designer_mockup.html'">+ Plan your first trip</button>
+        </div>
+        <div id="hist-data">
         <div class="ph">
           <h3 class="ph-title">📚 Past Trips · <span class="ph-sub">28 logged</span></h3>
           <div style="display: flex; gap: 6px;">
@@ -3201,6 +3716,7 @@
             <div class="history-stats-mini"><span class="history-stat">📏 64 km</span><span class="history-stat">⛰️ 4.1 km</span><span class="history-stat">⏱️ 42 hrs</span></div>
           </div>
         </div>
+        </div><!-- /#hist-data -->
         </div><!-- /.sheet-full-only -->
       </div>
     </div>
@@ -3318,6 +3834,14 @@
         </div>
       </div>
       <div class="rail-sheet-body">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; padding:8px 10px; background:rgba(0,0,0,0.20); border-radius:10px; border:1px solid rgba(255,255,255,0.06);">
+          <span style="font-size:10px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase; letter-spacing:0.5px;">Demo state:</span>
+          <select id="go-scenario-select" style="background:rgba(0,0,0,0.30); border:1px solid rgba(255,255,255,0.10); border-radius:8px; padding:5px 8px; color:var(--text-primary); font-family:inherit; font-size:11px; font-weight:700; cursor:pointer; outline:none;">
+            <option value="full">Full (18 rules)</option>
+            <option value="empty">Empty</option>
+            <option value="defaults">Use defaults (4 rules)</option>
+          </select>
+        </div>
         <!-- Condensed: rule coverage + active rules digest -->
         <div class="sheet-condensed">
           <div class="mini-section">
@@ -3344,6 +3868,17 @@
         </div>
         <!-- Full content: rule engine table (activity × temp × loadout → gear slots) -->
         <div class="sheet-full-only">
+          <div class="sheet-empty-state" id="go-empty" hidden>
+            <div style="font-size: 40px;">🎯</div>
+            <h3>No optimization rules yet</h3>
+            <p>Rules recommend the right gear for each activity, temperature, and loadout. Create your first rule to get started.</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+              <button class="btn" id="go-use-defaults">↺ Use defaults</button>
+              <button class="btn">📥 Import from CSV</button>
+              <button class="btn primary sheet-empty-cta" data-go-add>+ New rule</button>
+            </div>
+          </div>
+          <div id="go-data">
           <div class="gc-head">
             <div>
               <div class="eyebrow">Pack Optimiser Rules</div>
@@ -3358,25 +3893,43 @@
 
           <div class="gc-toolbar">
             <input type="text" class="gc-search" id="go-search" placeholder="🔍 Search by activity, temp or gear…" aria-label="Search rules">
-            <div class="gc-view-switch" role="tablist" aria-label="Rule section">
-              <button class="gc-view on" data-go-section="clothing" role="tab" aria-selected="true">👕 Clothing</button>
-              <button class="gc-view" data-go-section="sleep" role="tab" aria-selected="false">🛌 Sleep</button>
+            <div class="go-view-switch" role="tablist" aria-label="Rule view">
+              <button class="go-view on" data-go-view="table" role="tab" aria-selected="true" title="Table view">▦ Table</button>
+              <button class="go-view" data-go-view="compact" role="tab" aria-selected="false" title="Compact digest">◫ Digest</button>
+              <button class="go-view" data-go-view="grouped" role="tab" aria-selected="false" title="Grouped by activity">⊞ Grouped</button>
             </div>
+            <label class="go-enabled-toggle" title="Show only enabled rules">
+              <input type="checkbox" id="go-show-enabled" checked> Enabled only
+            </label>
           </div>
 
           <div class="go-hint">💡 Recommendations fire from <b>activity</b> + <b>temperature</b>. Click any gear cell to <b>swap</b> it (see a recommendation or search your closet), <b>↩</b> resets to default.</div>
 
-          <!-- Clothing rules table -->
-          <div class="go-table-wrap" data-go-pane="clothing">
+          <div class="gc-bulk-bar" id="go-bulk-bar">
+            <span class="gc-bulk-count">0 selected</span>
+            <div class="gc-bulk-actions">
+              <button class="btn btn-secondary" style="padding:6px 10px; font-size:10px;">Disable</button>
+              <button class="btn btn-secondary" style="padding:6px 10px; font-size:10px;">Duplicate</button>
+              <button class="btn danger" style="padding:6px 10px; font-size:10px;">Delete</button>
+              <button class="btn" style="padding:6px 10px; font-size:10px;">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Table view -->
+          <div class="go-view-pane" data-go-view-pane="table">
+            <!-- Clothing rules table -->
+            <div class="go-table-wrap" data-go-section="clothing">
             <table class="go-table" role="table" aria-label="Clothing rules">
               <thead>
                 <tr>
+                  <th style="width: 32px;"><input type="checkbox" class="go-check-all" aria-label="Select all rules"></th>
                   <th>Activity</th><th>Temp</th><th>Loadout</th>
                   <th>Active</th><th>Static</th><th>Shell</th><th>Bottom</th><th>Socks</th><th>Shoes</th><th></th>
                 </tr>
               </thead>
               <tbody>
-                <tr class="go-row">
+                <tr class="go-row" data-go-enabled="true">
+                  <td><input type="checkbox" class="go-check-row" aria-label="Select rule"></td>
                   <td><span class="go-act hiking">🥾 Hiking</span></td>
                   <td><span class="go-temp cool">5°C</span></td>
                   <td><span class="go-loadout ul">UL</span></td>
@@ -3388,7 +3941,8 @@
                   <td><span class="go-cell" data-go-swap data-slot="Shoes" data-cur="Lone Peak 8">Lone Peak 8</span></td>
                   <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
                 </tr>
-                <tr class="go-row">
+                <tr class="go-row" data-go-enabled="true">
+                  <td><input type="checkbox" class="go-check-row" aria-label="Select rule"></td>
                   <td><span class="go-act hiking">🥾 Hiking</span></td>
                   <td><span class="go-temp cold">-2°C</span></td>
                   <td><span class="go-loadout ul">UL</span></td>
@@ -3400,7 +3954,8 @@
                   <td><span class="go-cell" data-go-swap data-slot="Shoes" data-cur="Lone Peak Mid">Lone Peak Mid</span></td>
                   <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
                 </tr>
-                <tr class="go-row">
+                <tr class="go-row" data-go-enabled="true">
+                  <td><input type="checkbox" class="go-check-row" aria-label="Select rule"></td>
                   <td><span class="go-act alpine">⛰️ Alpine</span></td>
                   <td><span class="go-temp cold">-8°C</span></td>
                   <td><span class="go-loadout comfort">Comfort</span></td>
@@ -3412,7 +3967,8 @@
                   <td><span class="go-cell" data-go-swap data-slot="Shoes" data-cur="Aequilibrium">Aequilibrium</span></td>
                   <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
                 </tr>
-                <tr class="go-row">
+                <tr class="go-row disabled" data-go-enabled="false">
+                  <td><input type="checkbox" class="go-check-row" aria-label="Select rule" checked disabled></td>
                   <td><span class="go-act trailrun">🏃 Trail run</span></td>
                   <td><span class="go-temp warm">18°C</span></td>
                   <td><span class="go-loadout ul">UL</span></td>
@@ -3429,13 +3985,17 @@
           </div>
 
           <!-- Sleep rules table -->
-          <div class="go-table-wrap" data-go-pane="sleep" hidden>
+          <div class="go-table-wrap" data-go-section="sleep" hidden>
             <table class="go-table" role="table" aria-label="Sleep rules">
               <thead>
-                <tr><th>Loadout</th><th>Temp</th><th>Pad</th><th>Tent</th><th>Bag / Quilt</th><th>Base layer</th><th></th></tr>
+                <tr>
+                  <th style="width: 32px;"><input type="checkbox" class="go-check-all" aria-label="Select all rules"></th>
+                  <th>Loadout</th><th>Temp</th><th>Pad</th><th>Tent</th><th>Bag / Quilt</th><th>Base layer</th><th></th>
+                </tr>
               </thead>
               <tbody>
-                <tr class="go-row">
+                <tr class="go-row" data-go-enabled="true">
+                  <td><input type="checkbox" class="go-check-row" aria-label="Select rule"></td>
                   <td><span class="go-loadout ul">UL</span></td>
                   <td><span class="go-temp cool">5°C</span></td>
                   <td><span class="go-cell" data-go-swap data-slot="Pad" data-cur="NeoAir XLite">NeoAir XLite</span></td>
@@ -3444,7 +4004,8 @@
                   <td><span class="go-cell" data-go-swap data-slot="Base layer" data-cur="Alpha Bottoms">Alpha Bottoms</span></td>
                   <td class="go-actions"><button class="go-ic" data-go-edit title="Edit rule">✎</button><button class="go-ic danger" title="Delete rule">×</button></td>
                 </tr>
-                <tr class="go-row">
+                <tr class="go-row disabled" data-go-enabled="false">
+                  <td><input type="checkbox" class="go-check-row" aria-label="Select rule" checked disabled></td>
                   <td><span class="go-loadout comfort">Comfort</span></td>
                   <td><span class="go-temp cold">-8°C</span></td>
                   <td><span class="go-cell" data-go-swap data-slot="Pad" data-cur="NeoAir XTherm">NeoAir XTherm</span></td>
@@ -3457,31 +4018,74 @@
             </table>
           </div>
 
+          <!-- Compact digest view -->
+          <div class="go-view-pane" data-go-view-pane="compact" hidden>
+            <div class="mini-section">
+              <div class="mini-h"><span>Clothing rules</span></div>
+              <div class="mini-list">
+                <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#ef4444,#f59e0b);">🥾</div><div class="mr-body"><div class="mr-title">Hiking · 5°C · UL</div><div class="mr-sub">Alpha 60 Hoodie · DAS Light · Houdini Air · Wander Pant · Darn Tough · Lone Peak 8</div></div><div class="mr-val">1,445 g</div></div>
+                <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#ef4444,#f59e0b);">🥾</div><div class="mr-body"><div class="mr-title">Hiking · −2°C · UL</div><div class="mr-sub">Alpha 90 Hoodie · DAS Light · Zpacks Vertice · Alpha Leggings · DT Mountaineer · Lone Peak Mid</div></div><div class="mr-val">1,623 g</div></div>
+                <div class="mini-row" style="opacity:0.45;"><div class="ava" style="background:linear-gradient(135deg,#a78bfa,#6c5ce7);">🏃</div><div class="mr-body"><div class="mr-title">Trail run · 18°C · UL</div><div class="mr-sub">Sun Hoody · — · Houdini Air · Strider Pro · DT Run · Speedgoat 6</div></div><div class="mr-val">1,210 g</div></div>
+              </div>
+            </div>
+            <div class="mini-section" style="margin-top: 14px;">
+              <div class="mini-h"><span>Sleep rules</span></div>
+              <div class="mini-list">
+                <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#06b6d4,#3b82f6);">🛌</div><div class="mr-body"><div class="mr-title">UL · 5°C</div><div class="mr-sub">NeoAir XLite · Plex Solo · Flex 22°F · Alpha Bottoms</div></div><div class="mr-val">1,880 g</div></div>
+                <div class="mini-row" style="opacity:0.45;"><div class="ava" style="background:linear-gradient(135deg,#06b6d4,#3b82f6);">🛌</div><div class="mr-body"><div class="mr-title">Comfort · −8°C</div><div class="mr-sub">NeoAir XTherm · UltaMid 2 · Sawatch 15°F · Merino 200</div></div><div class="mr-val">2,640 g</div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grouped by activity view -->
+          <div class="go-view-pane" data-go-view-pane="grouped" hidden>
+            <div class="mini-section">
+              <div class="mini-h"><span>🥾 Hiking</span><span class="gc-group-wt">3 rules · 4,068 g total</span></div>
+              <div class="mini-list">
+                <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#ef4444,#f59e0b);">🌡️</div><div class="mr-body"><div class="mr-title">5°C · UL</div><div class="mr-sub">Alpha 60 Hoodie · DAS Light · Houdini Air · Wander Pant · Darn Tough · Lone Peak 8</div></div><div class="mr-val">1,445 g</div></div>
+                <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#ef4444,#f59e0b);">❄️</div><div class="mr-body"><div class="mr-title">−2°C · UL</div><div class="mr-sub">Alpha 90 Hoodie · DAS Light · Zpacks Vertice · Alpha Leggings · DT Mountaineer · Lone Peak Mid</div></div><div class="mr-val">1,623 g</div></div>
+              </div>
+            </div>
+            <div class="mini-section" style="margin-top: 14px;">
+              <div class="mini-h"><span>⛰️ Alpine</span><span class="gc-group-wt">1 rule · 2,027 g total</span></div>
+              <div class="mini-list">
+                <div class="mini-row"><div class="ava" style="background:linear-gradient(135deg,#ef4444,#f59e0b);">🏔️</div><div class="mr-body"><div class="mr-title">−8°C · Comfort</div><div class="mr-sub">R1 Air Hoody · Micro Puff · Beta AR · Gamma Pant · DT Mountaineer · Aequilibrium</div></div><div class="mr-val">2,027 g</div></div>
+              </div>
+            </div>
+            <div class="mini-section" style="margin-top: 14px;">
+              <div class="mini-h"><span>🏃 Trail run</span><span class="gc-group-wt">1 rule · 1,210 g total</span></div>
+              <div class="mini-list">
+                <div class="mini-row" style="opacity:0.45;"><div class="ava" style="background:linear-gradient(135deg,#a78bfa,#6c5ce7);">🏃</div><div class="mr-body"><div class="mr-title">18°C · UL</div><div class="mr-sub">Sun Hoody · — · Houdini Air · Strider Pro · DT Run · Speedgoat 6</div></div><div class="mr-val">1,210 g</div></div>
+              </div>
+            </div>
+          </div>
+
           <div class="gc-foot">18 rules shown · sorted by activity, then temperature</div>
+        </div><!-- /#go-data -->
         </div><!-- /.sheet-full-only -->
       </div>
 
-      <!-- Swap / Logic Tuner dialog: pick a recommendation or search the closet -->
-      <div class="gc-dialog" id="go-swap" aria-hidden="true">
-        <div class="gc-dialog-backdrop" data-go-swap-close></div>
-        <div class="gc-dialog-card" role="dialog" aria-modal="true" aria-label="Tune gear suggestion">
-          <div class="gc-dialog-head">
-            <div class="gc-dialog-title">⚙️ Tune Gear Suggestion</div>
-            <button class="gc-dialog-x" data-go-swap-close aria-label="Close">✕</button>
+      <!-- Swap / Logic Tuner drawer: pick a recommendation or search the closet -->
+      <div class="gc-drawer" id="go-swap" aria-hidden="true">
+        <div class="gc-drawer-panel" role="dialog" aria-label="Tune gear suggestion">
+          <div class="gc-drawer-head">
+            <div class="gc-drawer-title">⚙️ Tune Gear Suggestion</div>
+            <button class="gc-drawer-x" data-go-swap-close aria-label="Close">✕</button>
           </div>
-          <div class="go-swap-ctx"><span class="go-slot-pill" id="go-swap-slot">Active layer</span> <span class="go-swap-for">ACTIVE for <b id="go-swap-cond">🥾 Hiking · 5°C · UL</b></span></div>
-          <div class="gc-dialog-body">
+          <div class="gc-drawer-body">
+            <div class="go-swap-ctx"><span class="go-slot-pill" id="go-swap-slot">Active layer</span> <span class="go-swap-for">ACTIVE for <b id="go-swap-cond">🥾 Hiking · 5°C · UL</b></span></div>
             <div class="go-compare">
               <div class="go-compare-block current">
                 <div class="go-compare-label">Current</div>
                 <div class="go-compare-val" id="go-swap-current">Alpha 60 Hoodie</div>
-                <div class="go-compare-wt">128 g</div>
+                <div class="go-compare-wt" id="go-swap-cur-wt">128 g</div>
               </div>
               <div class="go-compare-arrow">→</div>
               <div class="go-compare-block newpick">
                 <div class="go-compare-label">New</div>
                 <div class="go-compare-val" id="go-swap-new">— pick below —</div>
                 <div class="go-compare-wt" id="go-swap-new-wt"></div>
+                <div class="go-delta neutral" id="go-swap-delta" hidden></div>
               </div>
             </div>
             <div class="go-swap-tools">
@@ -3499,7 +4103,7 @@
               <button class="go-reco" data-pick="Octa Hoodie · 156 g" data-wt="156 g"><span class="go-reco-ico">🧥</span><span class="go-reco-body"><span class="go-reco-name">Octa Hoodie <span class="gc-item-brand">Timmermade</span></span><span class="go-reco-tag">Durable · +28 g</span></span><span class="go-reco-wt">156 g</span></button>
             </div>
           </div>
-          <div class="gc-dialog-foot">
+          <div class="gc-drawer-foot">
             <button class="btn danger" data-go-swap-clear>Clear cell</button>
             <div style="flex:1;"></div>
             <button class="btn" data-go-swap-close>Cancel</button>
@@ -3587,6 +4191,75 @@
             <button class="btn primary" data-go-rule-save>✓ Save recommendation</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Rule drawer — slides from right inside the Optimizer sheet -->
+  <div class="gc-drawer" id="go-rule-edit" aria-hidden="true">
+    <div class="gc-drawer-panel" role="dialog" aria-label="Edit recommendation">
+      <div class="gc-drawer-head">
+        <div class="gc-drawer-title">✎ Edit recommendation</div>
+        <button class="gc-drawer-x" data-go-rule-edit-close aria-label="Close">✕</button>
+      </div>
+      <div class="gc-drawer-body">
+        <div class="go-ctx-card" style="margin-bottom:14px;">
+          <div class="go-ctx-fields">
+            <div><label class="gc-lbl">Activity</label>
+              <select class="gc-input" id="go-re-act">
+                <option value="hiking" data-badge="🥾 Hiking" selected>🥾 Hiking</option>
+                <option value="alpine" data-badge="⛰️ Alpine">⛰️ Alpine</option>
+                <option value="trailrun" data-badge="🏃 Trail run">🏃 Trail run</option>
+                <option value="backpacking" data-badge="🎒 Backpacking">🎒 Backpacking</option>
+                <option value="any" data-badge="✳️ Any">Any activity</option>
+              </select>
+            </div>
+            <div><label class="gc-lbl">Loadout</label>
+              <select class="gc-input" id="go-re-load">
+                <option value="ul" data-badge="UL" selected>UL · ultralight</option>
+                <option value="comfort" data-badge="Comfort">Comfort</option>
+              </select>
+            </div>
+            <div><label class="gc-lbl">Triggers at / below</label>
+              <select class="gc-input" id="go-re-temp">
+                <option value="warm" data-badge="18°C">🔥 18°C · warm</option>
+                <option value="cool" data-badge="5°C">🌤️ 5°C · cool</option>
+                <option value="cold" data-badge="-2°C" selected>❄️ -2°C · cold</option>
+                <option value="alpine" data-badge="-8°C">🏔️ -8°C · alpine cold</option>
+              </select>
+            </div>
+          </div>
+          <div class="go-ctx-preview">
+            <span class="go-ctx-plabel">This rule fires for</span>
+            <span class="go-act hiking" id="go-re-pv-act">🥾 Hiking</span>
+            <span class="go-temp cold" id="go-re-pv-temp">≤ -2°C</span>
+            <span class="go-loadout ul" id="go-re-pv-load">UL</span>
+          </div>
+        </div>
+
+        <div class="go-layer-head">
+          <span>Recommended layers</span>
+          <span class="muted" style="font-size:11px;">Tap a layer to swap · <span id="go-re-count">6</span> set</span>
+        </div>
+        <div class="go-slot-grid">
+          <button class="go-slot" data-go-swap data-slot="Active layer" data-cur="Alpha 90 Hoodie" data-wt="142"><span class="go-slot-k">🧥 Active</span><span class="go-slot-v">Alpha 90 Hoodie</span><span class="go-slot-wt">142 g</span></button>
+          <button class="go-slot" data-go-swap data-slot="Static insulation" data-cur="DAS Light Hoody" data-wt="285"><span class="go-slot-k">👕 Static</span><span class="go-slot-v">DAS Light Hoody</span><span class="go-slot-wt">285 g</span></button>
+          <button class="go-slot" data-go-swap data-slot="Shell" data-cur="Zpacks Vertice" data-wt="89"><span class="go-slot-k">🛡️ Shell</span><span class="go-slot-v">Zpacks Vertice</span><span class="go-slot-wt">89 g</span></button>
+          <button class="go-slot" data-go-swap data-slot="Bottom" data-cur="Alpha Leggings" data-wt="198"><span class="go-slot-k">👖 Bottom</span><span class="go-slot-v">Alpha Leggings</span><span class="go-slot-wt">198 g</span></button>
+          <button class="go-slot" data-go-swap data-slot="Socks" data-cur="DT Mountaineer" data-wt="78"><span class="go-slot-k">🧦 Socks</span><span class="go-slot-v">DT Mountaineer</span><span class="go-slot-wt">78 g</span></button>
+          <button class="go-slot" data-go-swap data-slot="Shoes" data-cur="Lone Peak Mid" data-wt="720"><span class="go-slot-k">👟 Shoes</span><span class="go-slot-v">Lone Peak Mid</span><span class="go-slot-wt">720 g</span></button>
+        </div>
+
+        <div class="go-rule-total">
+          <span>Adds when it fires</span>
+          <b id="go-re-total">1,623 g</b>
+        </div>
+      </div>
+      <div class="gc-drawer-foot">
+        <button class="btn danger" data-go-rule-edit-delete>Delete</button>
+        <div style="flex:1;"></div>
+        <button class="btn" data-go-rule-edit-close>Cancel</button>
+        <button class="btn primary" data-go-rule-edit-save>✓ Save changes</button>
       </div>
     </div>
   </div>

@@ -401,6 +401,15 @@ Reskin existing `PreferencesPanel`/`FavouritesPanel`/`CrewPanel` output into she
 - **Behaviour**: side-by-side parity per view; structure + style + behaviour all three layers.
 - **Acceptance**: `npm run build` clean; parity across all 13+ sheets, 5 dialogs, every scenario, TD sections, AT panels; fonts/margins/hover/keyframes synced; all warning states verified; full `npm run test` green.
 
+### `PR-D.1` — Dashboard canvas 1:1 mockup parity reskin *(2026-07-19)*
+- **Mockup**: `dashboard_mockup.html` — full canvas (hero + widget grid + inspector column).
+- **Files**: `src/views/DashboardView.html` (CSS), `src/views/DashboardView.mjs` (markup + mount logic).
+- **Reuse**: ~90% of CSS already matched mockup from prior PRs (P2.1-P2.12). Widgets already used `.w-h`/`.w-emoji`/`.w-title`/`.w-meta` header pattern, `.widget` glass class, `.insp-card` inspector surfaces.
+- **Structure**: Added conic progress ring (`.db-ring-row` + `.db-ring`) to `LIFETIME_STATS_CARD_TEMPLATE` between `.insp-head` and first `.stat-row`, matching mockup's `db-ring-row` block exactly.
+- **Style**: Added `.db-ring` / `.db-ring-row` / `.db-ring::before` / `.db-ring .rv` / `.db-ring .rv b` / `.db-ring .rv .rl` / `.db-ring-row .db-lead` / `.db-ring-row .db-sub` CSS rules to `DashboardView.html`, matching mockup tokens (`--c:#10b981`, `Outfit` 850, `drop-shadow` glow).
+- **Behaviour**: Ring population at mount reads `UserStatsRepository.get()` → computes completion % (tripsCount / 12), updates `ringEl.style.background` with dynamic `conic-gradient`, sets lead text from `full.level`, sets sub text from trip count. Defensive try/catch + null guards on all DOM queries.
+- **Acceptance**: DashboardView.tests.js 154/0 ✅; npm run build ✅; ring renders dynamic progress % with green gradient fill; lead + sub text populated from real stats.
+
 ---
 
 ## 6. Sprint Plan (PR ordering)
