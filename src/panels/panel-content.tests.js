@@ -97,6 +97,7 @@ function buildPanelSandbox(mockWindow) {
   const defaultServiceStubs = {
     GearRepository: { getAll: () => [] },
     AstroEventsService: { getSunTimes: () => null },
+    appDataStore: { getFavourites: () => [] },  // FavouritesPanel + DiscoveryPanel migration (data_driven_inversion_plan.md Step 4)
   };
   return {
     document: mockDocument,

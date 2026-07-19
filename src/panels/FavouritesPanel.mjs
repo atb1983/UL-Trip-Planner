@@ -40,35 +40,27 @@ function _escAttr(s) {
 }
 
 /**
- * Pull the live favourites list. First tries the canonical repository
- * singleton, then falls back to the localStorage mirror that the
- * FloatingFavouriteLocations widget writes after a server roundtrip.
- * Defensive try/catch around every read — never throws.
+ * Pull the live favourites list from the shared preload store.
+ * The store preloads from FavoritePlacesRepository at boot (async),
+ * so by the time the panel mounts the data is already warmed.
+ * If the store hasn't loaded yet, returns [] and kicks off an async
+ * load — the next mount will pick up the real data.
+ *
+ * Migration (data_driven_inversion_plan.md Step 4): the panel no longer
+ * owns the fetch. appDataStore.preloadAppData() is called once at boot.
+ *
+ * Defensive — never throws.
  * @returns {Array<object>}
  */
 function _readPlaces() {
-  var places = [];
-  if (typeof window === 'undefined') return places;
-  // Primary: FavoritePlacesRepository singleton (P5.x canonical).
+  if (typeof window === 'undefined') return [];
   try {
-    var repo = window.FavoritePlacesRepository;
-    if (repo && typeof repo.getAll === 'function') {
-      var all = repo.getAll();
-      if (Array.isArray(all)) places = all;
+    var store = window.appDataStore;
+    if (store && typeof store.getFavourites === 'function') {
+      return store.getFavourites();
     }
   } catch (_) { /* fall through */ }
-  if (places.length) return places;
-  // Fallback: localStorage mirror written by FloatingFavouriteLocations + V2 panel.
-  try {
-    if (window.localStorage) {
-      var raw = window.localStorage.getItem('td_favourite_places');
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) places = parsed;
-      }
-    }
-  } catch (_) { /* fall through */ }
-  return places;
+  return [];
 }
 
 /**

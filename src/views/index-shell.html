@@ -327,6 +327,10 @@
        Pure store — no DOM, injected refs only. Preferences.html reads
        the store from window.createUserPreferencesStore(). -->
   <script><?!= include('src/stores/userPreferencesStore.js'); ?></script>
+  <!-- data_driven_inversion_plan.md Step 1: shared preload store — favourites preload + getter.
+       Loaded BEFORE FavouritesPanel.mjs so window.appDataStore is available when the panel's
+       _readPlaces() calls getFavourites(). Pattern mirrors userPreferencesStore above. -->
+  <script><?!= include('src/stores/appDataStore.mjs'); ?></script>
   <?!= include('src/components/Preferences'); ?>
   <?!= include('src/onboarding/Onboarding_Spotlight'); ?>
   <?!= include('src/components/FetchBadge'); ?>
@@ -1092,8 +1096,18 @@
   if (typeof document !== 'undefined') {
     const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')
       ? document.fonts.ready
-      : Promise.resolve();
-    const runMount = () => fontsReady.then(() => window.globalMountShell());
+      : Promise.resolve();     const runMount = () => {
+       // data_driven_inversion_plan.md Step 2: kick off appDataStore.preloadAppData()
+       // in parallel with fontsReady so favourites are warm before the dashboard
+       // paints. Fire-and-forget — the store's getFavourites() returns [] until the
+       // async load completes, then subscribers (e.g., panel.refresh()) re-render.
+       try {
+         if (window.appDataStore && typeof window.appDataStore.preloadAppData === 'function') {
+           window.appDataStore.preloadAppData();
+         }
+       } catch (_) { /* best-effort — panel falls back to empty state */ }
+       return fontsReady.then(() => window.globalMountShell());
+     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', runMount);
     } else {
