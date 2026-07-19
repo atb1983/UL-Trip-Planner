@@ -24,10 +24,10 @@
 
 | PR | Title | Mockup ref | Gap | Notes |
 |---|---|---|---|---|
-| **AT-1** | Revert rail-tabs to single scrolling Overview canvas | `:1855–1861` (`.canvas`/Overview) | §9.4 | Remove `AT_RAIL_TABS_TEMPLATE` (`.mjs:341`); mount Overview canvas as only canvas content. Keep shell rail for top-level nav. |
-| **AT-2** | Port Overview hero (route, weather, metrics) from mockup | `:1863–1875` (`.ov-hero`) | §2, §3 | Replace `AT_OVERVIEW_TEMPLATE` (`.mjs:290`) to mirror `.ov-hero`; wire live data. |
-| **AT-3** | Trip-state badge reflects real state | `:1871` (`.ov-badge`) | §9.2 | Replace hardcoded "⚡ Deployed" (`.mjs:304`) with Planning/Deployed/On Trail/Completed from `draft`. |
-| **AT-4** | Make briefing cards live (remove mock fallback) | `:257`+ briefing | §9.1 | `atHydrateWeatherCard`/heuristics (`.mjs:724,829,871,1112`): Live default, delete fake values. Add `ActiveTripView.tests.js` assertion. |
+| **AT-1** ✅ | Revert rail-tabs to single scrolling Overview canvas | `:1855–1861` | §9.4 | Removed rail tabs, all tab templates, sticky CTA, wiring functions. Canvas = header + overview + briefing. −583 lines stale CSS. |
+| **AT-2** ✅ | Port Overview hero (route, weather, metrics) from mockup | `:1863–1875` (`.ov-hero`) | §2, §3 | Replaced `AT_OVERVIEW_TEMPLATE` with `.ov-hero`: hero row (icon+title/sub+badge+score ring), weather row, metrics grid, warning teaser. |
+| **AT-3** ✅ | Trip-state badge reflects real state | `:1871` (`.ov-badge`) | §9.2 | `atDeriveTripState()` + `atTripStateBadge()` — overview badge + trip header badge show Planning/Deployed dynamically from `isMissionLocked`/`mission_deployed_at`. |
+| **AT-4** ✅ | Make briefing cards live (remove mock fallback) | `:257`+ briefing | §9.1 | Removed hardcoded fallbacks → `'--'` placeholders. 3-tier scoring: WPS.calculateScore() → live weather penalties → heuristic. Live sun/UV via `atGetLiveSunAndUV()`. +13 test assertions. |
 
 **Sprint 1 exit:** app shows the mockup's Overview canvas; no top-level tabs; no mock data.
 
@@ -37,10 +37,10 @@
 
 | PR | Title | Mockup ref | Gap | Notes |
 |---|---|---|---|---|
-| **AT-5** | Trip Score ring (mini gauge) | `:1872` (`.ov-score-ring`) | §3, §10.1 | SVG ring 78/100; click scrolls to Score card. Add `.at-ov-score-ring` CSS. |
-| **AT-6** | Horizontal 5-step progress stepper | `:1878–1913` (`.ov-stepper`) | §3, §10.2 | Weather→Gear→Start→On Trail→Summary; states done/active/locked; wires to sections. |
-| **AT-7** | Hero warning teaser to Insights | `:1916` (`.ov-hero-warn`) | §3, §10.3 | One-line "2 HIGH · 3 MED → Review" pointer. |
-| **AT-8** | Deploy Mission button (hero) + state machine | `:1924`, `:787–845` | §3, §7 | Move deploy back into hero; 4 states locked/pre-deploy/active/complete matching mockup CSS. |
+| **AT-5** ✅ | Trip Score ring (mini gauge) | `:1872` (`.ov-score-ring`) | §3, §10.1 | Conic-gradient score ring with `--ring-pct`/`--ring-color` CSS vars. WPS live score integration via `atComputeWeatherScore()`. (Separate Score card widget deferred.) |
+| **AT-6** ✅ | Horizontal 5-step progress stepper | `:1878–1913` (`.ov-stepper`) | §3, §10.2 | 5 `.ov-hstep` buttons with `.done`/`.active` states, `::after` connectors. `atHydrateStepper()` + `atWireStepper()` with click handlers (weather→expand, gear→panel, start→deploy). |
+| **AT-7** ✅ | Hero warning teaser to Insights | `:1916` (`.ov-hero-warn`) | §3, §10.3 | `atWireHeroWarnTeaser()` — click/keyboard expands advisory card + smooth scroll. `data-wired-warn` guard. |
+| **AT-8** ✅ | Deploy Mission button (hero) + state machine | `:1924`, `:787–845` | §3, §7 | State-driven deploy button: `.pre-deploy` (cyan glow) / `.active` (pulsing green) / `.complete` (amber). Click → `globalDeployMission()` + re-hydrate. `prefers-reduced-motion` guard. |
 
 **Sprint 2 exit:** hero matches mockup (ring + stepper + warning + deploy).
 
