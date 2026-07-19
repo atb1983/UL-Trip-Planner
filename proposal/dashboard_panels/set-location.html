@@ -1,0 +1,64 @@
+<div class="rail-sheet" id="sheet-set-location" aria-hidden="true" role="dialog" aria-label="Set home base">
+    <div class="rail-sheet-backdrop" data-sheet-close></div>
+    <div class="rail-sheet-panel" role="document">
+      <div class="rail-sheet-head">
+        <div class="h">📍 Set home base <span class="sub">Used for weather &amp; nearby trails</span></div>
+        <div class="actions">
+          <button class="rail-sheet-full" data-sheet-fullscreen aria-label="Toggle full screen"><span class="fs-ico">⛶</span> <span class="fs-enter-label">Full screen</span><span class="fs-exit-label">Exit</span></button>
+          <button class="rail-sheet-close" data-sheet-close aria-label="Close set home base">✕</button>
+        </div>
+      </div>
+      <div class="rail-sheet-body">
+        <div class="sheet-condensed">
+          <div class="mini-section">
+            <div class="loc-search">
+              <span class="loc-search-ico">🔎</span>
+              <input type="text" class="loc-search-input" placeholder="Search city, trailhead, or coordinates…" aria-label="Search location" />
+            </div>
+            <button type="button" class="loc-use-me" data-set-home="My current location">📡 Use my current location</button>
+          </div>
+          <div class="mini-section">
+            <div class="mini-h"><span>Suggestions</span></div>
+            <div class="loc-list">
+              <button type="button" class="loc-item" data-set-home="Mt Whitney, CA">
+                <span class="loc-item-ico">⛰️</span>
+                <span class="loc-item-body"><span class="loc-item-name">Mt Whitney, CA</span><span class="loc-item-meta">📍 36.58°N · 118.29°W · Lone Pine</span></span>
+                <span class="loc-item-add">Set</span>
+              </button>
+              <button type="button" class="loc-item" data-set-home="Yosemite Valley, CA">
+                <span class="loc-item-ico">🌲</span>
+                <span class="loc-item-body"><span class="loc-item-name">Yosemite Valley, CA</span><span class="loc-item-meta">📍 37.74°N · 119.59°W</span></span>
+                <span class="loc-item-add">Set</span>
+              </button>
+              <button type="button" class="loc-item" data-set-home="North Cascades, WA">
+                <span class="loc-item-ico">🍂</span>
+                <span class="loc-item-body"><span class="loc-item-name">North Cascades, WA</span><span class="loc-item-meta">📍 48.49°N · 120.72°W</span></span>
+                <span class="loc-item-add">Set</span>
+              </button>
+            </div>
+        </div>
+        <!-- Full content -->
+        <div class="sheet-full-only">
+        <div class="ph">
+            <h3 class="ph-title">📍 Set home base · <span class="ph-sub">Search or pick on the map</span></h3>
+            <button class="btn btn-secondary" data-set-home="My current location">📡 Use my location</button>
+          </div>
+          <div class="loc-search" style="margin-bottom:16px;">
+            <span class="loc-search-ico">🔎</span>
+            <input type="text" class="loc-search-input" placeholder="Search city, trailhead, or coordinates…" aria-label="Search location" />
+          </div>
+          <div class="up-grid">
+            <div class="up-section">
+              <div class="up-section-h"><div class="up-section-title">📌 Suggestions</div><span class="up-section-action">Recent</span></div>
+              <div class="loc-list">
+                <button type="button" class="loc-item" data-set-home="Mt Whitney, CA"><span class="loc-item-ico">⛰️</span><span class="loc-item-body"><span class="loc-item-name">Mt Whitney, CA</span><span class="loc-item-meta">📍 36.58°N · 118.29°W · Lone Pine</span></span><span class="loc-item-add">Set</span></button>
+                <button type="button" class="loc-item" data-set-home="Yosemite Valley, CA"><span class="loc-item-ico">🌲</span><span class="loc-item-body"><span class="loc-item-name">Yosemite Valley, CA</span><span class="loc-item-meta">📍 37.74°N · 119.59°W</span></span><span class="loc-item-add">Set</span></button>
+                <button type="button" class="loc-item" data-set-home="North Cascades, WA"><span class="loc-item-ico">🍂</span><span class="loc-item-body"><span class="loc-item-name">North Cascades, WA</span><span class="loc-item-meta">📍 48.49°N · 120.72°W</span></span><span class="loc-item-add">Set</span></button>
+                <button type="button" class="loc-item" data-set-home="Enchantments, WA"><span class="loc-item-ico">🏕️</span><span class="loc-item-body"><span class="loc-item-name">Enchantments, WA</span><span class="loc-item-meta">📍 47.47°N · 120.79°W</span></span><span class="loc-item-add">Set</span></button>
+              </div>
+            </div>
+            <div class="up-section" style="display:flex; flex-direction:column;">
+              <div class="up-section-h"><div class="up-section-title">🗺️ Map</div><span class="up-section-action">Drop pin</span></div>
+              <div class="loc-map-placeholder">🗺️<br><span>Click the map to drop a pin</span></div>
+            </div>
+          </div>
