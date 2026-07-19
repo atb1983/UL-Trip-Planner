@@ -36,24 +36,57 @@ var AT_DRAFT_KEY = 'td_shell_designer_draft';
 var AT_BRIEFING_STATE_KEY = 'td_active_trip_briefing_expanded';
 var AT_JOURNAL_KEY = 'td_active_trip_journal';
 
-// Trip-card header — pulls trip state from localStorage on mount.
+// Trip-card header — matches proposal/active_trip_workspace_mockup.html layout.
+// Row1: peak + title/sub + trip-state badge + back btn + ⋯ more menu.
+// Row2: route pills (origin → destination).
+// Row3: weather block (icon + temp + wind/rain/uv chips).
+// Row4: strip (status chips + progress bar).
 var AT_HEADER_TEMPLATE = `
 <section class="at-trip-card" id="at-trip-card" aria-labelledby="at-trip-title">
   <div class="row1">
-    <div class="peak" aria-hidden="true">🗻</div>
-    <div style="flex: 1; min-width: 0;">
+    <div class="peak" aria-hidden="true" data-bind="at-header-peak">🏔️</div>
+    <div style="flex:1;min-width:0">
       <h1 id="at-trip-title" data-bind="at-trip-title">Trip Active</h1>
       <div class="sub" data-bind="at-trip-sub">Loading trip state…</div>
     </div>
+    <span class="at-trip-state-badge active" data-bind="at-trip-state-badge">⚡ Deployed</span>
     <div class="quick-acts">
       <button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back" aria-label="Back to Dashboard">⬅️ Dashboard</button>
     </div>
+    <div class="at-trip-more">
+      <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More trip actions">⋯</button>
+      <div class="at-trip-more-menu" id="at-trip-more-menu" role="menu">
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="edit">✏️ Edit trip</button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="share">📤 Share</button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="save">📍 Save</button>
+      </div>
+    </div>
+  </div>
+  <div class="at-trip-route">
+    <span class="at-route-pt"><span class="ic" aria-hidden="true">📍</span><span data-bind="at-header-origin">Origin</span><span class="co">Origin</span></span>
+    <span class="at-route-arrow" aria-hidden="true">→</span>
+    <span class="at-route-pt"><span class="ic" aria-hidden="true">🏁</span><span data-bind="at-header-dest">Destination</span><span class="co">Destination</span></span>
+  </div>
+  <div class="at-trip-weather" id="at-header-weather" role="button" tabindex="0" aria-label="Open weather briefing">
+    <span class="wx-ico" aria-hidden="true" data-bind="at-header-wx-icon">⛅</span>
+    <div class="wx-main" style="min-width:0">
+      <div class="wx-temp"><span data-bind="at-header-wx-temp">18</span>°C<span class="lo" data-bind="at-header-wx-lo"> / -2°C</span></div>
+      <div class="wx-desc" data-bind="at-header-wx-desc">Loading conditions…</div>
+      <div class="wx-warn">
+        <span class="at-trip-wx-chip high at-header-wx-chip" data-bind="at-header-wx-wind">💨 — km/h</span>
+        <span class="at-trip-wx-chip med at-header-wx-chip" data-bind="at-header-wx-rain">🌧 —%</span>
+      </div>
+    </div>
   </div>
   <div class="at-trip-strip">
-    <span class="at-chip"><span class="dot"></span><span data-bind="at-strip-status">Tracker pending</span></span>
+    <span class="at-chip at-chip-ok"><span class="dot"></span><span data-bind="at-strip-status">Tracker online</span></span>
     <span class="at-chip"><span data-bind="at-strip-activity">Activity —</span></span>
     <span class="at-chip"><span data-bind="at-strip-duration">Duration —</span></span>
     <span class="at-chip"><span data-bind="at-strip-forecast">Forecast —</span></span>
+    <div class="at-progress" id="at-header-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="bar" id="at-header-progress-bar" style="right:100%"></div>
+    </div>
+    <span class="at-progress-num" data-bind="at-strip-progress">—</span>
   </div>
 </section>
 `;
@@ -1916,6 +1949,73 @@ function atWireJournalSidebar() {
   });
 }
 
+// ── Header more-menu wiring ──────────────────────────────────────────
+// Toggle the ⋯ dropdown menu visibility. Click outside closes it.
+function atWireHeaderMore(canvas) {
+  if (!canvas) return;
+  var moreBtn = canvas.querySelector('#at-trip-more-btn');
+  var moreMenu = canvas.querySelector('#at-trip-more-menu');
+  if (!moreBtn || !moreMenu) return;
+  moreBtn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    var isOpen = moreMenu.classList.contains('open');
+    moreMenu.classList.toggle('open');
+    moreBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+  });
+  // Close when clicking outside
+  document.addEventListener('click', function (ev) {
+    if (!moreMenu.classList.contains('open')) return;
+    if (!moreBtn.contains(ev.target) && !moreMenu.contains(ev.target)) {
+      moreMenu.classList.remove('open');
+      moreBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+  // Menu items: route clicks by data-at-action
+  var items = moreMenu.querySelectorAll('.at-trip-more-item[data-at-action]');
+  for (var i = 0; i < items.length; i++) {
+    items[i].addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var action = this.getAttribute('data-at-action');
+      if (action === 'edit') {
+        // Back to designer to edit
+        try { window.globalShellMode.set('designing'); } catch (_) {}
+      } else if (action === 'share') {
+        try {
+          if (typeof window.globalOpenShareCard === 'function') window.globalOpenShareCard();
+        } catch (_) {}
+      } else if (action === 'save') {
+        try {
+          if (typeof window.globalSaveFavouriteLocation === 'function') window.globalSaveFavouriteLocation();
+        } catch (_) {}
+      }
+      moreMenu.classList.remove('open');
+      moreBtn.setAttribute('aria-expanded', 'false');
+    });
+  }
+}
+
+// ── Header weather block click → expand Weather briefing card ───────
+function atWireHeaderWeather(canvas) {
+  if (!canvas) return;
+  var wxBlock = canvas.querySelector('#at-header-weather');
+  if (!wxBlock) return;
+  wxBlock.addEventListener('click', function () {
+    // Expand the Weather card
+    atToggleBriefingCard('weather', true);
+    // Scroll it into view
+    var wxCard = document.querySelector('#at-card-weather');
+    if (wxCard && typeof wxCard.scrollIntoView === 'function') {
+      try { wxCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+    }
+  });
+  wxBlock.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      wxBlock.click();
+    }
+  });
+}
+
 function atWireStickyCtaBar(canvas) {
   if (!canvas) return;
   const completeBtn = canvas.querySelector('#at-cta-complete');
@@ -2044,6 +2144,10 @@ function globalActiveTripOnModeChange(mode) {
   }
   // Wire the sticky CTA bar (lives in the canvas).
   atWireStickyCtaBar(canvas);
+  // Wire the more menu (⋯) dropdown in the trip header.
+  atWireHeaderMore(canvas);
+  // Wire the header weather block click → expand Weather card.
+  atWireHeaderWeather(canvas);
   // PR-AT.2: Wire rail tabs (overview/journal/gear/map/ready).
   atWireRailTabs(canvas);
   // PR-AT.2: Wire canvas-side journal mood buttons + entry form.
@@ -2091,8 +2195,6 @@ function atHydrateHeaderFromDraft(canvas) {
       const pieces = [];
       if (draft.startDate) pieces.push('📅 ' + atFormatDate(draft.startDate));
       if (draft.activity) {
-        // Custom activities show the user-typed emoji prefix (extracted
-        // from "🛶 Kayaking") or fall back to ✏️ if no emoji present.
         var activityPiece = draft.activity === 'custom'
           ? ((typeof tdExtractCustomEmoji === 'function'
                 ? tdExtractCustomEmoji(draft.customActivityName)
@@ -2110,6 +2212,31 @@ function atHydrateHeaderFromDraft(canvas) {
     if (forecastEl) forecastEl.textContent = draft.forecastSource === 'live'
       ? 'Live' : (draft.forecastSource === 'mock' ? 'Mock' : '—');
     if (statusEl) statusEl.textContent = 'Tracker online';
+    // ── New: Route pills (origin → destination) ───────────────────
+    atSetBind(canvas, 'at-header-origin', draft.origin || 'Origin');
+    if (draft.destination) {
+      atSetBind(canvas, 'at-header-dest', draft.destination);
+    }
+    // ── New: Header weather block ──────────────────────────────────
+    var intensity = draft.intensity || 'mod';
+    var temp = atDeriveTemp(intensity);
+    var loTemp = temp - 8;
+    var wind = (draft.forecastSource === 'mock') ? 18 : 32;
+    var rain = (draft.forecastSource === 'mock') ? 10 : 30;
+    var wxIcons = { low: '☀️', mod: '⛅', high: '🌬️' };
+    atSetBind(canvas, 'at-header-wx-icon', wxIcons[intensity] || '⛅');
+    atSetBind(canvas, 'at-header-wx-temp', temp);
+    atSetBind(canvas, 'at-header-wx-lo', ' / ' + loTemp + '\u00B0C');
+    atSetBind(canvas, 'at-header-wx-desc', 'Wind ' + wind + ' km/h \u00B7 ' + rain + '% rain');
+    atSetBind(canvas, 'at-header-wx-wind', '\uD83D\uDCA8 ' + wind + ' km/h');
+    atSetBind(canvas, 'at-header-wx-rain', '\uD83C\uDF27 ' + rain + '%');
+    // ── New: Progress bar (65% = mission underway) ────────────────
+    atSetBind(canvas, 'at-strip-progress', '65%');
+    var progBar = canvas.querySelector('#at-header-progress-bar');
+    if (progBar) {
+      try { progBar.style.right = '35%'; } catch (_) {}
+      try { canvas.querySelector('#at-header-progress').setAttribute('aria-valuenow', '65'); } catch (_) {}
+    }
   } else {
     if (titleEl) titleEl.textContent = 'Trip Active';
     if (subEl) subEl.textContent = 'Awaiting trip draft · create one from the Trip Designer.';

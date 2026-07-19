@@ -159,7 +159,7 @@ async function runTests() {
     const panels = [
       { file: 'PreferencesPanel.mjs',      global: 'PreferencesPanel',      ctaId: null },
       { file: 'MapPanel.mjs',              global: 'MapPanel',              ctaId: 'map-panel-open-full' },
-      { file: 'FavouritesPanel.mjs',       global: 'FavouritesPanel',       ctaId: 'fav-panel-open-full' },
+      { file: 'FavouritesPanel.mjs',       global: 'FavouritesPanel',       ctaId: null },  // no footer CTA — sheet chrome provides fullscreen toggle
       { file: 'CrewPanel.mjs',             global: 'CrewPanel',             ctaId: 'crew-panel-open-full' },
       { file: 'CelestialOutlookPanel.mjs', global: 'CelestialOutlookPanel', ctaId: 'celestial-panel-open-full' },
       { file: 'LunarForecastPanel.mjs',    global: 'LunarForecastPanel',    ctaId: 'lunar-panel-open-full' },
@@ -235,6 +235,12 @@ async function runTests() {
       if (p.global === 'GearOptimizerPanel') {
         t.assert(typeof html === 'string' && html.indexOf('gear-opt-panel-open-full') === -1,
           `GearOptimizerPanel.getContent() does NOT ship a broken CTA (A.6 closeout)`);
+      }
+      if (p.global === 'FavouritesPanel') {
+        // Footer CTA was removed — sheet chrome provides the fullscreen toggle.
+        // Assert it doesn't accidentally reappear (regression guard).
+        t.assert(typeof html === 'string' && html.indexOf('fav-panel-open-full') === -1,
+          `FavouritesPanel.getContent() does NOT ship a broken footer CTA (sheet chrome provides fullscreen)`);
       }
     }
   });
