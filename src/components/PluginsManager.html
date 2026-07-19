@@ -128,6 +128,9 @@
     const safe = tier === 'pro' ? 'pro' : 'basic';
     localStorage.setItem('user_tier', safe);
     window.currentUserTier = safe;
+    if (typeof window.globalApplyTierClasses === 'function') {
+      try { window.globalApplyTierClasses(); } catch (_) {}
+    }
     // Persist to server so the tier survives across sessions / devices.
     // Best-effort POST — the localStorage write is the floor; the server
     // write is the ceiling. Failure is silent (the tier change still

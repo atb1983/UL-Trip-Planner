@@ -191,6 +191,23 @@ function makeMockNode(canvas, fingerprint) {
     set className(v) { this._className = String(v); this._patchAttr('class', v); },
     get textContent() { return this._text; },
     set textContent(v) { this._text = String(v); this._patchText(v); },
+    get innerHTML() {
+      const html = canvas._innerHTML;
+      const fpIdx = html.indexOf(this._fingerprint);
+      if (fpIdx === -1) return '';
+      const tagEndIdx = html.indexOf('>', fpIdx);
+      if (tagEndIdx === -1) return '';
+      const tagStart = html.lastIndexOf('<', fpIdx);
+      if (tagStart === -1) return '';
+      const tagNameMatch = /^<(\w+)/.exec(html.substring(tagStart));
+      if (!tagNameMatch) return '';
+      const tagName = tagNameMatch[1];
+      const closeTag = '</' + tagName + '>';
+      const closeTagIdx = html.indexOf(closeTag, tagEndIdx);
+      if (closeTagIdx === -1) return '';
+      return html.substring(tagEndIdx + 1, closeTagIdx);
+    },
+    set innerHTML(v) { this._patchText(v); },
     get value() { return this._value || ''; },
     set value(v) { this._value = String(v); },
     get style() { return this._style; },
@@ -422,14 +439,14 @@ async function runTests() {
     const hike = sb.canvas.querySelector('[data-activity="hike"]');
     t.assert(hike !== null, 'hike activity option exists');
     hike.click ? hike.click() : (hike._clickHandlers.click || []).forEach(function (fn) { fn({}); });
-    const solo = sb.canvas.querySelector('[data-crew="solo"]');
-    solo.click ? solo.click() : (solo._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    const sam = sb.canvas.querySelector('[data-id="sam"]');
+    sam.click ? sam.click() : (sam._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     const live = sb.canvas.querySelector('[data-forecast="live"]');
     live.click ? live.click() : (live._clickHandlers.click || []).forEach(function (fn) { fn({}); });
 
     const st = sb.sandbox.window.__tripDesignerState;
     t.assert(st.activity === 'hike', 'state.activity = hike after click');
-    t.assert(st.crew === 'solo', 'state.crew = solo after click');
+    t.assert(st.crew.indexOf('sam') !== -1, 'state.crew contains sam after click');
     t.assert(st.forecastSource === 'live', 'state.forecastSource = live after click');
     t.assert(hike.getAttribute('aria-checked') === 'true', 'hike option aria-checked=true after click');
     t.assert(live.getAttribute('aria-checked') === 'true', 'live option aria-checked=true after click');
