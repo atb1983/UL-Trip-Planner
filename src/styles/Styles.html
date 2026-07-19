@@ -4107,7 +4107,8 @@ select option {
 .setup-banner-icon { font-size: 20px; }
 .setup-banner-body { flex: 1; min-width: 0; }
 .setup-banner-title { font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: var(--text-primary, #fff); }
-.setup-banner-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 1px; }
+ .setup-banner-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 1px; }
+ .setup-banner-resolved { font-size: 11px; color: var(--palette-success, #10b981); margin-top: 4px; font-weight: 700; }
 .setup-banner-actions { display: flex; gap: 8px; align-items: center; }
 .setup-banner-btn {
   color: #0b1120; font-weight: 800; border: none; border-radius: 8px; padding: 8px 14px;
@@ -4123,7 +4124,23 @@ select option {
   width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 12px; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;
 }
-.setup-banner-dismiss:hover { color: var(--text-primary, #fff); }
+ .setup-banner-dismiss:hover { color: var(--text-primary, #fff); }
+
+ /* ── Shared UI-kit primitives (src/utils/UiKit.html) ─────────────────
+  * SINGLE SOURCE OF TRUTH for badge + icon-span styling. Previously the
+  * active-trip banner duplicated these under a .dashboard-active-trip-banner
+  * scope in DashboardView.html, which drifted from the mockup. They now live
+  * here so any component using globalBadge()/globalIconSpan() renders
+  * identically. Keep this block in sync with proposal/dashboard_mockup.html. */
+ .ul-ico { display: inline-flex; align-items: center; line-height: 1; flex-shrink: 0; }
+ .at-badge {
+   display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700;
+   color: var(--text-primary, #f8fafc); background: rgba(255,255,255,0.06);
+   border: 1px solid rgba(255,255,255,0.10); border-radius: 999px; padding: 2px 9px 2px 7px;
+ }
+ .at-badge-ico { font-size: 11px; line-height: 1; }
+ .at-badge--hard { color: #fca5a5; background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.30); }
+
 
 </style>
 

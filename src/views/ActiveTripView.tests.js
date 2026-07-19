@@ -1251,6 +1251,83 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     }
   });
 
+// ─── Group 32: AT-20 inspector panel hydration (hydra / gear / map) ──────────
+
+tester.group('Group 32 — atHydrateInspectorPanels populates hydration + gear + map panels', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Mt. Whitney, CA',
+    destination: 'Consultal Lake',
+    activity: 'Hiking',
+    crew: 'Solo',
+    durationDays: 4,
+    distance: 58,
+    ascent: 2200,
+    hydrationTarget: 4.4,
+    hydrationElectrolytes: '8 tabs',
+    region: 'Sierra Nevada',
+  }));
+  // Track querySelector calls for data-bind hooks
+  const writesByBinding = {};
+  const elementById = {};
+  function getElementById(id) {
+    if (!elementById[id]) {
+      elementById[id] = {
+        id: id, innerHTML: '', value: '', disabled: false, textContent: '',
+        classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+        addEventListener: function () {},
+        querySelector: function (sel) {
+          return {
+            set textContent(v) { writesByBinding[sel] = v; },
+            get textContent() { return writesByBinding[sel] || ''; },
+            set innerHTML(v) {
+              writesByBinding[sel + '::html'] = v;
+            },
+            get innerHTML() { return writesByBinding[sel + '::html'] || ''; },
+          };
+        },
+        querySelectorAll: function () { return []; },
+        getAttribute: function () { return null; },
+        setAttribute: function () {},
+      };
+    }
+    return elementById[id];
+  }
+  sandboxWindow.__document__ = { getElementById: getElementById, addEventListener: function () {}, body: {}, head: {}, querySelector: function (sel) { var el = { _sel: sel }; el.textContent = ''; el.innerHTML = ''; Object.defineProperty(el, 'textContent', { set: function (v) { writesByBinding[sel] = v; }, get: function () { return writesByBinding[sel] || ''; } }); Object.defineProperty(el, 'innerHTML', { set: function (v) { writesByBinding[sel + '::html'] = v; }, get: function () { return writesByBinding[sel + '::html'] || ''; } }); return el; }, querySelectorAll: function () { return []; } };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atHydrateInspectorPanels();
+  // Hydration panel assertions
+  tester.assertContains(writesByBinding['[data-bind="at-insp-hydro-amt"]::html'] || '', '4.4', 'hydration amt populated from draft target');
+  tester.assertContains(writesByBinding['[data-bind="at-insp-hydro-amt"]::html'] || '', '<span class="u">L</span>', 'hydration amt includes L unit span');
+  tester.assertEq(writesByBinding['[data-bind="at-insp-hydro-rate"]'] || '', '0.18 L/hr', 'hydration rate = target/24');
+  tester.assertEq(writesByBinding['[data-bind="at-insp-hydro-lytes"]'] || '', '8 tabs', 'electrolytes from draft');
+  tester.assertEq(writesByBinding['[data-bind="at-insp-hydro-weight"]'] || '', '4.4 kg', 'water weight = target kg');
+  // Map panel assertions
+  tester.assertEq(writesByBinding['[data-bind="at-insp-map-dist"]'] || '', '58 km', 'map distance from draft');
+  tester.assertEq(writesByBinding['[data-bind="at-insp-map-asc"]'] || '', '2200 m', 'map ascent from draft');
+  tester.assertEq(writesByBinding['[data-bind="at-insp-map-badge"]'] || '', 'Sierra Nevada', 'map badge from draft region');
+  // Weather panel assertions (AT-23)
+  tester.assertContains(writesByBinding['[data-bind="at-insp-wx-temp"]'] || '', '°C', 'weather panel temp populated');
+  tester.assertContains(writesByBinding['[data-bind="at-insp-wx-lo"]'] || '', '°C', 'weather panel low temp populated');
+  tester.assertContains(writesByBinding['[data-bind="at-insp-wx-wind"]'] || '', 'km/h', 'weather panel wind populated');
+  tester.assertContains(writesByBinding['[data-bind="at-insp-wx-rain"]'] || '', '%', 'weather panel rain populated');
+  tester.assert(typeof writesByBinding['[data-bind="at-insp-wx-uv"]'] === 'string' && writesByBinding['[data-bind="at-insp-wx-uv"]'].length > 0, 'weather panel UV populated');
+  tester.assert(typeof writesByBinding['[data-bind="at-insp-wx-icon"]'] === 'string' && writesByBinding['[data-bind="at-insp-wx-icon"]'].length > 0, 'weather panel icon populated');
+  tester.assertContains(writesByBinding['[data-bind="at-insp-wx-desc"]'] || '', 'feels like', 'weather panel desc mentions feels like');
+  tester.assertContains(writesByBinding['[data-bind="at-insp-wx-warn-title"]'] || '', 'warnings', 'weather panel warning title mentions warnings');
+  tester.assertContains(writesByBinding['[data-bind="at-insp-wx-warn-body"]'] || '', 'Acknowledge', 'weather panel warns to acknowledge');
+  // Error handling: no draft → no crash
+  sandboxWindow.localStorage.removeItem('td_shell_designer_draft');
+  let threw = false;
+  try { sandbox.window.atHydrateInspectorPanels(); } catch (e) { threw = true; }
+  tester.assert(!threw, 'no throw with missing draft');
+  // Error handling: null canvas tolerated (document-based queries guarded internally)
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Test' }));
+  threw = false;
+  try { sandbox.window.atHydrateInspectorPanels(); } catch (e) { threw = true; }
+  tester.assert(!threw, 'no throw with valid draft (document queries guarded internally)');
+});
+
 const out = tester.report();
 process.stdout.write(out);
 const c = tester.counts();

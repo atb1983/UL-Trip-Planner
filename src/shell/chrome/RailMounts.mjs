@@ -85,10 +85,19 @@ const DESIGNING_TABS = [
 ];
 
 const DEPLOYED_TABS = [
-  { id: 'briefing', icon: '📊', label: 'Briefing' },
-  { id: 'gear',     icon: '🎒', label: 'Gear'     },
-  { id: 'journal',  icon: '📓', label: 'Journal'  },
-  { id: 'ready',    icon: '✅', label: 'Ready'    },
+  { id: 'journal',    icon: '📓', label: 'Journal'             },
+  { id: 'weather',    icon: '🌡', label: 'Weather Detail'      },
+  { id: 'insights',   icon: '💡', label: 'Smart Insights'      },
+  { id: 'today',      icon: '📅', label: "Today's Plan"         },
+  { id: 'score',      icon: '🎯', label: 'Trip Score'          },
+  { id: 'celestial',  icon: '🔭', label: 'Celestial &amp; Sky' },
+  { id: 'timer',      icon: '⏱️', label: 'Trip Timer'          },
+  { id: 'hydration',  icon: '💧', label: 'Hydration'           },
+  { id: 'gear',       icon: '🎒', label: 'Gear Checklist'      },
+  { id: 'map',        icon: '🗺️', label: 'Route Map'           },
+  { id: 'debrief',    icon: '📄', label: 'Trip Summary'        },
+  { id: 'td-back',    icon: '⬅',  label: 'Back to Dashboard',
+    separator: true, cmd: 'back-to-dashboard' },
 ];
 
 // Backward-compat alias — deployed tabs are the canonical
@@ -123,7 +132,7 @@ const RAIL_PANEL_IDS = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip
 // the legacy trip-flow's first tab = briefing). Per the same "no
 // behavior change" spec, this is hard-coded for P1.3; P2.1 lifts it
 // into the legacy-trip-state restore pipeline.
-const DEFAULT_ACTIVE_TAB = 'briefing';
+const DEFAULT_ACTIVE_TAB = 'journal';
 
 // localStorage key for P1.3-floor persistence. Same naming scheme as
 // the existing `td_shell_mode` / `td_shell_v2` keys (see ShellMode +
@@ -266,7 +275,7 @@ function globalMountRail(container) {
 
     container.innerHTML = `
     <div class="rail-inner">
-      <ul class="rail-tablist" role="tablist" aria-label="${isDashboard ? 'Dashboard sections (Dashboard · Trip Designer · Crew · Favourites · Trips · Gear · Celestial · Lunar · Trip History)' : isDeployed ? 'Trip workspace (Briefing · Gear · Journal · Ready)' : 'Trip planner sections (Where · What · When · Conditions)'}">
+      <ul class="rail-tablist" role="tablist" aria-label="${isDashboard ? 'Dashboard sections (Dashboard · Trip Designer · Crew · Favourites · Trips · Gear · Celestial · Lunar · Trip History)' : isDeployed ? 'Trip workspace (Journal · Weather · Insights · Today · Score · Celestial · Timer · Hydration · Gear · Map · Summary)' : 'Trip planner sections (Where · What · When · Conditions)'}">
         ${tabsHtml}
       </ul>
     </div>
@@ -343,17 +352,23 @@ function globalMountRail(container) {
         });
       }
     } else if (isDeployed) {
-      // Deployed tabs: route to legacy globalSwitchMainTab (trip actions).
+      // Deployed tabs: route to globalShowPanel for inspector panels.
       for (const tab of tabList) {
         const btn = container.querySelector(`.rail-tab[data-tab="${tab.id}"]`);
         if (!btn) continue;
         btn.addEventListener('click', () => {
+          if (tab.cmd === 'back-to-dashboard') {
+            if (typeof window !== 'undefined' && typeof window.globalShellMode === 'object'
+                && typeof window.globalShellMode.set === 'function') {
+              try { window.globalShellMode.set('dashboard'); } catch (_) { /* best-effort */ }
+            }
+            return;
+          }
           persistActiveTab(tab.id);
           setActiveTab(container, tab.id);
-          if (typeof window !== 'undefined' && typeof window.globalSwitchMainTab === 'function') {
-            try { window.globalSwitchMainTab(tab.id); } catch (err) {
-              // eslint-disable-next-line no-console
-              console.warn(`[RailMounts] globalSwitchMainTab(${tab.id}) threw:`, err);
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+            try { window.globalShowPanel(tab.id); } catch (err) {
+              console.warn(`[RailMounts] globalShowPanel(${tab.id}) threw:`, err);
             }
           }
         });
@@ -443,12 +458,14 @@ function wireDeployedKeyboardNav(container, tabList) {
     }
     const nextBtn = container.querySelector(`.rail-tab[data-tab="${nextTabId}"]`);
     if (nextBtn) nextBtn.focus();
-    persistActiveTab(nextTabId);
-    setActiveTab(container, nextTabId);
-    if (typeof window !== 'undefined' && typeof window.globalSwitchMainTab === 'function') {
-      try { window.globalSwitchMainTab(nextTabId); } catch (err) {
-        // eslint-disable-next-line no-console
-        console.warn(`[RailMounts] globalSwitchMainTab(${nextTabId}) threw:`, err);
+    // Skip callback for td-back — it's a dashboard navigation cmd.
+    if (nextTabId !== 'td-back') {
+      persistActiveTab(nextTabId);
+      setActiveTab(container, nextTabId);
+      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        try { window.globalShowPanel(nextTabId); } catch (err) {
+          console.warn(`[RailMounts] globalShowPanel(${nextTabId}) threw:`, err);
+        }
       }
     }
   });

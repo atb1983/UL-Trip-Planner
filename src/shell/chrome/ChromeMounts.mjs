@@ -239,6 +239,23 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     return '';
   };
 
+  // Best-effort location hint for the no-location banner: the reverse-geocoded
+  // name if available, otherwise a formatted "lat, lon" from cached coords.
+  const _resolveLocationHint = function () {
+    var name = _resolveHomeCoordsName();
+    if (name) return { text: name, geocoded: true };
+    try {
+      var coordRaw = window.localStorage.getItem('user_location_coords');
+      if (coordRaw) {
+        var coord = JSON.parse(coordRaw);
+        if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
+          return { text: coord.lat.toFixed(4) + ', ' + coord.lon.toFixed(4), geocoded: false };
+        }
+      }
+    } catch (_) {}
+    return null;
+  };
+
   let tripsCount = 0;
   if (typeof window !== 'undefined' && window.UserStatsRepository && typeof window.UserStatsRepository.get === 'function') {
     try {
@@ -282,19 +299,41 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     // Try to pull real trip data from the designer draft
     var draft = _getDesignerDraft();
     var tripName = draft ? (draft.origin || draft.activity || '') : '';
-    var tripSub = '';
+
+    // Build the trip-meta badge row (mirrors proposal/dashboard_mockup.html
+    // .at-badge pills: 📅 dates · 🥾 activity · 🧍 crew · 🔥 intensity).
+    // Icons come from the central UL_ICONS map (src/utils/UiKit.html) — no
+    // raw emoji glyphs in this file.
+    var badges = [];
     if (draft) {
-      var parts = [];
-      if (draft.startDate) parts.push(draft.startDate);
-      if (draft.durationDays) parts.push(draft.startDate ? (draft.durationDays + 'd') : '');
-      if (draft.activity) parts.push(draft.activity);
-      if (draft.crew) parts.push(draft.crew);
-      if (draft.intensity) parts.push(draft.intensity);
-      tripSub = parts.filter(Boolean).join(' · ');
+      // Date range — derive "Aug 14 → Aug 17" from start + duration,
+      // independent of either field being present.
+      var dateLabel = '';
+      if (draft.startDate) {
+        dateLabel = draft.startDate;
+        if (draft.endDate) {
+          dateLabel = draft.startDate + ' \u2192 ' + draft.endDate;
+        } else if (draft.durationDays) {
+          dateLabel = draft.startDate + ' \u00B7 ' + draft.durationDays + 'd';
+        }
+      } else if (draft.durationDays) {
+        dateLabel = draft.durationDays + 'd';
+      }
+      if (dateLabel) badges.push({ icon: 'calendar', text: dateLabel, hard: false });
+      if (draft.activity) badges.push({ icon: 'hiking', text: draft.activity, hard: false });
+      if (draft.crew) badges.push({ icon: 'person', text: draft.crew, hard: false });
+      if (draft.intensity) badges.push({ icon: 'fire', text: draft.intensity, hard: /hard|difficult|extreme/i.test(draft.intensity) });
     }
+
     var titleText = tripName || t('dashboard.activeTrip.title', 'Trip in progress');
-    var subText = tripSub || t('dashboard.activeTrip.sub', 'Your trip is active — check the briefing, pack your gear, or add journal entries.');
+    var subHtml = badges.length
+      ? badges.map(function (b) { return window.globalBadge(b); }).join('')
+      : '<span class="at-banner-sub-fallback">' +
+        t('dashboard.activeTrip.sub', 'Your trip is active — check the briefing, pack your gear, or add journal entries.') +
+        '</span>';
     var ctaText = '\u25B6 ' + t('dashboard.activeTrip.cta', 'Resume Trip');
+    var endText = t('dashboard.activeTrip.end', 'End trip');
+    var endTitle = t('dashboard.activeTrip.endTitle', 'Mark the trip complete and return to planning');
 
     // Compute a real gear-packing progress percentage from localStorage
     var progressPct = 35;
@@ -316,17 +355,49 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
       }
     } catch (_) { /* fall back to default 35% */ }
 
-    banner.innerHTML =      '<div class="at-banner-icon" aria-hidden="true">\uD83D\uDE80</div>' +
-      '<div class="at-banner-body"><div class="at-banner-title">' + titleText + '</div>' +
-      '<div class="at-banner-sub">' + subText + '</div></div>' +
-      '<div class="at-banner-actions"><div class="at-progress-mini" title="' + progressTitle + '"><div class="bar" style="width:' + progressPct + '%"></div></div>' +
-      '<button type="button" class="at-resume-btn">' + ctaText + '</button></div>';
-      
+    banner.innerHTML =
+      '<div class="at-banner-icon" aria-hidden="true">' + window.UL_ICONS.rocket + '</div>' +
+      '<div class="at-banner-body"><div class="at-banner-title">' + window.globalEscapeHtml(titleText) + '</div>' +
+      '<div class="at-banner-sub">' + subHtml + '</div></div>' +
+      '<div class="at-banner-actions">' +
+      '<div class="at-progress-mini" role="progressbar" aria-label="' + window.globalEscapeHtml(progressTitle) +
+        '" aria-valuenow="' + progressPct + '" aria-valuemin="0" aria-valuemax="100" title="' + window.globalEscapeHtml(progressTitle) + '">' +
+        '<div class="bar" style="width:' + progressPct + '%"></div></div>' +
+      window.globalButton({ cls: 'at-resume-btn', icon: null, label: ctaText, ariaLabel: ctaText.trim() }) +
+      window.globalButton({ cls: 'at-end-btn', icon: null, label: endText, title: endTitle }) +
+      '</div>';
+
     const ctaBtn = banner.querySelector('.at-resume-btn');
     if (ctaBtn) {
       ctaBtn.addEventListener('click', function () {
         if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
           window.globalShellMode.set('deployed');
+        }
+      });
+    }
+    const endBtn = banner.querySelector('.at-end-btn');
+    if (endBtn) {
+      endBtn.addEventListener('click', function () {
+        var confirmMsg = t('dashboard.activeTrip.endConfirm',
+          'Mark "' + (tripName || 'this trip') + '" as complete?\n\nYou can review your trip log and journal entries afterward.');
+        var ok = true;
+        try { ok = window.confirm ? window.confirm(confirmMsg) : true; } catch (_) { ok = true; }
+        if (!ok) return;
+        // Clear active status: drop the designer draft + shell mode.
+        try {
+          if (window.localStorage) {
+            window.localStorage.removeItem('td_shell_designer_draft');
+            window.localStorage.removeItem('td_shell_mode');
+          }
+        } catch (_) { /* best-effort */ }
+        var dash = (heroCard && heroCard.closest) ? heroCard.closest('.dashboard-view, #shell-canvas') : null;
+        if (dash && dash.classList) {
+          dash.classList.remove('dashboard-active-trip');
+          dash.classList.add('trip-completed');
+        }
+        banner.style.display = 'none';
+        if (typeof window.globalRenderScenarioBanners === 'function') {
+          try { window.globalRenderScenarioBanners(canvasEl, heroSelector, viewType); } catch (_) {}
         }
       });
     }
@@ -339,12 +410,21 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     banner.id = 'no-location-banner';
     banner.setAttribute('role', 'status');
 
-    banner.innerHTML = '<div class="setup-banner-icon">📍</div>' +
+    banner.innerHTML = '<div class="setup-banner-icon">' + window.UL_ICONS.pin + '</div>' +
       '<div class="setup-banner-body"><div class="setup-banner-title">Set your home base to unlock local forecasts</div>' +
-      '<div class="setup-banner-sub">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div></div>' +
+      '<div class="setup-banner-sub">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div>' +
+      (function () {
+        var hint = _resolveLocationHint();
+        if (hint) {
+          return '<div class="setup-banner-resolved">' + window.UL_ICONS.pin + ' ' + window.globalEscapeHtml(hint.text) +
+            (hint.geocoded ? ' detected — confirm or update your home base.' : ' detected — confirm to set your home base.') + '</div>';
+        }
+        return '';
+      })() +
+      '</div>' +
       '<div class="setup-banner-actions">' +
-      '<button type="button" class="setup-banner-btn">📍 Set Location</button>' +
-      '<button type="button" class="setup-banner-dismiss">✕</button></div>';
+      '<button type="button" class="setup-banner-btn">' + window.UL_ICONS.pin + ' Set Location</button>' +
+      '<button type="button" class="setup-banner-dismiss">' + window.UL_ICONS.close + '</button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
@@ -367,12 +447,12 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     banner.id = 'apikey-banner';
     banner.setAttribute('role', 'status');
 
-    banner.innerHTML = '<div class="setup-banner-icon">🔑</div>' +
+    banner.innerHTML = '<div class="setup-banner-icon">' + window.UL_ICONS.key + '</div>' +
       '<div class="setup-banner-body"><div class="setup-banner-title">Weather Forecast plugin needs an OpenWeather API key</div>' +
       '<div class="setup-banner-sub">Add a key in Preferences → Integrations to unlock live temperatures and condition updates.</div></div>' +
       '<div class="setup-banner-actions">' +
-      '<button type="button" class="setup-banner-btn">🔑 Add API key</button>' +
-      '<button type="button" class="setup-banner-dismiss">✕</button></div>';
+      '<button type="button" class="setup-banner-btn">' + window.UL_ICONS.key + ' Add API key</button>' +
+      '<button type="button" class="setup-banner-dismiss">' + window.UL_ICONS.close + '</button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
@@ -395,12 +475,12 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     banner.id = 'new-user-banner';
     banner.setAttribute('role', 'status');
 
-    banner.innerHTML = '<div class="setup-banner-icon">👋</div>' +
+    banner.innerHTML = '<div class="setup-banner-icon">' + window.UL_ICONS.wave + '</div>' +
       '<div class="setup-banner-body"><div class="setup-banner-title">Welcome to Trip Dialed!</div>' +
       '<div class="setup-banner-sub">Get started by customizing your gear closet, adding your adventure partners, or creating a trip.</div></div>' +
       '<div class="setup-banner-actions">' +
-      '<button type="button" class="setup-banner-btn">🗺️ Plan a Trip</button>' +
-      '<button type="button" class="setup-banner-dismiss">✕</button></div>';
+      '<button type="button" class="setup-banner-btn">' + window.UL_ICONS.map + ' Plan a Trip</button>' +
+      '<button type="button" class="setup-banner-dismiss">' + window.UL_ICONS.close + '</button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
@@ -452,16 +532,16 @@ function globalMountTopbar(container) {
           <span class="topbar-status-dot-label">ONLINE</span>
         </span>
         <span class="topbar-context-chip" id="topbar-sunrise" title="Sunrise time" style="display:none">
-          <span aria-hidden="true">☀️</span> <span data-i18n="shell.topbar.sunrise">--:--</span>
+          <span aria-hidden="true">${window.UL_ICONS.sun}</span> <span data-i18n="shell.topbar.sunrise">--:--</span>
         </span>
         <span class="topbar-context-chip" id="topbar-sunset" title="Sunset time" style="display:none">
-          <span aria-hidden="true">🌅</span> <span data-i18n="shell.topbar.sunset">--:--</span>
+          <span aria-hidden="true">${window.UL_ICONS.sunrise}</span> <span data-i18n="shell.topbar.sunset">--:--</span>
         </span>
         <span class="topbar-context-chip" id="topbar-temp" title="Temperature" style="display:none">
-          <span aria-hidden="true">🌡️</span> <span data-i18n="shell.topbar.temp">—°</span>
+          <span aria-hidden="true">${window.UL_ICONS.temp}</span> <span data-i18n="shell.topbar.temp">—°</span>
         </span>
         <button type="button" class="topbar-loc-badge" id="topbar-location" title="Set home base" aria-label="Set home base" style="display:none">
-          <span aria-hidden="true">📍</span> <span data-i18n="shell.topbar.location">Location</span>
+          <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
         </button>
         <span class="topbar-sync" id="topbar-sync" title="Last sync" style="display:none">
           <span data-i18n="shell.topbar.synced">synced</span> <span data-i18n="shell.topbar.justNow">just now</span>
