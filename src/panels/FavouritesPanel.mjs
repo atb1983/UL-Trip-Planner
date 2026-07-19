@@ -1,16 +1,11 @@
 /**
- * FavouritesPanel — P5.3 + T.22 PR-N — inspector-slot adapter for Favourites.
- * ===========================================================================
+ * FavouritesPanel — inspector-slot adapter for Favourites.
+ * ========================================================
  *
  * Renders saved places into the inspector slot (`#shell-inspector`, 420px).
- * Design aligned to `proposal/dashboard_mockup.html` Favourites rail-sheet:
- *   - The sheet chrome (.rail-sheet-head) provides the title + count + close + fullscreen.
- *   - Panel body: "Recently saved" mini-heading + `.fav-quick-grid` of 44×44 cards
- *     (thumb + name + location + chip-style tags); click selects destination.
- *   - Empty state: `.sheet-empty-state` with "Add your first favourite" CTA.
+ * Design aligned to `proposal/dashboard_mockup.html` Favourites rail-sheet.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: src/panels/panel-content.tests.js
  */
 
 var FAVOURITES_PANEL_ID = 'favourites';
@@ -31,19 +26,6 @@ function _escAttr(s) {
     .replace(/"/g, '&quot;');
 }
 
-/**
- * Pull the live favourites list from the shared preload store.
- * The store preloads from FavoritePlacesRepository at boot (async),
- * so by the time the panel mounts the data is already warmed.
- * If the store hasn't loaded yet, returns [] and kicks off an async
- * load — the subscription in mount() will re-render when data arrives.
- *
- * Migration (data_driven_inversion_plan.md Step 4): the panel no longer
- * owns the fetch. appDataStore.preloadAppData() is called once at boot.
- *
- * Defensive — never throws.
- * @returns {Array<object>}
- */
 function _readPlaces() {
   if (typeof window === 'undefined') return [];
   try {
@@ -61,6 +43,26 @@ function _thumbForPlace(p) {
   return '📍';
 }
 
+function _imgForPlace(p) {
+  if (p && p.image) return String(p.image);
+  return '';
+}
+
+function _excerptForPlace(p) {
+  if (p && p.excerpt) return String(p.excerpt);
+  return '';
+}
+
+function _wikiForPlace(p) {
+  if (p && p.wiki) return String(p.wiki);
+  return '';
+}
+
+function _notesForPlace(p) {
+  if (p && p.notes) return String(p.notes);
+  return '';
+}
+
 function _tagsForPlace(p) {
   if (!p || !Array.isArray(p.tags)) return [];
   var out = [];
@@ -71,129 +73,15 @@ function _tagsForPlace(p) {
   return out;
 }
 
-/**
- * Build the panel body HTML string. Aligned to dashboard_mockup.html design.
- * @param {object} [props]
- * @returns {string}
- */
-function _favouritesPanelBuildBodyHtml(props) {
-  // Inline <style> for pseudo-class rules inline styles can't express.
-  // Matches mockup .fav-quick-card:hover (line 479).
-  var html = '<style>'
-    + '.fav-quick-card:hover{background:rgba(255,255,255,.05)!important;border-color:rgba(255,255,255,.15)!important}'
-    + '.fav-quick-card:focus-visible{outline:2px solid #06b6d4;outline-offset:2px}'
-    + '.sheet-empty-state-btn:hover{filter:brightness(1.08)}'
-    + '</style>'
-    + '<div class="fav-panel-inner" style="display:flex;flex-direction:column;height:100%;overflow:hidden">';
-
-  if (props && props.designingContext === true) {
-    html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 12px 8px;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="fav-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
+function _renderDrawerTagChips(el, tags) {
+  if (!el) return;
+  var html = '';
+  var list = Array.isArray(tags) ? tags : [];
+  for (var i = 0; i < list.length; i++) {
+    var t = list[i];
+    if (t != null && String(t).trim()) html += '<span class="fav-d-tag">' + _esc(String(t).trim()) + '</span>';
   }
-
-  var places = _readPlaces();
-  var count = places.length;
-
-  // ── Condensed wrapper (matches mockup .rail-sheet-body) ──
-  html += '<div class="sheet-condensed"><div style="display:flex;flex-direction:column;flex:1;min-height:0">';
-
-  // Mini-section heading matching mockup "Recently saved" + "All N →"
-  if (count > 0) {
-    html += '<div class="mini-section" style="padding:12px 14px 6px">'
-      +   '<div class="mini-h" style="display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#64748b;margin-bottom:0">'
-      +     '<span>Recently saved</span>'
-      +     '<span class="lnk" style="color:#06b6d4;cursor:pointer" data-sheet-fullscreen="true">All ' + count + ' →</span>'
-      +   '</div>'
-      + '</div>';
-  }
-
-  // Card grid — first 4 favourites (matches mockup .fav-quick-card)
-  if (count > 0) {
-    html += '<div class="fav-quick-grid" id="fav-quick-grid" style="padding:0 10px 4px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1;min-height:0">';
-    var maxCards = Math.min(count, 4);
-    for (var i = 0; i < maxCards; i++) {
-      var p = places[i];
-      var name = (p && (p.name || p.locationName || p.city)) || 'Location';
-      var region = (p && p.region) || '';
-      var country = (p && p.country) || '';
-      var loc = [region, country].filter(Boolean).join(', ');
-      var lat = (p && typeof p.lat === 'number') ? p.lat : null;
-      var lon = (p && typeof p.lon === 'number') ? p.lon : null;
-      var thumb = _thumbForPlace(p);
-      var tags = _tagsForPlace(p);
-      var cardId = (p && (p.id || p._id)) ? (p.id || p._id) : ('fav-quick-' + i);
-
-      var dataAttrs = ' data-fav-card="' + _escAttr(cardId) + '"'
-        + ' data-name="' + _escAttr(name) + '"';
-      if (lat != null) dataAttrs += ' data-lat="' + lat + '"';
-      if (lon != null) dataAttrs += ' data-lon="' + lon + '"';
-
-      html += '<button type="button" class="fav-quick-card"'
-        +   dataAttrs
-        +   ' style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:12px 14px;display:flex;align-items:flex-start;gap:12px;text-align:left;cursor:pointer;font-family:inherit;color:inherit;width:100%;transition:all .15s ease"'
-        +   ' aria-label="' + _escAttr(name) + (_locString(loc, lat, lon) ? ' · ' + _esc(_locString(loc, lat, lon)) : '') + '">'
-        // 44×44 thumb matching mockup .fav-quick-thumb
-        +   '<span class="fav-quick-thumb" aria-hidden="true" style="flex-shrink:0;width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1">' + _esc(thumb) + '</span>'
-        +   '<span class="fav-quick-body" style="flex:1;min-width:0;display:flex;flex-direction:column">'
-        +     '<span class="fav-quick-name" style="font-size:13px;font-weight:800;color:#f8fafc;line-height:1.2;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(name) + '</span>'
-        +     '<span class="fav-quick-loc" style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.45;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📍 ' + _esc(_locString(loc, lat, lon)) + '</span>';
-      if (tags.length) {
-        // Chip-style tags matching mockup .chip
-        html += '<span class="fav-quick-tags" style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap">';
-        for (var j = 0; j < tags.length; j++) {
-          html += '<span class="chip" style="display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);padding:4px 9px;border-radius:20px;font-size:9px;font-weight:700;color:#cbd5e1;line-height:1">' + tags[j] + '</span>';
-        }
-        html += '</span>';
-      }
-      html += '</span></button>';
-    }
-    html += '</div>';
-  } else {
-    // Empty state matching mockup .sheet-empty-state (with Add CTA)
-    html += '<div class="sheet-empty-state fav-empty" id="fav-empty" style="text-align:center;padding:32px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:180px;flex:1">'
-      +   '<span aria-hidden="true" style="font-size:40px;opacity:.55;display:block">⭐</span>'
-      +   '<h3 style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;margin:0;color:#f8fafc">No favourites saved</h3>'
-      +   '<p style="font-size:12px;color:#94a3b8;margin:0;max-width:320px;line-height:1.5">Save locations from the map or trip planner to build your favourites list.</p>'
-      +   '<button type="button" id="fav-empty-add" class="sheet-empty-state-btn" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-family:inherit;font-weight:800;font-size:11.5px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.4);transition:all .15s ease"><span aria-hidden="true" style="font-size:13px;line-height:1">➕</span> Add your first favourite</button>'
-      + '</div>';
-  }
-
-  html += '</div></div>'; // close inner flex .sheet-condensed
-
-  // ── Full-only wrapper ──
-  html += '<div class="sheet-full-only"><div style="display:flex;flex-direction:column;flex:1;min-height:0">';
-  if (count > 0) {
-    html += '<div class="fav-quick-grid" style="padding:8px 10px 4px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1;min-height:0">';
-    var allCards = Math.min(count, 24);
-    for (var k = 0; k < allCards; k++) {
-      var pf = places[k];
-      var nf = (pf && (pf.name || pf.locationName || pf.city)) || 'Location';
-      var rf = (pf && pf.region) || '';
-      var cf = (pf && pf.country) || '';
-      var lf = [rf, cf].filter(Boolean).join(', ');
-      var latf = (pf && typeof pf.lat === 'number') ? pf.lat : null;
-      var lonf = (pf && typeof pf.lon === 'number') ? pf.lon : null;
-      var thumbf = _thumbForPlace(pf);
-      html += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
-        + '<span aria-hidden="true" style="width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;line-height:1">' + _esc(thumbf) + '</span>'
-        + '<div style="flex:1;min-width:0">'
-        + '<div style="font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(nf) + '</div>'
-        + '<div style="font-size:10.5px;color:#94a3b8">📍 ' + _esc(_locString(lf, latf, lonf)) + '</div>'
-        + '</div></div>';
-    }
-    html += '</div>';
-  } else {
-    html += '<div class="sheet-empty-state" style="text-align:center;padding:32px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:180px;flex:1">'
-      + '<span aria-hidden="true" style="font-size:40px;opacity:.55;display:block">⭐</span>'
-      + '<h3 style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;margin:0;color:#f8fafc">No favourites saved</h3>'
-      + '<p style="font-size:12px;color:#94a3b8;margin:0;max-width:320px;line-height:1.5">Save locations from the map or trip planner to build your favourites list.</p>'
-      + '<button type="button" class="sheet-empty-state-btn fav-empty-add" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-family:inherit;font-weight:800;font-size:11.5px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.4);transition:all .15s ease"><span aria-hidden="true" style="font-size:13px;line-height:1">➕</span> Add your first favourite</button>'
-      + '</div>';
-  }
-  html += '</div></div>'; // close inner flex .sheet-full-only
-
-  html += '</div>'; // close .fav-panel-inner
-
-  return html;
+  el.innerHTML = html;
 }
 
 function _locString(loc, lat, lon) {
@@ -202,6 +90,313 @@ function _locString(loc, lat, lon) {
     return Number(lat).toFixed(3) + '°, ' + Number(lon).toFixed(3) + '°';
   }
   return '';
+}
+
+function _homeLocation() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    var coordRaw = window.localStorage.getItem('user_location_coords');
+    var nameRaw = window.localStorage.getItem('user_location_name');
+    if (coordRaw) {
+      var coord = JSON.parse(coordRaw);
+      if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
+        return { lat: coord.lat, lon: coord.lon, name: nameRaw || '' };
+      }
+    }
+    if (nameRaw) return { lat: null, lon: null, name: nameRaw };
+  } catch (_) { /* fall through */ }
+  return null;
+}
+
+function _haversineKm(lat1, lon1, lat2, lon2) {
+  if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
+  var R = 6371;
+  var dLat = (lat2 - lat1) * Math.PI / 180;
+  var dLon = (lon2 - lon1) * Math.PI / 180;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(R * c);
+}
+
+function _buildCardHtml(p, index, state) {
+  var name = (p && (p.name || p.locationName || p.city)) || 'Location';
+  var region = (p && p.region) || '';
+  var country = (p && p.country) || '';
+  var loc = [region, country].filter(Boolean).join(', ');
+  var lat = (p && typeof p.lat === 'number') ? p.lat : null;
+  var lon = (p && typeof p.lon === 'number') ? p.lon : null;
+  var thumb = _esc(_thumbForPlace(p));
+  var img = _imgForPlace(p);
+  var tags = _tagsForPlace(p);
+  var wiki = _wikiForPlace(p);
+  var excerpt = _excerptForPlace(p);
+  var cardId = (p && (p.id || p._id)) ? (p.id || p._id) : ('fav-' + index);
+  var selected = state && state.selectedId === cardId;
+  var editing = state && state.editingId === cardId;
+
+  var home = _homeLocation();
+  var dist = home && lat != null && lon != null ? _haversineKm(home.lat, home.lon, lat, lon) : null;
+
+  var allTags = (p && Array.isArray(p.tags)) ? p.tags.filter(function (t) { return t != null && String(t).trim(); }).map(String) : [];
+  var searchText = [name, loc, region, country].concat(allTags).join(' ').toLowerCase();
+
+  var dataAttrs = ' data-fav-card="' + _escAttr(cardId) + '"'
+    + ' data-name="' + _escAttr(name) + '"'
+    + ' data-lat="' + (lat != null ? lat : '') + '"'
+    + ' data-lon="' + (lon != null ? lon : '') + '"'
+    + ' data-fav-index="' + index + '"'
+    + ' data-fav-dist="' + (dist != null ? dist : '') + '"'
+    + ' data-fav-search="' + _escAttr(searchText) + '"';
+
+  var cls = 'fav-card' + (selected ? ' selected' : '') + (editing ? ' editing' : '');
+
+  var html = '<div class="' + cls + '"'
+    + dataAttrs
+    + ' role="button" tabindex="0" aria-label="' + _escAttr(name) + '">';
+
+  if (img) {
+    html += '<div class="fav-card-img">'
+      + '<img src="' + _escAttr(img) + '" alt="' + _escAttr(name) + '" loading="lazy" onerror="this.parentNode.innerHTML=\'<span class=&quot;fav-emoji-fallback&quot;>' + thumb + '</span>\'">'
+      + '</div>';
+  } else {
+    html += '<div class="fav-card-img">'
+      + '<span class="fav-emoji-fallback">' + thumb + '</span>'
+      + '</div>';
+  }
+
+  html += '<div class="fav-card-body">';
+  html += '<div class="fav-card-header">';
+  html += '<div class="fav-card-name">' + _esc(name) + '</div>';
+  html += '<div class="fav-card-actions">'
+    + '<button type="button" class="fav-action-btn" data-fav-edit="' + _escAttr(cardId) + '" aria-label="Edit">✏️</button>'
+    + '<button type="button" class="fav-action-btn danger" data-fav-delete="' + _escAttr(cardId) + '" aria-label="Delete">🗑️</button>'
+    + '</div>';
+  html += '</div>';
+
+  html += '<div class="fav-card-loc">📍 ' + _esc(_locString(loc, lat, lon)) + '</div>';
+
+  html += '<div class="fav-card-meta">';
+  if (dist != null) {
+    html += '<span class="fav-dist">' + dist + ' km</span>';
+  }
+  if (wiki) {
+    html += '<a href="' + _escAttr(wiki) + '" target="_blank" rel="noopener" class="fav-wiki-link">🌐 Wikipedia</a>';
+  }
+  html += '</div>';
+
+  if (tags.length) {
+    html += '<div class="fav-card-tags">';
+    for (var j = 0; j < tags.length; j++) {
+      html += '<span class="chip">' + tags[j] + '</span>';
+    }
+    html += '</div>';
+  }
+
+  if (excerpt) {
+    html += '<div class="fav-wiki-excerpt"><strong>Wikipedia:</strong> ' + _esc(excerpt) + '</div>';
+  }
+  html += '</div>';
+  html += '</div>';
+  return html;
+}
+
+function _buildDrawerHtml() {
+  var home = _homeLocation();
+  var homeHtml = '';
+  if (home) {
+    var homeLabel = home.name || 'Home base';
+    var homeCoords = (typeof home.lat === 'number' ? home.lat.toFixed(2) + ', ' : '') + (typeof home.lon === 'number' ? home.lon.toFixed(2) : '');
+    homeHtml = '<div class="fav-home-banner">'
+      + '<span class="fav-home-ico">📍</span>'
+      + '<div class="fav-home-body">'
+      + '<div class="fav-home-title">Home base</div>'
+      + '<div class="fav-home-sub">' + _esc(homeLabel) + (homeCoords ? ' · ' + _esc(homeCoords) : '') + '</div>'
+      + '</div>'
+      + '<button type="button" class="btn btn-secondary" data-fav-edit-home>Edit</button>'
+      + '</div>';
+  }
+
+  return '<div class="fav-drawer" id="fav-drawer" aria-hidden="true">'
+    + '<div class="fav-drawer-panel" role="dialog" aria-label="Favourite detail">'
+    + '<div class="fav-drawer-head">'
+    + '<button type="button" class="fav-drawer-back" data-fav-drawer-close aria-label="Back">‹</button>'
+    + '<div class="fav-drawer-title" id="fav-drawer-title">Edit Favourite</div>'
+    + '<button type="button" class="fav-drawer-x" data-fav-drawer-close aria-label="Close">✕</button>'
+    + '</div>'
+    + '<div class="fav-drawer-body">'
+    + '<div class="fav-d-hero">'
+    + '<div class="fav-d-hero-ico" id="fav-d-ico">⭐</div>'
+    + '<div>'
+    + '<div class="fav-d-hero-name" id="fav-d-name">Select a favourite</div>'
+    + '<div class="fav-d-hero-loc" id="fav-d-loc"></div>'
+    + '</div></div>'
+    + homeHtml
+    + '<div class="fav-d-block">'
+    + '<div class="fav-d-block-h">Details</div>'
+    + '<div class="fav-d-fields">'
+    + '<div class="fav-d-field"><span class="k">Name</span><input class="fav-d-input" id="fav-d-input-name" value=""></div>'
+    + '<div class="fav-d-field"><span class="k">Region</span><input class="fav-d-input" id="fav-d-input-region" value=""></div>'
+    + '<div class="fav-d-field"><span class="k">Latitude</span><input class="fav-d-input" id="fav-d-input-lat" value=""></div>'
+    + '<div class="fav-d-field"><span class="k">Longitude</span><input class="fav-d-input" id="fav-d-input-lon" value=""></div>'
+    + '</div></div>'
+    + '<div class="fav-d-block">'
+    + '<div class="fav-d-block-h">Tags</div>'
+    + '<div class="fav-d-tags" id="fav-d-tags"></div>'
+    + '<input class="fav-d-input" id="fav-d-input-tags" value="" placeholder="Tags (comma separated)">'
+    + '</div>'
+    + '<div class="fav-d-block">'
+    + '<div class="fav-d-block-h">Wikipedia</div>'
+    + '<input class="fav-d-input" id="fav-d-input-wiki" value="" placeholder="https://en.wikipedia.org/wiki/...">'
+    + '</div>'
+    + '<div class="fav-d-block">'
+    + '<div class="fav-d-block-h">Notes</div>'
+    + '<textarea class="fav-d-input fav-d-notes-input" id="fav-d-input-notes" rows="3" placeholder="Add notes…"></textarea>'
+    + '</div>'
+    + '</div>'
+    + '<div class="fav-drawer-foot">'
+    + '<button type="button" class="btn danger" id="fav-d-delete">🗑 Delete</button>'
+    + '<div style="flex:1"></div>'
+    + '<button type="button" class="btn" data-fav-drawer-close>Cancel</button>'
+    + '<button type="button" class="btn primary" data-fav-save>💾 Save</button>'
+    + '</div>'
+    + '</div></div>';
+}
+
+function _favouritesPanelBuildBodyHtml(props) {
+  var html = '<style>'
+    + '.fav-toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap;padding:0 12px 4px}'
+    + '.fav-toolbar .fav-search{flex:1;min-width:160px}'
+    + '.fav-search{background:rgba(0,0,0,.30);border:1px solid rgba(255,255,255,.10);border-radius:10px;padding:9px 14px;color:#f8fafc;font-family:inherit;font-size:12px;outline:none}'
+    + '.fav-sort{background:rgba(0,0,0,.30);border:1px solid rgba(255,255,255,.10);border-radius:10px;padding:9px 12px;color:#f8fafc;font-family:inherit;font-size:11px;font-weight:700;outline:none;cursor:pointer}'
+    + '.fav-sort option{background:#0f172a;color:#f8fafc}'
+    + '.fav-card-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:0 12px 4px;overflow-y:auto;flex:1;min-height:0}'
+    + '@media (max-width:900px){.fav-card-grid{grid-template-columns:1fr}}'
+    + '.fav-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:14px;overflow:hidden;transition:all .2s ease;display:flex;flex-direction:column;cursor:pointer}'
+    + '.fav-card:hover{border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.05);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.25)}'
+    + '.fav-card:focus-visible{outline:2px solid #06b6d4;outline-offset:2px}'
+    + '.fav-card.selected{border-color:rgba(6,182,212,.35);background:rgba(6,182,212,.04)}'
+    + '.fav-card.editing{border-color:rgba(6,182,212,.35);box-shadow:0 0 0 3px rgba(6,182,212,.08)}'
+    + '.fav-card-img{width:100%;height:100px;background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}'
+    + '.fav-card-img img{width:100%;height:100%;object-fit:cover}'
+    + '.fav-emoji-fallback{font-size:38px;line-height:1}'
+    + '.fav-card-body{padding:12px;flex:1;display:flex;flex-direction:column;gap:4px}'
+    + '.fav-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}'
+    + '.fav-card-name{font-family:Outfit;font-weight:800;font-size:13px;color:#f8fafc;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.fav-card-loc{font-size:10.5px;color:#94a3b8;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.fav-card-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}'
+    + '.fav-dist{display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:800;color:#06b6d4;background:rgba(6,182,212,.10);border:1px solid rgba(6,182,212,.22);border-radius:5px;padding:2px 7px}'
+    + '.fav-wiki-link{font-size:9.5px;font-weight:700;color:#94a3b8;text-decoration:none}'
+    + '.fav-wiki-link:hover{color:#f8fafc}'
+    + '.fav-card-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}'
+    + '.fav-wiki-excerpt{font-size:10px;color:#94a3b8;line-height:1.5;margin-top:4px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.06);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+    + '.fav-wiki-excerpt strong{color:#f8fafc;font-weight:700}'
+    + '.chip{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);padding:3px 8px;border-radius:20px;font-size:9px;font-weight:700;color:#cbd5e1;line-height:1}'
+    + '.fav-card-actions{display:flex;gap:4px;flex-shrink:0;opacity:0.35;transition:opacity .15s}'
+    + '.fav-card:hover .fav-card-actions{opacity:1}'
+    + '.fav-action-btn{width:28px;height:28px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:#94a3b8;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center}'
+    + '.fav-action-btn:hover{color:#f8fafc;border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.10)}'
+    + '.fav-action-btn.danger:hover{color:#f87171;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.10)}'
+    + '.fav-add-form{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:16px;margin:0 12px 16px}'
+    + '.fav-form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}'
+    + '.fav-form-grid .fav-input{width:100%;height:40px;background:rgba(0,0,0,.30);border:1px solid rgba(255,255,255,.10);border-radius:8px;color:#f8fafc;font-size:12px;padding:0 10px;font-family:inherit;outline:none}'
+    + '.fav-form-grid .fav-input:focus{border-color:#06b6d4}'
+    + '.fav-form-actions{grid-column:span 2;display:flex;gap:8px;justify-content:flex-end;margin-top:4px}'
+    + '.fav-drawer{position:absolute;inset:0;z-index:20;display:flex;justify-content:flex-end;pointer-events:none;visibility:hidden}'
+    + '.fav-drawer.open{pointer-events:auto;visibility:visible}'
+    + '.fav-drawer::before{content:\'\';position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s ease}'
+    + '.fav-drawer.open::before{opacity:1}'
+    + '.fav-drawer-panel{position:relative;width:420px;max-width:92%;height:100%;background:#0f172a;border-left:1px solid rgba(255,255,255,.12);box-shadow:-8px 0 32px rgba(0,0,0,.45);transform:translateX(100%);transition:transform .25s cubic-bezier(.22,.61,.36,1);display:flex;flex-direction:column}'
+    + '.fav-drawer.open .fav-drawer-panel{transform:translateX(0)}'
+    + '.fav-drawer-head{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}'
+    + '.fav-drawer-back{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:#94a3b8;width:28px;height:28px;border-radius:8px;cursor:pointer;font-size:16px}'
+    + '.fav-drawer-title{flex:1;font-family:Outfit;font-weight:800;font-size:15px;color:#f8fafc}'
+    + '.fav-drawer-x{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:#94a3b8;width:28px;height:28px;border-radius:8px;cursor:pointer}'
+    + '.fav-drawer-body{flex:1;overflow-y:auto;padding:18px 16px}'
+    + '.fav-drawer-foot{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid rgba(255,255,255,.08)}'
+    + '.fav-d-hero{display:flex;gap:14px;align-items:center;margin-bottom:18px}'
+    + '.fav-d-hero-ico{width:56px;height:56px;border-radius:14px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0}'
+    + '.fav-d-hero-name{font-family:Outfit;font-weight:850;font-size:17px;color:#f8fafc}'
+    + '.fav-d-hero-loc{font-size:12px;color:#94a3b8;margin-top:3px}'
+    + '.fav-d-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-bottom:18px}'
+    + '.fav-d-field{display:flex;flex-direction:column;gap:3px}'
+    + '.fav-d-field .k{font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:#64748b;font-weight:700}'
+    + '.fav-d-input{width:100%;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px;color:#f8fafc;font-family:inherit;font-size:13px;outline:none}'
+    + '.fav-d-input:focus{border-color:rgba(6,182,212,.5)}'
+    + '.fav-d-block{margin-bottom:16px}'
+    + '.fav-d-block-h{font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:#64748b;font-weight:700;margin-bottom:6px}'
+    + '.fav-d-tags{display:flex;gap:5px;flex-wrap:wrap}'
+    + '.fav-d-tags:not(:empty){margin-bottom:8px}'
+    + '.fav-d-tag{font-size:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#94a3b8;padding:3px 8px;border-radius:6px}'
+    + '.fav-d-notes-input{resize:vertical;min-height:64px;line-height:1.5}'
+    + '.fav-home-banner{background:rgba(6,182,212,.06);border:1px solid rgba(6,182,212,.18);border-radius:10px;padding:10px 12px;margin-bottom:16px;display:flex;align-items:center;gap:10px}'
+    + '.fav-home-ico{font-size:18px}'
+    + '.fav-home-body{flex:1}'
+    + '.fav-home-title{font-size:11px;font-weight:800;color:#06b6d4}'
+    + '.fav-home-sub{font-size:10px;color:#94a3b8;margin-top:2px}'
+    + '.sheet-empty-state-btn:hover{filter:brightness(1.08)}'
+    + '</style>'
+    + '<div class="fav-panel-inner" style="display:flex;flex-direction:column;height:100%;overflow:hidden;position:relative">';
+
+  if (props && props.designingContext === true) {
+    html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 12px 8px;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="fav-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
+  }
+
+  var places = _readPlaces();
+  var count = places.length;
+  var state = { selectedId: props && props.selectedId, editingId: props && props.editingId };
+
+  html += '<div style="padding:10px 12px 6px;display:flex;align-items:center;justify-content:space-between;gap:8px">'
+    + '<div style="font-size:13px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">⭐ Favourites <span style="font-size:10px;font-weight:700;color:#94a3b8;margin-left:4px" id="fav-count-sub">' + count + ' saved</span></div>'
+    + '<button type="button" id="fav-add-toggle" style="flex-shrink:0;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-family:inherit;font-weight:800;font-size:10px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.3)">+ Add</button>'
+    + '</div>';
+
+  html += '<div class="fav-toolbar">'
+    + '<input type="text" id="fav-search-input" class="fav-search" placeholder="🔍 Search favourites…" aria-label="Search favourites">'
+    + '<select id="fav-sort-select" class="fav-sort" aria-label="Sort favourites">'
+    + '<option value="name-asc">Name A → Z</option>'
+    + '<option value="name-desc">Name Z → A</option>'
+    + '<option value="recent">Most Recent</option>'
+    + '<option value="distance-asc">Distance ↑</option>'
+    + '<option value="distance-desc">Distance ↓</option>'
+    + '</select>'
+    + '</div>';
+
+  html += '<div class="fav-add-form" id="fav-add-form" hidden>'
+    + '<div class="fav-form-grid">'
+    + '<input class="fav-input" id="fav-add-name" placeholder="Name">'
+    + '<input class="fav-input" id="fav-add-region" placeholder="Region / Country">'
+    + '<input class="fav-input" id="fav-add-lat" placeholder="Latitude">'
+    + '<input class="fav-input" id="fav-add-lon" placeholder="Longitude">'
+    + '<input class="fav-input" id="fav-add-tags" placeholder="Tags (comma separated)">'
+    + '<input class="fav-input" id="fav-add-wiki" placeholder="Wikipedia URL (optional)">'
+    + '<div class="fav-form-actions">'
+    + '<button type="button" class="btn btn-secondary" id="fav-add-cancel" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#cbd5e1;border-radius:8px;padding:8px 12px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer">Cancel</button>'
+    + '<button type="button" class="btn btn-primary" id="fav-add-save" style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer">💾 Save favourite</button>'
+    + '</div>'
+    + '</div></div>';
+
+  if (count > 0) {
+    html += '<div class="fav-card-grid" id="fav-data">';
+    var maxCards = Math.min(count, 24);
+    for (var k = 0; k < maxCards; k++) {
+      html += _buildCardHtml(places[k], k, state);
+    }
+    html += '</div>';
+  } else {
+    html += '<div class="sheet-empty-state fav-empty" id="fav-empty" style="text-align:center;padding:28px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:160px;flex:1">'
+      + '<span aria-hidden="true" style="font-size:36px;opacity:.55;display:block">⭐</span>'
+      + '<h3 style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;margin:0;color:#f8fafc">No favourites saved</h3>'
+      + '<p style="font-size:11px;color:#94a3b8;margin:0;max-width:280px;line-height:1.5">Save locations from the map or trip planner to build your favourites list.</p>'
+      + '<button type="button" id="fav-empty-add" class="sheet-empty-state-btn" style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:10px;padding:9px 12px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.4);transition:all .15s ease"><span aria-hidden="true" style="font-size:12px;line-height:1">➕</span> Add your first favourite</button>'
+      + '</div>';
+  }
+
+  html += _buildDrawerHtml();
+  html += '</div>';
+
+  return html;
 }
 
 function favouritesPanelMount(slotEl, props) {
@@ -218,11 +413,19 @@ function favouritesPanelMount(slotEl, props) {
     });
   }
 
-  // T.22 — quick-card select+closes.
-  var cards = slotEl.querySelectorAll('.fav-quick-card');
+  var cards = slotEl.querySelectorAll('.fav-card');
   cards.forEach(function (card) {
-    card.addEventListener('click', function () {
+    card.addEventListener('click', function (e) {
+      if (e.target.closest('[data-fav-edit], [data-fav-delete]')) return;
       var name = card.dataset.name || '';
+      var cardId = card.dataset.favCard || '';
+      if (cardId) {
+        var nextProps = {};
+        for (var pk in (props || {})) { if (props.hasOwnProperty(pk)) nextProps[pk] = props[pk]; }
+        nextProps.selectedId = cardId;
+        try { favouritesPanelMount(slotEl, nextProps); } catch (_) {}
+        return;
+      }
       if (name && typeof window.globalSelectLocation === 'function') {
         var lat = card.dataset.lat ? parseFloat(card.dataset.lat) : NaN;
         var lon = card.dataset.lon ? parseFloat(card.dataset.lon) : NaN;
@@ -238,28 +441,396 @@ function favouritesPanelMount(slotEl, props) {
     });
   });
 
-  // "All N →" mini-heading link — toggles the sheet wrapper to fullscreen.
-  var fullscreenLinks = slotEl.querySelectorAll('[data-sheet-fullscreen]');
-  fullscreenLinks.forEach(function (link) {
-    link.addEventListener('click', function () {
-      var wrapper = slotEl.closest('.rail-sheet-wrapper');
-      if (wrapper) wrapper.classList.toggle('fullscreen');
-    });
-  });
+  var addForm = slotEl.querySelector('#fav-add-form');
+  var addName = slotEl.querySelector('#fav-add-name');
+  var addRegion = slotEl.querySelector('#fav-add-region');
+  var addLat = slotEl.querySelector('#fav-add-lat');
+  var addLon = slotEl.querySelector('#fav-add-lon');
+  var addTags = slotEl.querySelector('#fav-add-tags');
+  var addWiki = slotEl.querySelector('#fav-add-wiki');
 
-  // Empty-state "Add" CTA — opens the V2 Favourites panel to add a location.
-  var addBtns = slotEl.querySelectorAll('.fav-empty-add');
+  // ── Search + Sort ──────────────────────────────────────────────
+  var searchInput = slotEl.querySelector('#fav-search-input');
+  var sortSelect = slotEl.querySelector('#fav-sort-select');
+  var grid = slotEl.querySelector('#fav-data');
+
+  function _applyFilterSort() {
+    if (!grid) return;
+    var q = searchInput ? String(searchInput.value || '').trim().toLowerCase() : '';
+    var sortMode = sortSelect ? sortSelect.value : 'name-asc';
+    var cardEls = Array.prototype.slice.call(grid.querySelectorAll('.fav-card'));
+    if (!cardEls.length) return;
+
+    var visibleCount = 0;
+    cardEls.forEach(function (c) {
+      var hay = c.getAttribute('data-fav-search') || (c.dataset.name || '').toLowerCase();
+      var show = !q || hay.indexOf(q) !== -1;
+      c.style.display = show ? '' : 'none';
+      if (show) visibleCount++;
+    });
+
+    function num(v, fallback) { var n = parseFloat(v); return isNaN(n) ? fallback : n; }
+    var sorted = cardEls.slice().sort(function (a, b) {
+      switch (sortMode) {
+        case 'name-desc':
+          return (b.dataset.name || '').localeCompare(a.dataset.name || '');
+        case 'recent':
+          return num(a.getAttribute('data-fav-index'), 0) - num(b.getAttribute('data-fav-index'), 0);
+        case 'distance-asc':
+          return num(a.getAttribute('data-fav-dist'), Infinity) - num(b.getAttribute('data-fav-dist'), Infinity);
+        case 'distance-desc':
+          return num(b.getAttribute('data-fav-dist'), -Infinity) - num(a.getAttribute('data-fav-dist'), -Infinity);
+        case 'name-asc':
+        default:
+          return (a.dataset.name || '').localeCompare(b.dataset.name || '');
+      }
+    });
+    sorted.forEach(function (c) { grid.appendChild(c); });
+
+    // empty-search feedback
+    var noRes = slotEl.querySelector('#fav-no-results');
+    if (visibleCount === 0 && q) {
+      if (!noRes) {
+        noRes = document.createElement('div');
+        noRes.id = 'fav-no-results';
+        noRes.style.cssText = 'grid-column:1/-1;text-align:center;padding:24px 12px;color:#94a3b8;font-size:11px';
+        noRes.textContent = 'No favourites match "' + q + '"';
+        grid.appendChild(noRes);
+      } else {
+        noRes.textContent = 'No favourites match "' + q + '"';
+        noRes.style.display = '';
+      }
+    } else if (noRes) {
+      noRes.style.display = 'none';
+    }
+  }
+
+  // Restore persisted search/sort from props, then apply.
+  if (searchInput && props && props.searchQuery) searchInput.value = props.searchQuery;
+  if (sortSelect && props && props.sortMode) sortSelect.value = props.sortMode;
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      if (props) props.searchQuery = searchInput.value;
+      _applyFilterSort();
+    });
+  }
+  if (sortSelect) {
+    sortSelect.addEventListener('change', function () {
+      if (props) props.sortMode = sortSelect.value;
+      _applyFilterSort();
+    });
+  }
+  _applyFilterSort();
+
+  function _clearAddForm() {
+    if (addName) addName.value = '';
+    if (addRegion) addRegion.value = '';
+    if (addLat) addLat.value = '';
+    if (addLon) addLon.value = '';
+    if (addTags) addTags.value = '';
+    if (addWiki) addWiki.value = '';
+  }
+
+  var addToggle = slotEl.querySelector('#fav-add-toggle');
+  if (addToggle) {
+    addToggle.addEventListener('click', function () {
+      if (!addForm) return;
+      var opening = addForm.hasAttribute('hidden');
+      if (opening) {
+        _clearAddForm();
+        addForm.removeAttribute('hidden');
+        if (addName) addName.focus();
+      } else {
+        addForm.setAttribute('hidden', '');
+      }
+    });
+  }
+
+  var addCancel = slotEl.querySelector('#fav-add-cancel');
+  if (addCancel) {
+    addCancel.addEventListener('click', function () {
+      if (addForm) addForm.setAttribute('hidden', '');
+    });
+  }
+
+  var addSave = slotEl.querySelector('#fav-add-save');
+  if (addSave) {
+    addSave.addEventListener('click', function () {
+      if (!addName) return;
+      var name = addName.value.trim();
+      if (!name) { addName.focus(); return; }
+      var payload = { name: name };
+      if (addRegion && addRegion.value.trim()) payload.region = addRegion.value.trim();
+      var lat = addLat && addLat.value.trim() ? parseFloat(addLat.value.trim()) : NaN;
+      var lon = addLon && addLon.value.trim() ? parseFloat(addLon.value.trim()) : NaN;
+      if (!isNaN(lat)) payload.lat = lat;
+      if (!isNaN(lon)) payload.lon = lon;
+      if (addTags && addTags.value.trim()) payload.tags = addTags.value.split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+      if (addWiki && addWiki.value.trim()) payload.wiki = addWiki.value.trim();
+      if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
+        window.API.rpc('addFavoritePlaceEnriched', payload).then(function () {
+          if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
+            window.appDataStore.refresh().then(function () {
+              favouritesPanelRefresh(slotEl, props);
+            });
+          }
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('⭐ Added "' + name + '" to favourites', 'success');
+          }
+        }).catch(function (err) {
+          console.error('[FavouritesPanel] inline add failed:', err);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Failed to add favourite', 'error');
+          }
+        });
+      } else {
+        console.warn('[FavouritesPanel] window.API.rpc missing — cannot save favourite.');
+      }
+    });
+  }
+
+  var addBtns = slotEl.querySelectorAll('#fav-empty-add');
   addBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
-      try {
-        if (typeof window.globalOpenFavouritesPanelInline === 'function') {
-          window.globalOpenFavouritesPanelInline();
-        }
-      } catch (err) { console.warn('[FavouritesPanel] empty-add click threw:', err); }
+      if (!addForm) return;
+      _clearAddForm();
+      addForm.removeAttribute('hidden');
+      if (addName) addName.focus();
     });
   });
 
-  // Subscribe to appDataStore for async-load re-render
+  var drawer = slotEl.querySelector('#fav-drawer');
+  function closeDrawer() { if (drawer) { drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); } }
+
+  var drawerTagsInput = slotEl.querySelector('#fav-d-input-tags');
+  var drawerTagsPreview = slotEl.querySelector('#fav-d-tags');
+  if (drawerTagsInput && drawerTagsPreview) {
+    drawerTagsInput.addEventListener('input', function () {
+      _renderDrawerTagChips(drawerTagsPreview, drawerTagsInput.value.split(','));
+    });
+  }
+
+  Array.prototype.slice.call(slotEl.querySelectorAll('[data-fav-drawer-close]')).forEach(function (b) {
+    b.addEventListener('click', closeDrawer);
+  });
+
+  Array.prototype.slice.call(slotEl.querySelectorAll('[data-fav-save]')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!drawer) return;
+      var isAdd = drawer.querySelector('#fav-drawer-title') && drawer.querySelector('#fav-drawer-title').textContent === 'Add location';
+      var nameInput = drawer.querySelector('#fav-d-input-name');
+      var regionInput = drawer.querySelector('#fav-d-input-region');
+      var latInput = drawer.querySelector('#fav-d-input-lat');
+      var lonInput = drawer.querySelector('#fav-d-input-lon');
+      var wikiInput = drawer.querySelector('#fav-d-input-wiki');
+      var tagsInput = drawer.querySelector('#fav-d-input-tags');
+      var notesInput = drawer.querySelector('#fav-d-input-notes');
+      var name = nameInput ? nameInput.value.trim() : '';
+      if (!name) {
+        if (nameInput) nameInput.focus();
+        return;
+      }
+      var lat = latInput && lonInput && latInput.value.trim() ? parseFloat(latInput.value.trim()) : null;
+      var lon = lonInput && lonInput.value.trim() ? parseFloat(lonInput.value.trim()) : null;
+      var region = regionInput ? regionInput.value.trim() : '';
+      var wiki = wikiInput ? wikiInput.value.trim() : '';
+      var tags = tagsInput ? tagsInput.value.split(',').map(function (t) { return t.trim(); }).filter(Boolean) : [];
+      var notes = notesInput ? notesInput.value.trim() : '';
+
+      var payload = { name: name };
+      if (region) payload.region = region;
+      if (lat != null && !isNaN(lat)) payload.lat = lat;
+      if (lon != null && !isNaN(lon)) payload.lon = lon;
+      if (wiki) payload.wiki = wiki;
+      if (tagsInput) payload.tags = tags;
+      if (notesInput) payload.notes = notes;
+
+      if (isAdd) {
+        if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
+          window.API.rpc('addFavoritePlaceEnriched', payload).then(function () {
+            if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
+              window.appDataStore.refresh().then(function () {
+                favouritesPanelRefresh(slotEl, props);
+              });
+            }
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('⭐ Added "' + name + '" to favourites', 'success');
+            }
+          }).catch(function (err) {
+            console.error('[FavouritesPanel] add failed:', err);
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('Failed to add favourite', 'error');
+            }
+          });
+        } else {
+          console.warn('[FavouritesPanel] window.API.rpc missing — cannot save favourite.');
+        }
+      } else {
+        var editName = drawer.querySelector('#fav-d-name') ? drawer.querySelector('#fav-d-name').textContent : name;
+        if (typeof window.FavoritePlacesRepository !== 'undefined' && window.FavoritePlacesRepository && typeof window.FavoritePlacesRepository.updateByName === 'function') {
+          window.FavoritePlacesRepository.updateByName(editName, payload).then(function () {
+            if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
+              window.appDataStore.refresh().then(function () {
+                favouritesPanelRefresh(slotEl, props);
+              });
+            }
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('💾 Saved "' + name + '"', 'success');
+            }
+          }).catch(function (err) {
+            console.error('[FavouritesPanel] update failed:', err);
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('Failed to save changes', 'error');
+            }
+          });
+        } else if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
+          window.API.rpc('updateFavoritePlace', editName, payload).then(function () {
+            if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
+              window.appDataStore.refresh().then(function () {
+                favouritesPanelRefresh(slotEl, props);
+              });
+            }
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('💾 Saved "' + name + '"', 'success');
+            }
+          }).catch(function (err) {
+            console.error('[FavouritesPanel] update via RPC failed:', err);
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('Failed to save changes', 'error');
+            }
+          });
+        } else {
+          console.warn('[FavouritesPanel] No save path available — cannot update favourite.');
+        }
+      }
+      closeDrawer();
+    });
+  });
+
+  Array.prototype.slice.call(slotEl.querySelectorAll('[data-fav-edit]')).forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var card = btn.closest('.fav-card');
+      if (!card || !drawer) return;
+      var cardId = card.dataset.favCard || '';
+      var places = _readPlaces();
+      var place = null;
+      for (var pi = 0; pi < places.length; pi++) {
+        var pid = (places[pi] && (places[pi].id || places[pi]._id)) || '';
+        if (pid && pid === cardId) { place = places[pi]; break; }
+        var pname = (places[pi] && (places[pi].name || places[pi].locationName || places[pi].city)) || '';
+        if (!pid && pname === card.dataset.name) { place = places[pi]; break; }
+      }
+      var name = card.dataset.name || (place && (place.name || place.locationName || place.city)) || '';
+      var lat = card.dataset.lat || '';
+      var lon = card.dataset.lon || '';
+      var title = drawer.querySelector('#fav-drawer-title');
+      var dName = drawer.querySelector('#fav-d-name');
+      var dLoc = drawer.querySelector('#fav-d-loc');
+      var dIco = drawer.querySelector('#fav-d-ico');
+      var nameInput = drawer.querySelector('#fav-d-input-name');
+      var regionInput = drawer.querySelector('#fav-d-input-region');
+      var latInput = drawer.querySelector('#fav-d-input-lat');
+      var lonInput = drawer.querySelector('#fav-d-input-lon');
+      var wikiInput = drawer.querySelector('#fav-d-input-wiki');
+      var tagsEl = drawer.querySelector('#fav-d-tags');
+      var tagsInput = drawer.querySelector('#fav-d-input-tags');
+      var notesInput = drawer.querySelector('#fav-d-input-notes');
+      if (title) title.textContent = 'Edit Favourite';
+      if (dName) dName.textContent = name;
+      if (dLoc) dLoc.textContent = lat && lon ? Number(lat).toFixed(3) + '°, ' + Number(lon).toFixed(3) + '°' : '';
+      if (dIco) dIco.textContent = '📍';
+      if (nameInput) nameInput.value = name;
+      if (regionInput) regionInput.value = (place && (place.region || place.country)) ? (place.region || place.country) : '';
+      if (latInput) latInput.value = lat;
+      if (lonInput) lonInput.value = lon;
+      if (wikiInput) wikiInput.value = (place && place.wiki) ? place.wiki : '';
+      var ptags = (place && Array.isArray(place.tags)) ? place.tags.filter(function (t) { return t != null && String(t).trim(); }).map(String) : [];
+      if (tagsInput) tagsInput.value = ptags.join(', ');
+      if (tagsEl) _renderDrawerTagChips(tagsEl, ptags);
+      if (notesInput) notesInput.value = (place && place.notes) ? place.notes : '';
+      drawer.classList.add('open');
+      drawer.setAttribute('aria-hidden', 'false');
+      if (nameInput) nameInput.focus();
+    });
+  });
+
+  Array.prototype.slice.call(slotEl.querySelectorAll('[data-fav-delete]')).forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var card = btn.closest('.fav-card');
+      if (!card) return;
+      var name = card.dataset.name || '';
+      if (!name) return;
+      if (!confirm('Remove "' + name + '" from favourites?')) return;
+      if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
+        window.API.rpc('deleteFavoritePlace', name).then(function () {
+          if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
+            window.appDataStore.refresh().then(function () {
+              favouritesPanelRefresh(slotEl, props);
+            });
+          }
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('🗑 Removed "' + name + '"', 'success');
+          }
+        }).catch(function (err) {
+          console.error('[FavouritesPanel] delete failed:', err);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Failed to remove favourite', 'error');
+          }
+        });
+      } else {
+        console.warn('[FavouritesPanel] window.API.rpc missing — cannot delete favourite.');
+      }
+    });
+  });
+
+  var delBtn = slotEl.querySelector('#fav-d-delete');
+  if (delBtn) {
+    delBtn.addEventListener('click', function () {
+      if (!drawer) return;
+      var nameInput = drawer.querySelector('#fav-d-input-name');
+      var name = nameInput ? nameInput.value.trim() : '';
+      if (!name) return;
+      if (!confirm('Remove "' + name + '" permanently?')) return;
+      if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
+        window.API.rpc('deleteFavoritePlace', name).then(function () {
+          if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
+            window.appDataStore.refresh().then(function () {
+              favouritesPanelRefresh(slotEl, props);
+            });
+          }
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('🗑 Removed "' + name + '"', 'success');
+          }
+        }).catch(function (err) {
+          console.error('[FavouritesPanel] delete failed:', err);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Failed to remove favourite', 'error');
+          }
+        });
+      }
+      closeDrawer();
+    });
+  }
+
+  Array.prototype.slice.call(slotEl.querySelectorAll('[data-fav-edit-home]')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      closeDrawer();
+      var setSheet = document.getElementById('sheet-set-location');
+      if (setSheet) {
+        setSheet.classList.add('open');
+        setSheet.setAttribute('aria-hidden', 'false');
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !drawer || !drawer.classList.contains('open')) return;
+    e.stopPropagation();
+    closeDrawer();
+  }, true);
+
   try {
     var store = window.appDataStore;
     if (store && typeof store.subscribe === 'function') {
@@ -287,8 +858,6 @@ var FavouritesPanel = {
   unmount: favouritesPanelUnmount,
   refresh: favouritesPanelRefresh,
   getContent: function (props) { return _favouritesPanelBuildBodyHtml(props); },
-  // The sheet chrome (.rail-sheet-head) provides the title + count + close +
-  // fullscreen toggle — the panel body is just the card grid + empty state.
 };
 
 if (typeof window !== 'undefined') {

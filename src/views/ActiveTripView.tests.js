@@ -191,7 +191,7 @@ function makeDefaultDocumentStub() {
         querySelector: function (sel) {
           const m = sel && sel.match(/data-card-id="([^"]+)"/);
           if (m) return makeSynCard(m[1]);
-          return { _sel: sel, innerHTML: '', value: '', textContent: '', addEventListener: function () {} };
+          return { _sel: sel, innerHTML: '', value: '', textContent: '', addEventListener: function () {}, querySelectorAll: function () { return []; }, classList: { add: function() {}, remove: function() {}, contains: function() { return false; }, toggle: function() {} }, getAttribute: function() { return null; }, setAttribute: function() {}, contains: function() { return false; } };
         },
         querySelectorAll: function (sel) {
           const m = sel && sel.match(/data-card-id="([^"]+)"/);
@@ -709,11 +709,71 @@ tester.group('Group 20 — atHydrateWeatherCard populates hooks from draft (live
   tester.assertEq(writes['[data-bind="at-card-weather-wind"]'], '32 km/h', 'live forecast → wind=32');
   tester.assertEq(writes['[data-bind="at-card-weather-rain"]'], '30%', 'live forecast → rain=30%');
   tester.assertEq(writes['[data-bind="at-card-weather-uv"]'], '8', 'August → UV=8');
-  tester.assertEq(writes['[data-bind="at-card-weather-humidity"]'], '42%', 'humidity constant');
-  tester.assertEq(writes['[data-bind="at-card-weather-visibility"]'], '14 km', 'visibility constant');
+  tester.assertEq(writes['[data-bind="at-card-weather-humidity"]'], '--%', 'humidity placeholder (AT-4: no fake value)');
+  tester.assertEq(writes['[data-bind="at-card-weather-visibility"]'], '-- km', 'visibility placeholder (AT-4: no fake value)');
   tester.assertEq(writes['[data-bind="at-card-weather-sun"]'], '06:00', 'August sunrise ≈ 06:00');
   tester.assertContains(writes['[data-bind="at-card-weather-summary"]'] || '', '32 km/h', 'summary mentions wind speed');
   tester.assertContains(writes['[data-bind="at-card-weather-summary"]'] || '', '30%', 'summary mentions rain probability');
+});
+
+// ─── Group 20-B: Live weather service path (AT-4) ────────────────────────────
+
+tester.group('Group 20-B — atHydrateWeatherCard uses live service data, -- for missing fields', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  // Inject a live weather service stub.
+  sandboxWindow.__tdWeatherService = {
+    getWeatherData: function (origin, detail, source) {
+      return {
+        current: {
+          temp: 22,
+          wind: 28,
+          rain: 15,
+          uvi: 6,
+          humidity: 55,
+          visibility: 20,
+          feel: '18°C',
+        },
+        sunrise: '05:45',
+      };
+    },
+  };
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Mt. Whitney, CA',
+    intensity: 'mod',
+    forecastSource: 'live',
+    startDate: '2026-08-14T06:00',
+  }));
+  const writes = {};
+  const fakeCanvas = { querySelector: function (sel) { return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } }; } };
+  // Need to stub atRenderWeatherSparkline since our canvas has no DOM.
+  sandboxWindow.atRenderWeatherSparkline = sandboxWindow.atRenderWeatherSparkline || function () {};
+  sandboxWindow.tdParseFeel = function (feel, fallback) { return feel || fallback; };
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  sandbox.window.atHydrateWeatherCard(fakeCanvas, {
+    origin: 'Mt. Whitney, CA', intensity: 'mod', forecastSource: 'live', startDate: '2026-08-14T06:00'
+  });
+  tester.assertEq(writes['[data-bind="at-card-weather-now-temp"]'], '22', 'live temp from service');
+  tester.assertEq(writes['[data-bind="at-card-weather-wind"]'], '28 km/h', 'live wind from service');
+  tester.assertEq(writes['[data-bind="at-card-weather-rain"]'], '15%', 'live rain from service');
+  tester.assertEq(writes['[data-bind="at-card-weather-uv"]'], '6', 'live UV from service');
+  tester.assertEq(writes['[data-bind="at-card-weather-humidity"]'], '55%', 'live humidity from service');
+  tester.assertEq(writes['[data-bind="at-card-weather-visibility"]'], '20 km', 'live visibility from service');
+  tester.assertEq(writes['[data-bind="at-card-weather-sun"]'], '05:45', 'live sunrise from service');
+  tester.assertContains(writes['[data-bind="at-card-weather-summary"]'] || '', '28 km/h', 'summary has live wind');
+  tester.assertContains(writes['[data-bind="at-card-weather-summary"]'] || '', '15%', 'summary has live rain');
+  // Now test with missing fields — should use '--' placeholders.
+  sandboxWindow.__tdWeatherService.getWeatherData = function () {
+    return { current: {}, sunrise: null };
+  };
+  var writes2 = {};
+  var fakeCanvas2 = { querySelector: function (sel) { return { set textContent(v) { writes2[sel] = v; }, get textContent() { return writes2[sel]; } }; } };
+  sandbox.window.atHydrateWeatherCard(fakeCanvas2, {
+    origin: 'Mt. Whitney, CA', intensity: 'mod', forecastSource: 'live', startDate: '2026-08-14T06:00'
+  });
+  tester.assertEq(writes2['[data-bind="at-card-weather-now-temp"]'], '--', 'missing temp → --');
+  tester.assertEq(writes2['[data-bind="at-card-weather-wind"]'], '-- km/h', 'missing wind → --');
+  tester.assertEq(writes2['[data-bind="at-card-weather-humidity"]'], '--%', 'missing humidity → --%');
+  tester.assertEq(writes2['[data-bind="at-card-weather-visibility"]'], '-- km', 'missing visibility → -- km');
 });
 
 // ─── Group 21: Lunar card populated from a specific startDate ───────────────
@@ -935,29 +995,6 @@ tester.group('Group 27 — journal notes persist to localStorage + render latest
   sandbox.window.atRenderLatestNote();
   tester.assertContains(bodyHtml[bodyHtml.length - 1] || '', 'No notes yet', 'empty state shown when no notes');
   tester.assertEq(timeWrites[timeWrites.length - 1], 'Today', 'empty state time shows Today');
-});
-
-// ─── Group 28: Sticky CTA bar ───────────────────────────────────────────────
-
-tester.group('Group 28 — sticky CTA bar renders + wires click handlers', function () {
-  const sandbox = runOrchestratorInSandbox();
-  tester.assertContains(sandbox.window.AT_CANVAS_TEMPLATE, 'at-sticky-cta-bar', 'AT_CANVAS_TEMPLATE includes sticky CTA bar');
-  tester.assertContains(sandbox.window.AT_STICKY_CTA_TEMPLATE, 'id="at-cta-complete"', 'CTA bar has Mark Trip Complete button');
-  tester.assertContains(sandbox.window.AT_STICKY_CTA_TEMPLATE, 'id="at-cta-journal"', 'CTA bar has Open Full Journal button');
-  tester.assertContains(sandbox.window.AT_STICKY_CTA_TEMPLATE, 'id="at-cta-share"', 'CTA bar has Share button');
-  // atWireStickyCtaBar should not throw when the canvas stub lacks the buttons.
-  const sandbox2 = runOrchestratorInSandbox();
-  const canvas = sandbox2.document.getElementById('shell-canvas');
-  let threw = false;
-  try { sandbox2.window.atWireStickyCtaBar(canvas); } catch (e) { threw = true; }
-  tester.assert(!threw, 'atWireStickyCtaBar tolerates missing buttons');
-  // When buttons exist, the function attaches listeners without error.
-  const sandbox3 = runOrchestratorInSandbox();
-  sandbox3.window.globalShowToast = function (msg, type) {};
-  const canvas3 = sandbox3.document.getElementById('shell-canvas');
-  let wireThrew = false;
-  try { sandbox3.window.atWireStickyCtaBar(canvas3); } catch (e) { wireThrew = true; }
-  tester.assert(!wireThrew, 'atWireStickyCtaBar attaches listeners without throwing');
 });
 
 // ─── Group 29: End-to-end journal wiring in deployed mode ───────────────────

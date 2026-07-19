@@ -491,8 +491,9 @@
   .fav-sort option { background: var(--bg-mid); color: var(--text-primary); }
   .fav-card-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
   @media (max-width: 900px) { .fav-card-grid { grid-template-columns: 1fr; } }
-  .fav-card { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: all 0.2s ease; display: flex; flex-direction: column; }
+  .fav-card { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: all 0.2s ease; display: flex; flex-direction: column; cursor: pointer; }
   .fav-card:hover { border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.05); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+  .fav-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .fav-card-img { width: 100%; height: 100px; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
   .fav-card-img img { width: 100%; height: 100%; object-fit: cover; }
   .fav-emoji-fallback { font-size: 38px; line-height: 1; }
@@ -514,6 +515,41 @@
   .fav-form-grid .fav-input:focus { border-color: var(--accent); }
   .fav-form-actions { grid-column: span 2; display: flex; gap: 8px; justify-content: flex-end; }
   .fav-card.editing { border-color: rgba(6,182,212,0.35); box-shadow: 0 0 0 3px rgba(6,182,212,0.08); }
+
+  /* Favourites drawer (right-side, consistent with gear drawer) */
+  .fav-drawer { position: absolute; inset: 0; z-index: 20; display: flex; justify-content: flex-end; pointer-events: none; visibility: hidden; }
+  .fav-drawer.open { pointer-events: auto; visibility: visible; }
+  .fav-drawer::before { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,0.45); opacity: 0; transition: opacity 0.2s ease; }
+  .fav-drawer.open::before { opacity: 1; }
+  .fav-drawer-panel { position: relative; width: 420px; max-width: 92%; height: 100%; background: var(--bg-mid); border-left: 1px solid var(--border-strong); box-shadow: -8px 0 32px rgba(0,0,0,0.45); transform: translateX(100%); transition: transform 0.25s cubic-bezier(0.22,0.61,0.36,1); display: flex; flex-direction: column; }
+  .fav-drawer.open .fav-drawer-panel { transform: translateX(0); }
+  .fav-drawer-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .fav-drawer-back { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+  .fav-drawer-title { flex: 1; font-family: 'Outfit'; font-weight: 800; font-size: 15px; }
+  .fav-drawer-x { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-secondary); width: 28px; height: 28px; border-radius: 8px; cursor: pointer; }
+  .fav-drawer-body { flex: 1; overflow-y: auto; padding: 18px 16px; }
+  .fav-drawer-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .fav-d-hero { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+  .fav-d-hero-ico { width: 56px; height: 56px; border-radius: 14px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; }
+  .fav-d-hero-name { font-family: 'Outfit'; font-weight: 850; font-size: 17px; }
+  .fav-d-hero-loc { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
+  .fav-d-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin-bottom: 18px; }
+  .fav-d-field { display: flex; flex-direction: column; gap: 3px; }
+  .fav-d-field .k { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-tertiary); font-weight: 700; }
+  .fav-d-field .v { font-size: 13px; color: var(--text-primary); }
+  .fav-d-block { margin-bottom: 16px; }
+  .fav-d-block-h { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-tertiary); font-weight: 700; margin-bottom: 6px; }
+  .fav-d-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+  .fav-d-tag { font-size: 10px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text-secondary); padding: 3px 8px; border-radius: 6px; }
+  .fav-d-notes { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+  .fav-d-input { width: 100%; background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; color: var(--text-primary); font-family: inherit; font-size: 13px; outline: none; }
+  .fav-d-input:focus { border-color: rgba(6,182,212,0.5); }
+  .fav-d-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fav-home-banner { background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+  .fav-home-banner .fav-home-ico { font-size: 18px; }
+  .fav-home-banner .fav-home-body { flex: 1; }
+  .fav-home-banner .fav-home-title { font-size: 11px; font-weight: 800; color: var(--accent); }
+  .fav-home-banner .fav-home-sub { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
 
 
   /* ── Dashboard scenario states (driven by demo dropdown) ─────────── */
@@ -1608,6 +1644,127 @@
         if (dialog && dialog.classList.contains('open')) { e.stopPropagation(); closeDialog(); }
         else if (drawer && drawer.classList.contains('open')) { e.stopPropagation(); closeDrawer(); }
       }, true);
+    });
+  })();
+
+  // Favourites — drawer wiring (edit / add / delete / home location)
+  (function () {
+    if (typeof document === 'undefined') return;
+    document.addEventListener('DOMContentLoaded', function () {
+      var sheet = document.getElementById('sheet-favourites');
+      if (!sheet) return;
+
+      var drawer = document.getElementById('fav-drawer');
+      var drawerPanel = drawer ? drawer.querySelector('.fav-drawer-panel') : null;
+      var isAddMode = false;
+
+      function openDrawer(mode, card) {
+        if (!drawer) return;
+        isAddMode = (mode === 'add');
+        var title = document.getElementById('fav-drawer-title');
+        if (title) title.textContent = isAddMode ? 'Add location' : 'Edit Favourite';
+
+        if (card && !isAddMode) {
+          var name = card.getAttribute('data-name') || '';
+          var lat = card.getAttribute('data-lat') || '';
+          var lon = card.getAttribute('data-lon') || '';
+          var locText = '';
+          var locEl = card.querySelector('.fav-card-loc');
+          if (locEl) locText = locEl.textContent.trim();
+
+          var icoEl = card.querySelector('.fav-emoji-fallback');
+          var ico = icoEl ? icoEl.textContent.trim() : (card.querySelector('.fav-card-img') ? '📍' : '⭐');
+
+          setText('fav-d-name', name);
+          setText('fav-d-loc', locText);
+          setText('fav-d-ico', ico);
+          setText('fav-d-input-name', name);
+          setText('fav-d-input-region', locText.replace(/📍\s*/g, '').replace(/\s*·\s*[0-9.]+°[N|S].*$/, ''));
+          setText('fav-d-input-lat', lat);
+          setText('fav-d-input-lon', lon);
+
+          var wikiEl = card.querySelector('.fav-wiki-link');
+          setText('fav-d-input-wiki', wikiEl ? wikiEl.getAttribute('href') : '');
+
+          var notesEl = card.querySelector('.fav-wiki-excerpt');
+          setText('fav-d-notes', notesEl ? notesEl.textContent.replace('Wikipedia:', '').trim() : '');
+        } else if (isAddMode) {
+          setText('fav-d-name', 'New location');
+          setText('fav-d-loc', '');
+          setText('fav-d-ico', '📍');
+          setText('fav-d-input-name', '');
+          setText('fav-d-input-region', '');
+          setText('fav-d-input-lat', '');
+          setText('fav-d-input-lon', '');
+          setText('fav-d-input-wiki', '');
+          setText('fav-d-notes', '');
+        }
+
+        drawer.classList.add('open');
+        drawer.setAttribute('aria-hidden', 'false');
+        if (drawerPanel) drawerPanel.focus();
+      }
+
+      function closeDrawer() { if (drawer) { drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); } }
+      function setText(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; }
+
+      // Edit / Delete / Add buttons
+      Array.prototype.slice.call(sheet.querySelectorAll('.fav-action-btn')).forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var card = btn.closest('.fav-card');
+          var action = btn.getAttribute('data-action');
+          if (action === 'edit') openDrawer('edit', card);
+          else if (action === 'delete') {
+            if (confirm('Remove this favourite?')) { card.remove(); updateFavCount(); }
+          }
+        });
+      });
+
+      // Add button
+      var addToggle = document.getElementById('fav-add-toggle');
+      if (addToggle) addToggle.addEventListener('click', function () { openDrawer('add'); });
+
+      // Close drawer
+      Array.prototype.slice.call(sheet.querySelectorAll('[data-fav-drawer-close]')).forEach(function (b) {
+        b.addEventListener('click', closeDrawer);
+      });
+
+      // Save
+      Array.prototype.slice.call(sheet.querySelectorAll('[data-fav-save]')).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          closeDrawer();
+          alert(isAddMode ? 'Would save the new favourite.' : 'Would save changes to this favourite.');
+        });
+      });
+
+      // Delete from drawer
+      var delBtn = document.getElementById('fav-d-delete');
+      if (delBtn) delBtn.addEventListener('click', function () {
+        if (confirm('Remove this favourite permanently?')) { closeDrawer(); }
+      });
+
+      // Escape closes drawer first
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || !drawer || !drawer.classList.contains('open')) return;
+        e.stopPropagation();
+        closeDrawer();
+      }, true);
+
+      function updateFavCount() {
+        var sub = document.getElementById('fav-count-sub');
+        var cards = sheet.querySelectorAll('.fav-card');
+        if (sub) sub.textContent = cards.length + ' saved locations';
+      }
+
+      // Open set-location sheet from home banner
+      Array.prototype.slice.call(sheet.querySelectorAll('[data-sheet="set-location"]')).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          closeDrawer();
+          var setSheet = document.getElementById('sheet-set-location');
+          if (setSheet) { setSheet.classList.add('open'); setSheet.setAttribute('aria-hidden', 'false'); }
+        });
+      });
     });
   })();
 
@@ -2723,12 +2880,22 @@
     </main>
 
     <!-- ── Footer ───────────────────────────────────────────────── -->
-    <footer class="footer">
-      <div class="left">
-        <span class="live"><span class="pulse"></span> READY TO PLAN</span>
-      </div>
-      <div class="right">
-        <span style="color: var(--text-tertiary);">⌘N New Trip  ·  ⌘D Trip Designer  ·  ⌘F Favourites  ·  ⌘, Preferences</span>
+    <footer id="shell-footer">
+      <div class="footer-inner">
+        <span class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"><span class="pulse"></span> READY TO PLAN</span>
+        <span class="footer-shortcuts" id="footer-shortcuts">
+          <span class="footer-shortcut">⌘N New Trip</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘D Trip Designer</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘F Favourites</span>
+          <span class="footer-shortcut-sep" aria-hidden="true">·</span>
+          <span class="footer-shortcut">⌘, Preferences</span>
+        </span>
+        <span class="footer-build-info">
+          <span class="footer-build-label">BUILD</span>
+          <span class="footer-build-version">local-dev</span>
+        </span>
       </div>
     </footer>
 
@@ -2900,7 +3067,7 @@
             </div>
           </div>
           <div class="fav-card-grid" id="fav-data">
-            <div class="fav-card selected" data-id="1" data-lat="36.5786" data-lon="-118.2923">
+            <div class="fav-card selected" data-id="1" data-name="Mt Whitney Trailhead" data-lat="36.5786" data-lon="-118.2923" role="button" tabindex="0" aria-label="Select Mt Whitney Trailhead">
               <div class="fav-card-img">
                 <img src="https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=400&q=80" alt="Mt Whitney" onerror="this.parentNode.innerHTML='<span class=\\'fav-emoji-fallback\\'>⛰️</span>'">
               </div>
@@ -2914,7 +3081,7 @@
                 </div>
                 <div class="fav-card-loc">📍 Lone Pine, CA · 36.5786°N · 118.2923°W</div>
                 <div class="fav-card-meta">
-                  <span class="fav-dist">📍 380 km</span>
+                  <span class="fav-dist">380 km</span>
                   <a href="https://en.wikipedia.org/wiki/Mount_Whitney" target="_blank" class="fav-wiki-link">🌐 Wikipedia</a>
                 </div>
                 <div class="fav-card-tags">
@@ -2926,7 +3093,7 @@
                 </div>
               </div>
             </div>
-            <div class="fav-card" data-id="2" data-lat="37.7459" data-lon="-119.5332">
+            <div class="fav-card" data-id="2" data-name="Half Dome · Yosemite" data-lat="37.7459" data-lon="-119.5332" role="button" tabindex="0" aria-label="Select Half Dome Yosemite">
               <div class="fav-card-img">
                 <img src="https://images.unsplash.com/photo-1536510648852-7d5b8f8a8e0d?auto=format&fit=crop&w=400&q=80" alt="Yosemite Valley" onerror="this.parentNode.innerHTML='<span class=\\'fav-emoji-fallback\\'>🌲</span>'">
               </div>
@@ -2940,7 +3107,7 @@
                 </div>
                 <div class="fav-card-loc">📍 Yosemite NP · 37.7459°N · 119.5332°W</div>
                 <div class="fav-card-meta">
-                  <span class="fav-dist">📍 270 km</span>
+                  <span class="fav-dist">270 km</span>
                   <a href="https://en.wikipedia.org/wiki/Half_Dome" target="_blank" class="fav-wiki-link">🌐 Wikipedia</a>
                 </div>
                 <div class="fav-card-tags">
@@ -2952,7 +3119,7 @@
                 </div>
               </div>
             </div>
-            <div class="fav-card" data-id="3" data-lat="48.4945" data-lon="-120.7262">
+            <div class="fav-card" data-id="3" data-name="Maple Pass Loop" data-lat="48.4945" data-lon="-120.7262" role="button" tabindex="0" aria-label="Select Maple Pass Loop">
               <div class="fav-card-img">
                 <img src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=80" alt="Maple Pass" onerror="this.parentNode.innerHTML='<span class=\\'fav-emoji-fallback\\'>🍂</span>'">
               </div>
@@ -2966,7 +3133,7 @@
                 </div>
                 <div class="fav-card-loc">📍 North Cascades · 48.4945°N · 120.7262°W</div>
                 <div class="fav-card-meta">
-                  <span class="fav-dist">📍 890 km</span>
+                  <span class="fav-dist">890 km</span>
                   <a href="https://en.wikipedia.org/wiki/Maple_Pass_Loop" target="_blank" class="fav-wiki-link">🌐 Wikipedia</a>
                 </div>
                 <div class="fav-card-tags">
@@ -2978,7 +3145,7 @@
                 </div>
               </div>
             </div>
-            <div class="fav-card" data-id="4" data-lat="47.4719" data-lon="-120.7878">
+            <div class="fav-card" data-id="4" data-name="Enchantments TH" data-lat="47.4719" data-lon="-120.7878" role="button" tabindex="0" aria-label="Select Enchantments TH">
               <div class="fav-card-img">
                 <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=400&q=80" alt="Enchantments" onerror="this.parentNode.innerHTML='<span class=\\'fav-emoji-fallback\\'>🏕️</span>'">
               </div>
@@ -2992,7 +3159,7 @@
                 </div>
                 <div class="fav-card-loc">📍 Wenatchee NF · 47.4719°N · 120.7878°W</div>
                 <div class="fav-card-meta">
-                  <span class="fav-dist">📍 800 km</span>
+                  <span class="fav-dist">800 km</span>
                   <a href="https://en.wikipedia.org/wiki/The_Enchantments" target="_blank" class="fav-wiki-link">🌐 Wikipedia</a>
                 </div>
                 <div class="fav-card-tags">
@@ -3002,11 +3169,72 @@
                 <div class="fav-wiki-excerpt">
                   <strong>Wikipedia:</strong> The Enchantments is a region in the Alpine Lakes Wilderness of Washington state, featuring stunning alpine scenery, granite peaks, and over 700 alpine lakes.
                 </div>
-              </div>
             </div>
           </div>
         </div><!-- /#fav-data -->
         </div><!-- /.sheet-full-only -->
+        <!-- Favourites drawer (edit / add / home location) -->
+        <div class="fav-drawer" id="fav-drawer" aria-hidden="true">
+          <div class="fav-drawer-panel" role="dialog" aria-label="Favourite detail">
+            <div class="fav-drawer-head">
+              <button class="fav-drawer-back" data-fav-drawer-close aria-label="Back to favourites">‹</button>
+              <div class="fav-drawer-title" id="fav-drawer-title">Edit Favourite</div>
+              <button class="fav-drawer-x" data-fav-drawer-close aria-label="Close">✕</button>
+            </div>
+            <div class="fav-drawer-body">
+              <div class="fav-d-hero">
+                <div class="fav-d-hero-ico" id="fav-d-ico">⛰️</div>
+                <div>
+                  <div class="fav-d-hero-name" id="fav-d-name">Mt Whitney Trailhead</div>
+                  <div class="fav-d-hero-loc" id="fav-d-loc">📍 Lone Pine, CA</div>
+                </div>
+              </div>
+
+              <div class="fav-home-banner" id="fav-home-banner">
+                <span class="fav-home-ico">📍</span>
+                <div class="fav-home-body">
+                  <div class="fav-home-title">Home base</div>
+                  <div class="fav-home-sub" id="fav-home-sub">Lone Pine, CA · 36.58°N · 118.29°W · <span id="fav-home-dist">380 km</span></div>
+                </div>
+                <button class="btn btn-secondary" style="padding:5px 10px;font-size:10px;" data-sheet="set-location">Edit</button>
+              </div>
+
+              <div class="fav-d-block">
+                <div class="fav-d-block-h">Details</div>
+                <div class="fav-d-fields">
+                  <div class="fav-d-field"><span class="k">Name</span><input class="fav-d-input" id="fav-d-input-name" value="Mt Whitney Trailhead"></div>
+                  <div class="fav-d-field"><span class="k">Region / Country</span><input class="fav-d-input" id="fav-d-input-region" value="Lone Pine, CA"></div>
+                  <div class="fav-d-field"><span class="k">Latitude</span><input class="fav-d-input" id="fav-d-input-lat" value="36.5786"></div>
+                  <div class="fav-d-field"><span class="k">Longitude</span><input class="fav-d-input" id="fav-d-input-lon" value="-118.2923"></div>
+                </div>
+              </div>
+
+              <div class="fav-d-block">
+                <div class="fav-d-block-h">Tags</div>
+                <div class="fav-d-tags" id="fav-d-tags">
+                  <span class="fav-d-tag">⛰️ Peak</span>
+                  <span class="fav-d-tag">🏞️ Park</span>
+                </div>
+              </div>
+
+              <div class="fav-d-block">
+                <div class="fav-d-block-h">Wikipedia</div>
+                <input class="fav-d-input" id="fav-d-input-wiki" value="https://en.wikipedia.org/wiki/Mount_Whitney" placeholder="https://en.wikipedia.org/wiki/...">
+              </div>
+
+              <div class="fav-d-block">
+                <div class="fav-d-block-h">Notes</div>
+                <div class="fav-d-notes" id="fav-d-notes">Highest mountain in the contiguous United States. Popular summit hike in the Sierra Nevada.</div>
+              </div>
+            </div>
+            <div class="fav-drawer-foot">
+              <button class="btn danger" id="fav-d-delete">🗑 Delete</button>
+              <div style="flex:1;"></div>
+              <button class="btn" data-fav-drawer-close>Cancel</button>
+              <button class="btn primary" data-fav-save>💾 Save</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

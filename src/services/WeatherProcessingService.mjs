@@ -435,3 +435,6 @@ export const WeatherProcessingService = {
     return isNight ? '🌙' : '🌡️';
   }
 };
+
+// Expose on window for runtime access (ActiveTripView overview score ring).
+if (typeof window !== 'undefined') window.WeatherProcessingService = WeatherProcessingService;

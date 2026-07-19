@@ -308,60 +308,97 @@ var AT_JOURNAL_SIDEBAR_TEMPLATE = `
 </div>
 `;
 
-var AT_STICKY_CTA_TEMPLATE = `
-<div class="at-sticky-cta-bar" role="toolbar" aria-label="Trip actions">
-  <button type="button" class="at-cta-btn at-cta-primary" id="at-cta-complete">✅ Mark Trip Complete</button>
-  <button type="button" class="at-cta-btn at-cta-secondary" id="at-cta-journal">📓 Open Full Journal</button>
-  <button type="button" class="at-cta-btn at-cta-secondary" id="at-cta-share">↗ Share</button>
-</div>
-`;
-
 // ── PR-AT.1: Mission overview panel ────────────────────────────────────
 // Mirrors the mockup's ov-hero card — at-a-glance trip context + weather
 // snapshot + key metrics. Sits between the trip-card header and the
 // briefing grid so the user sees mission status without expanding cards.
+// ── AT-2: Overview hero (mockup-aligned .ov-hero pattern) ─────────────────
+// Mirrors proposal/active_trip_workspace_mockup.html lines 1863–1875.
 var AT_OVERVIEW_TEMPLATE = `
-<section class="at-overview" id="at-overview" aria-label="Mission overview">
-  <div class="at-ov-card">
-    <div class="at-ov-main">
-      <div class="at-ov-hero">
-        <div class="at-ov-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
-        <div class="at-ov-title-block">
-          <h2 class="at-ov-title" data-bind="at-ov-title">Mission Active</h2>
-          <div class="at-ov-route" data-bind="at-ov-route">
-            <span class="at-ov-route-origin" data-bind="at-ov-route-origin">—</span>
-            <span class="at-ov-route-arrow" aria-hidden="true">→</span>
-            <span class="at-ov-route-dest" data-bind="at-ov-route-dest">—</span>
-          </div>
-        </div>
-        <span class="at-ov-badge" data-bind="at-ov-badge">⚡ Deployed</span>
-      </div>
-      <div class="at-ov-weather" id="at-ov-weather-block">
-        <span class="at-ov-wx-icon" aria-hidden="true" data-bind="at-ov-wx-icon">⛅</span>
-        <span class="at-ov-wx-temp" data-bind="at-ov-wx-temp">—°C</span>
-        <span class="at-ov-wx-desc" data-bind="at-ov-wx-desc">Loading conditions…</span>
-        <span class="at-ov-wx-chip high" data-bind="at-ov-wx-wind">💨 — km/h</span>
-        <span class="at-ov-wx-chip med" data-bind="at-ov-wx-rain">🌧 —%</span>
+<section class="ov-hero" id="at-overview" aria-label="Mission status">
+  <div class="ov-hero-row">
+    <div class="ov-hero-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
+    <div class="ov-hero-text">
+      <div class="ov-hero-title" data-bind="at-ov-title">Mission Active</div>
+      <div class="ov-hero-sub" data-bind="at-ov-sub">4 days · Hiking · Solo</div>
+    </div>
+    <div class="ov-hero-right">
+      <span class="ov-badge accent" data-bind="at-ov-badge">Planning</span>
+      <div class="ov-score-ring" id="at-ov-score" style="--ring-pct:0;--ring-color:#06b6d4" role="img" aria-label="Trip score 0 of 100">
+        <span class="rv"><b data-bind="at-ov-score-value">--</b><span class="rl">Score</span></span>
       </div>
     </div>
-    <div class="at-ov-metrics">
-      <div class="at-ov-metric">
-        <div class="at-ov-m-label">Duration</div>
-        <div class="at-ov-m-value accent" data-bind="at-ov-m-duration">—</div>
-      </div>
-      <div class="at-ov-metric">
-        <div class="at-ov-m-label">Activity</div>
-        <div class="at-ov-m-value" data-bind="at-ov-m-activity">—</div>
-      </div>
-      <div class="at-ov-metric">
-        <div class="at-ov-m-label">Crew</div>
-        <div class="at-ov-m-value success" data-bind="at-ov-m-crew">—</div>
-      </div>
-      <div class="at-ov-metric">
-        <div class="at-ov-m-label">Forecast</div>
-        <div class="at-ov-m-value" data-bind="at-ov-m-forecast">—</div>
-      </div>
+  </div>
+  <div class="ov-hero-weather" id="at-ov-weather-block">
+    <span class="ov-hero-wx-icon" aria-hidden="true" data-bind="at-ov-wx-icon">⛅</span>
+    <span class="ov-hero-wx-temp" data-bind="at-ov-wx-temp">--°C</span>
+    <span class="ov-hero-wx-desc" data-bind="at-ov-wx-desc">Loading conditions…</span>
+    <span class="ov-hero-wx-chip high" data-bind="at-ov-wx-wind">💨 -- km/h</span>
+    <span class="ov-hero-wx-chip med" data-bind="at-ov-wx-rain">🌧 --%</span>
+  </div>
+  <!-- Mission stepper: 5-step progress indicator -->
+  <div class="ov-stepper" id="at-ov-stepper" role="list" aria-label="Trip progress">
+    <button type="button" class="ov-hstep" role="listitem" data-at-step="weather">
+      <span class="ov-hstep-dot" aria-hidden="true">1</span>
+      <span class="ov-hstep-body">
+        <span class="ov-hstep-k">Weather</span>
+        <span class="ov-hstep-v" data-bind="at-ov-step-weather">Review</span>
+      </span>
+    </button>
+    <button type="button" class="ov-hstep" role="listitem" data-at-step="gear">
+      <span class="ov-hstep-dot" aria-hidden="true">2</span>
+      <span class="ov-hstep-body">
+        <span class="ov-hstep-k">Gear</span>
+        <span class="ov-hstep-v" data-bind="at-ov-step-gear">Pack</span>
+      </span>
+    </button>
+    <button type="button" class="ov-hstep" role="listitem" data-at-step="start">
+      <span class="ov-hstep-dot" aria-hidden="true">3</span>
+      <span class="ov-hstep-body">
+        <span class="ov-hstep-k">Start</span>
+        <span class="ov-hstep-v" data-bind="at-ov-step-start">Locked</span>
+      </span>
+    </button>
+    <button type="button" class="ov-hstep" role="listitem" data-at-step="trail">
+      <span class="ov-hstep-dot" aria-hidden="true">4</span>
+      <span class="ov-hstep-body">
+        <span class="ov-hstep-k">On Trail</span>
+        <span class="ov-hstep-v" data-bind="at-ov-step-trail">Not started</span>
+      </span>
+    </button>
+    <button type="button" class="ov-hstep" role="listitem" data-at-step="summary">
+      <span class="ov-hstep-dot" aria-hidden="true">5</span>
+      <span class="ov-hstep-body">
+        <span class="ov-hstep-k">Summary</span>
+        <span class="ov-hstep-v" data-bind="at-ov-step-summary">Pending</span>
+      </span>
+    </button>
+  </div>
+  <div class="ov-hero-meta">
+    <div class="ov-metric">
+      <div class="ov-metric-label">Duration</div>
+      <div class="ov-metric-value accent" data-bind="at-ov-m-duration">--</div>
     </div>
+    <div class="ov-metric">
+      <div class="ov-metric-label">Activity</div>
+      <div class="ov-metric-value" data-bind="at-ov-m-activity">--</div>
+    </div>
+    <div class="ov-metric">
+      <div class="ov-metric-label">Crew</div>
+      <div class="ov-metric-value success" data-bind="at-ov-m-crew">--</div>
+    </div>
+    <div class="ov-metric">
+      <div class="ov-metric-label">Forecast</div>
+      <div class="ov-metric-value" data-bind="at-ov-m-forecast">--</div>
+    </div>
+  </div>
+  <div class="ov-hero-warn" id="at-ov-hero-warn" hidden aria-hidden="true" role="button" tabindex="0">
+    <span class="warn-ic" aria-hidden="true">🚩</span>
+    <div class="warn-body">
+      <div class="warn-title" data-bind="at-ov-warn-title">--</div>
+    </div>
+    <span class="warn-count"><span class="high" data-bind="at-ov-warn-high">0</span> · <span class="med" data-bind="at-ov-warn-med">0</span></span>
+    <span class="warn-arrow" aria-hidden="true">Review →</span>
   </div>
 </section>
 `;
@@ -370,189 +407,7 @@ var AT_OVERVIEW_TEMPLATE = `
 // Journal / Gear / Map / Ready views. Mirrors the mockup's left-rail
 // panel-switching pattern but rendered as horizontal pill tabs inside
 // the canvas. Active tab persisted to localStorage.
-var AT_RAIL_TABS_KEY = 'td_active_trip_rail_tab';
-var AT_RAIL_TABS_TEMPLATE = `
-<div class="at-rail-tabs" role="tablist" aria-label="Workspace sections" id="at-rail-tabs">
-  <button type="button" class="at-rail-tab active" role="tab" aria-selected="true" data-at-tab="overview">
-    <span aria-hidden="true">📋</span> Overview
-  </button>
-  <button type="button" class="at-rail-tab" role="tab" aria-selected="false" data-at-tab="journal">
-    <span aria-hidden="true">📓</span> Journal
-  </button>
-  <button type="button" class="at-rail-tab" role="tab" aria-selected="false" data-at-tab="gear">
-    <span aria-hidden="true">🎒</span> Gear
-  </button>
-  <button type="button" class="at-rail-tab" role="tab" aria-selected="false" data-at-tab="map">
-    <span aria-hidden="true">🗺️</span> Map
-  </button>
-  <button type="button" class="at-rail-tab" role="tab" aria-selected="false" data-at-tab="ready">
-    <span aria-hidden="true">✅</span> Ready
-  </button>
-</div>
-`;
-
-// ── PR-AT.2: Journal content panel (shown when Journal tab is active) ──
-var AT_JOURNAL_CONTENT_TEMPLATE = `
-<section class="at-content-section" id="at-section-journal" hidden aria-hidden="true">
-  <div class="at-journal-panel">
-    <div class="at-journal-header">
-      <h2><span aria-hidden="true">📓</span> Trip Journal</h2>
-      <button type="button" class="at-journal-add-entry" id="at-journal-new-entry">+ New Entry</button>
-    </div>
-    <div class="at-journal-mood-row" id="at-journal-mood-row" role="radiogroup" aria-label="How are you feeling?">
-      <button class="at-journal-mood-btn active" role="radio" aria-checked="true" data-mood="great">
-        <span class="mood-emoji" aria-hidden="true">🤩</span>Great
-      </button>
-      <button class="at-journal-mood-btn" role="radio" aria-checked="false" data-mood="good">
-        <span class="mood-emoji" aria-hidden="true">😊</span>Good
-      </button>
-      <button class="at-journal-mood-btn" role="radio" aria-checked="false" data-mood="okay">
-        <span class="mood-emoji" aria-hidden="true">😐</span>Okay
-      </button>
-      <button class="at-journal-mood-btn" role="radio" aria-checked="false" data-mood="tired">
-        <span class="mood-emoji" aria-hidden="true">😓</span>Tired
-      </button>
-      <button class="at-journal-mood-btn" role="radio" aria-checked="false" data-mood="stoked">
-        <span class="mood-emoji" aria-hidden="true">🔥</span>Stoked
-      </button>
-    </div>
-    <div class="at-journal-entries" id="at-journal-entries">
-      <div class="at-journal-empty">
-        <span style="font-size:32px;display:block;margin-bottom:8px;opacity:0.5">📝</span>
-        <strong>No journal entries yet.</strong>
-        <p style="margin-top:4px;color:var(--text-tertiary,#64748b)">Add your first observation, photo, or trail note.</p>
-      </div>
-    </div>
-    <div class="at-journal-new-entry-form" id="at-journal-entry-form" hidden>
-      <textarea class="at-journal-textarea" id="at-journal-textarea" placeholder="What happened? Trail conditions, wildlife, weather, route notes…" rows="4"></textarea>
-      <div style="display:flex;gap:8px;margin-top:8px;align-items:center;justify-content:flex-end">
-        <button type="button" class="btn at-journal-cancel" id="at-journal-cancel">Cancel</button>
-        <button type="button" class="btn primary at-journal-save" id="at-journal-save">💾 Save Entry</button>
-      </div>
-    </div>
-  </div>
-</section>
-`;
-
-// ── PR-AT.2: Gear packing panel (shown when Gear tab is active) ──
-// Reuses GearRepository.getAll() from GearClosetPanel.mjs pattern.
-// Items are grouped by category with checkboxes.
-var AT_PACKING_TEMPLATE = `
-<section class="at-content-section" id="at-section-gear" hidden aria-hidden="true">
-  <div class="at-gear-panel">
-    <div class="at-gear-header">
-      <h2><span aria-hidden="true">🎒</span> Packing List</h2>
-      <div class="at-gear-summary" id="at-packing-summary">
-        <span class="at-gear-stat"><span class="label">Items</span><span class="value" data-bind="at-pack-total-items">0</span></span>
-        <span class="at-gear-stat"><span class="label">Pack</span><span class="value accent" data-bind="at-pack-pack-weight">0 g</span></span>
-        <span class="at-gear-stat"><span class="label">Worn</span><span class="value worn" data-bind="at-pack-worn-weight">0 g</span></span>
-        <span class="at-gear-stat"><span class="label">Consum.</span><span class="value consum" data-bind="at-pack-consum-weight">0 g</span></span>
-        <span class="at-gear-stat total"><span class="label">Total</span><span class="value" data-bind="at-pack-total-weight">0 g</span></span>
-      </div>
-    </div>
-    <div class="at-gear-categories" id="at-packing-categories">
-      <div class="at-gear-empty">
-        <span style="font-size:32px;display:block;margin-bottom:8px;opacity:0.5">🎒</span>
-        <strong>No gear loaded.</strong>
-        <p style="margin-top:4px;color:var(--text-tertiary,#64748b)">Import gear from your closet or a CSV file to start packing.</p>
-        <button type="button" class="btn primary" id="at-pack-import" style="margin-top:12px">📥 Import from Gear Closet</button>
-      </div>
-    </div>
-  </div>
-</section>
-`;
-
-// ── PR-AT.2: Map view placeholder (shown when Map tab is active) ──
-var AT_MAP_CONTENT_TEMPLATE = `
-<section class="at-content-section" id="at-section-map" hidden aria-hidden="true">
-  <div class="at-map-panel">
-    <div class="at-map-header">
-      <h2><span aria-hidden="true">🗺️</span> Trip Map</h2>
-      <span class="at-map-coords" data-bind="at-map-coords">—</span>
-    </div>
-    <div class="at-map-placeholder" id="at-map-container">
-      <div class="at-map-empty-state">
-        <span style="font-size:48px;display:block;margin-bottom:12px;opacity:0.6">🗺️</span>
-        <strong>Map view coming soon</strong>
-        <p style="margin-top:4px;color:var(--text-tertiary,#64748b);font-size:12px">Full topographic map with route overlay, waypoints, and campsite pins launches in P4.5.</p>
-        <button type="button" class="btn" id="at-map-open-full" style="margin-top:12px">🗺️ Open in Full Map View</button>
-      </div>
-    </div>
-  </div>
-</section>
-`;
-
-// ── PR-AT.2: Ready checklist (shown when Ready tab is active) ──
-var AT_READY_CONTENT_TEMPLATE = `
-<section class="at-content-section" id="at-section-ready" hidden aria-hidden="true">
-  <div class="at-ready-panel">
-    <div class="at-ready-header">
-      <h2><span aria-hidden="true">✅</span> Pre-Deployment Checklist</h2>
-      <span class="at-ready-progress" data-bind="at-ready-progress">0/6</span>
-    </div>
-    <div class="at-ready-checks" id="at-ready-checks">
-      <label class="at-ready-check">
-        <input type="checkbox" data-ready-check="weather" />
-        <span class="at-ready-check-body">
-          <strong>Weather window verified</strong>
-          <small>Confirm forecast is within safe parameters for the full trip duration.</small>
-        </span>
-      </label>
-      <label class="at-ready-check">
-        <input type="checkbox" data-ready-check="gear" />
-        <span class="at-ready-check-body">
-          <strong>Gear packed &amp; weighed</strong>
-          <small>All essential gear checked off. Base weight under target.</small>
-        </span>
-      </label>
-      <label class="at-ready-check">
-        <input type="checkbox" data-ready-check="food" />
-        <span class="at-ready-check-body">
-          <strong>Food &amp; water planned</strong>
-          <small>Calories, water sources, and resupply points mapped.</small>
-        </span>
-      </label>
-      <label class="at-ready-check">
-        <input type="checkbox" data-ready-check="nav" />
-        <span class="at-ready-check-body">
-          <strong>Navigation loaded</strong>
-          <small>GPX track, offline maps, and key waypoints downloaded.</small>
-        </span>
-      </label>
-      <label class="at-ready-check">
-        <input type="checkbox" data-ready-check="permits" />
-        <span class="at-ready-check-body">
-          <strong>Permits secured</strong>
-          <small>Wilderness permit, campfire permit, and any zone-specific passes.</small>
-        </span>
-      </label>
-      <label class="at-ready-check">
-        <input type="checkbox" data-ready-check="comms" />
-        <span class="at-ready-check-body">
-          <strong>Comms plan shared</strong>
-          <small>Satellite messenger tested. Itinerary shared with emergency contact.</small>
-        </span>
-      </label>
-    </div>
-    <div style="padding:16px 0 0;text-align:center">
-      <button type="button" class="deploy-btn ov-deploy-btn pre-deploy locked" id="at-ready-deploy" disabled>
-        🚀 Deploy Mission
-      </button>
-      <p style="font-size:10px;color:var(--text-tertiary,#64748b);margin-top:6px">Complete all 6 checks to unlock deployment.</p>
-    </div>
-  </div>
-</section>
-`;
-
-var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_RAIL_TABS_TEMPLATE
-  + '<div id="at-content-wrapper">'
-  + '<div id="at-content-overview">' + AT_BRIEFING_TEMPLATE + '</div>'
-  + AT_JOURNAL_CONTENT_TEMPLATE
-  + AT_PACKING_TEMPLATE
-  + AT_MAP_CONTENT_TEMPLATE
-  + AT_READY_CONTENT_TEMPLATE
-  + '</div>'
-  + AT_STICKY_CTA_TEMPLATE;
+var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_BRIEFING_TEMPLATE;
 
 // ─── P4.2 briefing card state helpers ────────────────────────────────────────
 //
@@ -719,6 +574,30 @@ function atGetDraftMonth(draft) {
   } catch (_) { return null; }
 }
 
+// ── Live sun/UV helper — one fetch, both values ─────────────────────
+// Tries __tdWeatherService.getWeatherData() once; returns { sunrise, sunset, uv }
+// with static-table fallbacks for any missing field.
+function atGetLiveSunAndUV(month, draft) {
+  var sun = month && AT_SUN_TIMES[month] ? AT_SUN_TIMES[month][0] : '06:00';
+  var sunsetVal = month && AT_SUN_TIMES[month] ? AT_SUN_TIMES[month][1] : '18:00';
+  var uv = month ? (AT_UV_BY_MONTH[month] || 5) : 5;
+  // Override with live weather when available.
+  try {
+    if (typeof window !== 'undefined' && window.__tdWeatherService &&
+        typeof window.__tdWeatherService.getWeatherData === 'function') {
+      var origin = (draft && draft.origin) || '';
+      var fcSource = (draft && draft.forecastSource) || 'live';
+      var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+      if (wData) {
+        if (wData.sunrise) sun = wData.sunrise;
+        if (wData.sunset) sunsetVal = wData.sunset;
+        if (wData.current && typeof wData.current.uvi === 'number') uv = wData.current.uvi;
+      }
+    }
+  } catch (_) {}
+  return { sunrise: sun, sunset: sunsetVal, uv: uv };
+}
+
 // P6.1 helper: parse `feel` from the WeatherService response, which may
 // be a number (raw temp) or a string like "19°C" (formatted by formatSlot).
 // Returns the numeric portion or the fallback value if unparseable.
@@ -735,6 +614,100 @@ function atDeriveTemp(intensity) {
   if (intensity === 'low') return 21;
   if (intensity === 'high') return 10;
   return 15; // mod or unset
+}
+
+// ── Live weather score (3-tier: WPS → live data → heuristic) ──────────
+// Tier 1: WeatherProcessingService.calculateScore() (if on window).
+// Tier 2: Live weather from __tdWeatherService with WPS-style penalties.
+// Tier 3: Intensity-based heuristic fallback.
+// NOTE: Tier 1 is exercised in production when WPS is loaded; the
+// ActiveTripView test sandbox does not load WPS, so Tier 1 is tested
+// via WeatherProcessingService.tests.js integration.
+function atComputeWeatherScore(draft) {
+  if (!draft) draft = {};
+  var origin = draft.origin || '';
+  var intensity = draft.intensity || 'mod';
+  var fcSource = draft.forecastSource || 'live';
+
+  // Fetch live weather ONCE — reused by Tier 1 and Tier 2.
+  var wData = null;
+  try {
+    if (typeof window !== 'undefined' && window.__tdWeatherService &&
+        typeof window.__tdWeatherService.getWeatherData === 'function') {
+      wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+    }
+  } catch (_) {}
+  var hasLive = !!(wData && wData.current);
+
+  // Tier 1: WPS.calculateScore() — live score from full weather pipeline.
+  if (hasLive && window.WeatherProcessingService &&
+      typeof window.WeatherProcessingService.calculateScore === 'function') {
+    try {
+      var slot = {
+        temp: wData.current.temp != null ? wData.current.temp : 15,
+        feel: wData.current.feel != null ? wData.current.feel : ((wData.current.temp != null ? wData.current.temp : 15) - 4),
+        wind: wData.current.wind != null ? wData.current.wind : 0,
+        rain: wData.current.rain != null ? wData.current.rain : 0,
+        uvi: wData.current.uvi != null ? wData.current.uvi : 0
+      };
+      var result = window.WeatherProcessingService.calculateScore({
+        isHighIntensity: intensity === 'high',
+        isNight: false,
+        nightMinutes: 0,
+        isLowVisibility: false,
+        sleepMode: draft.sleepMode || 'tent',
+        duration: draft.durationDays || 1,
+        weatherObj: { recentRain: (wData.current.rain != null ? wData.current.rain : 0) > 30 },
+        check: slot,
+        filteredSlots: [slot]
+      });
+      if (result && typeof result.score === 'number') return Math.round(result.score);
+    } catch (_) { /* WPS call failed — fall through */ }
+  }
+
+  // Tier 2: Live weather data with WPS-style penalty logic.
+  if (hasLive) {
+    try {
+      var wind = typeof wData.current.wind === 'number' ? wData.current.wind : 0;
+      var rain = typeof wData.current.rain === 'number' ? wData.current.rain : 0;
+      var temp = typeof wData.current.temp === 'number' ? wData.current.temp : 15;
+      var feel = typeof wData.current.feel === 'number' ? wData.current.feel : (temp - 4);
+      var uvi = typeof wData.current.uvi === 'number' ? wData.current.uvi : 0;
+      var score = 100;
+      if (wind >= 30) score -= Math.round((wind - 25) * 1.2);
+      if (rain >= 20) score -= Math.round(rain / 5);
+      if (feel <= 0 || temp >= 35) score -= 25;
+      else if (intensity === 'high' ? feel >= 25 : feel >= 30) score -= 15;
+      else if (feel < 5) score -= 8;
+      if (uvi >= 8) score -= 10;
+      return Math.max(0, Math.min(100, Math.round(score)));
+    } catch (_) { /* Score calculation failed — fall through */ }
+  }
+
+  // Tier 3: Intensity-based heuristic fallback.
+  var score = intensity === 'low' ? 92 : (intensity === 'high' ? 65 : 78);
+  if (fcSource === 'mock') score = Math.max(40, score - 12);
+  else if (fcSource === 'live') score = Math.min(95, score + 5);
+  return score;
+}
+
+// ── AT-3: Trip state derivation ────────────────────────────────────────
+function atDeriveTripState() {
+  try {
+    var isLocked = window.isMissionLocked === true;
+    var deployedAt = window.localStorage && window.localStorage.getItem('mission_deployed_at');
+    if (isLocked || deployedAt) return 'active';
+  } catch (_) {}
+  var draft = atReadTripDraft();
+  if (draft && draft.origin) return 'planning';
+  return 'planning';
+}
+
+// Returns { text, className } for badge rendering based on trip state.
+function atTripStateBadge(state) {
+  if (state === 'active')   return { text: '\u26A1 Deployed', className: 'active' };
+  if (state === 'complete') return { text: '\u2705 Complete', className: 'complete' };
+  return { text: '\uD83D\DCCB Planning', className: '' }; // planning
 }
 
 // ── PR-G.3: Weather sparkline SVG ──────────────────────────────────
@@ -873,19 +846,21 @@ function atHydrateWeatherCard(canvas, draft) {
         const forecastSource = (draft && draft.forecastSource) || 'live';
         const data = svc.getWeatherData(origin, false, forecastSource);
         if (data) {
-          // Write real weather data into the card's data-bind cells.
-          const nowTemp = data.current && typeof data.current.temp === 'number'
-            ? Math.round(data.current.temp) : 15;
-          atSetBind(canvas, 'at-card-weather-now-temp', nowTemp);
-          atSetBind(canvas, 'at-card-weather-range', (nowTemp + 5) + '°C / ' + (nowTemp - 8) + '°C');
-          atSetBind(canvas, 'at-card-weather-feels', 'feels like ' + tdParseFeel(data.current.feel, nowTemp - 4) + '°C');
-          atSetBind(canvas, 'at-card-weather-wind', (typeof data.current.wind === 'number' ? Math.round(data.current.wind) : 18) + ' km/h');
-          atSetBind(canvas, 'at-card-weather-rain', (data.current.rain != null ? data.current.rain : 'n/a') + '%');
-          atSetBind(canvas, 'at-card-weather-uv', (typeof data.current.uvi === 'number' ? data.current.uvi : 5));
-          atSetBind(canvas, 'at-card-weather-humidity', (typeof data.current.humidity === 'number' ? data.current.humidity : 42) + '%');
-          atSetBind(canvas, 'at-card-weather-visibility', '14 km');
-          atSetBind(canvas, 'at-card-weather-sun', (data.sunrise || '06:00'));
-          atSetBind(canvas, 'at-card-weather-summary', 'Wind ' + (typeof data.current.wind === 'number' ? Math.round(data.current.wind) : 18) + ' km/h');
+          // AT-4: Write real weather data — use '--' for missing fields instead of fake fallbacks.
+          var hasTemp = data.current && typeof data.current.temp === 'number';
+          var nowTemp = hasTemp ? Math.round(data.current.temp) : null;
+          atSetBind(canvas, 'at-card-weather-now-temp', hasTemp ? nowTemp : '--');
+          atSetBind(canvas, 'at-card-weather-range', hasTemp ? ((nowTemp + 5) + '°C / ' + (nowTemp - 8) + '°C') : '--°C / --°C');
+          atSetBind(canvas, 'at-card-weather-feels', hasTemp ? ('feels like ' + tdParseFeel(data.current.feel, nowTemp - 4) + '°C') : 'feels like --°C');
+          atSetBind(canvas, 'at-card-weather-wind', (typeof data.current.wind === 'number' ? Math.round(data.current.wind) + ' km/h' : '-- km/h'));
+          atSetBind(canvas, 'at-card-weather-rain', (data.current.rain != null ? data.current.rain + '%' : '--%'));
+          atSetBind(canvas, 'at-card-weather-uv', (typeof data.current.uvi === 'number' ? data.current.uvi : '--'));
+          atSetBind(canvas, 'at-card-weather-humidity', (typeof data.current.humidity === 'number' ? data.current.humidity + '%' : '--%'));
+          atSetBind(canvas, 'at-card-weather-visibility', (typeof data.current.visibility === 'number' ? data.current.visibility + ' km' : '-- km'));
+          atSetBind(canvas, 'at-card-weather-sun', (data.sunrise || '--:--'));
+          var sumWind = typeof data.current.wind === 'number' ? Math.round(data.current.wind) + ' km/h' : '-- km/h';
+          var sumRain = data.current.rain != null ? data.current.rain + '% rain' : '--% rain';
+          atSetBind(canvas, 'at-card-weather-summary', 'Wind ' + sumWind + ' · ' + sumRain);
           atSetBind(canvas, 'at-card-weather-updated', 'Updated via WeatherService');
           // PR-G.3: Render sparkline with live data.
           atRenderWeatherSparkline(canvas, draft);
@@ -903,20 +878,22 @@ function atHydrateWeatherCard(canvas, draft) {
   const feels = temp - 4;
   const wind = (forecast === 'mock') ? 18 : 32;
   const rain = (forecast === 'mock') ? 10 : 30;
-  const uv = month ? (AT_UV_BY_MONTH[month] || 5) : 5;
-  const sun = month && AT_SUN_TIMES[month] ? AT_SUN_TIMES[month][0] : '06:00';
+  var liveSunUV = atGetLiveSunAndUV(month, draft);
+  const uv = liveSunUV.uv;
+  const sun = liveSunUV.sunrise;
   atSetBind(canvas, 'at-card-weather-now-temp', temp);
   atSetBind(canvas, 'at-card-weather-range', max + '°C / ' + min + '°C');
   atSetBind(canvas, 'at-card-weather-feels', 'feels like ' + feels + '°C · partly cloudy');
   atSetBind(canvas, 'at-card-weather-wind', wind + ' km/h');
   atSetBind(canvas, 'at-card-weather-rain', rain + '%');
   atSetBind(canvas, 'at-card-weather-uv', uv);
-  atSetBind(canvas, 'at-card-weather-humidity', '42%');
-  atSetBind(canvas, 'at-card-weather-visibility', '14 km');
+  atSetBind(canvas, 'at-card-weather-humidity', '--%');
+  atSetBind(canvas, 'at-card-weather-visibility', '-- km');
   atSetBind(canvas, 'at-card-weather-sun', sun);
-  const summary = 'Wind ' + wind + ' km/h · ' + rain + '% rain';
+  // AT-4: Summary reflects intensity-derived estimates (not fake — based on draft settings).
+  const summary = 'Est. wind ' + wind + ' km/h · ' + rain + '% rain';
   atSetBind(canvas, 'at-card-weather-summary', summary);
-  atSetBind(canvas, 'at-card-weather-updated', 'Updated just now');
+  atSetBind(canvas, 'at-card-weather-updated', 'Estimated from trip profile');
   // PR-G.3: Render the sparkline in collapsed preview.
   atRenderWeatherSparkline(canvas, draft);
 }
@@ -1099,9 +1076,10 @@ function atRenderSunArcSVG(canvas, sunrise, sunset) {
 function atHydrateSkyCard(canvas, draft) {
   if (!canvas) return;
   const month = atGetDraftMonth(draft);
-  if (!month || !AT_SUN_TIMES[month]) return;
-  var sunrise = AT_SUN_TIMES[month][0];
-  var sunset = AT_SUN_TIMES[month][1];
+  if (!month) return;
+  const sunTimes = atGetLiveSunAndUV(month, draft);
+  var sunrise = sunTimes.sunrise;
+  var sunset = sunTimes.sunset;
   atSetBind(canvas, 'at-card-sky-sunrise', sunrise);
   atSetBind(canvas, 'at-card-sky-sunset', sunset);
   atRenderSunArcSVG(canvas, sunrise, sunset);
@@ -1134,11 +1112,36 @@ function atHydrateOverview(canvas, draft) {
   var activityIcons = { walk: '🚶', hike: '🏔️', run: '🏃', cycle: '🚴' };
   var ovIcon = (draft.activity && activityIcons[draft.activity]) ? activityIcons[draft.activity] : '🏔️';
   atSetBind(canvas, 'at-ov-icon', ovIcon);
-  // Route: origin → destination — use draft fields directly.
-  atSetBind(canvas, 'at-ov-route-origin', draft.origin || '—');
-  atSetBind(canvas, 'at-ov-route-dest', draft.destination || '—');
-  // Badge: "⚡ Deployed" / "🟢 Active"
-  atSetBind(canvas, 'at-ov-badge', '⚡ Deployed');
+  // Sub line: route info + trip stats condensed into one line.
+  var subParts = [];
+  if (draft.origin) {
+    var routeStr = draft.origin;
+    if (draft.destination) routeStr += ' → ' + draft.destination;
+    subParts.push(routeStr);
+  }
+  subParts.push(durationDays + ' ' + (durationDays === 1 ? 'day' : 'days'));
+  var activityForSub = draft.activity || 'hike';
+  if (activityForSub === 'custom' && draft.customActivityName) activityForSub = draft.customActivityName;
+  subParts.push(activityForSub.charAt(0).toUpperCase() + activityForSub.slice(1));
+  atSetBind(canvas, 'at-ov-sub', subParts.join(' · '));
+  // Badge: dynamic trip state (AT-3 — derived from deployment status).
+  var tripState = atDeriveTripState();
+  var badge = atTripStateBadge(tripState);
+  atSetBind(canvas, 'at-ov-badge', badge.text);
+  var badgeEl = canvas.querySelector('[data-bind="at-ov-badge"]');
+  if (badgeEl) {
+    badgeEl.className = 'ov-badge' + (badge.className ? ' ' + badge.className : '') + ' ' + (tripState === 'active' ? 'success' : 'accent');
+  }
+  // Score: live weather-driven (AT-4 followup: WPS integration).
+  var score = atComputeWeatherScore(draft);
+  atSetBind(canvas, 'at-ov-score-value', score);
+  var scoreRing = canvas.querySelector('#at-ov-score');
+  if (scoreRing) {
+    scoreRing.style.setProperty('--ring-pct', score);
+    var ringColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
+    scoreRing.style.setProperty('--ring-color', ringColor);
+    scoreRing.setAttribute('aria-label', 'Trip score ' + score + ' of 100');
+  }
   // Weather snapshot — read from the draft + intensity.
   var intensity = draft.intensity || 'mod';
   var temp = atDeriveTemp(intensity);
@@ -1159,23 +1162,32 @@ function atHydrateOverview(canvas, draft) {
   var crewLabel = draft.crew || 'solo';
   atSetBind(canvas, 'at-ov-m-crew', crewLabel.charAt(0).toUpperCase() + crewLabel.slice(1));
   atSetBind(canvas, 'at-ov-m-forecast', (draft.forecastSource === 'live' ? '📡 Live' : '🧪 Mock'));
+  // AT-7 preview: populate warning teaser from advisory data.
+  try {
+    var advisories = atDeriveAdvisories(draft);
+    if (advisories && advisories.length) {
+      var highCount = 0, medCount = 0;
+      var firstTitle = '';
+      for (var ai = 0; ai < advisories.length; ai++) {
+        var a = advisories[ai];
+        if (a.severity === 'high' || a.icon.indexOf('🚩') !== -1) highCount++;
+        else medCount++;
+        if (!firstTitle && a.title) firstTitle = a.title;
+      }
+      if (highCount || medCount) {
+        atSetBind(canvas, 'at-ov-warn-title', firstTitle || (highCount + ' HIGH · ' + medCount + ' MED advisory'));
+        atSetBind(canvas, 'at-ov-warn-high', highCount + ' HIGH');
+        atSetBind(canvas, 'at-ov-warn-med', medCount + ' MED');
+        var warnEl = canvas.querySelector('#at-ov-hero-warn');
+        if (warnEl) { warnEl.removeAttribute('hidden'); warnEl.setAttribute('aria-hidden', 'false'); }
+      }
+    }
+  } catch (_) { /* advisory derivation not critical for overview */ }
 }
 
 // ─── PR-AT.2: Rail tab switching ──────────────────────────────────────
 
-function atReadRailTab() {
-  try {
-    var raw = window.localStorage && window.localStorage.getItem(AT_RAIL_TABS_KEY);
-    if (raw) return raw;
-  } catch (_) {}
-  return 'overview';
-}
 
-function atWriteRailTab(tabId) {
-  try {
-    if (window.localStorage) window.localStorage.setItem(AT_RAIL_TABS_KEY, tabId);
-  } catch (_) {}
-}
 
 /**
  * Switch the active rail tab. Shows the corresponding content section,
@@ -1183,176 +1195,16 @@ function atWriteRailTab(tabId) {
  * @param {Element} canvas
  * @param {string} tabId - overview | journal | gear | map | ready
  */
-function atSwitchTab(canvas, tabId) {
-  if (!canvas) return;
-  // Update tab buttons.
-  var tabs = canvas.querySelectorAll('.at-rail-tab[data-at-tab]');
-  for (var i = 0; i < tabs.length; i++) {
-    var t = tabs[i];
-    if (t.getAttribute('data-at-tab') === tabId) {
-      t.classList.add('active');
-      t.setAttribute('aria-selected', 'true');
-    } else {
-      t.classList.remove('active');
-      t.setAttribute('aria-selected', 'false');
-    }
-  }
-  // Show/hide content sections.
-  var overviewEl = canvas.querySelector('#at-content-overview');
-  var sectionIds = ['at-section-journal', 'at-section-gear', 'at-section-map', 'at-section-ready'];
-  if (tabId === 'overview') {
-    if (overviewEl) { overviewEl.hidden = false; overviewEl.setAttribute('aria-hidden', 'false'); }
-    for (var j = 0; j < sectionIds.length; j++) {
-      var sec = canvas.querySelector('#' + sectionIds[j]);
-      if (sec) { sec.hidden = true; sec.setAttribute('aria-hidden', 'true'); }
-    }
-  } else {
-    if (overviewEl) { overviewEl.hidden = true; overviewEl.setAttribute('aria-hidden', 'true'); }
-    for (var k = 0; k < sectionIds.length; k++) {
-      var s = canvas.querySelector('#' + sectionIds[k]);
-      if (!s) continue;
-      var isTarget = sectionIds[k] === 'at-section-' + tabId;
-      s.hidden = !isTarget;
-      s.setAttribute('aria-hidden', isTarget ? 'false' : 'true');
-    }
-  }
-  atWriteRailTab(tabId);
-}
 
-function atWireRailTabs(canvas) {
-  if (!canvas) return;
-  var tablist = canvas.querySelector('#at-rail-tabs');
-  if (!tablist) return;
-  tablist.addEventListener('click', function (ev) {
-    var tab = ev.target.closest('.at-rail-tab[data-at-tab]');
-    if (!tab) return;
-    var tabId = tab.getAttribute('data-at-tab');
-    atSwitchTab(canvas, tabId);
-    // When switching to gear tab, hydrate the packing panel.
-    if (tabId === 'gear') atHydratePackingPanel(canvas);
-    // When switching to ready tab, refresh the checklist.
-    if (tabId === 'ready') atRefreshReadyProgress(canvas);
-  });
-  // Restore persisted tab.
-  var savedTab = atReadRailTab();
-  if (savedTab && savedTab !== 'overview') {
-    atSwitchTab(canvas, savedTab);
-  }
-}
 
 // ─── PR-AT.2: Journal mood buttons (canvas-side journal tab) ─────────
 
-function atWireMoodButtons(canvas) {
-  if (!canvas) return;
-  var moodRow = canvas.querySelector('#at-journal-mood-row');
-  if (!moodRow) return;
-  moodRow.addEventListener('click', function (ev) {
-    var btn = ev.target.closest('.at-journal-mood-btn[data-mood]');
-    if (!btn) return;
-    var buttons = moodRow.querySelectorAll('.at-journal-mood-btn');
-    for (var i = 0; i < buttons.length; i++) {
-      buttons[i].classList.remove('active');
-      buttons[i].setAttribute('aria-checked', 'false');
-    }
-    btn.classList.add('active');
-    btn.setAttribute('aria-checked', 'true');
-    try {
-      if (window.localStorage) window.localStorage.setItem('td_at_journal_mood', btn.getAttribute('data-mood'));
-    } catch (_) {}
-  });
-  // Restore persisted mood.
-  try {
-    var savedMood = window.localStorage && window.localStorage.getItem('td_at_journal_mood');
-    if (savedMood) {
-      var savedBtn = moodRow.querySelector('.at-journal-mood-btn[data-mood="' + savedMood + '"]');
-      if (savedBtn) {
-        var all = moodRow.querySelectorAll('.at-journal-mood-btn');
-        for (var j = 0; j < all.length; j++) {
-          all[j].classList.remove('active');
-          all[j].setAttribute('aria-checked', 'false');
-        }
-        savedBtn.classList.add('active');
-        savedBtn.setAttribute('aria-checked', 'true');
-      }
-    }
-  } catch (_) {}
-}
 
 // ─── PR-AT.2: Journal mood buttons (inspector-side sidebar) ─────────
 
-function atWireInspectorMoodButtons(canvas) {
-  if (!canvas) return;
-  if (typeof document === 'undefined') return;
-  var moodRow = document.getElementById('at-insp-mood-row');
-  if (!moodRow) return;
-  moodRow.addEventListener('click', function (ev) {
-    var btn = ev.target.closest('.at-insp-mood-btn[data-mood]');
-    if (!btn) return;
-    var buttons = moodRow.querySelectorAll('.at-insp-mood-btn');
-    for (var i = 0; i < buttons.length; i++) {
-      buttons[i].classList.remove('active');
-      buttons[i].setAttribute('aria-checked', 'false');
-    }
-    btn.classList.add('active');
-    btn.setAttribute('aria-checked', 'true');
-    try {
-      if (window.localStorage) window.localStorage.setItem('td_at_insp_mood', btn.getAttribute('data-mood'));
-    } catch (_) {}
-  });
-}
 
 // ─── PR-AT.2: Journal entry form (canvas-side) ───────────────────────
 
-function atWireJournalEntryForm(canvas) {
-  if (!canvas) return;
-  var newBtn = canvas.querySelector('#at-journal-new-entry');
-  var cancelBtn = canvas.querySelector('#at-journal-cancel');
-  var saveBtn = canvas.querySelector('#at-journal-save');
-  var form = canvas.querySelector('#at-journal-entry-form');
-  var textarea = canvas.querySelector('#at-journal-textarea');
-  var entries = canvas.querySelector('#at-journal-entries');
-  if (newBtn) {
-    newBtn.addEventListener('click', function () {
-      if (form) form.hidden = false;
-    });
-  }
-  if (cancelBtn) {
-    cancelBtn.addEventListener('click', function () {
-      if (form) form.hidden = true;
-      if (textarea) textarea.value = '';
-    });
-  }
-  if (saveBtn && textarea && entries && form) {
-    saveBtn.addEventListener('click', function () {
-      var text = (textarea.value || '').trim();
-      if (!text) return;
-      var now = new Date();
-      var timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      var dateStr = now.toLocaleDateString([], { month: 'short', day: 'numeric' });
-      // Read saved mood.
-      var moodEmoji = '📝';
-      try {
-        var savedMood = window.localStorage && window.localStorage.getItem('td_at_journal_mood');
-        var moodMap = { great: '🤩', good: '😊', okay: '😐', tired: '😓', stoked: '🔥' };
-        if (savedMood && moodMap[savedMood]) moodEmoji = moodMap[savedMood];
-      } catch (_) {}
-      // Remove empty state if present.
-      var emptyEl = entries.querySelector('.at-journal-empty');
-      if (emptyEl) emptyEl.remove();
-      // Prepend new entry.
-      var entryHtml = '<div class="at-journal-entry" style="display:flex;gap:10px;padding:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;margin-bottom:8px;align-items:flex-start">'
-        + '<span style="font-size:20px;flex-shrink:0" aria-hidden="true">' + moodEmoji + '</span>'
-        + '<div style="flex:1"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">'
-        + '<span style="font-size:10px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px">' + dateStr + ' · ' + timeStr + '</span>'
-        + '</div><div style="font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.5">' + text.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div></div></div>';
-      entries.insertAdjacentHTML('afterbegin', entryHtml);
-      // Persist to localStorage.
-      atSaveJournalEntry(text, moodEmoji);
-      textarea.value = '';
-      form.hidden = true;
-    });
-  }
-}
 
 function atSaveJournalEntry(text, moodEmoji) {
   try {
@@ -1385,191 +1237,14 @@ function atReadGearItems() {
   return [];
 }
 
-function atHydratePackingPanel(canvas) {
-  if (!canvas) return;
-  var items = atReadGearItems();
-  var catsEl = canvas.querySelector('#at-packing-categories');
-  if (!catsEl) return;
-  if (items.length === 0) return; // Keep the empty state.
 
-  // Calculate weight breakdown.
-  var packWeight = 0, wornWeight = 0, consumableWeight = 0;
-  var categories = {};
-  for (var i = 0; i < items.length; i++) {
-    var it = items[i];
-    var w = (typeof it.weight === 'number' && isFinite(it.weight)) ? it.weight : 0;
-    var cat = (it.category || 'Other').toString().trim();
-    if (!categories[cat]) categories[cat] = [];
-    categories[cat].push(it);
-    if (it.isWorn === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 1)) wornWeight += w;
-    else if (it.isConsumable === true || (typeof it.markedAsWeightType === 'number' && it.markedAsWeightType === 2)) consumableWeight += w;
-    else packWeight += w;
-  }
-  var totalWeight = packWeight + wornWeight + consumableWeight;
-
-  // Update summary stats.
-  atSetBind(canvas, 'at-pack-total-items', items.length);
-  atSetBind(canvas, 'at-pack-pack-weight', _atFmtWeight(packWeight));
-  atSetBind(canvas, 'at-pack-worn-weight', _atFmtWeight(wornWeight));
-  atSetBind(canvas, 'at-pack-consum-weight', _atFmtWeight(consumableWeight));
-  atSetBind(canvas, 'at-pack-total-weight', _atFmtWeight(totalWeight));
-
-  // Build category accordions.
-  var catNames = Object.keys(categories).sort();
-  var html = '';
-  for (var c = 0; c < catNames.length; c++) {
-    var catName = catNames[c];
-    var catItems = categories[catName];
-    var catWeight = 0;
-    for (var ci = 0; ci < catItems.length; ci++) {
-      var ciw = (typeof catItems[ci].weight === 'number' && isFinite(catItems[ci].weight)) ? catItems[ci].weight : 0;
-      catWeight += ciw;
-    }
-    html += '<div class="at-gear-cat"><div class="at-gear-cat-h"><span class="name">' + catName + '</span><span class="count">' + catItems.length + ' · ' + _atFmtWeight(catWeight) + '</span></div><div class="at-gear-cat-b">';
-    for (var gi = 0; gi < catItems.length; gi++) {
-      var gItem = catItems[gi];
-      var gName = gItem.name || 'Unnamed item';
-      var gWeight = (typeof gItem.weight === 'number' && isFinite(gItem.weight)) ? gItem.weight : 0;
-      html += '<div class="at-gear-item" data-gear-id="' + (gi) + '"><span class="at-gear-cb" tabindex="0" role="checkbox" aria-checked="false"></span><span class="nm">' + gName.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span><span class="wt">' + _atFmtWeight(gWeight) + '</span></div>';
-    }
-    html += '</div></div>';
-  }
-  catsEl.innerHTML = html;
-}
-
-function atWirePackingPanel(canvas) {
-  if (!canvas) return;
-  var importBtn = canvas.querySelector('#at-pack-import');
-  if (importBtn) {
-    importBtn.addEventListener('click', function () {
-      atHydratePackingPanel(canvas);
-    });
-  }
-  // Delegate checkbox clicks on gear items.
-  var catsEl = canvas.querySelector('#at-packing-categories');
-  if (catsEl) {
-    catsEl.addEventListener('click', function (ev) {
-      var cb = ev.target.closest('.at-gear-cb');
-      if (!cb) return;
-      var item = cb.closest('.at-gear-item');
-      if (!item) return;
-      var isChecked = cb.getAttribute('aria-checked') === 'true';
-      if (isChecked) {
-        cb.setAttribute('aria-checked', 'false');
-        item.classList.remove('checked');
-      } else {
-        cb.setAttribute('aria-checked', 'true');
-        item.classList.add('checked');
-      }
-    });
-    // Keyboard support.
-    catsEl.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Enter' && ev.key !== ' ') return;
-      var cb = ev.target.closest('.at-gear-cb');
-      if (!cb || ev.target !== cb) return;
-      ev.preventDefault();
-      cb.click();
-    });
-  }
-}
 
 // ─── PR-AT.2: Map panel ──────────────────────────────────────────────
 
-function atWireMapPanel(canvas) {
-  if (!canvas) return;
-  var openBtn = canvas.querySelector('#at-map-open-full');
-  if (openBtn) {
-    openBtn.addEventListener('click', function () {
-      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        try { window.globalRightInspector.mountPanel('map'); } catch (_) {}
-      }
-    });
-  }
-  // Show coordinates if origin is set in draft.
-  var draft = atReadTripDraft();
-  if (draft && draft.origin) {
-    atSetBind(canvas, 'at-map-coords', '📍 ' + draft.origin);
-  }
-}
 
 // ─── PR-AT.2: Ready checklist ────────────────────────────────────────
 
-function atRefreshReadyProgress(canvas) {
-  if (!canvas) return;
-  var checks = canvas.querySelectorAll('#at-ready-checks input[type="checkbox"]');
-  var checked = 0;
-  for (var i = 0; i < checks.length; i++) {
-    if (checks[i].checked) checked++;
-  }
-  var progressEl = canvas.querySelector('[data-bind="at-ready-progress"]');
-  if (progressEl) progressEl.textContent = checked + '/' + checks.length;
-  var deployBtn = canvas.querySelector('#at-ready-deploy');
-  if (deployBtn && deployBtn.classList) {
-    if (checked === checks.length) {
-      deployBtn.disabled = false;
-      deployBtn.classList.remove('locked');
-      deployBtn.classList.add('ready');
-    } else {
-      deployBtn.disabled = true;
-      deployBtn.classList.add('locked');
-      deployBtn.classList.remove('ready');
-    }
-  }
-}
 
-function atWireReadyChecklist(canvas) {
-  if (!canvas) return;
-  var checksContainer = canvas.querySelector('#at-ready-checks');
-  if (checksContainer) {
-    checksContainer.addEventListener('change', function (ev) {
-      if (ev.target.matches('input[type="checkbox"][data-ready-check]')) {
-        atRefreshReadyProgress(canvas);
-        // Persist checks.
-        atSaveReadyChecks(canvas);
-      }
-    });
-    // Restore persisted checks.
-    atLoadReadyChecks(canvas);
-    atRefreshReadyProgress(canvas);
-  }
-  var deployBtn = canvas.querySelector('#at-ready-deploy');
-  if (deployBtn) {
-    deployBtn.addEventListener('click', function () {
-      if (deployBtn.disabled) return;
-      // TODO: actual deploy flow in P4.6.
-      if (typeof window !== 'undefined' && window.alert) {
-        window.alert('🚀 Mission deployed! Safe travels.');
-      }
-    });
-  }
-}
-
-function atSaveReadyChecks(canvas) {
-  try {
-    if (!window.localStorage || !canvas) return;
-    var checks = canvas.querySelectorAll('#at-ready-checks input[type="checkbox"][data-ready-check]');
-    var state = {};
-    for (var i = 0; i < checks.length; i++) {
-      state[checks[i].getAttribute('data-ready-check')] = checks[i].checked;
-    }
-    window.localStorage.setItem('td_at_ready_checks', JSON.stringify(state));
-  } catch (_) {}
-}
-
-function atLoadReadyChecks(canvas) {
-  try {
-    if (!window.localStorage || !canvas) return;
-    var raw = window.localStorage.getItem('td_at_ready_checks');
-    if (!raw) return;
-    var state = JSON.parse(raw);
-    if (!state || typeof state !== 'object') return;
-    var checks = canvas.querySelectorAll('#at-ready-checks input[type="checkbox"][data-ready-check]');
-    for (var i = 0; i < checks.length; i++) {
-      var key = checks[i].getAttribute('data-ready-check');
-      if (state[key] === true) checks[i].checked = true;
-    }
-  } catch (_) {}
-}
 
 function atHydrateBriefingCards(canvas) {
   if (!canvas) return;
@@ -1956,6 +1631,9 @@ function atWireHeaderMore(canvas) {
   var moreBtn = canvas.querySelector('#at-trip-more-btn');
   var moreMenu = canvas.querySelector('#at-trip-more-menu');
   if (!moreBtn || !moreMenu) return;
+  // Guard: don't double-wire on mode transitions.
+  if (moreBtn.getAttribute('data-wired-more') !== null) return;
+  moreBtn.setAttribute('data-wired-more', '');
   moreBtn.addEventListener('click', function (ev) {
     ev.stopPropagation();
     var isOpen = moreMenu.classList.contains('open');
@@ -1994,11 +1672,82 @@ function atWireHeaderMore(canvas) {
   }
 }
 
+// ── Mission stepper: populate step states from trip data ──────────
+function atHydrateStepper(canvas) {
+  if (!canvas) return;
+  var state = atDeriveTripState();
+  var steps = [
+    { key: 'weather', label: state !== 'planning' ? 'Confirmed' : 'Review', cls: state !== 'planning' ? 'done' : '' },
+    { key: 'gear', label: state === 'active' ? 'Packed' : (state !== 'planning' ? 'Ready' : 'Pack'), cls: state === 'active' ? 'done' : (state !== 'planning' ? 'active' : '') },
+    { key: 'start', label: state === 'active' ? 'Started' : 'Locked', cls: state === 'active' ? 'done' : '' },
+    { key: 'trail', label: state === 'active' ? 'In progress' : 'Not started', cls: state === 'active' ? 'active' : '' },
+    { key: 'summary', label: state === 'complete' ? 'Done' : 'Pending', cls: state === 'complete' ? 'done' : '' }
+  ];
+  for (var i = 0; i < steps.length; i++) {
+    var s = steps[i];
+    atSetBind(canvas, 'at-ov-step-' + s.key, s.label);
+    var btn = canvas.querySelector('.ov-hstep[data-at-step="' + s.key + '"]');
+    if (btn && s.cls) btn.classList.add(s.cls);
+  }
+}
+
+// ── Mission stepper: wire step click handlers ──────────────────────
+function atWireStepper(canvas) {
+  if (!canvas) return;
+  var stepper = canvas.querySelector('#at-ov-stepper');
+  if (!stepper || stepper.getAttribute('data-wired-stepper') !== null) return;
+  stepper.setAttribute('data-wired-stepper', '');
+  var stepActions = {
+    weather: function () { atToggleBriefingCard('weather', true); },
+    gear: function () { try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear'); } catch (_) {} },
+    start: function () { try { if (typeof window.globalDeployMission === 'function') window.globalDeployMission(); } catch (_) {} },
+    trail: function () { /* No action — informational step */ },
+    summary: function () { try { if (typeof window.globalHandleDebriefStep === 'function') window.globalHandleDebriefStep(); } catch (_) {} }
+  };
+  var buttons = stepper.querySelectorAll('.ov-hstep[data-at-step]');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener('click', function (ev) {
+      var step = this.getAttribute('data-at-step');
+      var action = stepActions[step];
+      if (action) { try { action(); } catch (_) {} }
+    });
+  }
+}
+
+// ── AT-7: Warning teaser click → expand Advisory card + scroll to it ─
+function atWireHeroWarnTeaser(canvas) {
+  if (!canvas) return;
+  var warnEl = canvas.querySelector('#at-ov-hero-warn');
+  if (!warnEl) return;
+  // Guard: don't double-wire on mode transitions.
+  if (warnEl.getAttribute('data-wired-warn') !== null) return;
+  warnEl.setAttribute('data-wired-warn', '');
+  function handleWarnClick() {
+    // Expand the Advisory card if collapsed.
+    try { atToggleBriefingCard('advisory', true); } catch (_) {}
+    // Scroll the advisory card into view.
+    var advisoryCard = canvas.querySelector('#at-card-advisory');
+    if (advisoryCard && typeof advisoryCard.scrollIntoView === 'function') {
+      try { advisoryCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+    }
+  }
+  warnEl.addEventListener('click', handleWarnClick);
+  warnEl.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      handleWarnClick();
+    }
+  });
+}
+
 // ── Header weather block click → expand Weather briefing card ───────
 function atWireHeaderWeather(canvas) {
   if (!canvas) return;
   var wxBlock = canvas.querySelector('#at-header-weather');
   if (!wxBlock) return;
+  // Guard: don't double-wire on mode transitions.
+  if (wxBlock.getAttribute('data-wired-wx') !== null) return;
+  wxBlock.setAttribute('data-wired-wx', '');
   wxBlock.addEventListener('click', function () {
     // Expand the Weather card
     atToggleBriefingCard('weather', true);
@@ -2016,75 +1765,6 @@ function atWireHeaderWeather(canvas) {
   });
 }
 
-function atWireStickyCtaBar(canvas) {
-  if (!canvas) return;
-  const completeBtn = canvas.querySelector('#at-cta-complete');
-  const journalBtn = canvas.querySelector('#at-cta-journal');
-  const shareBtn = canvas.querySelector('#at-cta-share');
-  if (completeBtn) {
-    completeBtn.addEventListener('click', function () {
-      // A.8 PR-N — match the A.7/A.8 style for the 3 sticky-CTA handlers.
-      // Drops the legacy typeof-check + fallback pattern; trusts the boot
-      // order (globalShowToast is loaded by index-shell.html). console.warn
-      // instead of silent catch(_).
-      try { window.globalShowToast('Trip marked complete', 'success'); }
-      catch (err) { console.warn('[ActiveTripView] complete-trip click threw:', err); }
-    });
-  }
-  if (journalBtn) {
-    journalBtn.addEventListener('click', function () {
-      // D.3 PR-N — wire the "Open Full Journal" CTA to a real, shell-aware
-      // action. The legacy `globalSwitchMainTab('journal')` call routed
-      // through the legacy 5-tab result-view (`#view-journal-tab`), which
-      // is hidden in the new shell since the Phase 105 shell decommission.
-      // Now that `isMissionLocked` is set correctly (via atSyncMissionLockState),
-      // the gate passes — but the destination DOM is gone, so the click
-      // would silently no-op. The journal lives in the inspector slot
-      // (#shell-inspector) as the Quick Add Note + Latest Note cards, so
-      // "open full journal" scrolls to + focuses the inspector's input.
-      // TODO(P5.x): upgrade to a dedicated shared-modal (mirrors
-      // globalOpenAstroEventsInline pattern) for a true full-page journal.
-      try {
-        // Surface the limitation so the click isn't silently confusing —
-        // the user expected a full-page journal, we open the inspector's
-        // Quick Add Note instead. The toast is below the scroll/focus
-        // path so the inspector opens first, then the toast pops over
-        // it (visual flow: see journal, read toast, understand why).
-        if (typeof window.globalShowToast === 'function') {
-          try { window.globalShowToast('📓 Full journal panel coming soon — opening Quick Add for now', 'info'); }
-          catch (_) { /* toast is best-effort */ }
-        }
-        var insp = document.getElementById('shell-inspector');
-        var input = document.getElementById('at-journal-input');
-        if (insp) {
-          insp.classList.add('inspector-open');
-          try { insp.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {}
-        }
-        if (input && typeof input.focus === 'function') {
-          // 60ms delay = inspector scroll-settle + transitionend window.
-          // Magic number — bump to 120ms if focus races the smooth-scroll.
-          // preventScroll stops the focus() from re-scrolling the inspector
-          // back to top after we just smooth-scrolled it into view.
-          setTimeout(function () {
-            try { input.focus({ preventScroll: true }); }
-            catch (_) { try { input.focus(); } catch (_) {} }
-          }, 60);
-        }
-      } catch (err) { console.warn('[ActiveTripView] open-full-journal click threw:', err); }
-    });
-  }
-  if (shareBtn) {
-    shareBtn.addEventListener('click', function (ev) {
-      // A.8 PR-N — wire the "Share" CTA. The previous handler shipped a
-      // P5.x placeholder toast. globalShareTrip (src/views/TripMainView.html:190)
-      // is the canonical wrapper — it opens the SocialShareCard modal
-      // with a navigator.share() fallback for mobile-native share. Same
-      // pattern as Tab_Summary.html:101 btn-share-trip.
-      try { window.globalShareTrip(ev); }
-      catch (err) { console.warn('[ActiveTripView] share click threw:', err); }
-    });
-  }
-}
 
 // ─── Mode-change listener ───────────────────────────────────────────────────
 
@@ -2142,33 +1822,23 @@ function globalActiveTripOnModeChange(mode) {
       }
     });
   }
-  // Wire the sticky CTA bar (lives in the canvas).
-  atWireStickyCtaBar(canvas);
   // Wire the more menu (⋯) dropdown in the trip header.
   atWireHeaderMore(canvas);
   // Wire the header weather block click → expand Weather card.
   atWireHeaderWeather(canvas);
-  // PR-AT.2: Wire rail tabs (overview/journal/gear/map/ready).
-  atWireRailTabs(canvas);
-  // PR-AT.2: Wire canvas-side journal mood buttons + entry form.
-  atWireMoodButtons(canvas);
-  atWireJournalEntryForm(canvas);
-  // PR-AT.2: Wire packing panel (import button + gear checkboxes).
-  atWirePackingPanel(canvas);
-  // PR-AT.2: Wire map panel.
-  atWireMapPanel(canvas);
-  // PR-AT.2: Wire ready checklist.
-  atWireReadyChecklist(canvas);
-  // Open the inspector with the persistent journal sidebar, THEN wire the
-  // input/button (they live in the inspector DOM, not the canvas).
+  // AT-7: Wire the warning teaser → expand advisory + scroll.
+  atWireHeroWarnTeaser(canvas);
+  // Mission stepper: populate + wire.
+  atHydrateStepper(canvas);
+  atWireStepper(canvas);
+  // Open the inspector with the persistent journal sidebar.
   if (window.globalRightInspector) {
     try {
       window.globalRightInspector.setContent(AT_JOURNAL_SIDEBAR_TEMPLATE);
       window.globalRightInspector.open();
-    } catch (_) {}
+    } catch (e) {}
   }
   atWireJournalSidebar();
-  atWireInspectorMoodButtons(canvas);
   atRenderLatestNote();
 }
 
@@ -2230,7 +1900,15 @@ function atHydrateHeaderFromDraft(canvas) {
     atSetBind(canvas, 'at-header-wx-desc', 'Wind ' + wind + ' km/h \u00B7 ' + rain + '% rain');
     atSetBind(canvas, 'at-header-wx-wind', '\uD83D\uDCA8 ' + wind + ' km/h');
     atSetBind(canvas, 'at-header-wx-rain', '\uD83C\uDF27 ' + rain + '%');
-    // ── New: Progress bar (65% = mission underway) ────────────────
+  // ── Trip state badge (AT-3: dynamic from deployment status) ────
+  var stateBadge = canvas.querySelector('[data-bind="at-trip-state-badge"]');
+  if (stateBadge) {
+    var hdrState = atDeriveTripState();
+    var hdrBadge = atTripStateBadge(hdrState);
+    stateBadge.textContent = hdrBadge.text;
+    stateBadge.className = 'at-trip-state-badge' + (hdrBadge.className ? ' ' + hdrBadge.className : '');
+  }
+    // ── Progress bar (65% = mission underway) ─────────────────────
     atSetBind(canvas, 'at-strip-progress', '65%');
     var progBar = canvas.querySelector('#at-header-progress-bar');
     if (progBar) {
@@ -2432,12 +2110,10 @@ if (typeof window !== 'undefined') {
   window.AT_LUNAR_PHASE_NAMES = AT_LUNAR_PHASE_NAMES;
   // P4.5 — journal persistence + sticky CTA helpers.
   window.AT_JOURNAL_KEY = AT_JOURNAL_KEY;
-  window.AT_STICKY_CTA_TEMPLATE = AT_STICKY_CTA_TEMPLATE;
-  window.atReadJournalNotes = atReadJournalNotes;
+    window.atReadJournalNotes = atReadJournalNotes;
   window.atWriteJournalNotes = atWriteJournalNotes;
   window.atFormatJournalTime = atFormatJournalTime;
   window.atRenderLatestNote = atRenderLatestNote;
   window.atWireJournalSidebar = atWireJournalSidebar;
-  window.atWireStickyCtaBar = atWireStickyCtaBar;
-  atInit();
+    atInit();
 }
