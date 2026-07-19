@@ -2,27 +2,26 @@
  * FavouritesPanel — P5.3 + T.22 PR-N — inspector-slot adapter for Favourites.
  * ===========================================================================
  *
- * Renders saved places from FavoritePlacesRepository into the inspector slot
- * (`#shell-inspector`, fixed 420px column). Mirrors the
- * `proposal/dashboard_mockup.html`'s "open favourite panel" chrome:
- *   - Header bar with title + dynamic "<n> saved" status chip + close ✕ button
- *   - Body `.fav-quick-grid` of `.fav-quick-card` items (thumb + name +
- *     location + tags); click selects the destination + closes the panel.
- *   - Empty-state mini card explaining how to add favourites
- *   - Footer CTA "Open Full Favourites Panel" (full table view in
- *     #favourites-inline-container via globalOpenFavouritesPanelInline)
+ * Renders saved places into the inspector slot (`#shell-inspector`, 420px).
+ * Design aligned to `proposal/dashboard_mockup.html` Favourites rail-sheet:
+ *   - Header bar with title + dynamic "<n> saved" status chip + close ✕
+ *   - Body `.fav-quick-grid` of `.fav-quick-card` items (44×44 thumb + name +
+ *     location + chip-style tags); click selects destination + closes panel.
+ *   - Empty-state matching mockup's `.sheet-empty-state`
+ *   - Footer CTA "Open Full Favourites Panel"
  *
- * P.1: Removed auto-call to globalOpenFavouritesPanelInline (the
- * target #setup-view is permanently hidden post-Phase 105).
+ * P.1: Removed auto-call to globalOpenFavouritesPanelInline.
+ * T.22 — designingContext:true prepends a purple "← Back to Trip Designer" bar.
  *
- * T.22 — designingContext:true prepends a purple "← Back to Trip Designer"
- * bar so the panel mounted from the trip-designer's rail stays scoped.
+ * Migration (data_driven_inversion_plan.md Step 4): _readPlaces() reads from
+ * window.appDataStore.getFavourites(). Subscribe/unsubscribe for async re-render.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/panels/panel-content.tests.js
  */
 
 var FAVOURITES_PANEL_ID = 'favourites';
+var _favUnsubscribe = null;
 
 function _esc(s) {
   return String(s == null ? '' : s)
@@ -44,7 +43,7 @@ function _escAttr(s) {
  * The store preloads from FavoritePlacesRepository at boot (async),
  * so by the time the panel mounts the data is already warmed.
  * If the store hasn't loaded yet, returns [] and kicks off an async
- * load — the next mount will pick up the real data.
+ * load — the subscription in mount() will re-render when data arrives.
  *
  * Migration (data_driven_inversion_plan.md Step 4): the panel no longer
  * owns the fetch. appDataStore.preloadAppData() is called once at boot.
@@ -63,25 +62,10 @@ function _readPlaces() {
   return [];
 }
 
-/**
- * Compose the header "X saved" suffix label. English-only for now
- * (matches the rest of the inspector chrome; i18n walker covers the
- * data-i18n hooks independently).
- * @param {number} count
- * @returns {string}
- */
 function _savedCountLabel(count) {
   return count + ' saved';
 }
 
-/**
- * Choose a thumb emoji for the given favourite. Uses an explicit `icon`
- * or `tags[0]` if present, else a neutral 📍. We deliberately do NOT
- * synthesize terrain emojis — that would lie to the user about the
- * trip profile. The mockup's pre-baked thumbs are display-only.
- * @param {object} p
- * @returns {string}
- */
 function _thumbForPlace(p) {
   if (!p || typeof p !== 'object') return '📍';
   if (p.icon) return String(p.icon).slice(0, 2);
@@ -89,12 +73,6 @@ function _thumbForPlace(p) {
   return '📍';
 }
 
-/**
- * Pull the favourite's displayable tags. Returns an empty array when
- * none present (the mockup pre-bakes Peak/Park/Autumn — we don't fake).
- * @param {object} p
- * @returns {string[]}
- */
 function _tagsForPlace(p) {
   if (!p || !Array.isArray(p.tags)) return [];
   var out = [];
@@ -106,25 +84,20 @@ function _tagsForPlace(p) {
 }
 
 /**
- * Build the panel body HTML string. Extracted from mount() so
- * `getContent()` (called by `globalShowPanel('favourites')`) returns
- * the same markup without mutating any DOM node.
+ * Build the panel body HTML string. Aligned to dashboard_mockup.html design.
  * @param {object} [props]
- * @returns {string} HTML markup
+ * @returns {string}
  */
 function _favouritesPanelBuildBodyHtml(props) {
-  // P5.12 PR-N — the panel body lives inside a single inner <div> that
-  // owns the flex column layout (header / scrollable body / footer CTA).
-  // The inspector slot itself (#shell-inspector) keeps its default
-  // block layout — InspectorSlot.unmountCurrent() resets innerHTML on
-  // panel swap so this wrapper is gone before the next mount, leaving
-  // no style leak to sibling panels (Map / Crew / Celestial / Lunar /
-  // Preferences / etc.).
-  //
-  // The .sheet-condensed / .sheet-full-only wrappers live INSIDE the
-  // .fav-panel-inner so the flex column layout (height:100%) still works.
-  var html = '<div class="fav-panel-inner" style="display:flex;flex-direction:column;height:100%;overflow:hidden">';
-  // T.15 — designing-context back-to-designer bar.
+  // Inline <style> for pseudo-class rules inline styles can't express.
+  // Matches mockup .fav-quick-card:hover (line 479).
+  var html = '<style>'
+    + '.fav-quick-card:hover{background:rgba(255,255,255,.05)!important;border-color:rgba(255,255,255,.15)!important}'
+    + '.fav-quick-card:focus-visible{outline:2px solid #06b6d4;outline-offset:2px}'
+    + '.sheet-empty-state-btn:hover{filter:brightness(1.08)}'
+    + '</style>'
+    + '<div class="fav-panel-inner" style="display:flex;flex-direction:column;height:100%;overflow:hidden">';
+
   if (props && props.designingContext === true) {
     html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 12px 8px;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="fav-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
   }
@@ -135,22 +108,22 @@ function _favouritesPanelBuildBodyHtml(props) {
   // ── Condensed wrapper ──
   html += '<div class="sheet-condensed"><div style="display:flex;flex-direction:column;flex:1;min-height:0">';
 
-  // Header bar
+  // Header bar (matches mockup rail-sheet-head style)
   html += '<div class="fav-panel-head" id="fav-panel-head" style="padding:14px 14px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(255,255,255,.06);background:linear-gradient(135deg,rgba(245,158,11,.06) 0%,transparent 70%)">'
     +   '<div style="display:flex;align-items:center;gap:8px;min-width:0">'
     +     '<span aria-hidden="true" style="font-size:18px;line-height:1">⭐</span>'
     +     '<span style="font-size:13px;font-weight:800;color:#f8fafc;letter-spacing:.6px;text-transform:uppercase;white-space:nowrap">Favourites</span>'
-    +     '<span id="fav-saved-chip" class="chip ok" style="display:inline-flex;align-items:center;gap:4px;background:rgba(16,185,129,.10);border:1px solid rgba(16,185,129,.30);color:#10b981;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;flex-shrink:0;white-space:nowrap" aria-label="' + _escAttr(_savedCountLabel(count)) + '">'
-    +       '<span aria-hidden="true" style="width:5px;height:5px;border-radius:50%;background:#10b981;box-shadow:0 0 6px rgba(16,185,129,.6);display:inline-block"></span>'
+    +     '<span id="fav-saved-chip" class="chip ok" style="display:inline-flex;align-items:center;gap:5px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.25);color:#10b981;padding:4px 9px;border-radius:20px;font-size:10.5px;font-weight:700;flex-shrink:0;white-space:nowrap" aria-label="' + _escAttr(_savedCountLabel(count)) + '">'
+    +       '<span aria-hidden="true" style="width:6px;height:6px;border-radius:50%;background:#10b981;box-shadow:0 0 6px rgba(16,185,129,.6);display:inline-block"></span>'
     +       _esc(_savedCountLabel(count))
     +     '</span>'
     +   '</div>'
     +   '<button type="button" id="fav-panel-close" aria-label="Close favourites" style="background:transparent;border:1px solid rgba(255,255,255,.08);color:#94a3b8;cursor:pointer;font-size:14px;line-height:1;padding:6px 8px;border-radius:6px;font-family:inherit;flex-shrink:0;transition:all .15s ease">✕</button>'
     + '</div>';
 
-  // Body — first 4 favourites
+  // Body — first 4 favourites (matches mockup .fav-quick-card: 44×44 thumb, 12px gap/padding, 10px grid gap)
   if (count > 0) {
-    html += '<div class="fav-quick-grid" id="fav-quick-grid" style="padding:8px 10px 4px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;flex:1;min-height:0">';
+    html += '<div class="fav-quick-grid" id="fav-quick-grid" style="padding:8px 10px 4px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1;min-height:0">';
     var maxCards = Math.min(count, 4);
     for (var i = 0; i < maxCards; i++) {
       var p = places[i];
@@ -171,18 +144,18 @@ function _favouritesPanelBuildBodyHtml(props) {
 
       html += '<button type="button" class="fav-quick-card"'
         +   dataAttrs
-        +   ' style="background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:10px;display:flex;align-items:flex-start;gap:10px;text-align:left;cursor:pointer;font-family:inherit;color:inherit;width:100%;transition:all .15s ease"'
+        +   ' style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:12px 14px;display:flex;align-items:flex-start;gap:12px;text-align:left;cursor:pointer;font-family:inherit;color:inherit;width:100%;transition:all .15s ease"'
         +   ' aria-label="' + _escAttr(name) + (_locString(loc, lat, lon) ? ' · ' + _esc(_locString(loc, lat, lon)) : '') + '">'
-        +   '<span class="fav-quick-thumb" aria-hidden="true" style="flex-shrink:0;width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,rgba(167,139,250,.18) 0%,rgba(6,182,212,.10) 100%);display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1">' + _esc(thumb) + '</span>'
-        +   '<span class="fav-quick-body" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">'
-        +     '<span class="fav-quick-name" style="font-size:13px;font-weight:800;color:#f8fafc;letter-spacing:.2px;line-height:1.2;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(name) + '</span>'
-        +     '<span class="fav-quick-loc" style="font-size:10.5px;color:#94a3b8;line-height:1.45;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'
-        +       '📍 ' + _esc(_locString(loc, lat, lon))
-        +     '</span>';
+        // 44×44 thumb matching mockup .fav-quick-thumb
+        +   '<span class="fav-quick-thumb" aria-hidden="true" style="flex-shrink:0;width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1">' + _esc(thumb) + '</span>'
+        +   '<span class="fav-quick-body" style="flex:1;min-width:0;display:flex;flex-direction:column">'
+        +     '<span class="fav-quick-name" style="font-size:13px;font-weight:800;color:#f8fafc;line-height:1.2;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(name) + '</span>'
+        +     '<span class="fav-quick-loc" style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.45;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📍 ' + _esc(_locString(loc, lat, lon)) + '</span>';
       if (tags.length) {
-        html += '<span class="fav-quick-tags" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">';
+        // Chip-style tags matching mockup .chip
+        html += '<span class="fav-quick-tags" style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap">';
         for (var j = 0; j < tags.length; j++) {
-          html += '<span class="fav-quick-tag" style="display:inline-flex;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);padding:2px 7px;border-radius:999px;font-size:9px;color:#cbd5e1;line-height:1">' + tags[j] + '</span>';
+          html += '<span class="chip" style="display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);padding:4px 9px;border-radius:20px;font-size:9px;font-weight:700;color:#cbd5e1;line-height:1">' + tags[j] + '</span>';
         }
         html += '</span>';
       }
@@ -190,28 +163,29 @@ function _favouritesPanelBuildBodyHtml(props) {
     }
     html += '</div>';
   } else {
-    html += '<div class="fav-empty" id="fav-empty" style="padding:34px 24px 24px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px">'
-      +   '<span aria-hidden="true" style="font-size:30px;opacity:.55;margin-bottom:2px">⭐</span>'
-      +   '<strong style="color:#f8fafc;font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase">No favourites yet</strong>'
-      +   '<span style="font-size:11.5px;color:#94a3b8">Save locations from the map or trip planner.</span>'
+    // Empty state matching mockup .sheet-empty-state
+    html += '<div class="sheet-empty-state fav-empty" id="fav-empty" style="text-align:center;padding:32px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:180px;flex:1">'
+      +   '<span aria-hidden="true" style="font-size:40px;opacity:.55;display:block">⭐</span>'
+      +   '<h3 style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;margin:0;color:#f8fafc">No favourites saved</h3>'
+      +   '<p style="font-size:12px;color:#94a3b8;margin:0;max-width:320px;line-height:1.5">Save locations from the map or trip planner to build your favourites list.</p>'
       + '</div>';
   }
 
   // Footer CTA
-  html += '<button type="button" id="fav-panel-open-full" aria-label="Open full favourites panel" style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:calc(100% - 24px);margin:10px 12px 14px;padding:11px 14px;border:1px solid rgba(6,182,212,.30);border-radius:10px;background:rgba(6,182,212,.08);color:#06b6d4;cursor:pointer;text-align:left;font-family:inherit;flex-shrink:0">'
+  html += '<button type="button" id="fav-panel-open-full" aria-label="Open full favourites panel" style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:calc(100% - 24px);margin:10px 12px 14px;padding:11px 14px;border:1px solid rgba(6,182,212,.30);border-radius:10px;background:rgba(6,182,212,.08);color:#06b6d4;cursor:pointer;text-align:left;font-family:inherit;flex-shrink:0;transition:all .15s ease">'
     +   '<span style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase"><span aria-hidden="true" style="font-size:14px;line-height:1">⭐</span> Open Full Favourites Panel</span>'
     +   '<span style="font-size:9.5px;color:#94a3b8;letter-spacing:.2px;text-transform:none;font-weight:600">Search · filter · add new locations</span>'
     + '</button>';
 
   html += '</div></div>'; // close inner flex .sheet-condensed
 
-  // ── Full-only wrapper ──
+  // ── Full-only wrapper (matches mockup .sheet-full-only pattern) ──
   html += '<div class="sheet-full-only"><div style="display:flex;flex-direction:column;flex:1;min-height:0">';
   html += '<div style="padding:24px 14px 8px"><div style="font-size:22px;margin-bottom:4px">⭐</div>'
     + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Favourites</div>'
     + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">All saved locations — expanded mode</div></div>';
   if (count > 0) {
-    html += '<div class="fav-quick-grid" style="padding:8px 10px 4px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;flex:1;min-height:0">';
+    html += '<div class="fav-quick-grid" style="padding:8px 10px 4px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1;min-height:0">';
     var allCards = Math.min(count, 24);
     for (var k = 0; k < allCards; k++) {
       var pf = places[k];
@@ -222,10 +196,8 @@ function _favouritesPanelBuildBodyHtml(props) {
       var latf = (pf && typeof pf.lat === 'number') ? pf.lat : null;
       var lonf = (pf && typeof pf.lon === 'number') ? pf.lon : null;
       var thumbf = _thumbForPlace(pf);
-      var tagsf = _tagsForPlace(pf);
-      var cardIdf = (pf && (pf.id || pf._id)) ? (pf.id || pf._id) : ('fav-full-' + k);
       html += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
-        + '<span style="font-size:18px;line-height:1">' + _esc(thumbf) + '</span>'
+        + '<span aria-hidden="true" style="width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;line-height:1">' + _esc(thumbf) + '</span>'
         + '<div style="flex:1;min-width:0">'
         + '<div style="font-size:13px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(nf) + '</div>'
         + '<div style="font-size:10.5px;color:#94a3b8">📍 ' + _esc(_locString(lf, latf, lonf)) + '</div>'
@@ -233,26 +205,19 @@ function _favouritesPanelBuildBodyHtml(props) {
     }
     html += '</div>';
   } else {
-    html += '<div style="padding:34px 24px 24px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6;flex:1">'
-      + '<p>Save locations from the map or trip planner to build your favourites list.</p>'
+    html += '<div class="sheet-empty-state" style="text-align:center;padding:32px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:180px;flex:1">'
+      + '<span aria-hidden="true" style="font-size:40px;opacity:.55;display:block">⭐</span>'
+      + '<h3 style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;margin:0;color:#f8fafc">No favourites saved</h3>'
+      + '<p style="font-size:12px;color:#94a3b8;margin:0;max-width:320px;line-height:1.5">Save locations from the map or trip planner to build your favourites list.</p>'
       + '</div>';
   }
   html += '</div></div>'; // close inner flex .sheet-full-only
 
-  // Close the .fav-panel-inner wrapper
-  html += '</div>';
+  html += '</div>'; // close .fav-panel-inner
 
   return html;
 }
 
-/**
- * Compose the displayable location string (region + country if present,
- * else "lat°, lon°" if coords available, else empty).
- * @param {string} loc  - "region, country" or ""
- * @param {number|null} lat
- * @param {number|null} lon
- * @returns {string}
- */
 function _locString(loc, lat, lon) {
   if (loc) return loc;
   if (lat != null && lon != null) {
@@ -261,22 +226,10 @@ function _locString(loc, lat, lon) {
   return '';
 }
 
-/**
- * Mount the Favourites panel into the inspector slot.
- * @param {HTMLElement} slotEl
- * @param {object} [props]
- */
 function favouritesPanelMount(slotEl, props) {
   if (!slotEl) return;
-  // The flex column layout lives on the inner .fav-panel-inner wrapper
-  // (see _favouritesPanelBuildBodyHtml). We do NOT mutate slotEl.style
-  // directly so a subsequent panel mount (Map / Crew / Celestial /
-  // Lunar / Preferences) inherits a clean slot. InspectorSlot
-  // .unmountCurrent() clears innerHTML, which tears down the wrapper
-  // — the slot's own display / flexDirection stay at their defaults.
   slotEl.innerHTML = _favouritesPanelBuildBodyHtml(props);
 
-  // T.15 — designing-context back-to-designer CTA.
   var backBtn = slotEl.querySelector('#fav-panel-back-to-td');
   if (backBtn) {
     backBtn.addEventListener('click', function () {
@@ -287,8 +240,6 @@ function favouritesPanelMount(slotEl, props) {
     });
   }
 
-  // T.22 — close-button dismisses the inspector column (drops
-  // .inspector-open, leaves the rail icon clickable for re-open).
   var closeBtn = slotEl.querySelector('#fav-panel-close');
   if (closeBtn) {
     closeBtn.addEventListener('click', function () {
@@ -298,37 +249,15 @@ function favouritesPanelMount(slotEl, props) {
     });
   }
 
-  // T.22 — each quick-card select+closes. Picking a favourite from
-  // the rail-mounted list IS the expected search → save → plan flow:
-  // fire globalSelectLocation (existing unified entry point that
-  // populates the trip planner's location input AND triggers a
-  // globalRefreshMissionData). Close the panel afterwards so the
-  // canvas re-mount is visible. We guard with `if (name)` so a
-  // malformed card (legacy data missing name) does not fire the
-  // post-RPC globalRefreshMissionData path with empty params.
-  //
-  // P5.12 PR-N — iterate via NodeList.forEach so each click handler
-  // closes over its OWN `card` reference. A `for (var ci = …) { var
-  // card = cards[ci]; card.addEventListener(…) }` loop would hoist
-  // `var card` to function scope, so every handler would end up
-  // reading the LAST card's dataset after the loop completes (every
-  // favourite in the list selects the last one). forEach hands each
-  // iteration a fresh `card` argument scoped to the callback.
   var cards = slotEl.querySelectorAll('.fav-quick-card');
   cards.forEach(function (card) {
     card.addEventListener('click', function () {
       var name = card.dataset.name || '';
-      // Fall through to close-only when no name is present — skipping
-      // globalSelectLocation avoids a wasted getGearData RPC.
       if (name && typeof window.globalSelectLocation === 'function') {
         var lat = card.dataset.lat ? parseFloat(card.dataset.lat) : NaN;
         var lon = card.dataset.lon ? parseFloat(card.dataset.lon) : NaN;
         try {
-          window.globalSelectLocation(
-            name,
-            isNaN(lat) ? null : lat,
-            isNaN(lon) ? null : lon
-          );
+          window.globalSelectLocation(name, isNaN(lat) ? null : lat, isNaN(lon) ? null : lon);
         } catch (err) { console.warn('[FavouritesPanel] globalSelectLocation threw:', err); }
       }
       try {
@@ -339,15 +268,9 @@ function favouritesPanelMount(slotEl, props) {
     });
   });
 
-  // Footer CTA — open the full V2 favourites table view
-  // (#favourites-inline-container via globalOpenFavouritesPanelInline).
   var cta = slotEl.querySelector('#fav-panel-open-full');
   if (cta) {
     cta.addEventListener('click', function () {
-      // A.7 — call the real full-view opener directly. The previous
-      // A.6 fallback `globalShowPanel('favourites')` was itself a self-loop
-      // (the panel ID matches the registerPanel ID) and is dead code in
-      // production (the opener always loads via FavouritesPanel.html).
       try {
         if (typeof window.globalOpenFavouritesPanelInline === 'function') {
           window.globalOpenFavouritesPanelInline();
@@ -355,9 +278,27 @@ function favouritesPanelMount(slotEl, props) {
       } catch (err) { console.warn('[FavouritesPanel] open-full click threw:', err); }
     });
   }
+
+  // Subscribe to appDataStore for async-load re-render
+  try {
+    var store = window.appDataStore;
+    if (store && typeof store.subscribe === 'function') {
+      _favUnsubscribe = store.subscribe(function () {
+        if (window.globalRightInspector && window.globalRightInspector.activePanelId === FAVOURITES_PANEL_ID) {
+          if (_favUnsubscribe) { try { _favUnsubscribe(); } catch (_) {} _favUnsubscribe = null; }
+          favouritesPanelMount(slotEl, props);
+        }
+      });
+    }
+  } catch (_) { /* best-effort */ }
 }
 
-function favouritesPanelUnmount() { /* no-op — flex layout lives on the inner .fav-panel-inner wrapper, cleared with innerHTML on next mount */ }
+function favouritesPanelUnmount() {
+  if (_favUnsubscribe) {
+    try { _favUnsubscribe(); } catch (_) {}
+    _favUnsubscribe = null;
+  }
+}
 
 function favouritesPanelRefresh(slotEl, props) { favouritesPanelMount(slotEl, props); }
 
@@ -365,7 +306,6 @@ var FavouritesPanel = {
   mount: favouritesPanelMount,
   unmount: favouritesPanelUnmount,
   refresh: favouritesPanelRefresh,
-  // A.1 — see PreferencesPanel.getContent comment for the rationale.
   getContent: function (props) { return _favouritesPanelBuildBodyHtml(props); }
 };
 
