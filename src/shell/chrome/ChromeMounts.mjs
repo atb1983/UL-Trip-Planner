@@ -73,12 +73,12 @@ function _resolveHomeCoords() {
  * Returns { sunrise: 'HH:MM AM', sunset: 'HH:MM PM' } or nulls
  * for polar edge cases.
  */
-function _computeSunTimes(lat, lon) {
+function _computeSunTimes(lat, lon, optDate) {
   try {
-    var now = new Date();
+    var d = (optDate instanceof Date && !isNaN(optDate)) ? optDate : new Date();
     var rad = Math.PI / 180;
-    var start = new Date(now.getFullYear(), 0, 0);
-    var dayOfYear = Math.floor((now - start) / 86400000);
+    var start = new Date(d.getFullYear(), 0, 0);
+    var dayOfYear = Math.floor((d - start) / 86400000);
     // Solar declination
     var decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
     var latRad = lat * rad;
@@ -115,6 +115,20 @@ function globalRefreshTopbarData(cfg) {
     if (cfg.temperature != null) {
       var tempEl = document.querySelector('#topbar-temp span:last-child');
       if (tempEl) tempEl.textContent = cfg.temperature;
+      // Mirror the temperature onto the location badge so it reads
+      // "📍 Mt Whitney, CA · 18°C" (mockup parity). Only when a home
+      // base is set — the CTA state stays "Set home base".
+      try {
+        var locBadge = document.querySelector('#topbar-location');
+        if (locBadge && locBadge.getAttribute('data-td-loc-set') === 'true') {
+          var locSpan = locBadge.querySelector('span:last-child');
+          var baseName = locBadge.getAttribute('data-td-loc-name') || '';
+          var tval = String(cfg.temperature || '').trim();
+          if (locSpan && baseName) {
+            locSpan.textContent = (tval && tval !== '—°') ? (baseName + ' · ' + tval) : baseName;
+          }
+        }
+      } catch (_) { /* best-effort */ }
     }
     if (cfg.syncTime != null) {
       window.__topbarLastSync = cfg.syncTime;
@@ -429,7 +443,6 @@ function globalMountTopbar(container) {
           <option value="pro-tier">Pro Tier</option>
         </select>
       </div>
-      <span id="topbar-mode-badge" class="topbar-mode-badge" role="status" aria-live="polite" aria-atomic="true"></span>
       <div class="topbar-right">
         <span class="topbar-draft-pill" id="topbar-draft-pill" role="status" aria-live="polite" aria-atomic="true" style="display: none;" title="Draft auto-saved">
           <span aria-hidden="true">📝</span> <span id="topbar-draft-pill-text">Draft auto-saved</span>
@@ -447,9 +460,9 @@ function globalMountTopbar(container) {
         <span class="topbar-context-chip" id="topbar-temp" title="Temperature" style="display:none">
           <span aria-hidden="true">🌡️</span> <span data-i18n="shell.topbar.temp">—°</span>
         </span>
-        <span class="topbar-context-chip" id="topbar-location" title="Current location" style="display:none">
+        <button type="button" class="topbar-loc-badge" id="topbar-location" title="Set home base" aria-label="Set home base" style="display:none">
           <span aria-hidden="true">📍</span> <span data-i18n="shell.topbar.location">Location</span>
-        </span>
+        </button>
         <span class="topbar-sync" id="topbar-sync" title="Last sync" style="display:none">
           <span data-i18n="shell.topbar.synced">synced</span> <span data-i18n="shell.topbar.justNow">just now</span>
         </span>
@@ -460,18 +473,6 @@ function globalMountTopbar(container) {
       </div>
     </div>
   `;
-  const badge = container.querySelector('#topbar-mode-badge');
-  if (!badge) return;
-  const render = (mode) => {
-    if (typeof window === 'undefined' || !window.globalShellMode) return;
-    badge.textContent = window.globalShellMode.label(mode);
-    badge.dataset.mode = mode;
-  };
-  const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
-  render(initial);
-  if (window.globalShellMode && typeof window.globalShellMode.onChange === 'function') {
-    window.globalShellMode.onChange(render);
-  }
 
   // Set initial body tier class based on current state
   if (typeof window.globalApplyTierClasses === 'function') {
@@ -561,23 +562,91 @@ function globalMountTopbar(container) {
     }
   } catch (_) { /* swallow */ }
   try {
-    // Location chip — same canonical-keys fix as the sun chips above.
-    // Falls back to coordinates (lat,lon) so the user always sees
-    // SOMETHING matching their set location, not the orphan-key default.
+    // Location badge — clickable topbar chip that opens the set-location
+    // panel. Shows the resolved home base name (or coordinates), plus the
+    // temperature when weather data is available. Falls back to a
+    // "Set home base" call-to-action when no location is configured.
     const locEl = container.querySelector('#topbar-location');
     if (locEl) {
+      // Location badge is always shown — either the resolved home base or
+      // the "Set home base" CTA (mockup parity: topbar always offers a
+      // location entry point).
+      locEl.style.display = '';
       const span = locEl.querySelector('span:last-child');
-      if (span) {
-        let loc = '\u2014';
-        try {
-          var homedLoc = _resolveHomeCoords();
-          if (homedLoc && homedLoc.name) loc = homedLoc.name;
-          else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
-            loc = homedLoc.lat.toFixed(2) + ', ' + homedLoc.lon.toFixed(2);
-          }
-        } catch (_) { /* best-effort */ }
-        span.textContent = loc;
+      let loc = '';
+      try {
+        var homedLoc = _resolveHomeCoords();
+        if (homedLoc && homedLoc.name) loc = homedLoc.name;
+        else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
+          loc = homedLoc.lat.toFixed(2) + ', ' + homedLoc.lon.toFixed(2);
+        }
+      } catch (_) { /* best-effort */ }
+
+      // If a human-readable place name is present, never also show raw
+      // lat/lon. Some setters persist the name as "City, Country · 48.21,
+      // 16.37" (or with °N/°E) — strip any trailing coordinate suffix so
+      // the badge reads "📍 City, Country" cleanly.
+      try {
+        loc = String(loc).trim();
+        const coordSuffix = /\s*[·|,\-]?\s*-?\d{1,3}(?:\.\d+)?\s*°?\s*[NSns]?\s*[,·]?\s*-?\d{1,3}(?:\.\d+)?\s*°?\s*[EWew]?\s*$/;
+        const hasLetters = /[A-Za-z\u00C0-\u024F]/.test(loc);
+        if (hasLetters) {
+          const stripped = loc.replace(coordSuffix, '').replace(/[·,\s]+$/, '').trim();
+          if (stripped && /[A-Za-z\u00C0-\u024F]/.test(stripped)) loc = stripped;
+        }
+      } catch (_) { /* best-effort */ }
+
+      // Append temperature if the temp chip resolved a value.
+      let tempTxt = '';
+      try {
+        const tempEl = container.querySelector('#topbar-temp span:last-child');
+        if (tempEl && loc) {
+          const t = (tempEl.textContent || '').trim();
+          if (t && t !== '—°' && t !== '\u2014') tempTxt = t;
+        }
+      } catch (_) { /* best-effort */ }
+
+      if (loc) {
+        locEl.setAttribute('data-td-loc-set', 'true');
+        locEl.setAttribute('data-td-loc-name', loc);
+        locEl.classList.remove('loc-unset');
+        if (span) span.textContent = tempTxt ? (loc + ' · ' + tempTxt) : loc;
+        locEl.setAttribute('title', 'Home base: ' + loc + '. Change home base');
+        locEl.setAttribute('aria-label', 'Home base: ' + loc + '. Change home base');
+      } else {
+        locEl.setAttribute('data-td-loc-set', 'false');
+        locEl.removeAttribute('data-td-loc-name');
+        locEl.classList.add('loc-unset');
+        if (span) span.textContent = 'Set home base';
+        locEl.setAttribute('title', 'No home base set. Set your location');
+        locEl.setAttribute('aria-label', 'No home base set. Set your location');
       }
+
+      // Wire the click → open the set-location panel. Idempotent.
+      try {
+        if (locEl.getAttribute('data-td-loc-wired') !== 'true') {
+          const _openSetLocation = function () {
+            try {
+              if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+                window.globalRightInspector.mountPanel('set-location');
+                return;
+              }
+            } catch (_) { /* fall through */ }
+            // Legacy fallback: open the rail sheet directly if present.
+            try {
+              const sheet = document.getElementById('sheet-set-location');
+              if (sheet) { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
+            } catch (_) { /* best-effort */ }
+          };
+          locEl.addEventListener('click', _openSetLocation);
+          locEl.addEventListener('keydown', function (ev) {
+            if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+            ev.preventDefault();
+            _openSetLocation();
+          });
+          locEl.setAttribute('data-td-loc-wired', 'true');
+        }
+      } catch (_) { /* best-effort */ }
     }
   } catch (_) { /* swallow */ }
   try {
@@ -625,16 +694,29 @@ function globalMountTopbar(container) {
           userPillEl.setAttribute('role', 'button');
           userPillEl.setAttribute('tabindex', '0');
           userPillEl.setAttribute('title', 'Open profile');
-          if (typeof window !== 'undefined' && typeof window.globalOpenProfileModal === 'function') {
-            userPillEl.addEventListener('click', function () {
-              try { window.globalOpenProfileModal(); } catch (_) { /* best-effort */ }
-            });
-            userPillEl.addEventListener('keydown', function (ev) {
-              if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
-              ev.preventDefault();
-              try { window.globalOpenProfileModal(); } catch (_) {}
-            });
-          }
+          // Open the profile in the right inspector panel (consistent with
+          // the location badge → set-location panel). This is the primary
+          // action; the legacy shared modal is only a fallback for contexts
+          // where the inspector slot isn't available (e.g. non-shell views).
+          const _openProfile = function () {
+            try {
+              if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+                window.globalRightInspector.mountPanel('profile');
+                return;
+              }
+            } catch (_) { /* fall through to legacy modal */ }
+            try {
+              if (typeof window !== 'undefined' && typeof window.globalOpenProfileModal === 'function') {
+                window.globalOpenProfileModal();
+              }
+            } catch (_) { /* best-effort */ }
+          };
+          userPillEl.addEventListener('click', _openProfile);
+          userPillEl.addEventListener('keydown', function (ev) {
+            if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+            ev.preventDefault();
+            _openProfile();
+          });
           userPillEl.setAttribute('data-td-profile-wired', 'true');
         }
       } catch (_) { /* best-effort: don't break mount if DOM odd */ }
@@ -832,9 +914,22 @@ function globalMountFooter(container) {
   }
 
   function render(mode) {
+    // Compute the mode label up-front so it is embedded directly in the
+    // rendered markup (keeps the mock-DOM innerHTML snapshot accurate and
+    // avoids a post-render textContent write). We keep the FULL label —
+    // including the leading status emoji — for backward compatibility with
+    // callers/tests that key off "🔵"/"TRIP ACTIVE", and add the animated
+    // `.pulse` dot alongside it for mockup parity.
+    let label = '';
+    try {
+      if (window.globalShellMode && typeof window.globalShellMode.label === 'function') {
+        label = window.globalShellMode.label(mode) || '';
+      }
+    } catch (_) { /* best-effort */ }
+    const safeLabel = String(label).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     container.innerHTML = `
       <div class="footer-inner">
-        <span id="footer-mode-pulse" class="footer-mode-pulse" style="display:none" role="status" aria-live="polite" aria-atomic="true"></span>
+        <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"><span class="pulse" aria-hidden="true"></span> <span class="footer-mode-pulse-label">${safeLabel}</span></span>
         ${shortcutsHtml(mode)}
         <span class="footer-build-info">
           <span class="footer-build-label">BUILD</span>
@@ -843,10 +938,7 @@ function globalMountFooter(container) {
       </div>
     `;
     const pulse = container.querySelector('#footer-mode-pulse');
-    if (pulse && window.globalShellMode) {
-      pulse.textContent = window.globalShellMode.label(mode);
-      pulse.dataset.mode = mode;
-    }
+    if (pulse) pulse.dataset.mode = mode;
   }
 
   const initial = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
@@ -932,4 +1024,5 @@ if (typeof window !== 'undefined') {
   window.globalMountTopbar = globalMountTopbar;
   window.globalMountFooter = globalMountFooter;
   window.globalRefreshTopbarData = globalRefreshTopbarData;
+  window._computeSunTimes = _computeSunTimes;  // NOAA solar calculator for runtime use
 }

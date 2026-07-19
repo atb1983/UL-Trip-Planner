@@ -392,6 +392,10 @@ var AT_OVERVIEW_TEMPLATE = `
       <div class="ov-metric-value" data-bind="at-ov-m-forecast">--</div>
     </div>
   </div>
+  <button id="at-deploy-btn" class="deploy-btn ov-deploy-btn pre-deploy" type="button">
+    <span class="deploy-icon" aria-hidden="true">🚀</span>
+    <span class="deploy-label">DEPLOY MISSION</span>
+  </button>
   <div class="ov-hero-warn" id="at-ov-hero-warn" hidden aria-hidden="true" role="button" tabindex="0">
     <span class="warn-ic" aria-hidden="true">🚩</span>
     <div class="warn-body">
@@ -403,11 +407,25 @@ var AT_OVERVIEW_TEMPLATE = `
 </section>
 `;
 
+// ── AT-9: Focus card grid + section head ───────────────────────────
+// Mirrors mockup :1927–1933 — .ov-section-head "Focus" label with
+// count badge + .ov-grid 2-col container. Cards populated by AT-10+.
+var AT_FOCUS_GRID_TEMPLATE = `
+  <div class="ov-section-head" id="ov-focus-head">
+    <span class="lbl"><span class="ic" aria-hidden="true">🎯</span>Focus</span>
+    <span class="rule" aria-hidden="true"></span>
+    <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">—</span>
+  </div>
+  <div class="ov-grid" id="ov-focus-grid">
+    <!-- AT-10+: focus cards populated here -->
+  </div>
+`;
+
 // ── PR-AT.2: Rail tabs ── switch canvas content between Overview /
 // Journal / Gear / Map / Ready views. Mirrors the mockup's left-rail
 // panel-switching pattern but rendered as horizontal pill tabs inside
 // the canvas. Active tab persisted to localStorage.
-var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_BRIEFING_TEMPLATE;
+var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_FOCUS_GRID_TEMPLATE + AT_BRIEFING_TEMPLATE;
 
 // ─── P4.2 briefing card state helpers ────────────────────────────────────────
 //
@@ -574,20 +592,22 @@ function atGetDraftMonth(draft) {
   } catch (_) { return null; }
 }
 
-// ── Live sun/UV helper — one fetch, both values ─────────────────────
-// Tries __tdWeatherService.getWeatherData() once; returns { sunrise, sunset, uv }
-// with static-table fallbacks for any missing field.
+// ── Live sun/UV helper — 3-tier: weather API → NOAA lat/lon → static ─
+// Tier 1: __tdWeatherService.getWeatherData() for live sunrise/sunset/UV.
+// Tier 2: NOAA solar algorithm via window._computeSunTimes(lat, lon, date).
+// Tier 3: fall back to AT_SUN_TIMES / AT_UV_BY_MONTH static tables.
 function atGetLiveSunAndUV(month, draft) {
   var sun = month && AT_SUN_TIMES[month] ? AT_SUN_TIMES[month][0] : '06:00';
   var sunsetVal = month && AT_SUN_TIMES[month] ? AT_SUN_TIMES[month][1] : '18:00';
   var uv = month ? (AT_UV_BY_MONTH[month] || 5) : 5;
-  // Override with live weather when available.
+  // Tier 1: Override with live weather API data when available.
+  var wData = null;
   try {
     if (typeof window !== 'undefined' && window.__tdWeatherService &&
         typeof window.__tdWeatherService.getWeatherData === 'function') {
       var origin = (draft && draft.origin) || '';
       var fcSource = (draft && draft.forecastSource) || 'live';
-      var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+      wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
       if (wData) {
         if (wData.sunrise) sun = wData.sunrise;
         if (wData.sunset) sunsetVal = wData.sunset;
@@ -595,7 +615,58 @@ function atGetLiveSunAndUV(month, draft) {
       }
     }
   } catch (_) {}
+  // Tier 2: NOAA solar algorithm from lat/lon + trip date (no API needed).
+  if (typeof window._computeSunTimes === 'function') {
+    try {
+      var lat = null, lon = null;
+      if (wData && wData.coord && typeof wData.coord.lat === 'number' && typeof wData.coord.lon === 'number') {
+        lat = wData.coord.lat; lon = wData.coord.lon;
+      } else {
+        // Try localStorage home coordinates.
+        var homeRaw = window.localStorage && window.localStorage.getItem('td_home_location');
+        if (homeRaw) {
+          var home = JSON.parse(homeRaw);
+          if (home && typeof home.lat === 'number' && typeof home.lon === 'number') {
+            lat = home.lat; lon = home.lon;
+          }
+        }
+        if ((lat == null || lon == null)) {
+          var coordRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
+          if (coordRaw) {
+            var coord = JSON.parse(coordRaw);
+            if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
+              lat = coord.lat; lon = coord.lon;
+            }
+          }
+        }
+      }
+      if (lat != null && lon != null) {
+        // Use trip start date for accurate day-of-year calculation.
+        var tripDate = null;
+        if (draft && draft.startDate) {
+          tripDate = new Date(draft.startDate);
+          if (isNaN(tripDate.getTime())) tripDate = null;
+        }
+        var times = window._computeSunTimes(lat, lon, tripDate);
+        if (times && !times.polarDay && !times.polarNight && times.sunrise && times.sunset) {
+          sun = _sunAmPmTo24h(times.sunrise) || sun;
+          sunsetVal = _sunAmPmTo24h(times.sunset) || sunsetVal;
+        }
+      }
+    } catch (_) {}
+  }
   return { sunrise: sun, sunset: sunsetVal, uv: uv };
+}
+
+// Convert AM/PM sun time (e.g. '06:30 AM') to 24h ('06:30').
+function _sunAmPmTo24h(t) {
+  if (!t || typeof t !== 'string') return null;
+  var m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return t;
+  var h = parseInt(m[1], 10), min = m[2], ampm = (m[3] || '').toUpperCase();
+  if (ampm === 'PM' && h !== 12) h += 12;
+  if (ampm === 'AM' && h === 12) h = 0;
+  return (h < 10 ? '0' : '') + h + ':' + min;
 }
 
 // P6.1 helper: parse `feel` from the WeatherService response, which may
@@ -1678,10 +1749,10 @@ function atHydrateStepper(canvas) {
   var state = atDeriveTripState();
   var steps = [
     { key: 'weather', label: state !== 'planning' ? 'Confirmed' : 'Review', cls: state !== 'planning' ? 'done' : '' },
-    { key: 'gear', label: state === 'active' ? 'Packed' : (state !== 'planning' ? 'Ready' : 'Pack'), cls: state === 'active' ? 'done' : (state !== 'planning' ? 'active' : '') },
-    { key: 'start', label: state === 'active' ? 'Started' : 'Locked', cls: state === 'active' ? 'done' : '' },
-    { key: 'trail', label: state === 'active' ? 'In progress' : 'Not started', cls: state === 'active' ? 'active' : '' },
-    { key: 'summary', label: state === 'complete' ? 'Done' : 'Pending', cls: state === 'complete' ? 'done' : '' }
+    { key: 'gear',    label: state === 'active' ? 'Packed' : 'Pack',    cls: state === 'active' ? 'done' : '' },
+    { key: 'start',   label: state === 'active' ? 'Started' : 'Locked',  cls: state === 'active' ? 'done' : '' },
+    { key: 'trail',   label: state === 'active' ? 'In progress' : 'Not started', cls: state === 'active' ? 'active' : '' },
+    { key: 'summary', label: 'Pending', cls: '' }
   ];
   for (var i = 0; i < steps.length; i++) {
     var s = steps[i];
@@ -1699,10 +1770,10 @@ function atWireStepper(canvas) {
   stepper.setAttribute('data-wired-stepper', '');
   var stepActions = {
     weather: function () { atToggleBriefingCard('weather', true); },
-    gear: function () { try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear'); } catch (_) {} },
-    start: function () { try { if (typeof window.globalDeployMission === 'function') window.globalDeployMission(); } catch (_) {} },
-    trail: function () { /* No action — informational step */ },
-    summary: function () { try { if (typeof window.globalHandleDebriefStep === 'function') window.globalHandleDebriefStep(); } catch (_) {} }
+    gear: function () { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear'); },
+    start: function () { if (typeof window.globalDeployMission === 'function') window.globalDeployMission(); },
+    trail: null,
+    summary: function () { if (typeof window.globalHandleDebriefStep === 'function') window.globalHandleDebriefStep(); }
   };
   var buttons = stepper.querySelectorAll('.ov-hstep[data-at-step]');
   for (var i = 0; i < buttons.length; i++) {
@@ -1712,6 +1783,53 @@ function atWireStepper(canvas) {
       if (action) { try { action(); } catch (_) {} }
     });
   }
+}
+
+// ── AT-8: Deploy button — hydrate state + wire click ──────────────
+// Button states: pre-deploy (planning) / active (deployed) / complete.
+// Reads atDeriveTripState() and syncs label + icon + class list.
+function atHydrateDeployBtn(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#at-deploy-btn');
+  if (!btn || typeof btn.querySelector !== 'function') return;
+  var label = btn.querySelector('.deploy-label');
+  var state = atDeriveTripState();
+  // Remove all state classes, then add the correct one.
+  // Icon visibility is handled by CSS (.deploy-btn.active/.complete .deploy-icon).
+  btn.classList.remove('pre-deploy', 'active', 'complete', 'locked');
+  if (state === 'active') {
+    btn.classList.add('active');
+    if (label) label.textContent = 'MISSION ACTIVE';
+    btn.setAttribute('aria-label', 'Mission is active');
+  } else if (state === 'complete') {
+    btn.classList.add('complete');
+    if (label) label.textContent = 'MISSION COMPLETE';
+    btn.setAttribute('aria-label', 'Mission complete');
+  } else {
+    // planning: pre-deploy — ready to deploy.
+    // TODO: add .locked sub-state when gear-check logic is available.
+    btn.classList.add('pre-deploy');
+    if (label) label.textContent = 'DEPLOY MISSION';
+    btn.setAttribute('aria-label', 'Deploy this mission');
+  }
+}
+
+function atWireDeployBtn(canvas) {
+  if (!canvas) return;
+  var btn = canvas.querySelector('#at-deploy-btn');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-deploy') !== null) return;
+  btn.setAttribute('data-wired-deploy', '');
+  btn.addEventListener('click', function () {
+    var state = atDeriveTripState();
+    if (state === 'active' || state === 'complete') return; // already deployed/complete — no-op
+    if (btn.classList.contains('locked')) return; // gear not ready — no-op
+    // Deploy: call the global deploy trigger.
+    if (typeof window.globalDeployMission === 'function') {
+      try { window.globalDeployMission(); } catch (_) {}
+    }
+    // Re-hydrate after deployment so the button flips to active.
+    atHydrateDeployBtn(canvas);
+  });
 }
 
 // ── AT-7: Warning teaser click → expand Advisory card + scroll to it ─
@@ -1831,6 +1949,9 @@ function globalActiveTripOnModeChange(mode) {
   // Mission stepper: populate + wire.
   atHydrateStepper(canvas);
   atWireStepper(canvas);
+  // Deploy button: hydrate state + wire click.
+  atHydrateDeployBtn(canvas);
+  atWireDeployBtn(canvas);
   // Open the inspector with the persistent journal sidebar.
   if (window.globalRightInspector) {
     try {

@@ -492,10 +492,120 @@
   .ov-hstep-body { min-width: 0; }
   .ov-hstep-k { font-size: 10px; font-weight: 800; color: var(--text-secondary); }
   .ov-hstep.done .ov-hstep-k, .ov-hstep.active .ov-hstep-k { color: var(--text-primary); }
-  .ov-hstep-v { font-size: 9px; color: var(--text-tertiary); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ov-hstep.active .ov-hstep-v { color: var(--accent, #06b6d4); }
+  .ov-hstep-v { font-size: 9px; color: var(--text-tertiary); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  .ov-hstep.active .ov-hstep-v { color: var(--accent, #06b6d4); }
 
-  @media (max-width: 720px) {
+  /* ── AT-9: Focus card grid + section head ─────────────────────── */
+  .ov-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .ov-grid .span-2 { grid-column: 1 / -1; }
+
+  .ov-section-head {
+    display: flex; align-items: center; gap: 10px;
+    margin: 16px 2px 2px;
+  }
+  .ov-section-head .lbl {
+    font-family: 'Outfit'; font-weight: 850; font-size: 12px;
+    letter-spacing: 0.4px; text-transform: uppercase;
+    color: var(--text-secondary);
+    display: flex; align-items: center; gap: 7px;
+  }
+  .ov-section-head .lbl .ic { font-size: 13px; }
+  .ov-section-head .rule {
+    flex: 1; height: 1px;
+    background: rgba(255,255,255,0.08);
+  }
+  .ov-section-head .cnt {
+    font-size: 10px; font-weight: 800;
+    color: var(--text-tertiary);
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 999px; padding: 2px 9px;
+  }
+
+  /* ── AT-8: Deploy button + state variants ────────────────────── */
+  .deploy-btn {
+    height: 36px;
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 8px; padding: 0 20px;
+    font-family: 'Outfit'; font-weight: 800; font-size: 11px;
+    letter-spacing: 0.6px; text-transform: uppercase;
+    border-radius: 8px; border: none;
+    cursor: pointer; transition: all 0.25s ease;
+  }
+  .deploy-btn .deploy-icon { font-size: 14px; flex-shrink: 0; }
+  .deploy-btn .deploy-label { white-space: nowrap; }
+
+  /* pre-deploy: cyan, clickable */
+  .deploy-btn.pre-deploy {
+    background: linear-gradient(135deg, rgba(6,182,212,0.25), rgba(6,182,212,0.12));
+    color: #06b6d4;
+    border: 1px solid rgba(6,182,212,0.35);
+    box-shadow: 0 0 14px rgba(6,182,212,0.18);
+  }
+  .deploy-btn.pre-deploy:hover {
+    background: linear-gradient(135deg, rgba(6,182,212,0.35), rgba(6,182,212,0.18));
+    box-shadow: 0 0 20px rgba(6,182,212,0.30);
+    transform: translateY(-1px);
+  }
+
+  /* active: green, pulsing dot, non-interactive */
+  .deploy-btn.active {
+    background: rgba(16,185,129,0.15);
+    color: #10b981;
+    border: 1px solid rgba(16,185,129,0.30);
+    cursor: default;
+  }
+  .deploy-btn.active::before {
+    content: ''; width: 7px; height: 7px;
+    border-radius: 50%; background: #10b981;
+    flex-shrink: 0;
+    animation: deployPulse 2s ease-in-out infinite;
+  }
+  @keyframes deployPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  /* complete: amber, checkmark */
+  .deploy-btn.complete {
+    background: rgba(245,158,11,0.15);
+    color: #f59e0b;
+    border: 1px solid rgba(245,158,11,0.30);
+    cursor: default;
+  }
+  .deploy-btn.complete::before {
+    content: '✓'; font-weight: 900; font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  /* locked: greyscale, disabled */
+  .deploy-btn.locked {
+    background: rgba(255,255,255,0.05);
+    color: var(--text-tertiary);
+    border: 1px solid rgba(255,255,255,0.10);
+    cursor: not-allowed; opacity: 0.7;
+  }
+
+  /* ov-deploy-btn: hero full-width variant */
+  .ov-deploy-btn {
+    width: 100%; height: 44px;
+    justify-content: center;
+    border-radius: 12px; margin-top: 10px;
+  }
+
+  /* hide rocket icon when ::before handles the indicator */
+  .deploy-btn.active .deploy-icon,
+  .deploy-btn.complete .deploy-icon { display: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .deploy-btn.active::before { animation: none; }
+  }
+
+@media (max-width: 720px) {
     .ov-hero-meta { flex-wrap: wrap; gap: 8px; }
     .ov-metric { min-width: 70px; }
     .ov-hero-weather { width: 100%; flex-wrap: wrap; }

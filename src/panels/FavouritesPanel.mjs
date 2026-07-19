@@ -421,7 +421,9 @@ function favouritesPanelMount(slotEl, props) {
       var cardId = card.dataset.favCard || '';
       if (cardId) {
         var nextProps = {};
-        for (var pk in (props || {})) { if (props.hasOwnProperty(pk)) nextProps[pk] = props[pk]; }
+        if (props) {
+          for (var pk in props) { if (props.hasOwnProperty(pk)) nextProps[pk] = props[pk]; }
+        }
         nextProps.selectedId = cardId;
         try { favouritesPanelMount(slotEl, nextProps); } catch (_) {}
         return;

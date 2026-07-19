@@ -839,7 +839,10 @@ async function runTests() {
 
     const topbarHtml = containers['shell-topbar']._innerHTML;
     t.assert(topbarHtml.includes('topbar-brand'), 'topbar has brand markup');
-    t.assert(topbarHtml.includes('topbar-mode-badge'), 'topbar has mode-badge element');
+    // UX pass: the mode badge ("READY TO PLAN") was removed from the topbar
+    // center — it is duplicated in the footer mode-pulse, so the topbar no
+    // longer renders it (mockup parity).
+    t.assert(!topbarHtml.includes('topbar-mode-badge'), 'topbar no longer has mode-badge element');
     // Phase 105 PR-N: SHELL v2 badge decommissioned — the feature-flag system
     // (P1.1–P1.4) was retired entirely. These 3 assertions are removed:
     //   - topbar has SHELL v2 badge (P1.5)
@@ -852,7 +855,11 @@ async function runTests() {
     t.assert(topbarHtml.includes('TRIP DIALED'), 'topbar brand text = TRIP DIALED');
     // P2.10: new contextual elements in the topbar right zone.
     t.assert(topbarHtml.includes('topbar-right'), 'topbar has right zone wrapper');
-    t.assert(topbarHtml.includes('topbar-context-chip'), 'topbar has context chip (sunrise/location)');
+    t.assert(topbarHtml.includes('topbar-context-chip'), 'topbar has context chip (sunrise/temp)');
+    // UX pass: location is now a clickable badge (button) that opens the
+    // set-location panel, not a read-only context chip.
+    t.assert(topbarHtml.includes('topbar-loc-badge'), 'topbar has clickable location badge');
+    t.assert(topbarHtml.includes('id="topbar-location"'), 'topbar location badge has topbar-location id');
     t.assert(topbarHtml.includes('topbar-sync'), 'topbar has sync status');
     t.assert(topbarHtml.includes('topbar-user-pill'), 'topbar has user pill');
     t.assert(topbarHtml.includes('topbar-user-avatar'), 'topbar user pill has avatar circle');
@@ -866,8 +873,12 @@ async function runTests() {
     t.assert(footerHtml.includes('⌘N'), 'footer shows ⌘N New Trip shortcut');
     t.assert(footerHtml.includes('⌘D'), 'footer shows ⌘D Trip Designer shortcut');
 
-    t.assert(topbarHtml.includes('READY TO PLAN'), 'topbar mode-badge shows dashboard label');
+    // The mode label now lives ONLY in the footer mode-pulse (topbar badge
+    // removed). The footer strips the leading status emoji and shows the
+    // text via a `.footer-mode-pulse-label` span + animated `.pulse` dot.
+    t.assert(!topbarHtml.includes('READY TO PLAN'), 'topbar no longer shows the mode label');
     t.assert(footerHtml.includes('READY TO PLAN'), 'footer mode-pulse shows dashboard label');
+    t.assert(footerHtml.includes('class="pulse"'), 'footer mode-pulse has animated dot');
   });
 
   // ─── 19. D.2 PR-N: Topbar user pill uses real identity + Pro/Dev badges ──
