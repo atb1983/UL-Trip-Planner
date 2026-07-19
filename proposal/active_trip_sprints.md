@@ -65,10 +65,10 @@
 | PR | Title | Mockup ref | Gap | Notes |
 |---|---|---|---|---|
 | **AT-14** ✅ | Weather Snapshot card + 4-day trend | `:2093`, `:2106` | §3 | Full weather card (real thumbnail vs hero mini). `.ov-wx-hero` with live temp/feel, 4-day SVG sparkline + forecast tiles, 3-col meta (Wind/Rain/UV), amber acknowledge button, reduced-motion guards. Live data from `__tdWeatherService`. |
-| **AT-15** | Gear Progress card | `:2068` | §3 | Readiness driver from packing state. |
-| **AT-16** | Hydration card (Focus) + Hydration panel (inspector) | `:1328`, `:1651` | §10.4, §10.6 | Card in grid + panel in inspector. |
-| **AT-17** | Map card (Focus, real thumbnail) + Map panel | `:1309`, `:1712` | §3, §5 | Replace "coming soon" (`.mjs:443`) with route thumbnail to full Map panel. |
-| **AT-18** | Celestial / sky tiles | `:1677` | §3 | Sky/celestial mini tiles. |
+| **AT-15** ✅ | Gear Progress card | `:2068` | §3 | Readiness driver from packing state. 72px conic-gradient ring (packed/total + weight), 4 category bars (Shelter/Sleep/Kitchen/Clothing), `appDataStore.getGearList()` integration, finish-packing → `globalFinishPacking()`. |
+| **AT-16** ✅ | Hydration card (Focus) + Hydration panel (inspector) | `:1328`, `:1651` | §10.4, §10.6 | Card in grid + panel in inspector. Blue gauge card with daily water target, 3-cell meta (Rate/Electrolytes/Sources), draft-driven, no service dependency. |
+| **AT-17** ✅ | Map card (Focus, real thumbnail) + Map panel | `:1309`, `:1712` | §3, §5 | Replace "coming soon" (`.mjs:443`) with route thumbnail to full Map panel. `.ov-mapmini` (120px, SVG polyline + 🚩/🗻 pins), location rows (Start/Summit), 3-stat grid, thumbnail + expand → `globalShowPanel('map')`. |
+| **AT-18** ✅ | Celestial / sky tiles | `:1677` | §3 | Sky/celestial mini tiles. `.ov-tiles` (3-col grid), 3 `.ov-tile` buttons (🌒 Lunar / ☀️ Sun / 🔭 Stars). `AstroEventsService.getMoonPhase()` for live lunar data, `atGetLiveSunAndUV()` for sunrise/sunset. Tiles → briefing cards. |
 
 **Sprint 4 exit:** all Focus cards from mockup present (weather/gear/hydration/map/celestial).
 

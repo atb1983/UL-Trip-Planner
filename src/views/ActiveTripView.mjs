@@ -272,6 +272,61 @@ ${AT_CARD_PITCHES}
 </div>
 `;
 
+// ── AT-20: Inspector panels ──────────────────────────────────────
+// Lightweight templates for hydration, gear checklist, and map
+// panels. Combined with the journal sidebar into a single inspector
+// template set via globalRightInspector.setContent().
+
+var AT_INSPECTOR_HYDRATION_TEMPLATE = `
+<div class="at-insp-panel" id="at-insp-hydration" role="region" aria-labelledby="at-insp-hydration-title">
+  <div class="at-insp-panel-head">
+    <span class="at-insp-panel-icon" aria-hidden="true">💧</span>
+    <span class="at-insp-panel-title" id="at-insp-hydration-title">Hydration</span>
+    <span class="at-insp-panel-badge" data-bind="at-insp-hydration-badge">Per day</span>
+  </div>
+  <div class="at-insp-hydro-hero">
+    <div class="at-insp-hydro-amt" data-bind="at-insp-hydro-amt">4.4<span class="u">L</span></div>
+    <div class="at-insp-hydro-sub" data-bind="at-insp-hydro-sub">24h day · Hiking · Solo</div>
+  </div>
+  <div class="at-insp-rows">
+    <div class="at-insp-row"><span class="k">Active rate</span><span class="v" data-bind="at-insp-hydro-rate">0.38 L/hr</span></div>
+    <div class="at-insp-row"><span class="k">Electrolytes</span><span class="v" data-bind="at-insp-hydro-lytes">7 tabs</span></div>
+    <div class="at-insp-row"><span class="k">Water weight</span><span class="v" data-bind="at-insp-hydro-weight">4.4 kg</span></div>
+  </div>
+</div>
+`;
+
+var AT_INSPECTOR_GEAR_TEMPLATE = `
+<div class="at-insp-panel" id="at-insp-gear" role="region" aria-labelledby="at-insp-gear-title">
+  <div class="at-insp-panel-head">
+    <span class="at-insp-panel-icon" aria-hidden="true">🎒</span>
+    <span class="at-insp-panel-title" id="at-insp-gear-title">Gear Checklist</span>
+    <span class="at-insp-panel-badge" data-bind="at-insp-gear-badge">--/--</span>
+  </div>
+  <div class="at-insp-gear-list" id="at-insp-gear-list" data-bind="at-insp-gear-list">
+    <div class="at-insp-gear-empty">No gear data loaded</div>
+  </div>
+</div>
+`;
+
+var AT_INSPECTOR_MAP_TEMPLATE = `
+<div class="at-insp-panel" id="at-insp-map" role="region" aria-labelledby="at-insp-map-title">
+  <div class="at-insp-panel-head">
+    <span class="at-insp-panel-icon" aria-hidden="true">🗺️</span>
+    <span class="at-insp-panel-title" id="at-insp-map-title">Route Map</span>
+    <span class="at-insp-panel-badge" data-bind="at-insp-map-badge">--</span>
+  </div>
+  <div class="at-insp-map-stats">
+    <div class="at-insp-map-stat"><span class="k">Distance</span><span class="v" data-bind="at-insp-map-dist">--</span></div>
+    <div class="at-insp-map-stat"><span class="k">Ascent</span><span class="v" data-bind="at-insp-map-asc">--</span></div>
+    <div class="at-insp-map-stat"><span class="k">Days</span><span class="v" data-bind="at-insp-map-days">--</span></div>
+  </div>
+</div>
+`;
+
+// Combined inspector content — journal sidebar + dedicated panels.
+var AT_INSPECTOR_TEMPLATE = AT_JOURNAL_SIDEBAR_TEMPLATE + AT_INSPECTOR_HYDRATION_TEMPLATE + AT_INSPECTOR_GEAR_TEMPLATE + AT_INSPECTOR_MAP_TEMPLATE;
+
 // Persistent journal sidebar (unchanged from P4.1).
 var AT_JOURNAL_SIDEBAR_TEMPLATE = `
 <div class="at-insp-journal-card" id="at-journal-input-card" role="region" aria-labelledby="at-journal-input-title">
@@ -648,6 +703,61 @@ var AT_FOCUS_GRID_TEMPLATE = `
         Open full map <span class="arw" aria-hidden="true">→</span>
       </button>
     </div>
+    <div class="ov-card" id="ov-celestial-card">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">✨</span> Celestial &amp; Sky</div>
+        <span class="ov-badge accent" id="ov-celestial-badge" data-bind="ov-celestial-badge">--</span>
+      </div>
+      <div class="ov-tiles" id="ov-celestial-tiles">
+        <div class="ov-tile" role="button" tabindex="0" data-celestial="lunar">
+          <div class="ti" aria-hidden="true">🌒</div>
+          <div class="tk" id="ov-celestial-lunar" data-bind="ov-celestial-lunar">--</div>
+          <div class="tv" id="ov-celestial-lunar-sub" data-bind="ov-celestial-lunar-sub">--</div>
+        </div>
+        <div class="ov-tile" role="button" tabindex="0" data-celestial="sun">
+          <div class="ti" aria-hidden="true">☀️</div>
+          <div class="tk" id="ov-celestial-sun" data-bind="ov-celestial-sun">--</div>
+          <div class="tv" id="ov-celestial-sun-sub" data-bind="ov-celestial-sun-sub">--</div>
+        </div>
+        <div class="ov-tile" role="button" tabindex="0" data-celestial="stars">
+          <div class="ti" aria-hidden="true">🔭</div>
+          <div class="tk" id="ov-celestial-stars" data-bind="ov-celestial-stars">--</div>
+          <div class="tv" id="ov-celestial-stars-sub" data-bind="ov-celestial-stars-sub">--</div>
+        </div>
+      </div>
+      <button type="button" class="ov-open-link" id="ov-celestial-expand">
+        Open sky details <span class="arw" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <div class="ov-card span-2 complete-debrief" id="ov-debrief-card" style="display:none">
+      <div class="ov-card-head">
+        <div class="ov-card-title"><span aria-hidden="true">🏅</span> Trip Summary</div>
+        <span class="ov-badge success" id="ov-debrief-badge" data-bind="ov-debrief-badge">--</span>
+      </div>
+      <div class="ov-debrief-hero">
+        <div class="ov-debrief-emblem" aria-hidden="true">🏔️</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-family:'Outfit';font-weight:850;font-size:17px;color:var(--text-primary);" id="ov-debrief-title" data-bind="ov-debrief-title">Trip complete!</div>
+          <div style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;" id="ov-debrief-sub" data-bind="ov-debrief-sub">--</div>
+        </div>
+      </div>
+      <div class="ov-debrief-stats" id="ov-debrief-stats">
+        <div class="ov-debrief-stat"><div class="k">Duration</div><div class="v" id="ov-debrief-dur" data-bind="ov-debrief-dur">--</div></div>
+        <div class="ov-debrief-stat"><div class="k">Distance</div><div class="v" id="ov-debrief-dist" data-bind="ov-debrief-dist">--<small> km</small></div></div>
+        <div class="ov-debrief-stat"><div class="k">Ascent</div><div class="v" id="ov-debrief-asc" data-bind="ov-debrief-asc">--<small> m</small></div></div>
+        <div class="ov-debrief-stat"><div class="k">Max altitude</div><div class="v" id="ov-debrief-alt" data-bind="ov-debrief-alt">--<small> m</small></div></div>
+        <div class="ov-debrief-stat"><div class="k">Journal entries</div><div class="v" id="ov-debrief-jrn" data-bind="ov-debrief-jrn">--</div></div>
+        <div class="ov-debrief-stat"><div class="k">Photos</div><div class="v" id="ov-debrief-photo" data-bind="ov-debrief-photo">--</div></div>
+        <div class="ov-debrief-stat"><div class="k">Avg energy</div><div class="v" id="ov-debrief-nrg" data-bind="ov-debrief-nrg">--<small>%</small></div></div>
+        <div class="ov-debrief-stat"><div class="k">Trip score</div><div class="v" id="ov-debrief-score" data-bind="ov-debrief-score">--<small>/100</small></div></div>
+      </div>
+      <div class="ov-debrief-compare" id="ov-debrief-compare" data-bind="ov-debrief-compare">--</div>
+      <div class="ov-debrief-actions" id="ov-debrief-actions">
+        <button type="button" class="primary" data-debrief="export">Export report</button>
+        <button type="button" data-debrief="journal">Review journal</button>
+        <button type="button" data-debrief="reopen">Reopen trip</button>
+      </div>
+    </div>
   </div>
 `;
 
@@ -995,6 +1105,11 @@ function atComputeWeatherScore(draft) {
 // ── AT-3: Trip state derivation ────────────────────────────────────────
 function atDeriveTripState() {
   try {
+    // Complete: mission has been finished (post-trip).
+    var isComplete = window.isMissionComplete === true;
+    var completedAt = window.localStorage && window.localStorage.getItem('mission_completed_at');
+    if (isComplete || completedAt) return 'complete';
+    // Active: mission is deployed and in progress.
     var isLocked = window.isMissionLocked === true;
     var deployedAt = window.localStorage && window.localStorage.getItem('mission_deployed_at');
     if (isLocked || deployedAt) return 'active';
@@ -1925,6 +2040,73 @@ function atWireJournalSidebar() {
   });
 }
 
+// ── AT-20: Inspector panel hydration (hydra / gear / map) ────────────
+// Populates the inspector panels with live data from the trip draft.
+// Called after inspector setContent() in the mode-change handler.
+function atHydrateInspectorPanels(draft) {
+  if (!draft) return;
+  if (typeof document === 'undefined') return;
+
+  // Local helper: query document for data-bind hooks (inspector lives
+  // outside the canvas, so atSetBind(canvas, ...) won't work here).
+  function atSetBindDoc(key, value) {
+    if (!key || value === undefined || value === null) return;
+    try {
+      var el = document.querySelector('[data-bind="' + key + '"]');
+      if (el) { el.textContent = String(value); }
+    } catch (_) { /* DOM not available */ }
+  }
+
+  // ── Hydration panel ──────────────────────────────────────────────
+  var hTarget = Number(draft.hydrationTarget || 4.4);
+  var hRate = (hTarget / 24).toFixed(2);
+  var hLytes = draft.hydrationElectrolytes || '7 tabs';
+  var hWeight = hTarget.toFixed(1) + ' kg';
+
+  // Use innerHTML for the amt cell since it includes an embedded <span>.
+  var amtEl = document.querySelector('[data-bind="at-insp-hydro-amt"]');
+  if (amtEl) amtEl.innerHTML = hTarget.toFixed(1) + '<span class="u">L</span>';
+  atSetBindDoc('at-insp-hydro-sub', '24h day · Hiking · Solo');
+  atSetBindDoc('at-insp-hydro-rate', hRate + ' L/hr');
+  atSetBindDoc('at-insp-hydro-lytes', hLytes);
+  atSetBindDoc('at-insp-hydro-weight', hWeight);
+  atSetBindDoc('at-insp-hydration-badge', 'Per day');
+
+  // ── Gear checklist panel ──────────────────────────────────────────
+  var gearList = null;
+  try { gearList = window.appDataStore && window.appDataStore.getGearList ? window.appDataStore.getGearList() : null; } catch (_) {}
+  var gearListEl = document.getElementById('at-insp-gear-list');
+  if (gearListEl) {
+    if (gearList && gearList.length > 0) {
+      var packed = 0;
+      var html = '';
+      for (var i = 0; i < gearList.length; i++) {
+        var g = gearList[i];
+        if (g && g.packed) packed++;
+        var gName = g ? (g.name || 'Item') : 'Item';
+        var gWt = (g && g.weight != null) ? (typeof g.weight === 'number' ? g.weight + 'g' : g.weight) : '--';
+        html += '<div class="at-insp-gear-item"><span class="nm">' + gName + '</span><span class="wt">' + gWt + '</span></div>';
+      }
+      gearListEl.innerHTML = html;
+      atSetBindDoc('at-insp-gear-badge', packed + '/' + gearList.length);
+    } else {
+      gearListEl.innerHTML = '<div class="at-insp-gear-empty">No gear data loaded</div>';
+      atSetBindDoc('at-insp-gear-badge', '--/--');
+    }
+  }
+
+  // ── Route Map panel ───────────────────────────────────────────────
+  var dist = draft.distance || draft.tripDistance || '--';
+  var asc = draft.ascent || draft.tripAscent || '--';
+  var days = draft.duration || draft.tripDays || '--';
+  var region = draft.region || draft.origin || '--';
+
+  atSetBindDoc('at-insp-map-dist', typeof dist === 'number' ? dist + ' km' : dist);
+  atSetBindDoc('at-insp-map-asc', typeof asc === 'number' ? asc + ' m' : asc);
+  atSetBindDoc('at-insp-map-days', typeof days === 'number' ? days + ' d' : days);
+  atSetBindDoc('at-insp-map-badge', region);
+}
+
 // ── Header more-menu wiring ──────────────────────────────────────────
 // Toggle the ⋯ dropdown menu visibility. Click outside closes it.
 function atWireHeaderMore(canvas) {
@@ -2517,6 +2699,121 @@ function atHydrateMapFocusCard(canvas, draft) {
   if (card.style) card.style.borderLeft = '4px solid #06b6d4';
 }
 
+// ── AT-18: Celestial & Sky tiles ──────────────────────────────
+// Ports .ov-celestial-card from mockup :2253. Three interactive
+// tiles (lunar/sun/stars) with live data from AstroEventsService.
+function atHydrateCelestialFocusCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-celestial-card');
+  if (!card) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  // Lunar data — try live, fall back to heuristic.
+  var lunarPhase = 'Waxing';
+  var lunarPct = 35;
+  try {
+    var month = atGetDraftMonth(draft);
+    if (typeof window !== 'undefined' && window.AstroEventsService &&
+        typeof window.AstroEventsService.getMoonPhase === 'function') {
+      var moon = window.AstroEventsService.getMoonPhase(draft.origin || '', month);
+      if (moon) {
+        lunarPhase = moon.phase || lunarPhase;
+        lunarPct = moon.illumination != null ? moon.illumination : lunarPct;
+      }
+    }
+  } catch (_) {}
+  atSetBind(canvas, 'ov-celestial-badge', lunarPhase + ' ' + lunarPct + '%');
+  atSetBind(canvas, 'ov-celestial-lunar', lunarPhase);
+  atSetBind(canvas, 'ov-celestial-lunar-sub', lunarPct + '% illuminated');
+  // Sun data — from live sun/UV helper.
+  var sunTimes = atGetLiveSunAndUV(month, draft);
+  atSetBind(canvas, 'ov-celestial-sun', sunTimes.sunrise + '–' + sunTimes.sunset);
+  atSetBind(canvas, 'ov-celestial-sun-sub', 'Daylight hours');
+  // Stars — placeholder based on lunar illumination.
+  var starQuality = lunarPct < 30 ? 'Great' : (lunarPct < 60 ? 'Good' : 'Fair');
+  atSetBind(canvas, 'ov-celestial-stars', 'Stargaze');
+  atSetBind(canvas, 'ov-celestial-stars-sub', starQuality + ' visibility');
+  if (card.style) card.style.borderLeft = '4px solid #8b5cf6';
+}
+
+// ── AT-19: Debrief / Trip Summary card ────────────────────────
+// Ports .ov-debrief-card from mockup :1936. Hidden by default;
+// shown when atDeriveTripState() returns 'complete'. Shows trip
+// stats, conditions comparison, and post-trip actions.
+function atHydrateDebriefCard(canvas, draft) {
+  if (!canvas) return;
+  var card = canvas.querySelector('#ov-debrief-card');
+  if (!card) return;
+  var state = atDeriveTripState();
+  // Only show when trip is complete.
+  if (state !== 'complete') {
+    if (card.style) card.style.display = 'none';
+    return;
+  }
+  if (card.style) card.style.display = '';
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) draft = {};
+  // Badge — use completion date if available.
+  var completedDate = draft.completedAt || 'recently';
+  atSetBind(canvas, 'ov-debrief-badge', 'Completed ' + completedDate);
+  // Hero
+  atSetBind(canvas, 'ov-debrief-title', (draft.title || 'Trip') + ' — done!');
+  atSetBind(canvas, 'ov-debrief-sub', draft.debriefSub || 'Trip completed successfully');
+  // Stats
+  atSetBind(canvas, 'ov-debrief-dur', draft.tripDuration || draft.duration || '--');
+  atSetBind(canvas, 'ov-debrief-dist', draft.distance || draft.tripDistance || '--');
+  atSetBind(canvas, 'ov-debrief-asc', draft.ascent || draft.tripAscent || '--');
+  atSetBind(canvas, 'ov-debrief-alt', draft.maxAltitude || draft.endElev || '--');
+  atSetBind(canvas, 'ov-debrief-jrn', draft.journalCount || '--');
+  atSetBind(canvas, 'ov-debrief-photo', draft.photoCount || '--');
+  atSetBind(canvas, 'ov-debrief-nrg', draft.avgEnergy || '--');
+  atSetBind(canvas, 'ov-debrief-score', draft.tripScore != null ? draft.tripScore : atComputeWeatherScore(draft));
+  // Conditions comparison
+  atSetBind(canvas, 'ov-debrief-compare', draft.conditionCompare || 'Conditions data not available');
+  if (card.style) card.style.borderLeft = '4px solid #10b981';
+}
+
+function atWireDebriefCard(canvas) {
+  if (!canvas) return;
+  var buttons = canvas.querySelectorAll('#ov-debrief-actions button[data-debrief]');
+  for (var i = 0; i < buttons.length; i++) {
+    var btn = buttons[i];
+    if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-debrief') !== null) continue;
+    btn.setAttribute('data-wired-debrief', '');
+    btn.addEventListener('click', (function (action) {
+      return function () {
+        try {
+          if (action === 'export') { if (typeof window.globalExportReport === 'function') window.globalExportReport(); }
+          else if (action === 'journal') { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('journal'); }
+          else if (action === 'reopen') { if (typeof window.globalReopenMission === 'function') window.globalReopenMission(); }
+        } catch (_) {}
+      };
+    })(btn.getAttribute('data-debrief')));
+  }
+}
+
+function atWireCelestialFocusCard(canvas) {
+  if (!canvas) return;
+  // Tile clicks → open corresponding briefing card.
+  var tiles = canvas.querySelectorAll('.ov-tile[data-celestial]');
+  for (var i = 0; i < tiles.length; i++) {
+    var tile = tiles[i];
+    if (!tile || typeof tile.getAttribute !== 'function' || tile.getAttribute('data-wired-celestial') !== null) continue;
+    tile.setAttribute('data-wired-celestial', '');
+    tile.addEventListener('click', (function (target) {
+      return function () {
+        try { atToggleBriefingCard(target === 'stars' ? 'sky' : target, true); } catch (_) {}
+      };
+    })(tile.getAttribute('data-celestial')));
+  }
+  var btn = canvas.querySelector('#ov-celestial-expand');
+  if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-celestial-detail') !== null) return;
+  btn.setAttribute('data-wired-celestial-detail', '');
+  btn.addEventListener('click', function () {
+    try { atToggleBriefingCard('lunar', true); } catch (_) {}
+  });
+}
+
 function atWireMapFocusCard(canvas) {
   if (!canvas) return;
   // Map thumbnail → open map panel.
@@ -2786,15 +3083,20 @@ function globalActiveTripOnModeChange(mode) {
   atWireHydrationFocusCard(canvas);
   atHydrateMapFocusCard(canvas);
   atWireMapFocusCard(canvas);
+  atHydrateCelestialFocusCard(canvas);
+  atWireCelestialFocusCard(canvas);
+  atHydrateDebriefCard(canvas);
+  atWireDebriefCard(canvas);
   // Open the inspector with the persistent journal sidebar.
   if (window.globalRightInspector) {
     try {
-      window.globalRightInspector.setContent(AT_JOURNAL_SIDEBAR_TEMPLATE);
+      window.globalRightInspector.setContent(AT_INSPECTOR_TEMPLATE);
       window.globalRightInspector.open();
     } catch (e) {}
   }
   atWireJournalSidebar();
   atRenderLatestNote();
+  atHydrateInspectorPanels(draft);
 }
 
 // ─── Trip-designer draft hydration (unchanged from P4.1) ─────────────────────

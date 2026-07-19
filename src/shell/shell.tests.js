@@ -1067,9 +1067,9 @@ async function runTests() {
     sb.globalMountRail(container);
     const html = container._innerHTML;
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    t.assert(tabRoleMatches.length === 13,
-      `dashboard rail renders exactly 13 role=tab buttons (got ${tabRoleMatches.length})`);
-    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'map', 'preferences']) {
+    t.assert(tabRoleMatches.length === 15,
+      `dashboard rail renders exactly 15 role=tab buttons (got ${tabRoleMatches.length})`);
+    for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'map', 'discovery', 'skytime', 'preferences']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `dashboard rail renders a button with data-tab="${tabId}"`);
     }
