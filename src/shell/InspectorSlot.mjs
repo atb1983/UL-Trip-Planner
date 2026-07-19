@@ -225,6 +225,8 @@ export class InspectorSlot {
    * @returns {boolean} — false if panelId not registered or container missing
    */
   mountPanel(panelId, props) {
+    if (panelId === 'history') panelId = 'trip-history';
+    if (panelId === 'gear') panelId = 'gear-closet';
     const panel = this._panels.get(panelId);
     if (!panel) return false;
     const c = this.container;
@@ -247,6 +249,8 @@ export class InspectorSlot {
         preferences: '⚙️', map: '🗺️', favourites: '⭐', crew: '👥',
         celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
         widgets: '🧩', 'gear-optimizer': '⚖️',
+        'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
+        profile: '👤', 'set-location': '📍',
       };
 
       if (iconEl) iconEl.textContent = ICONS[panelId] || '📋';
@@ -336,6 +340,8 @@ if (typeof window !== 'undefined') {
       preferences: '⚙️', map: '🗺️', favourites: '⭐', crew: '👥',
       celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
       widgets: '🧩', 'gear-optimizer': '⚖️',
+      'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
+      profile: '👤', 'set-location': '📍',
     };
     var ICON = ICONS[panelId] || '📋';
     if (typeof window.globalShowSharedModal !== 'function') {
