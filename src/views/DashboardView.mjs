@@ -77,17 +77,6 @@ var HERO_TEMPLATE = `
           <span data-i18n="dashboard.hero.chip.totalDist"></span>
         </span>
       </div>
-      <div class="hero-details-row" id="dashboard-hero-details-row" hidden aria-hidden="true">
-        <span class="dashboard-chip">
-          <span class="emoji" aria-hidden="true">📊</span>
-          <span class="num" data-bind="trips-count">0</span>
-          <span data-i18n="dashboard.hero.chip.trips"></span>
-        </span>
-        <span class="dashboard-chip">
-          <span class="emoji" aria-hidden="true">🏆</span>
-          <span class="num" data-bind="level">Scout</span>
-        </span>
-      </div>
     </div>
     <div class="dashboard-hero-actions">
       <button type="button" class="dashboard-qa-btn dashboard-qa-primary" id="dashboard-btn-plan-new"
@@ -395,81 +384,6 @@ function globalGetDashboardHeroStats() {
 }
 
 // ── Hero detail helpers ──────────────────────────────────────────────────
-function getHomeLocationName() {
-  if (typeof window === 'undefined' || !window.localStorage) return '--';
-  try {
-    var name = window.localStorage.getItem('user_location_name');
-    if (name) return name;
-    var legacy = window.localStorage.getItem('td_home_location');
-    if (legacy) {
-      var loc = JSON.parse(legacy);
-      return loc.city || loc.name || '--';
-    }
-  } catch (_) {}
-  return '--';
-}
-
-function computeSunrise() {
-  try {
-    var lat = null, lon = null;
-    try {
-      var coordRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
-      if (coordRaw) {
-        var coord = JSON.parse(coordRaw);
-        if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
-          lat = coord.lat; lon = coord.lon;
-        }
-      }
-    } catch (_) {}
-    if (lat === null) {
-      try {
-        var locRaw = window.localStorage && window.localStorage.getItem('td_home_location');
-        if (locRaw) {
-          var loc = JSON.parse(locRaw);
-          if (loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
-            lat = loc.lat; lon = loc.lon;
-          }
-        }
-      } catch (_) {}
-    }
-    if (lat === null || lon === null) return null;
-    var now = new Date();
-    var rad = Math.PI / 180;
-    var start = new Date(now.getFullYear(), 0, 0);
-    var dayOfYear = Math.floor((now - start) / 86400000);
-    var decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
-    var latRad = lat * rad;
-    var declRad = decl * rad;
-    var cosHA = -Math.tan(latRad) * Math.tan(declRad);
-    if (cosHA < -1) return null;
-    if (cosHA > 1) return null;
-    var ha = Math.acos(cosHA) / rad;
-    var haHours = ha / 15;
-    var tzOffset = -now.getTimezoneOffset() / 60;
-    var sunriseH = 12 - haHours + (tzOffset - lon / 15);
-    if (sunriseH < 0) sunriseH += 24;
-    if (sunriseH >= 24) sunriseH -= 24;
-    var hrs = Math.floor(sunriseH);
-    var mins = Math.floor((sunriseH - hrs) * 60);
-    var ampm = hrs >= 12 ? 'PM' : 'AM';
-    var h12 = hrs % 12 || 12;
-    return h12 + ':' + (mins < 10 ? '0' : '') + mins + ' ' + ampm;
-  } catch (_) { return null; }
-}
-
-/**
- * Walk [data-i18n] elements inside `rootHtml` and replace textContent with
- * the locale-resolved string. Also resolves [data-i18n-key] (used for the
- * hero heading because its className + text both need to change per
- * time-of-day — the key is computed at runtime).
- *
- * Pure substring replace — cheap, no DOM traversal needed. Sufficient
- * because DASHBOARD_TEMPLATE has no nested elements with textContent.
- *
- * @param {string} rootHtml - the HTML to mutate
- * @param {string} locale - 'en' | 'es'
- * @returns {string} - the replaced HTML
- */
 function applyI18n(rootHtml, locale) {
   // WARNING: regex-based HTML mutator (limitation per code-reviewer
   // closeout). Works for DASHBOARD_TEMPLATE because the template is FLAT —
@@ -601,12 +515,8 @@ function globalMountDashboardView(canvasEl, props) {
   }
   const emojiEl = heroRoot.querySelector('[data-bind="hero-emoji"]');
   if (emojiEl) emojiEl.textContent = time.emoji;
-  const tripsEl = heroRoot.querySelector('[data-bind="trips-count"]');
-  if (tripsEl) tripsEl.textContent = String(stats.tripsCount);
   const kmEl = heroRoot.querySelector('[data-bind="total-km"]');
   if (kmEl) kmEl.textContent = String(stats.totalKm);
-  const levelEl = heroRoot.querySelector('[data-bind="level"]');
-  if (levelEl) levelEl.textContent = stats.level;
 
   // Banners rendering logic based on active scenario or real state
   if (typeof window.globalRenderScenarioBanners === 'function') {
@@ -855,7 +765,7 @@ function globalMountDashboardView(canvasEl, props) {
   }
 
 
-  // --- P2.5 polish --- canvas head filter pills + Customize + inspector pane wiring.
+  // --- P2.5 polish --- canvas head filter pills + Customize.
 
   // D.3 PR-N — Filter pills: click toggles `.on` + filters widget grid.
   // Each widget slot has a `data-widget-cat` attribute listing its categories
@@ -990,10 +900,6 @@ function globalUnmountDashboardView(canvasEl) {
     try { window.unmountLifetimeStatsWidget(canvasEl.querySelector('#slot-stats')); } catch (_) {}
   }
 
-  // --- P2.11: Close the inspector slot so it doesn't retain stale content ---
-  if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-    try { window.globalRightInspector.close(); } catch (_) { /* best-effort */ }
-  }
   canvasEl.innerHTML = '';
 }
 
