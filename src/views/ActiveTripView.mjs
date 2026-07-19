@@ -1190,6 +1190,13 @@ function globalActiveTripOnModeChange(mode) {
   const canvas = document.getElementById('shell-canvas');
   if (!canvas) return;
   canvas.innerHTML = AT_CANVAS_TEMPLATE;
+
+  if (typeof window.globalRenderScenarioBanners === 'function') {
+    try {
+      window.globalRenderScenarioBanners(canvas, '.at-trip-card', 'deployed');
+    } catch (_) { /* swallow — non-blocking */ }
+  }
+
   // Hydrate the trip-card header from the designer's draft.
   atHydrateHeaderFromDraft(canvas);
   // P4.2: hydrate briefing cards' expanded state from localStorage
