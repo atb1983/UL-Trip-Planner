@@ -156,6 +156,245 @@ function globalRefreshTopbarData(cfg) {
 }
 
 /**
+ * Apply the tier CSS classes (mode-pro/mode-basic) to body and shell elements
+ * based on mock scenario override or stored user tier settings.
+ */
+window.globalApplyTierClasses = function () {
+  if (typeof document === 'undefined') return;
+  const currentTier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
+  const savedScenario = (window.localStorage && window.localStorage.getItem('mock_scenario')) || 'none';
+  const resolvedPro = (savedScenario === 'pro-tier') || (savedScenario !== 'basic-tier' && currentTier === 'pro');
+  if (document.body && document.body.classList && typeof document.body.classList.toggle === 'function') {
+    document.body.classList.toggle('mode-pro', resolvedPro);
+    document.body.classList.toggle('mode-basic', !resolvedPro);
+  }
+  const shellNode = document.getElementById('shell');
+  if (shellNode && shellNode.classList && typeof shellNode.classList.toggle === 'function') {
+    shellNode.classList.toggle('mode-pro', resolvedPro);
+    shellNode.classList.toggle('mode-basic', !resolvedPro);
+  }
+};
+
+/**
+ * Dynamically render setup and warning banners based on active scenario/state.
+ * Positioned inside the hero/header section of the current active canvas view.
+ */
+window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType) {
+  if (!canvasEl) return;
+  const heroCard = canvasEl.querySelector(heroSelector);
+  if (!heroCard || !heroCard.parentNode) return;
+
+  // Clear existing banners
+  canvasEl.querySelectorAll('.dashboard-active-trip-banner, .setup-banner, .active-trip-banner-shared').forEach(function (n) {
+    if (n && n.parentNode) n.parentNode.removeChild(n);
+  });
+
+  const mockScenario = (window.localStorage && window.localStorage.getItem('mock_scenario')) || 'none';
+
+  const _getDesignerDraft = function () {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    try {
+      const raw = window.localStorage.getItem('td_shell_designer_draft');
+      if (!raw) return null;
+      const draft = JSON.parse(raw);
+      return (draft && typeof draft === 'object' && (draft.origin || draft.activity)) ? draft : null;
+    } catch (_) { return null; }
+  };
+
+  const _resolveHomeCoordsName = function () {
+    if (typeof window === 'undefined' || !window.localStorage) return '';
+    try {
+      var coordRaw = window.localStorage.getItem('user_location_coords');
+      if (coordRaw) {
+        var coord = JSON.parse(coordRaw);
+        if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
+          var nameRaw = window.localStorage.getItem('user_location_name');
+          if (nameRaw) return String(nameRaw);
+        }
+      }
+    } catch (_) {}
+    try {
+      var locRaw = window.localStorage.getItem('td_home_location');
+      if (locRaw) {
+        var loc = JSON.parse(locRaw);
+        if (loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
+          return loc.city || loc.name || '';
+        }
+      }
+    } catch (_) {}
+    return '';
+  };
+
+  let tripsCount = 0;
+  if (typeof window !== 'undefined' && window.UserStatsRepository && typeof window.UserStatsRepository.get === 'function') {
+    try {
+      const stats = window.UserStatsRepository.get();
+      if (stats && typeof stats.tripsCount === 'number') {
+        tripsCount = stats.tripsCount;
+      }
+    } catch (_) {}
+  }
+
+  let showActiveTrip = (mockScenario === 'active-trip') || (mockScenario === 'none' && _getDesignerDraft());
+  let showNoLocation = (mockScenario === 'no-location') || (mockScenario === 'none' && !_resolveHomeCoordsName());
+  let showApiKey = (mockScenario === 'missing-key') || (mockScenario === 'none' && window.localStorage && !window.localStorage.getItem('pref_apikey_openweather'));
+  let showNewUser = (mockScenario === 'new-user') || (mockScenario === 'none' && tripsCount === 0);
+
+  if (mockScenario !== 'none') {
+    showActiveTrip = (mockScenario === 'active-trip');
+    showNoLocation = (mockScenario === 'no-location');
+    showApiKey = (mockScenario === 'missing-key');
+    showNewUser = (mockScenario === 'new-user');
+  }
+
+  let locale = 'en';
+  if (typeof window !== 'undefined') {
+    locale = window.__tripDesignerLocale || (window.globalUserPreferencesStore && window.globalUserPreferencesStore.getLocale()) || 'en';
+  }
+
+  const t = function (key, enVal) {
+    if (window.i18nDict && window.i18nDict[key]) {
+      return window.i18nDict[key][locale] || window.i18nDict[key].en || enVal;
+    }
+    return enVal;
+  };
+
+  if (showActiveTrip && viewType !== 'deployed') {
+    const banner = document.createElement('div');
+    banner.className = 'dashboard-active-trip-banner active-trip-banner-shared';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
+    
+    let titleText = t('dashboard.activeTrip.title', 'Trip in progress');
+    let subText = t('dashboard.activeTrip.sub', 'Your trip is active — check the briefing, pack your gear, or add journal entries.');
+    let ctaText = t('dashboard.activeTrip.cta', 'Resume Trip');
+
+    banner.innerHTML = '<span class="atb-emoji" aria-hidden="true">🗺️</span>' +
+      '<div class="atb-body"><div class="atb-title">' + titleText + '</div>' +
+      '<div class="atb-sub">' + subText + '</div></div>' +
+      '<button type="button" class="atb-cta">' + ctaText + '</button>';
+      
+    const ctaBtn = banner.querySelector('.atb-cta');
+    if (ctaBtn) {
+      ctaBtn.addEventListener('click', function () {
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('deployed');
+        }
+      });
+    }
+    heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+  }
+
+  if (showNoLocation) {
+    const banner = document.createElement('div');
+    banner.className = 'setup-banner setup-banner--loc';
+    banner.id = 'no-location-banner';
+    banner.setAttribute('role', 'status');
+    banner.style.display = 'flex';
+    banner.style.alignItems = 'center';
+    banner.style.gap = '14px';
+    banner.style.padding = '14px 20px';
+    banner.style.borderRadius = '12px';
+    banner.style.marginTop = '10px';
+    banner.style.background = 'linear-gradient(135deg, rgba(251,191,36,0.10) 0%, rgba(245,158,11,0.05) 100%)';
+    banner.style.border = '1px solid rgba(251,191,36,0.28)';
+
+    banner.innerHTML = '<div class="setup-banner-icon" style="font-size:20px;">📍</div>' +
+      '<div class="setup-banner-body" style="flex:1; min-width:0;"><div class="setup-banner-title" style="font-family:\'Outfit\'; font-weight:800; font-size:13px; color:#fff;">Set your home base to unlock local forecasts</div>' +
+      '<div class="setup-banner-sub" style="font-size:11px; color:var(--text-mute, #888); margin-top:1px;">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div></div>' +
+      '<div class="setup-banner-actions" style="display:flex; gap:8px; align-items:center;">' +
+      '<button type="button" class="setup-banner-btn" style="background: linear-gradient(135deg, #f1c40f 0%, #d35400 100%); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">📍 Set Location</button>' +
+      '<button type="button" class="setup-banner-dismiss" style="background:transparent; border:none; color:var(--text-mute, #888); cursor:pointer; font-size:14px; margin-left:10px;">✕</button></div>';
+
+    const ctaBtn = banner.querySelector('.setup-banner-btn');
+    if (ctaBtn) {
+      ctaBtn.addEventListener('click', function () {
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('set-location');
+        }
+      });
+    }
+    const dismissBtn = banner.querySelector('.setup-banner-dismiss');
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
+    }
+    heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+  }
+
+  if (showApiKey) {
+    const banner = document.createElement('div');
+    banner.className = 'setup-banner setup-banner--key';
+    banner.id = 'apikey-banner';
+    banner.setAttribute('role', 'status');
+    banner.style.display = 'flex';
+    banner.style.alignItems = 'center';
+    banner.style.gap = '14px';
+    banner.style.padding = '14px 20px';
+    banner.style.borderRadius = '12px';
+    banner.style.marginTop = '10px';
+    banner.style.background = 'linear-gradient(135deg, rgba(239,68,68,0.10) 0%, rgba(251,146,60,0.05) 100%)';
+    banner.style.border = '1px solid rgba(239,68,68,0.28)';
+
+    banner.innerHTML = '<div class="setup-banner-icon" style="font-size:20px;">🔑</div>' +
+      '<div class="setup-banner-body" style="flex:1; min-width:0;"><div class="setup-banner-title" style="font-family:\'Outfit\'; font-weight:800; font-size:13px; color:#fff;">Weather Forecast plugin needs an OpenWeather API key</div>' +
+      '<div class="setup-banner-sub" style="font-size:11px; color:var(--text-mute, #888); margin-top:1px;">Add a key in Preferences → Integrations to unlock live temperatures and condition updates.</div></div>' +
+      '<div class="setup-banner-actions" style="display:flex; gap:8px; align-items:center;">' +
+      '<button type="button" class="setup-banner-btn" style="background: linear-gradient(135deg, #f87171 0%, #ef4444 100%); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">🔑 Add API key</button>' +
+      '<button type="button" class="setup-banner-dismiss" style="background:transparent; border:none; color:var(--text-mute, #888); cursor:pointer; font-size:14px; margin-left:10px;">✕</button></div>';
+
+    const ctaBtn = banner.querySelector('.setup-banner-btn');
+    if (ctaBtn) {
+      ctaBtn.addEventListener('click', function () {
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('preferences', { section: 'sec-network' });
+        }
+      });
+    }
+    const dismissBtn = banner.querySelector('.setup-banner-dismiss');
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
+    }
+    heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+  }
+
+  if (showNewUser && viewType === 'dashboard') {
+    const banner = document.createElement('div');
+    banner.className = 'setup-banner setup-banner--new';
+    banner.id = 'new-user-banner';
+    banner.setAttribute('role', 'status');
+    banner.style.display = 'flex';
+    banner.style.alignItems = 'center';
+    banner.style.gap = '14px';
+    banner.style.padding = '14px 20px';
+    banner.style.borderRadius = '12px';
+    banner.style.marginTop = '10px';
+    banner.style.background = 'linear-gradient(135deg, rgba(6,182,212,0.1) 0%, rgba(16,185,129,0.05) 100%)';
+    banner.style.border = '1px solid rgba(6,182,212,0.28)';
+
+    banner.innerHTML = '<div class="setup-banner-icon" style="font-size:20px;">👋</div>' +
+      '<div class="setup-banner-body" style="flex:1; min-width:0;"><div class="setup-banner-title" style="font-family:\'Outfit\'; font-weight:800; font-size:13px; color:#fff;">Welcome to Trip Dialed!</div>' +
+      '<div class="setup-banner-sub" style="font-size:11px; color:var(--text-mute, #888); margin-top:1px;">Get started by customizing your gear closet, adding your adventure partners, or creating a trip.</div></div>' +
+      '<div class="setup-banner-actions" style="display:flex; gap:8px; align-items:center;">' +
+      '<button type="button" class="setup-banner-btn" style="background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">🗺️ Plan a Trip</button>' +
+      '<button type="button" class="setup-banner-dismiss" style="background:transparent; border:none; color:var(--text-mute, #888); cursor:pointer; font-size:14px; margin-left:10px;">✕</button></div>';
+
+    const ctaBtn = banner.querySelector('.setup-banner-btn');
+    if (ctaBtn) {
+      ctaBtn.addEventListener('click', function () {
+        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('designing');
+        }
+      });
+    }
+    const dismissBtn = banner.querySelector('.setup-banner-dismiss');
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
+    }
+    heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+  }
+};
+
+/**
  * Topbar mount: brand on the left, mode badge in the center, status
  * dot on the right. All three zones are read-only (no interactive
  * elements) — the 28px chrome strip has no room for 44×44px touch
@@ -226,14 +465,11 @@ function globalMountTopbar(container) {
   }
 
   // Set initial body tier class based on current state
-  const currentTier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
-  const savedScenario = (window.localStorage && window.localStorage.getItem('mock_scenario')) || 'none';
-  const resolvedPro = (savedScenario === 'pro-tier') || (savedScenario !== 'basic-tier' && currentTier === 'pro');
-  if (typeof document !== 'undefined' && document.body) {
-    document.body.classList.toggle('mode-pro', resolvedPro);
-    document.body.classList.toggle('mode-basic', !resolvedPro);
+  if (typeof window.globalApplyTierClasses === 'function') {
+    window.globalApplyTierClasses();
   }
 
+  const savedScenario = (window.localStorage && window.localStorage.getItem('mock_scenario')) || 'none';
   const switcher = container.querySelector('#scenario-switcher');
   if (switcher && typeof switcher.addEventListener === 'function') {
     switcher.value = savedScenario;
@@ -251,17 +487,8 @@ function globalMountTopbar(container) {
         }
       }
 
-      const activeTier = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() : 'basic';
-      const isProNow = (val === 'pro-tier') || (val !== 'basic-tier' && activeTier === 'pro');
-      if (typeof document !== 'undefined' && document.body) {
-        document.body.classList.toggle('mode-pro', isProNow);
-        document.body.classList.toggle('mode-basic', !isProNow);
-      }
-
-      const shellNode = typeof document !== 'undefined' ? document.getElementById('shell') : null;
-      if (shellNode) {
-        shellNode.classList.toggle('mode-pro', isProNow);
-        shellNode.classList.toggle('mode-basic', !isProNow);
+      if (typeof window.globalApplyTierClasses === 'function') {
+        window.globalApplyTierClasses();
       }
 
       // Re-trigger topbar updates
@@ -272,8 +499,15 @@ function globalMountTopbar(container) {
 
       // Re-mount the active canvas view to reflect updated scenarios
       const canvasEl = document.getElementById('shell-canvas');
-      if (canvasEl && typeof window.globalMountDashboardView === 'function') {
-        window.globalMountDashboardView(canvasEl);
+      if (canvasEl) {
+        const activeMode = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
+        if (activeMode === 'dashboard' && typeof window.globalMountDashboardView === 'function') {
+          window.globalMountDashboardView(canvasEl);
+        } else if (activeMode === 'designing' && typeof window.globalMountTripDesignerView === 'function') {
+          window.globalMountTripDesignerView(canvasEl);
+        } else if (activeMode === 'deployed' && typeof window.globalMountActiveTripView === 'function') {
+          window.globalMountActiveTripView(canvasEl);
+        }
       }
     });
   }

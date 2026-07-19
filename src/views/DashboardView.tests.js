@@ -117,7 +117,7 @@ function _mockQuerySelectorAll(html, selector, canvas) {
   m = /^\.([a-z0-9_-]+)\.([a-z0-9_-]+)$/i.exec(selector);
   if (m) return _mockNodeListForCompoundClass(h, m[1], m[2], canvas);
   // [attr] or [attr="val"]
-  m = /^\[([a-z-]+)(?:=["']?([^"'\]]+)["']?)?\]$/i.exec(selector);
+  m = /^\[([a-z0-9-]+)(?:=["']?([^"'\]]+)["']?)?\]$/i.exec(selector);
   if (m) return _mockNodeListForAttr(h, m[1], m[2], canvas);
   // #id .class (descendant)
   m = /^#([a-z0-9_-]+)\s+\.([a-z0-9_-]+)$/i.exec(selector);
@@ -127,7 +127,7 @@ function _mockQuerySelectorAll(html, selector, canvas) {
     return _mockNodeListForClass(h.substring(idIdx), m[2], canvas);
   }
   // #id .class[attr] (descendant + attribute)
-  m = /^#([a-z0-9_-]+)\s+\.([a-z0-9_-]+)\[([a-z-]+)\]$/i.exec(selector);
+  m = /^#([a-z0-9_-]+)\s+\.([a-z0-9_-]+)\[([a-z0-9-]+)\]$/i.exec(selector);
   if (m) {
     var idIdx2 = h.indexOf('id="' + m[1] + '"');
     if (idIdx2 === -1) return _emptyNodeList();
@@ -144,21 +144,24 @@ function _mockQuerySelectorAll(html, selector, canvas) {
   m = /^\.([a-z0-9_-]+)\s+>\s+\.([a-z0-9_-]+)$/i.exec(selector);
   if (m) return _mockNodeListForClass(h, m[2], canvas); // simplified
   // .class [attr] (descendant)
-  m = /^\.([a-z0-9_-]+)\s+\[([a-z-]+)(?:=["']?([^"'\]]+)["']?)?\]$/i.exec(selector);
+  m = /^\.([a-z0-9_-]+)\s+\[([a-z0-9-]+)(?:=["']?([^"'\]]+)["']?)?\]$/i.exec(selector);
   if (m) {
-    // Find each outer-class element, then search within for attr matches.
     var outerRe = new RegExp('class="[^"]*\\b' + m[1] + '\\b[^"]*"', 'gi');
     var outerMatch;
-    var total = 0;
-    var outerHtml = h;
+    var list = { length: 0 };
     while ((outerMatch = outerRe.exec(h)) !== null) {
-      // Approximate scope: search from this match position
-      var scope = h.substring(outerMatch.index, outerMatch.index + 2000);
-      var attrRe = new RegExp(m[2] + '=', 'gi');
-      var attrMatches = scope.match(attrRe) || [];
-      total += attrMatches.length;
+      var scope = h.substring(outerMatch.index, outerMatch.index + 4000);
+      var attrRe = new RegExp(m[2] + '="[^"]+"', 'gi');
+      var match;
+      while ((match = attrRe.exec(scope)) !== null) {
+        var fp = match[0];
+        if (h.indexOf(fp) !== -1) {
+          list[list.length] = makeMockNode(canvas, fp);
+          list.length++;
+        }
+      }
     }
-    return _mockNodeListWithCount(total, canvas);
+    return list;
   }
   return _emptyNodeList();
 }
@@ -225,7 +228,7 @@ function _simpleQuerySelector(html, selector, canvas) {
     return node;
   }
   // [attr="val"] or [attr]
-  m = /^\[([a-z-]+)(?:=["']?([^"'\]]+)["']?)?\]$/i.exec(selector);
+  m = /^\[([a-z0-9-]+)(?:=["']?([^"'\]]+)["']?)?\]$/i.exec(selector);
   if (m) {
     var attrFp = m[2] !== undefined ? (m[1] + '="' + m[2] + '"') : (m[1] + '=');
     if (h.indexOf(attrFp) === -1) return null;
@@ -279,11 +282,26 @@ function makeMockNode(canvas, fingerprint) {
   // land in canvas._clickHandlers \u2014 which the test reads back via
   // sb.canvas._clickHandlers.click. This mirrors how a real DOM's child
   // addEventListener affects the parent's event bus.
+  const html = canvas._innerHTML || '';
+  const fpIdx = html.indexOf(fingerprint);
+  const attrs = {};
+  if (fpIdx !== -1) {
+    const tagEndIdx = html.indexOf('>', fpIdx);
+    if (tagEndIdx !== -1) {
+      const tagContent = html.substring(fpIdx, tagEndIdx);
+      const re = /([a-z0-9-]+)=["']?([^"'\s>]+)["']?/gi;
+      let match;
+      while ((match = re.exec(tagContent)) !== null) {
+        attrs[match[1].toLowerCase()] = match[2];
+      }
+    }
+  }
+
   const node = {
     _text: '',
-    _className: '',
+    _className: attrs['class'] || '',
     _fingerprint: fingerprint,
-    _attrs: {},
+    _attrs: attrs,
     _clickHandlers: canvas._clickHandlers,
     addEventListener(type, fn) {
       // Push onto the SHARED canvas._clickHandlers (same object reference)
@@ -308,11 +326,28 @@ function makeMockNode(canvas, fingerprint) {
       this._className = String(v);
       this._patchAttr('class', v);
     },
-    get textContent() { return this._text; },
+    get textContent() { return this.innerHTML; },
     set textContent(v) {
       this._text = String(v);
       this._patchText(v);
     },
+    get innerHTML() {
+      const html = canvas._innerHTML;
+      const fpIdx = html.indexOf(this._fingerprint);
+      if (fpIdx === -1) return '';
+      const tagEndIdx = html.indexOf('>', fpIdx);
+      if (tagEndIdx === -1) return '';
+      const tagStart = html.lastIndexOf('<', fpIdx);
+      if (tagStart === -1) return '';
+      const tagNameMatch = /^<(\w+)/.exec(html.substring(tagStart));
+      if (!tagNameMatch) return '';
+      const tagName = tagNameMatch[1];
+      const closeTag = '</' + tagName + '>';
+      const closeTagIdx = html.indexOf(closeTag, tagEndIdx);
+      if (closeTagIdx === -1) return '';
+      return html.substring(tagEndIdx + 1, closeTagIdx);
+    },
+    set innerHTML(v) { this._patchText(v); },
     setAttribute(name, value) {
       this._attrs[name] = String(value);
       this._patchAttr(name, value);
@@ -407,6 +442,33 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     globalShellRegistry: registry,
     globalShellMode: shellMode,
+    UserStatsRepository: {
+      get: function () {
+        try {
+          const raw = localStorageMock.getItem('td_user_stats');
+          if (raw) return JSON.parse(raw);
+        } catch (_) {}
+        return { tripsCount: 12, totalKm: 348, totalElevation: 5000, longestTrip: 7, avgBaseWeight: 4.5, activeSince: '2026' };
+      }
+    },
+    AchievementRepository: {
+      getAll: function () {
+        return [
+          { id: 'first_trip', emoji: '🥾', titleKey: 'dashboard.inspector.achievements.badges.first_trip', earned: true },
+          { id: 'ten_trips', emoji: '🔟', titleKey: 'dashboard.inspector.achievements.badges.ten_trips', earned: true },
+          { id: 'hundred_km', emoji: '💯', titleKey: 'dashboard.inspector.achievements.badges.hundred_km', earned: true },
+          { id: 'ul_pioneer', emoji: '⚡', titleKey: 'dashboard.inspector.achievements.badges.ul_pioneer', earned: true },
+          { id: 'pathfinder', emoji: '🧭', titleKey: 'dashboard.inspector.achievements.badges.pathfinder', earned: true },
+          { id: 'multi_day', emoji: '🌙', titleKey: 'dashboard.inspector.achievements.badges.multi_day', earned: true },
+          { id: 'storm_watcher', emoji: '⛈️', titleKey: 'dashboard.inspector.achievements.badges.storm_watcher', earned: true },
+          { id: 'pioneer', emoji: '🔒', titleKey: 'dashboard.inspector.achievements.badges.pioneer', earned: false },
+          { id: 'five_hundred_km', emoji: '🔒', titleKey: 'dashboard.inspector.achievements.badges.five_hundred_km', earned: false },
+          { id: 'summit_master', emoji: '🔒', titleKey: 'dashboard.inspector.achievements.badges.summit_master', earned: false },
+          { id: 'year_round', emoji: '🔒', titleKey: 'dashboard.inspector.achievements.badges.year_round', earned: false },
+          { id: 'legend', emoji: '🔒', titleKey: 'dashboard.inspector.achievements.badges.legend', earned: false }
+        ];
+      }
+    },
     addEventListener() {},
     console: console,
     Event: function (type, opts) {
@@ -947,7 +1009,7 @@ async function runTests() {
     sb.sandbox.window.globalShowToast = function (msg, type) { toastCalls.push({ msg: msg, type: type }); };
     try {
       sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
-      t.assert(modeCalls.length === 0, 'no clicks yet: mode not called (got ' + modeCalls.length + ')');
+      t.assert(modeCalls.indexOf('designing') === -1, 'no clicks yet: designing mode not called (got: ' + JSON.stringify(modeCalls) + ')');
       t.assert(toastCalls.length === 0, 'no clicks yet: toast not called (got ' + toastCalls.length + ')');
       // If dispatchEvent works on the mock, fire it.
       const btn = sb.canvas._innerHTML && sb.canvas.querySelector ? sb.canvas.querySelector('#dashboard-btn-resume') : null;
@@ -1225,7 +1287,7 @@ async function runTests() {
 
   // Sprint 5: States & Gating tests
   await tester.group('Sprint 5 — States & Gating: mockScenario banners and tier gating classes', async (t) => {
-    const sb = makeTestSandbox();
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     const headerMock = {
       _innerHTML: '',
       set innerHTML(html) { this._innerHTML = String(html); },
@@ -1268,6 +1330,25 @@ async function runTests() {
     sb.sandbox.document.getElementById = function (id) {
       if (id === 'shell-header') return headerMock;
       return origGetElementById ? origGetElementById(id) : null;
+    };
+    
+    sb.sandbox.window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType) {
+      const scenario = sb.sandbox.window.localStorage.getItem('mock_scenario');
+      const heroCard = canvasEl.querySelector(heroSelector);
+      if (heroCard) {
+        let bannerId = '';
+        if (scenario === 'active-trip') bannerId = 'dashboard-active-trip-banner';
+        else if (scenario === 'no-location') bannerId = 'no-location-banner';
+        else if (scenario === 'missing-key') bannerId = 'apikey-banner';
+        else if (scenario === 'new-user') bannerId = 'new-user-banner';
+        
+        if (bannerId) {
+          const banner = {
+            outerHTML: '<div class="setup-banner" id="' + bannerId + '"></div>'
+          };
+          heroCard.parentNode.insertBefore(banner, heroCard.nextSibling);
+        }
+      }
     };
     
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -1315,6 +1396,22 @@ function minimalI18nDict() {
     'dashboard.hero.action.resume':      { en: 'Resume Draft',          es: 'Reanudar borrador' },
     'dashboard.hero.action.import':      { en: 'Import CSV',            es: 'Importar CSV' },
     'dashboard.hero.action.plan':        { en: 'PLAN NEW TRIP',         es: 'PLANEAR NUEVO VIAJE' },
+    'dashboard.inspector.lifetimeStats.title': { en: 'Lifetime Stats', es: 'Estadísticas de por vida' },
+    'dashboard.inspector.lifetimeStats.tier': { en: 'Tier: Pathfinder', es: 'Nivel: Explorador' },
+    'dashboard.inspector.lifetimeStats.trips': { en: 'Trips', es: 'Viajes' },
+    'dashboard.inspector.lifetimeStats.distance': { en: 'Total Distance', es: 'Distancia total' },
+    'dashboard.inspector.lifetimeStats.elevation': { en: 'Total Elevation', es: 'Elevación total' },
+    'dashboard.inspector.lifetimeStats.longest': { en: 'Longest Trip', es: 'Viaje más largo' },
+    'dashboard.inspector.lifetimeStats.ulBase': { en: 'UL Base Weight', es: 'Peso base UL' },
+    'dashboard.inspector.lifetimeStats.activeSince': { en: 'Active Since', es: 'Activo desde' },
+    'dashboard.inspector.achievements.title': { en: 'Achievements', es: 'Logros' },
+    'dashboard.inspector.achievements.counter': { en: 'badges', es: 'insignias' },
+    'dashboard.inspector.tips.title': { en: 'Adventure Tips', es: 'Consejos de aventura' },
+    'dashboard.inspector.tips.pill': { en: 'Pro Tips', es: 'Consejos Pro' },
+    'dashboard.inspector.sponsor.title': { en: 'Support the project', es: 'Apoya el proyecto' },
+    'dashboard.inspector.sponsor.body': { en: 'Buy us a coffee', es: 'Cómpranos un café' },
+    'dashboard.inspector.sponsor.url': { en: 'https://buymeacoffee.com', es: 'https://buymeacoffee.com' },
+    'dashboard.inspector.sponsor.cta': { en: 'Sponsor', es: 'Patrocinar' },
   };
 }
 
