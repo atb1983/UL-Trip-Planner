@@ -222,10 +222,11 @@
     color: var(--text-secondary, #94a3b8);
   }
   .at-insp-journal-input {
-    display: flex; gap: 8px; margin-bottom: 12px;
+    display: flex; gap: 8px; align-items: center; margin-bottom: 12px;
   }
   .at-insp-journal-input input {
     flex: 1; min-width: 0;
+    height: 36px;
     background: rgba(0,0,0,0.3);
     border: 1px solid rgba(255,255,255,0.08);
     border-radius: 8px;
@@ -237,7 +238,10 @@
     transition: border-color 0.15s ease;
   }
   .at-insp-journal-input input::placeholder { color: var(--text-tertiary, #64748b); }
-  .at-insp-journal-input input:focus { border-color: rgba(6,182,212,0.5); }
+  .at-insp-journal-input input:focus {
+    border-color: var(--accent, #06b6d4);
+    box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+  }
   .at-insp-journal-input button {
     background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
     color: #fff;

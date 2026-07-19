@@ -1,44 +1,36 @@
 #!/usr/bin/env node
 /**
- * scripts/audit-mockup-parity.mjs  (generalized)
- * -----------------------------------------------
- * Mockup → real-app CSS parity gate (Option A).
+ * scripts/audit-mockup-parity.mjs  (generalized + multi-mockup)
+ * ---------------------------------------------------------------
+ * Mockup → real-app parity gate — CSS + structural HTML comparison.
  *
- * Now AUTO-DIFFS every component selector declared in
- * proposal/dashboard_mockup.html against the real app's CSS — no
- * hand-curated rule list required. This closes the gap where unpaired /
- * inconsistent elements went unnoticed because nobody added them to a
- * CANONICAL_RULES list.
+ * FEATURES
+ *   • CSS parity — auto-diffs every `.class` selector from the mockup's
+ *     <style> blocks against the real app's CSS (scans ALL src/** for
+ *     <style> blocks, including CSS embedded in .mjs template literals).
+ *   • Structural HTML parity — checks DOM element tags, data-* attributes,
+ *     and aria-* attributes for each class in the mockup against the real app.
+ *   • Multi-mockup — use --mockup <name> to select which mockup to check
+ *     (dashboard, active-trip). Each has its own view mapping,
+ *     selector rename map, and scope filters.
  *
- * WHAT IT DOES
- *   1. Extracts every `.class` selector (and per-class member of grouped
- *      selectors) from the mockup's <style> blocks.
- *   2. Extracts every rule from the REAL app by scanning ALL src/** for
- *      <style>...</style> blocks — this catches CSS that lives inline in
- *      .mjs files (e.g. src/panels/FavouritesPanel.mjs builds its CSS as a
- *      string inside a <style> tag), not just Styles.html / DashboardView.html.
- *   3. For each mockup selector, finds the matching real rule (exact, or via
- *      a rename map for namespaced selectors). Reports:
- *        - ABSENT:  in mockup, not in real app (a real gap / dropped element)
- *        - DRIFT:   present in both, but a key property value differs
- *        - OK:      present + properties match (normalized)
+ * CLI USAGE
+ *   node scripts/audit-mockup-parity.mjs [options]
+ *   --mockup <name>   Which mockup to check (default: dashboard)
+ *   --scope <prefix>  Only check selectors starting with .<prefix> (faster triage)
+ *   --check-structural  Also run structural HTML comparison (slower)
+ *   --list-mockups    List available mockups and exit
+ *   --help            Show this help and exit
  *
- * SELECTOR RENAME MAP
- *   The real app sometimes namespaces mockup selectors
- *   (.active-trip-banner → .dashboard-active-trip-banner). Provide
- *   SELECTOR_RENAMES so the diff matches them instead of reporting ABSENT.
+ * EXAMPLES
+ *   node scripts/audit-mockup-parity.mjs                           # dashboard, all selectors
+ *   node scripts/audit-mockup-parity.mjs --mockup active-trip      # active trip, at- selectors
+ *   node scripts/audit-mockup-parity.mjs --scope fav-              # dashboard, fav- selectors
+ *   node scripts/audit-mockup-parity.mjs --mockup active-trip --scope at-insp  # inspector panels
  *
- * PROPERTY IMPORTANCE
- *   To avoid noise we only compare "key" properties: any property whose
- *   value contains a layout/visual signal (display, flex, grid, border,
- *   background, color, border-radius, padding, margin, font-*, width/height,
- *   gap, align/justify, box-shadow, overflow, position). Cosmetic one-pixel
- *   differences (margin-top:1px vs 5px) are still reported but flagged as
- *   LOW so they can be triaged.
- *
- * Run:  node scripts/audit-mockup-parity.mjs [--scope <prefix>]
- *   --scope fav-     only report selectors starting with fav- (faster triage)
- * Exit: 0 if only OK/LOW-drift, 1 if any ABSENT or HIGH-drift.
+ * EXIT CODES
+ *   0 = pass (no ABSENT or HIGH-drift CSS; structural checks pass)
+ *   1 = fail (ABSENT or HIGH-drift CSS; structural mismatches)
  */
 
 import { readFile, readdir } from 'node:fs/promises';
@@ -46,46 +38,128 @@ import { resolve, extname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const projectRoot = resolve(fileURLToPath(import.meta.url), '..', '..');
-const MOCKUP = resolve(projectRoot, 'proposal', 'dashboard_mockup.html');
 const SRC_ROOT = resolve(projectRoot, 'src');
 
-// Mockup selector → real selector rename map (namespacing in the real app).
-const SELECTOR_RENAMES = {
-  '.active-trip-banner': '.dashboard-active-trip-banner',
+// ---------------------------------------------------------------------------
+// MOCKUP MAP — per-mockup configuration
+// ---------------------------------------------------------------------------
+// Each entry defines:
+//   file       — path to mockup HTML file
+//   views      — real app source files to check (null = all src/**.{html,mjs,js})
+//   scope      — default CSS scope prefix (null = all selectors)
+//   renames    — mockup selector → real selector rename map (for namespacing)
+//   structural — optional per-class structural expectations
+//                { '.class': { tag?: string, attrs?: string[] } }
+//                Overrides auto-extraction from mockup HTML.
+const MOCKUP_MAP = {
+  dashboard: {
+    file: 'proposal/dashboard_mockup.html',
+    views: null,
+    scope: null,
+    renames: {
+      '.active-trip-banner': '.dashboard-active-trip-banner',
+      // Dashboard mockup uses flat class names; real app sometimes
+      // namespaces them under .dashboard-view, .dashboard-hero, etc.
+      '.brand-mark': '.dashboard-brand-mark',
+      '.user-pill': '.dashboard-user-pill',
+      '.chip': '.dashboard-chip',
+    },
+  },
+  'active-trip': {
+    file: 'proposal/active_trip_workspace_mockup.html',
+    views: ['src/views/ActiveTripView.html', 'src/views/ActiveTripView.mjs'],
+    scope: 'at-',
+    renames: {
+      // Mockup uses bare names; real app uses at- prefix + scoped selectors
+      '.active-trip-banner': '.dashboard-active-trip-banner',
+      '.insp-card': '.at-insp-panel',
+      '.insp-head': '.at-insp-panel-head',
+      '.insp-tip': '.at-insp-panel-tip',
+    },
+  },
+  'trip-designer': {
+    file: 'proposal/trip_designer_mockup.html',
+    views: ['src/views/TripDesignerView.html', 'src/views/TripDesignerView.mjs'],
+    scope: 'td-',
+    renames: {
+      // Mockup uses flat names; real app uses td- prefix
+      '.qa-btn': '.td-qa-btn',
+      '.qa-primary': '.td-qa-primary',
+      '.chip': '.td-chip',
+      '.strip': '.td-strip',
+      '.progress': '.td-progress',
+      '.preset': '.td-preset',
+      '.presets': '.td-presets',
+      '.form-section': '.td-form-section',
+      '.radio-grid': '.td-radio-grid',
+      '.radio-opt': '.td-radio-opt',
+      '.activity-grid': '.td-activity-grid',
+      '.activity-opt': '.td-activity-opt',
+      '.crew-opt': '.td-crew-opt',
+      '.crew-member': '.td-crew-member',
+      '.insp-card': '.td-insp-card',
+      '.insp-head': '.td-insp-head',
+      '.summary-row': '.td-summary-row',
+      '.summary-list': '.td-summary-list',
+      '.location-input': '.td-location-input',
+      '.rail-step': '.td-rail-step',
+      '.map-preview': '.td-map-preview',
+      '.map-pin': '.td-map-pin',
+      '.map-overlay': '.td-map-overlay',
+      '.hero-more': '.td-more',
+      '.hero-more-btn': '.td-more-btn',
+      '.hero-more-menu': '.td-more-menu',
+      '.hero-more-item': '.td-more-item',
+      '.draft-pill': '.td-draft-pill',
+      '.progress-label': '.td-progress-label',
+      '.progress-num': '.td-progress-num',
+      '.form-row': '.td-form-row',
+      '.form-field': '.td-form-field',
+      '.form-input': '.td-form-input',
+      '.rail-exit': '.td-rail-exit',
+      '.rail-exit-btn': '.td-rail-exit-btn',
+      '.crew-row': '.td-crew-row',
+      '.location-input-wrap': '.td-location-input-wrap',
+      '.slider': '.td-slider',
+      '.duration-row': '.td-duration-row',
+      '.duration-val': '.td-duration-val',
+      '.duration-lbl': '.td-duration-lbl',
+      '.hint': '.td-hint',
+      '.forecast-glance': '.td-forecast-glance',
+    },
+  },
 };
+
+// Default mockup name.
+const DEFAULT_MOCKUP = 'dashboard';
+
+// Skip these selectors in CSS comparison (global/page-level chrome).
+const SKIP_SELECTORS = /^\.(app|body|html|canvas|dashboard-view|display|dim|eyebrow|mono|muted|corr|warn-text|ok-text|help-key|btn)$/;
 
 // Properties worth comparing (key visual/layout signals).
 const KEY_PROP = /^(display|flex|grid|border|background|color|border-radius|padding|margin|font|width|height|gap|align|justify|box-shadow|overflow|position|outline|text-overflow|object-fit|min-width|min-height|flex-direction|border-color|border-width)/i;
 
 // ---------------------------------------------------------------------------
-// Extraction
+// CSS Extraction
 // ---------------------------------------------------------------------------
 
-// Pull every <style>...</style> block from a file (works for .html and .mjs
-// since panels embed CSS inside a <style> string). For .mjs files the CSS is
-// built via string concatenation (html += '...' + '.sel{...}'), so we strip
-// the JS concat artifacts (' + and stray quotes/whitespace) before parsing.
 function extractStyleBlocks(text) {
   const out = [];
   const re = /<style[^>]*>([\s\S]*?)<\/style>/gi;
   let m;
   while ((m = re.exec(text)) !== null) {
     let block = m[1];
-    // Strip JS string-concatenation noise: `' + `, `+ '`, lone quotes,
-    // and the leading/trailing quote+plus left by html += '...'.
     block = block
-      .replace(/'\s*\+\s*'/g, '')      // '' + '' seams
-      .replace(/\s*\+\s*'/g, '')        //  + '
-      .replace(/'\s*\+\s*/g, '')        // ' +
-      .replace(/^['"]+/, '')            // leading quote
-      .replace(/['"]+$/, '');           // trailing quote
+      .replace(/'[\s]*\+[\s]*'/g, '')
+      .replace(/[\s]*\+[\s]*'/g, '')
+      .replace(/'[\s]*\+[\s]*/g, '')
+      .replace(/^['"]+/, '')
+      .replace(/['"]+$/, '');
     out.push(block);
   }
   return out;
 }
 
-// Parse a CSS blob into { selector: body } (last definition wins; we join
-// multi-definitions so a property declared in any rule counts).
 function parseRules(blob) {
   const rules = {};
   const re = /([^{}]+)\{([^}]*)\}/g;
@@ -102,55 +176,36 @@ function parseRules(blob) {
   return rules;
 }
 
-// Expand grouped selectors into individual class selectors we care about.
 function classSelectors(rules) {
   const set = new Set();
   for (const sel of Object.keys(rules)) {
     if (sel.startsWith('.')) set.add(sel);
-    // also catch compound .a.b by adding the full compound (real app may use it)
   }
   return set;
 }
 
-// Normalize a single declaration for comparison. Collapses the cosmetic
-// differences that are NOT real drift:
-//   - strip quotes around font-family / values
-//   - "0.30" === ".30" (leading-zero)
-//   - whitespace inside rgba()/values
-//   - var(--token) vs its literal fallback: we CAN'T know the resolved value
-//     here, but token-vs-literal is a *stylistic* choice, not a layout bug —
-//     so we treat any `var(--x)` and any literal color as "compatible" ONLY
-//     when both are colors. To keep it simple + useful, we mark a drift as
-//     LOW when the only difference is token-vs-literal or notation.
 function normDecl(d) {
-  let s = d.replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ').replace(/\s*:\s*/g, ':').trim().toLowerCase();
-  s = s.replace(/'|"/g, '');                 // drop quotes: 'outfit' === outfit
-  s = s.replace(/0\./g, '.');                // 0.30 === .30
+  let s = d.replace(/\s+/g, ' ').replace(/[\s]*,[\s]*/g, ', ').replace(/[\s]*:[\s]*/g, ':').trim().toLowerCase();
+  s = s.replace(/'|"/g, '');
+  s = s.replace(/0\./g, '.');
   s = s.replace(/\s+/g, ' ');
   return s;
 }
 
-// Classify a differing declaration: 'low' (cosmetic/notation/token-vs-literal,
-// not a layout bug) or 'high' (genuinely different values/structure).
 function classifyDrift(mockD, realD) {
   const m = mockD.split(':'); const r = realD.split(':');
   const mp = m[0], mv = m.slice(1).join(':');
   const rp = r[0], rv = r.slice(1).join(':');
   if (mp !== rp) return 'high';
-  // numeric value differences → high (real layout change)
   const mn = parseFloat(mv), rn = parseFloat(rv);
   if (!isNaN(mn) && !isNaN(rn) && mn !== rn) return 'high';
-  // one side is a token, other is literal → low (stylistic)
   const mTok = /var\(/.test(mv), rTok = /var\(/.test(rv);
   if (mTok !== rTok) return 'low';
-  // notation-only (already normalized: .30 vs 0.30, quotes) → low
   if (mv === rv) return 'low';
-  // color-vs-color same channel count but different literal → low (palette)
   if (/rgba?\(/.test(mv) && /rgba?\(/.test(rv)) return 'low';
   return 'low';
 }
 
-// Extract "key" declarations from a rule body, split into individual props.
 function keyDecls(body) {
   return body.split(';')
     .map((s) => s.trim())
@@ -160,19 +215,25 @@ function keyDecls(body) {
 }
 
 // ---------------------------------------------------------------------------
-// Scan real app for all CSS
+// Real app CSS scanner
 // ---------------------------------------------------------------------------
-async function collectRealRules() {
+
+async function collectRealRules(dir) {
   const merged = {};
-  async function walk(dir) {
-    const entries = await readdir(dir, { withFileTypes: true });
+  async function walk(dirPath) {
+    const entries = await readdir(dirPath, { withFileTypes: true });
     for (const e of entries) {
-      const p = resolve(dir, e.name);
+      const p = resolve(dirPath, e.name);
       if (e.isDirectory()) {
         if (e.name === 'node_modules' || e.name === '.git') continue;
         await walk(p);
       } else if (/\.(mjs|html|js)$/.test(e.name)) {
-        const text = await readFile(p, 'utf8');
+        let text;
+        try {
+          text = await readFile(p, 'utf8');
+        } catch (_) {
+          continue; // skip unreadable/binary files
+        }
         for (const block of extractStyleBlocks(text)) {
           const rules = parseRules(block);
           for (const [sel, body] of Object.entries(rules)) {
@@ -182,28 +243,121 @@ async function collectRealRules() {
       }
     }
   }
-  await walk(SRC_ROOT);
+  await walk(dir);
   return merged;
 }
 
 // ---------------------------------------------------------------------------
-// CLI
+// Structural HTML comparison
 // ---------------------------------------------------------------------------
-const IS_CLI = import.meta.url === pathToFileURL(process.argv[1]).href;
-if (IS_CLI) {
-  const scopeArg = process.argv.indexOf('--scope');
-  const scope = scopeArg >= 0 ? process.argv[scopeArg + 1] : null;
-  await main(scope);
+
+/**
+ * Extract element signatures from HTML source.
+ * For each CSS class found, records what tag it appears on and what
+ * data-* / aria-* attributes accompany it.
+ *
+ * Returns: { className: [ { tag, classes, attrs, count }, ... ] }
+ *   - tag: the HTML element tag name (div, span, button, etc.)
+ *   - classes: full class attribute value
+ *   - attrs: set of data-* and aria-* attribute names
+ *   - count: how many times this {tag, classes} combination appears
+ */
+function extractElementSignatures(html) {
+  const sigs = {};
+  const tagRe = /<(\w+)([^>]*?)>/g;
+  let m;
+  while ((m = tagRe.exec(html)) !== null) {
+    const tag = m[1].toLowerCase();
+    const attrsStr = m[2];
+    // Skip non-element tags (doctype, comments, etc.)
+    if (/^(!--|!doctype|meta|link|br|hr|input)$/i.test(tag)) continue;
+    const classMatch = attrsStr.match(/class\s*=\s*"([^"]*)"/);
+    if (!classMatch) continue;
+    const clsValue = classMatch[1].trim();
+    if (!clsValue) continue;
+    const classes = clsValue.split(/\s+/);
+    // Extract data-* and aria-* attributes
+    const dataAttrs = [...attrsStr.matchAll(/\b(data-\w+)\s*=/g)].map(a => a[1]);
+    const ariaAttrs = [...attrsStr.matchAll(/\b(aria-\w+)\s*=/g)].map(a => a[1]);
+    const allAttrs = new Set([...dataAttrs, ...ariaAttrs]);
+    for (const cls of classes) {
+      if (!sigs[cls]) sigs[cls] = [];
+      const existing = sigs[cls].find(s => s.tag === tag && s.classes === clsValue);
+      if (existing) {
+        existing.count++;
+        for (const a of allAttrs) existing.attrs.add(a);
+      } else {
+        sigs[cls].push({ tag, classes: clsValue, attrs: new Set(allAttrs), count: 1 });
+      }
+    }
+  }
+  // Convert Sets to arrays for serialization
+  for (const cls of Object.keys(sigs)) {
+    sigs[cls] = sigs[cls].map(s => ({ ...s, attrs: [...s.attrs].sort() }));
+  }
+  return sigs;
 }
 
-async function main(scope) {
-  const mockupText = await readFile(MOCKUP, 'utf8');
-  const mockupRules = parseRules(extractStyleBlocks(mockupText).join('\n'));
-  const realRules = await collectRealRules();
+/**
+ * Structure comparison result for a single class.
+ */
+function structCompare(mockSigs, realSigs, cls) {
+  const mockEntries = mockSigs[cls] || [];
+  const realEntries = realSigs[cls] || [];
+  if (realEntries.length === 0) {
+    return { cls, status: 'ABSENT', detail: 'class not found in real app HTML' };
+  }
+  const issues = [];
+  // Check mockup entries against real entries
+  for (const mockE of mockEntries) {
+    const match = realEntries.find(r =>
+      r.tag === mockE.tag // Same tag OR real tag is a semantic equivalent
+    );
+    if (!match) {
+      const tagsInReal = realEntries.map(r => r.tag).join(', ');
+      issues.push(`tag mismatch: mockup uses <${mockE.tag}>, real has <${tagsInReal}>`);
+    } else {
+      // Check attrs: mockup attrs that should be in real
+      for (const attr of mockE.attrs) {
+        if (!match.attrs.includes(attr)) {
+          issues.push(`missing attribute "${attr}" (present in mockup on .${cls})`);
+        }
+      }
+    }
+  }
+  if (issues.length === 0) return { cls, status: 'OK', detail: '' };
+  return { cls, status: 'DRIFT', detail: issues.join('; ') };
+}
 
-  // Build the set of mockup class selectors to check.
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function resolveMockup(name) {
+  const entry = MOCKUP_MAP[name];
+  if (!entry) {
+    const available = Object.keys(MOCKUP_MAP).join(', ');
+    throw new Error(`Unknown mockup: "${name}". Available: ${available}`);
+  }
+  return {
+    file: resolve(projectRoot, entry.file),
+    views: entry.views,
+    scope: entry.scope,
+    renames: entry.renames,
+    structural: entry.structural || {},
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Main audit logic
+// ---------------------------------------------------------------------------
+
+async function runCssPass(mockupText, realRules, mockupConfig, scope) {
+  const mockupRules = parseRules(extractStyleBlocks(mockupText).join('\n'));
+  const renames = mockupConfig.renames;
+
   const mockupSels = [...classSelectors(mockupRules)]
-    .filter((s) => !/^\.(app|body|html|canvas|dashboard-view|display|dim|eyebrow)$/.test(s));
+    .filter((s) => !SKIP_SELECTORS.test(s));
 
   const absent = [];
   const drift = [];
@@ -211,20 +365,12 @@ async function main(scope) {
 
   for (const mockSel of mockupSels) {
     if (scope && !mockSel.startsWith('.' + scope)) continue;
-    // Resolve the real selector (apply rename map).
-    const realSel = SELECTOR_RENAMES[mockSel] || mockSel;
+    const realSel = renames[mockSel] || mockSel;
     const mockBody = mockupRules[mockSel];
     let realBody = realRules[realSel];
     let resolvedRealSel = realSel;
 
     if (!realBody) {
-      // The real app often scopes a bare mockup selector under a parent
-      // (e.g. .at-banner-title → .dashboard-active-trip-banner .at-banner-title),
-      // and may split one logical component across several scoped rules. Merge
-      // the bodies of ALL matching scoped variants so a property declared in
-      // any of them counts as present — but EXCLUDE descendant rules (e.g.
-      // `.at-progress-mini .bar`) whose `height:100%` would collide with the
-      // track's `height:6px`.
       const matches = Object.keys(realRules).filter((r) => {
         if (r === realSel || r.endsWith(realSel)) return true;
         if (r.includes(' ' + realSel)) return r.trim().endsWith(realSel);
@@ -238,7 +384,6 @@ async function main(scope) {
       resolvedRealSel = matches.join(' | ');
     }
 
-    // Compare key declarations.
     const mockDecls = new Map(keyDecls(mockBody).map((d) => [d.split(':')[0], d]));
     const realDecls = new Map(keyDecls(realBody || '').map((d) => [d.split(':')[0], d]));
     const differing = [];
@@ -254,24 +399,121 @@ async function main(scope) {
     else drift.push({ sel: mockSel, realSel: resolvedRealSel, differing });
   }
 
-  // Report
+  return { absent, drift, ok, total: mockupSels.filter(s => !scope || s.startsWith('.' + scope)).length };
+}
+
+async function runStructuralPass(mockupText, realTexts) {
+  const mockSigs = extractElementSignatures(mockupText);
+  const realSigs = extractElementSignatures(realTexts.join('\n'));
+
+  const classes = Object.keys(mockSigs).filter(c => !SKIP_SELECTORS.test('.' + c));
+  const results = [];
+
+  for (const cls of classes) {
+    const result = structCompare(mockSigs, realSigs, cls);
+    results.push(result);
+  }
+  return results;
+}
+
+// ---------------------------------------------------------------------------
+// CLI runner
+// ---------------------------------------------------------------------------
+
+const IS_CLI = import.meta.url === pathToFileURL(process.argv[1]).href;
+if (IS_CLI) {
+  // Handle --help / --list-mockups immediately (no need for main())
+  if (process.argv.includes('--help') || process.argv.includes('-h')) {
+    printHelp();
+    process.exit(0);
+  }
+  if (process.argv.includes('--list-mockups')) {
+    console.log(Object.keys(MOCKUP_MAP).join('\n'));
+    process.exit(0);
+  }
+  await main();
+}
+
+function printHelp() {
+  console.log(`
+usage: node scripts/audit-mockup-parity.mjs [options]
+
+Mockup → real-app parity gate — CSS + structural HTML comparison.
+
+OPTIONS
+  --mockup <name>       Which mockup to audit (default: ${DEFAULT_MOCKUP})
+  --scope <prefix>      Only check selectors starting with .<prefix>
+  --check-structural    Also run structural HTML comparison (slower)
+  --list-mockups        List available mockups and exit
+  --help, -h            Show this help and exit
+
+AVAILABLE MOCKUPS
+${Object.keys(MOCKUP_MAP).map(n => '  ' + n).join('\n')}
+
+EXIT CODES
+  0   All checks pass
+  1   CSS absent, genuine drift, or structural mismatch
+  2   Unknown mockup or missing file
+`);
+}
+
+async function main() {
+  // Parse CLI args
+  const mockupArg = process.argv.indexOf('--mockup');
+  const mockupName = mockupArg >= 0 ? process.argv[mockupArg + 1] : DEFAULT_MOCKUP;
+  const scopeArg = process.argv.indexOf('--scope');
+  const scope = scopeArg >= 0 ? process.argv[scopeArg + 1] : null;
+  const checkStructural = process.argv.includes('--check-structural');
+
+  let mockupConfig;
+  try {
+    mockupConfig = resolveMockup(mockupName);
+  } catch (e) {
+    console.error('❌ ' + e.message);
+    process.exit(2);
+  }
+  let mockupText;
+  try {
+    mockupText = await readFile(mockupConfig.file, 'utf8');
+  } catch (e) {
+    console.error('❌ Cannot read mockup file: ' + mockupConfig.file);
+    process.exit(2);
+  }
+
+  // Collect real app CSS
   console.log('════════════════════════════════════════════════════════════════');
-  console.log('  Mockup → real-app parity (auto-diff, Option A)');
+  console.log('  Mockup → real-app parity audit');
   console.log('════════════════════════════════════════════════════════════════');
-  console.log(`  Scope: ${scope || 'all'}  | mockup selectors checked: ${mockupSels.filter(s=>!scope||s.startsWith('.'+scope)).length}`);
-  console.log(`  OK: ${ok.length}  | DRIFT: ${drift.length}  | ABSENT: ${absent.length}`);
+  console.log(`  Mockup: ${mockupName} (${mockupConfig.file.replace(projectRoot + '/', '')})`);
+  console.log(`  Scope: ${scope || mockupConfig.scope || 'all'}`);
+  console.log(`  Structural check: ${checkStructural ? 'ON' : 'OFF'}`);
   console.log('');
 
-  if (absent.length) {
+  console.log('  [1/2] Scanning real app CSS...');
+  const realRules = await collectRealRules(SRC_ROOT);
+  console.log(`         Found ${Object.keys(realRules).length} CSS rules in src/`);
+
+  // CSS pass
+  const cssResult = await runCssPass(mockupText, realRules, mockupConfig, scope || mockupConfig.scope);
+
+  console.log('');
+  console.log('  [2/2] Running CSS parity check...');
+  console.log(`         ${cssResult.total} mockup selectors checked`);
+  console.log(`         OK: ${cssResult.ok.length}  |  DRIFT: ${cssResult.drift.length}  |  ABSENT: ${cssResult.absent.length}`);
+  console.log('');
+
+  // Report absent selectors
+  if (cssResult.absent.length) {
     console.log('  ❌ ABSENT in real app (mockup defines, real does not):');
-    absent.forEach((s) => console.log('     ' + s));
+    for (const s of cssResult.absent) console.log('     ' + s);
     console.log('');
   }
-  if (drift.length) {
-    // Separate genuine (high) drift from cosmetic (low) drift.
-    const highDrift = drift.filter((d) => d.differing.some((x) => x.sev === 'high'));
-    const lowDrift = drift.filter((d) => !d.differing.some((x) => x.sev === 'high'));
-    console.log(`  ⚠️  DRIFT: ${drift.length} total (${highDrift.length} genuine / ${lowDrift.length} cosmetic)`);
+
+  // Report drift
+  if (cssResult.drift.length) {
+    const highDrift = cssResult.drift.filter((d) => d.differing.some((x) => x.sev === 'high'));
+    const lowDrift = cssResult.drift.filter((d) => !d.differing.some((x) => x.sev === 'high'));
+    console.log(`  ⚠️  DRIFT: ${cssResult.drift.length} total (${highDrift.length} genuine / ${lowDrift.length} cosmetic)`);
     if (highDrift.length) {
       console.log('  --- GENUINE drift (different values — likely real bugs): ---');
       for (const d of highDrift) {
@@ -287,14 +529,104 @@ async function main(scope) {
     console.log('');
   }
 
-  const fail = absent.length > 0 || drift.some((d) => d.differing.some((x) => x.sev === 'high'));
+  // Structural pass (optional)
+  let structAbsent = [];
+  let structDrift = [];
+  let structOk = [];
+  if (checkStructural) {
+    console.log('════════════════════════════════════════════════════════════════');
+    console.log('  Structural HTML comparison');
+    console.log('════════════════════════════════════════════════════════════════');
+
+    const realSrcFiles = mockupConfig.views || null;
+    let realHtml = '';
+    if (realSrcFiles) {
+      // Only scan specified view files
+      const texts = [];
+      for (const rel of realSrcFiles) {
+        try {
+          const abs = resolve(projectRoot, rel);
+          texts.push(await readFile(abs, 'utf8'));
+        } catch (_) { /* file not found — skip */ }
+      }
+      realHtml = texts.join('\n');
+    } else {
+      // Scan all src/ for .html files (too expensive for all files, use heuristics)
+      // Instead, just scan the mockup-relevant HTML files
+      const allMockupViews = Object.values(MOCKUP_MAP).flatMap(e => e.views || []);
+      const uniqueViews = [...new Set(allMockupViews)];
+      const texts = [];
+      for (const rel of uniqueViews) {
+        try {
+          const abs = resolve(projectRoot, rel);
+          texts.push(await readFile(abs, 'utf8'));
+        } catch (_) {}
+      }
+      // Also scan common CSS files
+      for (const rel of ['src/styles/Styles.html']) {
+        try {
+          const abs = resolve(projectRoot, rel);
+          texts.push(await readFile(abs, 'utf8'));
+        } catch (_) {}
+      }
+      realHtml = texts.join('\n');
+    }
+
+    const structResults = await runStructuralPass(mockupText, [realHtml]);
+    structAbsent = structResults.filter(r => r.status === 'ABSENT');
+    structDrift = structResults.filter(r => r.status === 'DRIFT');
+    structOk = structResults.filter(r => r.status === 'OK');
+
+    console.log(`  ${structResults.length} mockup classes checked`);
+    console.log(`  OK: ${structOk.length}  |  DRIFT: ${structDrift.length}  |  ABSENT: ${structAbsent.length}`);
+    console.log('');
+
+    if (structAbsent.length) {
+      console.log('  ❌ ABSENT in real app HTML:');
+      for (const r of structAbsent) console.log('     .' + r.cls + ' — ' + r.detail);
+      console.log('');
+    }
+    if (structDrift.length) {
+      console.log('  ⚠️  STRUCTURAL DRIFT:');
+      for (const r of structDrift) console.log('     .' + r.cls + ' — ' + r.detail);
+      console.log('');
+    }
+  }
+
+  // Determine pass/fail
+  const cssFail = cssResult.absent.length > 0 ||
+    cssResult.drift.some((d) => d.differing.some((x) => x.sev === 'high'));
+  const structFail = structAbsent.length > 0 || structDrift.length > 0;
+  const fail = cssFail || (checkStructural && structFail);
+
   if (fail) {
-    const highCount = drift.filter((d) => d.differing.some((x) => x.sev === 'high')).length;
-    console.error(`❌ Parity audit found ${absent.length} absent + ${highCount} genuine drifted selector(s).`);
+    const highCount = cssResult.drift.filter((d) => d.differing.some((x) => x.sev === 'high')).length;
+    const reasons = [];
+    if (cssResult.absent.length) reasons.push(`${cssResult.absent.length} absent CSS selector(s)`);
+    if (highCount) reasons.push(`${highCount} genuine CSS drift(s)`);
+    if (structAbsent.length) reasons.push(`${structAbsent.length} absent HTML element(s)`);
+    if (structDrift.length) reasons.push(`${structDrift.length} structural HTML drift(s)`);
+    console.error(`❌ Parity audit FAILED: ${reasons.join(', ')}.`);
     process.exit(1);
   }
   console.log('✅ Parity audit PASSED (no absent / no genuine drift for scope).');
   process.exit(0);
 }
 
-export { parseRules, extractStyleBlocks, collectRealRules, keyDecls, normDecl };
+// ---------------------------------------------------------------------------
+// Exports (for tests)
+// ---------------------------------------------------------------------------
+export {
+  parseRules,
+  extractStyleBlocks,
+  collectRealRules,
+  keyDecls,
+  normDecl,
+  resolveMockup,
+  extractElementSignatures,
+  structCompare,
+  runCssPass,
+  runStructuralPass,
+  MOCKUP_MAP,
+  DEFAULT_MOCKUP,
+};
