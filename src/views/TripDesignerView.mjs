@@ -58,7 +58,10 @@ var HEADER_TEMPLATE = `
     <div class="peak" aria-hidden="true">🗺️</div>
     <div style="flex: 1; min-width: 0;">
       <h1 id="td-title" data-i18n="designer.header.title">PLAN YOUR NEXT ADVENTURE</h1>
-      <div class="sub" data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</div>
+      <div class="sub" style="display: flex; align-items: center; gap: 10px;">
+        <span data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</span>
+        <span class="draft-pill" id="td-draft-pill" hidden aria-hidden="true"><span aria-hidden="true">📝</span> <span data-i18n="designer.header.draftSaved">Draft auto-saved</span></span>
+      </div>
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
     </div>
     <div class="quick-acts">
@@ -166,6 +169,7 @@ var HEADER_TEMPLATE = `
           <button type="button" class="td-loc-icon-btn" id="td-dest-map" aria-label="Pick destination on map" title="Pick destination on map">🗺️</button>
         </div>
         <div class="td-location-msg" id="td-dest-msg" hidden aria-hidden="true"></div>
+        <button type="button" class="td-loc-icon-btn" id="td-add-dest" aria-label="Add destination" title="Add destination" style="display: block; width: 100%; margin-top: 8px; border-radius: 8px; font-size: 10px; font-weight: 700; opacity: 0.8;">+ Add Destination</button>
       </div>
     </div>
   </section>
@@ -256,6 +260,13 @@ var WHO_TEMPLATE = `
         <label class="td-field-label" for="td-start" data-i18n="designer.when.startLabel">Trip Start Date & Time</label>
         <input type="datetime-local" id="td-start" class="td-form-input" data-field="startDate" />
         <div class="td-date-hint" id="td-date-hint">📅 Pick a future date</div>
+        <div class="td-date-presets" id="td-date-presets">
+          <button type="button" class="td-preset-chip" data-date-offset="0">Today</button>
+          <button type="button" class="td-preset-chip" data-date-offset="1">Tomorrow</button>
+          <button type="button" class="td-preset-chip" data-date-offset="2">In 2 Days</button>
+          <button type="button" class="td-preset-chip" data-date-offset="7">Next Week</button>
+          <button type="button" class="td-preset-chip" data-date-offset="30">Next Month</button>
+        </div>
         <div class="when-quick-info" id="when-quick-info" style="display: flex; gap: 8px; margin-top: 8px;"></div>
       </div>
       <div>
@@ -940,6 +951,9 @@ function tdWireHeader(canvasEl) {
             savedAt: new Date().toISOString(),
           };
           window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
+          // PR-TD.4: Show draft pill after save.
+          var pill = canvasEl.querySelector('#td-draft-pill');
+          if (pill) { pill.hidden = false; pill.setAttribute('aria-hidden', 'false'); }
         } catch (_) { /* quota exceeded — non-critical */ }
       }
       // A.9 PR-N — notify the topbar Draft pill (ChromeMounts.mjs polls this).
@@ -1213,6 +1227,16 @@ function tdWireWhere(canvasEl) {
   if (destMap && typeof destMap.addEventListener === 'function') {
     destMap.addEventListener('click', function () {
       tdOpenMapLocationPicker(canvasEl, 'destination');
+    });
+  }
+  // PR-TD.4: +Add Destination button — reveals the destination container.
+  var addDest = canvasEl.querySelector('#td-add-dest');
+  var destContainer = canvasEl.querySelector('#td-dest-container');
+  if (addDest && typeof addDest.addEventListener === 'function' && destContainer) {
+    addDest.addEventListener('click', function () {
+      var isHidden = destContainer.style.display === 'none';
+      destContainer.style.display = isHidden ? '' : 'none';
+      addDest.textContent = isHidden ? '✕ Remove Destination' : '+ Add Destination';
     });
   }
 }
@@ -1566,6 +1590,26 @@ function tdWireWhen(canvasEl) {
       tdRefreshDateHint(canvasEl, start.value);
     });
   }
+  // PR-TD.4: Date presets — quick chips set the start date to today+N days.
+  var datePresets = canvasEl.querySelectorAll('#td-date-presets .td-preset-chip');
+  for (var di = 0; di < datePresets.length; di++) {
+    (function (chip) {
+      chip.addEventListener('click', function () {
+        var offset = parseInt(chip.getAttribute('data-date-offset'), 10) || 0;
+        var d = new Date(Date.now() + offset * 86400000);
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        var iso = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T06:00';
+        var start = canvasEl.querySelector('#td-start');
+        if (start) start.value = iso;
+        tdSetField(canvasEl, 'startDate', iso);
+        tdRefreshDateHint(canvasEl, iso);
+        // Toggle active chip.
+        for (var dj = 0; dj < datePresets.length; dj++) datePresets[dj].classList.remove('active');
+        chip.classList.add('active');
+      });
+    })(datePresets[di]);
+  }
+
   const slider = canvasEl.querySelector('#td-duration');
   if (slider && typeof slider.addEventListener === 'function') {
     slider.addEventListener('click', function (ev) {
