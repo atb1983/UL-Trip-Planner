@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trip Dialed — Add Favourite flow (mock)</title>
+  <style>
+    :root {
+      --bg-dark: hsl(210,10%,8%); --bg-mid: hsl(210,15%,12%); --bg-card: hsl(210,12%,15%);
+      --text-primary:#f8fafc; --text-secondary:#94a3b8; --text-tertiary:#64748b;
+      --accent:#06b6d4; --accent-blue:#3b82f6; --accent-purple:#a78bfa;
+      --success:#10b981; --warning:#f59e0b; --critical:#ef4444;
+      --border:rgba(255,255,255,0.08); --border-strong:rgba(255,255,255,0.12);
+      --glass-strong:rgba(7,10,19,0.75); --radius:12px; --radius-lg:16px; --radius-xl:20px;
+      --shadow-card:0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg-dark); color:var(--text-primary); font-family:'Inter',system-ui,sans-serif; padding:24px; }
+
+    /* ── Sheet (reuses dashboard_mockup .rail-sheet chrome) ── */
+    .rail-sheet { position:relative; width:480px; max-width:100%; margin:0 auto 28px; background:var(--glass-strong); border:1px solid var(--border); border-radius:var(--radius-xl); box-shadow:var(--shadow-card); overflow:hidden; }
+    .rail-sheet-head { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); }
+    .rail-sheet-head .h { display:flex; align-items:center; gap:10px; font-family:'Outfit'; font-weight:800; font-size:16px; }
+    .rail-sheet-head .h .sub { font-size:11px; font-weight:600; color:var(--text-secondary); }
+    .rail-sheet-head .actions { display:flex; gap:8px; }
+    .rail-sheet-close { width:30px; height:30px; background:rgba(255,255,255,0.06); border:1px solid var(--border); color:var(--text-secondary); border-radius:8px; cursor:pointer; font-size:13px; }
+    .rail-sheet-body { padding:18px 20px 28px; }
+
+    /* ── Search + suggestions (from set-location pattern) ── */
+    .loc-search { display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.10); border-radius:10px; padding:0 12px; height:44px; }
+    .loc-search-ico { font-size:16px; }
+    .loc-search-input { flex:1; background:transparent; border:none; outline:none; color:var(--text-primary); font-size:13px; font-family:inherit; }
+    .loc-search-input::placeholder { color:var(--text-tertiary); }
+    .loc-use-me { width:100%; margin-top:10px; background:rgba(6,182,212,0.10); border:1px solid rgba(6,182,212,0.30); color:var(--accent); border-radius:10px; padding:11px; font-weight:700; font-size:12px; cursor:pointer; }
+    .loc-list { display:flex; flex-direction:column; gap:8px; margin-top:6px; }
+    .loc-item { display:flex; align-items:center; gap:10px; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px; padding:10px 12px; cursor:pointer; text-align:left; color:inherit; font-family:inherit; }
+    .loc-item:hover { border-color:rgba(255,255,255,0.18); }
+    .loc-item-ico { font-size:18px; }
+    .loc-item-body { flex:1; min-width:0; }
+    .loc-item-name { font-weight:700; font-size:13px; }
+    .loc-item-meta { font-size:10.5px; color:var(--text-secondary); }
+    .loc-item-add { font-size:10px; font-weight:800; color:var(--accent); text-transform:uppercase; letter-spacing:.5px; }
+
+    .loc-map-placeholder { height:200px; border-radius:12px; border:1px solid var(--border); background:#0b0f19; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--text-tertiary); gap:6px; font-size:13px; }
+
+    /* ── Location-not-set banner (the gate) ── */
+    .loc-gate { display:flex; align-items:flex-start; gap:10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.30); border-radius:12px; padding:12px 14px; margin-bottom:16px; }
+    .loc-gate-ico { font-size:18px; }
+    .loc-gate-body { flex:1; }
+    .loc-gate-title { font-weight:800; font-size:13px; color:#fcd34d; }
+    .loc-gate-sub { font-size:11.5px; color:var(--text-secondary); margin-top:2px; line-height:1.4; }
+    .loc-gate-btn { margin-top:8px; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.35); color:#fcd34d; border-radius:8px; padding:7px 12px; font-weight:700; font-size:11px; cursor:pointer; }
+
+    /* ── Save favourite form ── */
+    .fav-form { margin-top:16px; display:flex; flex-direction:column; gap:12px; }
+    .fav-field label { display:block; font-size:10px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary); margin-bottom:6px; }
+    .fav-input { width:100%; height:44px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.10); border-radius:10px; color:var(--text-primary); font-size:13px; padding:0 12px; font-family:inherit; outline:none; }
+    .fav-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(6,182,212,0.10); }
+    .fav-tags { display:flex; gap:6px; flex-wrap:wrap; }
+    .fav-tag { background:rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:99px; padding:4px 10px; font-size:10px; color:var(--text-secondary); cursor:pointer; }
+    .fav-tag.on { background:rgba(167,139,250,0.12); border-color:rgba(167,139,250,0.35); color:var(--accent-purple); }
+    .btn-primary { background:linear-gradient(135deg,var(--accent) 0%,var(--accent-blue) 100%); color:#fff; border:none; border-radius:10px; padding:12px 16px; font-weight:800; font-size:13px; cursor:pointer; }
+    .btn-primary:disabled { opacity:.4; cursor:not-allowed; }
+
+    .cap { max-width:520px; margin:0 auto 8px; color:var(--text-tertiary); font-size:12px; }
+    .cap b { color:var(--text-secondary); }
+  </style>
+</head>
+<body>
+
+  <p class="cap"><b>Mock 1 — Add Favourite (location already set):</b> search/pick a place, tag it, save. Standard happy path.</p>
+  <div class="rail-sheet" aria-label="Add favourite">
+    <div class="rail-sheet-head">
+      <div class="h">⭐ Add favourite <span class="sub">Save a trailhead, camp, or viewpoint</span></div>
+      <div class="actions"><button class="rail-sheet-close" aria-label="Close">✕</button></div>
+    </div>
+    <div class="rail-sheet-body">
+      <div class="loc-search">
+        <span class="loc-search-ico">🔎</span>
+        <input class="loc-search-input" placeholder="Search city, trailhead, or coordinates…" aria-label="Search location" />
+      </div>
+      <button class="loc-use-me" data-set-home="My current location">📡 Use my current location</button>
+      <div class="loc-list">
+        <button class="loc-item" data-name="Mt Whitney Trailhead"><span class="loc-item-ico">⛰️</span><span class="loc-item-body"><span class="loc-item-name">Mt Whitney Trailhead</span><span class="loc-item-meta">📍 36.58°N · 118.29°W · Lone Pine</span></span><span class="loc-item-add">Pick</span></button>
+        <button class="loc-item" data-name="Enchantments TH"><span class="loc-item-ico">🏕️</span><span class="loc-item-body"><span class="loc-item-name">Enchantments TH</span><span class="loc-item-meta">📍 47.47°N · 120.79°W · Wenatchee NF</span></span><span class="loc-item-add">Pick</span></button>
+      </div>
+
+      <div class="fav-form">
+        <div class="fav-field">
+          <label>Name</label>
+          <input class="fav-input" value="Mt Whitney Trailhead" />
+        </div>
+        <div class="fav-field">
+          <label>Tags</label>
+          <div class="fav-tags">
+            <span class="fav-tag on">⛰️ Peak</span>
+            <span class="fav-tag">🏞️ Park</span>
+            <span class="fav-tag">🏕️ Permit</span>
+            <span class="fav-tag">🥾 Day hike</span>
+          </div>
+        </div>
+        <button class="btn-primary">💾 Save favourite</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="cap"><b>Mock 2 — Add Favourite (location NOT set):</b> the gate banner appears at the top. Clicking "Set my location" opens the Set home base right-panel (reuses <code>sheet-set-location</code>). Once set, the gate clears and the form is enabled.</p>
+  <div class="rail-sheet" aria-label="Add favourite — no location">
+    <div class="rail-sheet-head">
+      <div class="h">⭐ Add favourite <span class="sub">Save a trailhead, camp, or viewpoint</span></div>
+      <div class="actions"><button class="rail-sheet-close" aria-label="Close">✕</button></div>
+    </div>
+    <div class="rail-sheet-body">
+      <div class="loc-gate">
+        <span class="loc-gate-ico">📍</span>
+        <div class="loc-gate-body">
+          <div class="loc-gate-title">No home base set</div>
+          <div class="loc-gate-sub">Favourites use your location for nearby trails &amp; weather. Set it first — it takes 10 seconds.</div>
+          <button class="loc-gate-btn" onclick="document.getElementById('setloc').style.display='block'">📍 Set my location</button>
+        </div>
+      </div>
+
+      <div class="loc-search">
+        <span class="loc-search-ico">🔎</span>
+        <input class="loc-search-input" placeholder="Search city, trailhead, or coordinates…" aria-label="Search location" disabled />
+      </div>
+      <div class="fav-form" style="opacity:.5; pointer-events:none;">
+        <div class="fav-field"><label>Name</label><input class="fav-input" placeholder="Pick a place first…" disabled /></div>
+        <button class="btn-primary" disabled>💾 Save favourite</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="cap"><b>Mock 3 — Set home base right-panel (reused, opened from the gate):</b> identical to <code>sheet-set-location</code> in dashboard_mockup.html. On "Set", it closes and the Add Favourite gate clears.</p>
+  <div class="rail-sheet" id="setloc" style="display:none;" aria-label="Set home base">
+    <div class="rail-sheet-head">
+      <div class="h">📍 Set home base <span class="sub">Used for weather &amp; nearby trails</span></div>
+      <div class="actions"><button class="rail-sheet-close" aria-label="Close" onclick="document.getElementById('setloc').style.display='none'">✕</button></div>
+    </div>
+    <div class="rail-sheet-body">
+      <div class="loc-search">
+        <span class="loc-search-ico">🔎</span>
+        <input class="loc-search-input" placeholder="Search city, trailhead, or coordinates…" aria-label="Search location" />
+      </div>
+      <button class="loc-use-me">📡 Use my current location</button>
+      <div class="loc-list">
+        <button class="loc-item"><span class="loc-item-ico">⛰️</span><span class="loc-item-body"><span class="loc-item-name">Mt Whitney, CA</span><span class="loc-item-meta">📍 36.58°N · 118.29°W · Lone Pine</span></span><span class="loc-item-add">Set</span></button>
+        <button class="loc-item"><span class="loc-item-ico">🌲</span><span class="loc-item-body"><span class="loc-item-name">Yosemite Valley, CA</span><span class="loc-item-meta">📍 37.74°N · 119.59°W</span></span><span class="loc-item-add">Set</span></button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

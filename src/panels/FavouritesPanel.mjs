@@ -163,11 +163,12 @@ function _favouritesPanelBuildBodyHtml(props) {
     }
     html += '</div>';
   } else {
-    // Empty state matching mockup .sheet-empty-state
+    // Empty state matching mockup .sheet-empty-state (with Add CTA)
     html += '<div class="sheet-empty-state fav-empty" id="fav-empty" style="text-align:center;padding:32px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:180px;flex:1">'
       +   '<span aria-hidden="true" style="font-size:40px;opacity:.55;display:block">⭐</span>'
       +   '<h3 style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;margin:0;color:#f8fafc">No favourites saved</h3>'
       +   '<p style="font-size:12px;color:#94a3b8;margin:0;max-width:320px;line-height:1.5">Save locations from the map or trip planner to build your favourites list.</p>'
+      +   '<button type="button" id="fav-empty-add" class="sheet-empty-state-btn" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-family:inherit;font-weight:800;font-size:11.5px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.4);transition:all .15s ease"><span aria-hidden="true" style="font-size:13px;line-height:1">➕</span> Add your first favourite</button>'
       + '</div>';
   }
 
@@ -209,6 +210,7 @@ function _favouritesPanelBuildBodyHtml(props) {
       + '<span aria-hidden="true" style="font-size:40px;opacity:.55;display:block">⭐</span>'
       + '<h3 style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;margin:0;color:#f8fafc">No favourites saved</h3>'
       + '<p style="font-size:12px;color:#94a3b8;margin:0;max-width:320px;line-height:1.5">Save locations from the map or trip planner to build your favourites list.</p>'
+      + '<button type="button" class="sheet-empty-state-btn fav-empty-add" style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:10px;padding:10px 14px;font-family:inherit;font-weight:800;font-size:11.5px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.4);transition:all .15s ease"><span aria-hidden="true" style="font-size:13px;line-height:1">➕</span> Add your first favourite</button>'
       + '</div>';
   }
   html += '</div></div>'; // close inner flex .sheet-full-only
@@ -278,6 +280,20 @@ function favouritesPanelMount(slotEl, props) {
       } catch (err) { console.warn('[FavouritesPanel] open-full click threw:', err); }
     });
   }
+
+  // Empty-state "Add" CTA — opens the V2 Favourites panel to add a location.
+  // Use class selector (not id) because both .sheet-condensed and .sheet-full-only
+  // empty states have this button; only one is visible at a time.
+  var addBtns = slotEl.querySelectorAll('.fav-empty-add');
+  addBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      try {
+        if (typeof window.globalOpenFavouritesPanelInline === 'function') {
+          window.globalOpenFavouritesPanelInline();
+        }
+      } catch (err) { console.warn('[FavouritesPanel] empty-add click threw:', err); }
+    });
+  });
 
   // Subscribe to appDataStore for async-load re-render
   try {
