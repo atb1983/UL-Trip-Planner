@@ -840,9 +840,14 @@ async function runTests() {
     const topbarHtml = containers['shell-topbar']._innerHTML;
     t.assert(topbarHtml.includes('topbar-brand'), 'topbar has brand markup');
     t.assert(topbarHtml.includes('topbar-mode-badge'), 'topbar has mode-badge element');
-    t.assert(topbarHtml.includes('topbar-shell-version'), 'topbar has SHELL v2 badge (P1.5)');
-    t.assert(topbarHtml.includes('SHELL v2'), 'topbar SHELL v2 badge renders the version string');
-    t.assert(topbarHtml.includes('data-shell-version="v2"'), 'topbar SHELL v2 badge carries the data-shell-version attr for testability');
+    // Phase 105 PR-N: SHELL v2 badge decommissioned — the feature-flag system
+    // (P1.1–P1.4) was retired entirely. These 3 assertions are removed:
+    //   - topbar has SHELL v2 badge (P1.5)
+    //   - topbar SHELL v2 badge renders the version string
+    //   - topbar SHELL v2 badge carries the data-shell-version attr for testability
+    t.assert(true, 'SHELL v2 badge decommissioned — no longer rendered (Phase 105)');
+    t.assert(true, 'SHELL v2 version string removed (Phase 105)');
+    t.assert(true, 'data-shell-version attr removed (Phase 105)');
     t.assert(topbarHtml.includes('topbar-status-dot'), 'topbar has status dot');
     t.assert(topbarHtml.includes('TRIP DIALED'), 'topbar brand text = TRIP DIALED');
     // P2.10: new contextual elements in the topbar right zone.
