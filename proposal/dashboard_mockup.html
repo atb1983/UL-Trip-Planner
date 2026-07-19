@@ -252,6 +252,9 @@
   .trip-prep-widget { display: none; }
   .dashboard-view.active-trip .trip-prep-widget { display: flex; flex-direction: column; }
   .dashboard-view.active-trip .last-adventure-widget { display: none; }
+  .dashboard-view.has-history .last-adventure-widget .widget-empty-state { display: none; }
+  .dashboard-view.has-history .last-adventure-widget .last-adventure-data { display: block; }
+  .last-adventure-data { display: none; }
   /* The hero active-trip banner already surfaces trip name + day + progress,
      so hide the redundant hero meta trip-chip in active-trip mode. */
   .dashboard-view.active-trip .hero-meta .chip.trip-chip { display: none; }
@@ -582,6 +585,7 @@
   }
   .dashboard-view.no-location #no-location-banner { display: flex; }
   .dashboard-view.missing-key #apikey-banner { display: flex; }
+  .dashboard-view.trip-completed #trip-completed-banner { display: flex; }
   .setup-banner.dismissed { display: none !important; }
   .setup-banner--loc { background: linear-gradient(135deg, rgba(251,191,36,0.10) 0%, rgba(245,158,11,0.05) 100%); border: 1px solid rgba(251,191,36,0.28); }
   .setup-banner--key { background: linear-gradient(135deg, rgba(239,68,68,0.10) 0%, rgba(251,146,60,0.05) 100%); border: 1px solid rgba(239,68,68,0.28); }
@@ -596,6 +600,8 @@
   }
   .setup-banner--loc .setup-banner-btn { background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%); box-shadow: 0 4px 14px rgba(245,158,11,0.35); }
   .setup-banner--key .setup-banner-btn { background: linear-gradient(135deg, #f87171 0%, #ef4444 100%); color: #fff; box-shadow: 0 4px 14px rgba(239,68,68,0.35); }
+  .setup-banner--done { background: linear-gradient(135deg, rgba(16,185,129,0.10) 0%, rgba(6,182,212,0.05) 100%); border: 1px solid rgba(16,185,129,0.28); }
+  .setup-banner--done .setup-banner-btn { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,0.35); }
   .setup-banner-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
   .setup-banner-dismiss {
     background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: var(--text-secondary);
@@ -2177,9 +2183,27 @@
         alert('Trip completed! Review your log or plan your next adventure.');
       });
 
-      // New-user hero CTA re-opens the plan chooser
+      // New-user hero CTA opens Trip Designer directly (no onboarding modal)
       var choosePlan = document.getElementById('hero-choose-plan');
-      if (choosePlan) choosePlan.addEventListener('click', openOnboard);
+      if (choosePlan) {
+        choosePlan.addEventListener('click', function () {
+          window.location.href = 'trip_designer_mockup.html';
+        });
+      }
+
+      // Resume Draft: disabled when no draft exists (mirrors DashboardView.mjs)
+      var resumeBtn = document.getElementById('dashboard-btn-resume');
+      if (resumeBtn) {
+        var hasDraft = false;
+        try {
+          var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+          hasDraft = !!raw;
+        } catch (_) { /* localStorage may be unavailable */ }
+        if (!hasDraft) {
+          resumeBtn.setAttribute('aria-disabled', 'true');
+          resumeBtn.title = 'No saved drafts';
+        }
+      }
 
       // Picking a home base from the Set-location sheet resolves the scenario
       Array.prototype.slice.call(document.querySelectorAll('[data-set-home]')).forEach(function (btn) {
@@ -2313,8 +2337,8 @@
           <div class="hero-more">
             <button type="button" class="hero-more-btn" aria-haspopup="true" aria-expanded="false">⋯</button>
             <div class="hero-more-menu" role="menu">
-              <button type="button" class="hero-more-item" role="menuitem">📂 Resume Draft</button>
-              <button type="button" class="hero-more-item" role="menuitem">📥 Import CSV</button>
+              <button type="button" class="hero-more-item" role="menuitem" id="dashboard-btn-resume" aria-disabled="true">📂 Resume Draft</button>
+              <button type="button" class="hero-more-item" role="menuitem" id="dashboard-btn-import">📥 Import CSV</button>
             </div>
           </div>
         </div>
@@ -2336,6 +2360,7 @@
 
       <!-- ── No-location Banner (shown when no home base is set) ─────── -->
       <div class="setup-banner setup-banner--loc" id="no-location-banner" role="status" aria-hidden="true">
+    </section>
     <aside class="rail" role="navigation" aria-label="Dashboard rail navigation">
       <div class="rail-icon active" role="button" tabindex="0" aria-current="page">
         🏠
@@ -2468,6 +2493,22 @@
           <div class="widget-empty-state">
             <h3>Your adventures will appear here.</h3>
             <p>Let's plan your first one!</p>
+          </div>
+          <div class="last-adventure-data">
+            <div class="activity-item" role="button" tabindex="0" data-trip-name="Maple Pass Loop">
+              <span class="ai-ico">✅</span>
+              <div class="ai-body">
+                <div class="ai-name">Completed: Maple Pass Loop</div>
+                <div class="ai-time">Jun 28 · 18km · 1,460m · 5.2 kg</div>
+              </div>
+            </div>
+            <div class="activity-item" role="button" tabindex="0" data-trip-name="Half Dome Day Hike">
+              <span class="ai-ico">✅</span>
+              <div class="ai-body">
+                <div class="ai-name">Completed: Half Dome Day Hike</div>
+                <div class="ai-time">Jul 27 · 18km · 1,460m · 5.2 kg</div>
+              </div>
+            </div>
           </div>
         </div>
 
