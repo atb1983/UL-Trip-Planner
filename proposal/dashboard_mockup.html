@@ -55,12 +55,12 @@
   .app {
     display: grid;
     grid-template-rows: 28px auto 1fr 28px;
-    grid-template-columns: 56px 1fr 420px;
+    grid-template-columns: 56px 1fr;
     grid-template-areas:
-      "topbar topbar topbar"
-      "header  header  header"
-      "rail    canvas  inspector"
-      "footer  footer  footer";
+      "topbar topbar"
+      "header  header"
+      "rail    canvas"
+      "footer  footer";
     height: 100vh;
     width: 100%;
     margin: 0;
@@ -461,97 +461,6 @@
   .activity-item .ai-name { font-size: 11.5px; font-weight: 700; color: var(--text-primary); }
   .activity-item .ai-time { font-size: 9.5px; color: var(--text-tertiary); font-weight: 600; margin-top: 2px; }
 
-  /* ── Inspector (right pane: lifetime stats + achievements + tips) ── */
-  .inspector { grid-area: inspector; padding: 14px 14px 14px 6px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-  .insp-card {
-    background: var(--glass-strong);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 14px 16px;
-    box-shadow: var(--shadow-card);
-    backdrop-filter: blur(16px);
-  }
-  .insp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  .insp-head .h { display: flex; align-items: center; gap: 8px; }
-  .insp-head .h .emoji { font-size: 16px; }
-  .insp-head .h .title { font-family: 'Outfit'; font-weight: 800; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; }
-  .insp-head .ic { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); padding: 3px 9px; border-radius: 99px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--text-secondary); }
-
-  /* Achievement badges */
-  .ach-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .ach {
-    aspect-ratio: 1; border-radius: 12px; display: flex; align-items: center; justify-content: center;
-    font-size: 22px; cursor: pointer; transition: all 0.15s ease;
-    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
-    position: relative;
-  }
-  .ach.earned { background: linear-gradient(135deg, rgba(245,158,11,0.15) 0%, rgba(16,185,129,0.08) 100%); border-color: rgba(245,158,11,0.30); box-shadow: 0 0 12px rgba(245,158,11,0.15); }
-  .ach.locked { opacity: 0.4; }
-  .ach:hover { transform: scale(1.05); }
-
-  /* Tip card */
-  .tip { background: linear-gradient(135deg, rgba(6,182,212,0.08) 0%, transparent 100%); border: 1px solid rgba(6,182,212,0.18); border-radius: 10px; padding: 11px 13px; display: flex; gap: 10px; align-items: flex-start; }
-  .tip .tip-ico { font-size: 18px; flex-shrink: 0; }
-  .tip .tip-body { font-size: 11px; line-height: 1.5; color: var(--text-primary); }
-  .tip .tip-body strong { color: var(--accent); }
-
-  /* ── Footer ──────────────────────────────────────────────────────── */
-  .footer { grid-area: footer; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-top: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.35); font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-secondary); font-family: 'Outfit'; }
-  .footer .left, .footer .right { display: flex; align-items: center; gap: 14px; }
-  .footer .sep { opacity: 0.3; }
-  .footer .live { display: flex; align-items: center; gap: 5px; }
-  .footer .live .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite ease-in-out; }
-  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
-
-  .corr { color: var(--accent); }
-
-  /* ── Animated weather / celestial icons (shared with sibling mockups) ── */
-  .wx-anim { display: inline-block; transform-origin: center; will-change: transform; }
-  @media (prefers-reduced-motion: reduce) { .wx-anim { animation: none !important; } }
-  @keyframes wx-sun-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
-  @keyframes wx-sun-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
-  @keyframes wx-cloud-drift { 0%,100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
-  @keyframes wx-rain-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
-  @keyframes wx-snow-fall { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
-  @keyframes wx-storm-flash { 0%,92%,100% { filter: none; } 94%,98% { filter: drop-shadow(0 0 6px #fbbf24) brightness(1.3); } }
-  @keyframes wx-moon-glow { 0%,100% { filter: drop-shadow(0 0 2px rgba(167,139,250,0.4)); } 50% { filter: drop-shadow(0 0 8px rgba(167,139,250,0.8)); } }
-  @keyframes wx-star-twinkle { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.88); } }
-  .wx-anim[data-anim="sun"]   { animation: wx-sun-pulse 3.2s ease-in-out infinite; }
-  .wx-anim[data-anim="clear"] { animation: wx-sun-spin 14s linear infinite; }
-  .wx-anim[data-anim="cloud"] { animation: wx-cloud-drift 4s ease-in-out infinite; }
-  .wx-anim[data-anim="rain"]  { animation: wx-rain-bob 1.6s ease-in-out infinite; }
-  .wx-anim[data-anim="snow"]  { animation: wx-snow-fall 3s ease-in-out infinite; }
-  .wx-anim[data-anim="storm"] { animation: wx-storm-flash 4.5s ease-in-out infinite; }
-  .wx-anim[data-anim="moon"]  { animation: wx-moon-glow 4s ease-in-out infinite; }
-  .wx-anim[data-anim="star"]  { animation: wx-star-twinkle 3.5s ease-in-out infinite; }
-
-  /* ── Conditions widget sparkline ──────────────────────────────── */
-  .cond-spark { margin: 12px 0 4px; height: 44px; }
-  .cond-spark svg { width: 100%; height: 100%; display: block; }
-  .cond-spark .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .cond-spark .hi-dot { fill: var(--accent); }
-
-  /* ── Lifetime ring (inspector) ────────────────────────────────── */
-  .db-ring-row { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
-  .db-ring {
-    --c: #10b981;
-    position: relative; width: 64px; height: 64px; flex-shrink: 0; border-radius: 50%;
-    background: conic-gradient(var(--c) calc(58% * 1%), rgba(255,255,255,0.09) 0);
-    display: flex; align-items: center; justify-content: center;
-    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c) 40%, transparent));
-  }
-  .db-ring::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: rgba(10,15,26,0.92); border: 1px solid rgba(255,255,255,0.06); }
-  .db-ring .rv { position: relative; z-index: 1; text-align: center; line-height: 1; font-family: 'Outfit'; font-weight: 850; }
-  .db-ring .rv b { font-size: 18px; color: var(--text-primary); }
-  .db-ring .rv .rl { display: block; font-size: 6px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-tertiary); margin-top: 1px; }
-  .db-ring-row .db-lead { font-family: 'Outfit'; font-weight: 850; font-size: 14px; color: var(--success); }
-  .db-ring-row .db-sub { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
-
-  @media (max-width: 1180px) {
-    .app { grid-template-columns: 56px 1fr; grid-template-areas: "topbar topbar" "header header" "rail canvas" "footer footer"; }
-    .inspector { display: none; }
-  }
-
   /* ── Preferences / Favourites content blocks (chrome now via .rail-sheet) ── */
   .pref-quick-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .pref-quick-card { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; }
@@ -711,48 +620,6 @@
   .loc-item-add { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--accent); background: rgba(6,182,212,0.1); border: 1px solid rgba(6,182,212,0.25); border-radius: 6px; padding: 4px 8px; }
   .loc-map-placeholder { flex: 1; min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; border: 1px dashed rgba(255,255,255,0.14); border-radius: 12px; color: var(--text-tertiary); font-size: 28px; }
   .loc-map-placeholder span { font-size: 11px; }
-
-  /* ── Onboarding modal (Basic vs Pro) ─────────────────────────────── */
-  .onboard { position: fixed; inset: 0; z-index: 9500; display: none; align-items: center; justify-content: center; padding: 24px; }
-  .onboard.open { display: flex; }
-  .onboard-backdrop { position: absolute; inset: 0; background: rgba(2,6,23,0.72); backdrop-filter: blur(4px); }
-  .onboard-card {
-    position: relative; width: 720px; max-width: 100%; max-height: 90vh; overflow-y: auto;
-    background: var(--bg-mid); border: 1px solid var(--border-strong); border-radius: 18px;
-    box-shadow: 0 24px 64px rgba(0,0,0,0.5); padding: 28px;
-  }
-  .onboard-head { text-align: center; margin-bottom: 22px; }
-  .onboard-emoji { font-size: 34px; }
-  .onboard-title { font-family: 'Outfit'; font-weight: 850; font-size: 22px; margin: 8px 0 4px; }
-  .onboard-sub { font-size: 13px; color: var(--text-secondary); }
-  .onboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .plan-card {
-    display: flex; flex-direction: column; text-align: left; cursor: pointer; font-family: inherit;
-    background: rgba(255,255,255,0.03); border: 1.5px solid var(--border); border-radius: 14px; padding: 20px;
-    transition: all 0.15s ease;
-  }
-  .plan-card:hover { border-color: rgba(6,182,212,0.4); background: rgba(255,255,255,0.05); transform: translateY(-2px); }
-  .plan-card.recommended { border-color: rgba(16,185,129,0.4); }
-  .plan-card-badge { align-self: flex-start; font-size: 9px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; padding: 3px 8px; border-radius: 5px; margin-bottom: 10px; }
-  .plan-card.basic .plan-card-badge { background: rgba(148,163,184,0.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
-  .plan-card.pro .plan-card-badge { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
-  .plan-card-icon { font-size: 28px; }
-  .plan-card-name { font-family: 'Outfit'; font-weight: 850; font-size: 18px; margin: 8px 0 2px; }
-  .plan-card-price { font-size: 12px; color: var(--success); font-weight: 800; margin-bottom: 12px; }
-  .plan-card-feats { display: flex; flex-direction: column; gap: 7px; margin-bottom: 16px; }
-  .plan-card-feat { font-size: 12px; color: var(--text-secondary); display: flex; gap: 8px; align-items: flex-start; }
-  .plan-card-feat .fi { flex-shrink: 0; }
-  .plan-card-feat.off { color: var(--text-tertiary); opacity: 0.7; }
-  .plan-card-pick {
-    margin-top: auto; width: 100%; padding: 11px; border-radius: 10px; font-weight: 800; font-size: 12px;
-    text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer; border: none; font-family: inherit;
-  }
-  .plan-card.basic .plan-card-pick { background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text-primary); }
-  .plan-card.pro .plan-card-pick { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; box-shadow: 0 4px 14px rgba(16,185,129,0.3); }
-  .plan-card-pick:hover { filter: brightness(1.08); }
-  .onboard-foot { text-align: center; margin-top: 18px; font-size: 11px; color: var(--text-tertiary); }
-  .onboard-foot a { color: var(--accent); cursor: pointer; }
-  @media (max-width: 640px) { .onboard-grid { grid-template-columns: 1fr; } }
 
   /* Basic mode: slim the rail + hide plugin-heavy widgets (pro-only) */
   .app.mode-basic .rail-icon.pro-only { display: none; }
@@ -2202,7 +2069,7 @@
       var dashboard = document.querySelector('.dashboard-view');
       if (!dashboard) return;
 
-      var SCENARIO_CLASSES = ['active-trip', 'has-history', 'new-user', 'no-location', 'missing-key'];
+      var SCENARIO_CLASSES = ['active-trip', 'has-history', 'new-user', 'no-location', 'missing-key', 'trip-completed'];
       var select = document.getElementById('scenario-select');
       var onboard = document.getElementById('onboard-modal');
 
@@ -2236,16 +2103,6 @@
           b.classList.remove('dismissed');
         });
       }
-      function openOnboard() {
-        if (!onboard) return;
-        onboard.classList.add('open');
-        onboard.setAttribute('aria-hidden', 'false');
-      }
-      function closeOnboard() {
-        if (!onboard) return;
-        onboard.classList.remove('open');
-        onboard.setAttribute('aria-hidden', 'true');
-      }
 
       // Apply a named scenario to the dashboard (default = plain state).
       function applyScenario(name) {
@@ -2253,7 +2110,12 @@
         clearDismissals();
         clearAllEmptyStates();
         if (name && name !== 'default') dashboard.classList.add(name);
-        if (name === 'new-user') { openOnboard(); } else { closeOnboard(); }
+        if (name === 'new-user') {
+          // New-user state: no onboarding modal, just the empty dashboard
+          // with a clear "Plan your first trip" CTA.
+        } else {
+          // closeOnboard removed — onboarding modal no longer exists
+        }
         if (select && select.value !== (name || 'default')) select.value = name || 'default';
         // Empty-state demos
         if (name === 'empty-closet') setEmptyState('gc-empty', true);
@@ -2301,12 +2163,18 @@
       // Widget CTA = open the gear check (distinct from resume)
       var gearCheck = document.getElementById('tp-gearcheck-btn');
       if (gearCheck) gearCheck.addEventListener('click', function () { alert('Would open the gear check — 3 items need attention.'); });
-      // End trip = clear active status, return to planning
+      // End trip = show confirmation, then clear active status + show wrap-up
       var endBtn = document.getElementById('at-end-btn');
       if (endBtn) endBtn.addEventListener('click', function () {
+        var tripName = '4-Day Sierra Loop';
+        var confirmed = confirm('Mark "' + tripName + '" as complete?\n\nYou can review your trip log and journal entries afterward.');
+        if (!confirmed) return;
         var dash = document.querySelector('.dashboard-view');
-        if (dash) dash.classList.remove('active-trip');
-        alert('Trip marked complete — back to planning mode.');
+        if (dash) {
+          dash.classList.remove('active-trip');
+          dash.classList.add('trip-completed');
+        }
+        alert('Trip completed! Review your log or plan your next adventure.');
       });
 
       // New-user hero CTA re-opens the plan chooser
@@ -2328,87 +2196,13 @@
         });
       });
 
-      // ── Onboarding: Basic vs Pro ──────────────────────────────────
-      function applyPlan(plan) {
-        if (!app) return;
-        if (plan === 'basic') { app.classList.add('mode-basic'); }
-        else { app.classList.remove('mode-basic'); }
-      }
-      Array.prototype.slice.call(document.querySelectorAll('[data-plan]')).forEach(function (card) {
-        card.addEventListener('click', function () {
-          applyPlan(card.getAttribute('data-plan'));
-          closeOnboard();
-          // Leaving the new-user state after the choice is made
-          if (select) { select.value = 'default'; applyScenario('default'); }
+      // New-user hero CTA opens Trip Designer directly (no onboarding modal)
+      var choosePlan = document.getElementById('hero-choose-plan');
+      if (choosePlan) {
+        choosePlan.addEventListener('click', function () {
+          window.location.href = 'trip_designer_mockup.html';
         });
-      });
-      var onboardBackdrop = document.getElementById('onboard-backdrop');
-      if (onboardBackdrop) onboardBackdrop.addEventListener('click', closeOnboard);
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && onboard && onboard.classList.contains('open')) closeOnboard();
-      });
-    });
-  })();
-
-  // T.23 — Dashboard Interactivity (dynamic inspector)
-  (function() {
-    if (typeof document === 'undefined') return;
-    document.addEventListener('DOMContentLoaded', function() {
-      var inspectorContent = document.getElementById('inspector-content');
-      var defaultInspectorHTML = inspectorContent ? inspectorContent.innerHTML : '';
-
-      function showInspectorContent(html, title) {
-        if (!inspectorContent) return;
-        var backButton = `<button id="inspector-back-btn" class="qa-btn" style="margin-bottom: 12px;">← Back to Dashboard</button>`;
-        inspectorContent.innerHTML = backButton + html;
-        var backBtn = document.getElementById('inspector-back-btn');
-        if (backBtn) {
-          backBtn.addEventListener('click', function() {
-            inspectorContent.innerHTML = defaultInspectorHTML;
-            // Re-wire any listeners on the default content if needed
-          });
-        }
       }
-
-      function renderTripDetail(tripName) {
-        // In a real app, this would fetch trip data. Here, we'll use mock data.
-        var mockTrip = {
-          'Half Dome Day Hike': {
-            name: 'Half Dome Day Hike',
-            date: 'Jul 27, 2026',
-            location: 'Yosemite NP',
-            dist: '18 km',
-            elev: '1,460m',
-            weight: '5.2 kg',
-            img: '⛰️'
-          }
-        }[tripName];
-
-        if (!mockTrip) return '<h3>Trip not found</h3><p>Could not load details for this activity.</p>';
-
-        return `
-          <div class="insp-card">
-            <div class="insp-head">
-              <div class="h"><span class="emoji">${mockTrip.img}</span><span class="title">${mockTrip.name}</span></div>
-              <span class="ic">${mockTrip.date}</span>
-            </div>
-            <div class="stat-row"><span class="lbl">Location</span><span class="val">${mockTrip.location}</span></div>
-            <div class="stat-row"><span class="lbl">Distance</span><span class="val">${mockTrip.dist}</span></div>
-            <div class="stat-row"><span class="lbl">Elevation Gain</span><span class="val">${mockTrip.elev}</span></div>
-            <div class="stat-row"><span class="lbl">Avg. Base Weight</span><span class="val">${mockTrip.weight}</span></div>
-            <button class="qa-btn qa-primary" style="width: 100%; margin-top: 12px; justify-content: center;">View Full Trip Log</button>
-          </div>
-        `;
-      }
-
-      var activityItems = document.querySelectorAll('.activity-item[data-trip-name]');
-      activityItems.forEach(function(item) {
-        item.addEventListener('click', function() {
-          var tripName = this.getAttribute('data-trip-name');
-          var tripHTML = renderTripDetail(tripName);
-          showInspectorContent(tripHTML, 'Trip Details');
-        });
-      });
     });
   })();
 </script>
@@ -2436,7 +2230,7 @@
         <label class="demo-scenario" aria-label="Demo scenario">
           <span class="demo-scenario-ico">🎬</span>
           <select id="scenario-select" aria-label="Choose demo scenario">
-            <option value="default">Returning power user</option>
+            <option value="default">Default state</option>
             <option value="active-trip">Active trip in progress</option>
             <option value="has-history">Has history · none active</option>
             <option value="new-user">Brand-new user (empty)</option>
@@ -2468,7 +2262,6 @@
           </div>
         </div>
         <div class="at-banner-actions">
-          <div class="at-progress-mini" title="Packed 9/14 items"><div class="bar" style="width: 64%;"></div></div>
           <button type="button" class="at-resume-btn" id="at-resume-btn">▶ Resume Trip</button>
           <button type="button" class="at-end-btn" id="at-end-btn" title="Mark the trip complete and return to planning">End trip</button>
         </div>
@@ -2506,7 +2299,7 @@
           <h1 class="greeting-morning greeting-default">GOOD MORNING, SCOUT</h1>
           <h1 class="greeting-morning greeting-newuser">WELCOME TO TRIP DIALED</h1>
           <p class="sub sub-default">"Long days, big ambitions. Plan your next summit."</p>
-          <p class="sub sub-newuser">Let's set up your workspace — it takes about a minute.</p>
+          <p class="sub sub-newuser">Your dashboard will fill up as you plan trips and log adventures.</p>
           <div class="hero-meta">
             <span class="chip trip-chip"><span class="dot" style="background:var(--success);"></span> Active: 4-Day Sierra Loop · Day 2 of 4</span>
             <span class="chip last-trip-chip">🗓️ Last trip: Maple Pass Loop · 12 days ago</span>
@@ -2515,8 +2308,8 @@
         </div>
         <div class="hero-actions">
           <button class="qa-btn qa-primary plan-cta" onclick="window.location.href='trip_designer_mockup.html'">🚀 PLAN NEW TRIP</button>
-          <button class="qa-btn qa-primary trip-cta" id="hero-plan-next" onclick="window.location.href='trip_designer_mockup.html'">📋 PLAN NEXT TRIP</button>
-          <button class="qa-btn qa-primary newuser-cta" id="hero-choose-plan">✨ CHOOSE YOUR SETUP</button>
+          <button class="qa-btn qa-primary trip-cta" id="hero-plan-next" onclick="window.location.href='trip_designer_mockup.html'">📋 PLAN ANOTHER TRIP</button>
+          <button class="qa-btn qa-primary newuser-cta" id="hero-choose-plan">🚀 PLAN YOUR FIRST TRIP</button>
           <div class="hero-more">
             <button type="button" class="hero-more-btn" aria-haspopup="true" aria-expanded="false">⋯</button>
             <div class="hero-more-menu" role="menu">
@@ -2526,9 +2319,23 @@
           </div>
         </div>
       </div>
-    </section>
 
-    <!-- ── Rail ─────────────────────────────────────────────────── -->
+      <!-- ── Trip Completed Banner (shown after ending a trip) ────────── -->
+      <div class="setup-banner setup-banner--done" id="trip-completed-banner" role="status" aria-hidden="true">
+        <div class="setup-banner-icon">🎉</div>
+        <div class="setup-banner-body">
+          <div class="setup-banner-title">4-Day Sierra Loop completed!</div>
+          <div class="setup-banner-sub">18 km · 1,460 m · 5.2 kg avg base weight</div>
+        </div>
+        <div class="setup-banner-actions">
+          <button type="button" class="setup-banner-btn" data-sheet="history">📋 Review trip log</button>
+          <button type="button" class="setup-banner-btn" data-sheet="journal">📓 Journal</button>
+          <button type="button" class="setup-banner-dismiss" data-dismiss="trip-completed-banner" aria-label="Dismiss">✕</button>
+        </div>
+      </div>
+
+      <!-- ── No-location Banner (shown when no home base is set) ─────── -->
+      <div class="setup-banner setup-banner--loc" id="no-location-banner" role="status" aria-hidden="true">
     <aside class="rail" role="navigation" aria-label="Dashboard rail navigation">
       <div class="rail-icon active" role="button" tabindex="0" aria-current="page">
         🏠
@@ -2842,27 +2649,6 @@
       </div>
     </main>
 
-    <!-- ── Inspector (right pane) ───────────────────────────────── -->
-    <aside class="inspector" role="complementary" aria-label="Dashboard side panel — lifetime stats, achievements, tips">
-      <div id="inspector-content">
-
-      <!-- Lifetime Stats + Achievements moved to the 🏆 rail sheet (data-sheet="stats") -->
-
-      <!-- Sponsor / community -->
-      <div class="insp-card" style="background: linear-gradient(135deg, rgba(16,185,129,0.06) 0%, transparent 100%); border-color: rgba(16,185,129,0.20);">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <div style="font-size: 28px;">☕</div>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-family: 'Outfit'; font-weight: 800; font-size: 12px; margin-bottom: 2px;">Enjoying Trip Dialed?</div>
-            <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.4;">Buy me a coffee to keep the forecasts and gear logic running.</div>
-          </div>
-          <button class="qa-btn" style="background: rgba(241,196,15,0.10); border-color: rgba(241,196,15,0.30); color: #f1c40f;">☕ Support</button>
-        </div>
-      </div>
-      </div>
-
-    </aside>
-
     <!-- ── Footer ───────────────────────────────────────────────── -->
     <footer class="footer">
       <div class="left">
@@ -2874,51 +2660,6 @@
     </footer>
 
   </div><!-- /.dashboard-view -->
-
-  <!-- ── Onboarding modal: Basic vs Pro (new-user scenario) ─────── -->
-  <div class="onboard" id="onboard-modal" role="dialog" aria-modal="true" aria-label="Choose your setup" aria-hidden="true">
-    <div class="onboard-backdrop" id="onboard-backdrop"></div>
-    <div class="onboard-card" role="document">
-      <div class="onboard-head">
-        <div class="onboard-emoji">🏔️</div>
-        <div class="onboard-title">Choose your setup</div>
-        <div class="onboard-sub">Both are free. Start simple — you can switch to Pro anytime from Preferences.</div>
-      </div>
-      <div class="onboard-grid">
-        <!-- Basic -->
-        <button type="button" class="plan-card basic" data-plan="basic">
-          <span class="plan-card-badge">Simplest</span>
-          <span class="plan-card-icon">🎒</span>
-          <span class="plan-card-name">Basic</span>
-          <span class="plan-card-price">Free</span>
-          <span class="plan-card-feats">
-            <span class="plan-card-feat"><span class="fi">✅</span> Plan trips &amp; packing lists</span>
-            <span class="plan-card-feat"><span class="fi">✅</span> Weather forecast + home base</span>
-            <span class="plan-card-feat"><span class="fi">✅</span> Favourites &amp; trip history</span>
-            <span class="plan-card-feat off"><span class="fi">➖</span> No gear optimizer, celestial, discovery</span>
-            <span class="plan-card-feat off"><span class="fi">➖</span> Fewer menus — less to learn</span>
-          </span>
-          <span class="plan-card-pick">Start with Basic</span>
-        </button>
-        <!-- Pro -->
-        <button type="button" class="plan-card pro recommended" data-plan="pro">
-          <span class="plan-card-badge">Everything unlocked</span>
-          <span class="plan-card-icon">🚀</span>
-          <span class="plan-card-name">Pro</span>
-          <span class="plan-card-price">Free</span>
-          <span class="plan-card-feats">
-            <span class="plan-card-feat"><span class="fi">✅</span> Everything in Basic</span>
-            <span class="plan-card-feat"><span class="fi">✅</span> Gear Optimizer + Gear Closet</span>
-            <span class="plan-card-feat"><span class="fi">✅</span> Celestial, Skytime &amp; Lunar planning</span>
-            <span class="plan-card-feat"><span class="fi">✅</span> Discovery, Crew &amp; all plugins</span>
-            <span class="plan-card-feat"><span class="fi">✅</span> Advanced stats &amp; achievements</span>
-          </span>
-          <span class="plan-card-pick">Start with Pro</span>
-        </button>
-      </div>
-      <div class="onboard-foot">You can change this later in <a data-sheet="preferences">Preferences → Setup</a>.</div>
-    </div>
-  </div>
 
   <!-- Preferences — migrated to shared .rail-sheet -->
   <div class="rail-sheet" id="sheet-preferences" aria-hidden="true" role="dialog" aria-label="Preferences">
