@@ -51,17 +51,28 @@ This section is the ground truth as of this revision. It was produced by greppin
 | `PR-G.3` — Gear Optimizer table + swap + rule editor | `GearOptimizerPanel.mjs` registered and displays weight breakdown, rule stats, and logic tuner modal |
 | Five missing sheets registered | `RAIL_PANEL_IDS` and `PANEL_TABS` contain `gear-closet`, `discovery`, `skytime`, `profile`, `set-location` with registered adapters |
 
-### NOT done (this is why it looks different)
-| Missing piece | Exact evidence | Blocks |
-|---|---|---|
-| **Dashboard sheets markup absent** | Real `DashboardView.mjs` renders only the widget grid (Conditions/Inspiration/LastAdventure/Lifetime/QuickAction/TripHistory). None of the 13 `sheet-*` blocks exist in `src/`. | Dashboard looks like pre-migration |
-| **`PR-AT.1/AT.2` Active Trip** | `grep` for `insp-panel`/`briefing-overview`/`ov-wx-day`/`journal-section-toggle` in `ActiveTripView.html`+`JournalView.html` → **0 matches** | Active Trip inspector/journal undone |
-| **`PR-TD.1` TD section reskin** | `td-sec-*` exist but not restyled to mockup glass/spacing | TD sections look legacy |
+### NOT done / partial (verified gaps — this is what remains)
 
-### Bottom line
-Tokens + a few panels + scenario banners landed, and the **sheet presentation layer (`PR-S.2`) has been built into `DashboardView`**. The next concrete gap is adding mockup markup and reskinning sheets/widgets.
+Evidence below is from grepping `src/` and the built `public/index.html` on this revision.
+
+| # | Missing / partial piece | Exact evidence | What it should be (from mockup) |
+|---|---|---|---|
+| G1 | **Active Trip is entirely unimplemented** | `grep insp-panel\|briefing-overview\|ov-wx-day\|journal-section-toggle\|journal-mood-btn` in `ActiveTripView.mjs`/`.html`/`JournalView.html` → **0**; built `public/index.html` → **0** | `active_trip_workspace_mockup.html` mission overview, `insp-panel` cards (weather/day/stat/debrief), `ov-wx-day` overlay, journal section toggles + mood buttons, packing panel, briefing rail tabs |
+| G2 | **Gear Closet sheet lacks mockup inventory UX** | `GearClosetPanel.mjs` references `AllGearManager` (1 hit) but **no** `gc-summary` / `gc-unit` (g/oz) / `gc-drawer` / list·grouped views | `sheet-gear-closet`: base-weight summary strip (Pack/Worn/Consumable/Total), g/oz global toggle, table/list/grouped views, item detail drawer, 3-step add dialog |
+| G3 | **Conditions widget sparkline incomplete** | `ConditionsWidget.mjs` has `wx-anim`/`<svg>` (3 hits) but no verified sparkline path + gradient fill matching `#dbWxFill` | `dashboard_mockup.html` `#cond-title` widget: SVG sparkline (polyline + `dbWxFill` gradient), animated `wx-anim` icon |
+| G4 | **Gear Optimizer swap/rule editor is presentation-only** | `GearOptimizerPanel.mjs` (10) + `GearLogicManagerComponent.mjs` (52) have rules table + tuner, but **no** `go-swap` / `go-rule` v2 editor markup in `src/` | `sheet-gear-optimizer`: `go-swap` current/new compare + ✨ best + closet search + save override; `go-rule` single-screen editor with live condition preview + running total |
+| G5 | **Dashboard sheets need mockup markup reskin (content present, styling thin)** | Adapters exist + registered (`RAIL_PANEL_IDS` includes all 13); built output has `rail-sheet` (43) + `data-sheet-fullscreen/close` (5). But sheet inner markup is the legacy component, not the mockup's `.sheet-condensed` + `.sheet-full-only` layout | Each `sheet-*` should carry condensed summary → full-only body, fullscreen toggle, per mockup |
+| G6 | **Trip Designer sections not reskinned** | `TripDesignerView.mjs` has `td-sec-*` (6 hits) + `ai-generate`/`ai-suggestion-modal`/`map-pin` (8) + built `td-sec-`/`ai-suggestion-modal` (11) — structurally present, but not styled to mockup glass/spacing | `trip_designer_mockup.html`: 5 glass `td-form-section` cards, quick-info chips in `sec-when`, styled map-pin + AI suggestion modal + trip-preview |
+| G7 | **Lifetime mini + Inspiration hero reskin partial** | `LifetimeStatsWidget.mjs` trend + `InspirationWidget.mjs` grid overlay present, but not matched to mockup typography/spacing | `dashboard_mockup.html` `.widget.pro-only` trends (`.trend.up/.down`), Inspiration radial-grid hero |
+| G8 | **Active Trip + shared-panel parity not audited** | No `PR-Q.1` run; cross-view side-by-side never done | Full parity pass across all 3 views + `panels_overview_mockup.html` |
+
+### Bottom line (evidence-based)
+- **Foundation + Dashboard are substantially built**: tokens/keyframes (`Styles.html`, 9 hits), rail-sheet chrome (built `rail-sheet` ×43), all 13 sheet adapters registered, widgets + StatsPanel + scenario banners + Gear Edit (3-step + detect + tags, 20 hits) + Gear Optimizer rules/tuner are **done**.
+- **What is missing is detailed in G1–G8**: the single largest gap is **G1 — Active Trip is completely absent from `src/`**. The rest are reskin/presentation layers on top of already-wired components (G2–G7) plus the final parity audit (G8).
+- **The dashboard does not "look like the mockup" yet** because (a) sheet inner markup is legacy-not-mockup (G5), (b) Gear Closet inventory UX is missing (G2), (c) Conditions sparkline is partial (G3), and (d) Active Trip doesn't exist (G1). None of these are structural-blocking; they are markup/CSS + a few behaviour hooks.
 
 ---
+
 
 ## 1. Core Workspace Architecture (verified)
 
