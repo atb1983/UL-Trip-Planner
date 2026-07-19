@@ -21,6 +21,40 @@
   }
 
   /**
+   * Read the user's home base (canonical user_location_coords +
+   * user_location_name pair). Returns { name, lat, lon } — any field null.
+   */
+  function _readHome() {
+    var out = { name: '', lat: null, lon: null };
+    if (typeof window === 'undefined' || !window.localStorage) return out;
+    try {
+      var coordRaw = window.localStorage.getItem('user_location_coords');
+      if (coordRaw) {
+        var c = JSON.parse(coordRaw);
+        if (c && typeof c.lat === 'number' && typeof c.lon === 'number') {
+          out.lat = c.lat; out.lon = c.lon;
+        }
+      }
+    } catch (_) { /* fall through */ }
+    try {
+      var nameRaw = window.localStorage.getItem('user_location_name');
+      if (nameRaw) out.name = String(nameRaw);
+    } catch (_) { /* fall through */ }
+    return out;
+  }
+
+  /** Great-circle distance in km between two lat/lon points. */
+  function _haversineKm(lat1, lon1, lat2, lon2) {
+    var R = 6371;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+      + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+      * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  /**
    * Read saved places from the canonical sources.
    * Priority: FavoritePlacesRepository → localStorage fallback.
    */
@@ -69,8 +103,11 @@
 
   /**
    * Build the place card HTML for a single destination.
+   * @param {object} p — the place
+   * @param {number} index — stable index for the card id
+   * @param {number|null} [dist] — distance from home in km (renders a badge)
    */
-  function _placeCardHtml(p, index) {
+  function _placeCardHtml(p, index, dist) {
     var name = (p && (p.name || p.locationName || p.city)) || 'Location';
     var region = (p && p.region) || '';
     var country = (p && p.country) || '';
@@ -108,52 +145,88 @@
       html += '</span>';
     }
 
-    html += '</span></button>';
+    html += '</span>';
+
+    // Distance badge (mockup's .disc-dist) when a real distance is known.
+    if (typeof dist === 'number' && isFinite(dist)) {
+      var dv = dist < 10 ? dist.toFixed(1) : String(Math.round(dist));
+      html += '<span style="flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;line-height:1.1">'
+        + '<span style="font-size:14px;font-weight:800;color:#f8fafc">' + dv + '</span>'
+        + '<span style="font-size:9px;color:#94a3b8">km</span></span>';
+    }
+
+    html += '</button>';
     return html;
   }
 
   function _buildHtml(props) {
     var places = _readPlaces();
     var count = places.length;
+    var home = _readHome();
+
+    // Compute distance-from-home for each place when both coords exist,
+    // then sort ascending. Places without coords sink to the bottom.
+    var withDist = places.map(function (p, i) {
+      var d = null;
+      if (home.lat != null && home.lon != null
+        && p && typeof p.lat === 'number' && typeof p.lon === 'number') {
+        d = _haversineKm(home.lat, home.lon, p.lat, p.lon);
+      }
+      return { place: p, index: i, dist: d };
+    });
+    var haveDistances = withDist.some(function (x) { return x.dist != null; });
+    if (haveDistances) {
+      withDist.sort(function (a, b) {
+        if (a.dist == null) return 1;
+        if (b.dist == null) return -1;
+        return a.dist - b.dist;
+      });
+    }
+
+    // Nearby count within 30 km (matches mockup's "N spots within 30 km").
+    var nearbyCount = 0;
+    for (var di = 0; di < withDist.length; di++) {
+      if (withDist[di].dist != null && withDist[di].dist <= 30) nearbyCount++;
+    }
 
     // ── Condensed view ──
-    var html = '<div class="sheet-condensed">'
-      + '<div style="padding:16px 20px 8px">'
-      + '<div style="font-size:22px;margin-bottom:6px">🧭</div>'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Discovery</div>'
-      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Explore destinations and recommendations</div></div>';
+    var html = '<div class="sheet-condensed">';
 
-    // Stats row — count + unique countries/regions
+    // Hero: home base + spot count.
+    var heroName = home.name || 'Your area';
+    var heroMeta = haveDistances
+      ? (nearbyCount + ' spot' + (nearbyCount === 1 ? '' : 's') + ' within 30 km')
+      : (count + ' saved destination' + (count === 1 ? '' : 's'));
+    html += '<div class="disc-hero" style="display:flex;align-items:center;gap:12px;padding:14px 20px;">'
+      + '<span class="pin" style="font-size:26px;">📍</span>'
+      + '<div style="flex:1;min-width:0;">'
+      + '<div style="font-weight:850;font-size:14px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(heroName) + '</div>'
+      + '<div style="font-size:11px;color:#94a3b8;">' + _esc(heroMeta) + '</div>'
+      + '</div></div>';
+
+    // Mini-stats headline (Saved / Regions / Nearby).
     var uniqueRegions = 0;
     var seenRegions = {};
     for (var ri = 0; ri < places.length; ri++) {
       var r = (places[ri] && places[ri].region) || (places[ri] && places[ri].country) || '';
       if (r && !seenRegions[r]) { seenRegions[r] = true; uniqueRegions++; }
     }
-    html += '<div style="padding:8px 20px;display:flex;gap:8px">'
-      + '<div style="flex:1;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.12);border-radius:8px;padding:8px;text-align:center">'
-      + '<div style="font-size:18px;font-weight:800;color:#f59e0b">' + count + '</div>'
-      + '<div style="font-size:9px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.3px">Saved</div></div>'
-      + '<div style="flex:1;background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.12);border-radius:8px;padding:8px;text-align:center">'
-      + '<div style="font-size:18px;font-weight:800;color:#10b981">' + uniqueRegions + '</div>'
-      + '<div style="font-size:9px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.3px">Regions</div></div>'
-      + '<div style="flex:1;background:rgba(6,182,212,.06);border:1px solid rgba(6,182,212,.12);border-radius:8px;padding:8px;text-align:center">'
-      + '<div style="font-size:18px;font-weight:800;color:#06b6d4">' + (count > 0 ? 'On' : '—') + '</div>'
-      + '<div style="font-size:9px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:.3px">Active</div></div>'
-      + '</div>';
+    html += '<div class="mini-section"><div class="mini-stats">'
+      + '<div class="mini-stat"><div class="v">' + count + '</div><div class="l">Saved</div></div>'
+      + '<div class="mini-stat"><div class="v">' + uniqueRegions + '</div><div class="l">Regions</div></div>'
+      + '<div class="mini-stat"><div class="v">' + (haveDistances ? nearbyCount : '—') + '</div><div class="l">Nearby</div></div>'
+      + '</div></div>';
 
-    // Top 3 destinations
+    // Closest to you (top 3, distance-sorted when available).
     if (count > 0) {
-      html += '<div style="padding:4px 20px 8px;border-bottom:1px solid rgba(255,255,255,.06)">'
-        + '<div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Top Destinations</div>';
+      html += '<div class="mini-section"><div class="mini-h"><span>' + (haveDistances ? 'Closest to you' : 'Saved destinations') + '</span></div>';
       var maxCards = Math.min(count, 3);
       for (var i = 0; i < maxCards; i++) {
-        html += _placeCardHtml(places[i], i);
+        html += _placeCardHtml(withDist[i].place, withDist[i].index, withDist[i].dist);
       }
       html += '</div>';
-
       if (count > 3) {
-        html += '<div style="padding:6px 20px;text-align:center">'
+        html += '<div style="padding:2px 20px 6px;text-align:center">'
           + '<span style="font-size:10px;color:#64748b">+ ' + (count - 3) + ' more saved locations</span></div>';
       }
     } else {
@@ -171,31 +244,31 @@
 
     // ── Full-only view ──
     html += '<div class="sheet-full-only">'
-      + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">🧭</div>'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Discovery</div>'
-      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">All destinations — expanded mode</div></div>';
+      + '<div style="display:flex;justify-content:space-between;align-items:center;padding:20px 20px 12px;gap:8px;flex-wrap:wrap;">'
+      + '<h3 style="margin:0;color:#f8fafc;font-size:16px;">🧭 Discover nearby · <span style="color:#94a3b8;font-weight:600;">' + _esc(heroName) + '</span></h3>'
+      + '</div>';
 
     if (count > 0) {
-      // Category breakdown
+      // Category filter chips (mockup's disc-radius chips).
       var cats = {};
       for (var ci = 0; ci < places.length; ci++) {
         var c = (places[ci] && places[ci].category) || 'Other';
         cats[c] = (cats[c] || 0) + 1;
       }
-      html += '<div style="padding:8px 20px;display:flex;flex-wrap:wrap;gap:4px">';
       var catKeys = Object.keys(cats);
+      html += '<div class="disc-radius" role="group" aria-label="Filter destinations by category" style="display:flex;gap:6px;padding:0 20px 14px;flex-wrap:wrap;">'
+        + '<span class="chip on" style="font-size:12px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);background:var(--accent);color:#04121a;font-weight:700;">All (' + count + ')</span>';
       for (var ck = 0; ck < catKeys.length; ck++) {
         var cat = catKeys[ck];
-        html += '<span style="display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);padding:3px 8px;border-radius:999px;font-size:9px;color:#cbd5e1;font-weight:600">'
-          + _esc(cat) + ' <span style="color:#64748b">' + cats[cat] + '</span></span>';
+        html += '<span class="chip" style="font-size:12px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);background:transparent;color:#cbd5e1;">' + _esc(cat) + ' (' + cats[cat] + ')</span>';
       }
       html += '</div>';
 
-      // All destinations feed
-      html += '<div style="padding:4px 20px 12px;overflow-y:auto;max-height:400px">';
+      // All destinations feed (distance-sorted).
+      html += '<div style="padding:0 20px 12px;overflow-y:auto;max-height:420px">';
       var allCards = Math.min(count, 24);
       for (var ai = 0; ai < allCards; ai++) {
-        html += _placeCardHtml(places[ai], ai);
+        html += _placeCardHtml(withDist[ai].place, withDist[ai].index, withDist[ai].dist);
       }
       html += '</div>';
 
@@ -242,10 +315,13 @@
     if (cta) {
       cta.addEventListener('click', function () {
         try {
-          // Open favourites panel for full discovery feed
-          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-            window.globalRightInspector.mountPanel('favourites');
-          }
+          // Reveal this panel's own .sheet-full-only content by flipping the
+          // shell's fullscreen toggle (same class InspectorSlot's
+          // [data-sheet-fullscreen] button sets). No cross-navigation.
+          var wrapper = slotEl.closest
+            ? slotEl.closest('.rail-sheet-wrapper')
+            : null;
+          if (wrapper) { wrapper.classList.add('fullscreen'); }
         } catch (err) { console.warn('[DiscoveryPanel] open-full click threw:', err); }
       });
     }

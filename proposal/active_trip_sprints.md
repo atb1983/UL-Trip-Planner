@@ -50,11 +50,11 @@
 
 | PR | Title | Mockup ref | Gap | Notes |
 |---|---|---|---|---|
-| **AT-9** | Focus grid container + section heads | `:1927–1933` (`.ov-grid`) | §3 | `.ov-section-head` Focus/Everything; `ov-focus-grid`. |
-| **AT-10** | Trip Insights & Warnings card | `:1972` (`.ov-insights-card`) | §3, §10.4 | HIGH/MED count + advice list; border-left alert color. |
-| **AT-11** | Trip Score widget (full) | `:2024` | §10.4 | Full score breakdown card. |
+| **AT-9** ✅ | Focus grid container + section heads | `:1927–1933` (`.ov-grid`) | §3 | `.ov-section-head` (🎯 Focus label + rule + count badge) + `.ov-grid` (2-col, 12px gap, mobile collapse). Inserted between overview hero and briefing cards. |
+| **AT-10** ✅ | Trip Insights & Warnings card | `:1972` (`.ov-insights-card`) | §3, §10.4 | Glass-morphism `.ov-card` with 🛡️ title + "Live analysis" badge. HIGH/MED counts + advice list (up to 5 items) from `atDeriveAdvisories()`. Border-left red accent when HIGH advisories. "Full report" → scrolls to advisory card. |
+| **AT-11** ✅ | Trip Score widget (full) | `:2024` | §10.4 | 96px conic-gradient dial (`--sc-pct`/`--sc-color`). Good/Caution/Danger badge. Heuristic penalty breakdown (wind/rain/temp/UV) with progress bars. Base score + deductions footer. Border-left colored by score tier. "Open trip score" → hero ring scroll. |
 | **AT-12** | Today's Plan card | `:1140` | §10.4 | Day's plan summary. |
-| **AT-13** | Day-dots timer track | `:1161` | §10.4 | Progress track across trip days. |
+| **AT-13** ✅ | Day-dots timer track | `:1161` | §10.4 | Progress track across trip days. `span-2` card with 🕒 elapsed timer (from `mission_deployed_at`), `.ov-daydots` (connector bars + `.done`/`.current` states), progress bar, mockup-default labels (Portal/Outpost/Summit/Exit). "Open trip timer" → expand briefing. |
 
 **Sprint 3 exit:** Focus grid renders insights/score/plan/timer cards.
 
@@ -64,7 +64,7 @@
 
 | PR | Title | Mockup ref | Gap | Notes |
 |---|---|---|---|---|
-| **AT-14** | Weather Snapshot card + 4-day trend | `:2093`, `:2106` | §3 | Full weather card (real thumbnail vs hero mini). |
+| **AT-14** ✅ | Weather Snapshot card + 4-day trend | `:2093`, `:2106` | §3 | Full weather card (real thumbnail vs hero mini). `.ov-wx-hero` with live temp/feel, 4-day SVG sparkline + forecast tiles, 3-col meta (Wind/Rain/UV), amber acknowledge button, reduced-motion guards. Live data from `__tdWeatherService`. |
 | **AT-15** | Gear Progress card | `:2068` | §3 | Readiness driver from packing state. |
 | **AT-16** | Hydration card (Focus) + Hydration panel (inspector) | `:1328`, `:1651` | §10.4, §10.6 | Card in grid + panel in inspector. |
 | **AT-17** | Map card (Focus, real thumbnail) + Map panel | `:1309`, `:1712` | §3, §5 | Replace "coming soon" (`.mjs:443`) with route thumbnail to full Map panel. |

@@ -54,6 +54,12 @@ const DASHBOARD_TABS = [
   { id: 'trip-history',   icon: '📜', label: 'Trip History'    },
   { id: 'stats',          icon: '🏆', label: 'Stats'           },
   { id: 'map',            icon: '🗺️', label: 'Map'             },
+  // 'discovery' + 'skytime' ids match their registered panels
+  // (src/panels/DiscoveryPanel.mjs / SkytimePanel.mjs). Both are in
+  // PANEL_TABS, so the dashboard-mode click handler dispatches them via
+  // globalRightInspector.mountPanel(tab.id) — no dedicated opener needed.
+  { id: 'discovery',      icon: '🧭', label: 'Discovery'       },
+  { id: 'skytime',        icon: '🌇', label: 'Skytime'         },
   // separator:true renders a visual <li class="rail-separator"> divider
   // before this tab, separating "content navigation" (overview–map) from
   // the settings tab. Preferences is always last.
