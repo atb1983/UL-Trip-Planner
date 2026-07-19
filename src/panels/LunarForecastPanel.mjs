@@ -26,11 +26,7 @@ var LUNAR_FORECAST_PANEL_ID = 'lunar';
  * @returns {string} HTML markup
  */
 function _lunarForecastPanelBuildBodyHtml(props) {
-  var html = '<div style="padding:16px 20px 8px">'
-    + '<div style="font-size:22px;margin-bottom:6px">🌙</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Lunar Forecast</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Moon phases and events</div></div>';
-  // Compute lunar phase using the same synodic approximation as ActiveTripView.
+  // Compute lunar phase
   var phaseName = null;
   var illumination = null;
   try {
@@ -48,9 +44,6 @@ function _lunarForecastPanelBuildBodyHtml(props) {
   var rows = [];
   if (phaseName) rows.push(['🌑 Phase', phaseName]);
   if (illumination !== null) rows.push(['💡 Illumination', illumination + '%']);
-  // Next full moon estimate — full moon is at fractional position 0.5 of each
-  // synodic cycle. If we're past 0.5 of the current cycle, the next full
-  // moon is in the next cycle; otherwise it's in the current cycle.
   try {
     var refNM = new Date('2024-01-11T11:57:00Z').getTime();
     var syn = 29.53059 * 24 * 3600 * 1000;
@@ -63,9 +56,15 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     rows.push(['🌕 Next Full Moon', months[fullDate.getMonth()] + ' ' + fullDate.getDate()]);
   } catch (_) { /* fall through */ }
+  // ── Condensed view ──
+  var html = '<div class="sheet-condensed">'
+    + '<div style="padding:16px 20px 8px">'
+    + '<div style="font-size:22px;margin-bottom:6px">🌙</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Lunar Forecast</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Moon phases and events</div></div>';
   if (rows.length) {
     html += '<div style="padding:8px 20px">';
-    for (var i = 0; i < rows.length; i++) {
+    for (var i = 0; i < Math.min(rows.length, 3); i++) {
       html += '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
         + '<span style="font-size:12px;color:#94a3b8">' + rows[i][0] + '</span>'
         + '<span style="font-size:13px;font-weight:600;color:#f8fafc">' + rows[i][1] + '</span></div>';
@@ -75,11 +74,35 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
       + 'Lunar data unavailable.</div>';
   }
-  // CTA.
   html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
     + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
     + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
-    + 'id="lunar-panel-open-full">Open Full Forecast</button>';
+    + 'id="lunar-panel-open-full">Open Full Forecast</button>'
+    + '</div>';
+  // ── Full-only view ──
+  html += '<div class="sheet-full-only">'
+    + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">🌙</div>'
+    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Lunar Forecast</div>'
+    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full lunar view — expanded mode</div></div>';
+  if (rows.length) {
+    html += '<div style="padding:8px 20px">';
+    for (var j = 0; j < rows.length; j++) {
+      html += '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
+        + '<span style="font-size:12px;color:#94a3b8">' + rows[j][0] + '</span>'
+        + '<span style="font-size:13px;font-weight:600;color:#f8fafc">' + rows[j][1] + '</span></div>';
+    }
+    html += '</div>';
+    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6;margin-top:8px">'
+      + '<p>Click "Open Full Forecast" for the complete lunar calendar with phase diagrams, '
+      + 'moonrise/moonset times, eclipse predictions, and dark-sky windows for stargazing.</p>'
+      + '</div>';
+  } else {
+    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
+      + '<p>The lunar forecast calculates current phase, illumination percentage, '
+      + 'and upcoming full/new moon dates based on astronomical models.</p>'
+      + '</div>';
+  }
+  html += '</div>';
   return html;
 }
 
