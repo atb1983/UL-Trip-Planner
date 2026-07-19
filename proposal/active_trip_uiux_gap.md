@@ -11,6 +11,14 @@
 > The real view instead uses **horizontal rail tabs** (Overview / Journal / Gear /
 > Map / Ready) — a *different navigation model* — and the Overview tab is a much
 > simpler hero. Many mockup sections simply don't exist in the real code yet.
+>
+> **DECISION (2026-07-19): the MOCKUP WINS.** The single-Overview-canvas model is
+> canonical. The real view's rail-tabs architecture (Overview/Journal/Gear/Map/Ready)
+> must be reverted/reshaped to match the mockup: a single scrolling Overview with
+> hero + Focus card grid + debrief, and the Journal/Gear/Map/Hydration surfaces
+> rendered as cards/panels *within* that canvas (or as inspector panels), NOT as
+> top-level tabs. The mockup is the source of truth; update the mockup only for
+> genuine corrections, not to chase the tab model.
 
 ---
 
@@ -124,7 +132,12 @@ The real view's **6 expandable briefing cards** (Weather/Lunar/Advisory/Sky/Tren
 1. **Mock fallbacks in briefing cards** — `atHydrateWeatherCard`/heuristics use `forecastSource:'mock'` fake data (`.mjs:724, 829, 871, 1112`). Make **Live default**; remove fake values.
 2. **Hardcoded "⚡ Deployed" badge** (`.mjs:304`) — should reflect real trip state (Planning/Deployed/On Trail/Completed), not a constant.
 3. **Map placeholder "coming soon"** (`.mjs:443`) — acceptable as defer, but mark explicitly.
-4. **Architecture mismatch** — decide whether the mockup's single-Overview model or the real's tab model is canonical. If tabs win (likely, since built), update the mockup's Overview expectations accordingly so they don't conflict.
+4. **Architecture mismatch — RESOLVED: mockup wins.** The real's rail-tabs
+   (Overview/Journal/Gear/Map/Ready) must be reverted to the mockup's single
+   scrolling Overview: hero (score ring + stepper + warning teaser + deploy) →
+   Focus card grid (Summary/Insights/Score/Today's Plan/day-dots/Hydration/Map/
+   celestial) → debrief. Journal/Gear/Map/Hydration become cards/inspector panels
+   inside the canvas, not top-level tabs. Do NOT update the mockup to match tabs.
 
 ## 10. ADD in real code (highest-impact gaps)
 
@@ -139,7 +152,7 @@ The real view's **6 expandable briefing cards** (Weather/Lunar/Advisory/Sky/Tren
 
 ## 11. Acceptance
 
-- [ ] Navigation model decided (tabs vs single Overview) and mockup updated to match.
+- [ ] Navigation = single scrolling Overview (mockup wins); rail-tabs reverted.
 - [ ] If Overview retained: score ring + stepper + warning teaser + deploy present.
 - [ ] Focus cards realized (or explicitly deferred with rationale).
 - [ ] Briefing cards use **live** data (no mock fallback).

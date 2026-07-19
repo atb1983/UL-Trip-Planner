@@ -41,43 +41,6 @@ var appDataStore = (function () {
     return [];
   }
 
-  /**
-   * Dev-only: seed localStorage with mockup-matching dummy favourites
-   * if td_favourite_places is empty. Lets the panel render with real-looking
-   * data during development before the MongoDB-backed repo is available.
-   * Idempotent — skips if localStorage already has entries.
-   */
-  function _seedDevFavourites() {
-    try {
-      if (typeof localStorage === 'undefined') return;
-      var existing = localStorage.getItem('td_favourite_places');
-      if (existing) {
-        var parsed = JSON.parse(existing);
-        if (Array.isArray(parsed) && parsed.length > 0) return; // already seeded or user has real data
-      }
-    } catch (_) { return; }
-
-    var dummy = [
-      { id: 'dev-1', name: 'Mt Whitney Trailhead', region: 'Lone Pine', country: 'CA, USA', lat: 36.5786, lon: -118.2923, icon: '⛰️', tags: ['⛰️ Peak', '🏞️ Park'] },
-      { id: 'dev-2', name: 'Half Dome · Yosemite', region: 'Yosemite NP', country: 'CA, USA', lat: 37.7459, lon: -119.5332, icon: '🌲', tags: ['🏞️ Park', '🥾 Day hike'] },
-      { id: 'dev-3', name: 'Maple Pass Loop', region: 'North Cascades', country: 'WA, USA', lat: 48.4945, lon: -120.7262, icon: '🍂', tags: ['⛰️ Peak', '🍂 Autumn'] },
-      { id: 'dev-4', name: 'Enchantments TH', region: 'Wenatchee NF', country: 'WA, USA', lat: 47.4719, lon: -120.7878, icon: '🏕️', tags: ['⛰️ Peak', '🏕️ Permit'] },
-      { id: 'dev-5', name: 'Torres del Paine', region: 'Patagonia', country: 'Chile', lat: -51.0152, lon: -73.0915, icon: '🗻', tags: ['🏞️ Park', '🌎 World'] },
-      { id: 'dev-6', name: 'Dolomites Alta Via 1', region: 'South Tyrol', country: 'Italy', lat: 46.5383, lon: 12.1374, icon: '⛰️', tags: ['⛰️ Peak', '🇮🇹 Alps'] },
-      { id: 'dev-7', name: 'West Coast Trail', region: 'Vancouver Island', country: 'BC, Canada', lat: 48.5833, lon: -124.6500, icon: '🌊', tags: ['🌲 Coastal', '🏕️ Multi-day'] },
-      { id: 'dev-8', name: 'Laugavegur Trail', region: 'Highlands', country: 'Iceland', lat: 63.8627, lon: -19.2056, icon: '🌋', tags: ['🌋 Volcanic', '♨️ Hot springs'] },
-      { id: 'dev-9', name: 'Zugspitze Summit', region: 'Bavaria', country: 'Germany', lat: 47.4211, lon: 10.9852, icon: '⛰️', tags: ['⛰️ Peak', '🇩🇪 Alps'] },
-      { id: 'dev-10', name: 'Overland Track', region: 'Cradle Mountain', country: 'Tasmania, AU', lat: -41.6800, lon: 145.9500, icon: '🦘', tags: ['🏞️ Park', '🦘 Wildlife'] },
-      { id: 'dev-11', name: 'GR20 Corsica', region: 'Corsica', country: 'France', lat: 42.1833, lon: 9.0833, icon: '⛰️', tags: ['⛰️ Peak', '🇫🇷 Tough'] },
-      { id: 'dev-12', name: 'John Muir Trail', region: 'Sierra Nevada', country: 'CA, USA', lat: 37.2333, lon: -118.6833, icon: '🥾', tags: ['🏞️ Park', '🗺️ Classic'] }
-    ];
-
-    try {
-      localStorage.setItem('td_favourite_places', JSON.stringify(dummy));
-      console.log('[appDataStore] Seeded ' + dummy.length + ' dev favourites into localStorage');
-    } catch (_) { /* quota exceeded — no-op */ }
-  }
-
   // ── Public API ───────────────────────────────────────────────────────────
 
   /**
@@ -108,13 +71,10 @@ var appDataStore = (function () {
           var all = await repo.getAll();
           _favourites = Array.isArray(all) ? all : [];
         } else {
-          // No repo available — seed dev data into localStorage, then read it back.
-          _seedDevFavourites();
           _favourites = _readLocalStorageFallback();
         }
       } catch (e) {
         console.warn('[appDataStore] preloadAppData — repo.getAll failed, falling back to localStorage:', e && e.message ? e.message : e);
-        _seedDevFavourites();
         _favourites = _readLocalStorageFallback();
       }
 
