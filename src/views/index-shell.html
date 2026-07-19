@@ -1009,6 +1009,11 @@
   <?!= include('src/panels/WidgetPanel.mjs'); ?>
   <?!= include('src/panels/GearOptimizerPanel.mjs'); ?>
   <?!= include('src/panels/StatsPanel.mjs'); ?>
+  <?!= include('src/panels/GearClosetPanel.mjs'); ?>
+  <?!= include('src/panels/DiscoveryPanel.mjs'); ?>
+  <?!= include('src/panels/SkytimePanel.mjs'); ?>
+  <?!= include('src/panels/ProfilePanel.mjs'); ?>
+  <?!= include('src/panels/SetLocationPanel.mjs'); ?>
 
   /* P5.1–P5.4: register all panels with globalRightInspector. Rail clicks
      mountPanel(panelId). Must run AFTER InspectorSlot.mjs and BEFORE
@@ -1025,6 +1030,11 @@
       if (window.WidgetPanel) window.globalRightInspector.registerPanel('widgets', window.WidgetPanel);
       if (window.GearOptimizerPanel) window.globalRightInspector.registerPanel('gear-optimizer', window.GearOptimizerPanel);
       if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
+      if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);
+      if (window.DiscoveryPanel) window.globalRightInspector.registerPanel('discovery', window.DiscoveryPanel);
+      if (window.SkytimePanel) window.globalRightInspector.registerPanel('skytime', window.SkytimePanel);
+      if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
+      if (window.SetLocationPanel) window.globalRightInspector.registerPanel('set-location', window.SetLocationPanel);
     } catch (_) { /* best-effort */ }
   }
 

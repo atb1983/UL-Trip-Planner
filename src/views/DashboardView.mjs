@@ -1130,6 +1130,53 @@ function globalMountDashboardView(canvasEl, props) {
     });
   }
 
+  // PR-S.2 — General [data-sheet] trigger wiring for elements in the canvas and header
+  try {
+    const targets = [canvasEl];
+    const headerEl = document.getElementById('shell-header');
+    if (headerEl) targets.push(headerEl);
+
+    targets.forEach(function (rootEl) {
+      if (!rootEl) return;
+      const elements = rootEl.querySelectorAll('[data-sheet]');
+      elements.forEach(function (el) {
+        if (el.dataset.sheetWired === 'true') return;
+        const sheetId = el.getAttribute('data-sheet');
+        const target = el.getAttribute('data-sheet-target');
+        const openOpts = target ? { section: target } : {};
+
+        const openHandler = function (e) {
+          e.preventDefault();
+          if (sheetId === 'preferences') {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('preferences', openOpts);
+            } else if (typeof window.globalOpenPreferencesModal === 'function') {
+              window.globalOpenPreferencesModal(target || 'general');
+            }
+          } else if (sheetId === 'gear-closet' || sheetId === 'gear') {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('gear-closet', openOpts);
+            } else if (typeof window.globalOpenGearClosetInline === 'function') {
+              window.globalOpenGearClosetInline();
+            }
+          } else {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel(sheetId, openOpts);
+            }
+          }
+        };
+
+        el.addEventListener('click', openHandler);
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            openHandler(e);
+          }
+        });
+        el.dataset.sheetWired = 'true';
+      });
+    });
+  } catch (_) { /* swallow */ }
+
   // Inspector pane post-mount: achievements grid + lifetime stats + tips
   // + sponsor href. Defensive try/catch wraps so any DOM mutation failure
   // doesn't crash the whole dashboard mount. Queries target `inspectorQueryRoot`

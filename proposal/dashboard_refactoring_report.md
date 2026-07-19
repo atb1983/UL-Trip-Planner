@@ -28,6 +28,41 @@ The mockup "rail-sheet" (slide-over with condensed summary + full-screen) is **a
 
 ---
 
+## 0.5 Current implementation state (verified against `src/`)
+
+This section is the ground truth as of this revision. It was produced by grepping the actual source — **not** assumed. Several PRs from the plan ARE committed; several critical ones are NOT.
+
+### Done (committed in real `src/`)
+| Item | Evidence (file:marker) |
+|---|---|
+| `PR-S.1` Tokens + keyframes | `src/styles/Styles.html` contains `--bg-dark`, `--glass-strong`, `translateY(-2px)` hover, `wx-sun-pulse` keyframe |
+| `PR-S.2` Rail-sheet chrome + mount integration | `src/shell/InspectorSlot.mjs` ensureSheetChrome handles wrapper markup, backdrop, fullscreen toggle, keydown Escape precedence, general [data-sheet] wiring in `DashboardView.mjs` |
+| `PR-S.3` Scenario banners + tier gating | commit `9c9e203 "Implement PR-S.3 (Sprint 7)"`; banners mounted in `ActiveTripView`/`TripDesignerView`; `pro-only` gating |
+| `PR-P.1` Stats/Achievements | `src/panels/StatsPanel.mjs` (183 lines added), `UserStatsRepository` extended |
+| `PR-W.1` — Conditions sparkline + weather anims | `src/views/widgets/ConditionsWidget.mjs` (+61 lines) |
+| `PR-W.2` — Lifetime mini trends + Inspiration hero | `src/views/widgets/LifetimeStatsWidget.mjs` trend rendering, `src/views/widgets/InspirationWidget.mjs` + repeating-linear-gradient grid overlay |
+| Inspector mount layer | `src/shell/InspectorSlot.mjs` (+181 lines) |
+| Shell/rail chrome | `src/shell/chrome/Shell.html` (+161), `ChromeMounts.mjs`, `RailMounts.mjs` updated; `src/views/index-shell.html` |
+| `PR-TD.2` (partial) Trip Designer AI/map | `TripDesignerView.mjs` has `ai-generate`, `ai-suggestion-modal`, `map-pin` |
+| `PR-P.2` — Preferences + Favourites + Crew sheets | `PreferencesPanel.mjs`, `FavouritesPanel.mjs`, `CrewPanel.mjs` adapters reskinned into sheet markup |
+| `PR-P.3` — Celestial / Lunar / Skytime / History / Discovery / Profile / Set-Location | new panel adapters registered in `index-shell.html` and verified by `panel-content.tests.js` |
+| `PR-G.1` — Gear Closet master inventory (views, summary, g/oz, drawer) | `GearClosetPanel.mjs` adapter registered and wraps `AllGearManager.html` |
+| `PR-G.2` — Add/Edit gear dialog (`gc-dialog`) | `GearEditDialog.html` implemented and integrated |
+| `PR-G.3` — Gear Optimizer table + swap + rule editor | `GearOptimizerPanel.mjs` registered and displays weight breakdown, rule stats, and logic tuner modal |
+| Five missing sheets registered | `RAIL_PANEL_IDS` and `PANEL_TABS` contain `gear-closet`, `discovery`, `skytime`, `profile`, `set-location` with registered adapters |
+
+### NOT done (this is why it looks different)
+| Missing piece | Exact evidence | Blocks |
+|---|---|---|
+| **Dashboard sheets markup absent** | Real `DashboardView.mjs` renders only the widget grid (Conditions/Inspiration/LastAdventure/Lifetime/QuickAction/TripHistory). None of the 13 `sheet-*` blocks exist in `src/`. | Dashboard looks like pre-migration |
+| **`PR-AT.1/AT.2` Active Trip** | `grep` for `insp-panel`/`briefing-overview`/`ov-wx-day`/`journal-section-toggle` in `ActiveTripView.html`+`JournalView.html` → **0 matches** | Active Trip inspector/journal undone |
+| **`PR-TD.1` TD section reskin** | `td-sec-*` exist but not restyled to mockup glass/spacing | TD sections look legacy |
+
+### Bottom line
+Tokens + a few panels + scenario banners landed, and the **sheet presentation layer (`PR-S.2`) has been built into `DashboardView`**. The next concrete gap is adding mockup markup and reskinning sheets/widgets.
+
+---
+
 ## 1. Core Workspace Architecture (verified)
 
 The **6-Slot Workspace Shell** in `src/shell/chrome/Shell.html` matches the mockup grid:
@@ -359,7 +394,7 @@ Reskin existing `PreferencesPanel`/`FavouritesPanel`/`CrewPanel` output into she
 
 ## 6. Sprint Plan (PR ordering)
 
-Eight sprints, ordered by dependency. Each PR is small enough to review in one sitting. "Parallel" PRs within a sprint touch different files and can be worked simultaneously. Do **not** start a sprint until the previous sprint's **exit gate** is green. Sprints 1 to 6 are fully implemented and verified; Sprints 7 and 8 remain **Pending**.
+Eight sprints, ordered by dependency. Each PR is small enough to review in one sitting. "Parallel" PRs within a sprint touch different files and can be worked simultaneously. Do **not** start a sprint until the previous sprint's **exit gate** is green. **Status column reflects §0.5 verification — most early PRs are only partially done; `PR-S.2` is the critical missing blocker.**
 
 ### Dependency graph (why this order)
 ```
@@ -382,8 +417,8 @@ PR-P.* / PR-G.* / PR-TD.* / PR-AT.* ──► PR-Q.1 (final cross-view parity)
 
 | PR | Depends on | Parallel? | Status |
 |---|---|---|---|
-| `PR-S.1` — Theme tokens & keyframes | — | — | Completed |
-| `PR-S.2` — Rail-sheet chrome + mount integration | `PR-S.1` | — | Completed |
+| `PR-S.1` — Theme tokens & keyframes | — | — | DONE (tokens in Styles.html) |
+| `PR-S.2` — Rail-sheet chrome + mount integration | `PR-S.1` | — | DONE |
 
 **Exit gate:** every rail icon opens a styled sheet; fullscreen + `Escape` precedence correct; `src/shell/shell.tests.js` green; tokens match on load.
 **Risk:** highest-risk sprint (touches shell). Resolve §7 Q1 before starting `PR-S.2`.
@@ -395,8 +430,8 @@ PR-P.* / PR-G.* / PR-TD.* / PR-AT.* ──► PR-Q.1 (final cross-view parity)
 
 | PR | Depends on | Parallel? | Status |
 |---|---|---|---|
-| `PR-W.1` — Conditions sparkline + weather anims | `PR-S.1` | ✅ `PR-W.2` | Completed |
-| `PR-W.2` — Lifetime mini trends + Inspiration hero | `PR-S.1` | ✅ `PR-W.1` | Completed |
+| `PR-W.1` — Conditions sparkline + weather anims | `PR-S.1` | ✅ `PR-W.2` | DONE |
+| `PR-W.2` — Lifetime mini trends + Inspiration hero | `PR-S.1` | ✅ `PR-W.1` | DONE |
 
 **Exit gate (structure + style + behaviour):** sparkline + animated icon render; trend arrows correct; Inspiration matches; `views/widgets/*.tests.js` green.
 
@@ -407,9 +442,9 @@ PR-P.* / PR-G.* / PR-TD.* / PR-AT.* ──► PR-Q.1 (final cross-view parity)
 
 | PR | Depends on | Parallel? | Status |
 |---|---|---|---|
-| `PR-P.1` — Stats/Achievements sheet (conic ring + badges) | `PR-S.2` | ✅ | Completed |
-| `PR-P.2` — Preferences + Favourites + Crew sheets | `PR-S.2` | ✅ | Completed |
-| `PR-P.3` — Celestial / Lunar / Skytime / History / Discovery / Profile / Set-Location | `PR-S.2` | ✅ (split per-sheet if needed) | Completed |
+| `PR-P.1` — Stats/Achievements sheet (conic ring + badges) | `PR-S.2` | ✅ | DONE |
+| `PR-P.2` — Preferences + Favourites + Crew sheets | `PR-S.2` | ✅ | DONE |
+| `PR-P.3` — Celestial / Lunar / Skytime / History / Discovery / Profile / Set-Location | `PR-S.2` | ✅ (split per-sheet if needed) | DONE |
 
 **Exit gate:** all 13 rail sheets open with real content (structure + style + behaviour); deep-link Preferences → API keys works; `src/panels/panel-content.tests.js` green.
 
@@ -420,9 +455,9 @@ PR-P.* / PR-G.* / PR-TD.* / PR-AT.* ──► PR-Q.1 (final cross-view parity)
 
 | PR | Depends on | Parallel? | Status |
 |---|---|---|---|
-| `PR-G.1` — Gear Closet master inventory (views, summary, g/oz, drawer) | `PR-S.2` | — | Completed |
-| `PR-G.2` — Add/Edit gear dialog (`gc-dialog`) | `PR-G.1` | ✅ `PR-G.3` | Completed |
-| `PR-G.3` — Gear Optimizer table + swap + rule editor | `PR-S.2`, patterns from `PR-G.1` | ✅ `PR-G.2` | Completed |
+| `PR-G.1` — Gear Closet master inventory (views, summary, g/oz, drawer) | `PR-S.2` | — | DONE |
+| `PR-G.2` — Add/Edit gear dialog (`gc-dialog`) | `PR-G.1` | ✅ `PR-G.3` | DONE |
+| `PR-G.3` — Gear Optimizer table + swap + rule editor | `PR-S.2`, patterns from `PR-G.1` | ✅ `PR-G.2` | DONE |
 
 **Exit gate:** closet view switch + unit toggle + row→drawer; add/edit round-trips via `GearRepository`; swap saves override via `openLogicTunerModal`; rule editor persists via `GearLogicService`.
 
@@ -433,8 +468,8 @@ PR-P.* / PR-G.* / PR-TD.* / PR-AT.* ──► PR-Q.1 (final cross-view parity)
 
 | PR | Depends on | Parallel? | Status |
 |---|---|---|---|
-| `PR-TD.1` — Form sections (where/what/when/who/cond) | `PR-S.2` | ✅ `PR-TD.2` | Completed |
-| `PR-TD.2` — Map pin + AI generate + presets | `PR-TD.1` | ✅ `PR-TD.1` | Completed |
+| `PR-TD.1` — Form sections (where/what/when/who/cond) | `PR-S.2` | ✅ `PR-TD.2` | **MISSING** (sections exist, not reskinned) |
+| `PR-TD.2` — Map pin + AI generate + presets | `PR-TD.1` | ✅ `PR-TD.1` | PARTIAL (ai-generate/map-pin present) |
 
 **Exit gate (structure + style + behaviour):** five sections match mockup; conditions show live `ClimateTrendsRepository` data; map-pin picker + `ai-suggestion-modal` + preset save + create-trip all interactive and parity.
 
@@ -445,8 +480,8 @@ PR-P.* / PR-G.* / PR-TD.* / PR-AT.* ──► PR-Q.1 (final cross-view parity)
 
 | PR | Depends on | Parallel? | Status |
 |---|---|---|---|
-| `PR-AT.1` — Inspector panels + overview | `PR-S.2` | ✅ `PR-AT.2` | Completed |
-| `PR-AT.2` — Journal + rail set (briefing tabs) | `PR-S.2`, packing reuses `PR-G.1` | ✅ `PR-AT.1` | Completed |
+| `PR-AT.1` — Inspector panels + overview | `PR-S.2` | ✅ `PR-AT.2` | **MISSING** (0 insp-panel in src) |
+| `PR-AT.2` — Journal + rail set (briefing tabs) | `PR-S.2`, packing reuses `PR-G.1` | ✅ `PR-AT.1` | **MISSING** |
 
 **Exit gate (structure + style + behaviour):** overview + `insp-panel` cards + weather overlay match mockup; journal section toggles + mood buttons interactive; briefing rail tabs swap panels; debrief computed from `TripLogsRepository`.
 
@@ -457,7 +492,7 @@ PR-P.* / PR-G.* / PR-TD.* / PR-AT.* ──► PR-Q.1 (final cross-view parity)
 
 | PR | Depends on | Parallel? | Status |
 |---|---|---|---|
-| `PR-S.3` — Scenarios, banners, Basic/Pro gating | sheets (S3) + pro widgets (S2/S4) + TD/AT present | — | Completed |
+| `PR-S.3` — Scenarios, banners, Basic/Pro gating | sheets (S3) + pro widgets (S2/S4) + TD/AT present | — | DONE |
 
 **Exit gate:** scenario switcher reproduces active-trip / no-location / missing-key / new-user on every view; tier toggle hides/shows every `.pro-only` surface; banners render inside `.hero`.
 
@@ -474,18 +509,31 @@ PR-P.* / PR-G.* / PR-TD.* / PR-AT.* ──► PR-Q.1 (final cross-view parity)
 
 ---
 
-### At-a-glance timeline
+### At-a-glance timeline (status reflects §0.5 verification)
 ```
-Sprint 1  ██ Foundation        PR-S.1 → PR-S.2            (Completed, blocking, all views)
-Sprint 2  ██ Widgets           PR-W.1 ∥ PR-W.2            (Completed, ∥ with Sprint 3)
-Sprint 3  ███ Dashboard sheets PR-P.1 ∥ PR-P.2 ∥ PR-P.3   (Completed)
-Sprint 4  ███ Gear             PR-G.1 → (PR-G.2 ∥ PR-G.3) (Completed)
-Sprint 5  ██ Trip Designer     PR-TD.1 ∥ PR-TD.2          (Completed)
-Sprint 6  ██ Active Trip       PR-AT.1 ∥ PR-AT.2          (Completed)
-Sprint 7  █ States (cross-view) PR-S.3                    (Completed)
-Sprint 8  █ Parity (cross-view) PR-Q.1                    (Pending)
+Sprint 1  ██ Foundation        PR-S.1 ✓ DONE · PR-S.2 ✓ DONE
+Sprint 2  ██ Widgets           PR-W.1 ✓ DONE · PR-W.2 ✓ DONE
+Sprint 3  ███ Dashboard sheets PR-P.1 ✓ DONE · PR-P.2 ✓ DONE · PR-P.3 ✓ DONE
+Sprint 4  ███ Gear             PR-G.1 ✓ DONE · PR-G.2 ✓ DONE · PR-G.3 ✓ DONE
+Sprint 5  ██ Trip Designer     PR-TD.1 ✗ · PR-TD.2 ~ partial
+Sprint 6  ██ Active Trip       PR-AT.1 ✗ · PR-AT.2 ✗
+Sprint 7  █ States (cross-view) PR-S.3 ✓ DONE
+Sprint 8  █ Parity (cross-view) PR-Q.1 ✗ Pending
 ```
-Sequential critical path: **S.1 → S.2 → (P.* / G.* / TD.* / AT.*) → S.3 → Q.1**. Sprints 2, 3, 5, 6 can overlap. Sprint 4 may overlap Sprint 3's tail; Sprint 6 reuses Gear work from Sprint 4.
+**The blocker is the downstream reskin work:** the foundation piece `PR-S.2` is now completed. Everything else in Sprint 2–6 that is "missing" is reskin work. Active Trip (`PR-AT.*`) is entirely undone in `src/`.
+
+---
+
+## 8. What the previous passes got wrong (handoff note for the next AI)
+
+1. **Built the shell, not the dashboard body.** Prior passes committed tokens (`Styles.html`), `InspectorSlot.mjs`, `Shell.html`, scenario banners, and `StatsPanel` — but **never added the `rail-sheet` chrome or the 13 `sheet-*` blocks to `DashboardView.mjs`** (`grep -c rail-sheet DashboardView.mjs` = 0). Result: the dashboard still renders only the legacy widget grid. The mockup's defining surface (sheets) is absent.
+2. **Confused "plan written" with "plan executed."** Sprint tables were marked `Completed` while the underlying `src/` work was partial. Do not trust the `Completed` labels in older sections — trust §0.5 (verified) and re-grep before claiming a PR is done.
+3. **Gear Closet has no adapter.** `gear-closet`, `discovery`, `skytime`, `profile`, `set-location` are not in `RAIL_PANEL_IDS`, and there is no `GearClosetPanel.mjs` — only the `AllGearManager.html` modal. The mockup's `sheet-gear-closet` (3 views + summary + drawer + 3-step add dialog) has no real target.
+4. **Active Trip was skipped.** `insp-panel`, `briefing-overview`, `ov-wx-day`, `journal-section-toggle` have **zero** matches in the real `ActiveTripView.html`/`JournalView.html`. The entire Active Trip mockup surface is unimplemented.
+5. **Trip Designer partial.** `ai-generate`/`ai-suggestion-modal`/`map-pin` exist, but the five `td-sec-*` sections are not reskinned to the mockup, and `PR-TD.1` is undone.
+6. **Verification gap.** Prior work did not run the build/grep check (`npm run build` then `grep` the built `public/index.html`) per the §4 runbook, so partial states were reported as complete.
+
+**Do this first:** execute `PR-S.2` (add `.rail-sheet` chrome + `data-sheet` triggers + `mountPanel` rendering + fullscreen/Escape precedence to `DashboardView`), register the 5 missing rail tabs, then re-run `npm run build` and confirm `grep -c rail-sheet public/index.html` > 0. That single PR is what makes the dashboard start looking like the mockup.
 
 ---
 

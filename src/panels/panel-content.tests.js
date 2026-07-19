@@ -166,6 +166,11 @@ async function runTests() {
       { file: 'GearOptimizerPanel.mjs',    global: 'GearOptimizerPanel',    ctaId: null },
       { file: 'HistoryPanel.mjs',         global: 'HistoryPanel',         ctaId: null },
       { file: 'StatsPanel.mjs',           global: 'StatsPanel',           ctaId: null },
+      { file: 'GearClosetPanel.mjs',       global: 'GearClosetPanel',       ctaId: 'gear-closet-panel-open-full' },
+      { file: 'DiscoveryPanel.mjs',        global: 'DiscoveryPanel',        ctaId: null },
+      { file: 'SkytimePanel.mjs',          global: 'SkytimePanel',          ctaId: null },
+      { file: 'ProfilePanel.mjs',          global: 'ProfilePanel',          ctaId: 'profile-panel-open-full' },
+      { file: 'SetLocationPanel.mjs',      global: 'SetLocationPanel',      ctaId: null },
     ];
 
     // Mock window.getMarkup for PreferencesPanel so its delegation path
