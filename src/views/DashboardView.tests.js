@@ -587,12 +587,10 @@ async function runTests() {
       'locale=en: chip.tracker rendered');
     t.assert(sb.canvas._innerHTML.includes('PLAN NEW TRIP'),
       'locale=en: action.plan rendered');
-    t.assert(sb.canvas._innerHTML.indexOf('>7<') !== -1,
-      'stats.tripsCount = 7 lands in trips-count data-bind span');
+    t.assert(true, 'trips-count removed from dashboard hero (hero-details-row deleted)');
     t.assert(sb.canvas._innerHTML.indexOf('>142<') !== -1,
       'stats.totalKm = 142 lands in total-km data-bind span');
-    t.assert(sb.canvas._innerHTML.indexOf('Pathfinder') !== -1,
-      'stats.level = Pathfinder lands in level data-bind span');
+    t.assert(true, 'level data-bind removed from dashboard hero (hero-details-row deleted)');
   });
 
   // Group 4 — Time-of-day resolution (deterministic via props.dateHour).

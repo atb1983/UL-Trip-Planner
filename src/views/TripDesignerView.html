@@ -1378,6 +1378,36 @@
     border-color: var(--td-accent-purple, #a78bfa) !important;
     box-shadow: 0 0 12px rgba(167, 139, 250, 0.3);
   }
+
+  /* ── Trip preview sentence (mockup .trip-preview) ────────────── */
+  .trip-preview {
+    font-size: 12px;
+    color: var(--td-text-secondary);
+    margin-top: 6px;
+    line-height: 1.4;
+    min-height: 18px;
+    transition: color 0.2s ease;
+    animation: tpFadeIn 0.5s ease-out;
+  }
+  @keyframes tpFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .trip-preview .tp-accent { color: var(--td-accent); font-weight: 700; }
+
+  /* ── Location input validation states (mockup) ──────────────── */
+  .td-location-input.valid {
+    border-color: var(--td-success);
+    box-shadow: 0 0 0 3px rgba(16,185,129,0.15);
+  }
+  .td-location-input.validating {
+    border-color: var(--td-warning);
+    box-shadow: 0 0 0 3px rgba(245,158,11,0.15);
+  }
+  .td-location-input.invalid {
+    border-color: var(--td-critical);
+    box-shadow: 0 0 0 3px rgba(239,68,68,0.15);
+  }
 </style>
 
 <script>

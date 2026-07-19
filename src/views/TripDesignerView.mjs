@@ -59,6 +59,7 @@ var HEADER_TEMPLATE = `
     <div style="flex: 1; min-width: 0;">
       <h1 id="td-title" data-i18n="designer.header.title">PLAN YOUR NEXT ADVENTURE</h1>
       <div class="sub" data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</div>
+      <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
     </div>
     <div class="quick-acts">
       <button type="button" class="td-qa-btn td-qa-btn-back" id="td-btn-back" aria-label="Back to Dashboard">⬅️ Dashboard</button>
@@ -1060,11 +1061,23 @@ function tdWireWhere(canvasEl) {
 function tdValidateManualLocation(canvasEl, field, rawValue) {
   if (!canvasEl || typeof window === 'undefined') return;
   var val = (rawValue || '').trim();
-  if (!val) return; // empty — don't overwrite existing
+  var input = canvasEl.querySelector(field === 'origin' ? '#td-origin' : '#td-dest');
+  if (!val) {
+    // Clear validation state when empty.
+    if (input) {
+      try { input.classList.remove('valid', 'invalid', 'validating'); } catch (_) {}
+    }
+    return;
+  }
 
   // Skip if the value hasn't changed from what's already set.
   var state = tdGetState();
   if (state[field] === val) return;
+
+  // Set validating state.
+  if (input) {
+    try { input.classList.remove('valid', 'invalid'); input.classList.add('validating'); } catch (_) {}
+  }
 
   // Check if the input looks like "lat, lon" coordinates.
   var coordMatch = val.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
@@ -1078,25 +1091,28 @@ function tdValidateManualLocation(canvasEl, field, rawValue) {
           .then(function (name) {
             var display = (name && typeof name === 'string') ? name : (lat.toFixed(4) + ', ' + lon.toFixed(4));
             tdSetField(canvasEl, field, display);
-            // Also update the input to show the resolved name.
-            var input = canvasEl.querySelector(field === 'origin' ? '#td-origin' : '#td-dest');
-            if (input) input.value = display;
+            if (input) { input.value = display; input.classList.remove('validating'); input.classList.add('valid'); }
           })
           .catch(function () {
             var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
             tdSetField(canvasEl, field, display);
-            var input = canvasEl.querySelector(field === 'origin' ? '#td-origin' : '#td-dest');
-            if (input) input.value = display;
+            if (input) { input.value = display; input.classList.remove('validating'); input.classList.add('valid'); }
           });
       } else {
         var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
         tdSetField(canvasEl, field, display);
+        if (input) { input.classList.remove('validating'); input.classList.add('valid'); }
       }
+      return;
+    } else {
+      // Invalid coordinate range.
+      if (input) { input.classList.remove('validating'); input.classList.add('invalid'); }
       return;
     }
   }
   // Not coordinates — treat as a city/place name. Store as-is.
   tdSetField(canvasEl, field, val);
+  if (input) { input.classList.remove('validating'); input.classList.add('valid'); }
 }
 
 // ─── Section 2: What ────────────────────────────────────────────────────────
@@ -1623,9 +1639,76 @@ function tdRefreshTrendsAndChips(canvasEl, state) {
   }
 }
 
+// ── PR-TD.1: Trip preview sentence ──────────────────────────────────────
+// Builds a dynamic preview sentence that updates as the form fills.
+// Mirrors: proposal/trip_designer_mockup.html #trip-preview
+//   "A moderate hike from Mt Whitney, CA to Lone Pine, CA starting Aug 14 for 4 days"
+
+var ACTIVITY_DISPLAY_NAMES = {
+  walk: 'walk', hike: 'hike', run: 'trail run', cycle: 'bike ride',
+  custom: 'adventure'
+};
+var INTENSITY_ADJECTIVES = {
+  low: 'easy', mod: 'moderate', high: 'challenging'
+};
+
+function tdBuildTripPreview(state) {
+  if (!state) return '';
+  var parts = [];
+  // Activity + intensity: "A moderate hike"
+  var activity = state.activity;
+  var intensity = tdIntensityFor(state);
+  var activityName = (activity && activity !== 'custom')
+    ? (ACTIVITY_DISPLAY_NAMES[activity] || activity)
+    : (state.customActivityName ? state.customActivityName.toLowerCase() : 'adventure');
+  var adj = INTENSITY_ADJECTIVES[intensity] || '';
+  if (adj && activityName) {
+    parts.push('A <span class="tp-accent">' + adj + ' ' + activityName + '</span>');
+  } else if (activityName) {
+    parts.push('A <span class="tp-accent">' + activityName + '</span>');
+  }
+  // From origin
+  if (state.origin) {
+    parts.push('from <span class="tp-accent">' + state.origin + '</span>');
+  }
+  // To destination (if set)
+  if (state.destination) {
+    parts.push('to <span class="tp-accent">' + state.destination + '</span>');
+  }
+  // Starting date
+  if (state.startDate) {
+    try {
+      var d = new Date(state.startDate);
+      if (!isNaN(d.getTime())) {
+        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        parts.push('starting <span class="tp-accent">' + months[d.getMonth()] + ' ' + d.getDate() + '</span>');
+      }
+    } catch (_) { /* best-effort */ }
+  }
+  // Duration
+  if (typeof state.durationDays === 'number' && state.durationDays >= 1) {
+    parts.push('for <span class="tp-accent">' + state.durationDays + ' ' + (state.durationDays === 1 ? 'day' : 'days') + '</span>');
+  }
+  if (parts.length === 0) return '';
+  return parts.join(' ') + '.';
+}
+
+function tdRefreshTripPreview(canvasEl, state) {
+  if (!canvasEl) return;
+  var el = canvasEl.querySelector('#trip-preview');
+  if (!el) return;
+  var html = tdBuildTripPreview(state);
+  el.innerHTML = html;
+  // Re-trigger CSS animation on content change.
+  el.style.animation = 'none';
+  void el.offsetHeight;
+  el.style.animation = '';
+}
+
 function tdRefreshCompletion(canvasEl, state) {
   if (!canvasEl || !state) return;
   tdRefreshTrendsAndChips(canvasEl, state);
+  tdRefreshTripPreview(canvasEl, state);
   const filled = {
     origin: !!state.origin,
     destination: !!state.destination, // optional — never blocks
@@ -1747,6 +1830,32 @@ function tdScheduleInspectorRefresh(canvasEl) {
   }, INSPECTOR_DEBOUNCE_MS);
 }
 
+// ── PR-TD.2: Canvas-side map preview refresh ──────────────────────────
+// Updates the canvas-side map preview card (pill, pin visibility,
+// coords, hint) when origin changes. Mirrors the inspector-side
+// map-preview update in tdRefreshInspector.
+function tdRefreshCanvasMapPreview(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var mapCard = canvasEl.querySelector('.td-canvas-map-card');
+  if (!mapCard) return;
+  var pill = mapCard.querySelector('[data-bind="canvas-map-pill"]');
+  var pin = mapCard.querySelector('[data-bind="canvas-map-pin"]');
+  var hint = mapCard.querySelector('[data-bind="canvas-map-hint"]');
+  var coords = mapCard.querySelector('[data-bind="canvas-map-coords"]');
+  if (state.origin) {
+    var shortOrigin = state.origin.length > 18 ? state.origin.substring(0, 18) : state.origin;
+    if (pill) pill.textContent = '📍 ' + shortOrigin;
+    if (pin) pin.style.display = 'flex';
+    if (coords) coords.textContent = state.origin;
+    if (hint) hint.textContent = state.origin;
+  } else {
+    if (pill) pill.textContent = '⏳ Set origin';
+    if (pin) pin.style.display = 'none';
+    if (coords) coords.textContent = '—';
+    if (hint) hint.textContent = 'Set your origin to see your trip on the map.';
+  }
+}
+
 /**
  * Refresh the canvas-side Trip Summary card (TRIP_SUMMARY_CANVAS_PLACEHOLDER).
  * No-op when the canvas surface is absent (sandboxed / pre-mount case).
@@ -1761,6 +1870,8 @@ function tdRefreshCanvasSummary(canvasEl) {
   tdRefreshTripSummary(canvasEl, state, 'canvas-summary-');
   // T.8/T.9: init real Leaflet map in the canvas-side map preview.
   tdTryInitLeafletMap(canvasEl, state);
+  // PR-TD.2: update canvas-side map preview (pin, pill, coords, hint).
+  tdRefreshCanvasMapPreview(canvasEl, state);
 }
 
 /** Read form state and update all 4 inspector cards via data-bind selectors. */

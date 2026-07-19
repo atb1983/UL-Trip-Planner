@@ -276,7 +276,57 @@ var AT_STICKY_CTA_TEMPLATE = `
 </div>
 `;
 
-var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_BRIEFING_TEMPLATE + AT_STICKY_CTA_TEMPLATE;
+// ── PR-AT.1: Mission overview panel ────────────────────────────────────
+// Mirrors the mockup's ov-hero card — at-a-glance trip context + weather
+// snapshot + key metrics. Sits between the trip-card header and the
+// briefing grid so the user sees mission status without expanding cards.
+var AT_OVERVIEW_TEMPLATE = `
+<section class="at-overview" id="at-overview" aria-label="Mission overview">
+  <div class="at-ov-card">
+    <div class="at-ov-main">
+      <div class="at-ov-hero">
+        <div class="at-ov-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
+        <div class="at-ov-title-block">
+          <h2 class="at-ov-title" data-bind="at-ov-title">Mission Active</h2>
+          <div class="at-ov-route" data-bind="at-ov-route">
+            <span class="at-ov-route-origin" data-bind="at-ov-route-origin">—</span>
+            <span class="at-ov-route-arrow" aria-hidden="true">→</span>
+            <span class="at-ov-route-dest" data-bind="at-ov-route-dest">—</span>
+          </div>
+        </div>
+        <span class="at-ov-badge" data-bind="at-ov-badge">⚡ Deployed</span>
+      </div>
+      <div class="at-ov-weather" id="at-ov-weather-block">
+        <span class="at-ov-wx-icon" aria-hidden="true" data-bind="at-ov-wx-icon">⛅</span>
+        <span class="at-ov-wx-temp" data-bind="at-ov-wx-temp">—°C</span>
+        <span class="at-ov-wx-desc" data-bind="at-ov-wx-desc">Loading conditions…</span>
+        <span class="at-ov-wx-chip high" data-bind="at-ov-wx-wind">💨 — km/h</span>
+        <span class="at-ov-wx-chip med" data-bind="at-ov-wx-rain">🌧 —%</span>
+      </div>
+    </div>
+    <div class="at-ov-metrics">
+      <div class="at-ov-metric">
+        <div class="at-ov-m-label">Duration</div>
+        <div class="at-ov-m-value accent" data-bind="at-ov-m-duration">—</div>
+      </div>
+      <div class="at-ov-metric">
+        <div class="at-ov-m-label">Activity</div>
+        <div class="at-ov-m-value" data-bind="at-ov-m-activity">—</div>
+      </div>
+      <div class="at-ov-metric">
+        <div class="at-ov-m-label">Crew</div>
+        <div class="at-ov-m-value success" data-bind="at-ov-m-crew">—</div>
+      </div>
+      <div class="at-ov-metric">
+        <div class="at-ov-m-label">Forecast</div>
+        <div class="at-ov-m-value" data-bind="at-ov-m-forecast">—</div>
+      </div>
+    </div>
+  </div>
+</section>
+`;
+
+var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_BRIEFING_TEMPLATE + AT_STICKY_CTA_TEMPLATE;
 
 // ─── P4.2 briefing card state helpers ────────────────────────────────────────
 //
@@ -714,9 +764,55 @@ function atHydrateSkyCard(canvas, draft) {
  * Cards with no real service (Advisory · Trends · Pitches) keep their
  * template defaults — their data wires in P4.4+ when services land.
  */
+// ── PR-AT.1: Mission overview hydration ──────────────────────────────
+// Populates the overview panel (route, weather snapshot, metrics) from
+// the trip draft. Called once on mount via atHydrateBriefingCards.
+function atHydrateOverview(canvas, draft) {
+  if (!canvas) return;
+  if (!draft) draft = atReadTripDraft();
+  if (!draft) return;
+  // Guard: partial drafts (tests pass minimal objects) — tolerate missing fields.
+  if (!draft.origin && !draft.activity && !draft.crew) return;
+  // Title: "Mt Whitney · Aug 14–17 · 4 days"
+  var originName = draft.origin || 'Adventure';
+  var durationDays = (typeof draft.durationDays === 'number') ? draft.durationDays : 1;
+  var titleStr = originName + ' · ' + durationDays + ' ' + (durationDays === 1 ? 'day' : 'days');
+  atSetBind(canvas, 'at-ov-title', titleStr);
+  // Icon — derive from activity.
+  var activityIcons = { walk: '🚶', hike: '🏔️', run: '🏃', cycle: '🚴' };
+  var ovIcon = (draft.activity && activityIcons[draft.activity]) ? activityIcons[draft.activity] : '🏔️';
+  atSetBind(canvas, 'at-ov-icon', ovIcon);
+  // Route: origin → destination — use atSetBind (consistent pattern).
+  atSetBind(canvas, 'at-ov-route-origin', origin);
+  atSetBind(canvas, 'at-ov-route-dest', dest);
+  // Badge: "⚡ Deployed" / "🟢 Active"
+  atSetBind(canvas, 'at-ov-badge', '⚡ Deployed');
+  // Weather snapshot — read from the draft + intensity.
+  var intensity = draft.intensity || 'mod';
+  var temp = atDeriveTemp(intensity);
+  var wind = (draft.forecastSource === 'mock') ? 18 : 32;
+  var rain = (draft.forecastSource === 'mock') ? 10 : 30;
+  var wxIcons = { low: '☀️', mod: '⛅', high: '🌬️' };
+  var wxIcon = wxIcons[intensity] || '⛅';
+  atSetBind(canvas, 'at-ov-wx-icon', wxIcon);
+  atSetBind(canvas, 'at-ov-wx-temp', temp + '°C');
+  atSetBind(canvas, 'at-ov-wx-desc', intensity === 'high' ? 'Challenging conditions' : (intensity === 'low' ? 'Mild conditions' : 'Moderate conditions'));
+  atSetBind(canvas, 'at-ov-wx-wind', '💨 ' + wind + ' km/h');
+  atSetBind(canvas, 'at-ov-wx-rain', '🌧 ' + rain + '%');
+  // Metrics
+  atSetBind(canvas, 'at-ov-m-duration', durationDays + ' ' + (durationDays === 1 ? 'day' : 'days'));
+  var activityLabel = draft.activity || 'hike';
+  if (activityLabel === 'custom' && draft.customActivityName) activityLabel = draft.customActivityName;
+  atSetBind(canvas, 'at-ov-m-activity', activityLabel.charAt(0).toUpperCase() + activityLabel.slice(1));
+  var crewLabel = draft.crew || 'solo';
+  atSetBind(canvas, 'at-ov-m-crew', crewLabel.charAt(0).toUpperCase() + crewLabel.slice(1));
+  atSetBind(canvas, 'at-ov-m-forecast', (draft.forecastSource === 'live' ? '📡 Live' : '🧪 Mock'));
+}
+
 function atHydrateBriefingCards(canvas) {
   if (!canvas) return;
   const draft = atReadTripDraft();
+  atHydrateOverview(canvas, draft);
   atHydrateWeatherCard(canvas, draft);
   atHydrateLunarCard(canvas, draft);
   atHydrateSkyCard(canvas, draft);
