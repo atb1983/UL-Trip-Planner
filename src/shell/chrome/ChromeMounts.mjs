@@ -290,21 +290,13 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     banner.className = 'setup-banner setup-banner--loc';
     banner.id = 'no-location-banner';
     banner.setAttribute('role', 'status');
-    banner.style.display = 'flex';
-    banner.style.alignItems = 'center';
-    banner.style.gap = '14px';
-    banner.style.padding = '14px 20px';
-    banner.style.borderRadius = '12px';
-    banner.style.marginTop = '10px';
-    banner.style.background = 'linear-gradient(135deg, rgba(251,191,36,0.10) 0%, rgba(245,158,11,0.05) 100%)';
-    banner.style.border = '1px solid rgba(251,191,36,0.28)';
 
-    banner.innerHTML = '<div class="setup-banner-icon" style="font-size:20px;">📍</div>' +
-      '<div class="setup-banner-body" style="flex:1; min-width:0;"><div class="setup-banner-title" style="font-family:\'Outfit\'; font-weight:800; font-size:13px; color:#fff;">Set your home base to unlock local forecasts</div>' +
-      '<div class="setup-banner-sub" style="font-size:11px; color:var(--text-mute, #888); margin-top:1px;">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div></div>' +
-      '<div class="setup-banner-actions" style="display:flex; gap:8px; align-items:center;">' +
-      '<button type="button" class="setup-banner-btn" style="background: linear-gradient(135deg, #f1c40f 0%, #d35400 100%); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">📍 Set Location</button>' +
-      '<button type="button" class="setup-banner-dismiss" style="background:transparent; border:none; color:var(--text-mute, #888); cursor:pointer; font-size:14px; margin-left:10px;">✕</button></div>';
+    banner.innerHTML = '<div class="setup-banner-icon">📍</div>' +
+      '<div class="setup-banner-body"><div class="setup-banner-title">Set your home base to unlock local forecasts</div>' +
+      '<div class="setup-banner-sub">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div></div>' +
+      '<div class="setup-banner-actions">' +
+      '<button type="button" class="setup-banner-btn">📍 Set Location</button>' +
+      '<button type="button" class="setup-banner-dismiss">✕</button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
@@ -326,21 +318,13 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     banner.className = 'setup-banner setup-banner--key';
     banner.id = 'apikey-banner';
     banner.setAttribute('role', 'status');
-    banner.style.display = 'flex';
-    banner.style.alignItems = 'center';
-    banner.style.gap = '14px';
-    banner.style.padding = '14px 20px';
-    banner.style.borderRadius = '12px';
-    banner.style.marginTop = '10px';
-    banner.style.background = 'linear-gradient(135deg, rgba(239,68,68,0.10) 0%, rgba(251,146,60,0.05) 100%)';
-    banner.style.border = '1px solid rgba(239,68,68,0.28)';
 
-    banner.innerHTML = '<div class="setup-banner-icon" style="font-size:20px;">🔑</div>' +
-      '<div class="setup-banner-body" style="flex:1; min-width:0;"><div class="setup-banner-title" style="font-family:\'Outfit\'; font-weight:800; font-size:13px; color:#fff;">Weather Forecast plugin needs an OpenWeather API key</div>' +
-      '<div class="setup-banner-sub" style="font-size:11px; color:var(--text-mute, #888); margin-top:1px;">Add a key in Preferences → Integrations to unlock live temperatures and condition updates.</div></div>' +
-      '<div class="setup-banner-actions" style="display:flex; gap:8px; align-items:center;">' +
-      '<button type="button" class="setup-banner-btn" style="background: linear-gradient(135deg, #f87171 0%, #ef4444 100%); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">🔑 Add API key</button>' +
-      '<button type="button" class="setup-banner-dismiss" style="background:transparent; border:none; color:var(--text-mute, #888); cursor:pointer; font-size:14px; margin-left:10px;">✕</button></div>';
+    banner.innerHTML = '<div class="setup-banner-icon">🔑</div>' +
+      '<div class="setup-banner-body"><div class="setup-banner-title">Weather Forecast plugin needs an OpenWeather API key</div>' +
+      '<div class="setup-banner-sub">Add a key in Preferences → Integrations to unlock live temperatures and condition updates.</div></div>' +
+      '<div class="setup-banner-actions">' +
+      '<button type="button" class="setup-banner-btn">🔑 Add API key</button>' +
+      '<button type="button" class="setup-banner-dismiss">✕</button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
@@ -362,21 +346,13 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     banner.className = 'setup-banner setup-banner--new';
     banner.id = 'new-user-banner';
     banner.setAttribute('role', 'status');
-    banner.style.display = 'flex';
-    banner.style.alignItems = 'center';
-    banner.style.gap = '14px';
-    banner.style.padding = '14px 20px';
-    banner.style.borderRadius = '12px';
-    banner.style.marginTop = '10px';
-    banner.style.background = 'linear-gradient(135deg, rgba(6,182,212,0.1) 0%, rgba(16,185,129,0.05) 100%)';
-    banner.style.border = '1px solid rgba(6,182,212,0.28)';
 
-    banner.innerHTML = '<div class="setup-banner-icon" style="font-size:20px;">👋</div>' +
-      '<div class="setup-banner-body" style="flex:1; min-width:0;"><div class="setup-banner-title" style="font-family:\'Outfit\'; font-weight:800; font-size:13px; color:#fff;">Welcome to Trip Dialed!</div>' +
-      '<div class="setup-banner-sub" style="font-size:11px; color:var(--text-mute, #888); margin-top:1px;">Get started by customizing your gear closet, adding your adventure partners, or creating a trip.</div></div>' +
-      '<div class="setup-banner-actions" style="display:flex; gap:8px; align-items:center;">' +
-      '<button type="button" class="setup-banner-btn" style="background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); color:#fff; border:none; padding:6px 12px; border-radius:6px; font-weight:700; cursor:pointer;">🗺️ Plan a Trip</button>' +
-      '<button type="button" class="setup-banner-dismiss" style="background:transparent; border:none; color:var(--text-mute, #888); cursor:pointer; font-size:14px; margin-left:10px;">✕</button></div>';
+    banner.innerHTML = '<div class="setup-banner-icon">👋</div>' +
+      '<div class="setup-banner-body"><div class="setup-banner-title">Welcome to Trip Dialed!</div>' +
+      '<div class="setup-banner-sub">Get started by customizing your gear closet, adding your adventure partners, or creating a trip.</div></div>' +
+      '<div class="setup-banner-actions">' +
+      '<button type="button" class="setup-banner-btn">🗺️ Plan a Trip</button>' +
+      '<button type="button" class="setup-banner-dismiss">✕</button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
