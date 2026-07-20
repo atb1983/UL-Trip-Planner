@@ -60,6 +60,7 @@ const DASHBOARD_TABS = [
   // globalRightInspector.mountPanel(tab.id) — no dedicated opener needed.
   { id: 'discovery',      icon: '🧭', label: 'Discovery'       },
   { id: 'skytime',        icon: '🌇', label: 'Skytime'         },
+  { id: 'widgets',        icon: '🧩', label: 'Widgets'         },
   // separator:true renders a visual <li class="rail-separator"> divider
   // before this tab, separating "content navigation" (overview–map) from
   // the settings tab. Preferences is always last.

@@ -268,18 +268,61 @@
     color: var(--palette-cyan, #06b6d4);
   }
 
-  /* ── Widget grid (P2.1 closeout — 3 widgets; P2.2 closeout grew to 6 in 2 rows) ── */
-
-  /* Outer container: vertical flex of row sub-grids.
-     Auto-flow dense grid — no hardcoded rows. Each slot uses .grid-span-N
-     to declare column width. Hidden slots are skipped; dense fill closes
-     gaps automatically, packing top-left. */
+  /* ── Widget zone (Focus + Everything else sections) ──────────────────
+     Mirrors ActiveTripView's overview section pattern: two grids with
+     section headers + count badges. Widgets move between focus and
+     secondary based on context (active trip vs planning). */
+  .dashboard-widget-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  /* Section wrapper — hidden when empty (no widgets in secondary). */
+  .dw-section { display: flex; flex-direction: column; }
+  .dw-section-empty { display: none !important; }
+  /* Section header — icon + label + rule + count badge */
+  .dw-section-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 18px 4px 14px;
+  }
+  .dw-section-head .lbl {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.0px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .dw-section-head .ic { font-size: 14px; line-height: 1; }
+  .dw-section-head .rule {
+    flex: 1;
+    height: 1px;
+    background: rgba(255,255,255,0.06);
+    min-width: 12px;
+  }
+  .dw-section-head .cnt {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--accent, #06b6d4);
+    background: rgba(6,182,212,0.10);
+    border-radius: 8px;
+    padding: 2px 8px;
+    min-width: 20px;
+    text-align: center;
+  }
+  /* Widget grid — shared between focus and secondary. Auto-flow dense. */
   .dashboard-widget-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     grid-auto-flow: dense;
     gap: 12px;
-    padding: 14px 18px 16px 14px;
+    padding: 8px 18px 16px 14px;
   }
   .grid-span-1 { grid-column: span 1; }
   .grid-span-2 { grid-column: span 2; }
@@ -290,6 +333,15 @@
   @media (max-width: 767px) {
     .dashboard-widget-grid { grid-template-columns: 1fr; }
     .grid-span-2, .grid-span-3 { grid-column: span 1; }
+  }
+  /* Secondary grid — reduced opacity like ActiveTrip's ov-secondary-grid */
+  #dw-secondary-grid {
+    opacity: 0.72;
+    transition: opacity 0.2s ease;
+  }
+  #dw-secondary-grid:hover,
+  #dw-secondary-grid:focus-within {
+    opacity: 1;
   }
 
   /* ── Widget tints — subtle left-bar accent + background wash keyed
@@ -836,13 +888,11 @@
     line-height: 1.35;
   }
 
-  .dashboard-active-trip .last-adventure-widget { display: none; }
-  .dashboard-active-trip #slot-inspiration { display: none; }
-  .dashboard-active-trip .dashboard-trip-prep-row,
-  .dashboard-active-trip #slot-trip-prep,
-  .dashboard-active-trip #slot-trip-quick {
-    display: block;
-  }  /* trip-prep slots hidden by default, shown via JS [hidden] toggle */
+  /* ── Active-trip widget visibility ─────────────────────────────
+     No longer hidden via CSS — widgets move between Focus and
+     Everything else sections via globalArrangeDashboardWidgets().
+     The .dashboard-active-trip class remains on the canvas for
+     other chrome (active-trip banner, hero greeting swap, etc.). */
 
   /* Sponsor widget (the "Enjoying Trip Dialed?" support card — grid form) */
   .support-widget .sponsor-row { display: flex; align-items: center; gap: 12px; }

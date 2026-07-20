@@ -237,25 +237,140 @@ var HERO_TEMPLATE = `
 </section>
 `;
 
-// Flat auto-flow grid — no hardcoded rows. Each slot declares its
-// column span via .grid-span-N. `grid-auto-flow: dense` fills gaps
-// when widgets are hidden (filter pills, active-trip swap, etc.).
-// Order in the DOM = priority order (top-left first).
+// Two-section widget zone — mirrors ActiveTripView's focus + secondary
+// pattern. Widgets are redistributed between #dw-focus-grid (🎯 Focus)
+// and #dw-secondary-grid (📂 Everything else) by
+// globalArrangeDashboardWidgets() based on context (active trip vs
+// planning). No widgets are hidden by CSS — they move between sections.
+//
+// All 11 slots live initially in the focus grid. The arrange function
+// moves non-focus widgets to the secondary grid.
+// Order in the DOM = display priority order.
 var WIDGET_GRID_TEMPLATE = `
-<div class="dashboard-widget-grid" id="dashboard-widget-grid">
-  <div id="slot-conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
-  <div id="slot-last-adventure" class="grid-span-1" data-widget-cat="activity" data-widget-tint="green"></div>
-  <div id="slot-stats" class="grid-span-1" data-widget-cat="gear activity" data-widget-tint="purple"></div>
-  <div id="slot-inspiration" class="grid-span-2 widget featured" data-widget-cat="activity" data-widget-tint="amber"></div>
-  <div id="slot-tips" class="grid-span-1" data-widget-cat="gear activity cond" data-widget-tint="teal"></div>
-  <div id="slot-history" class="grid-span-1" data-widget-cat="cond activity" data-widget-tint="slate"></div>
-  <div id="slot-trip-prep" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="indigo" hidden></div>
-  <div id="slot-trip-quick" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="emerald" hidden></div>
-  <div id="slot-favourites-rotor" class="grid-span-2 widget featured" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
-  <div id="slot-discovery-rotor" class="grid-span-3 widget featured" data-widget-cat="activity cond" data-widget-tint="amber"></div>
-  <div id="slot-sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
+<div class="dashboard-widget-zone" id="dashboard-widget-zone">
+  <!-- 🎯 Focus section -->
+  <div class="dw-section" id="dw-focus-wrap">
+    <div class="dw-section-head" id="dw-focus-head">
+      <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>
+      <span class="rule" aria-hidden="true"></span>
+      <span class="cnt" id="dw-focus-count">--</span>
+    </div>
+    <div class="dashboard-widget-grid" id="dw-focus-grid">
+      <div id="slot-conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
+      <div id="slot-last-adventure" class="grid-span-1" data-widget-cat="activity" data-widget-tint="green"></div>
+      <div id="slot-stats" class="grid-span-1" data-widget-cat="gear activity" data-widget-tint="purple"></div>
+      <div id="slot-inspiration" class="grid-span-2 widget featured" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div id="slot-tips" class="grid-span-1" data-widget-cat="gear activity cond" data-widget-tint="teal"></div>
+      <div id="slot-history" class="grid-span-1" data-widget-cat="cond activity" data-widget-tint="slate"></div>
+      <div id="slot-trip-prep" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="indigo"></div>
+      <div id="slot-trip-quick" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="emerald"></div>
+      <div id="slot-favourites-rotor" class="grid-span-2 widget featured" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
+      <div id="slot-discovery-rotor" class="grid-span-3 widget featured" data-widget-cat="activity cond" data-widget-tint="amber"></div>
+      <div id="slot-sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
+    </div>
+  </div>
+  <!-- 📂 Everything else section -->
+  <div class="dw-section" id="dw-secondary-wrap">
+    <div class="dw-section-head" id="dw-secondary-head">
+      <span class="lbl"><span class="ic" aria-hidden="true">📂</span> Everything else</span>
+      <span class="rule" aria-hidden="true"></span>
+      <span class="cnt" id="dw-secondary-count">0</span>
+    </div>
+    <div class="dashboard-widget-grid" id="dw-secondary-grid"></div>
+  </div>
 </div>
 `;
+
+// Canonical widget slot IDs in display priority order.
+var DW_ALL_SLOTS = ['slot-conditions', 'slot-last-adventure', 'slot-stats',
+  'slot-inspiration', 'slot-tips', 'slot-history',
+  'slot-trip-prep', 'slot-trip-quick',
+  'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor'];
+
+// Focus IDs by context — mirrors ActiveTrip's globalOverviewFocusIDs().
+// Planning (no trip): discover/plan widgets. Active trip: execution widgets.
+function dwFocusIDs(atActive) {
+  if (atActive) {
+    return ['slot-conditions', 'slot-trip-prep', 'slot-trip-quick'];
+  }
+  return ['slot-conditions', 'slot-last-adventure', 'slot-stats',
+    'slot-inspiration', 'slot-tips', 'slot-history'];
+}
+
+// Moves widget slots between #dw-focus-grid and #dw-secondary-grid based
+// on the current dashboard context (active trip vs planning). Mirrors
+// ActiveTripView's globalArrangeOverviewSections() pattern.
+// - Focus widgets go to the focus grid in priority order
+// - Non-focus widgets go to secondary with reduced opacity
+// - Slots whose td_widget_visibility is false are hidden (display:none)
+// - Updates section count badges; hides empty secondary section
+//
+// Called from DashboardView mount AND from WidgetsPanel.softToggle
+// so the dashboard reflects visibility changes without remounting.
+function globalArrangeDashboardWidgets() {
+  var focusGrid = document.getElementById('dw-focus-grid');
+  var secGrid = document.getElementById('dw-secondary-grid');
+  if (!focusGrid || !secGrid) return;
+
+  var atDraft = globalGetDesignerDraft();
+  var atActive = !!atDraft;
+  var focusIDs = dwFocusIDs(atActive);
+
+  // Read user visibility overrides from WidgetPanel (td_widget_visibility).
+  // Grid widget IDs in WidgetPanel (e.g. 'slot-conditions') match slot IDs.
+  var visOverride = {};
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_widget_visibility');
+      if (raw) visOverride = JSON.parse(raw) || {};
+    }
+  } catch (_) {}
+
+  // Move focus widgets into the focus grid, in order.
+  // Skip user-hidden widgets (td_widget_visibility = false).
+  focusIDs.forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (visOverride[id] === false) {
+      if (el.style) el.style.display = 'none';
+      return;
+    }
+    if (el.parentNode !== focusGrid) {
+      if (el.style) el.style.display = '';
+      focusGrid.appendChild(el);
+    }
+  });
+
+  // Everything else goes to secondary, in display order.
+  DW_ALL_SLOTS.forEach(function (id) {
+    if (focusIDs.indexOf(id) !== -1) return; // already in focus
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (visOverride[id] === false) {
+      if (el.style) el.style.display = 'none';
+      return;
+    }
+    if (el.parentNode !== secGrid) {
+      if (el.style) el.style.display = '';
+      secGrid.appendChild(el);
+    }
+  });
+
+  // Update counts (only count visible slots, not user-hidden ones).
+  var fCount = 0, sCount = 0;
+  focusGrid.querySelectorAll('[data-widget-cat]').forEach(function (el) {
+    if (el.style.display !== 'none') fCount++;
+  });
+  secGrid.querySelectorAll('[data-widget-cat]').forEach(function (el) {
+    if (el.style.display !== 'none') sCount++;
+  });
+  var fc = document.getElementById('dw-focus-count');
+  if (fc) fc.textContent = String(fCount);
+  var sc = document.getElementById('dw-secondary-count');
+  if (sc) sc.textContent = String(sCount);
+  var secWrap = document.getElementById('dw-secondary-wrap');
+  if (secWrap) secWrap.classList.toggle('dw-section-empty', sCount === 0);
+}
 
 // DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE (concatenated at
 // mount time). Kept as separate consts so the hero test surface remains
@@ -640,19 +755,12 @@ function globalMountDashboardView(canvasEl, props) {
   }
 
   // ── Active-trip context swap ─────────────────────────────────────
-  // Mirror proposal/dashboard_mockup.html "Active trip in progress":
-  // when an active trip exists, show the trip-prep + trip-quick widgets,
-  // hide the Last Adventure + Inspiration widgets, surface a hero trip-chip,
-  // hide the distance chip, and swap the primary CTA to "Plan Next Trip".
-  // Driven by the same scenario flags the banner uses so the header banner
-  // + widget swap stay in sync.
+  // Widgets are no longer hidden based on trip state — they move between
+  // Focus and Everything else sections via globalArrangeDashboardWidgets().
+  // Hero chip + CTA still adapt to active-trip context.
   const atDraft = globalGetDesignerDraft();
   const atScenario = (typeof window !== 'undefined' && window.localStorage)
     ? (window.localStorage.getItem('mock_scenario') || 'none') : 'none';
-  // Active trip is only "real" when an actual in-progress draft exists.
-  // The dev `mock_scenario === 'active-trip'` flag is no longer honored here
-  // (the scenario switcher was removed) — a stale 'active-trip' value in
-  // localStorage must NOT surface the Active-trip badge without a trip.
   const atActive = !!atDraft;
   let canvasRoot = canvasEl;
   if (!canvasRoot && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
@@ -676,42 +784,21 @@ function globalMountDashboardView(canvasEl, props) {
       const label = atDraft ? (atDraft.origin || atDraft.activity || 'Active trip') : 'Active trip';
       if (chipText && typeof chipText.textContent !== 'undefined') chipText.textContent = 'Active: ' + label;
     }
-    // Replace the generic "GOOD MORNING, SCOUT" greeting + stock sub-quote
-    // with a trip-aware hero so the user sees they're mid-trip and can
-    // resume (day N of M, departure countdown, daylight left, etc.).
+    // Replace the generic greeting with trip-aware hero.
     try {
       const hero = buildActiveTripHero(atDraft);
       const h1El = heroRoot.querySelector('#dashboard-hero-heading');
       if (h1El && hero.greeting) {
         h1El.textContent = hero.greeting;
-        // Drop the time-of-day class — the trip greeting carries its own meaning.
         h1El.className = '';
       }
       const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
       if (subEl && hero.sub) subEl.textContent = hero.sub;
-    } catch (_) { /* best-effort — fall back to generic greeting */ }
-    // Hide distance chip during active trip (mockup parity)
+    } catch (_) { /* best-effort */ }
     if (distChip) distChip.hidden = true;
-    if (typeof window.globalMountTripPrepWidget === 'function') {
-      try { window.globalMountTripPrepWidget(canvasRoot.querySelector('#slot-trip-prep'), { draft: atDraft, canvas: canvasRoot }); }
-      catch (_) { /* best-effort */ }
-    }
-    if (typeof window.globalMountTripQuickWidget === 'function') {
-      try { window.globalMountTripQuickWidget(canvasRoot.querySelector('#slot-trip-quick'), { draft: atDraft, canvas: canvasRoot }); }
-      catch (_) { /* best-effort */ }
-    }
-    var _tpPrep = canvasRoot.querySelector('#slot-trip-prep');
-    var _tpQuick = canvasRoot.querySelector('#slot-trip-quick');
-    if (_tpPrep) _tpPrep.hidden = false;
-    if (_tpQuick) _tpQuick.hidden = false;
   } else {
     if (isEl(tripChip)) tripChip.hidden = true;
-    // Restore distance chip visibility
     if (distChip) distChip.hidden = false;
-    const prepSlot = canvasRoot.querySelector('#slot-trip-prep');
-    const quickSlot = canvasRoot.querySelector('#slot-trip-quick');
-    if (prepSlot) { prepSlot.innerHTML = ''; prepSlot.hidden = true; }
-    if (quickSlot) { quickSlot.innerHTML = ''; quickSlot.hidden = true; }
   }
 
   // ── Scenario-specific chip visibility ─────────────────────────────
@@ -1113,6 +1200,25 @@ function globalMountDashboardView(canvasEl, props) {
     }
   }
 
+  // ── Trip-prep + trip-quick always mounted (no conditional).
+  // When no active trip, they render in "Everything else" section.
+  if (typeof window.globalMountTripPrepWidget === 'function') {
+    try {
+      window.globalMountTripPrepWidget(
+        canvasEl.querySelector('#slot-trip-prep'),
+        { draft: atDraft, canvas: canvasRoot }
+      );
+    } catch (_) { /* best-effort */ }
+  }
+  if (typeof window.globalMountTripQuickWidget === 'function') {
+    try {
+      window.globalMountTripQuickWidget(
+        canvasEl.querySelector('#slot-trip-quick'),
+        { draft: atDraft, canvas: canvasRoot }
+      );
+    } catch (_) { /* best-effort */ }
+  }
+
   // ── Discovery rotor widget (🧭 amber/gold distance-sorted showcase) ──
   if (typeof window.mountDiscoveryRotorWidget === 'function') {
     try {
@@ -1126,16 +1232,19 @@ function globalMountDashboardView(canvasEl, props) {
     }
   }
 
+  // ── Arrange widgets into Focus / Everything else sections ────────
+  // Mirrors ActiveTripView's globalArrangeOverviewSections(). Must run
+  // AFTER all widget mounts so slots have populated innerHTML.
+  try { globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
 
   // --- P2.5 polish --- canvas head filter pills + Customize.
 
-  // D.3 PR-N — Filter pills: click toggles `.on` + filters widget grid.
+  // D.3 PR-N — Filter pills: click toggles `.on` + filters BOTH widget grids.
   // Each widget slot has a `data-widget-cat` attribute listing its categories
   // (space-separated). The filter pill's `data-filter` value matches against
-  // these categories. "all" shows everything.
+  // these categories. "all" shows everything in both sections.
   try {
     const tools = canvasEl.querySelector('#dashboard-canvas-tools');
-    const grid = canvasEl.querySelector('#dashboard-widget-grid');
     if (tools) {
       tools.addEventListener('click', function (ev) {
         const t = ev.target;
@@ -1148,9 +1257,10 @@ function globalMountDashboardView(canvasEl, props) {
           if (p === t) p.classList.add('on');
           else p.classList.remove('on');
         }
-        // Filter widget slots by category.
-        if (grid) {
-          const slots = grid.querySelectorAll('[data-widget-cat]');
+        // Filter slots in BOTH grids (focus + secondary).
+        var grids = canvasEl.querySelectorAll('.dashboard-widget-grid');
+        for (var g = 0; g < grids.length; g++) {
+          const slots = grids[g].querySelectorAll('[data-widget-cat]');
           for (let j = 0; j < slots.length; j++) {
             const slot = slots[j];
             if (filter === 'all') {
@@ -1325,6 +1435,7 @@ if (typeof window !== 'undefined') {
   // Expose the mount contract on window so P3/P4 + tests can introspect /
   // override.
   window.globalMountDashboardView = globalMountDashboardView;
+  window.globalArrangeDashboardWidgets = globalArrangeDashboardWidgets;
   window.globalUnmountDashboardView = globalUnmountDashboardView;
   window.globalRefreshDashboardView = globalRefreshDashboardView;
   window.globalGetDashboardHeroStats = globalGetDashboardHeroStats;
