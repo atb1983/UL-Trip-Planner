@@ -29,14 +29,14 @@
 
 <?!= include('src/components/FloatingWidget'); ?>
 
-<aside id="fw-gear-closet-prompt-widget" class="fw-gear-prompt fw-widget"
-       role="complementary" aria-label="Fill your gear closet">
+<aside id="fw-gear-closet-prompt-widget" class="fw-gear-prompt fw-widget" role="complementary"
+  aria-label="Fill your gear closet">
   <div class="fgp-container">
     <div class="fgp-header fw-header">
       <span class="fgp-pill">🎒</span>
       <span class="fgp-title">Fill Your Gear Closet</span>
-      <button id="fgp-pin-btn" class="fgp-pin-btn fw-pin-btn" type="button"
-              title="Pin widget position" aria-label="Pin widget position">
+      <button id="fgp-pin-btn" class="fgp-pin-btn fw-pin-btn" type="button" title="Pin widget position"
+        aria-label="Pin widget position">
         <span class="fgp-pin-icon" aria-hidden="true">📌</span>
       </button>
     </div>
@@ -44,8 +44,7 @@
     <div class="fgp-body">
       <div class="fgp-hint">Your core rules are set! Now choose how to populate your gear repository:</div>
 
-      <button class="fgp-card fgp-card-sample" type="button"
-              onclick="window.globalGearPromptUseSample()">
+      <button class="fgp-card fgp-card-sample" type="button" onclick="window.globalGearPromptUseSample()">
         <span class="fgp-card-icon" aria-hidden="true">📥</span>
         <div class="fgp-card-text">
           <div class="fgp-card-title"><b>Use Sample Data</b></div>
@@ -54,8 +53,7 @@
         <span class="fgp-card-badge">RECOMMENDED</span>
       </button>
 
-      <button class="fgp-card fgp-card-import" type="button"
-              onclick="window.globalGearPromptImportPackWizard()">
+      <button class="fgp-card fgp-card-import" type="button" onclick="window.globalGearPromptImportPackWizard()">
         <span class="fgp-card-icon" aria-hidden="true">📄</span>
         <div class="fgp-card-text">
           <div class="fgp-card-title"><b>Import from PackWizard / CSV</b></div>
@@ -63,8 +61,7 @@
         </div>
       </button>
 
-      <button class="fgp-card fgp-card-empty" type="button"
-              onclick="window.globalGearPromptStartEmpty()">
+      <button class="fgp-card fgp-card-empty" type="button" onclick="window.globalGearPromptStartEmpty()">
         <span class="fgp-card-icon" aria-hidden="true">✨</span>
         <div class="fgp-card-text">
           <div class="fgp-card-title"><b>Start Empty</b></div>
@@ -82,12 +79,12 @@
     </div>
 
     <!-- Resize handle: bottom-right corner grip -->
-    <div id="fgp-resize-handle" class="fgp-resize-handle fw-resize-handle"
-         title="Drag to resize" aria-label="Drag to resize widget">
+    <div id="fgp-resize-handle" class="fgp-resize-handle fw-resize-handle" title="Drag to resize"
+      aria-label="Drag to resize widget">
       <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
       </svg>
     </div>
   </div>
@@ -113,9 +110,11 @@
     /* Hidden by default; shown when conditions are met via fw-visible */
     display: none;
   }
+
   .fw-gear-prompt.fw-visible {
     display: block;
   }
+
   /* Phase 128 PR-N — per-widget :focus-visible rule removed. The shared
      `.fw-widget:focus-visible` rule in FloatingWidget.html (Phase 126 PR-N
      round-2) provides the unified focus ring (outline 2px solid #06b6d4,
@@ -145,15 +144,23 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
-  .fgp-header:active { cursor: grabbing; }
-  .fgp-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .fgp-header:active {
+    cursor: grabbing;
+  }
+
+  .fgp-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
+
   .fgp-pill {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
   }
+
   .fgp-title {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 750;
     font-size: 12px;
     text-transform: uppercase;
@@ -161,6 +168,7 @@
     color: var(--fgp-text-secondary);
     flex: 1;
   }
+
   .fgp-pin-btn {
     background: transparent;
     border: none;
@@ -180,11 +188,29 @@
     transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease;
     flex-shrink: 0;
   }
-  .fgp-pin-btn:hover { color: rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.06); }
-  .fgp-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
-  .fgp-pin-btn.is-pinned:hover { color: #fbbf24; }
-  .fgp-pin-btn:focus-visible { outline: 2px solid var(--fgp-accent); outline-offset: 2px; }
-  .fgp-pin-icon { pointer-events: none; }
+
+  .fgp-pin-btn:hover {
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .fgp-pin-btn.is-pinned {
+    color: #f59e0b;
+    transform: rotate(-15deg);
+  }
+
+  .fgp-pin-btn.is-pinned:hover {
+    color: #fbbf24;
+  }
+
+  .fgp-pin-btn:focus-visible {
+    outline: 2px solid var(--fgp-accent);
+    outline-offset: 2px;
+  }
+
+  .fgp-pin-icon {
+    pointer-events: none;
+  }
 
   /* Body */
   .fgp-body {
@@ -193,6 +219,7 @@
     gap: 6px;
     padding: 10px 12px 12px 12px;
   }
+
   .fgp-hint {
     font-size: 12px;
     color: var(--fgp-text-secondary);
@@ -218,15 +245,18 @@
     position: relative;
     overflow: hidden;
   }
+
   .fgp-card:hover {
     transform: translateY(-1px);
     background: rgba(255, 255, 255, 0.05);
     border-color: rgba(255, 255, 255, 0.12);
   }
+
   .fgp-card:focus-visible {
     outline: 2px solid var(--fgp-accent);
     outline-offset: 2px;
   }
+
   .fgp-card-icon {
     font-size: 18px;
     line-height: 1;
@@ -234,21 +264,25 @@
     width: 24px;
     text-align: center;
   }
+
   .fgp-card-text {
     flex: 1;
     min-width: 0;
   }
+
   .fgp-card-title {
     font-size: 13px;
     font-weight: 700;
     color: var(--fgp-text);
   }
+
   .fgp-card-desc {
     font-size: 11px;
     color: var(--fgp-text-secondary);
     line-height: 1.4;
     margin-top: 2px;
   }
+
   .fgp-card-badge {
     font-size: 9px;
     font-weight: 900;
@@ -267,6 +301,7 @@
     border-color: #3b82f6;
     background: rgba(59, 130, 246, 0.06);
   }
+
   .fgp-card-sample:hover {
     border-color: #3b82f6;
     background: rgba(59, 130, 246, 0.11);
@@ -276,6 +311,7 @@
   .fgp-card-import {
     border-color: rgba(255, 255, 255, 0.08);
   }
+
   .fgp-card-import:hover {
     border-color: #8b5cf6;
     background: rgba(139, 92, 246, 0.08);
@@ -293,20 +329,24 @@
     gap: 8px;
     padding: 12px;
   }
+
   .fgp-progress-overlay.visible {
     display: flex;
   }
+
   .fgp-progress-msg {
     font-size: 12px;
     color: var(--fgp-text-secondary);
     text-align: center;
   }
+
   .fgp-progress-bar-track {
     height: 6px;
     border-radius: 3px;
     background: rgba(255, 255, 255, 0.08);
     overflow: hidden;
   }
+
   .fgp-progress-bar-fill {
     height: 100%;
     width: 0%;
@@ -332,10 +372,12 @@
     transition: opacity 0.2s ease;
     border-radius: 0 0 14px 0;
   }
+
   .fw-gear-prompt:hover .fgp-resize-handle,
   .fw-gear-prompt.fw-dragging .fgp-resize-handle {
     opacity: 1;
   }
+
   .fgp-resize-handle:hover {
     background: rgba(16, 185, 129, 0.1);
   }
@@ -351,6 +393,7 @@
 
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
+
     .fgp-card,
     .fw-gear-prompt {
       transition: none !important;
@@ -359,130 +402,130 @@
 </style>
 
 <script>
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function init() {
-    var widget = document.getElementById('fw-gear-closet-prompt-widget');
-    if (!widget) return;
+    function init() {
+      var widget = document.getElementById('fw-gear-closet-prompt-widget');
+      if (!widget) return;
 
-    // Calculate minimum top position to stay below the content header
-    var headerEl = document.querySelector('.db-content-header');
-    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 80;
+      // Calculate minimum top position to stay below the content header
+      var headerEl = document.querySelector('.db-content-header');
+      var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 80;
 
-    // Init shared drag/resize/pin
-    if (typeof window.FloatingWidget !== 'undefined') {
-      FloatingWidget.init({
-        widget: '#fw-gear-closet-prompt-widget',
-        header: '.fgp-header',
-        resizeHandle: '#fgp-resize-handle',
-        pinButton: '#fgp-pin-btn',
-        accent: '#8b5cf6',
-        namespace: 'fgp_widget',
-        defaultSize: 280,
-        minSize: 240,
-        maxSize: 420,
-        keepSquare: false,
-        defaultPinned: true,
-        defaultTop: 1100,
-        defaultRight: 16,
-        minTop: minTop
-      });
-    }
+      // Init shared drag/resize/pin
+      if (typeof window.FloatingWidget !== 'undefined') {
+        FloatingWidget.init({
+          widget: '#fw-gear-closet-prompt-widget',
+          header: '.fgp-header',
+          resizeHandle: '#fgp-resize-handle',
+          pinButton: '#fgp-pin-btn',
+          accent: '#8b5cf6',
+          namespace: 'fgp_widget',
+          defaultSize: 280,
+          minSize: 240,
+          maxSize: 420,
+          keepSquare: false,
+          defaultPinned: true,
+          defaultTop: 1100,
+          defaultRight: 16,
+          minTop: minTop
+        });
+      }
 
-    // ── Visibility: shared via FloatingWidget.initVisibility with
-    //    extra tier + dismissal check.
-    if (typeof window.FloatingWidget !== 'undefined') {
-      FloatingWidget.initVisibility({
-        widget: widget,
-        extraCheck: function() {
-          // Don't show if dismissed
-          try { if (localStorage.getItem('td_gear_closet_dismissed') === 'true') return false; } catch(e) {}
-          // Only show for Basic tier users
-          try { if (localStorage.getItem('user_tier') !== 'basic') return false; } catch(e) {}
-          return true;
+      // ── Visibility: shared via FloatingWidget.initVisibility with
+      //    extra tier + dismissal check.
+      if (typeof window.FloatingWidget !== 'undefined') {
+        FloatingWidget.initVisibility({
+          widget: widget,
+          extraCheck: function () {
+            // Don't show if dismissed
+            try { if (localStorage.getItem('td_gear_closet_dismissed') === 'true') return false; } catch (e) { }
+            // Only show for Basic tier users
+            try { if (localStorage.getItem('user_tier') !== 'basic') return false; } catch (e) { }
+            return true;
+          }
+        });
+      }
+
+      // ── Show/hide progress overlay ────────────────────────────────────
+      function showProgress(msg) {
+        var overlay = document.getElementById('fgp-progress-overlay');
+        var msgEl = document.getElementById('fgp-progress-msg');
+        var body = widget.querySelector('.fgp-body');
+        if (!overlay || !body) return;
+        body.style.display = 'none';
+        overlay.classList.add('visible');
+        if (msgEl) msgEl.textContent = msg;
+        return {
+          update: function (percent, newMsg) {
+            var fill = document.getElementById('fgp-progress-bar-fill');
+            if (fill) fill.style.width = Math.min(100, Math.max(0, percent)) + '%';
+            if (msgEl && newMsg) msgEl.textContent = newMsg;
+          },
+          done: function () {
+            overlay.classList.remove('visible');
+            body.style.display = '';
+          }
+        };
+      }
+
+      // ── Action 1: Use Sample Data ─────────────────────────────────────
+      window.globalGearPromptUseSample = function () {
+        if (typeof window.globalImportMasterGearSample !== 'function') {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Gear import not available. Please reload the page.', 'error');
+          }
+          return;
         }
-      });
-    }
+        var prog = showProgress('Loading sample gear...');
+        if (prog) prog.update(10, 'Loading atb1983\'s Master Gear Pack...');
+        window.globalImportMasterGearSample(function (percent, msg) {
+          if (prog) prog.update(percent, msg || 'Importing gear...');
+        }).then(function (count) {
+          if (prog) prog.done();
+          // Dismiss the prompt after successful import
+          try { localStorage.setItem('td_gear_closet_dismissed', 'true'); } catch (e) { }
+          widget.classList.remove('fw-visible');
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('✅ Imported ' + count + ' gear items!', 'success');
+          }
+        }).catch(function (err) {
+          if (prog) prog.done();
+          console.error('[GearPrompt] Sample gear import failed:', err);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Gear import failed. Please try again.', 'error');
+          }
+        });
+      };
 
-    // ── Show/hide progress overlay ────────────────────────────────────
-    function showProgress(msg) {
-      var overlay = document.getElementById('fgp-progress-overlay');
-      var msgEl = document.getElementById('fgp-progress-msg');
-      var body = widget.querySelector('.fgp-body');
-      if (!overlay || !body) return;
-      body.style.display = 'none';
-      overlay.classList.add('visible');
-      if (msgEl) msgEl.textContent = msg;
-      return {
-        update: function(percent, newMsg) {
-          var fill = document.getElementById('fgp-progress-bar-fill');
-          if (fill) fill.style.width = Math.min(100, Math.max(0, percent)) + '%';
-          if (msgEl && newMsg) msgEl.textContent = newMsg;
-        },
-        done: function() {
-          overlay.classList.remove('visible');
-          body.style.display = '';
+      // ── Action 2: Import from PackWizard / CSV ────────────────────────
+      window.globalGearPromptImportPackWizard = function () {
+        if (typeof window.globalOpenOnboardingImportDialog === 'function') {
+          window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
+        } else if (typeof window.globalOpenAllGearManagerDirect === 'function') {
+          window.globalOpenAllGearManagerDirect();
+        } else {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast('Import dialog not available. Please reload the page.', 'error');
+          }
+        }
+      };
+
+      // ── Action 3: Start Empty (dismiss permanently) ───────────────────
+      window.globalGearPromptStartEmpty = function () {
+        try { localStorage.setItem('td_gear_closet_dismissed', 'true'); } catch (e) { }
+        widget.classList.remove('fw-visible');
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('👍 Starting with an empty closet. Import gear anytime from Suggestions.', 'info');
         }
       };
     }
 
-    // ── Action 1: Use Sample Data ─────────────────────────────────────
-    window.globalGearPromptUseSample = function() {
-      if (typeof window.globalImportMasterGearSample !== 'function') {
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Gear import not available. Please reload the page.', 'error');
-        }
-        return;
-      }
-      var prog = showProgress('Loading sample gear...');
-      if (prog) prog.update(10, 'Loading atb1983\'s Master Gear Pack...');
-      window.globalImportMasterGearSample(function(percent, msg) {
-        if (prog) prog.update(percent, msg || 'Importing gear...');
-      }).then(function(count) {
-        if (prog) prog.done();
-        // Dismiss the prompt after successful import
-        try { localStorage.setItem('td_gear_closet_dismissed', 'true'); } catch(e) {}
-        widget.classList.remove('fw-visible');
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('✅ Imported ' + count + ' gear items!', 'success');
-        }
-      }).catch(function(err) {
-        if (prog) prog.done();
-        console.error('[GearPrompt] Sample gear import failed:', err);
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Gear import failed. Please try again.', 'error');
-        }
-      });
-    };
-
-    // ── Action 2: Import from PackWizard / CSV ────────────────────────
-    window.globalGearPromptImportPackWizard = function() {
-      if (typeof window.globalOpenOnboardingImportDialog === 'function') {
-        window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
-      } else if (typeof window.globalOpenAllGearManagerDirect === 'function') {
-        window.globalOpenAllGearManagerDirect();
-      } else {
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Import dialog not available. Please reload the page.', 'error');
-        }
-      }
-    };
-
-    // ── Action 3: Start Empty (dismiss permanently) ───────────────────
-    window.globalGearPromptStartEmpty = function() {
-      try { localStorage.setItem('td_gear_closet_dismissed', 'true'); } catch(e) {}
-      widget.classList.remove('fw-visible');
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('👍 Starting with an empty closet. Import gear anytime from Suggestions.', 'info');
-      }
-    };
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
 </script>

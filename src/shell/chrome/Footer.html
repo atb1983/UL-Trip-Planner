@@ -66,13 +66,26 @@
   }
 
   @keyframes footer-pulse-anim {
-    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--shell-chroma, #2ecc71) 55%, transparent); opacity: 1; }
-    70%  { box-shadow: 0 0 0 5px color-mix(in srgb, var(--shell-chroma, #2ecc71) 0%, transparent); opacity: 0.75; }
-    100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--shell-chroma, #2ecc71) 0%, transparent); opacity: 1; }
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--shell-chroma, #2ecc71) 55%, transparent);
+      opacity: 1;
+    }
+
+    70% {
+      box-shadow: 0 0 0 5px color-mix(in srgb, var(--shell-chroma, #2ecc71) 0%, transparent);
+      opacity: 0.75;
+    }
+
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--shell-chroma, #2ecc71) 0%, transparent);
+      opacity: 1;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    #shell-footer .footer-mode-pulse .pulse { animation: none !important; }
+    #shell-footer .footer-mode-pulse .pulse {
+      animation: none !important;
+    }
   }
 
   /* Keyboard shortcut hints — P2.10 gap fix. Compact inline row
@@ -114,7 +127,7 @@
 
   #shell-footer .footer-build-version {
     opacity: 0.9 !important;
-    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    font-family: 'Sora', -apple-system, BlinkMacSystemFont, sans-serif !important;
     font-weight: 800 !important;
   }
 </style>

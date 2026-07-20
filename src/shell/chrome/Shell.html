@@ -98,12 +98,33 @@
   }
 
   /* ── Slot placements (always-on, even when inactive) ────────────── */
-  #shell-topbar    { grid-area: topbar; }
-  #shell-header    { grid-area: header; }
-  #shell-rail      { grid-area: rail;   }
-  #shell-canvas    { grid-area: canvas; overflow: auto; }
-  #shell-inspector { grid-area: inspector; overflow: hidden; transition: width 0.3s ease; width: 0; }
-  #shell-footer    { grid-area: footer; }
+  #shell-topbar {
+    grid-area: topbar;
+  }
+
+  #shell-header {
+    grid-area: header;
+  }
+
+  #shell-rail {
+    grid-area: rail;
+  }
+
+  #shell-canvas {
+    grid-area: canvas;
+    overflow: auto;
+  }
+
+  #shell-inspector {
+    grid-area: inspector;
+    overflow: hidden;
+    transition: width 0.3s ease;
+    width: 0;
+  }
+
+  #shell-footer {
+    grid-area: footer;
+  }
 
   /* Inspector open/close: width 0 → 480px.
      Widened from the original 420px mockup value so the drawer digest
@@ -111,7 +132,9 @@
      eats more than ~40% of narrow viewports).
      The InspectorSlot class toggles `.inspector-open`; CSS only has
      to declare the visual states. */
-  #shell-inspector.inspector-open { width: min(480px, 92vw); }
+  #shell-inspector.inspector-open {
+    width: min(480px, 92vw);
+  }
 
   /* Rail-sheet layout inside #shell-inspector when the sheet chrome is present (PR-S.2) */
   #shell-inspector .rail-sheet-wrapper {
@@ -123,7 +146,7 @@
     pointer-events: none;
     visibility: hidden;
   }
-  
+
   #shell-inspector.inspector-open .rail-sheet-wrapper {
     pointer-events: auto;
     visibility: visible;
@@ -132,12 +155,12 @@
   .rail-sheet-backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(0,0,0,0.55);
+    background: rgba(0, 0, 0, 0.55);
     opacity: 0;
     transition: opacity 0.2s ease;
     pointer-events: auto;
   }
-  
+
   #shell-inspector.inspector-open .rail-sheet-backdrop {
     opacity: 1;
   }
@@ -150,7 +173,7 @@
     background: var(--glass-strong, rgba(7, 10, 19, 0.75));
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border-left: 1px solid var(--border-strong, rgba(255,255,255,0.12));
+    border-left: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
     display: flex;
     flex-direction: column;
     transform: translateX(100%);
@@ -167,14 +190,14 @@
     align-items: center;
     justify-content: space-between;
     padding: 16px 20px;
-    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
   }
 
   .rail-sheet-head .h {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 16px;
   }
@@ -191,9 +214,10 @@
     gap: 8px;
   }
 
-  .rail-sheet-close, .rail-sheet-full {
-    background: rgba(255,255,255,0.06);
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  .rail-sheet-close,
+  .rail-sheet-full {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     color: var(--text-secondary, #94a3b8);
     height: 30px;
     border-radius: 8px;
@@ -218,9 +242,10 @@
     text-transform: uppercase;
   }
 
-  .rail-sheet-close:hover, .rail-sheet-full:hover {
+  .rail-sheet-close:hover,
+  .rail-sheet-full:hover {
     color: var(--text-primary, #f8fafc);
-    border-color: rgba(255,255,255,0.18);
+    border-color: rgba(255, 255, 255, 0.18);
   }
 
   .rail-sheet-full .fs-ico {
@@ -262,7 +287,9 @@
 
   /* Sheet content visibility: condensed visible by default;
      full-only hidden until fullscreen toggle. */
-  .sheet-full-only { display: none; }
+  .sheet-full-only {
+    display: none;
+  }
 
   .rail-sheet-wrapper.fullscreen .sheet-condensed {
     display: none;
@@ -280,8 +307,13 @@
   /* Reduced-motion respect — kill the inspector slide for users who
      prefer reduced motion (AGENTS.md §6 checklist item). */
   @media (prefers-reduced-motion: reduce) {
-    #shell-inspector { transition: none !important; }
-    .rail-sheet-panel { transition: none !important; }
+    #shell-inspector {
+      transition: none !important;
+    }
+
+    .rail-sheet-panel {
+      transition: none !important;
+    }
   }
 
   /* ── Nested sub-panel overlay (globalRightInspector.openSubPanel) ─────
@@ -292,43 +324,88 @@
      sub-panel has its own backdrop + close; closing it reveals the sheet
      beneath. Reusable by any caller with a registered panel id. */
   #shell-inspector .insp-subpanel-overlay {
-    position: fixed; inset: 0; z-index: 9500;
-    display: flex; justify-content: flex-end;
+    position: fixed;
+    inset: 0;
+    z-index: 9500;
+    display: flex;
+    justify-content: flex-end;
     pointer-events: none;
   }
+
   #shell-inspector .insp-subpanel-backdrop {
-    position: absolute; inset: 0;
-    background: rgba(0,0,0,0.55);
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
     pointer-events: auto;
   }
+
   #shell-inspector .insp-subpanel-panel {
     position: relative;
-    width: min(480px, 92vw); max-width: 100vw; height: 100%;
-    background: var(--glass-strong, rgba(7,10,19,0.75));
-    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-    border-left: 1px solid var(--border-strong, rgba(255,255,255,0.12));
-    display: flex; flex-direction: column;
+    width: min(480px, 92vw);
+    max-width: 100vw;
+    height: 100%;
+    background: var(--glass-strong, rgba(7, 10, 19, 0.75));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-left: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    display: flex;
+    flex-direction: column;
     transform: translateX(100%);
-    transition: transform 0.3s cubic-bezier(0.16,1,0.3,1);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     pointer-events: auto;
   }
-  #shell-inspector .insp-subpanel-overlay { transform: translateX(0); }
-  #shell-inspector .insp-subpanel-overlay .insp-subpanel-panel { transform: translateX(0); }
+
+  #shell-inspector .insp-subpanel-overlay {
+    transform: translateX(0);
+  }
+
+  #shell-inspector .insp-subpanel-overlay .insp-subpanel-panel {
+    transform: translateX(0);
+  }
+
   #shell-inspector .insp-subpanel-head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 20px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
   }
+
   #shell-inspector .insp-subpanel-head .h {
-    display: flex; align-items: center; gap: 10px;
-    font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; color: var(--text-primary, #f8fafc);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    color: var(--text-primary, #f8fafc);
   }
+
   #shell-inspector .insp-subpanel-close {
-    width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 13px;
-    background: rgba(255,255,255,0.06); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); color: var(--text-secondary, #94a3b8);
-    display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    color: var(--text-secondary, #94a3b8);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
   }
-  #shell-inspector .insp-subpanel-close:hover { color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18); }
-  #shell-inspector .insp-subpanel-body { flex: 1; overflow-y: auto; padding: 18px 20px 28px; }
+
+  #shell-inspector .insp-subpanel-close:hover {
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  #shell-inspector .insp-subpanel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 20px 28px;
+  }
 
   /* ── Mode-dependent accent override — single source of truth. ─────
      The chrome in Topbar.html + Footer.html consumes
@@ -338,9 +415,17 @@
      in src/shell/shellMode.mjs. Only PALETTE-color tokens from the
      P0.1 theme are used — falls back to hex literals if theme.css
      hasn't loaded (defensive floor). */
-  #shell.shell-mode-dashboard { --shell-chroma: var(--palette-success, #2ecc71); }
-  #shell.shell-mode-designing { --shell-chroma: var(--palette-purple, #9b59b6); }
-  #shell.shell-mode-deployed  { --shell-chroma: var(--palette-cyan, #06b6d4); }
+  #shell.shell-mode-dashboard {
+    --shell-chroma: var(--palette-success, #2ecc71);
+  }
+
+  #shell.shell-mode-designing {
+    --shell-chroma: var(--palette-purple, #9b59b6);
+  }
+
+  #shell.shell-mode-deployed {
+    --shell-chroma: var(--palette-cyan, #06b6d4);
+  }
 
   /* Legacy wizard/dashboard region — P1.6 SHELL DECOMMISSION.
      The new workspace shell is now the SINGLE canonical shell for all
@@ -355,10 +440,15 @@
      regardless of any state. The DOM element itself is preserved because
      ~10 floating components reference it as a mount parent; the elements
      exist but are never visible. */
-  #setup-view { display: none !important; }
+  #setup-view {
+    display: none !important;
+  }
 
   /* Gating Pro-Only surfaces */
-  .mode-basic .pro-only { display: none !important; }
+  .mode-basic .pro-only {
+    display: none !important;
+  }
+
   .mode-basic .rail-tab[data-tab="gear-optimizer"],
   .mode-basic .rail-tab[data-tab="celestial"],
   .mode-basic .rail-tab[data-tab="lunar"],

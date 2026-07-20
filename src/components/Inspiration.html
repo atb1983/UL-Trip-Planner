@@ -1,8 +1,32 @@
 <style>
-  .insp-highlight-act { color: #fff; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; }
-  .insp-highlight-val { color: #2ecc71; font-weight: 800; background: rgba(46, 204, 113, 0.15); padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(46, 204, 113, 0.2); }
-  .insp-highlight-loc { color: #06b6d4; font-weight: 800; border-bottom: 1px dashed rgba(6, 182, 212, 0.4); }
-  .insp-highlight-time { color: #f1c40f; font-weight: 700; font-size: 0.85em; text-transform: uppercase; }
+  .insp-highlight-act {
+    color: #fff;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .insp-highlight-val {
+    color: #2ecc71;
+    font-weight: 800;
+    background: rgba(46, 204, 113, 0.15);
+    padding: 1px 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(46, 204, 113, 0.2);
+  }
+
+  .insp-highlight-loc {
+    color: #06b6d4;
+    font-weight: 800;
+    border-bottom: 1px dashed rgba(6, 182, 212, 0.4);
+  }
+
+  .insp-highlight-time {
+    color: #f1c40f;
+    font-weight: 700;
+    font-size: 0.85em;
+    text-transform: uppercase;
+  }
 
   .inspiration-travel-pill {
     background: rgba(255, 255, 255, 0.06);
@@ -33,6 +57,7 @@
     transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
     animation: inspEntrance 0.5s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   .featured-inspiration-card:hover {
     transform: translateY(-2px);
     border-color: rgba(6, 182, 212, 0.25);
@@ -40,8 +65,15 @@
   }
 
   @keyframes inspEntrance {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .insp-card-hero-overlay {
@@ -87,7 +119,7 @@
     line-height: 1.5;
     margin: 0;
     font-weight: 600;
-    text-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
   }
 
   .insp-card-fromto {
@@ -128,11 +160,13 @@
     padding: 0;
     margin: 0;
   }
+
   .insp-card-action-btn:hover {
     background: rgba(255, 255, 255, 0.1);
     color: #fff;
     border-color: rgba(255, 255, 255, 0.15);
   }
+
   .insp-card-action-btn:focus-visible {
     outline: 2px solid #06b6d4;
     outline-offset: 2px;
@@ -153,20 +187,24 @@
     box-shadow: 0 3px 10px rgba(6, 182, 212, 0.25);
     align-self: flex-start;
   }
+
   .featured-inspiration-card:hover .insp-cta-btn {
     transform: translateY(-1px);
     box-shadow: 0 6px 16px rgba(6, 182, 212, 0.4);
     filter: brightness(1.08);
   }
+
   .insp-cta-btn:focus-visible {
     outline: 2px solid #06b6d4;
     outline-offset: 2px;
   }
+
   .insp-cta-btn--alt {
-    background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
   }
+
   .featured-inspiration-card:hover .insp-cta-btn--alt {
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
     filter: brightness(1.15);
@@ -195,6 +233,7 @@
     -webkit-touch-callout: none;
     user-select: none;
   }
+
   .insp-cat-popover {
     position: absolute;
     z-index: 9999;
@@ -211,10 +250,19 @@
     flex-direction: column;
     gap: 2px;
   }
+
   @keyframes inspPopoverIn {
-    from { opacity: 0; transform: translateY(6px) scale(0.96); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.96);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   }
+
   .insp-cat-popover-title {
     font-size: 9px;
     font-weight: 800;
@@ -223,6 +271,7 @@
     letter-spacing: 1px;
     padding: 6px 10px 4px 10px;
   }
+
   .insp-cat-popover-item {
     display: flex;
     align-items: center;
@@ -239,20 +288,24 @@
     font-weight: 600;
     transition: background 0.15s ease;
   }
+
   .insp-cat-popover-item:hover,
   .insp-cat-popover-item:focus-visible {
     background: rgba(6, 182, 212, 0.15);
     color: #fff;
     outline: none;
   }
+
   .insp-cat-popover-item-icon {
     font-size: 16px;
     width: 22px;
     text-align: center;
   }
+
   .insp-cat-popover-item-label {
     flex: 1;
   }
+
   .insp-cat-popover-sep {
     height: 1px;
     background: rgba(255, 255, 255, 0.06);
@@ -283,6 +336,7 @@
     border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.05);
   }
+
   .mood-btn {
     flex: 1;
     padding: 6px;
@@ -294,6 +348,7 @@
     transition: 0.2s;
     opacity: 0.35;
   }
+
   .mood-btn.active {
     background: rgba(6, 182, 212, 0.12);
     opacity: 1;
@@ -309,6 +364,7 @@
     border: 1px solid rgba(255, 255, 255, 0.05);
     border-radius: 12px;
   }
+
   .insp-settings-row label {
     margin: 0;
     font-size: 13px;
@@ -337,17 +393,20 @@
     cursor: pointer;
     transition: all 0.3s ease;
   }
+
   .insp-cta-card:hover {
     border-color: rgba(6, 182, 212, 0.3);
     box-shadow: 0 12px 40px rgba(6, 182, 212, 0.1);
     transform: translateY(-2px);
   }
+
   .insp-cta-icon {
     font-size: 40px;
     margin-bottom: 12px;
   }
+
   .insp-cta-title {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-size: 16px;
     font-weight: 800;
     color: #f8fafc;
@@ -355,6 +414,7 @@
     letter-spacing: 1px;
     margin-bottom: 8px;
   }
+
   .insp-cta-text {
     font-size: 12px;
     color: #94a3b8;
@@ -362,6 +422,7 @@
     max-width: 320px;
     margin: 0 auto 18px auto;
   }
+
   .insp-cta-button {
     background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
     color: #fff;
@@ -376,6 +437,7 @@
     transition: all 0.2s ease;
     box-shadow: 0 3px 10px rgba(6, 182, 212, 0.25);
   }
+
   .insp-cta-button:hover {
     transform: translateY(-2px);
     box-shadow: 0 6px 18px rgba(6, 182, 212, 0.4);

@@ -6,6 +6,7 @@
     --db-text-muted: hsl(210, 10%, 60%);
     --db-text-secondary: hsl(210, 10%, 65%);
   }
+
   /* ── Fullscreen side-by-side dashboard layout ── */
   #dashboard {
     position: fixed !important;
@@ -46,6 +47,7 @@
     backdrop-filter: blur(24px);
     -webkit-backdrop-filter: blur(24px);
   }
+
   /* Sidebar user section (separator + avatar nav) */
   .db-sidebar-user-section {
     margin-top: auto;
@@ -55,6 +57,7 @@
     flex-direction: column;
     gap: 6px;
   }
+
   .db-sidebar-user-pill {
     display: flex;
     align-items: center;
@@ -66,9 +69,11 @@
     color: #f8fafc;
     text-decoration: none;
   }
+
   .db-sidebar-user-pill:hover {
     background: rgba(255, 255, 255, 0.05);
   }
+
   .db-sidebar-user-avatar {
     width: 40px;
     height: 40px;
@@ -84,6 +89,7 @@
     flex-shrink: 0;
     position: relative;
   }
+
   .db-sidebar-user-name {
     font-size: 13.5px;
     font-weight: 700;
@@ -92,6 +98,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
   .db-sidebar-user-email {
     font-size: 10.5px;
     color: #94a3b8;
@@ -99,6 +106,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
   .db-sidebar-user-badges {
     display: flex;
     gap: 4px;
@@ -106,6 +114,7 @@
     flex-shrink: 0;
     align-items: center;
   }
+
   .db-sidebar-user-pill .user-avatar-pro-pill,
   .db-sidebar-user-pill .user-avatar-dev-pill {
     font-size: 7px;
@@ -116,6 +125,7 @@
     line-height: 1;
     pointer-events: none;
   }
+
   .db-sidebar-logo {
     display: flex;
     align-items: center;
@@ -123,6 +133,7 @@
     margin-bottom: 32px;
     padding-left: 6px;
   }
+
   .db-sidebar-logo-icon {
     width: 34px;
     height: 34px;
@@ -133,24 +144,28 @@
     justify-content: center;
     box-shadow: 0 4px 14px rgba(79, 170, 251, 0.4);
   }
+
   .db-sidebar-logo-icon svg {
     width: 18px;
     height: 18px;
     color: #fff;
   }
+
   .db-sidebar-logo-text {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 19px;
     letter-spacing: -0.3px;
     color: #f8fafc;
   }
+
   .db-sidebar-nav {
     display: flex;
     flex-direction: column;
     gap: 6px;
     flex: 1;
   }
+
   .db-sidebar-nav-item {
     display: flex;
     align-items: center;
@@ -164,21 +179,26 @@
     transition: all 0.2s ease;
     cursor: pointer;
   }
-  .db-sidebar-nav-item:hover, .db-sidebar-nav-item.active {
+
+  .db-sidebar-nav-item:hover,
+  .db-sidebar-nav-item.active {
     color: #f8fafc;
     background: rgba(255, 255, 255, 0.05);
   }
+
   .db-sidebar-nav-item.active {
     background: linear-gradient(90deg, rgba(6, 182, 212, 0.15) 0%, rgba(59, 130, 246, 0.04) 100%);
     border-left: 3px solid #06b6d4;
     padding-left: 11px;
     color: #06b6d4;
   }
+
   .db-sidebar-nav-item-icon {
     font-size: 16px;
     width: 20px;
     text-align: center;
   }
+
   .db-sidebar-nav-item .tier-badge {
     margin-left: auto;
     font-size: 8px;
@@ -195,10 +215,12 @@
   .db-sidebar-roadmap {
     position: relative;
   }
+
   .db-sidebar-roadmap .db-sidebar-nav-item {
     position: relative;
     z-index: 1;
   }
+
   .db-sidebar-roadmap .db-sidebar-nav-item:not(:last-child):not(#sidebar-trip-completed)::before {
     content: '';
     position: absolute;
@@ -206,15 +228,17 @@
     top: 32px;
     height: calc(100% - 14px);
     width: 2px;
-    background: linear-gradient(to bottom, var(--accent, #06b6d4) 0%, rgba(255,255,255,0.06) 100%);
+    background: linear-gradient(to bottom, var(--accent, #06b6d4) 0%, rgba(255, 255, 255, 0.06) 100%);
     z-index: 0;
     opacity: 0.35;
     transition: opacity 0.2s;
   }
+
   .db-sidebar-roadmap .db-sidebar-nav-item.active:not(:last-child):not(#sidebar-trip-completed)::before {
     opacity: 1;
     background: linear-gradient(to bottom, #06b6d4 0%, #10b981 100%);
   }
+
   .db-sidebar-roadmap .db-sidebar-nav-item-icon {
     position: relative;
     z-index: 2;
@@ -228,6 +252,7 @@
     height: 20px;
     transition: all 0.2s ease;
   }
+
   .db-sidebar-roadmap .db-sidebar-nav-item.active .db-sidebar-nav-item-icon {
     box-shadow: 0 0 0 4px #0b0f19, 0 0 8px rgba(6, 182, 212, 0.4);
     background: #06b6d4;
@@ -253,10 +278,12 @@
     user-select: none;
     border-top: 1px solid rgba(255, 255, 255, 0.06);
   }
+
   .db-sidebar-section-header:hover {
     color: #94a3b8;
     background: rgba(255, 255, 255, 0.03);
   }
+
   .db-sidebar-section-arrow {
     font-size: 8px;
     transition: transform 0.25s ease;
@@ -264,9 +291,11 @@
     text-align: center;
     flex-shrink: 0;
   }
+
   .db-sidebar-section-header.expanded .db-sidebar-section-arrow {
     transform: rotate(90deg);
   }
+
   .db-sidebar-section-group {
     display: none;
     flex-direction: column;
@@ -274,9 +303,11 @@
     padding-left: 12px;
     margin: 2px 0 4px 0;
   }
+
   .db-sidebar-section-group.expanded {
     display: flex;
   }
+
   .db-sidebar-sub-item {
     display: flex;
     align-items: center;
@@ -290,22 +321,27 @@
     transition: all 0.2s ease;
     text-decoration: none;
   }
-  .db-sidebar-sub-item:hover, .db-sidebar-sub-item.active {
+
+  .db-sidebar-sub-item:hover,
+  .db-sidebar-sub-item.active {
     color: #f8fafc;
     background: rgba(255, 255, 255, 0.04);
   }
+
   .db-sidebar-sub-item.active {
     color: #06b6d4;
     background: rgba(6, 182, 212, 0.1);
     border-left: 2px solid #06b6d4;
     padding-left: 12px;
   }
+
   .db-sidebar-sub-item .sub-item-icon {
     font-size: 14px;
     width: 20px;
     text-align: center;
     flex-shrink: 0;
   }
+
   .db-sidebar-sub-item .tier-badge,
   .db-sidebar-sub-item .pref-sub-tier-badge {
     margin-left: auto;
@@ -318,20 +354,24 @@
     flex-shrink: 0;
     line-height: 1;
   }
+
   .db-sidebar-nav-item .tier-badge-basic {
     background: rgba(16, 185, 129, 0.15);
     color: #10b981;
     border: 1px solid rgba(16, 185, 129, 0.3);
   }
+
   .db-sidebar-nav-item .tier-badge-pro {
     background: rgba(241, 196, 15, 0.15);
     color: #f1c40f;
     border: 1px solid rgba(241, 196, 15, 0.3);
   }
+
   /* Small PRO indicator attached to the header status badges toolbar */
   #dashboard-status-badges {
     position: relative;
   }
+
   #dashboard-status-badges .status-badge-pro-indicator {
     position: absolute;
     top: -6px;
@@ -348,6 +388,7 @@
     z-index: 2;
     pointer-events: none;
   }
+
   /* Main content panel */
   .db-main-content {
     flex: 1;
@@ -357,8 +398,8 @@
     flex-direction: column;
     padding: 28px;
     background: rgba(15, 23, 42, 0.55),
-                radial-gradient(circle at top right, rgba(6, 182, 212, 0.07) 0%, transparent 40%),
-                radial-gradient(circle at bottom left, rgba(59, 130, 246, 0.04) 0%, transparent 50%);
+      radial-gradient(circle at top right, rgba(6, 182, 212, 0.07) 0%, transparent 40%),
+      radial-gradient(circle at bottom left, rgba(59, 130, 246, 0.04) 0%, transparent 50%);
   }
 
   /* Workspace container — wraps all content below the header bar. */
@@ -385,12 +426,21 @@
     line-height: 1.5;
     animation: bannerFadeIn 0.35s ease-out both;
   }
+
   .db-content-banner.visible {
     display: block;
   }
+
   @keyframes bannerFadeIn {
-    from { opacity: 0; transform: translateY(-8px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   /* Header bar */
@@ -402,27 +452,32 @@
     padding-bottom: 18px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
+
   #dashboard .db-content-header:has(#header-trip-elements:not(.hidden)) {
     border-bottom: none !important;
     padding-bottom: 0 !important;
     margin-bottom: 0 !important;
   }
+
   .db-header-title-block {
     text-align: left;
   }
+
   .db-header-title {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 26px;
     letter-spacing: -0.4px;
     color: #f8fafc;
     margin: 0;
   }
+
   .db-header-subtitle {
     font-size: 13.5px;
     color: #94a3b8;
     margin-top: 4px;
   }
+
   .db-header-actions {
     display: flex;
     align-items: center;
@@ -447,11 +502,13 @@
     height: 36px;
     position: relative;
   }
+
   .db-header-action-btn-primary {
     background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
     color: #fff;
     box-shadow: 0 3px 10px rgba(6, 182, 212, 0.25);
   }
+
   .db-header-action-btn-primary:hover {
     transform: translateY(-1px);
     box-shadow: 0 6px 16px rgba(6, 182, 212, 0.4);
@@ -463,6 +520,7 @@
     display: flex;
     gap: 8px;
   }
+
   .status-badge {
     position: relative;
     width: 36px;
@@ -476,6 +534,7 @@
     transition: background 0.4s ease, box-shadow 0.4s ease, transform 0.2s ease, border-color 0.2s ease;
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
   }
+
   .status-badge::before {
     content: '';
     position: absolute;
@@ -486,10 +545,12 @@
     border-radius: 10px;
     z-index: 0;
   }
+
   .status-badge:hover {
     transform: scale(1.08);
     border-color: rgba(255, 255, 255, 0.15);
   }
+
   .status-badge-icon {
     font-size: 15px;
     line-height: 1;
@@ -507,12 +568,14 @@
     transform: none;
     justify-content: flex-start;
   }
+
   #status-badge-location:hover .status-badge-expand-text,
   #status-badge-location:focus-within .status-badge-expand-text {
     max-width: 160px;
     opacity: 1;
     padding-right: 4px;
   }
+
   /* Notification counter badge — sits on top of the bell icon */
   .status-badge .notification-count-badge {
     position: absolute;
@@ -530,7 +593,7 @@
     align-items: center;
     justify-content: center;
     line-height: 1;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
     z-index: 2;
     pointer-events: none;
   }
@@ -547,7 +610,9 @@
     transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
     color: #f8fafc;
     position: relative;
-  }.db-user-pill::after {
+  }
+
+  .db-user-pill::after {
     content: '';
     position: absolute;
     top: -3px;
@@ -556,12 +621,14 @@
     bottom: -3px;
     border-radius: 22px;
     z-index: 0;
-}
+  }
+
   .db-user-pill:hover {
     background: rgba(255, 255, 255, 0.08) !important;
     border-color: rgba(255, 255, 255, 0.15) !important;
     transform: translateY(-1px);
   }
+
   .db-user-avatar {
     width: 28px;
     height: 28px;
@@ -589,6 +656,7 @@
     -webkit-backdrop-filter: blur(8px);
     transition: all 0.2s ease;
   }
+
   #base-weather-widget:hover {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.12);
@@ -601,6 +669,7 @@
     gap: 20px;
     width: 100%;
   }
+
   @media (min-width: 992px) {
     .db-dashboard-grid {
       grid-template-columns: 1.1fr 1fr 0.9fr;
@@ -642,6 +711,7 @@
   .db-dashboard-grid .db-grid-col.fw-grid-drop-zone {
     min-height: 60px;
   }
+
   .db-dashboard-grid .db-grid-col.fw-grid-col-drop-target {
     box-shadow: inset 0 0 0 2px rgba(6, 182, 212, 0.35), inset 0 0 32px rgba(6, 182, 212, 0.06);
   }
@@ -666,15 +736,18 @@
     margin: 12px 0;
     transition: border-color 0.3s ease, color 0.3s ease;
   }
+
   .db-grid-col-empty-state.visible {
     display: block;
   }
+
   .db-grid-col-empty-state .empty-state-icon {
     font-size: 28px;
     display: block;
     margin-bottom: 8px;
     opacity: 0.5;
   }
+
   .db-dashboard-grid .db-grid-col.fw-grid-col-drop-target .db-grid-col-empty-state {
     border-color: rgba(6, 182, 212, 0.35);
     color: rgba(6, 182, 212, 0.5);
@@ -697,11 +770,13 @@
     -webkit-backdrop-filter: blur(16px);
     transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
   }
+
   .db-card-premium:hover {
     transform: translateY(-3px);
     border-color: rgba(6, 182, 212, 0.25);
     box-shadow: 0 12px 30px rgba(6, 182, 212, 0.12);
   }
+
   .db-card-header {
     display: flex;
     align-items: center;
@@ -710,8 +785,9 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     padding-bottom: 10px;
   }
+
   .db-card-title {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 750;
     font-size: 13.5px;
     text-transform: uppercase;
@@ -726,6 +802,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
+
   .db-summary-box {
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid rgba(255, 255, 255, 0.04);
@@ -734,15 +811,18 @@
     text-align: center;
     transition: background 0.2s ease;
   }
+
   .db-summary-box:hover {
     background: rgba(255, 255, 255, 0.04);
   }
+
   .db-summary-val {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 22px;
     color: #f8fafc;
   }
+
   .db-summary-lbl {
     font-size: 10px;
     color: #64748b;
@@ -760,6 +840,7 @@
     position: relative;
     padding-left: 20px;
   }
+
   .db-timeline::before {
     content: '';
     position: absolute;
@@ -769,12 +850,14 @@
     height: calc(100% - 10px);
     background: rgba(255, 255, 255, 0.08);
   }
+
   .db-timeline-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
     position: relative;
   }
+
   .db-timeline-dot {
     position: absolute;
     left: -19px;
@@ -784,19 +867,23 @@
     background: #4a5568;
     box-shadow: 0 0 0 3px #070a13;
   }
+
   .db-timeline-dot.completed {
     background: #10b981;
     box-shadow: 0 0 8px rgba(16, 185, 129, 0.5), 0 0 0 3px #070a13;
   }
+
   .db-timeline-dot.active {
     background: #f59e0b;
     box-shadow: 0 0 8px rgba(245, 158, 11, 0.5), 0 0 0 3px #070a13;
   }
+
   .db-timeline-text {
     font-size: 13.5px;
     color: #cbd5e1;
     font-weight: 500;
   }
+
   .db-timeline-time {
     font-size: 11px;
     color: #64748b;
@@ -808,6 +895,7 @@
     flex-direction: column;
     gap: 12px;
   }
+
   .db-checklist-item {
     display: flex;
     align-items: center;
@@ -818,15 +906,18 @@
     border-radius: 10px;
     transition: all 0.2s ease;
   }
+
   .db-checklist-item:hover {
     background: rgba(255, 255, 255, 0.03);
     border-color: rgba(255, 255, 255, 0.06);
   }
+
   .db-checklist-left {
     display: flex;
     align-items: center;
     gap: 10px;
   }
+
   .db-checklist-checkbox {
     width: 20px;
     height: 20px;
@@ -838,21 +929,25 @@
     cursor: pointer;
     transition: all 0.2s ease;
   }
+
   .db-checklist-checkbox.checked {
     background: #10b981;
     border-color: #10b981;
     box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
   }
+
   .db-checklist-checkbox svg {
     width: 12px;
     height: 12px;
     color: #fff;
   }
+
   .db-checklist-name {
     font-size: 13.5px;
     font-weight: 550;
     color: #e2e8f0;
   }
+
   .db-checklist-status {
     font-size: 10.5px;
     padding: 3px 8px;
@@ -861,10 +956,12 @@
     text-transform: uppercase;
     letter-spacing: 0.3px;
   }
+
   .db-checklist-status.packed {
     background: rgba(16, 185, 129, 0.1);
     color: #10b981;
   }
+
   .db-checklist-status.ready {
     background: rgba(6, 182, 212, 0.1);
     color: #06b6d4;
@@ -876,6 +973,7 @@
     justify-content: space-between;
     gap: 8px;
   }
+
   .db-weather-day {
     flex: 1;
     display: flex;
@@ -887,19 +985,23 @@
     padding: 10px 6px;
     transition: background 0.2s ease;
   }
+
   .db-weather-day:hover {
     background: rgba(255, 255, 255, 0.03);
   }
+
   .db-weather-day-name {
     font-size: 10px;
     color: #64748b;
     text-transform: uppercase;
     font-weight: 800;
   }
+
   .db-weather-day-icon {
     font-size: 20px;
     margin: 8px 0;
   }
+
   .db-weather-day-temp {
     font-size: 12px;
     font-weight: 800;
@@ -934,20 +1036,24 @@
     transition: all 0.25s ease;
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
+
   .db-action-btn-primary {
     background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
     color: #fff;
     box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
   }
+
   .db-action-btn-primary:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(6, 182, 212, 0.45);
     filter: brightness(1.05);
   }
+
   .db-action-btn-secondary {
     background: rgba(255, 255, 255, 0.03);
     color: #94a3b8;
   }
+
   .db-action-btn-secondary:hover {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.15);
@@ -964,7 +1070,7 @@
     background-color: rgba(15, 23, 42, 0.98);
     color: #fff;
     text-align: left;
-    border: 1px solid rgba(255,255,255,0.15);
+    border: 1px solid rgba(255, 255, 255, 0.15);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border-radius: 8px;
@@ -976,10 +1082,11 @@
     font-size: 12px;
     line-height: 1.4;
     white-space: normal;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     pointer-events: none;
     font-weight: normal;
   }
+
   .has-tooltip:hover .custom-tooltip,
   .has-tooltip.tooltip-open .custom-tooltip {
     visibility: visible;
@@ -995,6 +1102,7 @@
     background-clip: text !important;
     color: transparent !important;
   }
+
   .greeting-afternoon {
     background: linear-gradient(135deg, #4facfe 0%, #3b82f6 40%, #06b6d4 100%) !important;
     -webkit-background-clip: text !important;
@@ -1002,6 +1110,7 @@
     background-clip: text !important;
     color: transparent !important;
   }
+
   .greeting-evening {
     background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 50%, #f093fb 100%) !important;
     -webkit-background-clip: text !important;
@@ -1009,6 +1118,7 @@
     background-clip: text !important;
     color: transparent !important;
   }
+
   .greeting-completed {
     background: linear-gradient(135deg, #2ecc71 0%, #10b981 100%) !important;
     -webkit-background-clip: text !important;
@@ -1018,7 +1128,8 @@
   }
 
   /* Fade transition for dynamic greeting updates */
-  #dashboard-title, #dashboard-subtext {
+  #dashboard-title,
+  #dashboard-subtext {
     transition: opacity 0.6s ease;
   }
 
@@ -1071,6 +1182,7 @@
     border: none;
     box-shadow: none;
   }
+
   /* Phase 153 PR-N (2026-07-15) — Wide layout: dropped the 880px
      max-width cap that was inherited from Phase 151 / carried forward
      through Phase 152. Per user ask ("make the current location take
@@ -1097,6 +1209,7 @@
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
+
   /* Phase 153 PR-N — Plan Trip button fills the read-state card on the
      wide 2-column layout (the card's own grid column already caps the
      width at ~380px so the button can't visually compete with the
@@ -1110,12 +1223,14 @@
     margin-left: auto;
     margin-right: auto;
   }
+
   @media (max-width: 900px) {
     #step-current-location #curr-loc-set-trip-dest {
       max-width: 420px;
       width: auto;
     }
   }
+
   /* When stepping back to the dashboard overview, hide the inline panel
      fade-in animation by cancelling the keyframe — avoids flash if the
      panel is re-shown within the same animation cycle. The .hidden class
@@ -1124,7 +1239,9 @@
   #step-current-location.hidden {
     animation: none !important;
   }
+
   @media (max-width: 600px) {
+
     /* Narrow-viewport padding; the Plan Trip button max-width is
        already reset by the >900px media query, so no override here. */
     #step-current-location #current-location-inline-container {
@@ -1145,6 +1262,7 @@
     border: none;
     box-shadow: none;
   }
+
   #step-favourites #favourites-inline-container {
     width: 100%;
     max-width: none;
@@ -1157,9 +1275,11 @@
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
+
   #step-favourites.hidden {
     animation: none !important;
   }
+
   @media (max-width: 600px) {
     #step-favourites #favourites-inline-container {
       padding: 22px 16px;
@@ -1177,6 +1297,7 @@
     border: none;
     box-shadow: none;
   }
+
   #step-widgets #widgets-inline-container {
     width: 100%;
     max-width: none;
@@ -1189,9 +1310,11 @@
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
+
   #step-widgets.hidden {
     animation: none !important;
   }
+
   @media (max-width: 600px) {
     #step-widgets #widgets-inline-container {
       padding: 22px 16px;
@@ -1233,14 +1356,23 @@
     background-repeat: no-repeat;
     background-position: 10px center;
   }
+
   .wp-search:focus {
     border-color: rgba(6, 182, 212, 0.5);
     background-color: rgba(255, 255, 255, 0.05);
     box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.08);
   }
-  .wp-search::placeholder { color: #475569; font-weight: 400; }
 
-  .wp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .wp-search::placeholder {
+    color: #475569;
+    font-weight: 400;
+  }
+
+  .wp-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
 
   .wp-btn {
     position: relative;
@@ -1258,19 +1390,24 @@
     font-family: inherit;
     white-space: nowrap;
   }
+
   .wp-btn:hover {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.15);
     color: #f1f5f9;
     transform: translateY(-1px);
   }
-  .wp-btn:active { transform: translateY(0); }
+
+  .wp-btn:active {
+    transform: translateY(0);
+  }
 
   .wp-btn-primary {
     background: rgba(6, 182, 212, 0.15);
     border-color: rgba(6, 182, 212, 0.35);
     color: #22d3ee;
   }
+
   .wp-btn-primary:hover {
     background: rgba(6, 182, 212, 0.25);
     border-color: rgba(6, 182, 212, 0.5);
@@ -1283,6 +1420,7 @@
     border-color: rgba(239, 68, 68, 0.2);
     color: #fca5a5;
   }
+
   .wp-btn-danger:hover {
     background: rgba(239, 68, 68, 0.15);
     border-color: rgba(239, 68, 68, 0.35);
@@ -1295,12 +1433,14 @@
     border-color: rgba(245, 158, 11, 0.2);
     color: #fcd34d;
   }
+
   .wp-btn-save:hover {
     background: rgba(245, 158, 11, 0.15);
     border-color: rgba(245, 158, 11, 0.35);
     color: #fde68a;
     box-shadow: 0 4px 12px rgba(245, 158, 11, 0.1);
   }
+
   .wp-btn-save.saved {
     background: rgba(16, 185, 129, 0.12);
     border-color: rgba(16, 185, 129, 0.3);
@@ -1312,6 +1452,7 @@
     border-color: rgba(255, 255, 255, 0.06);
     color: #64748b;
   }
+
   .wp-btn-ghost:hover {
     background: rgba(255, 255, 255, 0.04);
     border-color: rgba(255, 255, 255, 0.12);
@@ -1332,6 +1473,7 @@
     flex-wrap: wrap;
     padding: 2px 0;
   }
+
   .wp-cat-chip {
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.06);
@@ -1344,11 +1486,13 @@
     transition: all 0.2s ease;
     font-family: inherit;
   }
+
   .wp-cat-chip:hover {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.12);
     color: #94a3b8;
   }
+
   .wp-cat-chip.wp-cat-active {
     background: rgba(6, 182, 212, 0.12);
     border-color: rgba(6, 182, 212, 0.4);
@@ -1363,19 +1507,30 @@
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
   }
-  .wp-list::-webkit-scrollbar { width: 6px; }
-  .wp-list::-webkit-scrollbar-track { background: transparent; }
+
+  .wp-list::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .wp-list::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
   .wp-list::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.08);
     border-radius: 3px;
   }
-  .wp-list::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.15); }
+
+  .wp-list::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
 
   .wp-list-grid {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
   }
+
   .wp-list-list {
     display: flex;
     flex-direction: column;
@@ -1391,6 +1546,7 @@
     transition: all 0.25s ease;
     overflow: hidden;
   }
+
   .wp-item::before {
     content: '';
     position: absolute;
@@ -1405,13 +1561,17 @@
     opacity: 0;
     transition: opacity 0.25s ease;
   }
+
   .wp-item:hover {
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);
     border-color: rgba(255, 255, 255, 0.12);
     transform: translateY(-1px);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
   }
-  .wp-item:hover::before { opacity: 1; }
+
+  .wp-item:hover::before {
+    opacity: 1;
+  }
 
   /* Grid card */
   .wp-item-grid {
@@ -1421,13 +1581,20 @@
     gap: 10px;
     padding: 16px;
   }
+
   .wp-item-grid .wp-item-label-grid {
     flex-direction: row;
     align-items: center;
     gap: 10px;
   }
-  .wp-item-grid .wp-icon { font-size: 20px; }
-  .wp-item-grid .wp-name { font-size: 13px; }
+
+  .wp-item-grid .wp-icon {
+    font-size: 20px;
+  }
+
+  .wp-item-grid .wp-name {
+    font-size: 13px;
+  }
 
   /* List row */
   .wp-item-list {
@@ -1436,7 +1603,10 @@
     gap: 12px;
     padding: 12px 16px;
   }
-  .wp-item-list .wp-desc { display: none; }
+
+  .wp-item-list .wp-desc {
+    display: none;
+  }
 
   .wp-item-label {
     display: flex;
@@ -1446,11 +1616,13 @@
     flex: 1;
     min-width: 0;
   }
+
   .wp-item-label-grid {
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
   }
+
   .wp-item-label-list {
     flex-direction: row;
     align-items: center;
@@ -1465,8 +1637,15 @@
     flex-shrink: 0;
     transition: transform 0.15s ease;
   }
-  .wp-check:hover { transform: scale(1.1); }
-  .wp-item-grid .wp-check { width: 20px; height: 20px; }
+
+  .wp-check:hover {
+    transform: scale(1.1);
+  }
+
+  .wp-item-grid .wp-check {
+    width: 20px;
+    height: 20px;
+  }
 
   .wp-icon {
     font-size: 18px;
@@ -1474,7 +1653,10 @@
     filter: drop-shadow(0 0 8px currentColor);
     transition: transform 0.2s ease;
   }
-  .wp-item:hover .wp-icon { transform: scale(1.15); }
+
+  .wp-item:hover .wp-icon {
+    transform: scale(1.15);
+  }
 
   .wp-name {
     font-size: 13px;
@@ -1517,17 +1699,20 @@
     transition: all 0.2s ease;
     white-space: nowrap;
   }
+
   .wp-btn-xs:hover {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(255, 255, 255, 0.15);
     color: #e2e8f0;
     transform: translateY(-1px);
   }
+
   .wp-btn-preview {
     background: rgba(6, 182, 212, 0.08);
     border-color: rgba(6, 182, 212, 0.2);
     color: #22d3ee;
   }
+
   .wp-btn-preview:hover {
     background: rgba(6, 182, 212, 0.15);
     border-color: rgba(6, 182, 212, 0.4);
@@ -1546,11 +1731,13 @@
     flex-shrink: 0;
     line-height: 1;
   }
+
   .wp-status-on {
     background: rgba(16, 185, 129, 0.1);
     color: #34d399;
     border: 1px solid rgba(16, 185, 129, 0.2);
   }
+
   .wp-status-off {
     background: rgba(255, 255, 255, 0.02);
     color: #475569;
@@ -1575,6 +1762,7 @@
     padding-top: 8px;
     border-top: 1px solid rgba(255, 255, 255, 0.04);
   }
+
   .wp-count {
     font-size: 11px;
     font-weight: 700;
@@ -1597,10 +1785,17 @@
     padding: 32px;
     animation: wpFadeIn 0.25s ease;
   }
+
   @keyframes wpFadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
   }
+
   .wp-preview-card {
     width: 100%;
     max-width: 440px;
@@ -1614,10 +1809,19 @@
     overflow: hidden;
     animation: wpSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   @keyframes wpSlideUp {
-    from { opacity: 0; transform: translateY(16px) scale(0.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.98);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   }
+
   .wp-preview-header {
     display: flex;
     align-items: center;
@@ -1626,24 +1830,32 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 100%);
   }
+
   .wp-preview-icon {
     font-size: 26px;
     flex-shrink: 0;
     filter: drop-shadow(0 0 12px currentColor);
   }
-  .wp-preview-meta { flex: 1; min-width: 0; }
+
+  .wp-preview-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
   .wp-preview-title {
     font-size: 15px;
     font-weight: 800;
     color: #f1f5f9;
     letter-spacing: 0.2px;
   }
+
   .wp-preview-desc {
     font-size: 11px;
     color: #64748b;
     margin-top: 3px;
     line-height: 1.5;
   }
+
   .wp-preview-close {
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1660,16 +1872,19 @@
     transition: all 0.2s ease;
     flex-shrink: 0;
   }
+
   .wp-preview-close:hover {
     background: rgba(239, 68, 68, 0.12);
     border-color: rgba(239, 68, 68, 0.3);
     color: #fca5a5;
     transform: rotate(90deg);
   }
+
   .wp-preview-body {
     padding: 24px;
     text-align: center;
   }
+
   .wp-preview-badge {
     display: inline-flex;
     align-items: center;
@@ -1685,6 +1900,7 @@
     border-radius: 20px;
     margin-bottom: 12px;
   }
+
   .wp-preview-badge::before {
     content: '';
     width: 6px;
@@ -1694,10 +1910,21 @@
     box-shadow: 0 0 8px #22d3ee;
     animation: wpPulse 1.5s ease-in-out infinite;
   }
+
   @keyframes wpPulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(0.8); }
+
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    50% {
+      opacity: 0.5;
+      transform: scale(0.8);
+    }
   }
+
   .wp-preview-hint {
     font-size: 12px;
     color: #475569;
@@ -1722,16 +1949,19 @@
   .fw-widget {
     transition: opacity 0.25s ease, transform 0.25s ease;
   }
+
   .fw-widget.hidden {
     opacity: 0;
     transform: scale(0.96);
     pointer-events: none;
   }
+
   .fw-widget.fw-visible {
     opacity: 1;
     transform: scale(1);
     pointer-events: auto;
   }
+
   .fw-widget.wp-dimmed {
     opacity: 0.08 !important;
     filter: grayscale(0.8);
@@ -1743,6 +1973,7 @@
     gap: 6px;
     flex-wrap: wrap;
   }
+
   .wp-cat-chip {
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.10);
@@ -1755,7 +1986,13 @@
     transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
     font-family: inherit;
   }
-  .wp-cat-chip:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); color: #e2e8f0; }
+
+  .wp-cat-chip:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #e2e8f0;
+  }
+
   .wp-cat-chip.wp-cat-active {
     background: rgba(6, 182, 212, 0.15);
     border-color: rgba(6, 182, 212, 0.45);
@@ -1771,11 +2008,13 @@
     border-radius: 6px;
     flex-shrink: 0;
   }
+
   .wp-status-on {
     background: rgba(16, 185, 129, 0.12);
     color: #10b981;
     border: 1px solid rgba(16, 185, 129, 0.25);
   }
+
   .wp-status-off {
     background: rgba(255, 255, 255, 0.04);
     color: #64748b;
@@ -1795,7 +2034,13 @@
     border: 1px solid rgba(245, 158, 11, 0.25);
     color: #f59e0b;
   }
-  .wp-btn-save:hover { background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }
+
+  .wp-btn-save:hover {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(245, 158, 11, 0.45);
+    color: #fbbf24;
+  }
+
   .wp-btn-save.saved {
     background: rgba(16, 185, 129, 0.15);
     border-color: rgba(16, 185, 129, 0.35);
@@ -1832,12 +2077,14 @@
     transform: none !important;
     box-shadow: none !important;
   }
+
   .db-card-premium .option-opt:hover,
   .db-card-premium .duration-opt:hover {
     background: rgba(255, 255, 255, 0.05) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
     color: #f8fafc !important;
   }
+
   .db-card-premium .option-opt.active,
   .db-card-premium .duration-opt.active {
     background: linear-gradient(135deg, rgba(6, 182, 212, 0.15) 0%, rgba(59, 130, 246, 0.04) 100%) !important;
@@ -1846,16 +2093,19 @@
     box-shadow: 0 0 16px rgba(6, 182, 212, 0.18) !important;
     transform: translateY(-2px) !important;
   }
+
   .db-card-premium .option-opt.active span,
   .db-card-premium .duration-opt.active span {
     color: #06b6d4 !important;
   }
+
   .db-card-premium .option-opt span,
   .db-card-premium .duration-opt span {
     font-size: 20px !important;
     margin-bottom: 6px !important;
     height: auto !important;
   }
+
   .db-card-premium .option-opt small,
   .db-card-premium .duration-opt small {
     display: block !important;
@@ -1884,6 +2134,7 @@
     -webkit-backdrop-filter: blur(16px) !important;
     background: rgba(4, 6, 12, 0.65) !important;
   }
+
   .shared-modal-card {
     background: rgba(15, 23, 42, 0.96) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -1891,56 +2142,72 @@
     border-radius: 16px !important;
     color: #f8fafc !important;
   }
+
   .smc-header {
     background: rgba(0, 0, 0, 0.2) !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
     padding: 18px 24px !important;
   }
+
   .smc-title-text {
-    font-family: 'Outfit', sans-serif !important;
+    font-family: 'Sora', sans-serif !important;
     font-weight: 800 !important;
     letter-spacing: -0.3px !important;
   }
-  .smc-close-btn, .smc-fullscreen-btn {
+
+  .smc-close-btn,
+  .smc-fullscreen-btn {
     color: rgba(255, 255, 255, 0.4) !important;
     transition: color 0.2s !important;
   }
-  .smc-close-btn:hover, .smc-fullscreen-btn:hover {
+
+  .smc-close-btn:hover,
+  .smc-fullscreen-btn:hover {
     color: #f8fafc !important;
   }
+
   .preferences-sidebar {
     background: rgba(0, 0, 0, 0.15) !important;
     border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
   }
+
   .preferences-nav-item {
     border-radius: 8px !important;
     color: #94a3b8 !important;
     font-weight: 600 !important;
     transition: all 0.2s !important;
   }
+
   .preferences-nav-item:hover {
     color: #f8fafc !important;
     background: rgba(255, 255, 255, 0.04) !important;
   }
+
   .preferences-nav-item.active {
     background: rgba(6, 182, 212, 0.12) !important;
     color: #06b6d4 !important;
     border-left: 3px solid #06b6d4 !important;
   }
+
   .shared-modal-card button:not(.smc-close-btn):not(.smc-fullscreen-btn) {
     font-family: 'Inter', sans-serif !important;
     border-radius: 10px !important;
     transition: all 0.2s ease !important;
   }
-  #preset-basic-card, #preset-pro-card {
+
+  #preset-basic-card,
+  #preset-pro-card {
     border-radius: 14px !important;
     transition: all 0.25s ease !important;
     cursor: pointer !important;
   }
-  #preset-basic-card:hover, #preset-pro-card:hover {
+
+  #preset-basic-card:hover,
+  #preset-pro-card:hover {
     transform: translateY(-2px) !important;
     box-shadow: 0 8px 24px rgba(6, 182, 212, 0.1) !important;
   }
+
   #loader {
     --ld-bg: #070a13 !important;
     --ld-accent: #06b6d4 !important;
@@ -1957,8 +2224,8 @@
     width: 36px;
     height: 36px;
     padding: 0;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 10px;
     color: #94a3b8;
     font-size: 15px;
@@ -1968,15 +2235,18 @@
     font-family: inherit;
     line-height: 1;
   }
+
   #db-header-back-btn:hover {
-    background: rgba(255,255,255,0.08);
-    border-color: rgba(255,255,255,0.18);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.18);
     color: #f8fafc;
   }
+
   #db-header-back-btn:focus-visible {
     outline: 2px solid #06b6d4;
     outline-offset: 2px;
   }
+
   /* When the header title block has the .step-active class, show the
      back button. The button sits in the header bar (left of the title).
      Uses :has() to detect the sibling title block's state. */
@@ -1993,6 +2263,7 @@
     max-width: 100% !important;
     width: 100% !important;
   }
+
   .setup-step .shared-modal-overlay {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -2001,8 +2272,10 @@
     padding: 0 !important;
     display: block !important;
   }
+
   .setup-step .smc-header {
-    display: none !important; /* Hide dialog headers when inlined since the dashboard title block handles the header text! */
+    display: none !important;
+    /* Hide dialog headers when inlined since the dashboard title block handles the header text! */
   }
 
   /* Inline preferences styling enhancements */
@@ -2030,6 +2303,7 @@
     padding: 3px !important;
     border-radius: 10px !important;
   }
+
   .setup-step [data-tier-segmented] button[data-set-tier] {
     padding: 8px 18px !important;
     font-size: 12px !important;
@@ -2037,10 +2311,12 @@
     letter-spacing: 0.5px !important;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
   }
+
   /* Active state: a subtle glow pulse on the active tier */
   .setup-step [data-tier-segmented] button[data-set-tier][data-tier-active="1"] {
     box-shadow: 0 0 14px rgba(46, 204, 113, 0.25) !important;
   }
+
   .setup-step [data-tier-segmented] button[data-set-tier="pro"][data-tier-active="1"] {
     box-shadow: 0 0 14px rgba(241, 196, 15, 0.3) !important;
   }
@@ -2050,9 +2326,17 @@
      effect. The animation is triggered by adding the class via the
      interceptor; without it, the content just snaps. */
   @keyframes prefInlineFadeIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
+
   .setup-step .pref-root {
     animation: prefInlineFadeIn 0.35s ease-out both;
     /* Remove the modal-sized min-height constraint so the panel
@@ -2060,12 +2344,14 @@
     min-height: 0 !important;
     background: transparent !important;
   }
+
   /* Inline-mode: override the pref-root's internal dark gradient so the
      content inherits the dashboard's own background. The db-card-premium
      wrapper already provides sufficient visual framing. */
   .setup-step .pref-root {
     background: transparent !important;
   }
+
   /* Inline-mode: compact the sticky search bar to save vertical space
      in the already-constrained dashboard content area. */
   .setup-step [data-pref-search-bar] {
@@ -2075,11 +2361,13 @@
     padding-left: 20px !important;
     padding-right: 20px !important;
   }
+
   /* Let the side-nav + main shell fill naturally without a
      hard-coded 740px floor (designed for modal viewports). */
   .setup-step .pref-shell {
     min-height: 0 !important;
   }
+
   /* Remove the 760px max-height cap on the scrolling region so
      inline mode scrolls inside the dashboard's own scroll context. */
   .setup-step .pref-main {
@@ -2093,6 +2381,7 @@
   .setup-step .pref-sidenav {
     display: none !important;
   }
+
   .setup-step .pref-shell {
     grid-template-columns: 1fr !important;
   }
@@ -2106,9 +2395,11 @@
     margin-top: -2px;
     margin-bottom: 6px;
   }
+
   #sidebar-preferences-subnav.visible {
     display: flex;
   }
+
   .pref-sub-item {
     display: flex;
     align-items: center;
@@ -2122,16 +2413,19 @@
     transition: all 0.2s ease;
     text-decoration: none;
   }
+
   .pref-sub-item:hover {
     color: #f8fafc;
     background: rgba(255, 255, 255, 0.04);
   }
+
   .pref-sub-item.active {
     color: #06b6d4;
     background: rgba(6, 182, 212, 0.1);
     border-left: 2px solid #06b6d4;
     padding-left: 10px;
   }
+
   /* Phase 140 PR-N — IntersectionObserver-driven sidebar sync.
      When a preference section enters the top 10% of the visible scroll
      area, the matching .pref-sub-item gets `.is-current` so the user
@@ -2153,34 +2447,55 @@
     background: linear-gradient(180deg, rgba(6, 182, 212, 0.05) 0%, rgba(6, 182, 212, 0.12) 100%);
     box-shadow: inset 0 -2px 0 #22d3ee;
   }
+
   .pref-sub-item.is-current .pref-sub-icon {
     filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.55));
   }
+
   @keyframes pref-sub-flash {
-    0%   { box-shadow: inset 0 -1px 0 rgba(34, 211, 238, 0.0), 0 0 0 0 rgba(34, 211, 238, 0.0); background-color: rgba(6, 182, 212, 0.0); }
-    30%  { box-shadow: inset 0 -2px 0 rgba(34, 211, 238, 0.95), 0 0 0 4px rgba(34, 211, 238, 0.18); background-color: rgba(6, 182, 212, 0.18); }
-    100% { box-shadow: inset 0 -2px 0 rgba(34, 211, 238, 0.0), 0 0 0 0 rgba(34, 211, 238, 0.0); background-color: rgba(6, 182, 212, 0.05); }
+    0% {
+      box-shadow: inset 0 -1px 0 rgba(34, 211, 238, 0.0), 0 0 0 0 rgba(34, 211, 238, 0.0);
+      background-color: rgba(6, 182, 212, 0.0);
+    }
+
+    30% {
+      box-shadow: inset 0 -2px 0 rgba(34, 211, 238, 0.95), 0 0 0 4px rgba(34, 211, 238, 0.18);
+      background-color: rgba(6, 182, 212, 0.18);
+    }
+
+    100% {
+      box-shadow: inset 0 -2px 0 rgba(34, 211, 238, 0.0), 0 0 0 0 rgba(34, 211, 238, 0.0);
+      background-color: rgba(6, 182, 212, 0.05);
+    }
   }
+
   .pref-sub-item.is-current-just-changed {
     animation: pref-sub-flash 0.65s cubic-bezier(0.16, 1, 0.3, 1);
   }
+
   @media (prefers-reduced-motion: reduce) {
-    .pref-sub-item.is-current-just-changed { animation: none !important; }
+    .pref-sub-item.is-current-just-changed {
+      animation: none !important;
+    }
   }
+
   .pref-sub-item.pro-locked {
     opacity: 0.5;
     cursor: not-allowed;
   }
+
   .pref-sub-item.pro-locked:hover {
     background: transparent;
     color: #94a3b8;
   }
+
   .pref-sub-item .pref-sub-icon {
     font-size: 13px;
     width: 18px;
     text-align: center;
     flex-shrink: 0;
   }
+
   .pref-sub-item .pref-sub-tier-badge {
     margin-left: auto;
     font-size: 7px;
@@ -2190,10 +2505,12 @@
     letter-spacing: 0.5px;
     flex-shrink: 0;
   }
+
   .pref-sub-item .pref-sub-pro-badge {
     background: #f1c40f;
     color: #000;
   }
+
   .pref-sub-item .pref-sub-basic-badge {
     background: rgba(16, 185, 129, 0.15);
     color: #10b981;
@@ -2203,11 +2520,13 @@
   .setup-step .pref-section {
     background: rgba(255, 255, 255, 0.02) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
-    border-left: 4px solid #06b6d4 !important; /* cyan border highlighting */
+    border-left: 4px solid #06b6d4 !important;
+    /* cyan border highlighting */
     border-radius: 16px !important;
     padding: 20px !important;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2) !important;
   }
+
   .setup-step .pref-card,
   .setup-step .pref-tile {
     background: rgba(255, 255, 255, 0.03) !important;
@@ -2215,6 +2534,7 @@
     border-radius: 12px !important;
     transition: all 0.2s ease-in-out !important;
   }
+
   .setup-step .pref-card:hover,
   .setup-step .pref-tile:hover {
     background: rgba(255, 255, 255, 0.06) !important;
@@ -2222,12 +2542,14 @@
     transform: translateY(-2px) !important;
     box-shadow: 0 6px 20px rgba(6, 182, 212, 0.08) !important;
   }
+
   .setup-step .preferences-nav-item {
     font-weight: 600 !important;
     letter-spacing: 0.05em !important;
     border-radius: 8px !important;
     padding: 10px 16px !important;
   }
+
   /* Inline-mode toggle switches: keep the original green ON state
      (don't override to cyan). The cyan accent belongs on section borders,
      not on interactive state indicators. */
@@ -2253,6 +2575,7 @@
     border: none;
     box-shadow: none;
   }
+
   #step-welcome #welcome-inline-container {
     width: 100%;
     max-width: 1100px;
@@ -2265,6 +2588,7 @@
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
+
   /* Cap the width of the welcome action buttons so they don't stretch
      across the entire integrated panel on wide screens, and center them
      with comfortable spacing above. */
@@ -2277,23 +2601,28 @@
     margin-left: auto;
     margin-right: auto;
   }
+
   #step-welcome #welcome-inline-container .preset-cta-primary,
   #step-welcome #welcome-inline-container #welcome-back-ok-btn,
   #step-welcome #welcome-inline-container #first-run-ok-btn {
     margin-top: 32px;
   }
+
   #step-welcome #welcome-inline-container .preset-cta-secondary {
     margin-top: 10px;
   }
+
   /* Keep the Basic/Pro preset cards from stretching too wide on large
      screens so the welcome panel feels balanced and not like a modal. */
   #step-welcome #welcome-inline-container .welcome-preset-cards-row {
     justify-content: center;
   }
+
   #step-welcome #welcome-inline-container .preset-card {
     max-width: 520px;
     flex: 1 1 0;
   }
+
   /* Center the gear closet step cards (inside #gear-options-container)
      the same way the CTA buttons are centered — cap width + auto margins. */
   #step-welcome #welcome-inline-container #gear-options-container .preset-card {
@@ -2301,24 +2630,28 @@
     margin-right: auto;
     width: 100%;
   }
+
   @media (max-width: 600px) {
     #step-welcome #welcome-inline-container .welcome-preset-cards-row {
       flex-direction: column;
       align-items: stretch;
     }
+
     #step-welcome #welcome-inline-container .preset-card {
       max-width: none;
       width: 100%;
     }
   }
-  #step-welcome #welcome-inline-container > p:first-of-type {
+
+  #step-welcome #welcome-inline-container>p:first-of-type {
     font-size: 15px;
     color: #94a3b8;
     margin-bottom: 22px;
     line-height: 1.6;
   }
+
   #step-welcome label {
-    font-family: 'Outfit', sans-serif !important;
+    font-family: 'Sora', sans-serif !important;
     font-weight: 800 !important;
     letter-spacing: 0.6px !important;
   }
@@ -2340,6 +2673,7 @@
     overflow: hidden;
     position: relative;
   }
+
   .db-progress-fill {
     height: 100%;
     background: linear-gradient(90deg, #06b6d4 0%, #3b82f6 100%);
@@ -2352,6 +2686,7 @@
     flex-direction: column;
     gap: 12px;
   }
+
   .db-activity-item {
     display: flex;
     align-items: center;
@@ -2359,9 +2694,11 @@
     padding: 8px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.03);
   }
+
   .db-activity-item:last-child {
     border-bottom: none;
   }
+
   .db-activity-thumb {
     width: 38px;
     height: 38px;
@@ -2372,15 +2709,18 @@
     justify-content: center;
     font-size: 16px;
   }
+
   .db-activity-details {
     flex: 1;
     text-align: left;
   }
+
   .db-activity-title {
     font-size: 13px;
     font-weight: 650;
     color: #e2e8f0;
   }
+
   .db-activity-meta {
     font-size: 10.5px;
     color: #64748b;
@@ -2399,12 +2739,14 @@
     margin-bottom: 24px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   }
+
   .first-run-steps {
     display: flex;
     flex-direction: column;
     gap: 10px;
     margin-top: 12px;
   }
+
   .first-run-step {
     display: flex;
     align-items: flex-start;
@@ -2413,6 +2755,7 @@
     color: var(--db-text-secondary, #94a3b8);
     line-height: 1.4;
   }
+
   .first-run-step-num {
     width: 22px;
     height: 22px;
@@ -2428,26 +2771,137 @@
     color: #06b6d4;
   }
 
-    /* Phase 142 PR-N: sticky Quick-Jump chip row + tier microcopy */
-    .pref-quick-jump { position: sticky; top: 0; z-index: 5; background: rgba(11, 16, 33, 0.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 8px 8px 6px 8px; margin: 0 -16px 14px -16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-    .pref-quick-jump-track { display: flex; gap: 6px; overflow-x: auto; padding: 2px 8px; scrollbar-width: none; }
-    .pref-quick-jump-track::-webkit-scrollbar { display: none; }
-    .pref-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); color: #cbd5e1; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; min-height: 32px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
-    .pref-chip:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
-    .pref-chip:focus-visible { outline: 2px solid #3498db; outline-offset: 2px; }
-    .pref-chip.is-current-chip { background: rgba(52, 152, 219, 0.18); border-color: rgba(52, 152, 219, 0.6); color: #fff; }
-    .pref-chip-icon { font-size: 14px; }
-    .pref-chip-lock { font-size: 11px; opacity: 0.85; margin-left: 2px; }
-    .pref-chip.is-pro-locked { border-style: dashed; }
-    @keyframes chip-flash { 0% { transform: scale(0.96); background: rgba(52, 152, 219, 0.36); } 100% { transform: scale(1); } }
-    .pref-chip.just-clicked { animation: chip-flash 0.32s ease-out; }
-    .pref-tier-comparison { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 4px 12px 4px; font-size: 12px; color: rgba(255, 255, 255, 0.78); }
-    .pref-tier-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
-    .pref-tier-pill-basic { background: rgba(46, 204, 113, 0.18); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.4); }
-    .pref-tier-pill-pro { background: rgba(241, 196, 15, 0.18); color: #f1c40f; border: 1px solid rgba(241, 196, 15, 0.4); }
-    .pref-tier-microcopy { margin: 0; flex: 1 1 240px; }
-    @media (prefers-reduced-motion: reduce) { .pref-chip.just-clicked { animation: none !important; } }
-  </style>
+  /* Phase 142 PR-N: sticky Quick-Jump chip row + tier microcopy */
+  .pref-quick-jump {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: rgba(11, 16, 33, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 8px 8px 6px 8px;
+    margin: 0 -16px 14px -16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .pref-quick-jump-track {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 8px;
+    scrollbar-width: none;
+  }
+
+  .pref-quick-jump-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pref-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    min-height: 32px;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .pref-chip:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #fff;
+  }
+
+  .pref-chip:focus-visible {
+    outline: 2px solid #3498db;
+    outline-offset: 2px;
+  }
+
+  .pref-chip.is-current-chip {
+    background: rgba(52, 152, 219, 0.18);
+    border-color: rgba(52, 152, 219, 0.6);
+    color: #fff;
+  }
+
+  .pref-chip-icon {
+    font-size: 14px;
+  }
+
+  .pref-chip-lock {
+    font-size: 11px;
+    opacity: 0.85;
+    margin-left: 2px;
+  }
+
+  .pref-chip.is-pro-locked {
+    border-style: dashed;
+  }
+
+  @keyframes chip-flash {
+    0% {
+      transform: scale(0.96);
+      background: rgba(52, 152, 219, 0.36);
+    }
+
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  .pref-chip.just-clicked {
+    animation: chip-flash 0.32s ease-out;
+  }
+
+  .pref-tier-comparison {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 4px 12px 4px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.78);
+  }
+
+  .pref-tier-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .pref-tier-pill-basic {
+    background: rgba(46, 204, 113, 0.18);
+    color: #2ecc71;
+    border: 1px solid rgba(46, 204, 113, 0.4);
+  }
+
+  .pref-tier-pill-pro {
+    background: rgba(241, 196, 15, 0.18);
+    color: #f1c40f;
+    border: 1px solid rgba(241, 196, 15, 0.4);
+  }
+
+  .pref-tier-microcopy {
+    margin: 0;
+    flex: 1 1 240px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pref-chip.just-clicked {
+      animation: none !important;
+    }
+  }
+</style>
 
 <div id="dashboard" class="setup-step" data-step-index="0" role="region" aria-labelledby="dashboard-title">
   <!-- Sidebar Panel Navigation -->
@@ -2457,35 +2911,41 @@
         <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Trip Dialed" role="img">
           <defs>
             <linearGradient id="sidebarLogoBg" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#4faafb"/>
-              <stop offset="100%" stop-color="#1d4ed8"/>
+              <stop offset="0%" stop-color="#4faafb" />
+              <stop offset="100%" stop-color="#1d4ed8" />
             </linearGradient>
           </defs>
-          <rect width="24" height="24" rx="5" fill="url(#sidebarLogoBg)"/>
-          <circle cx="17.5" cy="9" r="1.6" fill="#ffd700"/>
-          <path d="M 5 18 L 10 11 L 13 14 L 15 10 L 19 18 Z" fill="white"/>
+          <rect width="24" height="24" rx="5" fill="url(#sidebarLogoBg)" />
+          <circle cx="17.5" cy="9" r="1.6" fill="#ffd700" />
+          <path d="M 5 18 L 10 11 L 13 14 L 15 10 L 19 18 Z" fill="white" />
         </svg>
       </div>
       <span class="db-sidebar-logo-text">Trip Dialed</span>
     </div>
 
     <div id="db-sidebar-nav-overview" class="db-sidebar-nav">
-      <div class="db-sidebar-nav-item active" id="sidebar-overview" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)">
+      <div class="db-sidebar-nav-item active" id="sidebar-overview"
+        onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(0)">
         <span class="db-sidebar-nav-item-icon">📊</span> Dashboard
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-trips" onclick="window.globalShowPastLogs &amp;&amp; window.globalShowPastLogs()">
+      <div class="db-sidebar-nav-item" id="sidebar-trips"
+        onclick="window.globalShowPastLogs &amp;&amp; window.globalShowPastLogs()">
         <span class="db-sidebar-nav-item-icon">✈️</span> History
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-routes" onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()">
+      <div class="db-sidebar-nav-item" id="sidebar-routes"
+        onclick="window.globalOpenSavedRoutesInline &amp;&amp; window.globalOpenSavedRoutesInline()">
         <span class="db-sidebar-nav-item-icon">🧭</span> Saved Routes
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-favourites" onclick="window.globalOpenFavouritesPanelInline &amp;&amp; window.globalOpenFavouritesPanelInline()">
+      <div class="db-sidebar-nav-item" id="sidebar-favourites"
+        onclick="window.globalOpenFavouritesPanelInline &amp;&amp; window.globalOpenFavouritesPanelInline()">
         <span class="db-sidebar-nav-item-icon">⭐</span> Favourites
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-crew" onclick="window.globalOpenCrewEditorInline &amp;&amp; window.globalOpenCrewEditorInline()">
+      <div class="db-sidebar-nav-item" id="sidebar-crew"
+        onclick="window.globalOpenCrewEditorInline &amp;&amp; window.globalOpenCrewEditorInline()">
         <span class="db-sidebar-nav-item-icon">👥</span> Crew
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-map" onclick="window.globalOpenMapInline &amp;&amp; window.globalOpenMapInline()">
+      <div class="db-sidebar-nav-item" id="sidebar-map"
+        onclick="window.globalOpenMapInline &amp;&amp; window.globalOpenMapInline()">
         <span class="db-sidebar-nav-item-icon">🗺️</span> Map
       </div>
 
@@ -2497,40 +2957,48 @@
            when no value is present. Click opens the blank shared-modal
            panel (smc-current-location) so users can verify the wiring
            before Phase 151 fills in the panel body. -->
-      <div class="db-sidebar-nav-item" id="sidebar-current-location" onclick="window.globalOpenCurrentLocationInline &amp;&amp; window.globalOpenCurrentLocationInline()">
+      <div class="db-sidebar-nav-item" id="sidebar-current-location"
+        onclick="window.globalOpenCurrentLocationInline &amp;&amp; window.globalOpenCurrentLocationInline()">
         <span class="db-sidebar-nav-item-icon">📍</span>
         <span id="sidebar-current-location-label">Set home location</span>
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-widgets" onclick="window.globalOpenWidgetsPanelInline &amp;&amp; window.globalOpenWidgetsPanelInline()">
+      <div class="db-sidebar-nav-item" id="sidebar-widgets"
+        onclick="window.globalOpenWidgetsPanelInline &amp;&amp; window.globalOpenWidgetsPanelInline()">
         <span class="db-sidebar-nav-item-icon">🧩</span> Widgets
       </div>
 
       <!-- Inventory section (collapsible) -->
-      <div class="db-sidebar-section-header" id="sidebar-section-header-inventory" onclick="globalToggleSidebarSection('inventory')">
+      <div class="db-sidebar-section-header" id="sidebar-section-header-inventory"
+        onclick="globalToggleSidebarSection('inventory')">
         <span class="db-sidebar-section-arrow">▶</span>
         <span style="font-size: 13px; width: 20px; text-align: center;">📦</span>
         INVENTORY
       </div>
       <div class="db-sidebar-section-group" id="sidebar-section-inventory">
-        <div class="db-sidebar-sub-item" id="sidebar-gear" onclick="window.globalOpenGearClosetInline &amp;&amp; window.globalOpenGearClosetInline()">
+        <div class="db-sidebar-sub-item" id="sidebar-gear"
+          onclick="window.globalOpenGearClosetInline &amp;&amp; window.globalOpenGearClosetInline()">
           <span class="sub-item-icon">🎒</span> Gear Closet
         </div>
-        <div class="db-sidebar-sub-item" id="sidebar-pack-optimizer" onclick="window.globalOpenGearConfigurationDirect &amp;&amp; window.globalOpenGearConfigurationDirect()">
+        <div class="db-sidebar-sub-item" id="sidebar-pack-optimizer"
+          onclick="window.globalOpenGearConfigurationDirect &amp;&amp; window.globalOpenGearConfigurationDirect()">
           <span class="sub-item-icon">⚙️</span> Pack Optimizer
         </div>
       </div>
 
       <!-- Astronomy section (collapsible) -->
-      <div class="db-sidebar-section-header" id="sidebar-section-header-astronomy" onclick="globalToggleSidebarSection('astronomy')">
+      <div class="db-sidebar-section-header" id="sidebar-section-header-astronomy"
+        onclick="globalToggleSidebarSection('astronomy')">
         <span class="db-sidebar-section-arrow">▶</span>
         <span style="font-size: 13px; width: 20px; text-align: center;">🔭</span>
         ASTRONOMY
       </div>
       <div class="db-sidebar-section-group" id="sidebar-section-astronomy">
-        <div class="db-sidebar-sub-item" id="sidebar-astro" onclick="window.globalOpenAstroEventsInline &amp;&amp; window.globalOpenAstroEventsInline()">
+        <div class="db-sidebar-sub-item" id="sidebar-astro"
+          onclick="window.globalOpenAstroEventsInline &amp;&amp; window.globalOpenAstroEventsInline()">
           <span class="sub-item-icon">🔭</span> Celestial Outlook
         </div>
-        <div class="db-sidebar-sub-item" id="sidebar-lunar" onclick="window.globalOpenLunarForecastInline &amp;&amp; window.globalOpenLunarForecastInline()">
+        <div class="db-sidebar-sub-item" id="sidebar-lunar"
+          onclick="window.globalOpenLunarForecastInline &amp;&amp; window.globalOpenLunarForecastInline()">
           <span class="sub-item-icon">🌙</span> Lunar Forecast
         </div>
       </div>
@@ -2546,7 +3014,8 @@
          instead of being pushed above the Trip Designer entry by the
          margin-top:auto on #db-sidebar-nav-system. (Phase 157 PR-N) -->
     <div id="db-sidebar-nav-setup" class="db-sidebar-nav hidden" style="display: none;">
-      <div class="db-sidebar-nav-item active" id="sidebar-step-1" onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(1)">
+      <div class="db-sidebar-nav-item active" id="sidebar-step-1"
+        onclick="window.globalChangeStep &amp;&amp; window.globalChangeStep(1)">
         <span class="db-sidebar-nav-item-icon">🗺️</span> Trip Designer
       </div>
     </div>
@@ -2576,41 +3045,52 @@
     <!-- Sidebar System Section (Preferences grouped below main nav) -->
     <div id="db-sidebar-nav-system" class="db-sidebar-nav" style="flex: 0 0 auto; margin-top: auto;">
       <div id="sidebar-exit-designer-section" class="hidden">
-        <div class="db-sidebar-nav-item" id="sidebar-exit-designer" onclick="window.globalReturnToDashboard &amp;&amp; window.globalReturnToDashboard()" style="color: #ef4444;">
+        <div class="db-sidebar-nav-item" id="sidebar-exit-designer"
+          onclick="window.globalReturnToDashboard &amp;&amp; window.globalReturnToDashboard()" style="color: #ef4444;">
           <span class="db-sidebar-nav-item-icon">🚪</span> Exit Trip
         </div>
       </div>
-      <div class="db-sidebar-nav-item" id="sidebar-preferences" onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
+      <div class="db-sidebar-nav-item" id="sidebar-preferences"
+        onclick="window.globalOpenPreferencesInline &amp;&amp; window.globalOpenPreferencesInline()">
         <span class="db-sidebar-nav-item-icon">⚙️</span> Preferences
       </div>
       <!-- Preferences subnav: accordion-expanded sub-items that replace
            the internal .pref-sidenav. Visible only when the preferences
            step is active. Sync'd by globalSyncPreferencesSubnav(). -->
       <div id="sidebar-preferences-subnav">
-        <div class="pref-sub-item" data-pref-sub="sec-preferences" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-preferences');">
+        <div class="pref-sub-item" data-pref-sub="sec-preferences"
+          onclick="event.stopPropagation(); window._prefSubScrollTo('sec-preferences');">
           <span class="pref-sub-icon">🎨</span> Basic Settings
         </div>
-        <div class="pref-sub-item pro-locked" data-pref-sub="sec-plugins" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-plugins');">
+        <div class="pref-sub-item pro-locked" data-pref-sub="sec-plugins" data-pro-only="true"
+          onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-plugins');">
           <span class="pref-sub-icon">🧩</span> Extensions
         </div>
-        <div class="pref-sub-item" data-pref-sub="sec-apikeys" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-apikeys');">
+        <div class="pref-sub-item" data-pref-sub="sec-apikeys"
+          onclick="event.stopPropagation(); window._prefSubScrollTo('sec-apikeys');">
           <span class="pref-sub-icon">🔑</span> API Keys
         </div>
-        <div class="pref-sub-item pro-locked" data-pref-sub="sec-notifications" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-notifications');">
+        <div class="pref-sub-item pro-locked" data-pref-sub="sec-notifications" data-pro-only="true"
+          onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-notifications');">
           <span class="pref-sub-icon">🔔</span> Notifications
         </div>
-        <div class="pref-sub-item pro-locked" data-pref-sub="sec-inspiration" data-pro-only="true" onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-inspiration');">
+        <div class="pref-sub-item pro-locked" data-pref-sub="sec-inspiration" data-pro-only="true"
+          onclick="event.stopPropagation(); if(!this.classList.contains('pro-locked')) window._prefSubScrollTo('sec-inspiration');">
           <span class="pref-sub-icon">🚀</span> Inspiration
         </div>
-        <div class="pref-sub-item" data-pref-sub="sec-support" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-support');">
+        <div class="pref-sub-item" data-pref-sub="sec-support"
+          onclick="event.stopPropagation(); window._prefSubScrollTo('sec-support');">
           <span class="pref-sub-icon">☕</span> Support
         </div>
-        <div class="pref-sub-item" data-pref-sub="sec-network" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-network');">
+        <div class="pref-sub-item" data-pref-sub="sec-network"
+          onclick="event.stopPropagation(); window._prefSubScrollTo('sec-network');">
           <span class="pref-sub-icon">📡</span> Network
         </div>
-        <div class="pref-sub-item" data-pref-sub="sec-developer" onclick="event.stopPropagation(); window._prefSubScrollTo('sec-developer');" style="display: none;">
+        <div class="pref-sub-item" data-pref-sub="sec-developer"
+          onclick="event.stopPropagation(); window._prefSubScrollTo('sec-developer');" style="display: none;">
           <span class="pref-sub-icon">🛠️</span> Developer
-          <span class="pref-sub-tier-badge" style="background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; border: none;">DEV</span>
+          <span class="pref-sub-tier-badge"
+            style="background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; border: none;">DEV</span>
         </div>
       </div>
     </div>
@@ -2618,9 +3098,10 @@
     <!-- Sidebar User Section (separator + user info) -->
     <div class="db-sidebar-user-section">
       <div id="user-info-display" class="db-sidebar-user-pill" role="button" tabindex="0"
-        onclick="globalOpenProfileModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenProfileModal();}"
-        title="View Profile &amp; Stats" data-i18n-title="dashboard.userPill.tooltip"
-        aria-label="User Profile" data-i18n-aria-label="dashboard.userPill.ariaLabel">
+        onclick="globalOpenProfileModal()"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenProfileModal();}"
+        title="View Profile &amp; Stats" data-i18n-title="dashboard.userPill.tooltip" aria-label="User Profile"
+        data-i18n-aria-label="dashboard.userPill.ariaLabel">
         <div class="db-sidebar-user-avatar" id="user-avatar">U</div>
         <div style="flex: 1; min-width: 0;">
           <div class="db-sidebar-user-name" id="user-name" data-i18n="user.defaultName">User</div>
@@ -2633,55 +3114,69 @@
 
   <!-- Main View Area -->
   <div class="db-main-content">
-    
+
     <!-- Top Content Header Bar -->
-    <div class="db-content-header" style="flex-direction: column; align-items: stretch; height: auto; min-height: 50px;">
+    <div class="db-content-header"
+      style="flex-direction: column; align-items: stretch; height: auto; min-height: 50px;">
       <!-- Dashboard Mode Header elements -->
-      <div id="header-dashboard-elements" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <button id="db-header-back-btn" onclick="window.globalChangeStep && window.globalChangeStep(0)" aria-label="Back to dashboard">←</button>
+      <div id="header-dashboard-elements"
+        style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+        <button id="db-header-back-btn" onclick="window.globalChangeStep && window.globalChangeStep(0)"
+          aria-label="Back to dashboard">←</button>
         <div class="db-header-title-block" id="db-header-title-block">
-          <h2 id="dashboard-title" class="db-header-title" data-default-greeting data-i18n="dashboard.title">GOOD MORNING</h2>
-          <p id="dashboard-subtext" class="db-header-subtitle" data-default-subtext data-i18n="dashboard.subtext">Your next adventure, planned.</p>
+          <h2 id="dashboard-title" class="db-header-title" data-default-greeting data-i18n="dashboard.title">GOOD
+            MORNING</h2>
+          <p id="dashboard-subtext" class="db-header-subtitle" data-default-subtext data-i18n="dashboard.subtext">Your
+            next adventure, planned.</p>
         </div>
 
         <div class="db-header-actions" style="display: flex; align-items: center; gap: 12px;">
           <!-- Phase 137 PR-N: reset layout button -->
-          <button id="db-reset-layout-btn" class="db-header-action-btn"
-                  onclick="globalResetDashboardLayout()"
-                  title="Reset widget layout to default"
-                  style="background: rgba(255,255,255,0.03); color: #64748b; font-size: 11px; padding: 6px 12px; height: 30px;">
+          <button id="db-reset-layout-btn" class="db-header-action-btn" onclick="globalResetDashboardLayout()"
+            title="Reset widget layout to default"
+            style="background: rgba(255,255,255,0.03); color: #64748b; font-size: 11px; padding: 6px 12px; height: 30px;">
             ↺ Reset Layout
           </button>
           <!-- Weather floating state widget -->
           <div id="base-weather-widget" class="hidden">
             <span id="base-weather-icon">☀️</span>
             <span id="base-weather-temp" style="font-weight: 800; font-size: 13px;">22°C</span>
-            <span id="base-weather-loc" style="font-size: 9px; color: #06b6d4; font-weight: 900; letter-spacing: 1px;">HOME</span>
+            <span id="base-weather-loc"
+              style="font-size: 9px; color: #06b6d4; font-weight: 900; letter-spacing: 1px;">HOME</span>
           </div>
 
           <div id="dashboard-status-badges" style="display: flex; align-items: center; gap: 8px;">
-            <div id="status-badge-location" class="has-tooltip status-badge status-badge-expandable" role="button" tabindex="0"
-              onclick="globalHandleLocationBadgeClick(event, this)"
+            <div id="status-badge-location" class="has-tooltip status-badge status-badge-expandable" role="button"
+              tabindex="0" onclick="globalHandleLocationBadgeClick(event, this)"
               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalHandleLocationBadgeClick(event, this);}"
-              style="background: #1e293b; min-width: 36px;" aria-label="Home location status" data-i18n-aria-label="dashboard.statusBadge.location">
+              style="background: #1e293b; min-width: 36px;" aria-label="Home location status"
+              data-i18n-aria-label="dashboard.statusBadge.location">
               <span class="status-badge-icon" aria-hidden="true">📍</span>
               <span id="status-badge-location-text" class="status-badge-expand-text"
                 style="font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; max-width: 0; opacity: 0; padding-right: 0; transition: max-width 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.25s ease 0.1s, padding-right 0.35s ease;"></span>
-              <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not set.</div>
+              <div class="custom-tooltip" data-i18n="dashboard.tooltip.locationNotSet"
+                style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Home location not
+                set.</div>
             </div>
             <div id="status-badge-connection" class="has-tooltip status-badge" role="button" tabindex="0"
               onclick="globalToggleCustomTooltip(event, this)"
               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
-              style="background: #1e293b;" aria-label="Server connection status" data-i18n-aria-label="dashboard.statusBadge.connection">
+              style="background: #1e293b;" aria-label="Server connection status"
+              data-i18n-aria-label="dashboard.statusBadge.connection">
               <span class="status-badge-icon" aria-hidden="true">🔗</span>
-              <div class="custom-tooltip" data-i18n="dashboard.tooltip.checkingConnection" style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking connection…</div>
+              <div class="custom-tooltip" data-i18n="dashboard.tooltip.checkingConnection"
+                style="width: 180px; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);">Checking
+                connection…</div>
             </div>
             <div id="status-badge-data" class="has-tooltip status-badge" role="button" tabindex="0"
               onclick="globalToggleCustomTooltip(event, this)"
               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalToggleCustomTooltip(event, this);}"
-              style="background: #1e293b;" aria-label="Network status" data-i18n-aria-label="dashboard.statusBadge.data">
+              style="background: #1e293b;" aria-label="Network status"
+              data-i18n-aria-label="dashboard.statusBadge.data">
               <span class="status-badge-icon" aria-hidden="true">📡</span>
-              <div class="custom-tooltip" data-i18n="dashboard.tooltip.dataStatus" style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Network status</div>
+              <div class="custom-tooltip" data-i18n="dashboard.tooltip.dataStatus"
+                style="width: 180px; top: 50%; right: calc(100% + 10px); transform: translateY(-50%);">Network status
+              </div>
             </div>
           </div>
         </div>
@@ -2705,226 +3200,258 @@
     <div class="db-content-workspace" id="dashboard-workspace">
       <!-- Warnings / Stale notices placeholders -->
       <div id="dashboard-api-warnings"></div>
-    
-    <div id="stale-data-notice" class="card hidden" style="background: rgba(230, 126, 34, 0.08); border: 1px solid rgba(230, 126, 34, 0.25); border-left: 4px solid #e67e22; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 12px;">
-      <div style="font-size: 20px;">⏳</div>
-      <div style="flex: 1;">
-        <div style="font-weight: 800; color: #e67e22; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Forecast Data is Stale</div>
-        <div id="stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
-      </div>
-      <button onclick="window.process(true)" style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff; cursor: pointer;">🔄 <span data-i18n="dashboard.refresh">REFRESH</span></button>
-    </div>
 
-    <!-- Main Layout Dashboard Grid -->
-    <div class="db-dashboard-grid" id="dashboard-content-grid">
-      
-      <!-- COLUMN 1, 2, 3 IDLE STATE (visible only when there is no active trip) -->
-      <div id="dashboard-idle-state" class="hidden" style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 24px; width: 100%;">
-        
-        <!-- Scenic Adventure Hero Banner -->
-        <div id="dashboard-first-adventure" style="position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(6, 182, 212, 0.15) 0%, rgba(16, 185, 129, 0.1) 100%); padding: 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
-          <!-- Scenic overlay background using gradient -->
-          <div style="position: absolute; inset: 0; background: radial-gradient(circle at top right, rgba(0, 242, 254, 0.12), transparent 70%); pointer-events: none;"></div>
-          
-          <div style="position: relative; z-index: 2; max-width: 600px;">
-            <span style="font-size: 11px; font-weight: 800; color: #06b6d4; text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 8px;">GET READY FOR THE TRAIL</span>
-            <h2 style="font-size: 26px; font-weight: 800; color: #fff; margin: 0 0 10px 0; letter-spacing: -0.5px; line-height: 1.2;">Plan Your First Adventure 🏔️</h2>
-            <p style="font-size: 13px; color: #94a3b8; margin: 0 0 24px 0; line-height: 1.5;">Trailflow helps you optimize your gear list, monitor live forecasts, and stay safe on the trail. Set up your starting parameters to begin.</p>
-            <button onclick="window.globalStartFreshTrip()" class="db-action-btn db-action-btn-primary" 
-                    style="width: auto; padding: 0 24px; height: 44px; background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); border-radius: 8px; font-weight: 700; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3); transition: all 0.2s;">
-              🚀 Plan First Adventure
-            </button>
+      <div id="stale-data-notice" class="card hidden"
+        style="background: rgba(230, 126, 34, 0.08); border: 1px solid rgba(230, 126, 34, 0.25); border-left: 4px solid #e67e22; padding: 12px 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 12px;">
+        <div style="font-size: 20px;">⏳</div>
+        <div style="flex: 1;">
+          <div
+            style="font-weight: 800; color: #e67e22; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">
+            Forecast Data is Stale</div>
+          <div id="stale-data-info" style="font-size: 10px; opacity: 0.8; margin-top: 2px;">Last sync: --</div>
+        </div>
+        <button onclick="window.process(true)"
+          style="width: auto; margin: 0; background: #e67e22; padding: 6px 12px; font-size: 10px; font-weight: 800; border-radius: 6px; border: none; color: #fff; cursor: pointer;">🔄
+          <span data-i18n="dashboard.refresh">REFRESH</span></button>
+      </div>
+
+      <!-- Main Layout Dashboard Grid -->
+      <div class="db-dashboard-grid" id="dashboard-content-grid">
+
+        <!-- COLUMN 1, 2, 3 IDLE STATE (visible only when there is no active trip) -->
+        <div id="dashboard-idle-state" class="hidden"
+          style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 24px; width: 100%;">
+
+          <!-- Scenic Adventure Hero Banner -->
+          <div id="dashboard-first-adventure"
+            style="position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(6, 182, 212, 0.15) 0%, rgba(16, 185, 129, 0.1) 100%); padding: 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
+            <!-- Scenic overlay background using gradient -->
+            <div
+              style="position: absolute; inset: 0; background: radial-gradient(circle at top right, rgba(0, 242, 254, 0.12), transparent 70%); pointer-events: none;">
+            </div>
+
+            <div style="position: relative; z-index: 2; max-width: 600px;">
+              <span
+                style="font-size: 11px; font-weight: 800; color: #06b6d4; text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 8px;">GET
+                READY FOR THE TRAIL</span>
+              <h2
+                style="font-size: 26px; font-weight: 800; color: #fff; margin: 0 0 10px 0; letter-spacing: -0.5px; line-height: 1.2;">
+                Plan Your First Adventure 🏔️</h2>
+              <p style="font-size: 13px; color: #94a3b8; margin: 0 0 24px 0; line-height: 1.5;">Trailflow helps you
+                optimize your gear list, monitor live forecasts, and stay safe on the trail. Set up your starting
+                parameters to begin.</p>
+              <button onclick="window.globalStartFreshTrip()" class="db-action-btn db-action-btn-primary"
+                style="width: auto; padding: 0 24px; height: 44px; background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); border-radius: 8px; font-weight: 700; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3); transition: all 0.2s;">
+                🚀 Plan First Adventure
+              </button>
+            </div>
+          </div>
+
+          <!-- Create Trip entry point for returning users -->
+          <div id="dashboard-create-trip" class="hidden"
+            style="display: none; position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(16, 185, 129, 0.08) 100%); padding: 28px 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
+            <div
+              style="position: relative; z-index: 2; max-width: 600px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+              <div style="flex: 1 1 280px; min-width: 0;">
+                <span
+                  style="font-size: 11px; font-weight: 800; color: #06b6d4; text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 8px;">WELCOME
+                  BACK</span>
+                <h2
+                  style="font-size: 22px; font-weight: 800; color: #fff; margin: 0 0 8px 0; letter-spacing: -0.5px; line-height: 1.2;">
+                  Ready for another adventure?</h2>
+                <p style="font-size: 13px; color: #94a3b8; margin: 0; line-height: 1.5;">Pick up where you left off or
+                  start a brand new trip from scratch.</p>
+              </div>
+              <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button onclick="window.globalShowPastLogs &amp;&amp; window.globalShowPastLogs()" class="db-action-btn"
+                  style="width: auto; padding: 0 20px; height: 44px; background: rgba(255, 255, 255, 0.05); border-radius: 8px; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.12); color: #e2e8f0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;">
+                  ✈️ View History
+                </button>
+                <button onclick="window.globalStartFreshTrip()" class="db-action-btn db-action-btn-primary"
+                  style="width: auto; padding: 0 24px; height: 44px; background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); border-radius: 8px; font-weight: 700; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3); transition: all 0.2s;">
+                  🚀 Create Trip
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- Create Trip entry point for returning users -->
-        <div id="dashboard-create-trip" class="hidden" style="display: none; position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(16, 185, 129, 0.08) 100%); padding: 28px 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
-          <div style="position: relative; z-index: 2; max-width: 600px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+        <!-- Return to Trip banner — visible only when there is an active trip -->
+        <div id="dashboard-return-to-trip" class="hidden"
+          style="display: none; grid-column: 1 / -1; position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 182, 212, 0.1) 100%); padding: 24px 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
+          <div
+            style="position: relative; z-index: 2; max-width: 600px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
             <div style="flex: 1 1 280px; min-width: 0;">
-              <span style="font-size: 11px; font-weight: 800; color: #06b6d4; text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 8px;">WELCOME BACK</span>
-              <h2 style="font-size: 22px; font-weight: 800; color: #fff; margin: 0 0 8px 0; letter-spacing: -0.5px; line-height: 1.2;">Ready for another adventure?</h2>
-              <p style="font-size: 13px; color: #94a3b8; margin: 0; line-height: 1.5;">Pick up where you left off or start a brand new trip from scratch.</p>
+              <span
+                style="font-size: 11px; font-weight: 800; color: #10b981; text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 8px;">ACTIVE
+                MISSION</span>
+              <h2
+                style="font-size: 22px; font-weight: 800; color: #fff; margin: 0 0 8px 0; letter-spacing: -0.5px; line-height: 1.2;">
+                Continue your adventure</h2>
+              <p style="font-size: 13px; color: #94a3b8; margin: 0; line-height: 1.5;">You have an active trip in
+                progress. Jump back in to review your plan, gear, and briefing.</p>
             </div>
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <button onclick="window.globalShowPastLogs &amp;&amp; window.globalShowPastLogs()" class="db-action-btn" 
-                      style="width: auto; padding: 0 20px; height: 44px; background: rgba(255, 255, 255, 0.05); border-radius: 8px; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.12); color: #e2e8f0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;">
-                ✈️ View History
+              <button onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()"
+                class="db-action-btn db-action-btn-primary"
+                style="width: auto; padding: 0 24px; height: 44px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 8px; font-weight: 700; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3); transition: all 0.2s;">
+                🎯 Return to Trip
               </button>
-              <button onclick="window.globalStartFreshTrip()" class="db-action-btn db-action-btn-primary" 
-                      style="width: auto; padding: 0 24px; height: 44px; background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); border-radius: 8px; font-weight: 700; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3); transition: all 0.2s;">
-                🚀 Create Trip
+              <button onclick="window.globalStartFreshTrip &amp;&amp; window.globalStartFreshTrip()"
+                class="db-action-btn"
+                style="width: auto; padding: 0 20px; height: 44px; background: rgba(255, 255, 255, 0.05); border-radius: 8px; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.12); color: #e2e8f0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;">
+                🆕 Create New Trip
               </button>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Return to Trip banner — visible only when there is an active trip -->
-      <div id="dashboard-return-to-trip" class="hidden" style="display: none; grid-column: 1 / -1; position: relative; width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(6, 182, 212, 0.1) 100%); padding: 24px 32px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3); backdrop-filter: blur(12px);">
-        <div style="position: relative; z-index: 2; max-width: 600px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
-          <div style="flex: 1 1 280px; min-width: 0;">
-            <span style="font-size: 11px; font-weight: 800; color: #10b981; text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 8px;">ACTIVE MISSION</span>
-            <h2 style="font-size: 22px; font-weight: 800; color: #fff; margin: 0 0 8px 0; letter-spacing: -0.5px; line-height: 1.2;">Continue your adventure</h2>
-            <p style="font-size: 13px; color: #94a3b8; margin: 0; line-height: 1.5;">You have an active trip in progress. Jump back in to review your plan, gear, and briefing.</p>
-          </div>
-          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()" class="db-action-btn db-action-btn-primary" 
-                    style="width: auto; padding: 0 24px; height: 44px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 8px; font-weight: 700; border: none; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3); transition: all 0.2s;">
-              🎯 Return to Trip
-            </button>
-            <button onclick="window.globalStartFreshTrip &amp;&amp; window.globalStartFreshTrip()" class="db-action-btn" 
-                    style="width: auto; padding: 0 20px; height: 44px; background: rgba(255, 255, 255, 0.05); border-radius: 8px; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.12); color: #e2e8f0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;">
-              🆕 Create New Trip
-            </button>
-          </div>
-        </div>
-      </div>
-      
-      <!-- COLUMN 1: Summary Stats + Status + Weather -->
-      <div class="db-grid-col">
-        <!-- Phase 125 PR-N — Current Trip Summary moved to floating widget (src/components/FloatingDashboardTripSummary.html, wired via the include directive at the bottom of this file). The floating card renders at the same dashboard column-1 visual position via defaultTop:130 + defaultLeft:300 config (overlapping where this inline card used to live — 260px sidebar + ~40px content padding/gap justification) and is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-dashboard-trip-summary-card entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-trip-summary-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
+        <!-- COLUMN 1: Summary Stats + Status + Weather -->
+        <div class="db-grid-col">
+          <!-- Phase 125 PR-N — Current Trip Summary moved to floating widget (src/components/FloatingDashboardTripSummary.html, wired via the include directive at the bottom of this file). The floating card renders at the same dashboard column-1 visual position via defaultTop:130 + defaultLeft:300 config (overlapping where this inline card used to live — 260px sidebar + ~40px content padding/gap justification) and is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-dashboard-trip-summary-card entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-trip-summary-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
-        <!-- Phase 158 PR-N — Status Checklist moved to floating widget (src/components/FloatingStatusChecklist.html, wired via the include directive at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-status-checklist-widget entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-status-checklist-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
+          <!-- Phase 158 PR-N — Status Checklist moved to floating widget (src/components/FloatingStatusChecklist.html, wired via the include directive at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-status-checklist-widget entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-status-checklist-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
-        <!-- Phase 158 PR-N — Weather Outlook moved to floating widget (src/components/FloatingWeatherWidget.html, already included at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is now preserved via the floating-weather-widget entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-weather-outlook-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
+          <!-- Phase 158 PR-N — Weather Outlook moved to floating widget (src/components/FloatingWeatherWidget.html, already included at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is now preserved via the floating-weather-widget entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-weather-outlook-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
-        <?!= include('src/components/FloatingDashboardTripSummary'); ?>
-        <?!= include('src/components/FloatingStatusChecklist'); ?>
-        <?!= include('src/components/FloatingGearChecklist'); ?>
-<?!= include('src/components/FloatingWeatherWidget'); ?>
-<?!= include('src/components/FloatingNearestAstroWidget'); ?>
-        <?!= include('src/components/FloatingLifetimeMetrics'); ?>
-      </div>
-
-      <!-- COLUMN 2: Map & Route details + Graphs -->
-      <div class="db-grid-col">
-        <!-- Route Map visualization card (visible only with active trip) -->
-        <div id="dashboard-route-map-card" class="db-card-premium hidden">
-          <div class="db-card-header">
-            <h3 class="db-card-title">Route Map Elevation Path</h3>
-            <span style="font-size: 14px;">📈</span>
-          </div>
-          <div class="db-graph-container" style="height: 140px;">
-            <svg viewBox="0 0 300 120" style="width: 100%; height: 100%;">
-              <!-- Grid line markers -->
-              <line x1="0" y1="30" x2="300" y2="30" class="db-svg-grid-line" />
-              <line x1="0" y1="60" x2="300" y2="60" class="db-svg-grid-line" />
-              <line x1="0" y1="90" x2="300" y2="90" class="db-svg-grid-line" />
-              <!-- Wave elevation path representation -->
-              <path d="M 10 100 Q 80 80 120 50 T 200 90 T 290 20" class="db-svg-path" />
-              <!-- Landmark markers -->
-              <circle cx="10" cy="100" r="4" fill="#06b6d4" />
-              <circle cx="120" cy="50" r="4" fill="#06b6d4" />
-              <circle cx="200" cy="90" r="4" fill="#06b6d4" />
-              <circle cx="290" cy="20" r="4" fill="#10b981" />
-              <!-- Texts -->
-              <text x="15" y="105" fill="#64748b" font-size="8" font-weight="bold">Trailhead</text>
-              <text x="110" y="40" fill="#64748b" font-size="8" font-weight="bold">Camp 1</text>
-              <text x="180" y="105" fill="#64748b" font-size="8" font-weight="bold">Camp 2</text>
-              <text x="260" y="15" fill="#10b981" font-size="8" font-weight="bold">Peak</text>
-            </svg>
-          </div>
+          <?!= include('src/components/FloatingDashboardTripSummary'); ?>
+          <?!= include('src/components/FloatingStatusChecklist'); ?>
+          <?!= include('src/components/FloatingGearChecklist'); ?>
+          <?!= include('src/components/FloatingWeatherWidget'); ?>
+          <?!= include('src/components/FloatingNearestAstroWidget'); ?>
+          <?!= include('src/components/FloatingLifetimeMetrics'); ?>
         </div>
 
-        <!-- Trip progress metrics card (visible only with active trip) -->
-        <div id="dashboard-elevation-profile-card" class="db-card-premium hidden">
-          <div class="db-card-header">
-            <h3 class="db-card-title">Trip Elevation Profile</h3>
-            <span style="font-size: 14px;"> Ready for Departure</span>
+        <!-- COLUMN 2: Map & Route details + Graphs -->
+        <div class="db-grid-col">
+          <!-- Route Map visualization card (visible only with active trip) -->
+          <div id="dashboard-route-map-card" class="db-card-premium hidden">
+            <div class="db-card-header">
+              <h3 class="db-card-title">Route Map Elevation Path</h3>
+              <span style="font-size: 14px;">📈</span>
+            </div>
+            <div class="db-graph-container" style="height: 140px;">
+              <svg viewBox="0 0 300 120" style="width: 100%; height: 100%;">
+                <!-- Grid line markers -->
+                <line x1="0" y1="30" x2="300" y2="30" class="db-svg-grid-line" />
+                <line x1="0" y1="60" x2="300" y2="60" class="db-svg-grid-line" />
+                <line x1="0" y1="90" x2="300" y2="90" class="db-svg-grid-line" />
+                <!-- Wave elevation path representation -->
+                <path d="M 10 100 Q 80 80 120 50 T 200 90 T 290 20" class="db-svg-path" />
+                <!-- Landmark markers -->
+                <circle cx="10" cy="100" r="4" fill="#06b6d4" />
+                <circle cx="120" cy="50" r="4" fill="#06b6d4" />
+                <circle cx="200" cy="90" r="4" fill="#06b6d4" />
+                <circle cx="290" cy="20" r="4" fill="#10b981" />
+                <!-- Texts -->
+                <text x="15" y="105" fill="#64748b" font-size="8" font-weight="bold">Trailhead</text>
+                <text x="110" y="40" fill="#64748b" font-size="8" font-weight="bold">Camp 1</text>
+                <text x="180" y="105" fill="#64748b" font-size="8" font-weight="bold">Camp 2</text>
+                <text x="260" y="15" fill="#10b981" font-size="8" font-weight="bold">Peak</text>
+              </svg>
+            </div>
           </div>
-          <div class="db-graph-container" style="height: 120px;">
-            <svg viewBox="0 0 300 100" style="width: 100%; height: 100%;">
-              <path d="M 0 100 C 40 80, 80 50, 120 70 C 160 90, 200 30, 250 40 C 270 45, 290 10, 300 10 L 300 100 Z" fill="rgba(6, 182, 212, 0.15)" stroke="#06b6d4" stroke-width="2" />
-              <line x1="180" y1="0" x2="180" y2="100" stroke="#f59e0b" stroke-dasharray="3,3" stroke-width="1.5" />
-              <circle cx="180" cy="55" r="5" fill="#f59e0b" />
-            </svg>
-          </div>
-        </div>
 
-        <!-- Lifetime metrics → now a floating widget outside the dashboard.
+          <!-- Trip progress metrics card (visible only with active trip) -->
+          <div id="dashboard-elevation-profile-card" class="db-card-premium hidden">
+            <div class="db-card-header">
+              <h3 class="db-card-title">Trip Elevation Profile</h3>
+              <span style="font-size: 14px;"> Ready for Departure</span>
+            </div>
+            <div class="db-graph-container" style="height: 120px;">
+              <svg viewBox="0 0 300 100" style="width: 100%; height: 100%;">
+                <path d="M 0 100 C 40 80, 80 50, 120 70 C 160 90, 200 30, 250 40 C 270 45, 290 10, 300 10 L 300 100 Z"
+                  fill="rgba(6, 182, 212, 0.15)" stroke="#06b6d4" stroke-width="2" />
+                <line x1="180" y1="0" x2="180" y2="100" stroke="#f59e0b" stroke-dasharray="3,3" stroke-width="1.5" />
+                <circle cx="180" cy="55" r="5" fill="#f59e0b" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Lifetime metrics → now a floating widget outside the dashboard.
              See src/components/FloatingLifetimeMetrics.html -->
-        <?!= include('src/components/FloatingSuggestions'); ?>
-        <?!= include('src/components/FloatingInspiration'); ?>
-        <?!= include('src/components/FloatingLunarPhase'); ?>
-        <?!= include('src/components/FloatingRecentLocations'); ?>
-        <?!= include('src/components/FloatingFavouriteLocations'); ?>
-      </div>
+          <?!= include('src/components/FloatingSuggestions'); ?>
+          <?!= include('src/components/FloatingInspiration'); ?>
+          <?!= include('src/components/FloatingLunarPhase'); ?>
+          <?!= include('src/components/FloatingRecentLocations'); ?>
+          <?!= include('src/components/FloatingFavouriteLocations'); ?>
+        </div>
 
-      <!-- COLUMN 3: Gear Checklist + Primary Actions & Active Trip -->
-      <div class="db-grid-col">
-        <!-- Phase 158 PR-N — Gear Checklist moved to floating widget (src/components/FloatingGearChecklist.html, wired via the include directive at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-gear-checklist-widget entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-gear-checklist-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
+        <!-- COLUMN 3: Gear Checklist + Primary Actions & Active Trip -->
+        <div class="db-grid-col">
+          <!-- Phase 158 PR-N — Gear Checklist moved to floating widget (src/components/FloatingGearChecklist.html, wired via the include directive at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). Active-trip gating is preserved via the floating-gear-checklist-widget entry in the widgetIds array below (see globalUpdateDashboardTripWidgets). The legacy dashboard-gear-checklist-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
 
-        <!-- Quick Actions → now a floating widget outside the dashboard.
+          <!-- Quick Actions → now a floating widget outside the dashboard.
              See src/components/FloatingQuickActions.html -->
 
-        <!-- Dynamic Active Trip summary card placeholder -->
-        <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip(event)"
-          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalResumeActiveTrip(event);}"
-          style="position: relative; width: 100%; overflow: hidden; cursor: pointer; text-align: left;"
-          tabindex="0" role="button" aria-label="Resume active trip">
-          <!-- Populated dynamically by JS -->
+          <!-- Dynamic Active Trip summary card placeholder -->
+          <div id="active-mission-summary-card" class="hidden" onclick="window.globalResumeActiveTrip(event)"
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.globalResumeActiveTrip(event);}"
+            style="position: relative; width: 100%; overflow: hidden; cursor: pointer; text-align: left;" tabindex="0"
+            role="button" aria-label="Resume active trip">
+            <!-- Populated dynamically by JS -->
+          </div>
+
+          <!-- Phase 160 PR-N — Recent Activities moved to floating widget (src/components/FloatingRecentActivities.html, wired via the include directive at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). The legacy dashboard-recent-activities-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
+
+          <?!= include('src/components/FloatingQuickActions'); ?>
+          <?!= include('src/components/FloatingMissionTips'); ?>
+          <?!= include('src/components/FloatingGearClosetPrompt'); ?>
+          <?!= include('src/components/FloatingRecentActivities'); ?>
+          <?!= include('src/components/SponsorSlideshow'); ?>
         </div>
 
-        <!-- Phase 160 PR-N — Recent Activities moved to floating widget (src/components/FloatingRecentActivities.html, wired via the include directive at the bottom of this file). The floating card is draggable + resizable via the shared FloatingWidget runtime (Phase 107 PR-N, src/components/FloatingWidget.html). The legacy dashboard-recent-activities-card id is no longer mounted here — that surfaces as null in document.getElementById calls, which the widgetIds loop tolerates silently (`.getElementById` returns null → optional-chained classList.toggle doesn't throw). -->
-
-        <?!= include('src/components/FloatingQuickActions'); ?>
-        <?!= include('src/components/FloatingMissionTips'); ?>
-        <?!= include('src/components/FloatingGearClosetPrompt'); ?>
-        <?!= include('src/components/FloatingRecentActivities'); ?>
-        <?!= include('src/components/SponsorSlideshow'); ?>
       </div>
-      
-    </div>
 
-    <!-- Adventure Insights → now a floating widget outside the dashboard.
+      <!-- Adventure Insights → now a floating widget outside the dashboard.
          See src/components/FloatingInspiration.html -->
-    
-    <div id="dashboard-featured-card" class="hidden" style="display: none;"></div>
+
+      <div id="dashboard-featured-card" class="hidden" style="display: none;"></div>
 
 
 
-    <!-- Inline Modal Containers integrated directly into Dashboard main panel -->
-    <div id="step-welcome" class="setup-step hidden">
-      <div id="welcome-inline-container"></div>
-    </div>
-    <div id="step-preferences" class="setup-step hidden">
-      <div id="preferences-inline-container"></div>
-    </div>
-    <div id="step-gear-closet" class="setup-step hidden">
-      <div id="gear-closet-inline-container"></div>
-    </div>
-    <div id="step-saved-routes" class="setup-step hidden">
-      <div id="saved-routes-inline-container"></div>
-    </div>
-    <div id="step-gear-optimizer" class="setup-step hidden">
-      <div id="gear-optimizer-inline-container"></div>
-    </div>
+      <!-- Inline Modal Containers integrated directly into Dashboard main panel -->
+      <div id="step-welcome" class="setup-step hidden">
+        <div id="welcome-inline-container"></div>
+      </div>
+      <div id="step-preferences" class="setup-step hidden">
+        <div id="preferences-inline-container"></div>
+      </div>
+      <div id="step-gear-closet" class="setup-step hidden">
+        <div id="gear-closet-inline-container"></div>
+      </div>
+      <div id="step-saved-routes" class="setup-step hidden">
+        <div id="saved-routes-inline-container"></div>
+      </div>
+      <div id="step-gear-optimizer" class="setup-step hidden">
+        <div id="gear-optimizer-inline-container"></div>
+      </div>
 
-    <div id="step-crew-editor" class="setup-step hidden">
-      <div id="crew-editor-inline-container"></div>
-    </div>
+      <div id="step-crew-editor" class="setup-step hidden">
+        <div id="crew-editor-inline-container"></div>
+      </div>
 
-    <div id="step-trip-logs" class="setup-step hidden">
-      <div id="trip-logs-inline-container"></div>
-    </div>
+      <div id="step-trip-logs" class="setup-step hidden">
+        <div id="trip-logs-inline-container"></div>
+      </div>
 
-    <div id="step-astro-events" class="setup-step hidden">
-      <div id="astro-events-inline-container"></div>
-    </div>
+      <div id="step-astro-events" class="setup-step hidden">
+        <div id="astro-events-inline-container"></div>
+      </div>
 
-    <div id="step-lunar-phase" class="setup-step hidden">
-      <div id="lunar-phase-inline-container"></div>
-    </div>
+      <div id="step-lunar-phase" class="setup-step hidden">
+        <div id="lunar-phase-inline-container"></div>
+      </div>
 
-    <div id="step-user-profile" class="setup-step hidden">
-      <div id="user-profile-inline-container"></div>
-    </div>
+      <div id="step-user-profile" class="setup-step hidden">
+        <div id="user-profile-inline-container"></div>
+      </div>
 
-    <div id="step-map" class="setup-step hidden">
-      <div id="map-inline-container"></div>
-    </div>
+      <div id="step-map" class="setup-step hidden">
+        <div id="map-inline-container"></div>
+      </div>
 
-    <!-- Phase 152 PR-N — Current Location inner-panel step container.
+      <!-- Phase 152 PR-N — Current Location inner-panel step container.
          Mirrors the #step-map / #step-preferences / #step-user-profile
          pattern (setup-step with an inline-container child, populated
          via _injectHtmlWithScripts on click). Replaces the Phase 150
@@ -2932,34 +3459,35 @@
          integrated inner panel — same UX lane as Map, Preferences,
          Gear Closet, Crew Editor, Trip Logs, Celestial Outlook, Lunar
          Forecast, User Profile. -->
-    <div id="step-current-location" class="setup-step hidden">
-      <div id="current-location-inline-container"></div>
-    </div>
+      <div id="step-current-location" class="setup-step hidden">
+        <div id="current-location-inline-container"></div>
+      </div>
 
-    <!-- Phase 157 PR-N — Favourites V2 inner panel. Mirrors
+      <!-- Phase 157 PR-N — Favourites V2 inner panel. Mirrors
          #step-current-location: empty setup-step populated on click by
          globalOpenFavouritesPanelInline (src/components/FavouritesPanel.html)
          via #favourites-inline-container. -->
-    <div id="step-favourites" class="setup-step hidden">
-      <div id="favourites-inline-container"></div>
-    </div>
+      <div id="step-favourites" class="setup-step hidden">
+        <div id="favourites-inline-container"></div>
+      </div>
 
-    <!-- Phase 164 PR-N — Widgets inner panel. Mirrors #step-favourites:
+      <!-- Phase 164 PR-N — Widgets inner panel. Mirrors #step-favourites:
          empty setup-step populated on click by globalOpenWidgetsPanelInline
          (src/components/WidgetsPanel.html) via #widgets-inline-container. -->
-    <div id="step-widgets" class="setup-step hidden">
-      <div id="widgets-inline-container"></div>
-    </div>
+      <div id="step-widgets" class="setup-step hidden">
+        <div id="widgets-inline-container"></div>
+      </div>
 
-    <?!= include('src/components/ApiKeyWarning'); ?>
-    <?!= include('src/components/LastAdventure'); ?>
-    <?!= include('src/components/FavouritesPanel'); ?>
-    <?!= include('src/components/WidgetsPanel'); ?>
+      <?!= include('src/components/ApiKeyWarning'); ?>
+      <?!= include('src/components/LastAdventure'); ?>
+      <?!= include('src/components/FavouritesPanel'); ?>
+      <?!= include('src/components/WidgetsPanel'); ?>
 
     </div><!-- /db-content-workspace -->
 
     <!-- Result / Active Trip View Container -->
-    <div id="result-view" data-region="mission-results" class="hidden" style="width: 100%; text-align: left; margin-top: 10px;">
+    <div id="result-view" data-region="mission-results" class="hidden"
+      style="width: 100%; text-align: left; margin-top: 10px;">
       <?!= include('src/views/TripMainView'); ?>
       <?!= include('src/components/Footer'); ?>
     </div>
@@ -2972,13 +3500,13 @@
      when there's an active trip (lastApiResult present and mission not
      completed). Called from Client_Onboarding.html's updateActiveMissionSummaryCard
      so every state transition re-evaluates visibility. */
-  window.globalUpdateDashboardTripWidgets = function() {
+  window.globalUpdateDashboardTripWidgets = function () {
     var hasActiveTrip = !!(typeof lastApiResult !== 'undefined' && lastApiResult && !window.isMissionCompleted);
     console.log(`> [DASHBOARD] globalUpdateDashboardTripWidgets — hasActiveTrip=${hasActiveTrip}, lastApiResult=${typeof lastApiResult !== 'undefined' && lastApiResult ? 'yes' : 'no'}, isMissionCompleted=${window.isMissionCompleted}`);
-    var widgetIds = ['floating-dashboard-trip-summary-card', 'floating-gear-checklist-widget', 'floating-weather-widget', 'floating-status-checklist-widget', 'dashboard-route-map-card', 'dashboard-elevation-profile-card',  'fw-nearest-astro-widget',
-  'floating-mission-tips'
-];
-    widgetIds.forEach(function(id) {
+    var widgetIds = ['floating-dashboard-trip-summary-card', 'floating-gear-checklist-widget', 'floating-weather-widget', 'floating-status-checklist-widget', 'dashboard-route-map-card', 'dashboard-elevation-profile-card', 'fw-nearest-astro-widget',
+      'floating-mission-tips'
+    ];
+    widgetIds.forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.classList.toggle('hidden', !hasActiveTrip);
     });
@@ -3002,7 +3530,7 @@
           var pastLogs = JSON.parse(pastLogsRaw);
           hasSavedTrips = Array.isArray(pastLogs) && pastLogs.length > 0;
         }
-      } catch(e) {}
+      } catch (e) { }
     }
     var firstAdvEl = document.getElementById('dashboard-first-adventure');
     if (firstAdvEl) {
@@ -3046,7 +3574,7 @@
      placeholders in each column. A column is "empty" if it has zero
      .fw-widget children whose display is not none (pinned or hidden
      widgets don't count against the column being empty). */
-  window.globalRefreshEmptyColumnStates = function() {
+  window.globalRefreshEmptyColumnStates = function () {
     var cols = document.querySelectorAll('.db-dashboard-grid .db-grid-col');
     for (var i = 0; i < cols.length; i++) {
       var col = cols[i];
@@ -3067,28 +3595,28 @@
   /* Phase 137 PR-N: reset the dashboard widget layout to factory defaults.
      Clears the saved grid order + all per-widget position/size localStorage
      keys, then reloads the page so widgets render in their original positions. */
-  window.globalResetDashboardLayout = function() {
+  window.globalResetDashboardLayout = function () {
     // Clear grid order
-    try { localStorage.removeItem('fw_grid_order'); } catch (_) {}
+    try { localStorage.removeItem('fw_grid_order'); } catch (_) { }
     // Clear per-widget saved positions (matches FloatingWidget namespace convention)
-    var widgetNamespaces = ['dts_widget_v2', 'flm_widget', 'fqa_widget', 'fsg_widget',  'fwi_widget',
-  'fna_widget',
-  'fmt_widget',
-  'fgp_widget',
-  'ss_widget'];
-    widgetNamespaces.forEach(function(ns) {
+    var widgetNamespaces = ['dts_widget_v2', 'flm_widget', 'fqa_widget', 'fsg_widget', 'fwi_widget',
+      'fna_widget',
+      'fmt_widget',
+      'fgp_widget',
+      'ss_widget'];
+    widgetNamespaces.forEach(function (ns) {
       try {
         localStorage.removeItem(ns + '_pos');
         localStorage.removeItem(ns + '_size');
         localStorage.removeItem(ns + '_pinned');
         localStorage.removeItem(ns + '_collapsed');
-      } catch (_) {}
+      } catch (_) { }
     });
     // Reload to apply defaults
     if (typeof globalShowToast === 'function') {
       globalShowToast('🔄 Layout reset — reloading…', 'ready', 1500);
     }
-    setTimeout(function() {
+    setTimeout(function () {
       location.reload();
     }, 600);
   };
@@ -3096,7 +3624,7 @@
   /* Recent Activities card: reads past trip logs + the current active trip
      to build a list of recent activity entries. Hidden when there are none.
      Called from globalUpdateDashboardTripWidgets + after journal saves. */
-  window.globalRefreshDashboardRecentActivities = function() {
+  window.globalRefreshDashboardRecentActivities = function () {
     var card = document.getElementById('dashboard-recent-activities-card');
     var list = document.getElementById('dashboard-recent-activities-list');
     if (!card || !list) return;
@@ -3122,7 +3650,7 @@
       if (pastLogsRaw) {
         var pastLogs = JSON.parse(pastLogsRaw);
         if (Array.isArray(pastLogs)) {
-          pastLogs.slice(0, 3).forEach(function(log) {
+          pastLogs.slice(0, 3).forEach(function (log) {
             var metaParts = [];
             if (log.locationName) metaParts.push('📍 ' + log.locationName);
             if (log.distance) metaParts.push(log.distance + ' km');
@@ -3135,7 +3663,7 @@
           });
         }
       }
-    } catch(e) { /* best-effort */ }
+    } catch (e) { /* best-effort */ }
 
     if (typeof lastApiResult !== 'undefined' && lastApiResult && window.isMissionCompleted) {
       var cr = lastApiResult;
@@ -3157,7 +3685,7 @@
       return;
     }
 
-    entries.sort(function(a, b) {
+    entries.sort(function (a, b) {
       if (!a.date && !b.date) return 0;
       if (!a.date) return 1;
       if (!b.date) return -1;
@@ -3167,7 +3695,7 @@
     entries = entries.slice(0, 3);
 
     var html = '';
-    entries.forEach(function(e) {
+    entries.forEach(function (e) {
       var timeLabel = '';
       if (e.date) {
         try {
@@ -3180,15 +3708,15 @@
           } else {
             timeLabel = e.date.toLocaleDateString([], { day: 'numeric', month: 'short' });
           }
-        } catch(ex) { /* fall through */ }
+        } catch (ex) { /* fall through */ }
       }
       html +=
         '<div class="db-activity-item">' +
-          '<div class="db-activity-thumb">' + (e.icon || '•') + '</div>' +
-          '<div class="db-activity-details">' +
-            '<div class="db-activity-title">' + (e.title || '') + '</div>' +
-            '<div class="db-activity-meta">' + (timeLabel + (e.meta ? ' · ' + e.meta : '')) + '</div>' +
-          '</div>' +
+        '<div class="db-activity-thumb">' + (e.icon || '•') + '</div>' +
+        '<div class="db-activity-details">' +
+        '<div class="db-activity-title">' + (e.title || '') + '</div>' +
+        '<div class="db-activity-meta">' + (timeLabel + (e.meta ? ' · ' + e.meta : '')) + '</div>' +
+        '</div>' +
         '</div>';
     });
 
@@ -3205,7 +3733,7 @@
      .expanded class on both the header and its matching section-group,
      revealing/hiding the sub-items. State is stored per-section in
      localStorage so it persists across page reloads. */
-  window.globalToggleSidebarSection = function(sectionId) {
+  window.globalToggleSidebarSection = function (sectionId) {
     var header = document.getElementById('sidebar-section-header-' + sectionId);
     var group = document.getElementById('sidebar-section-' + sectionId);
     if (!header || !group) return;
@@ -3213,23 +3741,23 @@
     if (expanded) {
       group.classList.remove('expanded');
       header.classList.remove('expanded');
-      try { localStorage.setItem('td_sidebar_expanded_' + sectionId, 'false'); } catch(e) {}
+      try { localStorage.setItem('td_sidebar_expanded_' + sectionId, 'false'); } catch (e) { }
     } else {
       group.classList.add('expanded');
       header.classList.add('expanded');
-      try { localStorage.setItem('td_sidebar_expanded_' + sectionId, 'true'); } catch(e) {}
+      try { localStorage.setItem('td_sidebar_expanded_' + sectionId, 'true'); } catch (e) { }
     }
   };
 
   /* Restore sidebar section expand/collapse state from localStorage on load.
      Called once during init to re-apply whatever state the user left off in. */
-  window.globalRestoreSidebarSectionState = function() {
-    ['inventory', 'astronomy'].forEach(function(sectionId) {
+  window.globalRestoreSidebarSectionState = function () {
+    ['inventory', 'astronomy'].forEach(function (sectionId) {
       var header = document.getElementById('sidebar-section-header-' + sectionId);
       var group = document.getElementById('sidebar-section-' + sectionId);
       if (!header || !group) return;
       var stored;
-      try { stored = localStorage.getItem('td_sidebar_expanded_' + sectionId); } catch(e) {}
+      try { stored = localStorage.getItem('td_sidebar_expanded_' + sectionId); } catch (e) { }
       var expanded = stored === 'true';
       if (expanded === true) {
         group.classList.add('expanded');
@@ -3283,7 +3811,7 @@
       // defined in src/components/PluginsManager.html, which is included
       // later in the shell than this dashboard fragment.
       if (attempt < 60) {
-        setTimeout(function() { renderPluginSidebarItems(attempt + 1); }, 50);
+        setTimeout(function () { renderPluginSidebarItems(attempt + 1); }, 50);
       } else {
         console.warn('[SidebarPlugins] Plugin catalog did not become available; skipping dynamic sidebar items.');
       }
@@ -3291,20 +3819,20 @@
     }
 
     var allPlugins = window.globalGetAllPlugins();
-    var plugins = allPlugins.filter(function(p) {
+    var plugins = allPlugins.filter(function (p) {
       return p.hasSidebarMode;
     });
 
     // If the catalog is empty, it may not have initialized yet. Retry a
     // few times before giving up so we don't render nothing permanently.
     if (allPlugins.length === 0 && attempt < 60) {
-      setTimeout(function() { renderPluginSidebarItems(attempt + 1); }, 50);
+      setTimeout(function () { renderPluginSidebarItems(attempt + 1); }, 50);
       return;
     }
 
     window.__sidebarPluginItemsRendered = true;
 
-    plugins.forEach(function(plugin) {
+    plugins.forEach(function (plugin) {
       var containerId = plugin.sidebarSection === 'footer' ? 'sidebar-dynamic-plugins-footer' : 'sidebar-dynamic-plugins-overview';
       var container = document.getElementById(containerId);
       if (!container) return;
@@ -3329,7 +3857,7 @@
      Badges are only visible while the welcome wizard is active (controlled
      by the .welcome-active-mode class on #dashboard). */
   function renderSidebarTierBadges() {
-    window.SIDEBAR_TIER_CONFIG.forEach(function(item) {
+    window.SIDEBAR_TIER_CONFIG.forEach(function (item) {
       var el = document.querySelector(item.selector);
       if (!el) return;
       var badgeClass = item.isSub
@@ -3346,11 +3874,11 @@
   /* Show or hide sidebar plugin items based on their plugin_* localStorage
      flags. Called from PluginsManager.html's globalApplyPlugins after each
      preference save so the sidebar stays in sync with toggles. */
-  window.globalUpdateSidebarPluginVisibility = function() {
-    var plugins = (typeof window.globalGetAllPlugins === 'function' ? window.globalGetAllPlugins() : []).filter(function(p) {
+  window.globalUpdateSidebarPluginVisibility = function () {
+    var plugins = (typeof window.globalGetAllPlugins === 'function' ? window.globalGetAllPlugins() : []).filter(function (p) {
       return p.hasSidebarMode;
     });
-    plugins.forEach(function(plugin) {
+    plugins.forEach(function (plugin) {
       var el = document.getElementById('sidebar-plugin-' + plugin.id);
       if (!el) return;
       var enabled = localStorage.getItem('plugin_' + plugin.id) !== 'false';
@@ -3386,7 +3914,7 @@
        - duration: ms (default: 0 = persistent) — auto-dismiss after N ms
        - action: { label, callback } — optional CTA button
      Call with empty message or null to dismiss the banner. */
-  window.globalShowDashboardBanner = function(message, options) {
+  window.globalShowDashboardBanner = function (message, options) {
     options = options || {};
     var banner = document.getElementById('db-content-banner');
     if (!banner) return;
@@ -3404,9 +3932,9 @@
 
     // Type-based color tokens
     var typeStyles = {
-      info:    { bg: 'rgba(6, 182, 212, 0.08)', border: 'rgba(6, 182, 212, 0.2)', accent: '#06b6d4', icon: '💡' },
+      info: { bg: 'rgba(6, 182, 212, 0.08)', border: 'rgba(6, 182, 212, 0.2)', accent: '#06b6d4', icon: '💡' },
       warning: { bg: 'rgba(241, 196, 15, 0.08)', border: 'rgba(241, 196, 15, 0.25)', accent: '#f1c40f', icon: '⚠️' },
-      error:   { bg: 'rgba(239, 68, 68, 0.08)', border: 'rgba(239, 68, 68, 0.25)', accent: '#ef4444', icon: '❌' },
+      error: { bg: 'rgba(239, 68, 68, 0.08)', border: 'rgba(239, 68, 68, 0.25)', accent: '#ef4444', icon: '❌' },
       success: { bg: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.2)', accent: '#10b981', icon: '✅' }
     };
     var ts = typeStyles[type] || typeStyles.info;
@@ -3441,7 +3969,7 @@
     if (action) {
       var actionBtn = banner.querySelector('[data-banner-action]');
       if (actionBtn) {
-        actionBtn.addEventListener('click', function(e) {
+        actionBtn.addEventListener('click', function (e) {
           action.callback && action.callback(e);
         });
       }
@@ -3450,7 +3978,7 @@
     // Auto-dismiss timer
     if (options.duration > 0) {
       if (window._dbBannerTimer) clearTimeout(window._dbBannerTimer);
-      window._dbBannerTimer = setTimeout(function() {
+      window._dbBannerTimer = setTimeout(function () {
         window.globalShowDashboardBanner(null);
       }, options.duration);
     }
@@ -3460,7 +3988,7 @@
      Notification center is now accessible from Preferences → Notifications.
      The status bar badge that triggered this panel has been removed.
      A simplified notification history view can be opened via Preferences. */
-  window.globalOpenNotificationCenter = function() {
+  window.globalOpenNotificationCenter = function () {
     // Fallback: open preferences to the notifications section
     if (typeof window.globalOpenPreferencesInline === 'function') {
       window.globalOpenPreferencesInline('notifications');
@@ -3470,12 +3998,12 @@
   /* Notification badge stub — status bar badges were removed in sidebar
      refactor. This empty function keeps callers (e.g. globalApplyPlugins)
      from throwing ReferenceError. */
-  window.updateNotificationBadge = function() {};
+  window.updateNotificationBadge = function () { };
 
   /* Sync disabled state of dashboard chrome while the welcome flow is active.
      Grays out and disables pointer events on status badges, user profile,
      and sidebar options so the user can't navigate away from the welcome wizard. */
-  window.globalUpdateWelcomeDisabledState = function() {
+  window.globalUpdateWelcomeDisabledState = function () {
     var isWelcome = !!window.isWelcomeActive;
 
     var dashboard = document.getElementById('dashboard');
@@ -3514,15 +4042,15 @@
     ];
     var seen = new Set();
     var elements = [];
-    selectors.forEach(function(sel) {
-      document.querySelectorAll(sel).forEach(function(el) {
+    selectors.forEach(function (sel) {
+      document.querySelectorAll(sel).forEach(function (el) {
         if (seen.has(el)) return;
         seen.add(el);
         elements.push(el);
       });
     });
 
-    elements.forEach(function(el) {
+    elements.forEach(function (el) {
       el.classList.toggle('welcome-disabled', isWelcome);
       if (isWelcome) {
         if (!el.hasAttribute('data-original-tabindex')) {
@@ -3565,7 +4093,7 @@
   /* Centralized setter for the welcome-active flag. Updates the flag and
      syncs the disabled state of dashboard chrome in one place so callers
      can't forget to refresh the UI. */
-  window.globalSetWelcomeActive = function(active) {
+  window.globalSetWelcomeActive = function (active) {
     window.isWelcomeActive = !!active;
     if (typeof window.globalUpdateWelcomeDisabledState === 'function') {
       window.globalUpdateWelcomeDisabledState();
@@ -3603,17 +4131,17 @@
      calling from each forwarder + again from any inner-changed opener
      is a no-op because resetting top → top is harmless. */
   if (typeof window.globalResetInnerPanelScroll !== 'function') {
-    window.globalResetInnerPanelScroll = function() {
+    window.globalResetInnerPanelScroll = function () {
       try {
         var mc = document.querySelector('.db-main-content');
         if (mc && mc.scrollTop > 0) mc.scrollTop = 0;
-      } catch (_) {}
+      } catch (_) { }
       try {
         var bodies = document.querySelectorAll('.shared-modal-overlay .smc-body');
         for (var i = 0; i < bodies.length; i++) {
           if (bodies[i] && bodies[i].scrollTop > 0) bodies[i].scrollTop = 0;
         }
-      } catch (_) {}
+      } catch (_) { }
     };
   }
 
@@ -3621,9 +4149,9 @@
      These just forward to the real modal-opening functions; the actual
      interceptor wrapping lives in the module script below so it runs AFTER
      core.mjs defines globalShowSharedModal (ESM modules are deferred). */
-  window.globalOpenPreferencesInline = function(tabId) {
+  window.globalOpenPreferencesInline = function (tabId) {
     if (typeof window.globalResetInnerPanelScroll === 'function') {
-      requestAnimationFrame(function() { window.globalResetInnerPanelScroll(); });
+      requestAnimationFrame(function () { window.globalResetInnerPanelScroll(); });
     }
     if (typeof window.globalOpenPreferencesModal === 'function') {
       // Phase 140 PR-N: sidebar Preferences click defaults to 'general' so the
@@ -3636,38 +4164,38 @@
       window.globalOpenPreferencesModal(tabId || 'general');
     }
   };
-  window.globalOpenGearClosetInline = function() {
+  window.globalOpenGearClosetInline = function () {
     if (typeof window.globalResetInnerPanelScroll === 'function') {
-      requestAnimationFrame(function() { window.globalResetInnerPanelScroll(); });
+      requestAnimationFrame(function () { window.globalResetInnerPanelScroll(); });
     }
     if (typeof window.globalOpenAllGearManagerDirect === 'function') {
       window.globalOpenAllGearManagerDirect();
     }
   };
-  window.globalOpenSavedRoutesInline = function() {
+  window.globalOpenSavedRoutesInline = function () {
     if (typeof window.globalResetInnerPanelScroll === 'function') {
-      requestAnimationFrame(function() { window.globalResetInnerPanelScroll(); });
+      requestAnimationFrame(function () { window.globalResetInnerPanelScroll(); });
     }
     if (typeof window.globalOpenBucketListModal === 'function') {
       window.globalOpenBucketListModal();
     }
   };
-  window.globalOpenCrewEditorInline = function() {
+  window.globalOpenCrewEditorInline = function () {
     if (typeof window.globalResetInnerPanelScroll === 'function') {
-      requestAnimationFrame(function() { window.globalResetInnerPanelScroll(); });
+      requestAnimationFrame(function () { window.globalResetInnerPanelScroll(); });
     }
     if (typeof window.globalOpenCrewQuickEditor === 'function') {
       window.globalOpenCrewQuickEditor();
     }
   };
-  window.globalOpenMapInline = function() {
+  window.globalOpenMapInline = function () {
     if (typeof window.globalResetInnerPanelScroll === 'function') {
       window.globalResetInnerPanelScroll();
     }
     if (typeof window.globalChangeStep === 'function') {
       window.globalChangeStep('map');
       // Defer map init so the step container is visible (Leaflet needs measured DOM)
-      setTimeout(function() {
+      setTimeout(function () {
         if (typeof window.globalResetInnerPanelScroll === 'function') {
           window.globalResetInnerPanelScroll();
         }
@@ -3685,7 +4213,7 @@
        - step 'preferences': shows + syncs PRO-lock state + starts observer */
   window._prefSubObserver = null;
 
-  window.globalSyncPreferencesSubnav = function(visible) {
+  window.globalSyncPreferencesSubnav = function (visible) {
     var subnav = document.getElementById('sidebar-preferences-subnav');
     if (!subnav) return;
     if (visible) {
@@ -3693,12 +4221,12 @@
       // Reset all sub-item display states (may be stale from a previous
       // search session — the style observer only fires on changes, so
       // items hidden before navigating away would stay hidden forever).
-      subnav.querySelectorAll('.pref-sub-item').forEach(function(item) {
+      subnav.querySelectorAll('.pref-sub-item').forEach(function (item) {
         item.style.display = '';
       });
       // Sync PRO-locked state: read current tier and toggle .pro-locked
       var userPro = (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
-      subnav.querySelectorAll('[data-pro-only]').forEach(function(item) {
+      subnav.querySelectorAll('[data-pro-only]').forEach(function (item) {
         if (userPro) {
           item.classList.remove('pro-locked');
         } else {
@@ -3747,9 +4275,9 @@
 
 
   // Phase 142 PR-N: chip click -> smooth-scroll + click flash
-  (function(){
+  (function () {
     if (window.__phase142ChipBound) return;
-    var handleChipClick = function(e) {
+    var handleChipClick = function (e) {
       try {
         var chip = e.target && e.target.closest ? e.target.closest('.pref-chip[data-pref-chip]') : null;
         if (!chip) return;
@@ -3758,7 +4286,7 @@
         chip.classList.remove('just-clicked');
         void chip.offsetWidth;  // force reflow
         chip.classList.add('just-clicked');
-        var cleanup = function() {
+        var cleanup = function () {
           chip.classList.remove('just-clicked');
           chip.removeEventListener('animationend', cleanup);
         };
@@ -3769,20 +4297,20 @@
         } else {
           var tgt = document.getElementById(sec);
           if (tgt && typeof tgt.scrollIntoView === 'function') {
-            try { tgt.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) {}
+            try { tgt.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err) { }
           }
         }
-      } catch (err) {}
+      } catch (err) { }
     };
     if (typeof document !== 'undefined' && document.body) {
       document.body.addEventListener('click', handleChipClick);
       window.__phase142ChipBound = true;
     }
   })();
-  window._prefSubScrollTo = function(sectionId) {
+  window._prefSubScrollTo = function (sectionId) {
     var container = document.getElementById('preferences-inline-container');
     if (!container) return;
-    
+
     // Switch the active tab first so the section is actually visible!
     const SECTION_TO_TAB = {
       'sec-preferences': 'general',
@@ -3816,7 +4344,7 @@
       window._prefScrollInFlight = true;
       window._prefScrollInFlightUntil = Date.now() + 420;
       if (window.__prefScrollClearTimer) clearTimeout(window.__prefScrollClearTimer);
-      window.__prefScrollClearTimer = setTimeout(function() {
+      window.__prefScrollClearTimer = setTimeout(function () {
         window._prefScrollInFlight = false;
         window.__prefScrollClearTimer = null;
       }, 420);
@@ -3825,7 +4353,7 @@
     // Immediately highlight the sub-item (observer will also catch it)
     var subnav = document.getElementById('sidebar-preferences-subnav');
     if (subnav) {
-      subnav.querySelectorAll('.pref-sub-item').forEach(function(item) {
+      subnav.querySelectorAll('.pref-sub-item').forEach(function (item) {
         item.classList.toggle('active', item.getAttribute('data-pref-sub') === sectionId);
       });
     }
@@ -3861,7 +4389,7 @@
      Cleanup: window.globalSyncPreferencesSubnavDisconnect() detaches
      the observer (used when the preferences step is unmounted via
      globalReturnToDashboard). */
-  window.globalSyncPreferencesSubnav = function(force) {
+  window.globalSyncPreferencesSubnav = function (force) {
     var container = document.getElementById('preferences-inline-container');
     if (!container) return;
     // Phase 124+ sections: every section has a stable id matching one of
@@ -3941,7 +4469,7 @@
       var nextCurrent = subnav.querySelector('.pref-sub-item[data-pref-sub="' + bestId + '"]');
       if (previouslyCurrent === nextCurrent) return;
 
-      subnavItems.forEach(function(item) {
+      subnavItems.forEach(function (item) {
         var match = (item === nextCurrent);
         item.classList.toggle('is-current', match);
         // Phase 140 PR-N — played-once flash pulse. Cleared automatically
@@ -3961,7 +4489,7 @@
         // listener never fires for those users. setTimeout safety net
         // (800ms > the 0.65s animation duration) ensures the class
         // never lingers in the DOM regardless of reduced-motion.
-        var _onFlashEnd = function() {
+        var _onFlashEnd = function () {
           nextCurrent.classList.remove('is-current-just-changed');
         };
         nextCurrent.addEventListener('animationend', _onFlashEnd, { once: true });
@@ -3973,10 +4501,10 @@
           }
           var activeChip = document.querySelector('.pref-chip.is-current-chip');
           if (activeChip && typeof activeChip.scrollIntoView === 'function') {
-            try { activeChip.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
+            try { activeChip.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { }
           }
-        } catch (e) {}
-        setTimeout(function() {
+        } catch (e) { }
+        setTimeout(function () {
           nextCurrent.classList.remove('is-current-just-changed');
         }, 800);
       }
@@ -3993,13 +4521,13 @@
       rootMargin: '-30% 0px -60% 0px',
       threshold: 0
     });
-    targets.forEach(function(t) { observer.observe(t); });
+    targets.forEach(function (t) { observer.observe(t); });
     window._prefSyncPrefsObserver = observer;
   };
 
   // Phase 140 PR-N — cleanup path: called from any teardown flow
   // (e.g. globalReturnToDashboard) that unmounts #step-preferences.
-  window.globalSyncPreferencesSubnavDisconnect = function() {
+  window.globalSyncPreferencesSubnavDisconnect = function () {
     if (window._prefSyncPrefsObserver) {
       window._prefSyncPrefsObserver.disconnect();
       window._prefSyncPrefsObserver = null;
@@ -4007,7 +4535,7 @@
     window._prefSubnavSynced = false;
     var subnav = document.getElementById('sidebar-preferences-subnav');
     if (subnav) {
-      subnav.querySelectorAll('.pref-sub-item').forEach(function(item) {
+      subnav.querySelectorAll('.pref-sub-item').forEach(function (item) {
         item.classList.remove('is-current', 'is-current-just-changed');
       });
     }
@@ -4017,7 +4545,7 @@
   // reachable. We wait for the first DOM mutation that adds
   // .pref-section[id] (i.e. the first step-preferences mount) so the
   // observer doesn't try to observe nothing on initial paint.
-  window.__phase140BootObserver = function() {
+  window.__phase140BootObserver = function () {
     var container = document.getElementById('preferences-inline-container');
     if (container && container.querySelector('.pref-section[id]')) {
       window.globalSyncPreferencesSubnav(false);
@@ -4027,7 +4555,7 @@
     // sections into the inline container. Idempotent + self-cleaning
     // (disconnects once we observe the first mount).
     if (window.__phase140MutationObserver) return;
-    var mo = new MutationObserver(function() {
+    var mo = new MutationObserver(function () {
       var c = document.getElementById('preferences-inline-container');
       if (!c) return;
       if (c.querySelector('.pref-section[id]')) {
@@ -4036,7 +4564,7 @@
         // Defer one tick so the just-mounted sections have their final
         // bounding rects (the IO callback can then pick "current"
         // from real coordinates — not the pre-paint fallback).
-        requestAnimationFrame(function() {
+        requestAnimationFrame(function () {
           window.globalSyncPreferencesSubnav(false);
         });
       }
@@ -4067,18 +4595,18 @@
      when the search bar hides/shows sections via display:none. */
   window._prefSubStyleObserver = null;
 
-  window._prefSubStartObserver = function() {
+  window._prefSubStartObserver = function () {
     if (window._prefSubObserver) window._prefSubObserver.disconnect();
     if (window._prefSubMutationObserver) window._prefSubMutationObserver.disconnect();
     if (window._prefSubStyleObserver) window._prefSubStyleObserver.disconnect();
     var container = document.getElementById('preferences-inline-container');
     if (!container) return;
 
-    var attachIntersectionObserver = function() {
+    var attachIntersectionObserver = function () {
       if (window._prefSubObserver) window._prefSubObserver.disconnect();
-      window._prefSubObserver = new IntersectionObserver(function(entries) {
+      window._prefSubObserver = new IntersectionObserver(function (entries) {
         var bestEntry = null;
-        entries.forEach(function(entry) {
+        entries.forEach(function (entry) {
           // Skip sections hidden by search (display:none)
           if (entry.target.style.display === 'none') return;
           if (entry.isIntersecting) {
@@ -4091,22 +4619,22 @@
           var sectionId = bestEntry.target.id;
           var subnav = document.getElementById('sidebar-preferences-subnav');
           if (subnav) {
-            subnav.querySelectorAll('.pref-sub-item').forEach(function(item) {
+            subnav.querySelectorAll('.pref-sub-item').forEach(function (item) {
               item.classList.toggle('active', item.getAttribute('data-pref-sub') === sectionId);
             });
           }
         }
       }, { root: document.querySelector('.db-main-content') || null, threshold: [0, 0.25, 0.5, 0.75] });
-      container.querySelectorAll('.pref-section[id]').forEach(function(sec) {
+      container.querySelectorAll('.pref-section[id]').forEach(function (sec) {
         window._prefSubObserver.observe(sec);
       });
 
       // Also set up a style-change observer: when the search bar sets
       // display:none on a section, hide the corresponding sub-item.
-      window._prefSubStyleObserver = new MutationObserver(function(mutations) {
+      window._prefSubStyleObserver = new MutationObserver(function (mutations) {
         var subnav = document.getElementById('sidebar-preferences-subnav');
         if (!subnav) return;
-        mutations.forEach(function(mutation) {
+        mutations.forEach(function (mutation) {
           if (mutation.type === 'attributes' && mutation.attributeName === 'style') {
             var sec = mutation.target;
             if (!sec.classList.contains('pref-section') || !sec.id) return;
@@ -4118,7 +4646,7 @@
           }
         });
       });
-      container.querySelectorAll('.pref-section[id]').forEach(function(sec) {
+      container.querySelectorAll('.pref-section[id]').forEach(function (sec) {
         window._prefSubStyleObserver.observe(sec, { attributes: true, attributeFilter: ['style'] });
       });
     };
@@ -4131,7 +4659,7 @@
     }
 
     // Otherwise, wait for content to render via MutationObserver
-    window._prefSubMutationObserver = new MutationObserver(function(mutations) {
+    window._prefSubMutationObserver = new MutationObserver(function (mutations) {
       var sections = container.querySelectorAll('.pref-section[id]');
       if (sections.length > 0) {
         attachIntersectionObserver();
@@ -4141,7 +4669,7 @@
     });
     window._prefSubMutationObserver.observe(container, { childList: true, subtree: true });
     // Safety timeout: if content doesn't appear within 5s, stop waiting
-    setTimeout(function() {
+    setTimeout(function () {
       if (window._prefSubMutationObserver) {
         window._prefSubMutationObserver.disconnect();
         window._prefSubMutationObserver = null;
@@ -4163,7 +4691,7 @@
   import { globalShowSharedModal as _realShowSharedModal, globalCloseSharedModal as _realCloseSharedModal } from '/js/shared-modal/core.mjs';
 
   // ── Show interceptor ──────────────────────────────────────────────────
-  window.globalShowSharedModal = function(opts) {
+  window.globalShowSharedModal = function (opts) {
     if (!opts || !opts.id) return _realShowSharedModal ? _realShowSharedModal(opts) : null;
 
     const targetMap = {
@@ -4193,8 +4721,8 @@
         if (opts.id === 'smc-onboarding-welcome') {
           window.isWelcomeActive = true;
           if (typeof window.globalUpdateWelcomeDisabledState === 'function') window.globalUpdateWelcomeDisabledState();
-          
-          container.addEventListener('click', function(e) {
+
+          container.addEventListener('click', function (e) {
             const target = e.target.closest('#first-run-ok-btn, #welcome-back-ok-btn, #begin-setup-btn');
             if (target) {
               window.isWelcomeActive = false;
@@ -4217,11 +4745,11 @@
         mockOverlay.id = opts.id;
         mockOverlay.className = 'shared-modal-overlay hidden';
         mockOverlay.style.display = 'none';
-        mockOverlay.querySelector = function(selector) { return container.querySelector(selector); };
-        mockOverlay.querySelectorAll = function(selector) { return container.querySelectorAll(selector); };
-        mockOverlay.classList = { add: function() {}, remove: function() {}, contains: function() { return false; }, toggle: function() {} };
-        mockOverlay.setAttribute = function() {};
-        mockOverlay.getAttribute = function() {};
+        mockOverlay.querySelector = function (selector) { return container.querySelector(selector); };
+        mockOverlay.querySelectorAll = function (selector) { return container.querySelectorAll(selector); };
+        mockOverlay.classList = { add: function () { }, remove: function () { }, contains: function () { return false; }, toggle: function () { } };
+        mockOverlay.setAttribute = function () { };
+        mockOverlay.getAttribute = function () { };
         mockOverlay.style = {};
 
         return mockOverlay;
@@ -4232,7 +4760,7 @@
   };
 
   // ── Close interceptor — inline panels navigate back to dashboard ──────
-  window.globalCloseSharedModal = function(id) {
+  window.globalCloseSharedModal = function (id) {
     console.log(`> [INLINE-INTERCEPT] Closing modal ${id}`);
     if (id === 'smc-gear-edit' || id === 'smc-gear-quick-edit') {
       setTimeout(() => {
@@ -4249,5 +4777,3 @@
     return _realCloseSharedModal ? _realCloseSharedModal(id) : null;
   };
 </script>
-
-

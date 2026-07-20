@@ -25,35 +25,39 @@
 
 <?!= include('src/components/FloatingWidget'); ?>
 
-<aside id="fw-quick-actions-widget" class="fw-quick-actions fw-widget"
-       role="complementary" aria-label="Quick actions">
+<aside id="fw-quick-actions-widget" class="fw-quick-actions fw-widget" role="complementary" aria-label="Quick actions">
   <div class="fqa-container">
     <div class="fqa-header fw-header">
       <span class="fqa-pill">⚡</span>
       <span class="fqa-title">Quick Actions</span>
-      <button id="fqa-pin-btn" class="fqa-pin-btn fw-pin-btn" type="button"
-              title="Pin widget position" aria-label="Pin widget position">
+      <button id="fqa-pin-btn" class="fqa-pin-btn fw-pin-btn" type="button" title="Pin widget position"
+        aria-label="Pin widget position">
         <span class="fqa-pin-icon" aria-hidden="true">📌</span>
       </button>
     </div>
 
-    <div id="dashboard-primary-actions" style="display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px 12px;">
-      <button id="btn-continue-trip" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()" class="fqa-action-btn fqa-action-btn-primary hidden" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">
+    <div id="dashboard-primary-actions"
+      style="display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px 12px;">
+      <button id="btn-continue-trip" onclick="window.globalResumeActiveTrip &amp;&amp; window.globalResumeActiveTrip()"
+        class="fqa-action-btn fqa-action-btn-primary hidden"
+        style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">
         ▶️ <span data-i18n="dashboard.continueTrip.cta"><b>CONTINUE TRIP</b></span>
       </button>
-      <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()" class="fqa-action-btn fqa-action-btn-secondary">
+      <button id="dashboard-history-btn" onclick="window.globalShowPastLogs()"
+        class="fqa-action-btn fqa-action-btn-secondary">
         📜 <span data-i18n="dashboard.history"><b>HISTORY</b></span>
-        <span id="history-count-badge" style="background: #ef4444; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; margin-left: auto;">0</span>
+        <span id="history-count-badge"
+          style="background: #ef4444; color: #fff; font-size: 9px; padding: 2px 6px; border-radius: 10px; display: none; margin-left: auto;">0</span>
       </button>
     </div>
 
     <!-- Resize handle: bottom-right corner grip -->
-    <div id="fqa-resize-handle" class="fqa-resize-handle fw-resize-handle"
-         title="Drag to resize" aria-label="Drag to resize widget">
+    <div id="fqa-resize-handle" class="fqa-resize-handle fw-resize-handle" title="Drag to resize"
+      aria-label="Drag to resize widget">
       <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
       </svg>
     </div>
   </div>
@@ -79,9 +83,11 @@
     /* Hidden by default; shown when dashboard overview is active */
     display: none;
   }
+
   .fw-quick-actions.fw-visible {
     display: block;
   }
+
   /* Phase 128 PR-N — per-widget :focus-visible rule removed. The shared
      `.fw-widget:focus-visible` rule in FloatingWidget.html (Phase 126 PR-N
      round-2) provides the unified focus ring (outline 2px solid #06b6d4,
@@ -111,15 +117,23 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
-  .fqa-header:active { cursor: grabbing; }
-  .fqa-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .fqa-header:active {
+    cursor: grabbing;
+  }
+
+  .fqa-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
+
   .fqa-pill {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
   }
+
   .fqa-title {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 750;
     font-size: 12px;
     text-transform: uppercase;
@@ -127,6 +141,7 @@
     color: var(--fqa-text-secondary);
     flex: 1;
   }
+
   .fqa-pin-btn {
     background: transparent;
     border: none;
@@ -146,11 +161,29 @@
     transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease;
     flex-shrink: 0;
   }
-  .fqa-pin-btn:hover { color: rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.06); }
-  .fqa-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
-  .fqa-pin-btn.is-pinned:hover { color: #fbbf24; }
-  .fqa-pin-btn:focus-visible { outline: 2px solid var(--fqa-accent); outline-offset: 2px; }
-  .fqa-pin-icon { pointer-events: none; }
+
+  .fqa-pin-btn:hover {
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .fqa-pin-btn.is-pinned {
+    color: #f59e0b;
+    transform: rotate(-15deg);
+  }
+
+  .fqa-pin-btn.is-pinned:hover {
+    color: #fbbf24;
+  }
+
+  .fqa-pin-btn:focus-visible {
+    outline: 2px solid var(--fqa-accent);
+    outline-offset: 2px;
+  }
+
+  .fqa-pin-icon {
+    pointer-events: none;
+  }
 
   /* Action buttons */
   .fqa-action-btn {
@@ -169,26 +202,31 @@
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     padding: 0 12px;
   }
+
   .fqa-action-btn-primary {
     background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
     color: #fff;
     box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
   }
+
   .fqa-action-btn-primary:hover {
     transform: translateY(-2px);
     box-shadow: 0 8px 20px rgba(6, 182, 212, 0.45);
     filter: brightness(1.05);
   }
+
   .fqa-action-btn-secondary {
     background: rgba(255, 255, 255, 0.03);
     color: var(--fqa-text-secondary);
   }
+
   .fqa-action-btn-secondary:hover {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.15);
     color: var(--fqa-text);
     transform: translateY(-2px);
   }
+
   .fqa-action-btn:focus-visible {
     outline: 2px solid var(--fqa-accent);
     outline-offset: 2px;
@@ -211,10 +249,12 @@
     transition: opacity 0.2s ease;
     border-radius: 0 0 14px 0;
   }
+
   .fw-quick-actions:hover .fqa-resize-handle,
   .fw-quick-actions.fw-dragging .fqa-resize-handle {
     opacity: 1;
   }
+
   .fqa-resize-handle:hover {
     background: rgba(6, 182, 212, 0.1);
   }
@@ -230,6 +270,7 @@
 
   /* Reduced motion */
   @media (prefers-reduced-motion: reduce) {
+
     .fqa-action-btn,
     .fw-quick-actions {
       transition: none !important;
@@ -238,47 +279,47 @@
 </style>
 
 <script>
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function init() {
-    var widget = document.getElementById('fw-quick-actions-widget');
-    if (!widget) return;
+    function init() {
+      var widget = document.getElementById('fw-quick-actions-widget');
+      if (!widget) return;
 
-    // Calculate minimum top position to stay below the content header
-    var headerEl = document.querySelector('.db-content-header');
-    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 80;
+      // Calculate minimum top position to stay below the content header
+      var headerEl = document.querySelector('.db-content-header');
+      var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 80;
 
-    // Init shared drag/resize/pin
-    if (typeof window.FloatingWidget !== 'undefined') {
-      FloatingWidget.init({
-        widget: '#fw-quick-actions-widget',
-        header: '.fqa-header',
-        resizeHandle: '#fqa-resize-handle',
-        pinButton: '#fqa-pin-btn',
-        accent: '#10b981',
-        namespace: 'fqa_widget',
-        defaultSize: 220,
-        minSize: 180,
-        maxSize: 380,
-        keepSquare: false,
-        defaultPinned: true,
-        defaultTop: 90,
-        defaultRight: 16,
-        minTop: minTop
-      });
+      // Init shared drag/resize/pin
+      if (typeof window.FloatingWidget !== 'undefined') {
+        FloatingWidget.init({
+          widget: '#fw-quick-actions-widget',
+          header: '.fqa-header',
+          resizeHandle: '#fqa-resize-handle',
+          pinButton: '#fqa-pin-btn',
+          accent: '#10b981',
+          namespace: 'fqa_widget',
+          defaultSize: 220,
+          minSize: 180,
+          maxSize: 380,
+          keepSquare: false,
+          defaultPinned: true,
+          defaultTop: 90,
+          defaultRight: 16,
+          minTop: minTop
+        });
+      }
+
+      // Visibility: shared via FloatingWidget.initVisibility
+      if (typeof window.FloatingWidget !== 'undefined') {
+        FloatingWidget.initVisibility({ widget: widget });
+      }
     }
 
-    // Visibility: shared via FloatingWidget.initVisibility
-    if (typeof window.FloatingWidget !== 'undefined') {
-      FloatingWidget.initVisibility({ widget: widget });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
     }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+  })();
 </script>

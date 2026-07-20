@@ -28,34 +28,41 @@
 
 <?!= include('src/components/FloatingWidget'); ?>
 
-<aside id="fw-lifetime-metrics-widget" class="fw-lifetime-metrics fw-widget"
-       role="complementary" aria-label="Lifetime metrics">
+<aside id="fw-lifetime-metrics-widget" class="fw-lifetime-metrics fw-widget" role="complementary"
+  aria-label="Lifetime metrics">
   <div class="flm-container">
     <div class="flm-header fw-header">
       <span class="flm-pill">📈</span>
       <span class="flm-title">Lifetime</span>
-      <button id="flm-pin-btn" class="flm-pin-btn fw-pin-btn" type="button"
-              title="Pin widget position" aria-label="Pin widget position">
+      <button id="flm-pin-btn" class="flm-pin-btn fw-pin-btn" type="button" title="Pin widget position"
+        aria-label="Pin widget position">
         <span class="flm-pin-icon" aria-hidden="true">📌</span>
       </button>
     </div>
 
     <div id="mgmt-stats-card" class="flm-stats-card has-tooltip" role="button" tabindex="0"
-         onclick="globalOpenLifetimeStatsModal(event)"
-         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenLifetimeStatsModal(event);}"
-         style="cursor: pointer; text-align: left; display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px 12px;">
-      <div style="width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 10px rgba(6,182,212,0.3);">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+      onclick="globalOpenLifetimeStatsModal(event)"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();globalOpenLifetimeStatsModal(event);}"
+      style="cursor: pointer; text-align: left; display: flex; align-items: center; gap: 12px; padding: 10px 12px 12px 12px;">
+      <div
+        style="width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 2px 10px rgba(6,182,212,0.3);">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"
+          stroke-linejoin="round" width="16" height="16">
           <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
           <polyline points="17 6 23 6 23 12" />
         </svg>
       </div>
       <div style="flex: 1; min-width: 0;">
-        <div style="font-size: 9px; color: #06b6d4; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700;">Lifetime Metrics</div>
-        <div id="mgmt-stats-label" style="font-size: 15px; font-weight: 800; color: #f8fafc; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">0km • 0 trips</div>
+        <div
+          style="font-size: 9px; color: #06b6d4; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700;">
+          Lifetime Metrics</div>
+        <div id="mgmt-stats-label"
+          style="font-size: 15px; font-weight: 800; color: #f8fafc; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          0km • 0 trips</div>
       </div>
       <span style="font-size: 16px; color: #64748b; flex-shrink: 0;">›</span>
-      <div id="mgmt-stats-tooltip" class="flm-tooltip" style="width: 300px; bottom: 115%; left: 50%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal; padding: 0; overflow: hidden;">
+      <div id="mgmt-stats-tooltip" class="flm-tooltip"
+        style="width: 300px; bottom: 115%; left: 50%; transform: translateX(-50%); text-transform: none; font-weight: normal; letter-spacing: normal; padding: 0; overflow: hidden;">
         <div id="mgmt-stats-tooltip-inner" style="padding: 12px 14px;">
           <span class="skeleton-dots" role="status" aria-label="Loading">
             <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
@@ -65,12 +72,12 @@
     </div>
 
     <!-- Resize handle: bottom-right corner grip -->
-    <div id="flm-resize-handle" class="flm-resize-handle fw-resize-handle"
-         title="Drag to resize" aria-label="Drag to resize widget">
+    <div id="flm-resize-handle" class="flm-resize-handle fw-resize-handle" title="Drag to resize"
+      aria-label="Drag to resize widget">
       <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
       </svg>
     </div>
   </div>
@@ -96,9 +103,11 @@
     /* Hidden by default; shown when dashboard overview is active */
     display: none;
   }
+
   .fw-lifetime-metrics.fw-visible {
     display: block;
   }
+
   /* Phase 128 PR-N — per-widget :focus-visible rule removed. The shared
      `.fw-widget:focus-visible` rule in FloatingWidget.html (Phase 126 PR-N
      round-2) provides the unified focus ring (outline 2px solid #06b6d4,
@@ -132,15 +141,23 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
-  .flm-header:active { cursor: grabbing; }
-  .flm-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .flm-header:active {
+    cursor: grabbing;
+  }
+
+  .flm-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
+
   .flm-pill {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
   }
+
   .flm-title {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 750;
     font-size: 12px;
     text-transform: uppercase;
@@ -148,6 +165,7 @@
     color: var(--flm-text-secondary);
     flex: 1;
   }
+
   .flm-pin-btn {
     background: transparent;
     border: none;
@@ -167,11 +185,29 @@
     transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease;
     flex-shrink: 0;
   }
-  .flm-pin-btn:hover { color: rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.06); }
-  .flm-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
-  .flm-pin-btn.is-pinned:hover { color: #fbbf24; }
-  .flm-pin-btn:focus-visible { outline: 2px solid var(--flm-accent); outline-offset: 2px; }
-  .flm-pin-icon { pointer-events: none; }
+
+  .flm-pin-btn:hover {
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .flm-pin-btn.is-pinned {
+    color: #f59e0b;
+    transform: rotate(-15deg);
+  }
+
+  .flm-pin-btn.is-pinned:hover {
+    color: #fbbf24;
+  }
+
+  .flm-pin-btn:focus-visible {
+    outline: 2px solid var(--flm-accent);
+    outline-offset: 2px;
+  }
+
+  .flm-pin-icon {
+    pointer-events: none;
+  }
 
   /* Stats card area */
   .flm-stats-card {
@@ -180,9 +216,11 @@
     border-radius: 0;
     min-height: 0;
   }
+
   .flm-stats-card:hover {
     background: rgba(255, 255, 255, 0.03);
   }
+
   .flm-stats-card:focus-visible {
     outline: 2px solid var(--flm-accent);
     outline-offset: -2px;
@@ -197,7 +235,7 @@
     background-color: rgba(15, 23, 42, 0.98);
     color: #f8fafc;
     text-align: left;
-    border: 1px solid rgba(255,255,255,0.15);
+    border: 1px solid rgba(255, 255, 255, 0.15);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-radius: 10px;
@@ -208,9 +246,10 @@
     font-size: 12px;
     line-height: 1.4;
     white-space: normal;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
     pointer-events: none;
   }
+
   .has-tooltip:hover .flm-tooltip,
   .has-tooltip.tooltip-open .flm-tooltip {
     visibility: visible;
@@ -235,10 +274,12 @@
     transition: opacity 0.2s ease;
     border-radius: 0 0 14px 0;
   }
+
   .fw-lifetime-metrics:hover .flm-resize-handle,
   .fw-lifetime-metrics.fw-dragging .flm-resize-handle {
     opacity: 1;
   }
+
   .flm-resize-handle:hover {
     background: rgba(6, 182, 212, 0.1);
   }
@@ -264,47 +305,47 @@
 </style>
 
 <script>
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function init() {
-    var widget = document.getElementById('fw-lifetime-metrics-widget');
-    if (!widget) return;
+    function init() {
+      var widget = document.getElementById('fw-lifetime-metrics-widget');
+      if (!widget) return;
 
-    // Calculate minimum top position to stay below the content header
-    var headerEl = document.querySelector('.db-content-header');
-    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 80;
+      // Calculate minimum top position to stay below the content header
+      var headerEl = document.querySelector('.db-content-header');
+      var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 80;
 
-    // Init shared drag/resize/pin
-    if (typeof window.FloatingWidget !== 'undefined') {
-      FloatingWidget.init({
-        widget: '#fw-lifetime-metrics-widget',
-        header: '.flm-header',
-        resizeHandle: '#flm-resize-handle',
-        pinButton: '#flm-pin-btn',
-        accent: '#3b82f6',
-        namespace: 'flm_widget',
-        defaultSize: 220,
-        minSize: 180,
-        maxSize: 400,
-        keepSquare: true,
-        defaultPinned: true,
-        defaultTop: 240,
-        defaultRight: 16,
-        minTop: minTop
-      });
+      // Init shared drag/resize/pin
+      if (typeof window.FloatingWidget !== 'undefined') {
+        FloatingWidget.init({
+          widget: '#fw-lifetime-metrics-widget',
+          header: '.flm-header',
+          resizeHandle: '#flm-resize-handle',
+          pinButton: '#flm-pin-btn',
+          accent: '#3b82f6',
+          namespace: 'flm_widget',
+          defaultSize: 220,
+          minSize: 180,
+          maxSize: 400,
+          keepSquare: true,
+          defaultPinned: true,
+          defaultTop: 240,
+          defaultRight: 16,
+          minTop: minTop
+        });
+      }
+
+      // Visibility: shared via FloatingWidget.initVisibility
+      if (typeof window.FloatingWidget !== 'undefined') {
+        FloatingWidget.initVisibility({ widget: widget });
+      }
     }
 
-    // Visibility: shared via FloatingWidget.initVisibility
-    if (typeof window.FloatingWidget !== 'undefined') {
-      FloatingWidget.initVisibility({ widget: widget });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
     }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+  })();
 </script>

@@ -31,417 +31,995 @@
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  .wg-gallery * { box-sizing: border-box; }
+
+  .wg-gallery * {
+    box-sizing: border-box;
+  }
 
   /* Headings use Outfit */
   .wg-card-name,
   .wg-td-name,
   .wg-group-label {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
   }
 
   /* ── Toolbar ──────────────────────────────────────────────────── */
   .wg-toolbar {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    padding: 0 0 14px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 0 0 14px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     margin-bottom: 14px;
   }
-  .wg-search-wrap { position: relative; flex: 1; min-width: 180px; }
+
+  .wg-search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 180px;
+  }
+
   .wg-search {
-    width: 100%; padding: 9px 14px 9px 36px;
-    background: rgba(255,255,255,0.04); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    border-radius: var(--radius-sm, 8px); color: var(--text-primary, #f8fafc);
-    font-size: 12px; outline: none; font-family: inherit;
+    width: 100%;
+    padding: 9px 14px 9px 36px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-radius: var(--radius-sm, 8px);
+    color: var(--text-primary, #f8fafc);
+    font-size: 12px;
+    outline: none;
+    font-family: inherit;
     transition: border-color 0.2s;
   }
-  .wg-search:focus { border-color: var(--accent, #06b6d4); }
+
+  .wg-search:focus {
+    border-color: var(--accent, #06b6d4);
+  }
+
   .wg-search-icon {
-    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
-    font-size: 14px; color: var(--text-tertiary, #64748b); pointer-events: none;
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: var(--text-tertiary, #64748b);
+    pointer-events: none;
   }
-  .wg-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  .wg-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
   .wg-btn {
-    padding: 7px 12px; border-radius: var(--radius-sm, 8px);
-    font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit;
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
-    transition: all 0.15s; white-space: nowrap;
-    display: inline-flex; align-items: center; gap: 5px;
+    padding: 7px 12px;
+    border-radius: var(--radius-sm, 8px);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary, #94a3b8);
+    transition: all 0.15s;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
-  .wg-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); }
+
+  .wg-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+  }
+
   .wg-btn-primary {
-    background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3);
+    background: rgba(6, 182, 212, 0.12);
+    border-color: rgba(6, 182, 212, 0.3);
     color: var(--accent, #06b6d4);
   }
-  .wg-btn-primary:hover { background: rgba(6,182,212,0.2); }
+
+  .wg-btn-primary:hover {
+    background: rgba(6, 182, 212, 0.2);
+  }
+
   .wg-btn-danger {
-    background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.2);
+    background: rgba(239, 68, 68, 0.08);
+    border-color: rgba(239, 68, 68, 0.2);
     color: var(--critical, #ef4444);
   }
-  .wg-btn-danger:hover { background: rgba(239,68,68,0.15); }
-  .wg-btn-view { font-size: 15px; padding: 5px 10px; line-height: 1; }
+
+  .wg-btn-danger:hover {
+    background: rgba(239, 68, 68, 0.15);
+  }
+
+  .wg-btn-view {
+    font-size: 15px;
+    padding: 5px 10px;
+    line-height: 1;
+  }
 
   /* ── Auto-save badge ───────────────────────────────────────────── */
   .wg-save-badge {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 4px 10px; border-radius: 12px;
-    font-size: 10px; font-weight: 700;
-    background: rgba(16,185,129,0.12); color: var(--success, #10b981);
-    opacity: 0; transform: translateY(4px);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 700;
+    background: rgba(16, 185, 129, 0.12);
+    color: var(--success, #10b981);
+    opacity: 0;
+    transform: translateY(4px);
     transition: opacity 0.25s ease, transform 0.25s ease;
     pointer-events: none;
   }
+
   .wg-save-badge.show {
-    opacity: 1; transform: translateY(0);
+    opacity: 1;
+    transform: translateY(0);
   }
 
   /* ── Category chips ────────────────────────────────────────────── */
-  .wg-categories { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .wg-categories {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
   .wg-cat-chip {
-    padding: 6px 14px; border-radius: 20px; font-size: 11px; font-weight: 600; font-family: inherit;
-    cursor: pointer; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary, #94a3b8);
     transition: all 0.15s;
   }
-  .wg-cat-chip:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); }
+
+  .wg-cat-chip:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary, #f8fafc);
+  }
+
   .wg-cat-chip.wg-cat-active {
-    background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.4);
+    background: rgba(6, 182, 212, 0.14);
+    border-color: rgba(6, 182, 212, 0.4);
     color: #67e8f9;
   }
-  .wg-cat-count { font-size: 10px; color: var(--text-tertiary, #64748b); margin-left: 3px; }
+
+  .wg-cat-count {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    margin-left: 3px;
+  }
 
   /* ── Grid view ─────────────────────────────────────────────────── */
   .wg-grid {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
   }
-  @media (max-width: 900px) { .wg-grid { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 600px) { .wg-grid { grid-template-columns: 1fr; } }
+
+  @media (max-width: 900px) {
+    .wg-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .wg-grid {
+      grid-template-columns: 1fr;
+    }
+  }
 
   .wg-card {
-    background: var(--glass, rgba(15,23,42,0.55));
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    border-radius: var(--radius, 12px); padding: 14px; position: relative;
-    transition: all 0.2s; overflow: hidden;
+    background: var(--glass, rgba(15, 23, 42, 0.55));
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-radius: var(--radius, 12px);
+    padding: 14px;
+    position: relative;
+    transition: all 0.2s;
+    overflow: hidden;
   }
+
   .wg-card:hover {
-    border-color: var(--border-strong, rgba(255,255,255,0.12));
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
     transform: translateY(-1px);
-    box-shadow: var(--shadow-hover, 0 4px 20px rgba(0,0,0,0.2));
+    box-shadow: var(--shadow-hover, 0 4px 20px rgba(0, 0, 0, 0.2));
   }
+
   .wg-card-head {
-    display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
   }
+
   .wg-card-icon {
-    width: 40px; height: 40px; border-radius: var(--radius-sm, 8px);
-    display: flex; align-items: center; justify-content: center; font-size: 20px;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-sm, 8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
     flex-shrink: 0;
   }
-  .wg-card-info { flex: 1; min-width: 0; }
-  .wg-card-name { font-size: 12px; color: var(--text-primary, #f8fafc); line-height: 1.3; }
-  .wg-card-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 3px; line-height: 1.4; }
+
+  .wg-card-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .wg-card-name {
+    font-size: 12px;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.3;
+  }
+
+  .wg-card-desc {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    margin-top: 3px;
+    line-height: 1.4;
+  }
+
   .wg-card-toggle {
-    position: relative; width: 36px; height: 20px; border-radius: 10px;
-    background: rgba(255,255,255,0.08); cursor: pointer; flex-shrink: 0;
-    border: none; outline: none; transition: background 0.2s;
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+    flex-shrink: 0;
+    border: none;
+    outline: none;
+    transition: background 0.2s;
   }
-  .wg-card-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-  .wg-card-toggle.on { background: var(--success, #10b981); }
+
+  .wg-card-toggle:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .wg-card-toggle.on {
+    background: var(--success, #10b981);
+  }
+
   .wg-card-toggle-dot {
-    position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
-    border-radius: 50%; background: var(--text-tertiary, #64748b); transition: all 0.2s;
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--text-tertiary, #64748b);
+    transition: all 0.2s;
   }
-  .wg-card-toggle.on .wg-card-toggle-dot { left: 18px; background: #fff; }
+
+  .wg-card-toggle.on .wg-card-toggle-dot {
+    left: 18px;
+    background: #fff;
+  }
 
   /* Type badge */
   .wg-type-badge {
-    font-size: 9px; padding: 1px 6px; border-radius: 4px; font-weight: 700;
-    display: inline-block; vertical-align: middle; margin-left: 4px;
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-weight: 700;
+    display: inline-block;
+    vertical-align: middle;
+    margin-left: 4px;
     letter-spacing: 0.3px;
   }
-  .wg-type-grid    { background: rgba(167,139,250,0.15); color: var(--accent-purple, #a78bfa); }
-  .wg-type-floating { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); }
+
+  .wg-type-grid {
+    background: rgba(167, 139, 250, 0.15);
+    color: var(--accent-purple, #a78bfa);
+  }
+
+  .wg-type-floating {
+    background: rgba(6, 182, 212, 0.12);
+    color: var(--accent, #06b6d4);
+  }
 
   /* ── Trip-state selector ───────────────────────────────────────── */
   .wg-placement {
-    display: flex; gap: 3px; margin-top: 10px; padding-top: 10px;
-    border-top: 1px solid rgba(255,255,255,0.04);
+    display: flex;
+    gap: 3px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
   }
+
   .wg-place-opt {
-    flex: 1; padding: 5px 2px; border-radius: 6px; text-align: center;
-    font-size: 9px; font-weight: 600; cursor: pointer; font-family: inherit;
+    flex: 1;
+    padding: 5px 2px;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 9px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
     border: 1px solid transparent;
-    background: rgba(255,255,255,0.02); color: var(--text-tertiary, #64748b);
-    transition: all 0.15s; white-space: nowrap; line-height: 1.2;
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-tertiary, #64748b);
+    transition: all 0.15s;
+    white-space: nowrap;
+    line-height: 1.2;
   }
-  .wg-place-opt:hover { background: rgba(255,255,255,0.05); color: var(--text-secondary, #94a3b8); }
+
+  .wg-place-opt:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary, #94a3b8);
+  }
+
   .wg-place-opt.wg-place-active {
-    background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3);
+    background: rgba(6, 182, 212, 0.12);
+    border-color: rgba(6, 182, 212, 0.3);
     color: #67e8f9;
   }
 
   /* ── Table view ────────────────────────────────────────────────── */
-  .wg-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .wg-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
   .wg-table th {
-    text-align: left; padding: 8px 12px; font-size: 10px; font-weight: 700;
-    color: var(--text-tertiary, #64748b); text-transform: uppercase; letter-spacing: 0.5px;
-    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    cursor: default; white-space: nowrap;
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-tertiary, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    cursor: default;
+    white-space: nowrap;
   }
+
   .wg-table th.wg-sortable {
-    cursor: pointer; user-select: none; transition: color 0.15s;
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s;
   }
-  .wg-table th.wg-sortable:hover { color: var(--accent, #06b6d4); }
+
+  .wg-table th.wg-sortable:hover {
+    color: var(--accent, #06b6d4);
+  }
+
   .wg-table th .wg-sort-arrow {
-    margin-left: 4px; font-size: 9px; opacity: 0.4;
-    display: inline-block; transition: opacity 0.15s;
+    margin-left: 4px;
+    font-size: 9px;
+    opacity: 0.4;
+    display: inline-block;
+    transition: opacity 0.15s;
   }
-  .wg-table th.wg-sorted .wg-sort-arrow { opacity: 1; color: var(--accent, #06b6d4); }
+
+  .wg-table th.wg-sorted .wg-sort-arrow {
+    opacity: 1;
+    color: var(--accent, #06b6d4);
+  }
+
   .wg-table td {
-    padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.03);
-    color: var(--text-secondary, #94a3b8); vertical-align: middle;
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary, #94a3b8);
+    vertical-align: middle;
   }
-  .wg-table tr:hover td { background: rgba(255,255,255,0.02); }
-  .wg-table .wg-td-name { color: var(--text-primary, #f8fafc); }
-  .wg-table .wg-td-icon { font-size: 18px; width: 36px; text-align: center; }
+
+  .wg-table tr:hover td {
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .wg-table .wg-td-name {
+    color: var(--text-primary, #f8fafc);
+  }
+
+  .wg-table .wg-td-icon {
+    font-size: 18px;
+    width: 36px;
+    text-align: center;
+  }
+
   .wg-table .wg-td-cat {
-    font-size: 10px; padding: 3px 8px; border-radius: 10px;
-    background: rgba(255,255,255,0.04); display: inline-block; font-weight: 600;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    display: inline-block;
+    font-weight: 600;
   }
-  .wg-table .wg-card-toggle { width: 32px; height: 18px; }
-  .wg-table .wg-card-toggle-dot { width: 14px; height: 14px; }
-  .wg-table .wg-card-toggle.on .wg-card-toggle-dot { left: 16px; }
+
+  .wg-table .wg-card-toggle {
+    width: 32px;
+    height: 18px;
+  }
+
+  .wg-table .wg-card-toggle-dot {
+    width: 14px;
+    height: 14px;
+  }
+
+  .wg-table .wg-card-toggle.on .wg-card-toggle-dot {
+    left: 16px;
+  }
 
   /* Table group headers */
   .wg-group-head td {
-    padding: 14px 12px 6px; border-bottom: none;
-    font-family: 'Outfit', sans-serif; font-weight: 800;
-    font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase;
+    padding: 14px 12px 6px;
+    border-bottom: none;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
     color: var(--text-primary, #f8fafc);
-    cursor: pointer; user-select: none; transition: opacity 0.15s;
+    cursor: pointer;
+    user-select: none;
+    transition: opacity 0.15s;
   }
-  .wg-group-head td:hover { opacity: 0.85; }
-  .wg-group-head .wg-group-ico { font-size: 14px; margin-right: 6px; }
+
+  .wg-group-head td:hover {
+    opacity: 0.85;
+  }
+
+  .wg-group-head .wg-group-ico {
+    font-size: 14px;
+    margin-right: 6px;
+  }
+
   .wg-group-head .wg-group-cnt {
-    font-size: 10px; color: var(--text-tertiary, #64748b);
-    font-weight: 600; margin-left: 6px; letter-spacing: 0;
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 600;
+    margin-left: 6px;
+    letter-spacing: 0;
   }
+
   .wg-group-head .wg-group-chevron {
-    float: right; font-size: 11px; transition: transform 0.2s; opacity: 0.5;
+    float: right;
+    font-size: 11px;
+    transition: transform 0.2s;
+    opacity: 0.5;
   }
-  .wg-group-head.collapsed .wg-group-chevron { transform: rotate(-90deg); }
-  .wg-group-row.hidden { display: none; }
+
+  .wg-group-head.collapsed .wg-group-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .wg-group-row.hidden {
+    display: none;
+  }
 
   /* ── Footer ────────────────────────────────────────────────────── */
   .wg-footer {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 0 0; margin-top: 14px;
-    border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 0;
+    margin-top: 14px;
+    border-top: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
   }
-  .wg-count { font-size: 11px; color: var(--text-tertiary, #64748b); }
+
+  .wg-count {
+    font-size: 11px;
+    color: var(--text-tertiary, #64748b);
+  }
 
   /* ── Empty state ────────────────────────────────────────────────── */
   .wg-empty {
-    padding: 56px 24px; text-align: center;
-    background: linear-gradient(135deg, rgba(6,182,212,0.04) 0%, rgba(167,139,250,0.04) 100%);
-    border: 1px dashed rgba(255,255,255,0.08); border-radius: var(--radius-lg, 16px);
+    padding: 56px 24px;
+    text-align: center;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.04) 0%, rgba(167, 139, 250, 0.04) 100%);
+    border: 1px dashed rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-lg, 16px);
     margin: 8px 0;
   }
+
   .wg-empty-icon {
-    font-size: 40px; margin-bottom: 12px; opacity: 0.6;
-    display: inline-block; animation: wg-float 3s ease-in-out infinite;
+    font-size: 40px;
+    margin-bottom: 12px;
+    opacity: 0.6;
+    display: inline-block;
+    animation: wg-float 3s ease-in-out infinite;
   }
+
   @keyframes wg-float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
+
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+
+    50% {
+      transform: translateY(-6px);
+    }
   }
+
   @media (prefers-reduced-motion: reduce) {
-    .wg-empty-icon { animation: none; }
+    .wg-empty-icon {
+      animation: none;
+    }
   }
+
   .wg-empty-title {
-    font-family: 'Outfit', sans-serif; font-weight: 800;
-    font-size: 14px; color: var(--text-primary, #f8fafc); margin-bottom: 6px;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--text-primary, #f8fafc);
+    margin-bottom: 6px;
   }
+
   .wg-empty-sub {
-    font-size: 12px; color: var(--text-secondary, #94a3b8); line-height: 1.6;
-    max-width: 320px; margin: 0 auto;
+    font-size: 12px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.6;
+    max-width: 320px;
+    margin: 0 auto;
   }
+
   .wg-empty-action {
-    display: inline-flex; align-items: center; gap: 5px;
-    margin-top: 14px; padding: 8px 16px; border-radius: var(--radius-sm, 8px);
-    font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 14px;
+    padding: 8px 16px;
+    border-radius: var(--radius-sm, 8px);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
     border: 1px solid var(--accent, #06b6d4);
-    background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4);
+    background: rgba(6, 182, 212, 0.10);
+    color: var(--accent, #06b6d4);
     transition: all 0.15s;
   }
-  .wg-empty-action:hover { background: rgba(6,182,212,0.18); }
+
+  .wg-empty-action:hover {
+    background: rgba(6, 182, 212, 0.18);
+  }
 
   /* ── Body layout: gallery + preview sidebar ───────────────────── */
-  .wg-body { display: flex; gap: 12px; }
-  .wg-body-main { flex: 1; min-width: 0; }
+  .wg-body {
+    display: flex;
+    gap: 12px;
+  }
+
+  .wg-body-main {
+    flex: 1;
+    min-width: 0;
+  }
 
   /* ── Preview sidebar ──────────────────────────────────────────── */
   .wg-preview {
-    width: 200px; flex-shrink: 0;
-    background: var(--glass, rgba(15,23,42,0.55));
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    width: 200px;
+    flex-shrink: 0;
+    background: var(--glass, rgba(15, 23, 42, 0.55));
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     border-radius: var(--radius, 12px);
-    padding: 16px 14px; display: flex; flex-direction: column; gap: 12px;
-    align-self: flex-start; position: sticky; top: 0;
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-self: flex-start;
+    position: sticky;
+    top: 0;
     transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
   }
+
   .wg-preview-loading {
-    opacity: 0; transform: translateX(12px);
+    opacity: 0;
+    transform: translateX(12px);
   }
+
   .wg-preview-ready {
-    opacity: 1; transform: translateX(0);
+    opacity: 1;
+    transform: translateX(0);
   }
 
   /* Preview placeholder */
   .wg-preview-placeholder {
-    flex: 1; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; text-align: center;
-    gap: 8px; color: var(--text-tertiary, #64748b);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    color: var(--text-tertiary, #64748b);
   }
-  .wg-preview-placeholder .ph-icon { font-size: 32px; opacity: 0.4; margin-bottom: 4px; }
-  .wg-preview-placeholder .ph-text { font-size: 11px; line-height: 1.5; opacity: 0.6; }
+
+  .wg-preview-placeholder .ph-icon {
+    font-size: 32px;
+    opacity: 0.4;
+    margin-bottom: 4px;
+  }
+
+  .wg-preview-placeholder .ph-text {
+    font-size: 11px;
+    line-height: 1.5;
+    opacity: 0.6;
+  }
 
   /* Active preview content */
-  .wg-preview-content { display: none; flex-direction: column; gap: 12px; }
-  .wg-preview-active .wg-preview-content { display: flex; }
-  .wg-preview-active .wg-preview-placeholder { display: none; }
+  .wg-preview-content {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .wg-preview-active .wg-preview-content {
+    display: flex;
+  }
+
+  .wg-preview-active .wg-preview-placeholder {
+    display: none;
+  }
 
   .wg-preview-hero {
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
   }
+
   .wg-preview-icon {
-    width: 52px; height: 52px; border-radius: var(--radius, 12px);
-    display: flex; align-items: center; justify-content: center; font-size: 26px;
+    width: 52px;
+    height: 52px;
+    border-radius: var(--radius, 12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
   }
+
   .wg-preview-name {
-    font-family: 'Outfit', sans-serif; font-weight: 800;
-    font-size: 13px; color: var(--text-primary, #f8fafc); text-align: center; line-height: 1.3;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--text-primary, #f8fafc);
+    text-align: center;
+    line-height: 1.3;
   }
+
   .wg-preview-cat {
-    font-size: 10px; font-weight: 600; padding: 3px 10px; border-radius: 10px;
-    background: rgba(255,255,255,0.04); color: var(--text-tertiary, #64748b);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-tertiary, #64748b);
   }
+
   .wg-preview-desc {
-    font-size: 10.5px; color: var(--text-secondary, #94a3b8);
-    line-height: 1.5; text-align: center;
+    font-size: 10.5px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.5;
+    text-align: center;
   }
 
   /* ── Realistic preview content ───────────────────────────────── */
-  .wg-pv-real { display: flex; flex-direction: column; gap: 8px; }
-  .wg-pv-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.4; }
+  .wg-pv-real {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .wg-pv-desc {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.4;
+  }
 
   /* Conditions-style: temp + 2x2 grid */
-  .wg-pv-temp { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 20px; line-height: 1; }
-  .wg-pv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-  .wg-pv-cell {
-    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);
-    border-radius: 6px; padding: 6px 8px;
+  .wg-pv-temp {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 20px;
+    line-height: 1;
   }
-  .wg-pv-cell .k { display: block; font-size: 8px; font-weight: 700; text-transform: uppercase; color: var(--text-tertiary, #64748b); letter-spacing: 0.5px; }
-  .wg-pv-cell .v { display: block; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12px; color: var(--text-primary, #f8fafc); margin-top: 2px; }
+
+  .wg-pv-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+
+  .wg-pv-cell {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    padding: 6px 8px;
+  }
+
+  .wg-pv-cell .k {
+    display: block;
+    font-size: 8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #64748b);
+    letter-spacing: 0.5px;
+  }
+
+  .wg-pv-cell .v {
+    display: block;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--text-primary, #f8fafc);
+    margin-top: 2px;
+  }
 
   /* Stats-style: rows */
   .wg-pv-stat-row {
-    display: flex; justify-content: space-between; align-items: baseline;
-    padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
   }
-  .wg-pv-stat-row .l { font-size: 10px; color: var(--text-secondary, #94a3b8); }
-  .wg-pv-stat-row .v { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; }
+
+  .wg-pv-stat-row .l {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .wg-pv-stat-row .v {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+  }
 
   /* Progress bar */
-  .wg-pv-progress { display: flex; align-items: center; gap: 8px; }
-  .wg-pv-progress .bar {
-    flex: 1; height: 8px; border-radius: 99px; overflow: hidden;
+  .wg-pv-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
-  .wg-pv-progress .bar i { display: block; height: 100%; border-radius: 99px; }
-  .wg-pv-progress .pct { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; }
+
+  .wg-pv-progress .bar {
+    flex: 1;
+    height: 8px;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .wg-pv-progress .bar i {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+  }
+
+  .wg-pv-progress .pct {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+  }
 
   /* Hero card (inspiration) */
   .wg-pv-hero-card {
-    border-radius: var(--radius-sm, 8px); padding: 10px 12px;
-    display: flex; flex-direction: column; gap: 3px;
+    border-radius: var(--radius-sm, 8px);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
   }
-  .wg-pv-hero-card .tag { font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; }
-  .wg-pv-hero-card .title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12px; color: var(--text-primary, #f8fafc); }
-  .wg-pv-hero-card .sub { font-size: 9px; color: var(--text-secondary, #94a3b8); }
+
+  .wg-pv-hero-card .tag {
+    font-size: 8px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+
+  .wg-pv-hero-card .title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--text-primary, #f8fafc);
+  }
+
+  .wg-pv-hero-card .sub {
+    font-size: 9px;
+    color: var(--text-secondary, #94a3b8);
+  }
 
   /* Carousel */
-  .wg-pv-carousel { display: flex; flex-direction: column; gap: 6px; align-items: center; }
-  .wg-pv-carousel .slide {
-    width: 100%; height: 48px; border-radius: var(--radius-sm, 8px);
-    display: flex; align-items: center; justify-content: center;
+  .wg-pv-carousel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
   }
-  .wg-pv-carousel .dots { display: flex; gap: 4px; }
+
+  .wg-pv-carousel .slide {
+    width: 100%;
+    height: 48px;
+    border-radius: var(--radius-sm, 8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wg-pv-carousel .dots {
+    display: flex;
+    gap: 4px;
+  }
+
   .wg-pv-carousel .dot {
-    width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.1);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
   }
 
   /* Activity list */
-  .wg-pv-activity { display: flex; flex-direction: column; gap: 5px; }
-  .wg-pv-activity .item {
-    display: flex; align-items: center; gap: 6px;
-    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04);
-    border-radius: 6px; padding: 5px 8px;
+  .wg-pv-activity {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
   }
-  .wg-pv-activity .ico { font-size: 13px; }
-  .wg-pv-activity .name { flex: 1; font-size: 10px; color: var(--text-primary, #f8fafc); font-weight: 600; }
-  .wg-pv-activity .time { font-size: 9px; color: var(--text-tertiary, #64748b); }
+
+  .wg-pv-activity .item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    border-radius: 6px;
+    padding: 5px 8px;
+  }
+
+  .wg-pv-activity .ico {
+    font-size: 13px;
+  }
+
+  .wg-pv-activity .name {
+    flex: 1;
+    font-size: 10px;
+    color: var(--text-primary, #f8fafc);
+    font-weight: 600;
+  }
+
+  .wg-pv-activity .time {
+    font-size: 9px;
+    color: var(--text-tertiary, #64748b);
+  }
 
   /* Default card */
   .wg-pv-card {
-    border-radius: var(--radius-sm, 8px); padding: 10px 12px;
-    display: flex; flex-direction: column; gap: 6px;
+    border-radius: var(--radius-sm, 8px);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
+
   .wg-pv-card .line {
-    height: 5px; border-radius: 3px; background: rgba(255,255,255,0.06);
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.06);
   }
-  .wg-pv-card .line.w { width: 40px; }
+
+  .wg-pv-card .line.w {
+    width: 40px;
+  }
 
   /* ── Grid section headers ─────────────────────────────────────── */
-  .wg-grid-section { margin-bottom: 14px; grid-column: 1 / -1; }
-  .wg-grid-section:last-child { margin-bottom: 0; }
+  .wg-grid-section {
+    margin-bottom: 14px;
+    grid-column: 1 / -1;
+  }
+
+  .wg-grid-section:last-child {
+    margin-bottom: 0;
+  }
+
   .wg-grid-section-head {
-    display: flex; align-items: center; gap: 8px; padding: 0 0 8px 2px;
-    font-family: 'Outfit', sans-serif; font-weight: 800;
-    font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase;
-    color: var(--text-primary, #f8fafc); cursor: pointer; user-select: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 0 8px 2px;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text-primary, #f8fafc);
+    cursor: pointer;
+    user-select: none;
   }
-  .wg-grid-section-head:hover { opacity: 0.8; }
-  .wg-grid-section-head .gs-ico { font-size: 14px; }
+
+  .wg-grid-section-head:hover {
+    opacity: 0.8;
+  }
+
+  .wg-grid-section-head .gs-ico {
+    font-size: 14px;
+  }
+
   .wg-grid-section-head .gs-cnt {
-    font-size: 10px; color: var(--text-tertiary, #64748b);
-    font-weight: 600; margin-left: 2px;
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 600;
+    margin-left: 2px;
   }
+
   .wg-grid-section-head .gs-chevron {
-    margin-left: auto; font-size: 10px; opacity: 0.5; transition: transform 0.2s;
+    margin-left: auto;
+    font-size: 10px;
+    opacity: 0.5;
+    transition: transform 0.2s;
   }
-  .wg-grid-section-head.collapsed .gs-chevron { transform: rotate(-90deg); }
-  .wg-grid-section-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  @media (max-width: 900px) { .wg-grid-section-cards { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 600px) { .wg-grid-section-cards { grid-template-columns: 1fr; } }
-  .wg-grid-section.collapsed .wg-grid-section-cards { display: none; }
+
+  .wg-grid-section-head.collapsed .gs-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .wg-grid-section-cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  @media (max-width: 900px) {
+    .wg-grid-section-cards {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (max-width: 600px) {
+    .wg-grid-section-cards {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .wg-grid-section.collapsed .wg-grid-section-cards {
+    display: none;
+  }
 
   .wg-preview-hint {
-    font-size: 9.5px; color: var(--text-tertiary, #64748b);
-    text-align: center; font-style: italic;
+    font-size: 9.5px;
+    color: var(--text-tertiary, #64748b);
+    text-align: center;
+    font-style: italic;
   }
 
   /* Pinned state */
-  .wg-preview-pin { cursor: pointer; transition: opacity 0.15s; }
-  .wg-preview-pin:hover { opacity: 0.7; }
+  .wg-preview-pin {
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  .wg-preview-pin:hover {
+    opacity: 0.7;
+  }
 
   /* Hidden on small screens */
   @media (max-width: 800px) {
-    .wg-preview { display: none; }
+    .wg-preview {
+      display: none;
+    }
   }
 
   /* ── Animations ─────────────────────────────────────────────────── */
-  .wg-card-enter { opacity: 0; transform: translateY(8px); }
+  .wg-card-enter {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 </style>
 
 <script>
@@ -461,46 +1039,46 @@
     // multi-cat matching at the grid level.
     var WIDGETS = [
       // ── Dashboard grid widgets ──
-      { id: 'slot-conditions',      label: 'Conditions',        icon: '🌡️', accent: '#3b82f6', category: 'cond',    type: 'grid',     desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
-      { id: 'slot-last-adventure',  label: 'Last Adventure',    icon: '🏔️', accent: '#10b981', category: 'activity', type: 'grid',     desc: 'Summary card of your most recent completed trip.' },
-      { id: 'slot-stats',           label: 'Lifetime Stats',    icon: '📊', accent: '#a78bfa', category: 'gear',     type: 'grid',     desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
-      { id: 'slot-inspiration',     label: 'Inspiration Card',  icon: '✨', accent: '#f59e0b', category: 'activity', type: 'grid',     desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
-      { id: 'slot-tips',            label: 'Travel Tips',       icon: '💡', accent: '#14b8a6', category: 'activity', type: 'grid',     desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
-      { id: 'slot-history',         label: 'Trip History',      icon: '📜', accent: '#64748b', category: 'activity', type: 'grid',     desc: 'Recent coordinates search history and archived trip logs.' },
-      { id: 'slot-trip-prep',       label: 'Trip Prep',         icon: '🗺️', accent: '#6366f1', category: 'activity', type: 'grid',     desc: 'Pre-trip checklist, packing summary, and route overview.', hideDefault: true },
-      { id: 'slot-trip-quick',      label: 'Trip Quick',        icon: '⚡', accent: '#059669', category: 'activity', type: 'grid',     desc: 'One-tap actions: plan, navigate, log — always at hand.', hideDefault: true },
-      { id: 'slot-favourites-rotor',label: 'Favourites Rotor',  icon: '⭐', accent: '#06b6d4', category: 'activity', type: 'grid',     desc: 'Rotating showcase of your starred locations, sorted by distance.' },
-      { id: 'slot-discovery-rotor',  label: 'Discovery Rotor',  icon: '🧭', accent: '#f59e0b', category: 'activity', type: 'grid',     desc: 'Nearest-first rotating showcase of saved locations with rich previews.' },
-      { id: 'slot-sponsor',         label: 'Sponsored Gear',   icon: '💎', accent: '#f43f5e', category: 'activity', type: 'grid',     desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
+      { id: 'slot-conditions', label: 'Conditions', icon: '🌡️', accent: '#3b82f6', category: 'cond', type: 'grid', desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
+      { id: 'slot-last-adventure', label: 'Last Adventure', icon: '🏔️', accent: '#10b981', category: 'activity', type: 'grid', desc: 'Summary card of your most recent completed trip.' },
+      { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
+      { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f59e0b', category: 'activity', type: 'grid', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
+      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#14b8a6', category: 'activity', type: 'grid', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
+      { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#64748b', category: 'activity', type: 'grid', desc: 'Recent coordinates search history and archived trip logs.' },
+      { id: 'slot-trip-prep', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1', category: 'activity', type: 'grid', desc: 'Pre-trip checklist, packing summary, and route overview.', hideDefault: true },
+      { id: 'slot-trip-quick', label: 'Trip Quick', icon: '⚡', accent: '#059669', category: 'activity', type: 'grid', desc: 'One-tap actions: plan, navigate, log — always at hand.', hideDefault: true },
+      { id: 'slot-favourites-rotor', label: 'Favourites Rotor', icon: '⭐', accent: '#06b6d4', category: 'activity', type: 'grid', desc: 'Rotating showcase of your starred locations, sorted by distance.' },
+      { id: 'slot-discovery-rotor', label: 'Discovery Rotor', icon: '🧭', accent: '#f59e0b', category: 'activity', type: 'grid', desc: 'Nearest-first rotating showcase of saved locations with rich previews.' },
+      { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'activity', type: 'grid', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
 
       // ── Floating widgets ──
-      { id: 'floating-dashboard-trip-summary-card', label: 'Current Trip Summary', icon: '📊', accent: '#06b6d4', category: 'trip',    type: 'floating', desc: 'Trip distance, elevation, duration, and gear weight at a glance.' },
-      { id: 'floating-status-checklist-widget',     label: 'Status Checklist',     icon: '📍', accent: '#10b981', category: 'trip',    type: 'floating', desc: 'Trailhead registration, gear config, water plan — one timeline.' },
-      { id: 'floating-gear-checklist-widget',       label: 'Gear Checklist',       icon: '🎒', accent: '#06b6d4', category: 'gear',    type: 'floating', desc: 'Packed / ready progress for every gear item.' },
-      { id: 'floating-weather-widget',              label: 'Weather Outlook',      icon: '☀️', accent: '#3b82f6', category: 'cond',    type: 'floating', desc: 'Live local forecast with sunrise, sunset, and conditions.' },
-      { id: 'floating-lunar-phase-widget',          label: 'Today\'s Moon',        icon: '🌙', accent: '#a78bfa', category: 'cond',    type: 'floating', desc: 'Current moon phase, illumination %, and rise/set times.' },
-      { id: 'floating-recent-locations-widget',     label: 'Recent Locations',     icon: '📍', accent: '#3b82f6', category: 'trip',    type: 'floating', desc: 'Quick-access chips for recently used locations.' },
-      { id: 'floating-favourite-locations-widget',  label: 'Favourite Locations',  icon: '⭐', accent: '#f59e0b', category: 'trip',    type: 'floating', desc: 'Starred places with one-tap plan-trip actions.' },
-      { id: 'floating-recent-activities-widget',    label: 'Recent Activities',    icon: '⏱️', accent: '#f59e0b', category: 'trip',    type: 'floating', desc: 'Timeline of active trips, past logs, and completions.' },
-      { id: 'floating-nearest-astro-widget',        label: 'Nearest Astro Event',  icon: '🔭', accent: '#a78bfa', category: 'cond',    type: 'floating', desc: 'Next pass, ISS, Iridium flares, and dark-sky windows.' },
-      { id: 'floating-lifetime-metrics',            label: 'Lifetime Metrics',     icon: '🏆', accent: '#3b82f6', category: 'trip',    type: 'floating', desc: 'Total trips, distance, and elevation across all time.' },
-      { id: 'floating-quick-actions',               label: 'Quick Actions',        icon: '⚡', accent: '#06b6d4', category: 'system',  type: 'floating', desc: 'One-tap shortcuts for common trip workflows.' },
-      { id: 'floating-mission-tips',                label: 'Mission Tips',         icon: '💡', accent: '#f59e0b', category: 'system',  type: 'floating', desc: 'Contextual advice based on current conditions and gear.' },
-      { id: 'floating-gear-closet-prompt',          label: 'Gear Closet Prompt',   icon: '🧥', accent: '#a78bfa', category: 'gear',    type: 'floating', desc: 'Progressive gear-closet onboarding and completion hints.' },
-      { id: 'floating-inspiration',                 label: 'Adventure Inspiration',icon: '🌄', accent: '#10b981', category: 'trip',    type: 'floating', desc: 'Curated routes, destinations, and seasonal ideas.' },
-      { id: 'floating-suggestions',                 label: 'Suggestions',          icon: '💬', accent: '#94a3b8', category: 'system',  type: 'floating', desc: 'Smart suggestions derived from trip history and preferences.' },
-      { id: 'sponsor-slideshow-widget',             label: 'Sponsored Gear',       icon: '💎', accent: '#ec4899', category: 'gear',    type: 'floating', desc: 'Curated sponsor gear carousel with shop links.' },
+      { id: 'floating-dashboard-trip-summary-card', label: 'Current Trip Summary', icon: '📊', accent: '#06b6d4', category: 'trip', type: 'floating', desc: 'Trip distance, elevation, duration, and gear weight at a glance.' },
+      { id: 'floating-status-checklist-widget', label: 'Status Checklist', icon: '📍', accent: '#10b981', category: 'trip', type: 'floating', desc: 'Trailhead registration, gear config, water plan — one timeline.' },
+      { id: 'floating-gear-checklist-widget', label: 'Gear Checklist', icon: '🎒', accent: '#06b6d4', category: 'gear', type: 'floating', desc: 'Packed / ready progress for every gear item.' },
+      { id: 'floating-weather-widget', label: 'Weather Outlook', icon: '☀️', accent: '#3b82f6', category: 'cond', type: 'floating', desc: 'Live local forecast with sunrise, sunset, and conditions.' },
+      { id: 'floating-lunar-phase-widget', label: 'Today\'s Moon', icon: '🌙', accent: '#a78bfa', category: 'cond', type: 'floating', desc: 'Current moon phase, illumination %, and rise/set times.' },
+      { id: 'floating-recent-locations-widget', label: 'Recent Locations', icon: '📍', accent: '#3b82f6', category: 'trip', type: 'floating', desc: 'Quick-access chips for recently used locations.' },
+      { id: 'floating-favourite-locations-widget', label: 'Favourite Locations', icon: '⭐', accent: '#f59e0b', category: 'trip', type: 'floating', desc: 'Starred places with one-tap plan-trip actions.' },
+      { id: 'floating-recent-activities-widget', label: 'Recent Activities', icon: '⏱️', accent: '#f59e0b', category: 'trip', type: 'floating', desc: 'Timeline of active trips, past logs, and completions.' },
+      { id: 'floating-nearest-astro-widget', label: 'Nearest Astro Event', icon: '🔭', accent: '#a78bfa', category: 'cond', type: 'floating', desc: 'Next pass, ISS, Iridium flares, and dark-sky windows.' },
+      { id: 'floating-lifetime-metrics', label: 'Lifetime Metrics', icon: '🏆', accent: '#3b82f6', category: 'trip', type: 'floating', desc: 'Total trips, distance, and elevation across all time.' },
+      { id: 'floating-quick-actions', label: 'Quick Actions', icon: '⚡', accent: '#06b6d4', category: 'system', type: 'floating', desc: 'One-tap shortcuts for common trip workflows.' },
+      { id: 'floating-mission-tips', label: 'Mission Tips', icon: '💡', accent: '#f59e0b', category: 'system', type: 'floating', desc: 'Contextual advice based on current conditions and gear.' },
+      { id: 'floating-gear-closet-prompt', label: 'Gear Closet Prompt', icon: '🧥', accent: '#a78bfa', category: 'gear', type: 'floating', desc: 'Progressive gear-closet onboarding and completion hints.' },
+      { id: 'floating-inspiration', label: 'Adventure Inspiration', icon: '🌄', accent: '#10b981', category: 'trip', type: 'floating', desc: 'Curated routes, destinations, and seasonal ideas.' },
+      { id: 'floating-suggestions', label: 'Suggestions', icon: '💬', accent: '#94a3b8', category: 'system', type: 'floating', desc: 'Smart suggestions derived from trip history and preferences.' },
+      { id: 'sponsor-slideshow-widget', label: 'Sponsored Gear', icon: '💎', accent: '#ec4899', category: 'gear', type: 'floating', desc: 'Curated sponsor gear carousel with shop links.' },
     ];
 
     var CAT_LABELS = { all: 'All', cond: 'Conditions', gear: 'Gear', activity: 'Activity', trip: 'Trip', system: 'System' };
-    var CAT_ICONS  = { all: '▦', cond: '🌡️', gear: '🎒', activity: '🏔️', trip: '🧭', system: '⚙️' };
+    var CAT_ICONS = { all: '▦', cond: '🌡️', gear: '🎒', activity: '🏔️', trip: '🧭', system: '⚙️' };
 
     // ── Module-level state (fixes closure staleness in bulk actions) ──
 
     /** Load visibility from localStorage with widget defaults. */
     function _loadVis() {
       var state = {};
-      try { var raw = localStorage.getItem(VIS_KEY); if (raw) state = JSON.parse(raw); } catch (_) {}
+      try { var raw = localStorage.getItem(VIS_KEY); if (raw) state = JSON.parse(raw); } catch (_) { }
       WIDGETS.forEach(function (w) {
         if (!(w.id in state)) state[w.id] = !w.hideDefault;
       });
@@ -512,7 +1090,7 @@
      *  'trip', etc.) is migrated on read. */
     function _loadPlace() {
       var state = {};
-      try { var raw = localStorage.getItem(PLACE_KEY); if (raw) state = JSON.parse(raw); } catch (_) {}
+      try { var raw = localStorage.getItem(PLACE_KEY); if (raw) state = JSON.parse(raw); } catch (_) { }
       WIDGETS.forEach(function (w) {
         if (!(w.id in state)) {
           state[w.id] = { dashboard: true, workspace: false };
@@ -536,10 +1114,10 @@
     }
 
     function _saveVis(state) {
-      try { localStorage.setItem(VIS_KEY, JSON.stringify(state)); } catch (_) {}
+      try { localStorage.setItem(VIS_KEY, JSON.stringify(state)); } catch (_) { }
     }
     function _savePlace(state) {
-      try { localStorage.setItem(PLACE_KEY, JSON.stringify(state)); } catch (_) {}
+      try { localStorage.setItem(PLACE_KEY, JSON.stringify(state)); } catch (_) { }
     }
 
     // ── Soft-refresh helpers (DOM-only updates, no full re-render) ──
@@ -556,7 +1134,7 @@
         var btn = btns[i];
         var on = !!vis[widgetId];
         if (on) { btn.classList.add('on'); btn.setAttribute('aria-checked', 'true'); }
-        else     { btn.classList.remove('on'); btn.setAttribute('aria-checked', 'false'); }
+        else { btn.classList.remove('on'); btn.setAttribute('aria-checked', 'false'); }
       }
 
       _showSavedBadge(container);
@@ -665,7 +1243,7 @@
     var COLLAPSE_KEY = 'td_widget_collapsed';
 
     var _sortField = 'name';
-    var _sortDir   = 'asc';
+    var _sortDir = 'asc';
     var _collapsedGroups = {};
     var _persistedView = '';
     var _persistedCategory = '';
@@ -679,14 +1257,14 @@
         if (collapseRaw) _collapsedGroups = JSON.parse(collapseRaw) || {};
         _persistedView = localStorage.getItem(VIEW_KEY) || '';
         _persistedCategory = localStorage.getItem(CATEGORY_KEY) || '';
-      } catch (_) {}
+      } catch (_) { }
     })();
 
     function _saveSortPref() {
-      try { localStorage.setItem(SORT_KEY, JSON.stringify({ field: _sortField, dir: _sortDir })); } catch (_) {}
+      try { localStorage.setItem(SORT_KEY, JSON.stringify({ field: _sortField, dir: _sortDir })); } catch (_) { }
     }
     function _saveCollapsePref() {
-      try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(_collapsedGroups)); } catch (_) {}
+      try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(_collapsedGroups)); } catch (_) { }
     }
 
     function _sortWidgets(list, field, dir) {
@@ -759,30 +1337,30 @@
         '<div class="wg-gallery">'
         // ── Toolbar ──
         + '<div class="wg-toolbar">'
-        +   '<div class="wg-search-wrap">'
-        +     '<span class="wg-search-icon">🔍</span>'
-        +     '<input type="text" class="wg-search" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
-        +   '</div>'
-        +   '<div class="wg-actions">'
-        +     '<button type="button" class="wg-btn wg-btn-primary" id="wg-show-all" title="Show all widgets">👁 Show All</button>'
-        +     '<button type="button" class="wg-btn wg-btn-danger" id="wg-hide-all" title="Hide all widgets">🙈 Hide All</button>'
-        +     '<button type="button" class="wg-btn" id="wg-reset" title="Reset to defaults">↩ Reset</button>'
-        +     '<button type="button" class="wg-btn wg-btn-view" id="wg-view-toggle" title="' + (view === 'grid' ? 'Switch to table view' : 'Switch to grid view') + '">' + (view === 'grid' ? '☰' : '⊞') + '</button>'
-        +   '</div>'
+        + '<div class="wg-search-wrap">'
+        + '<span class="wg-search-icon">🔍</span>'
+        + '<input type="text" class="wg-search" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
+        + '</div>'
+        + '<div class="wg-actions">'
+        + '<button type="button" class="wg-btn wg-btn-primary" id="wg-show-all" title="Show all widgets">👁 Show All</button>'
+        + '<button type="button" class="wg-btn wg-btn-danger" id="wg-hide-all" title="Hide all widgets">🙈 Hide All</button>'
+        + '<button type="button" class="wg-btn" id="wg-reset" title="Reset to defaults">↩ Reset</button>'
+        + '<button type="button" class="wg-btn wg-btn-view" id="wg-view-toggle" title="' + (view === 'grid' ? 'Switch to table view' : 'Switch to grid view') + '">' + (view === 'grid' ? '☰' : '⊞') + '</button>'
+        + '</div>'
         + '</div>'
         // ── Categories ──
         + '<div class="wg-categories" id="wg-categories">' + catChipsHtml + '</div>'
         // ── Body (flex: gallery main + preview sidebar) ──
         + '<div class="wg-body">'
-        +   '<div class="wg-body-main">'
-        +     (view === 'table' ? itemsHtml : '<div class="wg-grid" id="wg-grid">' + itemsHtml + '</div>')
-        +   '</div>'
-        +   _buildPreviewSidebar()
+        + '<div class="wg-body-main">'
+        + (view === 'table' ? itemsHtml : '<div class="wg-grid" id="wg-grid">' + itemsHtml + '</div>')
+        + '</div>'
+        + _buildPreviewSidebar()
         + '</div>'
         // ── Footer ──
         + '<div class="wg-footer">'
-        +   '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + WIDGETS.length + ' visible</span>'
-        +   '<span class="wg-save-badge" id="wg-save-badge">✓ Saved</span>'
+        + '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + WIDGETS.length + ' visible</span>'
+        + '<span class="wg-save-badge" id="wg-save-badge">✓ Saved</span>'
         + '</div>'
         + '</div>';
 
@@ -815,13 +1393,13 @@
         var collapsed = _collapsedGroups[grp.cat];
         html += '<div class="wg-grid-section' + (collapsed ? ' collapsed' : '') + '" data-grid-group="' + grp.cat + '">'
           + '<div class="wg-grid-section-head" data-grid-group-head="' + grp.cat + '">'
-          +   '<span class="gs-ico">' + grp.icon + '</span>'
-          +   '<span>' + grp.label + '</span>'
-          +   '<span class="gs-cnt">' + grp.widgets.length + '</span>'
-          +   '<span class="gs-chevron">▾</span>'
+          + '<span class="gs-ico">' + grp.icon + '</span>'
+          + '<span>' + grp.label + '</span>'
+          + '<span class="gs-cnt">' + grp.widgets.length + '</span>'
+          + '<span class="gs-chevron">▾</span>'
           + '</div>'
           + '<div class="wg-grid-section-cards">'
-          +   _buildGridCards(grp.widgets, visState, placeState)
+          + _buildGridCards(grp.widgets, visState, placeState)
           + '</div>'
           + '</div>';
       });
@@ -837,17 +1415,17 @@
 
         return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="animation-delay:' + (i * 40) + 'ms">'
           + '<div class="wg-card-head">'
-          +   '<div class="wg-card-icon" style="background:' + w.accent + '15;color:' + w.accent + '">' + w.icon + '</div>'
-          +   '<div class="wg-card-info">'
-          +     '<div class="wg-card-name">' + w.label + '<span class="wg-type-badge ' + typeCls + '">' + typeLabel + '</span></div>'
-          +     '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
-          +   '</div>'
-          +   '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + ' ' + w.label + '" role="switch" aria-checked="' + on + '">'
-          +     '<span class="wg-card-toggle-dot"></span>'
-          +   '</button>'
+          + '<div class="wg-card-icon" style="background:' + w.accent + '15;color:' + w.accent + '">' + w.icon + '</div>'
+          + '<div class="wg-card-info">'
+          + '<div class="wg-card-name">' + w.label + '<span class="wg-type-badge ' + typeCls + '">' + typeLabel + '</span></div>'
+          + '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
+          + '</div>'
+          + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + ' ' + w.label + '" role="switch" aria-checked="' + on + '">'
+          + '<span class="wg-card-toggle-dot"></span>'
+          + '</button>'
           + '</div>'
           + '<div class="wg-placement" data-placement-group="' + w.id + '">'
-          +   _buildPlaceOpts(w.id, place)
+          + _buildPlaceOpts(w.id, place)
           + '</div>'
           + '</div>';
       }).join('');
@@ -857,7 +1435,7 @@
 
     function _buildTableView(widgets, visState, placeState, activeCat) {
       var nameArrow = '', catArrow = '';
-      if (_sortField === 'name')     nameArrow = _sortDir === 'asc' ? ' ▲' : ' ▼';
+      if (_sortField === 'name') nameArrow = _sortDir === 'asc' ? ' ▲' : ' ▼';
       if (_sortField === 'category') catArrow = _sortDir === 'asc' ? ' ▲' : ' ▼';
 
       // When a specific category is active, don't group (already filtered to one cat)
@@ -892,10 +1470,10 @@
       groups.forEach(function (grp) {
         html += '<tr class="wg-group-head" data-group="' + grp.cat + '">'
           + '<td colspan="5">'
-          +   '<span class="wg-group-ico">' + grp.icon + '</span>'
-          +   '<span class="wg-group-label">' + grp.label + '</span>'
-          +   '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
-          +   '<span class="wg-group-chevron">▾</span>'
+          + '<span class="wg-group-ico">' + grp.icon + '</span>'
+          + '<span class="wg-group-label">' + grp.label + '</span>'
+          + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
+          + '<span class="wg-group-chevron">▾</span>'
           + '</td></tr>';
         html += _buildTableRows(grp.widgets, visState, placeState, ' wg-group-row', grp.cat);
       });
@@ -914,8 +1492,8 @@
           + '<td><span class="wg-td-cat">' + (CAT_LABELS[w.category] || w.category) + '</span></td>'
           + '<td><div class="wg-placement" data-placement-group="' + w.id + '" style="margin:0;padding:0;border:0;gap:2px">' + _buildPlaceOpts(w.id, place) + '</div></td>'
           + '<td>'
-          +   '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + '" role="switch" aria-checked="' + on + '">'
-          +     '<span class="wg-card-toggle-dot"></span></button>'
+          + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + '" role="switch" aria-checked="' + on + '">'
+          + '<span class="wg-card-toggle-dot"></span></button>'
           + '</td></tr>';
       }).join('');
     }
@@ -967,8 +1545,8 @@
     function _buildPreviewSidebar() {
       return '<div class="wg-preview wg-preview-loading" id="wg-preview">'
         + '<div class="wg-preview-placeholder">'
-        +   '<div class="ph-icon">👆</div>'
-        +   '<div class="ph-text">Hover or click a widget to preview it here</div>'
+        + '<div class="ph-icon">👆</div>'
+        + '<div class="ph-text">Hover or click a widget to preview it here</div>'
         + '</div>'
         + '<div class="wg-preview-content" id="wg-preview-content"></div>'
         + '</div>';
@@ -998,9 +1576,9 @@
 
       content.innerHTML =
         '<div class="wg-preview-hero">'
-        +   '<div class="wg-preview-icon" style="background:' + widget.accent + '15;color:' + widget.accent + '">' + widget.icon + '</div>'
-        +   '<div class="wg-preview-name">' + widget.label + '</div>'
-        +   '<span class="wg-preview-cat">' + catLabel + '</span>'
+        + '<div class="wg-preview-icon" style="background:' + widget.accent + '15;color:' + widget.accent + '">' + widget.icon + '</div>'
+        + '<div class="wg-preview-name">' + widget.label + '</div>'
+        + '<span class="wg-preview-cat">' + catLabel + '</span>'
         + '</div>'
         + bodyHtml
         + '<div class="wg-preview-hint">' + (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden') + '</div>';
@@ -1014,81 +1592,81 @@
       // ── Conditions-type widgets ──
       if (w.category === 'cond' || w.id.indexOf('weather') >= 0 || w.id.indexOf('lunar') >= 0 || w.id.indexOf('astro') >= 0) {
         return '<div class="wg-pv-real">'
-          +   '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' —°C</div>'
-          +   '<div class="wg-pv-grid">'
-          +     '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">-- km/h</span></div>'
-          +     '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">-- mm</span></div>'
-          +     '<div class="wg-pv-cell"><span class="k">UV</span><span class="v">--</span></div>'
-          +     '<div class="wg-pv-cell"><span class="k">Sun</span><span class="v">--:--</span></div>'
-          +   '</div>'
-          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' —°C</div>'
+          + '<div class="wg-pv-grid">'
+          + '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">-- km/h</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">-- mm</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">UV</span><span class="v">--</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Sun</span><span class="v">--:--</span></div>'
+          + '</div>'
+          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
           + '</div>';
       }
 
       // ── Stats-type widgets ──
       if (w.category === 'gear' || w.id.indexOf('stats') >= 0 || w.id.indexOf('lifetime') >= 0) {
         return '<div class="wg-pv-real">'
-          +   '<div class="wg-pv-stat-row"><span class="l">Distance</span><span class="v" style="color:' + w.accent + '">0 km</span></div>'
-          +   '<div class="wg-pv-stat-row"><span class="l">Elevation</span><span class="v" style="color:' + w.accent + '">0 m</span></div>'
-          +   '<div class="wg-pv-stat-row"><span class="l">Longest</span><span class="v" style="color:' + w.accent + '">-- km</span></div>'
-          +   '<div class="wg-pv-desc" style="margin-top:8px">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Distance</span><span class="v" style="color:' + w.accent + '">0 km</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Elevation</span><span class="v" style="color:' + w.accent + '">0 m</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Longest</span><span class="v" style="color:' + w.accent + '">-- km</span></div>'
+          + '<div class="wg-pv-desc" style="margin-top:8px">' + _escHtml(w.desc) + '</div>'
           + '</div>';
       }
 
       // ── Trip Prep / Trip Quick ──
       if (w.id.indexOf('trip-prep') >= 0 || w.id.indexOf('trip-quick') >= 0) {
         return '<div class="wg-pv-real">'
-          +   '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:60%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">60%</span></div>'
-          +   '<div class="wg-pv-grid" style="grid-template-columns:1fr 1fr">'
-          +     '<div class="wg-pv-cell"><span class="k">Days</span><span class="v">3 / 5</span></div>'
-          +     '<div class="wg-pv-cell"><span class="k">Gear</span><span class="v">12 kg</span></div>'
-          +   '</div>'
-          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:60%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">60%</span></div>'
+          + '<div class="wg-pv-grid" style="grid-template-columns:1fr 1fr">'
+          + '<div class="wg-pv-cell"><span class="k">Days</span><span class="v">3 / 5</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Gear</span><span class="v">12 kg</span></div>'
+          + '</div>'
+          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
           + '</div>';
       }
 
       // ── Inspiration & discovery widgets ──
       if (w.id.indexOf('inspiration') >= 0 || w.id.indexOf('discovery') >= 0) {
         return '<div class="wg-pv-real">'
-          +   '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
-          +     '<span class="tag" style="color:' + w.accent + '">FEATURED</span>'
-          +     '<span class="title">Explore nearby</span>'
-          +     '<span class="sub">Curated trails &amp; seasonal ideas</span>'
-          +   '</div>'
-          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
+          + '<span class="tag" style="color:' + w.accent + '">FEATURED</span>'
+          + '<span class="title">Explore nearby</span>'
+          + '<span class="sub">Curated trails &amp; seasonal ideas</span>'
+          + '</div>'
+          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
           + '</div>';
       }
 
       // ── Rotor / carousel widgets ──
       if (w.id.indexOf('rotor') >= 0 || w.id.indexOf('slideshow') >= 0 || w.id.indexOf('sponsor') >= 0) {
         return '<div class="wg-pv-real">'
-          +   '<div class="wg-pv-carousel">'
-          +     '<div class="slide" style="background:' + w.accent + '10;border:1px solid ' + w.accent + '22"><span style="font-size:20px">' + w.icon + '</span></div>'
-          +     '<div class="dots"><span class="dot active" style="background:' + w.accent + '"></span><span class="dot"></span><span class="dot"></span></div>'
-          +   '</div>'
-          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-carousel">'
+          + '<div class="slide" style="background:' + w.accent + '10;border:1px solid ' + w.accent + '22"><span style="font-size:20px">' + w.icon + '</span></div>'
+          + '<div class="dots"><span class="dot active" style="background:' + w.accent + '"></span><span class="dot"></span><span class="dot"></span></div>'
+          + '</div>'
+          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
           + '</div>';
       }
 
       // ── Activity / trip / history widgets ──
       if (w.category === 'activity' || w.id.indexOf('history') >= 0 || w.id.indexOf('adventure') >= 0) {
         return '<div class="wg-pv-real">'
-          +   '<div class="wg-pv-activity">'
-          +     '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">2d ago</span></div>'
-          +     '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">5d ago</span></div>'
-          +   '</div>'
-          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '<div class="wg-pv-activity">'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">2d ago</span></div>'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">5d ago</span></div>'
+          + '</div>'
+          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
           + '</div>';
       }
 
       // ── Default: realistic card with accent & content lines ──
       return '<div class="wg-pv-real">'
-        +   '<div class="wg-pv-card" style="border-left:3px solid ' + w.accent + ';background:' + w.accent + '08">'
-        +     '<span class="line w" style="width:70%"></span>'
-        +     '<span class="line" style="width:90%"></span>'
-        +     '<span class="line" style="width:55%"></span>'
-        +   '</div>'
-        +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+        + '<div class="wg-pv-card" style="border-left:3px solid ' + w.accent + ';background:' + w.accent + '08">'
+        + '<span class="line w" style="width:70%"></span>'
+        + '<span class="line" style="width:90%"></span>'
+        + '<span class="line" style="width:55%"></span>'
+        + '</div>'
+        + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
         + '</div>';
     }
 
@@ -1151,7 +1729,7 @@
         chip.addEventListener('click', function () {
           opts.category = chip.getAttribute('data-cat');
           _persistedCategory = opts.category;
-          try { localStorage.setItem(CATEGORY_KEY, opts.category); } catch (_) {}
+          try { localStorage.setItem(CATEGORY_KEY, opts.category); } catch (_) { }
           _render(container, opts);
         });
       });
@@ -1263,7 +1841,7 @@
         viewToggle.addEventListener('click', function () {
           opts.view = opts.view === 'grid' ? 'table' : 'grid';
           _persistedView = opts.view;
-          try { localStorage.setItem(VIEW_KEY, opts.view); } catch (_) {}
+          try { localStorage.setItem(VIEW_KEY, opts.view); } catch (_) { }
           _render(container, opts);
         });
       }
@@ -1374,7 +1952,7 @@
 
     window.globalOpenWidgetsPanelInline = function () {
       if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-        try { window.globalRightInspector.mountPanel('widgets'); return; } catch (_) {}
+        try { window.globalRightInspector.mountPanel('widgets'); return; } catch (_) { }
       }
       _initLegacy();
     };

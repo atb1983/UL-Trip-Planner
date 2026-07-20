@@ -37,14 +37,15 @@
     padding: 14px 18px 16px 14px;
     grid-area: header;
   }
+
   .dashboard-hero-card {
     background:
-      linear-gradient(135deg, rgba(16,185,129,0.08) 0%, rgba(6,182,212,0.04) 60%, transparent 100%),
+      linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(6, 182, 212, 0.04) 60%, transparent 100%),
       var(--glass-strong, rgba(7, 10, 19, 0.75));
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: var(--radius-xl, 20px);
     padding: 22px 24px;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.05);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.05);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     position: relative;
@@ -53,6 +54,7 @@
     align-items: center;
     gap: 20px;
   }
+
   /* Top-accent gradient line — signals "fresh + ready" */
   .dashboard-hero-card::before {
     content: '';
@@ -60,42 +62,54 @@
     inset: 0 0 auto 0;
     height: 5px;
     background: linear-gradient(90deg,
-      var(--palette-success, #10b981) 0%,
-      var(--palette-cyan, #06b6d4) 50%,
-      var(--palette-blue, #3b82f6) 100%);
+        var(--palette-success, #10b981) 0%,
+        var(--palette-cyan, #06b6d4) 50%,
+        var(--palette-blue, #3b82f6) 100%);
     opacity: 0.95;
-    box-shadow: 0 0 18px rgba(16,185,129,0.4);
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.4);
   }
 
-  .dashboard-hero-greeting { flex: 1; min-width: 0; }
-  .dashboard-hero-emoji { font-size: 36px; line-height: 1; margin-bottom: 8px; }
+  .dashboard-hero-greeting {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .dashboard-hero-emoji {
+    font-size: 36px;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
   .dashboard-hero-card h1 {
     margin: 0 0 6px;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 26px;
     letter-spacing: -0.3px;
     line-height: 1.05;
   }
 
-  /* Time-of-day gradient classes (composed from existing palette tokens) */  .dashboard-greeting-morning {
+  /* Time-of-day gradient classes (composed from existing palette tokens) */
+  .dashboard-greeting-morning {
     background: linear-gradient(135deg, #f6d365 0%, #fda085 50%, #f093fb 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
+
   .dashboard-greeting-afternoon {
     background: linear-gradient(135deg,
-      var(--palette-cyan, #06b6d4) 0%,
-      var(--palette-blue, #3b82f6) 100%);
+        var(--palette-cyan, #06b6d4) 0%,
+        var(--palette-blue, #3b82f6) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
+
   .dashboard-greeting-evening {
     background: linear-gradient(135deg,
-      var(--palette-purple, #a78bfa) 0%,
-      var(--bg-card, #1e293b) 100%);
+        var(--palette-purple, #a78bfa) 0%,
+        var(--bg-card, #1e293b) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -108,20 +122,26 @@
     font-weight: 500;
     font-style: italic;
   }
+
   .dashboard-hero-meta {
     display: flex;
     gap: 8px;
     margin-top: 12px;
     flex-wrap: wrap;
   }
-  .dashboard-hero-actions { display: flex; gap: 8px; align-items: center; }
+
+  .dashboard-hero-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
 
   /* Action buttons — uniform sizing per mockup .qa-btn / .qa-primary.
      All 3 hero buttons share the same height/padding so the row looks
      balanced; the primary CTA stands out via gradient + shadow only. */
   .dashboard-qa-btn {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.06));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium, 0.1));
+    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.06));
+    border: 1px solid rgba(255, 255, 255, var(--alpha-border-medium, 0.1));
     color: var(--text-secondary, #94a3b8);
     border-radius: 10px;
     padding: 9px 13px;
@@ -134,42 +154,58 @@
     gap: 6px;
     cursor: pointer;
     transition: all 0.15s ease;
-    min-height: 44px; /* WCAG 2.5.5 minimum touch target */
+    min-height: 44px;
+    /* WCAG 2.5.5 minimum touch target */
   }
+
   /* The base rule sets display:inline-flex, which would override the UA
      [hidden] { display:none } and keep toggled-off CTAs visible. Re-assert
      hiding so only the active CTA (Plan New Trip vs Plan Your First Trip)
      shows. */
-  .dashboard-qa-btn[hidden] { display: none !important; }
+  .dashboard-qa-btn[hidden] {
+    display: none !important;
+  }
+
   .dashboard-qa-btn:hover:not([aria-disabled="true"]):not(:disabled) {
     color: var(--text-primary, #f8fafc);
-    border-color: rgba(255,255,255,0.18);
+    border-color: rgba(255, 255, 255, 0.18);
   }
-  .dashboard-qa-btn[aria-disabled="true"], .dashboard-qa-btn:disabled {
+
+  .dashboard-qa-btn[aria-disabled="true"],
+  .dashboard-qa-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
   }
-  .dashboard-qa-btn[aria-disabled="true"]:hover, .dashboard-qa-btn:disabled:hover {
+
+  .dashboard-qa-btn[aria-disabled="true"]:hover,
+  .dashboard-qa-btn:disabled:hover {
     color: var(--text-secondary, #94a3b8);
-    border-color: rgba(255,255,255,0.08);
+    border-color: rgba(255, 255, 255, 0.08);
     transform: none;
     filter: none;
   }
+
   .dashboard-qa-primary {
     background: linear-gradient(135deg,
-      var(--palette-success, #10b981) 0%,
-      #059669 100%);
+        var(--palette-success, #10b981) 0%,
+        #059669 100%);
     color: #fff;
     font-weight: 800;
-    box-shadow: 0 4px 14px rgba(16,185,129,0.4);
-    border-color: rgba(16,185,129,0.3);
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+    border-color: rgba(16, 185, 129, 0.3);
     /* Same sizing as base button — gradient + shadow provide the
        visual hierarchy (matches modern consistent-button pattern). */
     padding: 9px 13px;
     font-size: 11px;
-    min-height: 44px; /* WCAG 2.5.5 minimum touch target */
+    min-height: 44px;
+    /* WCAG 2.5.5 minimum touch target */
   }
-   .dashboard-qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+  .dashboard-qa-primary:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+
   /* Resume Trip (active-trip state) — cyan/brand to read as "continue". */
   .dashboard-resume-cta {
     background: linear-gradient(135deg, var(--shell-chroma, #06b6d4) 0%, #0891b2 100%);
@@ -177,7 +213,12 @@
     border-color: rgba(6, 182, 212, 0.3);
     box-shadow: 0 4px 14px color-mix(in srgb, var(--shell-chroma, #06b6d4) 40%, transparent);
   }
-  .dashboard-resume-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+  .dashboard-resume-cta:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+
   /* Plan New Trip in active-trip state — destructive/orange (almost red)
      warning, because starting a new trip discards the in-progress one. */
   .dashboard-plan-cta.warn {
@@ -186,13 +227,27 @@
     box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
     animation: plan-warn-pulse 2.4s ease-in-out infinite;
   }
-  .dashboard-plan-cta.warn .plan-warn-ico { display: inline; }
-  @keyframes plan-warn-pulse {
-    0%, 100% { box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4); }
-    50%      { box-shadow: 0 4px 20px rgba(239, 68, 68, 0.65); }
+
+  .dashboard-plan-cta.warn .plan-warn-ico {
+    display: inline;
   }
+
+  @keyframes plan-warn-pulse {
+
+    0%,
+    100% {
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
+    }
+
+    50% {
+      box-shadow: 0 4px 20px rgba(239, 68, 68, 0.65);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .dashboard-plan-cta.warn { animation: none; }
+    .dashboard-plan-cta.warn {
+      animation: none;
+    }
   }
 
   /* Active trip banner — rendered by globalRenderScenarioBanners
@@ -201,8 +256,8 @@
      .dashboard-active-trip-banner; shared primitives (at-badge badge classes etc.) live
      in src/styles/Styles.html (UI-kit). */
   .dashboard-active-trip-banner {
-    background: linear-gradient(135deg, rgba(6,182,212,0.10) 0%, rgba(59,130,246,0.06) 100%);
-    border: 1px solid rgba(6,182,212,0.20);
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.10) 0%, rgba(59, 130, 246, 0.06) 100%);
+    border: 1px solid rgba(6, 182, 212, 0.20);
     border-radius: var(--radius-lg, 16px);
     padding: 12px 16px;
     margin-bottom: 12px;
@@ -211,31 +266,106 @@
     gap: 12px;
     flex-wrap: nowrap;
   }
-  .dashboard-active-trip-banner .at-banner-icon { font-size: 20px; flex-shrink: 0; line-height: 1; }
-  .dashboard-active-trip-banner .at-banner-body { flex: 1 1 0; min-width: 0; }
-  .dashboard-active-trip-banner .at-banner-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary, #f8fafc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dashboard-active-trip-banner .at-banner-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 6px; }
-  .dashboard-active-trip-banner .at-banner-sub-fallback { color: var(--text-secondary, #94a3b8); }
-  .dashboard-active-trip-banner .at-banner-actions { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; flex-shrink: 0; margin-left: auto; }
-  .dashboard-active-trip-banner .at-banner-actions .at-progress-mini { flex-shrink: 0; align-self: center; }
+
+  .dashboard-active-trip-banner .at-banner-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .dashboard-active-trip-banner .at-banner-body {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .dashboard-active-trip-banner .at-banner-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--text-primary, #f8fafc);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dashboard-active-trip-banner .at-banner-sub {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    margin-top: 5px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .dashboard-active-trip-banner .at-banner-sub-fallback {
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .dashboard-active-trip-banner .at-banner-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  .dashboard-active-trip-banner .at-banner-actions .at-progress-mini {
+    flex-shrink: 0;
+    align-self: center;
+  }
+
   .dashboard-active-trip-banner .at-resume-btn {
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    color: #fff; font-weight: 800; border: none; border-radius: 8px; padding: 8px 14px;
-    font-size: 11px; cursor: pointer; box-shadow: 0 4px 14px rgba(16,185,129,0.4);
-    display: inline-flex; align-items: center; gap: 6px;
+    color: #fff;
+    font-weight: 800;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 11px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
-  .dashboard-active-trip-banner .at-resume-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+  .dashboard-active-trip-banner .at-resume-btn:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+
   .dashboard-active-trip-banner .at-end-btn {
-    background: transparent; border: 1px solid rgba(255,255,255,0.14); color: var(--text-secondary, #94a3b8);
-    border-radius: 8px; padding: 7px 12px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text-secondary, #94a3b8);
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
   }
-  .dashboard-active-trip-banner .at-end-btn:hover { color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.28); }
+
+  .dashboard-active-trip-banner .at-end-btn:hover {
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
   .dashboard-active-trip-banner .at-progress-mini {
-    width: 120px; height: 6px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden;
-    display: flex; align-items: center;
+    width: 120px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 99px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
   }
+
   .dashboard-active-trip-banner .at-progress-mini .bar {
-    height: 100%; background: linear-gradient(90deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #3b82f6) 100%); border-radius: 99px;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #3b82f6) 100%);
+    border-radius: 99px;
   }
 
   /* Meta chips — surface mini-stats below the greeting */
@@ -243,26 +373,31 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.06));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.08));
+    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.06));
+    border: 1px solid rgba(255, 255, 255, var(--alpha-border-medium-soft, 0.08));
     padding: 5px 11px;
     border-radius: 20px;
     font-size: 10.5px;
     font-weight: 700;
     color: var(--text-secondary, #94a3b8);
   }
+
   .dashboard-chip.ok {
-    background: rgba(16,185,129,var(--alpha-brand-hover-bg, 0.1));
-    border-color: rgba(16,185,129,0.25);
+    background: rgba(16, 185, 129, var(--alpha-brand-hover-bg, 0.1));
+    border-color: rgba(16, 185, 129, 0.25);
     color: var(--palette-success, #10b981);
   }
+
   .dashboard-chip .dot {
-    width: 6px; height: 6px; border-radius: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
     background: var(--palette-success, #10b981);
-    box-shadow: 0 0 6px rgba(16,185,129,0.6);
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
   }
+
   .dashboard-chip .num {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 11px;
     color: var(--palette-cyan, #06b6d4);
@@ -277,22 +412,35 @@
     flex-direction: column;
     gap: 6px;
   }
+
   /* Section wrapper — hidden when empty (no widgets in secondary). */
-  .dw-section { display: flex; flex-direction: column; }
-  .dw-section-empty { display: none !important; }
+  .dw-section {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dw-section-empty {
+    display: none !important;
+  }
+
   /* Section header — icon + label + rule + count badge + chevron */
   .dw-section-head {
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 0 18px 4px 14px;
-    cursor: pointer; user-select: none;
+    cursor: pointer;
+    user-select: none;
     border-radius: var(--radius-sm, 8px);
     transition: background 0.15s;
   }
-  .dw-section-head:hover { background: rgba(255,255,255,0.03); }
+
+  .dw-section-head:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
+
   .dw-section-head .lbl {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 11px;
     letter-spacing: 1.0px;
@@ -302,29 +450,45 @@
     align-items: center;
     gap: 7px;
   }
-  .dw-section-head .ic { font-size: 14px; line-height: 1; }
+
+  .dw-section-head .ic {
+    font-size: 14px;
+    line-height: 1;
+  }
+
   .dw-section-head .rule {
     flex: 1;
     height: 1px;
-    background: rgba(255,255,255,0.06);
+    background: rgba(255, 255, 255, 0.06);
     min-width: 12px;
   }
+
   .dw-section-head .dw-chevron {
-    font-size: 10px; opacity: 0.4; transition: transform 0.2s;
+    font-size: 10px;
+    opacity: 0.4;
+    transition: transform 0.2s;
   }
-  .dw-section.collapsed .dw-chevron { transform: rotate(-90deg); }
-  .dw-section.collapsed .dashboard-widget-grid { display: none; }
+
+  .dw-section.collapsed .dw-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .dw-section.collapsed .dashboard-widget-grid {
+    display: none;
+  }
+
   .dw-section-head .cnt {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 12px;
     color: var(--accent, #06b6d4);
-    background: rgba(6,182,212,0.10);
+    background: rgba(6, 182, 212, 0.10);
     border-radius: 8px;
     padding: 2px 8px;
     min-width: 20px;
     text-align: center;
   }
+
   /* Widget grid — shared between focus and secondary. Auto-flow dense. */
   .dashboard-widget-grid {
     display: grid;
@@ -333,21 +497,42 @@
     gap: 12px;
     padding: 8px 18px 16px 14px;
   }
-  .grid-span-1 { grid-column: span 1; }
-  .grid-span-2 { grid-column: span 2; }
-  .grid-span-3 { grid-column: span 3; }
+
+  .grid-span-1 {
+    grid-column: span 1;
+  }
+
+  .grid-span-2 {
+    grid-column: span 2;
+  }
+
+  .grid-span-3 {
+    grid-column: span 3;
+  }
+
   @media (max-width: 1180px) {
-    .dashboard-widget-grid { grid-template-columns: repeat(2, 1fr); }
+    .dashboard-widget-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
   }
+
   @media (max-width: 767px) {
-    .dashboard-widget-grid { grid-template-columns: 1fr; }
-    .grid-span-2, .grid-span-3 { grid-column: span 1; }
+    .dashboard-widget-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .grid-span-2,
+    .grid-span-3 {
+      grid-column: span 1;
+    }
   }
+
   /* Secondary grid — reduced opacity like ActiveTrip's ov-secondary-grid */
   #dw-secondary-grid {
     opacity: 0.72;
     transition: opacity 0.2s ease;
   }
+
   #dw-secondary-grid:hover,
   #dw-secondary-grid:focus-within {
     opacity: 1;
@@ -356,50 +541,96 @@
   /* ── Widget tints — subtle left-bar accent + background wash keyed
      to plugin category via [data-widget-tint]. In the near future
      plugins → widgets linkage will reuse these tints. ─────────── */
-  [data-widget-tint="blue"]    { border-left: 3px solid #3b82f6; background: rgba(59,130,246,0.06); }
-  [data-widget-tint="green"]   { border-left: 3px solid #10b981; background: rgba(16,185,129,0.06); }
-  [data-widget-tint="purple"]  { border-left: 3px solid #a78bfa; background: rgba(167,139,250,0.06); }
-  [data-widget-tint="amber"]   { border-left: 3px solid #f59e0b; background: rgba(245,158,11,0.06); }
-  [data-widget-tint="teal"]    { border-left: 3px solid #14b8a6; background: rgba(20,184,166,0.06); }
-  [data-widget-tint="slate"]   { border-left: 3px solid #64748b; background: rgba(100,116,139,0.06); }
-  [data-widget-tint="indigo"]  { border-left: 3px solid #6366f1; background: rgba(99,102,241,0.06); }
-  [data-widget-tint="emerald"] { border-left: 3px solid #059669; background: rgba(5,150,105,0.06); }
-  [data-widget-tint="cyan"]    { border-left: 3px solid #06b6d4; background: rgba(6,182,212,0.06); }
-  [data-widget-tint="rose"]    { border-left: 3px solid #f43f5e; background: rgba(244,63,94,0.06); }
+  [data-widget-tint="blue"] {
+    border-left: 3px solid #3b82f6;
+    background: rgba(59, 130, 246, 0.06);
+  }
+
+  [data-widget-tint="green"] {
+    border-left: 3px solid #10b981;
+    background: rgba(16, 185, 129, 0.06);
+  }
+
+  [data-widget-tint="purple"] {
+    border-left: 3px solid #a78bfa;
+    background: rgba(167, 139, 250, 0.06);
+  }
+
+  [data-widget-tint="amber"] {
+    border-left: 3px solid #f59e0b;
+    background: rgba(245, 158, 11, 0.06);
+  }
+
+  [data-widget-tint="teal"] {
+    border-left: 3px solid #14b8a6;
+    background: rgba(20, 184, 166, 0.06);
+  }
+
+  [data-widget-tint="slate"] {
+    border-left: 3px solid #64748b;
+    background: rgba(100, 116, 139, 0.06);
+  }
+
+  [data-widget-tint="indigo"] {
+    border-left: 3px solid #6366f1;
+    background: rgba(99, 102, 241, 0.06);
+  }
+
+  [data-widget-tint="emerald"] {
+    border-left: 3px solid #059669;
+    background: rgba(5, 150, 105, 0.06);
+  }
+
+  [data-widget-tint="cyan"] {
+    border-left: 3px solid #06b6d4;
+    background: rgba(6, 182, 212, 0.06);
+  }
+
+  [data-widget-tint="rose"] {
+    border-left: 3px solid #f43f5e;
+    background: rgba(244, 63, 94, 0.06);
+  }
 
   /* Base widget card chrome — mirrors proposal/dashboard_mockup.html .widget */
   .widget {
-    background: rgba(15,23,42,var(--alpha-border-medium, 0.4));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.06));
+    background: rgba(15, 23, 42, var(--alpha-border-medium, 0.4));
+    border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06));
     border-radius: var(--radius-lg, 16px);
     padding: 16px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.03);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
     position: relative;
     overflow: hidden;
   }
+
   .widget:hover {
     transform: translateY(-2px);
-    border-color: rgba(16,185,129,var(--alpha-brand-hover-border, 0.3));
-    box-shadow: 0 12px 30px rgba(16,185,129,0.10), inset 0 1px 1px rgba(255,255,255,0.03);
+    border-color: rgba(16, 185, 129, var(--alpha-brand-hover-border, 0.3));
+    box-shadow: 0 12px 30px rgba(16, 185, 129, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.03);
   }
+
   .widget .w-h {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-bottom: 12px;
   }
-  .widget .w-h .w-emoji { font-size: 16px; }
+
+  .widget .w-h .w-emoji {
+    font-size: 16px;
+  }
+
   .widget .w-h .w-title {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 11px;
     letter-spacing: 1.2px;
     text-transform: uppercase;
     color: var(--text-secondary, #94a3b8);
   }
+
   .widget .w-h .w-meta {
     margin-left: auto;
     font-size: 9.5px;
@@ -408,6 +639,7 @@
     letter-spacing: 0.4px;
     text-transform: uppercase;
   }
+
   /* Widget header action buttons (refresh / settings) — themed to match the
      shell chrome: chroma-tinted circular icon buttons with a subtle border,
      hover lift, and a visible focus ring (a11y). Replaces the unstyled
@@ -418,7 +650,11 @@
     align-items: center;
     gap: 6px;
   }
-  .widget .w-meta + .widget-actions { margin-left: 0; }
+
+  .widget .w-meta+.widget-actions {
+    margin-left: 0;
+  }
+
   .widget .widget-action-btn {
     display: inline-flex;
     align-items: center;
@@ -436,16 +672,19 @@
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
     transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
+
   .widget .widget-action-btn:hover {
     transform: translateY(-1px);
     background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 20%, transparent);
     border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 55%, transparent);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--shell-chroma, #06b6d4) 25%, transparent);
   }
+
   .widget .widget-action-btn:focus-visible {
     outline: 2px solid var(--shell-chroma, #06b6d4);
     outline-offset: 2px;
   }
+
   .widget .widget-action-btn[aria-busy="true"] {
     opacity: 0.6;
     cursor: progress;
@@ -458,29 +697,34 @@
     align-items: baseline;
     gap: 10px;
   }
+
   .cond-temp {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 36px;
     line-height: 1;
     margin: 4px 0 6px;
   }
+
   .conditions-feels {
     font-size: 11px;
     color: var(--text-secondary, #94a3b8);
   }
+
   .cond-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
     margin-top: 10px;
   }
+
   .cond-cell {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.04));
+    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.02));
+    border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
     border-radius: 8px;
     padding: 8px 10px;
   }
+
   .cond-cell .k {
     font-size: 8.5px;
     color: var(--text-tertiary, #64748b);
@@ -488,8 +732,9 @@
     letter-spacing: 0.8px;
     text-transform: uppercase;
   }
+
   .cond-cell .v {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 13px;
     color: var(--text-primary, #f8fafc);
@@ -503,9 +748,11 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' on;
   }
+
   .conditions-empty-body {
     padding: 6px 0 4px;
   }
+
   .conditions-empty-text {
     font-size: 12px;
     color: var(--text-secondary, #94a3b8);
@@ -520,14 +767,15 @@
     align-items: stretch;
     min-height: 130px;
   }
+
   .adv-img {
     width: 92px;
     flex-shrink: 0;
     border-radius: 10px;
     background:
-      linear-gradient(135deg, rgba(16,185,129,var(--alpha-brand-hover-bg, 0.2)) 0%, rgba(59,130,246,var(--alpha-brand-hover-bg, 0.2)) 100%),
-      repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 14px),
-      repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 14px),
+      linear-gradient(135deg, rgba(16, 185, 129, var(--alpha-brand-hover-bg, 0.2)) 0%, rgba(59, 130, 246, var(--alpha-brand-hover-bg, 0.2)) 100%),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 14px),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 14px),
       #1a2236;
     display: flex;
     align-items: flex-end;
@@ -535,6 +783,7 @@
     padding-bottom: 6px;
     font-size: 22px;
   }
+
   .adv-body {
     flex: 1;
     display: flex;
@@ -542,19 +791,22 @@
     gap: 4px;
     min-width: 0;
   }
+
   .adv-name {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 14px;
     color: var(--text-primary, #f8fafc);
     margin: 0;
     line-height: 1.2;
   }
+
   .adv-meta {
     font-size: 10.5px;
     color: var(--text-secondary, #94a3b8);
     font-weight: 600;
   }
+
   .adv-stats {
     display: flex;
     gap: 10px;
@@ -564,15 +816,18 @@
     color: var(--text-tertiary, #64748b);
     font-weight: 700;
   }
+
   .adv-stats span strong {
     color: var(--text-primary, #f8fafc);
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     margin-right: 2px;
   }
+
   .last-adventure-empty-body {
     padding: 6px 0 4px;
   }
+
   .last-adventure-empty-text {
     font-size: 12px;
     color: var(--text-secondary, #94a3b8);
@@ -583,13 +838,17 @@
   /* ── Inspiration widget (P2.2) — featured gradient card (span 2) ── */
   .insp-widget {
     background:
-      linear-gradient(135deg, rgba(167,139,250,var(--alpha-brand-hover-bg, 0.1)) 0%, rgba(6,182,212,var(--alpha-border-soft, 0.06)) 50%, rgba(16,185,129,var(--alpha-brand-hover-bg, 0.05)) 100%),
-      rgba(15,23,42,var(--alpha-border-medium, 0.4));
-    border-color: rgba(167,139,250,var(--alpha-brand-hover-border, 0.3));
+      linear-gradient(135deg, rgba(167, 139, 250, var(--alpha-brand-hover-bg, 0.1)) 0%, rgba(6, 182, 212, var(--alpha-border-soft, 0.06)) 50%, rgba(16, 185, 129, var(--alpha-brand-hover-bg, 0.05)) 100%),
+      rgba(15, 23, 42, var(--alpha-border-medium, 0.4));
+    border-color: rgba(167, 139, 250, var(--alpha-brand-hover-border, 0.3));
     display: flex;
     flex-direction: column;
   }
-  .insp-widget .w-title { color: var(--palette-purple, #a78bfa); }
+
+  .insp-widget .w-title {
+    color: var(--palette-purple, #a78bfa);
+  }
+
   /* Inspiration's width is set by the row's fractional template-columns
      (2fr 1fr 1fr) — no per-slot span needed; that would strand Activity
      in the row's auto-flow. Hero chrome lives below. */
@@ -597,8 +856,8 @@
     flex: 1;
     border-radius: var(--radius-md, 12px);
     background:
-      linear-gradient(135deg, rgba(167,139,250,0.18) 0%, rgba(6,182,212,0.10) 70%, transparent 100%),
-      radial-gradient(ellipse at 80% 20%, rgba(255,255,255,var(--alpha-border-soft, 0.06)) 0%, transparent 60%),
+      linear-gradient(135deg, rgba(167, 139, 250, 0.18) 0%, rgba(6, 182, 212, 0.10) 70%, transparent 100%),
+      radial-gradient(ellipse at 80% 20%, rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) 0%, transparent 60%),
       #0f172a;
     padding: 18px 20px 16px;
     display: flex;
@@ -608,14 +867,16 @@
     position: relative;
     overflow: hidden;
   }
+
   .insp-hero::before {
     content: '';
     position: absolute;
     inset: 0;
     background:
-      repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 28px),
-      repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 28px);
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 1px, transparent 1px, transparent 28px),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 1px, transparent 1px, transparent 28px);
   }
+
   /* Legibility scrim: sits ABOVE the photo background-image but BELOW the
      text/buttons so the trip photo stays visible while the tag, title, sub
      and CTA stay readable on bright shots. */
@@ -624,10 +885,19 @@
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(180deg, rgba(15,23,42,0.35) 0%, rgba(15,23,42,0.15) 40%, rgba(15,23,42,0.72) 100%);
+      linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.15) 40%, rgba(15, 23, 42, 0.72) 100%);
     pointer-events: none;
   }
-  .insp-content { display: flex; flex-direction: column; gap: 6px; max-width: 100%; position: relative; z-index: 1; }
+
+  .insp-content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 100%;
+    position: relative;
+    z-index: 1;
+  }
+
   .insp-tag {
     font-size: 9.5px;
     color: var(--palette-purple, #a78bfa);
@@ -636,8 +906,9 @@
     font-weight: 800;
     opacity: 0.95;
   }
+
   .insp-title {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 22px;
     line-height: 1.1;
@@ -645,6 +916,7 @@
     color: var(--text-primary, #f8fafc);
     letter-spacing: -0.3px;
   }
+
   .insp-sub {
     font-size: 12px;
     color: var(--text-secondary, #94a3b8);
@@ -652,6 +924,7 @@
     line-height: 1.4;
     font-weight: 500;
   }
+
   .insp-cta {
     margin-top: 12px;
     display: inline-flex;
@@ -659,12 +932,13 @@
     justify-content: center;
     gap: 6px;
     width: 100%;
-    min-height: 44px; /* WCAG 2.5.5 minimum touch target */
+    min-height: 44px;
+    /* WCAG 2.5.5 minimum touch target */
     border-radius: 10px;
     background: linear-gradient(135deg,
-      rgba(167,139,250,var(--alpha-brand-text-glow, 0.3)) 0%,
-      rgba(6,182,212,0.22) 100%);
-    border: 1px solid rgba(167,139,250,var(--alpha-brand-hover-border, 0.3));
+        rgba(167, 139, 250, var(--alpha-brand-text-glow, 0.3)) 0%,
+        rgba(6, 182, 212, 0.22) 100%);
+    border: 1px solid rgba(167, 139, 250, var(--alpha-brand-hover-border, 0.3));
     color: var(--text-primary, #f8fafc);
     font-weight: 800;
     font-size: 11px;
@@ -675,16 +949,20 @@
     align-self: flex-start;
     padding: 0 16px;
   }
+
   .insp-cta:hover {
     border-color: var(--palette-purple, #a78bfa);
     background: linear-gradient(135deg,
-      rgba(167,139,250,var(--alpha-brand-hover-bg, 0.4)) 0%,
-      rgba(6,182,212,0.30) 100%);
+        rgba(167, 139, 250, var(--alpha-brand-hover-bg, 0.4)) 0%,
+        rgba(6, 182, 212, 0.30) 100%);
     transform: translateY(-1px);
   }
 
   /* ── Lifetime Stats widget (P2.2) — 4 stat rows ───────────── */
-  .lifetime-stats-widget .w-title { color: var(--palette-cyan, #06b6d4); }
+  .lifetime-stats-widget .w-title {
+    color: var(--palette-cyan, #06b6d4);
+  }
+
   /* A.1 polish: padding breathing room (7px 0 → 8px 12px) + cyan-accent
      hover (inset box-shadow so the border doesn't shift layout) +
      tabular-nums on the value so columns don't jitter as stats update. */
@@ -693,10 +971,14 @@
     justify-content: space-between;
     align-items: baseline;
     padding: 8px 12px;
-    border-bottom: 1px dashed rgba(255,255,255,var(--alpha-border-soft, 0.06));
+    border-bottom: 1px dashed rgba(255, 255, 255, var(--alpha-border-soft, 0.06));
     transition: background 0.15s ease, box-shadow 0.15s ease, border-radius 0.15s ease;
   }
-  .stat-row:last-child { border-bottom: none; }
+
+  .stat-row:last-child {
+    border-bottom: none;
+  }
+
   .stat-row:hover {
     background: rgba(6, 182, 212, var(--alpha-brand-hover-bg, 0.06));
     /* Inset box-shadow for the cyan accent stripe — no layout shift, just
@@ -704,19 +986,22 @@
     box-shadow: inset 3px 0 0 rgba(6, 182, 212, 0.55);
     border-radius: 6px;
   }
+
   .stat-row .lbl {
     font-size: 11px;
     color: var(--text-secondary, #94a3b8);
     font-weight: 600;
     letter-spacing: 0.2px;
   }
+
   .stat-row .val {
     display: inline-flex;
     align-items: baseline;
     gap: 4px;
   }
+
   .stat-row .val strong {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 16px;
     color: var(--text-primary, #f8fafc);
@@ -729,6 +1014,7 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' on;
   }
+
   .stat-row .val .u {
     font-size: 10px;
     color: var(--text-tertiary, #64748b);
@@ -740,25 +1026,31 @@
   /* ── Trip History widget (consolidates Recent Activity + Last Adventure,
         D.11 PR-N) — title keeps the amber accent the Recent Activity widget
         used to carry before the consolidation. ──────────────────────── */
-  .trip-history-widget .w-title { color: var(--palette-warning, #f59e0b); }
+  .trip-history-widget .w-title {
+    color: var(--palette-warning, #f59e0b);
+  }
+
   .activity-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
+
   .activity-item {
     display: flex;
     align-items: center;
     gap: 10px;
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255,255,255,0.04);
+    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.02));
+    border: 1px solid rgba(255, 255, 255, 0.04);
     border-radius: 10px;
     padding: 8px 10px;
     transition: background 0.15s ease;
   }
+
   .activity-item:hover {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
+    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
   }
+
   .activity-item .ai-ico {
     width: 28px;
     height: 28px;
@@ -767,9 +1059,10 @@
     align-items: center;
     justify-content: center;
     font-size: 16px;
-    background: rgba(255,255,255,0.03);
+    background: rgba(255, 255, 255, 0.03);
     border-radius: 8px;
   }
+
   .activity-item .ai-body {
     flex: 1;
     min-width: 0;
@@ -777,6 +1070,7 @@
     flex-direction: column;
     gap: 1px;
   }
+
   .activity-item .ai-name {
     font-size: 11.5px;
     font-weight: 700;
@@ -786,6 +1080,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
   .activity-item .ai-time {
     font-size: 10px;
     color: var(--text-tertiary, #64748b);
@@ -795,16 +1090,23 @@
   /* ── P2.4 polish — canvas head + QA stats strip ────────────────────── */
 
   /* ── Canvas head (DASHBOARD title + 5 filter pills + Customize button) ── */
-  .dashboard-canvas-zone { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .dashboard-canvas-zone {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
   .canvas-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 4px 4px 6px;
-    border-bottom: 1px dashed rgba(255,255,255,0.06);
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
   }
+
   .canvas-title {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 12px;
     letter-spacing: 1.4px;
@@ -812,14 +1114,16 @@
     color: var(--text-secondary, #94a3b8);
     margin: 0;
   }
+
   .canvas-tools {
     display: flex;
     align-items: center;
     gap: 6px;
   }
+
   .pill {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
+    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
+    border: 1px solid rgba(255, 255, 255, var(--alpha-border-medium-soft, 0.06));
     padding: 4px 10px;
     border-radius: 99px;
     font-size: 9.5px;
@@ -831,16 +1135,21 @@
     transition: all 0.15s ease;
     font-family: inherit;
   }
-  .pill:hover { color: var(--text-primary, #f8fafc); }
+
+  .pill:hover {
+    color: var(--text-primary, #f8fafc);
+  }
+
   .pill.on {
-    background: rgba(16,185,129,var(--alpha-brand-hover-bg, 0.15));
-    border-color: rgba(16,185,129,0.3);
+    background: rgba(16, 185, 129, var(--alpha-brand-hover-bg, 0.15));
+    border-color: rgba(16, 185, 129, 0.3);
     color: var(--palette-success, #10b981);
   }
+
   .pill-customize {
     margin-left: 8px;
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.06));
-    border-color: rgba(255,255,255,var(--alpha-border-medium, 0.1));
+    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.06));
+    border-color: rgba(255, 255, 255, var(--alpha-border-medium, 0.1));
   }
 
   /* ── Active Trip prep + quick-link widgets (dashboard active-trip state) ──
@@ -848,27 +1157,33 @@
      proposal/dashboard_mockup.html .trip-prep-widget / .trip-quick-widget).
      The Last Adventure widget is hidden in that state. */
   /* ── Tips widget (Today's Tips — onboarding cards) ──────────────── */
-  .tips-widget .w-title { color: var(--palette-purple, #a78bfa); }
+  .tips-widget .w-title {
+    color: var(--palette-purple, #a78bfa);
+  }
+
   .tips-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
+
   .tips-card {
     display: flex;
     gap: 10px;
     align-items: flex-start;
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.04));
+    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.02));
+    border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
     border-radius: 10px;
     padding: 10px 12px;
     transition: background 0.15s ease, border-color 0.15s ease;
     cursor: default;
   }
+
   .tips-card:hover {
-    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
-    border-color: rgba(255,255,255,var(--alpha-border-medium-soft, 0.08));
+    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
+    border-color: rgba(255, 255, 255, var(--alpha-border-medium-soft, 0.08));
   }
+
   .tips-card-ico {
     width: 28px;
     height: 28px;
@@ -877,13 +1192,15 @@
     align-items: center;
     justify-content: center;
     font-size: 16px;
-    background: rgba(255,255,255,0.03);
+    background: rgba(255, 255, 255, 0.03);
     border-radius: 8px;
   }
+
   .tips-card-body {
     flex: 1;
     min-width: 0;
   }
+
   .tips-card-title {
     font-size: 11px;
     font-weight: 800;
@@ -891,6 +1208,7 @@
     line-height: 1.25;
     margin-bottom: 2px;
   }
+
   .tips-card-sub {
     font-size: 10px;
     color: var(--text-secondary, #94a3b8);
@@ -904,70 +1222,215 @@
      other chrome (active-trip banner, hero greeting swap, etc.). */
 
   /* Sponsor widget (the "Enjoying Trip Dialed?" support card — grid form) */
-  .support-widget .sponsor-row { display: flex; align-items: center; gap: 12px; }
-  .sponsor-emoji { font-size: 28px; flex-shrink: 0; }
-  .sponsor-body { flex: 1; min-width: 0; }
-  .sponsor-title {
-    font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12px;
-    margin-bottom: 2px; color: var(--text-primary, #f8fafc);
+  .support-widget .sponsor-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
-  .sponsor-sub {
-    font-size: 11px; color: var(--text-secondary, #94a3b8);
-    line-height: 1.4; margin: 0;
-  }
-  .sponsor-cta {
-    display: inline-flex; align-items: center; gap: 6px;
-    background: rgba(241,196,15,var(--alpha-brand-hover-bg, 0.1));
-    border: 1px solid rgba(241,196,15,0.30);
-    color: #f1c40f; padding: 7px 12px; border-radius: 8px;
-    font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px;
-    text-transform: uppercase; text-decoration: none; cursor: pointer;
-    transition: all 0.15s ease; font-family: inherit;
-  }
-  .sponsor-cta:hover { filter: brightness(1.1); transform: translateY(-1px); }
 
-  .tp-progress { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
-  .tp-progress .tp-bar { flex: 1; height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-  .tp-progress .tp-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--palette-cyan, #06b6d4), var(--palette-success, #10b981)); border-radius: 999px; }
-  .tp-progress .tp-pct { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 14px; color: var(--palette-success, #10b981); }
-  .tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .tp-cell { background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 10px 12px; }
-  .tp-cell .k { font-size: 9px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--text-tertiary, #64748b); }
-  .tp-cell .v { font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); margin-top: 3px; }
-  .tp-cell .v small { font-size: 10px; font-weight: 600; color: var(--text-tertiary, #64748b); }
-  .tp-countdown .v { color: var(--palette-cyan, #06b6d4); }
-  .widget-cta {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    margin-top: 10px; background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    color: #fff; border: none; border-radius: 10px; padding: 10px 14px;
-    font-family: inherit; font-weight: 800; font-size: 11.5px; cursor: pointer;
-    box-shadow: 0 4px 14px rgba(16,185,129,0.4);
+  .sponsor-emoji {
+    font-size: 28px;
+    flex-shrink: 0;
   }
-  .widget-cta:hover { filter: brightness(1.08); }
+
+  .sponsor-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sponsor-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    margin-bottom: 2px;
+    color: var(--text-primary, #f8fafc);
+  }
+
+  .sponsor-sub {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.4;
+    margin: 0;
+  }
+
+  .sponsor-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(241, 196, 15, var(--alpha-brand-hover-bg, 0.1));
+    border: 1px solid rgba(241, 196, 15, 0.30);
+    color: #f1c40f;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+
+  .sponsor-cta:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+  }
+
+  .tp-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 4px 0 12px;
+  }
+
+  .tp-progress .tp-bar {
+    flex: 1;
+    height: 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .tp-progress .tp-bar>i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--palette-cyan, #06b6d4), var(--palette-success, #10b981));
+    border-radius: 999px;
+  }
+
+  .tp-progress .tp-pct {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 14px;
+    color: var(--palette-success, #10b981);
+  }
+
+  .tp-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .tp-cell {
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .tp-cell .k {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #64748b);
+  }
+
+  .tp-cell .v {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    margin-top: 3px;
+  }
+
+  .tp-cell .v small {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-tertiary, #64748b);
+  }
+
+  .tp-countdown .v {
+    color: var(--palette-cyan, #06b6d4);
+  }
+
+  .widget-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 10px;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 11.5px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+  }
+
+  .widget-cta:hover {
+    filter: brightness(1.08);
+  }
 
   /* Quick-link tiles (jump back into the active trip workspace) */
-  .tp-quick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; }
+  .tp-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 4px;
+  }
+
   .tp-quick {
-    display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
-    text-align: left; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 12px; padding: 12px; cursor: pointer; font-family: inherit; color: var(--text-primary, #f8fafc);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--text-primary, #f8fafc);
     transition: border-color .12s, background .12s, transform .12s;
   }
-  .tp-quick:hover { border-color: rgba(6,182,212,0.5); background: rgba(6,182,212,0.08); transform: translateY(-1px); }
-  .tp-quick-ico { font-size: 20px; }
-  .tp-quick-label { font-size: 12px; font-weight: 800; }
-  .tp-quick-sub { font-size: 9.5px; color: var(--text-tertiary, #64748b); font-weight: 600; }
-  .tp-quick.alert .tp-quick-sub { color: #fca5a5; }
+
+  .tp-quick:hover {
+    border-color: rgba(6, 182, 212, 0.5);
+    background: rgba(6, 182, 212, 0.08);
+    transform: translateY(-1px);
+  }
+
+  .tp-quick-ico {
+    font-size: 20px;
+  }
+
+  .tp-quick-label {
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .tp-quick-sub {
+    font-size: 9.5px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 600;
+  }
+
+  .tp-quick.alert .tp-quick-sub {
+    color: #fca5a5;
+  }
 
   /* Reduced-motion respect — kill hover lift on the primary CTAs + widget cards */
   @media (prefers-reduced-motion: reduce) {
+
     .dashboard-qa-primary:hover,
     .widget:hover,
-    .insp-cta:hover { transform: none !important; filter: none !important; }
+    .insp-cta:hover {
+      transform: none !important;
+      filter: none !important;
+    }
+
     .dashboard-qa-btn,
     .widget,
     .insp-cta,
-    .sponsor-cta { transition: none !important; }
+    .sponsor-cta {
+      transition: none !important;
+    }
   }
 </style>
 
@@ -982,230 +1445,240 @@
   window.i18nDict = window.i18nDict || {};
   Object.assign(window.i18nDict, {
     // ── Hero keys (P2.1 ship) ───────────────────────────────────────
-    'dashboard.hero.greeting.morning':   { en: 'GOOD MORNING, SCOUT',   es: 'BUENOS DÍAS, SCOUT' },
+    'dashboard.hero.greeting.morning': { en: 'GOOD MORNING, SCOUT', es: 'BUENOS DÍAS, SCOUT' },
     'dashboard.hero.greeting.afternoon': { en: 'GOOD AFTERNOON, SCOUT', es: 'BUENAS TARDES, SCOUT' },
-    'dashboard.hero.greeting.evening':   { en: 'GOOD EVENING, SCOUT',   es: 'BUENAS NOCHES, SCOUT' },
+    'dashboard.hero.greeting.evening': { en: 'GOOD EVENING, SCOUT', es: 'BUENAS NOCHES, SCOUT' },
     'dashboard.hero.subquote.standard': {
       en: '"Long days, big ambitions. Plan your next summit."',
       es: '"Días largos, grandes ambiciones. Planea tu próxima cima."',
     },
-    'dashboard.hero.chip.trips':       { en: 'trips',              es: 'viajes' },
-    'dashboard.hero.chip.totalDist':   { en: 'km total',           es: 'km total' },
-    'dashboard.hero.chip.level':       { en: 'Scout',              es: 'Explorador' },
-    'dashboard.hero.chip.home':        { en: 'Home base set',      es: 'Base definida' },
-    'dashboard.hero.chip.sunrise':     { en: 'Sunrise',            es: 'Amanecer' },
-    'dashboard.hero.action.resume':    { en: 'Resume Trip',     es: 'Reanudar viaje' },
-    'dashboard.hero.action.import':    { en: '📥 Import CSV',      es: '📥 Importar CSV' },
-    'dashboard.hero.action.plan':      { en: '🚀 PLAN NEW TRIP',   es: '🚀 PLANEAR NUEVO VIAJE' },
-    'dashboard.hero.action.planNext':  { en: '📋 PLAN NEXT TRIP',  es: '📋 PLANEAR PRÓXIMO VIAJE' },
-    'dashboard.hero.chip.newuser':  { en: 'No trips yet — start with a preset or from scratch',
-                                         es: 'Sin viajes aún — empieza con un plan predefinido o desde cero' },
+    'dashboard.hero.chip.trips': { en: 'trips', es: 'viajes' },
+    'dashboard.hero.chip.totalDist': { en: 'km total', es: 'km total' },
+    'dashboard.hero.chip.level': { en: 'Scout', es: 'Explorador' },
+    'dashboard.hero.chip.home': { en: 'Home base set', es: 'Base definida' },
+    'dashboard.hero.chip.sunrise': { en: 'Sunrise', es: 'Amanecer' },
+    'dashboard.hero.action.resume': { en: 'Resume Trip', es: 'Reanudar viaje' },
+    'dashboard.hero.action.import': { en: '📥 Import CSV', es: '📥 Importar CSV' },
+    'dashboard.hero.action.plan': { en: '🚀 PLAN NEW TRIP', es: '🚀 PLANEAR NUEVO VIAJE' },
+    'dashboard.hero.action.planNext': { en: '📋 PLAN NEXT TRIP', es: '📋 PLANEAR PRÓXIMO VIAJE' },
+    'dashboard.hero.chip.newuser': {
+      en: 'No trips yet — start with a preset or from scratch',
+      es: 'Sin viajes aún — empieza con un plan predefinido o desde cero'
+    },
     'dashboard.hero.action.planFirst': { en: '🚀 PLAN YOUR FIRST TRIP', es: '🚀 PLANEAR TU PRIMER VIAJE' },
     'dashboard.hero.subquote.newuser': {
       en: '"Your dashboard will fill up as you plan trips and log adventures."',
       es: '"Tu tablero se llenará a medida que planifiques viajes y registres aventuras."',
     },
-    'dashboard.hero.action.resumeTip': { en: 'No saved draft — start a new trip to begin',
-                                         es: 'No hay borrador — empieza un nuevo viaje' },
-    'dashboard.activeTrip.title':    { en: '🗺️ Trip in progress',     es: '🗺️ Viaje en curso' },
-    'dashboard.activeTrip.sub':      { en: 'Your trip is active — check the briefing, pack your gear, or add journal entries.',
-                                       es: 'Tu viaje está activo — revisa el briefing, prepara tu equipo o añade entradas al diario.' },
-    'dashboard.activeTrip.cta':      { en: 'Resume Trip',              es: 'Reanudar Viaje' },
-    'dashboard.activeTrip.end':      { en: 'End trip',                 es: 'Finalizar Viaje' },
-    'dashboard.activeTrip.endTitle': { en: 'Mark the trip complete and return to planning',
-                                       es: 'Marca el viaje como completo y vuelve a planear' },
-    'dashboard.activeTrip.endConfirm': { en: 'Mark this trip as complete?\n\nYou can review your trip log and journal entries afterward.',
-                                         es: '¿Marcar este viaje como completo?\n\nDespués puedes revisar tu registro y diario del viaje.' },
+    'dashboard.hero.action.resumeTip': {
+      en: 'No saved draft — start a new trip to begin',
+      es: 'No hay borrador — empieza un nuevo viaje'
+    },
+    'dashboard.activeTrip.title': { en: '🗺️ Trip in progress', es: '🗺️ Viaje en curso' },
+    'dashboard.activeTrip.sub': {
+      en: 'Your trip is active — check the briefing, pack your gear, or add journal entries.',
+      es: 'Tu viaje está activo — revisa el briefing, prepara tu equipo o añade entradas al diario.'
+    },
+    'dashboard.activeTrip.cta': { en: 'Resume Trip', es: 'Reanudar Viaje' },
+    'dashboard.activeTrip.end': { en: 'End trip', es: 'Finalizar Viaje' },
+    'dashboard.activeTrip.endTitle': {
+      en: 'Mark the trip complete and return to planning',
+      es: 'Marca el viaje como completo y vuelve a planear'
+    },
+    'dashboard.activeTrip.endConfirm': {
+      en: 'Mark this trip as complete?\n\nYou can review your trip log and journal entries afterward.',
+      es: '¿Marcar este viaje como completo?\n\nDespués puedes revisar tu registro y diario del viaje.'
+    },
 
     // ── Quick Action widget (P2.1 closeout) ─────────────────────────
     // ── Conditions widget (P2.1 closeout) ──────────────────────────
-    'dashboard.widget.conditions.title':     { en: "Today's Conditions",                     es: 'Condiciones de hoy' },
-    'dashboard.widget.conditions.empty':     { en: 'Set home location to see conditions',     es: 'Configura tu ubicación base para ver el clima' },
-    'dashboard.widget.conditions.emptyCta':  { en: '📍 Set Location',                        es: '📍 Configurar ubicación' },
-    'dashboard.widget.conditions.cell.wind': { en: 'Wind',                                   es: 'Viento' },
-    'dashboard.widget.conditions.cell.rain': { en: 'Rain',                                   es: 'Lluvia' },
-    'dashboard.widget.conditions.cell.uv':   { en: 'UV',                                     es: 'UV' },
-    'dashboard.widget.conditions.cell.sun':  { en: 'Sun',                                    es: 'Sol' },
+    'dashboard.widget.conditions.title': { en: "Today's Conditions", es: 'Condiciones de hoy' },
+    'dashboard.widget.conditions.empty': { en: 'Set home location to see conditions', es: 'Configura tu ubicación base para ver el clima' },
+    'dashboard.widget.conditions.emptyCta': { en: '📍 Set Location', es: '📍 Configurar ubicación' },
+    'dashboard.widget.conditions.cell.wind': { en: 'Wind', es: 'Viento' },
+    'dashboard.widget.conditions.cell.rain': { en: 'Rain', es: 'Lluvia' },
+    'dashboard.widget.conditions.cell.uv': { en: 'UV', es: 'UV' },
+    'dashboard.widget.conditions.cell.sun': { en: 'Sun', es: 'Sol' },
 
     // D.11 PR-N — Trip History widget (consolidates RecentActivity + LastAdventure)
-    'dashboard.widget.tripHistory.title':     { en: 'Trip History',                es: 'Historial de Viajes' },
-    'dashboard.widget.tripHistory.meta':      { en: 'Recent activity',             es: 'Actividad reciente' },
-    'dashboard.widget.tripHistory.empty':     { en: 'Your trip timeline will appear here.', es: 'Tu línea de tiempo aparecerá aquí.' },
-    'dashboard.widget.tripHistory.emptyCta':  { en: '🚀 Plan a trip →',            es: '🚀 Planear un viaje →' },
+    'dashboard.widget.tripHistory.title': { en: 'Trip History', es: 'Historial de Viajes' },
+    'dashboard.widget.tripHistory.meta': { en: 'Recent activity', es: 'Actividad reciente' },
+    'dashboard.widget.tripHistory.empty': { en: 'Your trip timeline will appear here.', es: 'Tu línea de tiempo aparecerá aquí.' },
+    'dashboard.widget.tripHistory.emptyCta': { en: '🚀 Plan a trip →', es: '🚀 Planear un viaje →' },
 
     // ── Last Adventure widget (P2.1 closeout) ──────────────────────
-    'dashboard.widget.lastAdventure.title':      { en: 'Last Adventure',          es: 'Última Aventura' },
-    'dashboard.widget.lastAdventure.empty':      { en: 'Your first adventure awaits.', es: 'Tu primera aventura te espera.' },
-    'dashboard.widget.lastAdventure.emptyCta':   { en: '🚀 Plan Trip →',           es: '🚀 Planear Viaje →' },
-    'dashboard.widget.lastAdventure.km':         { en: 'km',                      es: 'km' },
-    'dashboard.widget.lastAdventure.elev':       { en: '↑',                       es: '↑' },
-    'dashboard.widget.lastAdventure.weight':     { en: 'base',                    es: 'base' },
+    'dashboard.widget.lastAdventure.title': { en: 'Last Adventure', es: 'Última Aventura' },
+    'dashboard.widget.lastAdventure.empty': { en: 'Your first adventure awaits.', es: 'Tu primera aventura te espera.' },
+    'dashboard.widget.lastAdventure.emptyCta': { en: '🚀 Plan Trip →', es: '🚀 Planear Viaje →' },
+    'dashboard.widget.lastAdventure.km': { en: 'km', es: 'km' },
+    'dashboard.widget.lastAdventure.elev': { en: '↑', es: '↑' },
+    'dashboard.widget.lastAdventure.weight': { en: 'base', es: 'base' },
 
     // ── Inspiration widget (P2.2 closeout) ────────────────────────
-    'dashboard.widget.inspiration.title': { en: 'Inspiration',          es: 'Inspiración' },
-    'dashboard.widget.inspiration.meta':  { en: 'Curated for you · PRO', es: 'Curado para ti · PRO' },
-    'dashboard.widget.inspiration.cta':   { en: 'View Trip Inspiration →', es: 'Ver Inspiración de Viaje →' },
+    'dashboard.widget.inspiration.title': { en: 'Inspiration', es: 'Inspiración' },
+    'dashboard.widget.inspiration.meta': { en: 'Curated for you · PRO', es: 'Curado para ti · PRO' },
+    'dashboard.widget.inspiration.cta': { en: 'View Trip Inspiration →', es: 'Ver Inspiración de Viaje →' },
 
     // ── Lifetime Stats widget (P2.2 closeout) ─────────────────────
-    'dashboard.widget.stats.title':     { en: 'Lifetime Stats', es: 'Estadísticas de por vida' },
-    'dashboard.widget.stats.distance':  { en: 'Total distance', es: 'Distancia total' },
+    'dashboard.widget.stats.title': { en: 'Lifetime Stats', es: 'Estadísticas de por vida' },
+    'dashboard.widget.stats.distance': { en: 'Total distance', es: 'Distancia total' },
     'dashboard.widget.stats.elevation': { en: 'Total elevation', es: 'Elevación total' },
-    'dashboard.widget.stats.longest':   { en: 'Longest trip',    es: 'Viaje más largo' },
-    'dashboard.widget.stats.weight':    { en: 'Avg base weight', es: 'Peso base prom.' },
-    'dashboard.widget.stats.unit.km':    { en: 'km',              es: 'km' },
-    'dashboard.widget.stats.unit.m':     { en: 'm',               es: 'm' },
-    'dashboard.widget.stats.unit.kg':    { en: 'kg',              es: 'kg' },
+    'dashboard.widget.stats.longest': { en: 'Longest trip', es: 'Viaje más largo' },
+    'dashboard.widget.stats.weight': { en: 'Avg base weight', es: 'Peso base prom.' },
+    'dashboard.widget.stats.unit.km': { en: 'km', es: 'km' },
+    'dashboard.widget.stats.unit.m': { en: 'm', es: 'm' },
+    'dashboard.widget.stats.unit.kg': { en: 'kg', es: 'kg' },
 
     // ── Recent Activity widget (P2.2 closeout) ────────────────────
-    'dashboard.widget.activity.title':    { en: 'Recent Activity', es: 'Actividad Reciente' },
-    'dashboard.widget.activity.meta':     { en: 'Last 7 days',      es: 'Últimos 7 días' },
-    'dashboard.widget.activity.empty':    { en: 'Your activity will appear here once you log your first trip.', es: 'Tu actividad aparecerá aquí cuando registres tu primer viaje.' },
-    'dashboard.widget.activity.emptyCta': { en: '🚀 Plan Trip →',   es: '🚀 Planear Viaje →' },
+    'dashboard.widget.activity.title': { en: 'Recent Activity', es: 'Actividad Reciente' },
+    'dashboard.widget.activity.meta': { en: 'Last 7 days', es: 'Últimos 7 días' },
+    'dashboard.widget.activity.empty': { en: 'Your activity will appear here once you log your first trip.', es: 'Tu actividad aparecerá aquí cuando registres tu primer viaje.' },
+    'dashboard.widget.activity.emptyCta': { en: '🚀 Plan Trip →', es: '🚀 Planear Viaje →' },
 
     // ── P2.4 polish — canvas head (title + 4 filter pills + Customize) ───
-    'dashboard.canvas.title':           { en: 'Dashboard',         es: 'Tablero' },
-    'dashboard.canvas.filter.all':      { en: 'All',               es: 'Todo' },
-    'dashboard.canvas.filter.cond':     { en: 'Conditions',        es: 'Condiciones' },
-    'dashboard.canvas.filter.gear':     { en: 'Gear',              es: 'Equipo' },
-    'dashboard.canvas.filter.activity': { en: 'Activity',          es: 'Actividad' },
-    'dashboard.canvas.customize':       { en: '⚙️ Customize',    es: '⚙️ Personalizar' },
+    'dashboard.canvas.title': { en: 'Dashboard', es: 'Tablero' },
+    'dashboard.canvas.filter.all': { en: 'All', es: 'Todo' },
+    'dashboard.canvas.filter.cond': { en: 'Conditions', es: 'Condiciones' },
+    'dashboard.canvas.filter.gear': { en: 'Gear', es: 'Equipo' },
+    'dashboard.canvas.filter.activity': { en: 'Activity', es: 'Actividad' },
+    'dashboard.canvas.customize': { en: '⚙️ Customize', es: '⚙️ Personalizar' },
 
     // ── Active-trip widgets (shown when a trip is in progress) ───
-    'dashboard.widget.tripPrep.title':    { en: 'Active Trip',          es: 'Viaje Activo' },
-    'dashboard.widget.tripPrep.departs':  { en: 'Departs in',           es: 'Sale en' },
-    'dashboard.widget.tripPrep.trailhead':{ en: 'Trailhead now',        es: 'Ahora en trailhead' },
-    'dashboard.widget.tripPrep.milestone':{ en: 'Next milestone',      es: 'Próximo hito' },
-    'dashboard.widget.tripPrep.gearCheck':{ en: 'Gear check',          es: 'Revisión de equipo' },
-    'dashboard.widget.tripPrep.reviewCta':{ en: '⚠ Review gear check', es: '⚠ Revisar equipo' },
-    'dashboard.widget.tripQuick.title':   { en: 'Trip workspace',       es: 'Espacio del viaje' },
+    'dashboard.widget.tripPrep.title': { en: 'Active Trip', es: 'Viaje Activo' },
+    'dashboard.widget.tripPrep.departs': { en: 'Departs in', es: 'Sale en' },
+    'dashboard.widget.tripPrep.trailhead': { en: 'Trailhead now', es: 'Ahora en trailhead' },
+    'dashboard.widget.tripPrep.milestone': { en: 'Next milestone', es: 'Próximo hito' },
+    'dashboard.widget.tripPrep.gearCheck': { en: 'Gear check', es: 'Revisión de equipo' },
+    'dashboard.widget.tripPrep.reviewCta': { en: '⚠ Review gear check', es: '⚠ Revisar equipo' },
+    'dashboard.widget.tripQuick.title': { en: 'Trip workspace', es: 'Espacio del viaje' },
 
     // ── Tips widget (the "Today's Tips" onboarding widget) ─────────
-    'dashboard.widget.tips.title':     { en: "Today's Tips",            es: 'Consejos de Hoy' },
-    'dashboard.widget.tips.card1Title':{ en: 'Start with a preset',     es: 'Empieza con un plan' },
-    'dashboard.widget.tips.card1Sub':  { en: 'Browse curated trip templates to get going fast.', es: 'Explora plantillas de viaje para empezar rápido.' },
-    'dashboard.widget.tips.card2Title':{ en: 'Set your home base',      es: 'Configura tu base' },
-    'dashboard.widget.tips.card2Sub':  { en: 'Enable local weather, sunrise, and nearby trailheads.', es: 'Activa el clima local, amanecer y senderos cercanos.' },
-    'dashboard.widget.tips.card3Title':{ en: 'Add an API key',          es: 'Añade una clave API' },
-    'dashboard.widget.tips.card3Sub':  { en: 'Unlock live forecasts and map tiles for your trips.', es: 'Desbloquea pronósticos en vivo y mapas para tus viajes.' },
+    'dashboard.widget.tips.title': { en: "Today's Tips", es: 'Consejos de Hoy' },
+    'dashboard.widget.tips.card1Title': { en: 'Start with a preset', es: 'Empieza con un plan' },
+    'dashboard.widget.tips.card1Sub': { en: 'Browse curated trip templates to get going fast.', es: 'Explora plantillas de viaje para empezar rápido.' },
+    'dashboard.widget.tips.card2Title': { en: 'Set your home base', es: 'Configura tu base' },
+    'dashboard.widget.tips.card2Sub': { en: 'Enable local weather, sunrise, and nearby trailheads.', es: 'Activa el clima local, amanecer y senderos cercanos.' },
+    'dashboard.widget.tips.card3Title': { en: 'Add an API key', es: 'Añade una clave API' },
+    'dashboard.widget.tips.card3Sub': { en: 'Unlock live forecasts and map tiles for your trips.', es: 'Desbloquea pronósticos en vivo y mapas para tus viajes.' },
 
     // ── Sponsor widget (the "Enjoying Trip Dialed?" support card) ───
-    'dashboard.widget.sponsor.title': { en: 'Enjoying Trip Dialed?',                 es: '¿Disfrutas Trip Dialed?' },
-    'dashboard.widget.sponsor.body':  { en: 'Buy me a coffee to keep the forecasts and gear logic running.', es: 'Cómprame un café para mantener los pronósticos y la lógica de equipo funcionando.' },
-    'dashboard.widget.sponsor.cta':   { en: '☕ Support',                            es: '☕ Apoyar' },
-    'dashboard.widget.sponsor.url':   { en: 'https://www.buymeacoffee.com/tripdialed', es: 'https://www.buymeacoffee.com/tripdialed' },
+    'dashboard.widget.sponsor.title': { en: 'Enjoying Trip Dialed?', es: '¿Disfrutas Trip Dialed?' },
+    'dashboard.widget.sponsor.body': { en: 'Buy me a coffee to keep the forecasts and gear logic running.', es: 'Cómprame un café para mantener los pronósticos y la lógica de equipo funcionando.' },
+    'dashboard.widget.sponsor.cta': { en: '☕ Support', es: '☕ Apoyar' },
+    'dashboard.widget.sponsor.url': { en: 'https://www.buymeacoffee.com/tripdialed', es: 'https://www.buymeacoffee.com/tripdialed' },
 
     // ── Preferences — language switch confirmation toast ────────────
-    'preferences.language.switchedToEn': { en: 'Language changed to English.',  es: 'Idioma cambiado a Inglés.' },
-    'preferences.language.switchedToEs': { en: 'Language changed to Spanish.',  es: 'Idioma cambiado a Español.' },
+    'preferences.language.switchedToEn': { en: 'Language changed to English.', es: 'Idioma cambiado a Inglés.' },
+    'preferences.language.switchedToEs': { en: 'Language changed to Spanish.', es: 'Idioma cambiado a Español.' },
 
     // ── Discovery panel (inspector slot) ──────────────────────────
-    'discovery.hero.heading':      { en: 'Discover', es: 'Descubrir' },
-    'discovery.hero.subtitle':     { en: 'Find amazing outdoor spots near your home base', es: 'Encuentra lugares increíbles cerca de tu base' },
-    'discovery.hero.ctaLabel':     { en: 'Discover Near', es: 'Descubrir Cerca de' },
-    'discovery.hero.ctaHint':      { en: 'Search the surrounding area for hidden gems', es: 'Explora los alrededores en busca de joyas ocultas' },
-    'discovery.condensed.title':   { en: 'Discovery', es: 'Descubrimiento' },
-    'discovery.condensed.empty':   { en: 'No saved destinations', es: 'Sin destinos guardados' },
-    'discovery.condensed.seeAll':  { en: 'See All', es: 'Ver Todo' },
+    'discovery.hero.heading': { en: 'Discover', es: 'Descubrir' },
+    'discovery.hero.subtitle': { en: 'Find amazing outdoor spots near your home base', es: 'Encuentra lugares increíbles cerca de tu base' },
+    'discovery.hero.ctaLabel': { en: 'Discover Near', es: 'Descubrir Cerca de' },
+    'discovery.hero.ctaHint': { en: 'Search the surrounding area for hidden gems', es: 'Explora los alrededores en busca de joyas ocultas' },
+    'discovery.condensed.title': { en: 'Discovery', es: 'Descubrimiento' },
+    'discovery.condensed.empty': { en: 'No saved destinations', es: 'Sin destinos guardados' },
+    'discovery.condensed.seeAll': { en: 'See All', es: 'Ver Todo' },
     'discovery.condensed.seeAllHint': { en: 'Tap to explore full map & filters', es: 'Toca para explorar mapa completo y filtros' },
-    'discovery.search.placeholder':{ en: 'Search destinations…', es: 'Buscar destinos…' },
-    'discovery.search.clear':      { en: 'Clear search', es: 'Limpiar búsqueda' },
-    'discovery.sort.nearest':      { en: 'Nearest', es: 'Más Cercano' },
-    'discovery.sort.farthest':     { en: 'Farthest', es: 'Más Lejano' },
-    'discovery.sort.nameAsc':      { en: 'Name A–Z', es: 'Nombre A–Z' },
-    'discovery.sort.nameDesc':     { en: 'Name Z–A', es: 'Nombre Z–A' },
-    'discovery.view.grid':         { en: 'Grid view', es: 'Vista cuadrícula' },
-    'discovery.view.list':         { en: 'List view', es: 'Vista lista' },
-    'discovery.chip.all':          { en: 'All', es: 'Todo' },
-    'discovery.radius.all':        { en: 'All', es: 'Todo' },
-    'discovery.empty.title':       { en: 'No saved destinations', es: 'Sin destinos guardados' },
-    'discovery.empty.sub':         { en: 'Explore the map or trip planner to save your first adventure spot.', es: 'Explora el mapa o el planificador de viajes para guardar tu primer destino.' },
-    'discovery.empty.cta':         { en: 'Open Map', es: 'Abrir Mapa' },
-    'discovery.noMatch.title':     { en: 'No destinations match', es: 'Sin resultados' },
-    'discovery.noMatch.sub':       { en: 'Try adjusting your filters or search term.', es: 'Intenta ajustar los filtros o el término de búsqueda.' },
-    'discovery.noMatch.clear':     { en: 'Clear Filters', es: 'Limpiar Filtros' },
-    'discovery.preview.placeholder':{ en: 'Hover or click a destination to preview it here', es: 'Pasa el cursor o haz clic en un destino para previsualizarlo' },
-    'discovery.preview.fromHome':  { en: 'from home', es: 'desde casa' },
-    'discovery.preview.planTrip':  { en: 'Plan Trip Here', es: 'Planear Viaje Aquí' },
-    'discovery.preview.viewMap':   { en: 'View on Map', es: 'Ver en Mapa' },
-    'discovery.footer.showing':    { en: 'Showing', es: 'Mostrando' },
-    'discovery.footer.of':         { en: 'of', es: 'de' },
-    'discovery.footer.destination':{ en: 'destination', es: 'destino' },
-    'discovery.footer.destinations':{ en: 'destinations', es: 'destinos' },
-    'discovery.footer.ready':      { en: 'Ready', es: 'Listo' },
-    'discovery.back':              { en: 'Back to condensed view', es: 'Volver a vista compacta' },
-    'discovery.back.aria':         { en: 'Back', es: 'Atrás' },
-    'discovery.spot':              { en: 'spot', es: 'lugar' },
-    'discovery.spots':             { en: 'spots', es: 'lugares' },
-    'discovery.within30km':        { en: 'within 30 km', es: 'en 30 km' },
-    'discovery.nearby':            { en: 'nearby', es: 'cercanos' },
-    'discovery.savedLocation':     { en: 'saved location', es: 'ubicación guardada' },
-    'discovery.savedLocations':    { en: 'saved locations', es: 'ubicaciones guardadas' },
-    'discovery.radius.needHome':   { en: 'Set a home location to use distance filters', es: 'Configura tu ubicación base para usar filtros de distancia' },
-    'discovery.noHome.title':      { en: 'Set your home location', es: 'Configura tu ubicación base' },
-    'discovery.noHome.sub':        { en: 'Set a home base to discover outdoor spots nearby and see distance filters.', es: 'Configura una base para descubrir lugares cercanos y ver filtros de distancia.' },
-    'discovery.noHome.cta':         { en: 'Set Location', es: 'Configurar Ubicación' },
+    'discovery.search.placeholder': { en: 'Search destinations…', es: 'Buscar destinos…' },
+    'discovery.search.clear': { en: 'Clear search', es: 'Limpiar búsqueda' },
+    'discovery.sort.nearest': { en: 'Nearest', es: 'Más Cercano' },
+    'discovery.sort.farthest': { en: 'Farthest', es: 'Más Lejano' },
+    'discovery.sort.nameAsc': { en: 'Name A–Z', es: 'Nombre A–Z' },
+    'discovery.sort.nameDesc': { en: 'Name Z–A', es: 'Nombre Z–A' },
+    'discovery.view.grid': { en: 'Grid view', es: 'Vista cuadrícula' },
+    'discovery.view.list': { en: 'List view', es: 'Vista lista' },
+    'discovery.chip.all': { en: 'All', es: 'Todo' },
+    'discovery.radius.all': { en: 'All', es: 'Todo' },
+    'discovery.empty.title': { en: 'No saved destinations', es: 'Sin destinos guardados' },
+    'discovery.empty.sub': { en: 'Explore the map or trip planner to save your first adventure spot.', es: 'Explora el mapa o el planificador de viajes para guardar tu primer destino.' },
+    'discovery.empty.cta': { en: 'Open Map', es: 'Abrir Mapa' },
+    'discovery.noMatch.title': { en: 'No destinations match', es: 'Sin resultados' },
+    'discovery.noMatch.sub': { en: 'Try adjusting your filters or search term.', es: 'Intenta ajustar los filtros o el término de búsqueda.' },
+    'discovery.noMatch.clear': { en: 'Clear Filters', es: 'Limpiar Filtros' },
+    'discovery.preview.placeholder': { en: 'Hover or click a destination to preview it here', es: 'Pasa el cursor o haz clic en un destino para previsualizarlo' },
+    'discovery.preview.fromHome': { en: 'from home', es: 'desde casa' },
+    'discovery.preview.planTrip': { en: 'Plan Trip Here', es: 'Planear Viaje Aquí' },
+    'discovery.preview.viewMap': { en: 'View on Map', es: 'Ver en Mapa' },
+    'discovery.footer.showing': { en: 'Showing', es: 'Mostrando' },
+    'discovery.footer.of': { en: 'of', es: 'de' },
+    'discovery.footer.destination': { en: 'destination', es: 'destino' },
+    'discovery.footer.destinations': { en: 'destinations', es: 'destinos' },
+    'discovery.footer.ready': { en: 'Ready', es: 'Listo' },
+    'discovery.back': { en: 'Back to condensed view', es: 'Volver a vista compacta' },
+    'discovery.back.aria': { en: 'Back', es: 'Atrás' },
+    'discovery.spot': { en: 'spot', es: 'lugar' },
+    'discovery.spots': { en: 'spots', es: 'lugares' },
+    'discovery.within30km': { en: 'within 30 km', es: 'en 30 km' },
+    'discovery.nearby': { en: 'nearby', es: 'cercanos' },
+    'discovery.savedLocation': { en: 'saved location', es: 'ubicación guardada' },
+    'discovery.savedLocations': { en: 'saved locations', es: 'ubicaciones guardadas' },
+    'discovery.radius.needHome': { en: 'Set a home location to use distance filters', es: 'Configura tu ubicación base para usar filtros de distancia' },
+    'discovery.noHome.title': { en: 'Set your home location', es: 'Configura tu ubicación base' },
+    'discovery.noHome.sub': { en: 'Set a home base to discover outdoor spots nearby and see distance filters.', es: 'Configura una base para descubrir lugares cercanos y ver filtros de distancia.' },
+    'discovery.noHome.cta': { en: 'Set Location', es: 'Configurar Ubicación' },
 
     // ── Favourites panel (inspector slot) ─────────────────────────
-    'favourites.header.title':     { en: 'Favourites', es: 'Favoritos' },
-    'favourites.header.add':       { en: 'Add', es: 'Añadir' },
-    'favourites.search.placeholder':{ en: 'Search favourites…', es: 'Buscar favoritos…' },
-    'favourites.sort.nameAsc':     { en: 'Name A–Z', es: 'Nombre A–Z' },
-    'favourites.sort.nameDesc':    { en: 'Name Z–A', es: 'Nombre Z–A' },
-    'favourites.sort.nearest':     { en: 'Nearest', es: 'Más Cercano' },
-    'favourites.sort.farthest':    { en: 'Farthest', es: 'Más Lejano' },
-    'favourites.view.grid':        { en: 'Grid view', es: 'Vista cuadrícula' },
-    'favourites.view.list':        { en: 'List view', es: 'Vista lista' },
-    'favourites.chip.all':         { en: 'All', es: 'Todo' },
-    'favourites.empty.title':      { en: 'No favourites saved', es: 'Sin favoritos guardados' },
-    'favourites.empty.sub':        { en: 'Save locations from the map or trip planner to build your favourites list.', es: 'Guarda ubicaciones desde el mapa o planificador para crear tu lista de favoritos.' },
-    'favourites.empty.cta':        { en: 'Add your first favourite', es: 'Añade tu primer favorito' },
-    'favourites.noMatch.title':    { en: 'No favourites match', es: 'Sin resultados' },
-    'favourites.noMatch.sub':      { en: 'Try adjusting your filters or search term.', es: 'Intenta ajustar los filtros o el término de búsqueda.' },
-    'favourites.noMatch.clear':    { en: 'Clear Filters', es: 'Limpiar Filtros' },
-    'favourites.preview.placeholder':{ en: 'Hover or click a favourite to preview it here', es: 'Pasa el cursor o haz clic en un favorito para previsualizarlo' },
+    'favourites.header.title': { en: 'Favourites', es: 'Favoritos' },
+    'favourites.header.add': { en: 'Add', es: 'Añadir' },
+    'favourites.search.placeholder': { en: 'Search favourites…', es: 'Buscar favoritos…' },
+    'favourites.sort.nameAsc': { en: 'Name A–Z', es: 'Nombre A–Z' },
+    'favourites.sort.nameDesc': { en: 'Name Z–A', es: 'Nombre Z–A' },
+    'favourites.sort.nearest': { en: 'Nearest', es: 'Más Cercano' },
+    'favourites.sort.farthest': { en: 'Farthest', es: 'Más Lejano' },
+    'favourites.view.grid': { en: 'Grid view', es: 'Vista cuadrícula' },
+    'favourites.view.list': { en: 'List view', es: 'Vista lista' },
+    'favourites.chip.all': { en: 'All', es: 'Todo' },
+    'favourites.empty.title': { en: 'No favourites saved', es: 'Sin favoritos guardados' },
+    'favourites.empty.sub': { en: 'Save locations from the map or trip planner to build your favourites list.', es: 'Guarda ubicaciones desde el mapa o planificador para crear tu lista de favoritos.' },
+    'favourites.empty.cta': { en: 'Add your first favourite', es: 'Añade tu primer favorito' },
+    'favourites.noMatch.title': { en: 'No favourites match', es: 'Sin resultados' },
+    'favourites.noMatch.sub': { en: 'Try adjusting your filters or search term.', es: 'Intenta ajustar los filtros o el término de búsqueda.' },
+    'favourites.noMatch.clear': { en: 'Clear Filters', es: 'Limpiar Filtros' },
+    'favourites.preview.placeholder': { en: 'Hover or click a favourite to preview it here', es: 'Pasa el cursor o haz clic en un favorito para previsualizarlo' },
     'favourites.preview.fromHome': { en: 'from home', es: 'desde casa' },
-    'favourites.preview.edit':     { en: 'Edit', es: 'Editar' },
-    'favourites.preview.delete':   { en: 'Delete', es: 'Eliminar' },
+    'favourites.preview.edit': { en: 'Edit', es: 'Editar' },
+    'favourites.preview.delete': { en: 'Delete', es: 'Eliminar' },
     'favourites.drawer.editTitle': { en: 'Edit Favourite', es: 'Editar Favorito' },
-    'favourites.drawer.addTitle':  { en: 'Add location', es: 'Añadir ubicación' },
-    'favourites.drawer.newFav':    { en: 'New favourite', es: 'Nuevo favorito' },
-    'favourites.drawer.select':    { en: 'Select a favourite', es: 'Selecciona un favorito' },
-    'favourites.drawer.details':   { en: 'Details', es: 'Detalles' },
-    'favourites.drawer.name':      { en: 'Name', es: 'Nombre' },
-    'favourites.drawer.region':    { en: 'Region', es: 'Región' },
-    'favourites.drawer.latitude':  { en: 'Latitude', es: 'Latitud' },
+    'favourites.drawer.addTitle': { en: 'Add location', es: 'Añadir ubicación' },
+    'favourites.drawer.newFav': { en: 'New favourite', es: 'Nuevo favorito' },
+    'favourites.drawer.select': { en: 'Select a favourite', es: 'Selecciona un favorito' },
+    'favourites.drawer.details': { en: 'Details', es: 'Detalles' },
+    'favourites.drawer.name': { en: 'Name', es: 'Nombre' },
+    'favourites.drawer.region': { en: 'Region', es: 'Región' },
+    'favourites.drawer.latitude': { en: 'Latitude', es: 'Latitud' },
     'favourites.drawer.longitude': { en: 'Longitude', es: 'Longitud' },
-    'favourites.drawer.tags':      { en: 'Tags', es: 'Etiquetas' },
-    'favourites.drawer.tagsHint':  { en: 'Tags (comma separated)', es: 'Etiquetas (separadas por comas)' },
+    'favourites.drawer.tags': { en: 'Tags', es: 'Etiquetas' },
+    'favourites.drawer.tagsHint': { en: 'Tags (comma separated)', es: 'Etiquetas (separadas por comas)' },
     'favourites.drawer.wikipedia': { en: 'Wikipedia', es: 'Wikipedia' },
-    'favourites.drawer.notes':     { en: 'Notes', es: 'Notas' },
+    'favourites.drawer.notes': { en: 'Notes', es: 'Notas' },
     'favourites.drawer.notesHint': { en: 'Add notes…', es: 'Añadir notas…' },
-    'favourites.drawer.cancel':    { en: 'Cancel', es: 'Cancelar' },
-    'favourites.drawer.save':      { en: 'Save', es: 'Guardar' },
-    'favourites.drawer.delete':    { en: 'Delete', es: 'Eliminar' },
-    'favourites.drawer.back':      { en: 'Back', es: 'Atrás' },
-    'favourites.drawer.close':     { en: 'Close', es: 'Cerrar' },
-    'favourites.footer.showing':   { en: 'Showing', es: 'Mostrando' },
-    'favourites.footer.of':        { en: 'of', es: 'de' },
+    'favourites.drawer.cancel': { en: 'Cancel', es: 'Cancelar' },
+    'favourites.drawer.save': { en: 'Save', es: 'Guardar' },
+    'favourites.drawer.delete': { en: 'Delete', es: 'Eliminar' },
+    'favourites.drawer.back': { en: 'Back', es: 'Atrás' },
+    'favourites.drawer.close': { en: 'Close', es: 'Cerrar' },
+    'favourites.footer.showing': { en: 'Showing', es: 'Mostrando' },
+    'favourites.footer.of': { en: 'of', es: 'de' },
     'favourites.footer.favourite': { en: 'favourite', es: 'favorito' },
-    'favourites.footer.favourites':{ en: 'favourites', es: 'favoritos' },
-    'favourites.footer.saved':     { en: 'saved location', es: 'ubicación guardada' },
-    'favourites.footer.savedPlural':{ en: 'saved locations', es: 'ubicaciones guardadas' },
-    'favourites.delete.confirm':   { en: 'Remove "{name}" from favourites?', es: '¿Eliminar "{name}" de favoritos?' },
+    'favourites.footer.favourites': { en: 'favourites', es: 'favoritos' },
+    'favourites.footer.saved': { en: 'saved location', es: 'ubicación guardada' },
+    'favourites.footer.savedPlural': { en: 'saved locations', es: 'ubicaciones guardadas' },
+    'favourites.delete.confirm': { en: 'Remove "{name}" from favourites?', es: '¿Eliminar "{name}" de favoritos?' },
     'favourites.delete.permanent': { en: 'Remove "{name}" permanently?', es: '¿Eliminar "{name}" permanentemente?' },
-    'favourites.delete.removed':   { en: 'Removed "{name}"', es: '"{name}" eliminado' },
-    'favourites.save.saved':       { en: 'Saved "{name}"', es: '"{name}" guardado' },
-    'favourites.add.added':        { en: 'Added "{name}"', es: '"{name}" añadido' },
-    'favourites.card.edit':        { en: 'Edit', es: 'Editar' },
-    'favourites.card.delete':      { en: 'Delete', es: 'Eliminar' },
-    'favourites.backToDesigner':   { en: 'Back to Trip Designer', es: 'Volver al Planificador' },
-    'favourites.wikipedia':        { en: 'Wikipedia', es: 'Wikipedia' },    'favourites.card.location':   { en: 'Location', es: 'Ubicación' },
+    'favourites.delete.removed': { en: 'Removed "{name}"', es: '"{name}" eliminado' },
+    'favourites.save.saved': { en: 'Saved "{name}"', es: '"{name}" guardado' },
+    'favourites.add.added': { en: 'Added "{name}"', es: '"{name}" añadido' },
+    'favourites.card.edit': { en: 'Edit', es: 'Editar' },
+    'favourites.card.delete': { en: 'Delete', es: 'Eliminar' },
+    'favourites.backToDesigner': { en: 'Back to Trip Designer', es: 'Volver al Planificador' },
+    'favourites.wikipedia': { en: 'Wikipedia', es: 'Wikipedia' }, 'favourites.card.location': { en: 'Location', es: 'Ubicación' },
     // ── Favourites condensed view (rail panel) ─────────────────────────
-    'favourites.condensed.title':     { en: 'Favourites', es: 'Favoritos' },
-    'favourites.condensed.saved':     { en: 'saved', es: 'guardados' },
-    'favourites.condensed.empty':     { en: 'No favourites yet', es: 'Sin favoritos aún' },
-    'favourites.condensed.seeAll':    { en: 'Open All', es: 'Abrir Todos' },
+    'favourites.condensed.title': { en: 'Favourites', es: 'Favoritos' },
+    'favourites.condensed.saved': { en: 'saved', es: 'guardados' },
+    'favourites.condensed.empty': { en: 'No favourites yet', es: 'Sin favoritos aún' },
+    'favourites.condensed.seeAll': { en: 'Open All', es: 'Abrir Todos' },
     'favourites.condensed.favourite': { en: 'favourite', es: 'favorito' },
-    'favourites.condensed.favourites':{ en: 'favourites', es: 'favoritos' },
+    'favourites.condensed.favourites': { en: 'favourites', es: 'favoritos' },
   });
 </script>

@@ -50,6 +50,7 @@
     display: none;
     cursor: default;
   }
+
   #floating-gear-checklist-widget.fw-visible {
     display: block;
   }
@@ -67,16 +68,23 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
-  .fgc-header:active { cursor: grabbing; }
-  .fgc-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .fgc-header:active {
+    cursor: grabbing;
+  }
+
+  .fgc-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
 
   .fgc-pill {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
   }
+
   .fgc-title {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 750;
     font-size: 12px;
     text-transform: uppercase;
@@ -104,15 +112,21 @@
     transition: color 0.2s ease, background 0.2s ease;
     flex-shrink: 0;
   }
+
   .fgc-pin-btn:hover {
     color: rgba(255, 255, 255, 0.8);
     background: rgba(255, 255, 255, 0.06);
   }
+
   .fgc-pin-btn:focus-visible {
     outline: 2px solid #06b6d4;
     outline-offset: 2px;
   }
-  .fgc-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+
+  .fgc-pin-btn.is-pinned {
+    color: #f59e0b;
+    transform: rotate(-15deg);
+  }
 
   .fgc-body {
     padding: 12px 14px 6px;
@@ -136,13 +150,18 @@
     transition: opacity 0.2s ease;
     border-radius: 0 0 14px 0;
   }
+
   #floating-gear-checklist-widget:hover .fgc-resize-handle,
   #floating-gear-checklist-widget.fw-dragging .fgc-resize-handle {
     opacity: 1;
   }
-  .fgc-resize-handle:hover { background: rgba(6, 182, 212, 0.1); }
+
+  .fgc-resize-handle:hover {
+    background: rgba(6, 182, 212, 0.1);
+  }
 
   @media (prefers-reduced-motion: reduce) {
+
     #floating-gear-checklist-widget,
     .fgc-pin-btn,
     .fgc-resize-handle {
@@ -152,18 +171,11 @@
   }
 </style>
 
-<aside id="floating-gear-checklist-widget"
-       class="fw-widget"
-       role="complementary"
-       aria-label="Gear Checklist">
+<aside id="floating-gear-checklist-widget" class="fw-widget" role="complementary" aria-label="Gear Checklist">
   <div class="fgc-header fw-header">
     <span class="fgc-pill" aria-hidden="true">🎒</span>
-    <h3 class="fgc-title"
-        data-i18n="dashboard.gearChecklist.title">GEAR CHECKLIST</h3>
-    <button class="fgc-pin-btn fw-pin-btn"
-            type="button"
-            title="Pin widget position"
-            aria-label="Pin widget position">
+    <h3 class="fgc-title" data-i18n="dashboard.gearChecklist.title">GEAR CHECKLIST</h3>
+    <button class="fgc-pin-btn fw-pin-btn" type="button" title="Pin widget position" aria-label="Pin widget position">
       <span aria-hidden="true">📌</span>
     </button>
   </div>
@@ -173,7 +185,9 @@
       <div class="db-checklist-item">
         <div class="db-checklist-left">
           <div class="db-checklist-checkbox checked">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
           </div>
           <span class="db-checklist-name">Double-walled Tent</span>
         </div>
@@ -182,7 +196,9 @@
       <div class="db-checklist-item">
         <div class="db-checklist-left">
           <div class="db-checklist-checkbox checked">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
           </div>
           <span class="db-checklist-name">Frameless Backpack</span>
         </div>
@@ -200,7 +216,9 @@
       <div class="db-checklist-item">
         <div class="db-checklist-left">
           <div class="db-checklist-checkbox checked">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
           </div>
           <span class="db-checklist-name">First Aid Kit</span>
         </div>
@@ -209,58 +227,56 @@
     </div>
   </div>
 
-  <div id="fgc-resize-handle"
-       class="fgc-resize-handle fw-resize-handle"
-       title="Drag to resize"
-       aria-label="Drag to resize widget">
+  <div id="fgc-resize-handle" class="fgc-resize-handle fw-resize-handle" title="Drag to resize"
+    aria-label="Drag to resize widget">
     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
     </svg>
   </div>
 </aside>
 
 <script>
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function init() {
-    var widget = document.getElementById('floating-gear-checklist-widget');
-    if (!widget) return;
+    function init() {
+      var widget = document.getElementById('floating-gear-checklist-widget');
+      if (!widget) return;
 
-    var headerEl = document.querySelector('.db-content-header');
-    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
+      var headerEl = document.querySelector('.db-content-header');
+      var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
 
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.init({
-        widget: '#floating-gear-checklist-widget',
-        header: '.fgc-header',
-        resizeHandle: '#fgc-resize-handle',
-        pinButton: '.fgc-pin-btn',
-        accent: '#06b6d4',
-        namespace: 'fgc_widget',
-        defaultSize: 240,
-        minSize: 200,
-        maxSize: 360,
-        keepSquare: false,
-        defaultPinned: true,
-        defaultTop: 640,
-        defaultRight: -1,
-        minTop: minTop,
-        boundary: '.db-content-workspace'
-      });
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.init({
+          widget: '#floating-gear-checklist-widget',
+          header: '.fgc-header',
+          resizeHandle: '#fgc-resize-handle',
+          pinButton: '.fgc-pin-btn',
+          accent: '#06b6d4',
+          namespace: 'fgc_widget',
+          defaultSize: 240,
+          minSize: 200,
+          maxSize: 360,
+          keepSquare: false,
+          defaultPinned: true,
+          defaultTop: 640,
+          defaultRight: -1,
+          minTop: minTop,
+          boundary: '.db-content-workspace'
+        });
+      }
+
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.initVisibility({ widget: widget });
+      }
     }
 
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.initVisibility({ widget: widget });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
     }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+  })();
 </script>

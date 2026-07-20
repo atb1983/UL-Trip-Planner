@@ -74,25 +74,39 @@
 
       /* Glass theme design tokens from mockup */
       --bg-dark: hsl(210, 10%, 8%);
-      --bg-mid:  hsl(210, 15%, 12%);
+      --bg-mid: hsl(210, 15%, 12%);
       --bg-card: hsl(210, 12%, 15%);
       --text-primary: #f8fafc;
       --text-secondary: #94a3b8;
       --text-tertiary: #64748b;
       --warning: #f59e0b;
-      --border-mockup: rgba(255,255,255,0.08);
-      --border-strong: rgba(255,255,255,0.12);
+      --border-mockup: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.12);
       --glass: rgba(15, 23, 42, 0.55);
       --glass-strong: rgba(7, 10, 19, 0.75);
       --radius-sm: 8px;
       --radius: 12px;
       --radius-lg: 16px;
       --radius-xl: 20px;
-      --shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
-      --shadow-hover: 0 12px 30px rgba(6,182,212,0.12);
+      --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.03);
+      --shadow-hover: 0 12px 30px rgba(6, 182, 212, 0.12);
     }
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; min-height: 100%; }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
   </style>
   <!-- Phase 46 9.3.D: minimal loader CSS inlined at top of <head> so the first
      paint shows the spinner without a 200-400ms FOUC window while src/styles/Styles.html
@@ -101,9 +115,28 @@
      race. Order in <head> for 9.3.D + 9.3.B: 9.3.B critical-CSS subset →
      9.3.D loader CSS → src/styles/Styles.html include (parsed last). -->
   <style>
-    .mini-spinner { position: absolute; top: 15px; right: 15px; z-index: 100; width: 32px; height: 32px; border: 3px solid rgba(255,255,255,0.08); border-top-color: #3498db; border-radius: 50%; animation: spin 0.8s linear infinite; }
-    .hidden { display: none !important; }
-    @keyframes spin { 100% { transform: rotate(360deg); } }
+    .mini-spinner {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      z-index: 100;
+      width: 32px;
+      height: 32px;
+      border: 3px solid rgba(255, 255, 255, 0.08);
+      border-top-color: #3498db;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @keyframes spin {
+      100% {
+        transform: rotate(360deg);
+      }
+    }
   </style>
   <?!= include('src/styles/Styles'); ?>
   <!-- P1.2 PR-N: shell chrome styles (topbar + footer). The structural
@@ -140,7 +173,7 @@
   <!-- Force browser to load preloaded fonts immediately to prevent unused warnings -->
   <div style="position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none;" aria-hidden="true">
     <span style="font-family: 'Inter';">i</span>
-    <span style="font-family: 'Outfit';">o</span>
+    <span style="font-family: 'Sora';">o</span>
   </div>
   <script>
     // Configuration constants for local Node.js development
@@ -309,14 +342,15 @@
        HTML files until full extraction is complete). -->
   <script><?!= include('src/components/gearLibraryStore.js'); ?></script>
   <script><?!= include('src/components/gearValidator.js'); ?></script>
-  <script><?!= include('src/components/gearImporter.js'); ?></script>  <script><?!= include('src/components/filterEngine.js'); ?></script>
+  <script><?!= include('src/components/gearImporter.js'); ?></script>
+  <script><?!= include('src/components/filterEngine.js'); ?></script>
   <!-- P7.3 PR-N (re-extraction): savedLocationView.js — pure copy-paste
        extraction from DialogSavedLocation.html. Attaches _attrJs,
        _renderInAppMapBtn, _isWeatherDemo, _renderFavoritesDemoBanner
        to window with idempotent guards. DialogSavedLocation.html uses
        GAS <?!= include() ?> to inline the IIFE into its own script block. -->
   <script><?!= include('src/views/savedLocationView.js'); ?></script>
- 
+
 
   <?!= include('src/components/AllGearManager'); ?>
   <?!= include('src/components/GearEditDialog'); ?>
@@ -786,21 +820,21 @@
         window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.MISSION_PARAMS, updatedParams);
       }
 
-        // Focus the location input and scroll it into view so the user lands
-        // right on the field they just set. Mirrors the empty-state basecamp
-        // CTA pattern in src/components/Inspiration.html.
-        if (skipAutoPlan) {
-          setTimeout(() => {
-            const locIn = document.getElementById('loc-in');
-            if (locIn) {
-              if (typeof locIn.focus === 'function') locIn.focus();
-              if (typeof locIn.scrollIntoView === 'function') {
-                locIn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }
-              if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+      // Focus the location input and scroll it into view so the user lands
+      // right on the field they just set. Mirrors the empty-state basecamp
+      // CTA pattern in src/components/Inspiration.html.
+      if (skipAutoPlan) {
+        setTimeout(() => {
+          const locIn = document.getElementById('loc-in');
+          if (locIn) {
+            if (typeof locIn.focus === 'function') locIn.focus();
+            if (typeof locIn.scrollIntoView === 'function') {
+              locIn.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-          }, 220);
-        }
+            if (typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
+          }
+        }, 220);
+      }
 
       // Trigger mission data refresh with new location. Skipped when the
       // caller wants to land the user on step 1 of the wizard (e.g. the
@@ -1002,19 +1036,19 @@
        See src/views/DashboardView.html for the CSS + i18nDict (en + es
        per AGENTS.md §i18n flat-key pattern). Test surface:
         src/views/DashboardView.tests.js (10 groups, SimpleTester pattern). -->
-   <?!= include('src/views/DashboardView'); ?>
-   <!-- P3.1 PR-N: TripDesignerView chrome (4-section form, purple "designing" mode).
+  <?!= include('src/views/DashboardView'); ?>
+  <!-- P3.1 PR-N: TripDesignerView chrome (4-section form, purple "designing" mode).
         Same ChromeMounts pattern as DashboardView.html — owns its own inner
         <style> + inline i18nDict (en + es). The orchestrator .mjs registers
         the `canvas` slot (single-slot pattern: unregister dashboard first).
         Test surface: src/views/TripDesignerView.tests.js. -->
-   <?!= include('src/views/TripDesignerView'); ?>
-   <!-- P4.1 PR-N: Active Trip Workspace visual chrome (deploy-mode view). Same
+  <?!= include('src/views/TripDesignerView'); ?>
+  <!-- P4.1 PR-N: Active Trip Workspace visual chrome (deploy-mode view). Same
         ChromeMounts pattern as TripDesignerView/DashboardView — owns its
         own inner <style> block. The orchestrator .mjs is included in the
         type=module <script> block below. Test surface:
         src/views/ActiveTripView.tests.js. -->
-   <?!= include('src/views/ActiveTripView'); ?>
+  <?!= include('src/views/ActiveTripView'); ?>
 
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
@@ -1046,28 +1080,28 @@
      mountPanel(panelId). Must run AFTER InspectorSlot.mjs and BEFORE
      globalMountShell.mjs. */
   if (typeof window !== 'undefined' && window.globalRightInspector) {
-    try {
-      if (window.PreferencesPanel) window.globalRightInspector.registerPanel('preferences', window.PreferencesPanel);
-      if (window.MapPanel) window.globalRightInspector.registerPanel('map', window.MapPanel);
-      if (window.FavouritesPanel) window.globalRightInspector.registerPanel('favourites', window.FavouritesPanel);
-      if (window.CrewPanel) window.globalRightInspector.registerPanel('crew', window.CrewPanel);
-      if (window.CelestialOutlookPanel) window.globalRightInspector.registerPanel('celestial', window.CelestialOutlookPanel);
-      if (window.LunarForecastPanel) window.globalRightInspector.registerPanel('lunar', window.LunarForecastPanel);
-      if (window.HistoryPanel) window.globalRightInspector.registerPanel('trip-history', window.HistoryPanel);
-      if (window.WidgetPanel) window.globalRightInspector.registerPanel('widgets', window.WidgetPanel);
-      if (window.GearOptimizerPanel) window.globalRightInspector.registerPanel('gear-optimizer', window.GearOptimizerPanel);
-      if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
-      if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);
-      if (window.DiscoveryPanel) window.globalRightInspector.registerPanel('discovery', window.DiscoveryPanel);
-      if (window.SkytimePanel) window.globalRightInspector.registerPanel('skytime', window.SkytimePanel);
-      if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
-      if (window.SetLocationPanel) window.globalRightInspector.registerPanel('set-location', window.SetLocationPanel);
-      if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
-      if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
-      if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
-      if (window.NetworkConfigPanel) window.globalRightInspector.registerPanel('network-config', window.NetworkConfigPanel);
-    } catch (_) { /* best-effort */ }
-  }
+      try {
+        if (window.PreferencesPanel) window.globalRightInspector.registerPanel('preferences', window.PreferencesPanel);
+        if (window.MapPanel) window.globalRightInspector.registerPanel('map', window.MapPanel);
+        if (window.FavouritesPanel) window.globalRightInspector.registerPanel('favourites', window.FavouritesPanel);
+        if (window.CrewPanel) window.globalRightInspector.registerPanel('crew', window.CrewPanel);
+        if (window.CelestialOutlookPanel) window.globalRightInspector.registerPanel('celestial', window.CelestialOutlookPanel);
+        if (window.LunarForecastPanel) window.globalRightInspector.registerPanel('lunar', window.LunarForecastPanel);
+        if (window.HistoryPanel) window.globalRightInspector.registerPanel('trip-history', window.HistoryPanel);
+        if (window.WidgetPanel) window.globalRightInspector.registerPanel('widgets', window.WidgetPanel);
+        if (window.GearOptimizerPanel) window.globalRightInspector.registerPanel('gear-optimizer', window.GearOptimizerPanel);
+        if (window.StatsPanel) window.globalRightInspector.registerPanel('stats', window.StatsPanel);
+        if (window.GearClosetPanel) window.globalRightInspector.registerPanel('gear-closet', window.GearClosetPanel);
+        if (window.DiscoveryPanel) window.globalRightInspector.registerPanel('discovery', window.DiscoveryPanel);
+        if (window.SkytimePanel) window.globalRightInspector.registerPanel('skytime', window.SkytimePanel);
+        if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
+        if (window.SetLocationPanel) window.globalRightInspector.registerPanel('set-location', window.SetLocationPanel);
+        if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
+        if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
+        if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
+        if (window.NetworkConfigPanel) window.globalRightInspector.registerPanel('network-config', window.NetworkConfigPanel);
+      } catch (_) { /* best-effort */ }
+    }
 
   /* P2.6 + P2.7: repository aggregators (IIFE → window.UserStatsRepository /
      window.AchievementRepository). MUST load BEFORE DashboardView.mjs so
@@ -1124,26 +1158,26 @@
    <?!= include('src/views/ActiveTripView.mjs'); ?>
    <?!= include('src/shell/globalMountShell.mjs'); ?>
   if (typeof document !== 'undefined') {
-    const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')
-      ? document.fonts.ready
-      : Promise.resolve();     const runMount = () => {
-       // data_driven_inversion_plan.md Step 2: kick off appDataStore.preloadAppData()
-       // in parallel with fontsReady so favourites are warm before the dashboard
-       // paints. Fire-and-forget — the store's getFavourites() returns [] until the
-       // async load completes, then subscribers (e.g., panel.refresh()) re-render.
-       try {
-         if (window.appDataStore && typeof window.appDataStore.preloadAppData === 'function') {
-           window.appDataStore.preloadAppData();
-         }
-       } catch (_) { /* best-effort — panel falls back to empty state */ }
-       return fontsReady.then(() => window.globalMountShell());
-     };
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', runMount);
-    } else {
-      runMount();
+      const fontsReady = (document.fonts && typeof document.fonts.ready?.then === 'function')
+        ? document.fonts.ready
+        : Promise.resolve(); const runMount = () => {
+          // data_driven_inversion_plan.md Step 2: kick off appDataStore.preloadAppData()
+          // in parallel with fontsReady so favourites are warm before the dashboard
+          // paints. Fire-and-forget — the store's getFavourites() returns [] until the
+          // async load completes, then subscribers (e.g., panel.refresh()) re-render.
+          try {
+            if (window.appDataStore && typeof window.appDataStore.preloadAppData === 'function') {
+              window.appDataStore.preloadAppData();
+            }
+          } catch (_) { /* best-effort — panel falls back to empty state */ }
+          return fontsReady.then(() => window.globalMountShell());
+        };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', runMount);
+      } else {
+        runMount();
+      }
     }
-  }
   </script>
 </body>
 

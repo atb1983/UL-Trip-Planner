@@ -46,6 +46,7 @@
     display: none;
     cursor: default;
   }
+
   #floating-lunar-phase-widget.fw-visible {
     display: block;
   }
@@ -63,16 +64,23 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
-  .flp-header:active { cursor: grabbing; }
-  .flp-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .flp-header:active {
+    cursor: grabbing;
+  }
+
+  .flp-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
 
   .flp-pill {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
   }
+
   .flp-title {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 750;
     font-size: 12px;
     text-transform: uppercase;
@@ -100,15 +108,21 @@
     transition: color 0.2s ease, background 0.2s ease;
     flex-shrink: 0;
   }
+
   .flp-pin-btn:hover {
     color: rgba(255, 255, 255, 0.8);
     background: rgba(255, 255, 255, 0.06);
   }
+
   .flp-pin-btn:focus-visible {
     outline: 2px solid #a29bfe;
     outline-offset: 2px;
   }
-  .flp-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+
+  .flp-pin-btn.is-pinned {
+    color: #f59e0b;
+    transform: rotate(-15deg);
+  }
 
   .flp-body {
     padding: 16px 14px 10px;
@@ -126,12 +140,13 @@
     filter: drop-shadow(0 0 12px rgba(162, 155, 254, 0.35));
     transition: transform 0.3s ease;
   }
+
   #floating-lunar-phase-widget:hover .flp-emoji {
     transform: scale(1.08);
   }
 
   .flp-phase-name {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 700;
     font-size: 14px;
     color: #e2e8f0;
@@ -153,6 +168,7 @@
     color: rgba(148, 163, 184, 0.65);
     margin-top: 2px;
   }
+
   .flp-moon-times span {
     display: flex;
     align-items: center;
@@ -175,13 +191,18 @@
     transition: opacity 0.2s ease;
     border-radius: 0 0 14px 0;
   }
+
   #floating-lunar-phase-widget:hover .flp-resize-handle,
   #floating-lunar-phase-widget.fw-dragging .flp-resize-handle {
     opacity: 1;
   }
-  .flp-resize-handle:hover { background: rgba(162, 155, 254, 0.12); }
+
+  .flp-resize-handle:hover {
+    background: rgba(162, 155, 254, 0.12);
+  }
 
   @media (prefers-reduced-motion: reduce) {
+
     #floating-lunar-phase-widget,
     .flp-pin-btn,
     .flp-resize-handle,
@@ -192,18 +213,11 @@
   }
 </style>
 
-<aside id="floating-lunar-phase-widget"
-       class="fw-widget"
-       role="complementary"
-       aria-label="Today's lunar phase">
+<aside id="floating-lunar-phase-widget" class="fw-widget" role="complementary" aria-label="Today's lunar phase">
   <div class="flp-header fw-header">
     <span class="flp-pill" aria-hidden="true">🌙</span>
-    <h3 class="flp-title"
-        data-i18n="dashboard.lunarPhase.title">TODAY'S MOON</h3>
-    <button class="flp-pin-btn fw-pin-btn"
-            type="button"
-            title="Pin widget position"
-            aria-label="Pin widget position">
+    <h3 class="flp-title" data-i18n="dashboard.lunarPhase.title">TODAY'S MOON</h3>
+    <button class="flp-pin-btn fw-pin-btn" type="button" title="Pin widget position" aria-label="Pin widget position">
       <span aria-hidden="true">📌</span>
     </button>
   </div>
@@ -215,106 +229,104 @@
     <div class="flp-moon-times" id="flp-moon-times"></div>
   </div>
 
-  <div id="flp-resize-handle"
-       class="flp-resize-handle fw-resize-handle"
-       title="Drag to resize"
-       aria-label="Drag to resize widget">
+  <div id="flp-resize-handle" class="flp-resize-handle fw-resize-handle" title="Drag to resize"
+    aria-label="Drag to resize widget">
     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
     </svg>
   </div>
 </aside>
 
 <script>
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function computeLunar() {
-    var now = Date.now() / 1000;
-    var phase = 0;
-    var emoji = '🌙';
-    var name = '—';
-    var times = { moonrise: '--:--', moonset: '--:--' };
+    function computeLunar() {
+      var now = Date.now() / 1000;
+      var phase = 0;
+      var emoji = '🌙';
+      var name = '—';
+      var times = { moonrise: '--:--', moonset: '--:--' };
 
-    try {
-      if (window.EnvironmentUtils && typeof window.EnvironmentUtils.calculateMoonPhase === 'function') {
-        phase = window.EnvironmentUtils.calculateMoonPhase(now);
-        emoji = window.EnvironmentUtils.getMoonEmoji(phase);
-        name = window.EnvironmentUtils.getMoonPhaseName(phase);
-        times = window.EnvironmentUtils.getMoonTimes(phase);
-      } else if (typeof globalGetMoonEmoji === 'function') {
-        phase = (now % 2551443) / 2551443;
-        emoji = globalGetMoonEmoji(phase);
-        name = 'Moon ' + Math.round(phase * 100) + '%';
+      try {
+        if (window.EnvironmentUtils && typeof window.EnvironmentUtils.calculateMoonPhase === 'function') {
+          phase = window.EnvironmentUtils.calculateMoonPhase(now);
+          emoji = window.EnvironmentUtils.getMoonEmoji(phase);
+          name = window.EnvironmentUtils.getMoonPhaseName(phase);
+          times = window.EnvironmentUtils.getMoonTimes(phase);
+        } else if (typeof globalGetMoonEmoji === 'function') {
+          phase = (now % 2551443) / 2551443;
+          emoji = globalGetMoonEmoji(phase);
+          name = 'Moon ' + Math.round(phase * 100) + '%';
+        }
+      } catch (e) {
+        name = 'Unavailable';
       }
-    } catch (e) {
-      name = 'Unavailable';
+
+      var illumination = Math.round((1 - Math.abs(phase - 0.5) * 2) * 100);
+      if (illumination < 0) illumination = 0;
+      if (illumination > 100) illumination = 100;
+
+      return { emoji: emoji, name: name, illumination: illumination, moonrise: times.moonrise, moonset: times.moonset };
     }
 
-    var illumination = Math.round((1 - Math.abs(phase - 0.5) * 2) * 100);
-    if (illumination < 0) illumination = 0;
-    if (illumination > 100) illumination = 100;
+    function render() {
+      var data = computeLunar();
+      var emojiEl = document.getElementById('flp-emoji');
+      var nameEl = document.getElementById('flp-phase-name');
+      var illumEl = document.getElementById('flp-illumination');
+      var timesEl = document.getElementById('flp-moon-times');
 
-    return { emoji: emoji, name: name, illumination: illumination, moonrise: times.moonrise, moonset: times.moonset };
-  }
-
-  function render() {
-    var data = computeLunar();
-    var emojiEl = document.getElementById('flp-emoji');
-    var nameEl = document.getElementById('flp-phase-name');
-    var illumEl = document.getElementById('flp-illumination');
-    var timesEl = document.getElementById('flp-moon-times');
-
-    if (emojiEl) emojiEl.textContent = data.emoji;
-    if (nameEl) nameEl.textContent = data.name;
-    if (illumEl) illumEl.textContent = data.illumination + '% illuminated';
-    if (timesEl) {
-      timesEl.innerHTML =
-        '<span>🌅 ' + data.moonrise + '</span>' +
-        '<span>🌇 ' + data.moonset + '</span>';
-    }
-  }
-
-  function init() {
-    var widget = document.getElementById('floating-lunar-phase-widget');
-    if (!widget) return;
-
-    render();
-
-    var headerEl = document.querySelector('.db-content-header');
-    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
-
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.init({
-        widget: '#floating-lunar-phase-widget',
-        header: '.flp-header',
-        resizeHandle: '#flp-resize-handle',
-        pinButton: '.flp-pin-btn',
-        accent: '#a29bfe',
-        namespace: 'flp_widget',
-        defaultSize: 240,
-        minSize: 200,
-        maxSize: 340,
-        keepSquare: false,
-        defaultPinned: true,
-        defaultTop: 940,
-        defaultRight: -1,
-        minTop: minTop,
-        boundary: '.db-content-workspace'
-      });
+      if (emojiEl) emojiEl.textContent = data.emoji;
+      if (nameEl) nameEl.textContent = data.name;
+      if (illumEl) illumEl.textContent = data.illumination + '% illuminated';
+      if (timesEl) {
+        timesEl.innerHTML =
+          '<span>🌅 ' + data.moonrise + '</span>' +
+          '<span>🌇 ' + data.moonset + '</span>';
+      }
     }
 
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.initVisibility({ widget: widget });
-    }
-  }
+    function init() {
+      var widget = document.getElementById('floating-lunar-phase-widget');
+      if (!widget) return;
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+      render();
+
+      var headerEl = document.querySelector('.db-content-header');
+      var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
+
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.init({
+          widget: '#floating-lunar-phase-widget',
+          header: '.flp-header',
+          resizeHandle: '#flp-resize-handle',
+          pinButton: '.flp-pin-btn',
+          accent: '#a29bfe',
+          namespace: 'flp_widget',
+          defaultSize: 240,
+          minSize: 200,
+          maxSize: 340,
+          keepSquare: false,
+          defaultPinned: true,
+          defaultTop: 940,
+          defaultRight: -1,
+          minTop: minTop,
+          boundary: '.db-content-workspace'
+        });
+      }
+
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.initVisibility({ widget: widget });
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
 </script>

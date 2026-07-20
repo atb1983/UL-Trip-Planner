@@ -19,10 +19,10 @@
 
   const PREFERENCES_NAV = [
     { id: 'preferences', label: 'Preferences', i18nKey: 'preferences.quickjump.preferences', icon: '🎨', section: 'sec-preferences' },
-    { id: 'apikeys',      label: 'API Keys',    i18nKey: 'preferences.quickjump.apikeys',     icon: '🔑', section: 'sec-apikeys' },
-    { id: 'plugins',      label: 'Extensions',     i18nKey: 'preferences.quickjump.plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
-    { id: 'support',      label: 'Support',     i18nKey: 'preferences.quickjump.support',     icon: '☕', section: 'sec-support' },
-    { id: 'developer',    label: 'Developer',    i18nKey: 'preferences.quickjump.developer',   icon: '🛠️', section: 'sec-developer', devOnly: true }
+    { id: 'apikeys', label: 'API Keys', i18nKey: 'preferences.quickjump.apikeys', icon: '🔑', section: 'sec-apikeys' },
+    { id: 'plugins', label: 'Extensions', i18nKey: 'preferences.quickjump.plugins', icon: '🧩', section: 'sec-plugins', proOnly: true },
+    { id: 'support', label: 'Support', i18nKey: 'preferences.quickjump.support', icon: '☕', section: 'sec-support' },
+    { id: 'developer', label: 'Developer', i18nKey: 'preferences.quickjump.developer', icon: '🛠️', section: 'sec-developer', devOnly: true }
   ];
 
   // Canonical metadata for the API Keys section. Each row renders from
@@ -30,16 +30,23 @@
   // src/components/PluginsManager.html. The `validation` block lets the input
   // surface live per-vendor format hints and block saving malformed keys.
   const API_KEY_INFO = [
-    { keyName: 'openweather', icon: '🌤️', displayName: 'OpenWeather', signUpUrl: 'https://openweathermap.org/api', usedBy: 'Detailed Forecast',
+    {
+      keyName: 'openweather', icon: '🌤️', displayName: 'OpenWeather', signUpUrl: 'https://openweathermap.org/api', usedBy: 'Detailed Forecast',
       pluginIds: ['weather'],
-      validation: { minLength: 32, pattern: /^[A-Fa-f0-9]+$/, formatLabel: '32-character hexadecimal string (0–9, a–f)' } },
-    { keyName: 'nasa', icon: '🚀', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook, Lunar Forecast, Sky Map',
+      validation: { minLength: 32, pattern: /^[A-Fa-f0-9]+$/, formatLabel: '32-character hexadecimal string (0–9, a–f)' }
+    },
+    {
+      keyName: 'nasa', icon: '🚀', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook, Lunar Forecast, Sky Map',
       pluginIds: ['celestial', 'lunar', 'sky'],
-      validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters (DEMO_KEY works as a free test key)' } },
-    { keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation',
+      validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters (DEMO_KEY works as a free test key)' }
+    },
+    {
+      keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation',
       pluginIds: ['geolocation'],
-      validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' } },
-    { keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)',
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' }
+    },
+    {
+      keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)',
       pluginIds: ['map'],
       // ORS keys are 64-character alphanumeric strings; base64-derived
       // keys (e.g. self-hosted or rotated credentials) can also include
@@ -49,15 +56,18 @@
       // 'Invalid ORS API key' toast — so over-permissive validation
       // here is cheap, but over-strict validation (rejecting `=`) would
       // silently lock out valid pasted keys.
-      validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' } },
-    { keyName: 'unsplash', icon: '📷', displayName: 'Unsplash', signUpUrl: 'https://unsplash.com/developers', usedBy: 'Journal photos, Inspiration card backgrounds',
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' }
+    },
+    {
+      keyName: 'unsplash', icon: '📷', displayName: 'Unsplash', signUpUrl: 'https://unsplash.com/developers', usedBy: 'Journal photos, Inspiration card backgrounds',
       pluginIds: ['journal'],
       // Unsplash access keys are 43-character base64url strings
       // (alphanumeric + `-` and `_`). The official sign-up flow generates
       // them at https://unsplash.com/oauth/applications — free tier is
       // 50 requests/hour, sufficient for the journal photo search +
       // inspiration card use cases.
-      validation: { minLength: 20, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '20+ alphanumeric characters, dash, or underscore (free tier: 50 requests/hour)' } }
+      validation: { minLength: 20, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '20+ alphanumeric characters, dash, or underscore (free tier: 50 requests/hour)' }
+    }
   ];
 
   /**
@@ -78,7 +88,7 @@
 
   function validationMessage(info, value) {
     const trimmed = (value || '').trim();
-    var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+    var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
     if (!trimmed) return { tone: 'neutral', text: t('Awaiting key', 'Awaiting key') };
     const result = validateApiKey(info, trimmed);
     if (result.ok) return { tone: 'ok', text: '✓ ' + t('Looks good — ' + trimmed.length + ' chars', 'Looks good — ' + trimmed.length + ' chars') };
@@ -97,15 +107,15 @@
   // are visually distinct.
   const VALIDATION_TONE_CSS = {
     neutral: 'color: #888;',
-    ok:      'color: #10b981;',
-    warn:    'color: #f59e0b;',
-    error:   'color: #ff7675;'
+    ok: 'color: #10b981;',
+    warn: 'color: #f59e0b;',
+    error: 'color: #ff7675;'
   };
   const VALIDATION_INPUT_BORDER = {
     neutral: 'rgba(255,255,255,0.15)',
-    ok:      'rgba(16,185,129,0.6)',
-    warn:    'rgba(245,158,11,0.6)',
-    error:   'rgba(255,118,117,0.6)'
+    ok: 'rgba(16,185,129,0.6)',
+    warn: 'rgba(245,158,11,0.6)',
+    error: 'rgba(255,118,117,0.6)'
   };
 
   function isUserPro() {
@@ -163,54 +173,54 @@
      (fail silently so callers can use it inside ternaries without
      try/catch wrappers). */
 
-// --- Phase 142: Quick-Jump chip row + global tier microcopy ---
-(function(){
-  window.globalRenderPrefQuickJump = function(navArray, opts) {
-    opts = opts || {};
-    var proLocked = !!opts.proLocked;
-    var currentTier = opts.currentTier || 'basic';
-    var i18n = (typeof window.i18n === 'object' && window.i18n && window.i18n.apply)
-             ? window.i18n
-             : null;
-    var _t = function(key, fallback) {
-      try {
-        if (i18n && typeof i18n.t === 'function') {
-          var v = i18n.t(key);
-          if (v && v !== key) return v;
-        }
-      } catch (e) {}
-      return fallback || key;
+  // --- Phase 142: Quick-Jump chip row + global tier microcopy ---
+  (function () {
+    window.globalRenderPrefQuickJump = function (navArray, opts) {
+      opts = opts || {};
+      var proLocked = !!opts.proLocked;
+      var currentTier = opts.currentTier || 'basic';
+      var i18n = (typeof window.i18n === 'object' && window.i18n && window.i18n.apply)
+        ? window.i18n
+        : null;
+      var _t = function (key, fallback) {
+        try {
+          if (i18n && typeof i18n.t === 'function') {
+            var v = i18n.t(key);
+            if (v && v !== key) return v;
+          }
+        } catch (e) { }
+        return fallback || key;
+      };
+
+      var chipsHtml = (navArray || []).map(function (it) {
+        var label = _t(it.i18nKey || '', it.label || it.id);
+        var targetId = it.section || it.id;
+        var lockedCls = it.proOnly && proLocked ? ' is-pro-locked' : '';
+        var ariaLocked = it.proOnly && proLocked ? ', Pro only' : '';
+        var lockGlyph = it.proOnly && proLocked
+          ? '<span class="pref-chip-lock" aria-hidden="true">🔒</span>'
+          : '';
+        return '<button type="button" class="pref-chip' + lockedCls + '" data-pref-chip="' + targetId + '" aria-label="' + (label + ariaLocked).replace(/"/g, '&quot;') + '"><span class="pref-chip-icon" aria-hidden="true">' + (it.icon || '') + '</span><span class="pref-chip-label">' + label + '</span>' + lockGlyph + '</button>';
+      }).join('');
+
+      var nav = '<nav class="pref-quick-jump" aria-label="Quick jump"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
+      var tierPill = '<span class="pref-tier-pill pref-tier-pill-' + currentTier + '">' + _t('preferences.upsell.tier.label', 'Current plan') + ': ' + (currentTier === 'pro' ? _t('preferences.tier.pro', 'Pro') : _t('preferences.tier.basic', 'Basic')) + '</span>';
+      var tierLine = '<p class="pref-tier-microcopy">' + _t('preferences.upsell.tier.globalLine', '') + '</p>';
+      var tier = '<div class="pref-tier-comparison">' + tierPill + tierLine + '</div>';
+
+      return nav + tier;
     };
+  })();
 
-    var chipsHtml = (navArray || []).map(function(it) {
-      var label = _t(it.i18nKey || '', it.label || it.id);
-      var targetId = it.section || it.id;
-      var lockedCls = it.proOnly && proLocked ? ' is-pro-locked' : '';
-      var ariaLocked = it.proOnly && proLocked ? ', Pro only' : '';
-      var lockGlyph = it.proOnly && proLocked
-        ? '<span class="pref-chip-lock" aria-hidden="true">🔒</span>'
-        : '';
-      return '<button type="button" class="pref-chip' + lockedCls + '" data-pref-chip="' + targetId + '" aria-label="' + (label + ariaLocked).replace(/"/g, '&quot;') + '"><span class="pref-chip-icon" aria-hidden="true">' + (it.icon || '') + '</span><span class="pref-chip-label">' + label + '</span>' + lockGlyph + '</button>';
-    }).join('');
-
-    var nav = '<nav class="pref-quick-jump" aria-label="Quick jump"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
-    var tierPill = '<span class="pref-tier-pill pref-tier-pill-' + currentTier + '">' + _t('preferences.upsell.tier.label', 'Current plan') + ': ' + (currentTier === 'pro' ? _t('preferences.tier.pro', 'Pro') : _t('preferences.tier.basic', 'Basic')) + '</span>';
-    var tierLine = '<p class="pref-tier-microcopy">' + _t('preferences.upsell.tier.globalLine', '') + '</p>';
-    var tier = '<div class="pref-tier-comparison">' + tierPill + tierLine + '</div>';
-
-    return nav + tier;
-  };
-})();
-
-  window.globalRenderProUpsellStrip = function(featureKey, opts) {
+  window.globalRenderProUpsellStrip = function (featureKey, opts) {
     if (!opts) opts = {};
-    var _t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+    var _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
 
     var COPY = {
       plugins: {
         emoji: '\ud83e\uddf9',
         title: opts.headline || _t('preferences.upsell.plugins.title', 'UNLOCK EXTENSIONS'),
-        body:  opts.body     || _t('preferences.upsell.plugins.body',  'Switch to Pro User Mode to enable advanced workflow extensions for mapping, gear, and space.'),
+        body: opts.body || _t('preferences.upsell.plugins.body', 'Switch to Pro User Mode to enable advanced workflow extensions for mapping, gear, and space.'),
         id: 'sec-plugins', dataSection: 'plugins'
       }
     };
@@ -221,15 +231,15 @@
 
     return ''
       + '<div class="pref-section pref-upsell-strip" id="' + c.id + '" data-section="' + c.dataSection + '" '
-      +   'role="region" aria-label="' + c.title + '">'
-      +   '<span class="pref-upsell-emoji" aria-hidden="true">' + c.emoji + '</span>'
-      +   '<div class="pref-upsell-content">'
-      +     '<div class="pref-upsell-title">' + c.title + '</div>'
-      +     '<div class="pref-upsell-body">' + c.body + '</div>'
-      +   '</div>'
-      +   '<button type="button" class="pref-upsell-cta" data-upsell="' + featureKey + '">'
-      +     ctaLabel
-      +   '</button>'
+      + 'role="region" aria-label="' + c.title + '">'
+      + '<span class="pref-upsell-emoji" aria-hidden="true">' + c.emoji + '</span>'
+      + '<div class="pref-upsell-content">'
+      + '<div class="pref-upsell-title">' + c.title + '</div>'
+      + '<div class="pref-upsell-body">' + c.body + '</div>'
+      + '</div>'
+      + '<button type="button" class="pref-upsell-cta" data-upsell="' + featureKey + '">'
+      + ctaLabel
+      + '</button>'
       + '</div>';
   };
 
@@ -237,7 +247,7 @@
      Single document-level listener catches any click on a .pref-upsell-cta
      button (across the entire page, since the strip can be re-rendered
      every soft-refresh and we don't want to re-bind per render). */
-  window.__phase141DoUpsell = function(featureKey) {
+  window.__phase141DoUpsell = function (featureKey) {
     try {
       if (window.globalSetUserTierPersist) window.globalSetUserTierPersist('pro');
       if (window.globalApplyProBadgeToAvatars) window.globalApplyProBadgeToAvatars();
@@ -252,7 +262,7 @@
         }
       }
       if (window.globalShowToast) {
-        var tt2 = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+        var tt2 = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
         window.globalShowToast(
           tt2('preferences.tier.switchedToPro', 'Switched to \u2b50 Pro mode.'),
           'success'
@@ -262,10 +272,10 @@
       console.warn('[Phase 141] Upsell CTA error:', e && e.message ? e.message : e);
     }
   };
-  window.__phase141UpsellInit = function() {
+  window.__phase141UpsellInit = function () {
     if (window.__phase141UpsellBound) return;
     window.__phase141UpsellBound = true;
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
       var btn = t.closest('.pref-upsell-cta');
@@ -312,7 +322,7 @@
     //     session — we visually flip them off and write 'false' back.
     const isProLocked = tier === 'pro' && !userPro;
     if (isProLocked && stored === 'true') {
-      try { localStorage.setItem('plugin_' + p.id, 'false'); } catch (_) {}
+      try { localStorage.setItem('plugin_' + p.id, 'false'); } catch (_) { }
     }
 
     const keyInfo = (window.globalGetPluginKeysMap && typeof window.globalGetPluginKeysMap === 'function')
@@ -366,8 +376,8 @@
     }
 
     const badgeColor = tier === 'pro' ? '#f59e0b' : '#10b981';
-    const badgeText  = tier === 'pro' ? 'PRO'   : 'BASIC';
-    const badgeHtml  = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
+    const badgeText = tier === 'pro' ? 'PRO' : 'BASIC';
+    const badgeHtml = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
     const switchLocked = isProLocked; // isKeyMissing is no longer a hard lock (Phase 13.7)
     // Phase 13.7 — no cached hint on the switch. The click handler
     // derives demo-mode state live via window.PluginKeyAvailability.
@@ -450,7 +460,7 @@
       `;
     };
 
-      return `
+    return `
         <div class="pref-section pref-section--plugins" id="sec-plugins" data-section="plugins">
           <header style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
             <h3 data-i18n="preferences.plugins.title" style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
@@ -490,7 +500,7 @@
     function isPluginEnabled(id) {
       return typeof localStorage !== 'undefined' && localStorage.getItem('plugin_' + id) !== 'false';
     }
-    const visibleKeys = API_KEY_INFO.filter(function(info) {
+    const visibleKeys = API_KEY_INFO.filter(function (info) {
       var pids = info.pluginIds || [];
       if (pids.length === 0) return true;
       return pids.some(isPluginEnabled);
@@ -533,10 +543,10 @@
             </div>
           </div>
           <div class="pref-card-status-badge" style="flex-shrink: 0; margin-left: 12px;">
-            ${hasKey 
-              ? `<div style="width: 20px; height: 20px; border-radius: 50%; background: #10b981; color: #0b1021; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900;">✓</div>`
-              : `<div style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);"></div>`
-            }
+            ${hasKey
+        ? `<div style="width: 20px; height: 20px; border-radius: 50%; background: #10b981; color: #0b1021; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900;">✓</div>`
+        : `<div style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);"></div>`
+      }
           </div>
         </div>
 
@@ -617,13 +627,13 @@
     const activitiesHtml = `
       <div class="pref-act-grid" style="${activitiesPluginEnabled ? '' : 'pointer-events: none; opacity: 0.5;'}">
         ${activities.map(act => {
-          const actId = 'pref-act-' + act.label.toLowerCase().replace(/[^a-z0-9]/g, '-');
-          const checked = localStorage.getItem('activity_' + act.label) !== 'false';
-          return `<div class="pref-act-row">
+      const actId = 'pref-act-' + act.label.toLowerCase().replace(/[^a-z0-9]/g, '-');
+      const checked = localStorage.getItem('activity_' + act.label) !== 'false';
+      return `<div class="pref-act-row">
             <button type="button" role="switch" id="${actId}" data-pref-key="activity__${act.label}" aria-checked="${checked ? 'true' : 'false'}" class="pref-switch" ${activitiesPluginEnabled ? '' : 'disabled'}></button>
             <label for="${actId}" class="pref-act-label" title="${act.icon} ${act.label}">${act.icon} ${act.label}</label>
           </div>`;
-        }).join('')}
+    }).join('')}
       </div>
     `;
 
@@ -635,11 +645,11 @@
 
     // Language switcher: read current locale from localStorage.td_locale
     // (matches the canonical tdGetLocale() in index-shell.html).
-    const currentLocale = (function() {
+    const currentLocale = (function () {
       try {
         var saved = localStorage.getItem('td_locale');
         return (saved === 'es') ? 'es' : 'en';
-      } catch(e) { return 'en'; }
+      } catch (e) { return 'en'; }
     })();
     const localeLabel = currentLocale === 'es' ? 'Español' : 'English';
     const localeTargetLabel = currentLocale === 'es' ? 'English' : 'Español';
@@ -653,10 +663,10 @@
         </header>
         <div class="pref-card-grid pref-card-grid--2col">
           ${renderPrefTile({
-            icon: '⚖️',
-            title: '<span data-i18n="preferences.unitPreferences">Unit Preferences</span>',
-            desc: '<span data-i18n="preferences.unitPreferences.desc">Choose the default measurement system across temperature, distance, and weight displays.</span>',
-            extra: `
+      icon: '⚖️',
+      title: '<span data-i18n="preferences.unitPreferences">Unit Preferences</span>',
+      desc: '<span data-i18n="preferences.unitPreferences.desc">Choose the default measurement system across temperature, distance, and weight displays.</span>',
+      extra: `
               <div class="pref-card" style="display: block; padding: 18px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; margin-top: 4px;">
                 <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;" data-i18n="preferences.units.standard">Standard Units</div>
                 <div style="display: flex; gap: 24px; align-items: center;">
@@ -670,17 +680,17 @@
                   </div>
                 </div>
               </div>`
-          })}
+    })}
           ${renderPrefTile({
-            icon: localeEmoji,
-            title: '<span data-i18n="preferences.language">Language</span>',
-            desc: '<span data-i18n="preferences.language.desc">Switch the interface language. Currently: <b>' + localeLabel + '</b>. Changes apply immediately across every page.</span>',
-            extra: `<div class="pref-tile-segmented" style="margin-top: 6px;">
+      icon: localeEmoji,
+      title: '<span data-i18n="preferences.language">Language</span>',
+      desc: '<span data-i18n="preferences.language.desc">Switch the interface language. Currently: <b>' + localeLabel + '</b>. Changes apply immediately across every page.</span>',
+      extra: `<div class="pref-tile-segmented" style="margin-top: 6px;">
               <button type="button" id="pref-locale-en" data-locale-toggle="en" class="pref-seg-btn ${currentLocale === 'en' ? 'active' : ''}" style="font-size: 11px;"><span data-i18n="preferences.language.english">🇬🇧 English</span></button>
               <button type="button" id="pref-locale-es" data-locale-toggle="es" class="pref-seg-btn ${currentLocale === 'es' ? 'active' : ''}" style="font-size: 11px;"><span data-i18n="preferences.language.spanish">🇪🇸 Español</span></button>
             </div>`,
-            wrapAttrs: 'data-locale-tile'
-          })}
+      wrapAttrs: 'data-locale-tile'
+    })}
         </div>
       </div>
     `;
@@ -778,38 +788,38 @@
     // Preferences + API Keys hub instead of teasing locked content.
     const proLocked = !isUserPro();
     return renderPreferencesPanel()
-       + renderApiKeysPanel(userApiKeys || {})
-       + (proLocked ? window.globalRenderProUpsellStrip('plugins') : renderPluginsPanel(tiers || {}, userApiKeys || {}))
-       + renderSupportPanel()
-       + renderDeveloperPanel();
+      + renderApiKeysPanel(userApiKeys || {})
+      + (proLocked ? window.globalRenderProUpsellStrip('plugins') : renderPluginsPanel(tiers || {}, userApiKeys || {}))
+      + renderSupportPanel()
+      + renderDeveloperPanel();
   }
 
   function renderSideNav() {
-    var _t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+    var _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
     const proLocked = !isUserPro();
     const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     return `
       <nav class="pref-sidenav">
         ${PREFERENCES_NAV.map(item => {
-          // Handle devOnly items: only show for developers, hide for everyone else.
-          if (item.devOnly && !isDev) return '';
-          // Render Pro-only items as grayed/locked instead of hiding them
-          // entirely. Basic users see what they'd unlock without losing
-          // the visual path to the Pro upgrade. aria-disabled keeps the
-          // click handler in wirePreferenceHandlers from scrolling to a
-          // section that doesn't render for that tier.
-          const isLocked = item.proOnly && proLocked;
-          const cls = isLocked ? 'pref-sidenav-item locked' : 'pref-sidenav-item';
-          const hrefAttr = isLocked ? '' : `href="#${item.section}"`;
-          const lockAttr = isLocked ? 'aria-disabled="true" tabindex="-1"' : '';
-          return `
+      // Handle devOnly items: only show for developers, hide for everyone else.
+      if (item.devOnly && !isDev) return '';
+      // Render Pro-only items as grayed/locked instead of hiding them
+      // entirely. Basic users see what they'd unlock without losing
+      // the visual path to the Pro upgrade. aria-disabled keeps the
+      // click handler in wirePreferenceHandlers from scrolling to a
+      // section that doesn't render for that tier.
+      const isLocked = item.proOnly && proLocked;
+      const cls = isLocked ? 'pref-sidenav-item locked' : 'pref-sidenav-item';
+      const hrefAttr = isLocked ? '' : `href="#${item.section}"`;
+      const lockAttr = isLocked ? 'aria-disabled="true" tabindex="-1"' : '';
+      return `
             <a class="${cls}" ${hrefAttr} data-section-target="${item.section}" ${lockAttr}>
               <span class="pref-sidenav-icon">${item.icon}</span>
               <span class="pref-sidenav-label">${_t(item.i18nKey, item.label)}</span>
               ${item.devOnly ? '<span class="pref-sidenav-pro" style="background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff;">DEV</span>' : (isLocked ? '<span class="pref-sidenav-pro">PRO</span>' : '')}
             </a>
           `;
-        }).join('')}
+    }).join('')}
       </nav>
     `;
   }
@@ -888,30 +898,30 @@
         mc.style.width = '100%';
         mc.style.height = '100%';
         mc.style.borderRadius = '0';
-    if (mb) {
-      // Measure the modal-header height LIVE rather than hardcoding 55px.
-      // Long modal titles that wrap, a future search-bar / tier-switcher
-      // row appended to the header, or a custom decoration injected by
-      // per-dialog openers could push the body off-screen if the static
-      // value isn't bumped. Live measurement follows the same
-      // defensive re-query pattern as mc / mb / prefRoot below so a
-      // soft refresh that swaps the header re-measures on the next call.
-      // Math.floor + 40px floor handles the edge case where the header
-      // hasn't been rendered yet (or its bbox is 0 — display:none, etc.);
-      // without the floor a 0px header would push `calc(100vh - 0px)` to
-      // a value that overlaps the modal overlay's bottom margin.
-      // Phase 51 PR-N11: shared-modal selector (paired with the mc lookup
-      // above). .smc-header is the shared-modal equivalent of .modal-header.
-      const headerEl = document.querySelector('#smc-preferences .smc-header');
-      const headerHeight = Math.round(Math.max(40, ((headerEl && headerEl.getBoundingClientRect().height) || 40)));
-      const bodyHeight = 'calc(100vh - ' + headerHeight + 'px)';
-      // Both maxHeight AND height are needed: maxHeight caps when the
-      // content grows beyond the viewport; height gives the pref-root
-      // (with its flex column + min-height: 0 chain) a determinate
-      // parent height so its child .pref-shell can fill.
-      mb.style.maxHeight = bodyHeight;
-      mb.style.height = bodyHeight;
-    }
+        if (mb) {
+          // Measure the modal-header height LIVE rather than hardcoding 55px.
+          // Long modal titles that wrap, a future search-bar / tier-switcher
+          // row appended to the header, or a custom decoration injected by
+          // per-dialog openers could push the body off-screen if the static
+          // value isn't bumped. Live measurement follows the same
+          // defensive re-query pattern as mc / mb / prefRoot below so a
+          // soft refresh that swaps the header re-measures on the next call.
+          // Math.floor + 40px floor handles the edge case where the header
+          // hasn't been rendered yet (or its bbox is 0 — display:none, etc.);
+          // without the floor a 0px header would push `calc(100vh - 0px)` to
+          // a value that overlaps the modal overlay's bottom margin.
+          // Phase 51 PR-N11: shared-modal selector (paired with the mc lookup
+          // above). .smc-header is the shared-modal equivalent of .modal-header.
+          const headerEl = document.querySelector('#smc-preferences .smc-header');
+          const headerHeight = Math.round(Math.max(40, ((headerEl && headerEl.getBoundingClientRect().height) || 40)));
+          const bodyHeight = 'calc(100vh - ' + headerHeight + 'px)';
+          // Both maxHeight AND height are needed: maxHeight caps when the
+          // content grows beyond the viewport; height gives the pref-root
+          // (with its flex column + min-height: 0 chain) a determinate
+          // parent height so its child .pref-shell can fill.
+          mb.style.maxHeight = bodyHeight;
+          mb.style.height = bodyHeight;
+        }
       } else {
         mc.style.maxWidth = '1100px';
         mc.style.width = '95vw';
@@ -958,7 +968,7 @@
           // that the tier switch was applied (server sync is best-effort,
           // but the localStorage + UI update is synchronous).
           if (typeof globalShowToast === 'function') {
-            var t = typeof window.globalT === 'function' ? window.globalT : function(k, fb) { return fb || k; };
+            var t = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
             var key = newTier === 'pro' ? 'preferences.tier.switchedToPro' : 'preferences.tier.switchedToBasic';
             globalShowToast(t(key, newTier === 'pro' ? 'Switched to \u2B50 Pro mode.' : 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
           }
@@ -1052,7 +1062,7 @@
         const msg = (err && err.message) || 'Unknown error';
         const content = document.querySelector('[data-pref-content]');
         if (content) {
-          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           content.innerHTML = '<div class="pref-error-state">'
             + '<div class="pref-error-icon">⚠️</div>'
             + '<div class="pref-error-title" data-i18n="preferences.error.title">Failed to load preferences</div>'
@@ -1063,7 +1073,7 @@
           if (retry) retry.addEventListener('click', () => loadContent());
         }
         if (typeof globalShowToast === 'function') {
-          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           globalShowToast(t('preferences.failedToLoad', 'Failed to load preferences. See console for details.'), 'error');
         }
       };
@@ -1270,14 +1280,14 @@
         const val = input.value.trim() || input.getAttribute('data-current-value') || '';
         if (!val) {
           if (typeof globalShowToast === 'function') {
-            var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+            var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
             globalShowToast(t('preferences.apiKey.noCopy', 'No API key to copy'), 'error');
           }
           return;
         }
         navigator.clipboard.writeText(val).then(() => {
           if (typeof globalShowToast === 'function') {
-            var t2 = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+            var t2 = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
             globalShowToast(t2('preferences.apiKey.copied', 'API key copied to clipboard!'), 'success');
           }
           btn.textContent = '✓';
@@ -1294,16 +1304,16 @@
         const keyName = btn.getAttribute('data-manage-key');
         const card = root.querySelector(`[data-api-key-card="${keyName}"]`);
         if (!card) return;
-        
+
         card.querySelector('.pref-card-input-group').style.display = 'flex';
         card.querySelector('.pref-card-desc-active').style.display = 'block';
         card.querySelector('.pref-card-desc-inactive').style.display = 'none';
         card.querySelector('.pref-card-inactive-pill').style.display = 'none';
         btn.style.display = 'none';
-        
+
         const verifyBtn = card.querySelector('[data-test-key]');
         if (verifyBtn) verifyBtn.style.display = 'block';
-        
+
         const input = card.querySelector(`[data-api-key-input="${keyName}"]`);
         if (input) {
           input.focus();
@@ -1333,9 +1343,9 @@
       btn.addEventListener('click', () => {
         const next = btn.getAttribute('data-locale-toggle');
         if (!next) return;
-        const prev = (function() { try { return localStorage.getItem('td_locale') || 'en'; } catch(_) { return 'en'; } })();
+        const prev = (function () { try { return localStorage.getItem('td_locale') || 'en'; } catch (_) { return 'en'; } })();
         if (next === prev) return; // no change — don't re-toast
-        try { localStorage.setItem('td_locale', next); } catch(_) {}
+        try { localStorage.setItem('td_locale', next); } catch (_) { }
         // Re-apply i18n across the whole page so every translated element
         // picks up the new locale immediately (no page reload).
         if (typeof window.globalReapplyI18n === 'function') {
@@ -1344,7 +1354,7 @@
         // Toast confirmation so the user gets immediate feedback that the
         // interface language changed.
         if (typeof globalShowToast === 'function') {
-          var t = typeof window.globalT === 'function' ? window.globalT : function(k, fb) { return fb || k; };
+          var t = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
           var key = next === 'es' ? 'preferences.language.switchedToEs' : 'preferences.language.switchedToEn';
           globalShowToast(t(key, next === 'es' ? 'Idioma cambiado a Español.' : 'Language changed to English.'), 'success');
         }
@@ -1356,7 +1366,7 @@
           // getMarkup() is now top-level, but we still update the tile UI
           // manually here for a fast, focus-preserving response (a full
           // getMarkup() re-render would drop the language dropdown state).
-          root.querySelectorAll('[data-locale-toggle]').forEach(function(b) {
+          root.querySelectorAll('[data-locale-toggle]').forEach(function (b) {
             var loc = b.getAttribute('data-locale-toggle');
             b.classList.toggle('active', loc === next);
           });
@@ -1436,7 +1446,7 @@
         // than attempt scrollIntoView on null.
         if (link.getAttribute('aria-disabled') === 'true') { ev.preventDefault(); return; }
         const target = link.getAttribute('data-section-target');
-        
+
         const secEl = document.getElementById(target);
         if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         ev.preventDefault();
@@ -1470,13 +1480,13 @@
       let totalMatches = 0;
       sections.forEach(sec => {
         const secText = (sec.querySelector('h3') ? sec.querySelector('h3').textContent : '') +
-                        ' ' + (sec.getAttribute('data-section') || '');
+          ' ' + (sec.getAttribute('data-section') || '');
         const secMatches = secText.toLowerCase().indexOf(q) !== -1;
         let visibleChildren = 0;
         const candidates = Array.from(sec.querySelectorAll('.pref-tile, .pref-card'));
         candidates.forEach(node => {
           const text = ((node.querySelector('.pref-tile-name, .pref-card-title') || {}).textContent || '') +
-                       ' ' + ((node.querySelector('.pref-tile-desc, .pref-card-desc') || {}).textContent || '');
+            ' ' + ((node.querySelector('.pref-tile-desc, .pref-card-desc') || {}).textContent || '');
           const match = !hasQuery || secMatches || text.toLowerCase().indexOf(q) !== -1;
           if (match) {
             node.style.display = '';
@@ -1491,7 +1501,7 @@
           : (secMatches || visibleChildren > 0 || !hasTokenChildren);
         sec.style.display = showSection ? '' : 'none';
         if (showSection) totalMatches += visibleChildren;
-        
+
         const secId = sec.getAttribute('id');
         const navLink = root.querySelector(`[data-section-target="${secId}"]`);
         if (navLink) {
@@ -1547,7 +1557,7 @@
     // Restore defaults
     root.querySelectorAll('[data-pref-restore-defaults]').forEach(btn => {
       btn.addEventListener('click', () => {
-        var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+        var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
         if (!window.confirm(t('preferences.restoreDefaults.confirm', 'Restore the Preferences section to defaults? Your activity list, weight unit, and ultralight toggle will be reset.'))) return;
         const userPro = isUserPro();
         const activities = window.UNIFIED_ACTIVITIES || [];
@@ -1578,7 +1588,7 @@
         const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
         const count = catalog.length;
         if (!enabling) {
-          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           if (typeof window.globalShowConfirmDialogV2 === 'function') {
             window.globalShowConfirmDialogV2({
               title: t('preferences.plugins.disableAll', 'Disable all extensions?'),
@@ -1606,7 +1616,7 @@
         const payload = {};
         catalog.forEach(p => {
           const desired = desiredFor(p);
-          try { localStorage.setItem('plugin_' + p.id, desired ? 'true' : 'false'); } catch (_) {}
+          try { localStorage.setItem('plugin_' + p.id, desired ? 'true' : 'false'); } catch (_) { }
           payload['plugin_' + p.id] = desired ? 'true' : 'false';
         });
         try {
@@ -1614,10 +1624,10 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ preferences: payload })
-          }).catch(() => {});
-        } catch (e) {}
+          }).catch(() => { });
+        } catch (e) { }
         if (typeof window.globalCheckMissingApiKeys === 'function') {
-          try { window.globalCheckMissingApiKeys(); } catch (e) {}
+          try { window.globalCheckMissingApiKeys(); } catch (e) { }
         }
         window.globalApplyPlugins && window.globalApplyPlugins();
         const content = document.querySelector('[data-pref-content]');
@@ -1645,7 +1655,7 @@
             .filter(el => el !== cb && el.getAttribute('aria-checked') === 'true').length;
           if (enabledCount === 0) {
             if (typeof globalShowToast === 'function') {
-              var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+              var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
               globalShowToast(t('preferences.activity.minOne', 'At least one activity must remain enabled.'), 'error');
             }
             return;
@@ -1669,7 +1679,7 @@
             b.setAttribute('aria-checked', b.getAttribute('data-pref-key') === 'unit__' + value ? 'true' : 'false');
           }
         });
-        
+
         // Update toggle labels color
         const metricLabel = root.querySelector('.pref-unit-label-g');
         const imperialLabel = root.querySelector('.pref-unit-label-oz');
@@ -1697,7 +1707,7 @@
         // flip it off. History is a basic plugin and is never locked.
         if (id === 'ultralight' && !isUserPro() && !desired) {
           if (typeof globalShowToast === 'function') {
-            var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+            var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
             globalShowToast(t('preferences.ultralight.locked', 'Locked while on Basic User Mode.'), 'warn');
           }
           return;
@@ -1767,7 +1777,7 @@
         // window.PluginKeyAvailability — a second fetch / re-derive
         // would risk a stale read right at the click moment.
         if (!wasChecked && desired && wasKeyMissing && typeof globalShowToast === 'function') {
-          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           globalShowToast(t('preferences.demoMode.toast', 'Running in Demo Mode — add an API key in 🔑 for live data.'), 'info');
         }
         try {
@@ -1775,8 +1785,8 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ preferences: { ['plugin_' + id]: desired ? 'true' : 'false' } })
-          }).catch(() => {});
-        } catch (e) {}
+          }).catch(() => { });
+        } catch (e) { }
         if (typeof window.globalApplyPlugins === 'function') {
           window.globalApplyPlugins();
         }
@@ -1908,7 +1918,7 @@
         const insp = window.globalRightInspector;
         if (!insp || typeof insp.openSubPanel !== 'function') {
           if (typeof globalShowToast === 'function') {
-            var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+            var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
             globalShowToast(t('preferences.configPanel.error', 'Could not open the configuration panel.'), 'error');
           }
           return;
@@ -1932,7 +1942,7 @@
             .filter((el) => el !== cb && el.getAttribute('aria-checked') === 'true').length;
           if (stillEnabled === 0) {
             if (typeof globalShowToast === 'function') {
-              var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+              var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
               globalShowToast(t('preferences.inspiration.minOne', 'At least one inspiration source must remain enabled.'), 'error');
             }
             return;
@@ -2102,7 +2112,7 @@
     // them on every new flash.
     const scope = (root && typeof root.closest === 'function' && root.closest('[data-pref-root]')) || root || document;
     const chips = scope.querySelectorAll('[data-autosave-status]');
-    var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+    var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
     chips.forEach(chip => {
       if (chip._saveFadeTimers && chip._saveFadeTimers.length) {
         chip._saveFadeTimers.forEach(id => clearTimeout(id));
@@ -2152,17 +2162,17 @@
     const trimmed = (value || '').trim();
     if (trimmed.length > 0 && info) {
       const result = validateApiKey(info, trimmed);
-        if (!result.ok && result.reason !== 'empty') {
-          if (typeof globalShowToast === 'function') {
-            var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
-            var reasonKey = result.reason === 'tooShort' ? 'preferences.apiKey.tooShort' : 'preferences.apiKey.invalidChars';
-            var reasonText = result.reason === 'tooShort'
-              ? ' is too short (need at least ' + info.validation.minLength + ' characters)'
-              : ' has invalid characters';
-            globalShowToast(info.displayName + ' ' + t(reasonKey, reasonText) + '. Not saved.', 'error');
-          }
-          return;
+      if (!result.ok && result.reason !== 'empty') {
+        if (typeof globalShowToast === 'function') {
+          var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+          var reasonKey = result.reason === 'tooShort' ? 'preferences.apiKey.tooShort' : 'preferences.apiKey.invalidChars';
+          var reasonText = result.reason === 'tooShort'
+            ? ' is too short (need at least ' + info.validation.minLength + ' characters)'
+            : ' has invalid characters';
+          globalShowToast(info.displayName + ' ' + t(reasonKey, reasonText) + '. Not saved.', 'error');
         }
+        return;
+      }
     }
     // CRITICAL: payload MUST seed from the in-memory cache, NOT iterate
     // every input. Inputs render with `placeholder` set to the masked key
@@ -2182,16 +2192,16 @@
       body: JSON.stringify(payload)
     })
       .then(res => (res && typeof res.json === 'function') ? res.json() : {})
-       .then(data => {
-         if (!data || data.success === false) {
-           if (typeof globalShowToast === 'function') {
-             var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
-             var errKey = data && data.error ? '' : 'preferences.apiKey.notSaved';
-             var errMsg = data && data.error ? data.error : t(errKey, 'Failed to save ' + (info ? info.displayName : 'API key') + '.');
-             globalShowToast(errMsg, 'error');
-           }
-           return;
-         }
+      .then(data => {
+        if (!data || data.success === false) {
+          if (typeof globalShowToast === 'function') {
+            var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+            var errKey = data && data.error ? '' : 'preferences.apiKey.notSaved';
+            var errMsg = data && data.error ? data.error : t(errKey, 'Failed to save ' + (info ? info.displayName : 'API key') + '.');
+            globalShowToast(errMsg, 'error');
+          }
+          return;
+        }
         // Phase 36 PR-N — trust the server's freshly merged
         // `effectiveApiKeys` for the runtime view of
         // `currentPluginsApiKeys` instead of locally merging the
@@ -2232,7 +2242,7 @@
         }
         flashSaved(root, matchingInput);
         if (info && typeof globalShowToast === 'function') {
-          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           globalShowToast(t('preferences.apiKey.saved', info.displayName + ' API key saved.'), 'success');
         }
         // Re-evaluate the dashboard warning banner now that window.currentPluginsApiKeys
@@ -2255,7 +2265,7 @@
       })
       .catch(() => {
         if (typeof globalShowToast === 'function') {
-          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           globalShowToast(t('preferences.apiKey.networkError', 'Network error — ' + (info ? info.displayName : '') + ' API key not saved.'), 'error');
         }
       });
@@ -2576,9 +2586,9 @@
         .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
         /* Typography: match the app's heading font (Outfit) for section
            titles, tile/card names and side-nav labels. Body stays Inter. */
-        .pref-section header h3 { font-family: 'Outfit', sans-serif !important; font-weight: 850 !important; letter-spacing: 0.6px !important; }
-        .pref-sidenav-label { font-family: 'Outfit', sans-serif; }
-        .pref-header-group h2 { font-family: 'Outfit', sans-serif; }
+        .pref-section header h3 { font-family: 'Sora', sans-serif !important; font-weight: 850 !important; letter-spacing: 0.6px !important; }
+        .pref-sidenav-label { font-family: 'Sora', sans-serif; }
+        .pref-header-group h2 { font-family: 'Sora', sans-serif; }
         .pref-autosave-chip {
           display: inline-flex; align-items: center; justify-content: center;
           gap: 6px; height: 28px; padding: 0 10px;
@@ -2608,7 +2618,7 @@
         }
         .pref-card-icon { font-size: 24px; padding: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; text-align: center; height: max-content; }
         .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
-        .pref-card-title { font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+        .pref-card-title { font-family: 'Sora', sans-serif; font-size: 14px; font-weight: 800; color: var(--text-primary, #f8fafc); }
         .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
         .pref-tile {
           position: relative;
@@ -2658,7 +2668,7 @@
         .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
         .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
         .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .pref-tile-name { font-family: 'Outfit', sans-serif; font-size: 12.5px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+        .pref-tile-name { font-family: 'Sora', sans-serif; font-size: 12.5px; font-weight: 800; color: var(--text-primary, #f8fafc); }
         .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
         .pref-tile-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; }
         .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f59e0b; margin-top: 4px; }
@@ -3147,27 +3157,27 @@
 
     return ''
       + '<div class="pref-condensed">'
-      +   '<div class="pref-condensed-header">'
-      +     '<div class="pref-condensed-avatar">' + avatarInner + '</div>'
-      +     '<div class="pref-condensed-identity">'
-      +       '<div class="pref-condensed-name" data-i18n="preferences.condensed.name">' + (identity.displayName || 'User') + '</div>'
-      +       '<div class="pref-condensed-email">' + (identity.email || '') + '</div>'
-      +     '</div>'
-      +     '<span class="pref-tier-pill pref-tier-pill-' + tier + '" style="flex-shrink:0;">' + (userPro ? '⭐ Pro' : '👤 Basic') + '</span>'
-      +   '</div>'
-      +   '<div class="pref-condensed-jumphint" data-i18n="preferences.condensed.jumpHint">Jump to a section</div>'
-      +   quickJump
-      +   '<div class="pref-condensed-api-card">'
-      +     '<span style="font-size:16px;flex-shrink:0;" aria-hidden="true">🔑</span>'
-      +     '<div style="flex:1;min-width:0;">'
-      +       '<div class="pref-condensed-api-title" data-i18n="preferences.condensed.apiKeysTitle">API Keys</div>'
-      +       '<div class="pref-condensed-api-sub">' + setKeys + ' of ' + totalKeys + ' configured</div>'
-      +     '</div>'
-      +     '<span role="img" aria-label="' + keyStatusLabel + '" title="' + keyStatusLabel + '" style="width:10px;height:10px;border-radius:50%;background:' + keyTone + ';flex-shrink:0;"></span>'
-      +   '</div>'
-      +   '<button type="button" data-pref-expand class="pref-condensed-expand" data-i18n-aria-label="preferences.condensed.openFullAria" aria-label="Open full settings panel">'
-      +     '<span aria-hidden="true">⛶</span><span data-i18n="preferences.condensed.openFull">Open full settings</span>'
-      +   '</button>'
+      + '<div class="pref-condensed-header">'
+      + '<div class="pref-condensed-avatar">' + avatarInner + '</div>'
+      + '<div class="pref-condensed-identity">'
+      + '<div class="pref-condensed-name" data-i18n="preferences.condensed.name">' + (identity.displayName || 'User') + '</div>'
+      + '<div class="pref-condensed-email">' + (identity.email || '') + '</div>'
+      + '</div>'
+      + '<span class="pref-tier-pill pref-tier-pill-' + tier + '" style="flex-shrink:0;">' + (userPro ? '⭐ Pro' : '👤 Basic') + '</span>'
+      + '</div>'
+      + '<div class="pref-condensed-jumphint" data-i18n="preferences.condensed.jumpHint">Jump to a section</div>'
+      + quickJump
+      + '<div class="pref-condensed-api-card">'
+      + '<span style="font-size:16px;flex-shrink:0;" aria-hidden="true">🔑</span>'
+      + '<div style="flex:1;min-width:0;">'
+      + '<div class="pref-condensed-api-title" data-i18n="preferences.condensed.apiKeysTitle">API Keys</div>'
+      + '<div class="pref-condensed-api-sub">' + setKeys + ' of ' + totalKeys + ' configured</div>'
+      + '</div>'
+      + '<span role="img" aria-label="' + keyStatusLabel + '" title="' + keyStatusLabel + '" style="width:10px;height:10px;border-radius:50%;background:' + keyTone + ';flex-shrink:0;"></span>'
+      + '</div>'
+      + '<button type="button" data-pref-expand class="pref-condensed-expand" data-i18n-aria-label="preferences.condensed.openFullAria" aria-label="Open full settings panel">'
+      + '<span aria-hidden="true">⛶</span><span data-i18n="preferences.condensed.openFull">Open full settings</span>'
+      + '</button>'
       + '</div>';
   }
 
