@@ -132,6 +132,15 @@ function preferencesPanelMount(slotEl, props) {
     try { window.wirePreferenceHandlers(fullRoot || slotEl, initialSection); } catch (_) { /* best-effort */ }
   }
 
+  // The exported globalWirePrefTierSwitcher() attaches the BASIC|PRO click
+  // handler for the inspector-slot panel (the modal path has its own
+  // closure-bound wireTierSwitcher). Without this, tapping Basic/Pro does
+  // nothing in the panel. It is idempotent + scope-aware (re-queries the
+  // pref-root on each call), so calling it once at mount is sufficient.
+  if (typeof window !== 'undefined' && typeof window.globalWirePrefTierSwitcher === 'function') {
+    try { window.globalWirePrefTierSwitcher(fullRoot); } catch (_) { /* best-effort */ }
+  }
+
   // Initialize the Pro upsell delegated listener (Phase 141).
   if (typeof window !== 'undefined' && typeof window.__phase141UpsellInit === 'function') {
     try { window.__phase141UpsellInit(); } catch (_) { /* best-effort */ }

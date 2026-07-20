@@ -94,14 +94,14 @@
   // are visually distinct.
   const VALIDATION_TONE_CSS = {
     neutral: 'color: #888;',
-    ok:      'color: #2ecc71;',
-    warn:    'color: #f1c40f;',
+    ok:      'color: #10b981;',
+    warn:    'color: #f59e0b;',
     error:   'color: #ff7675;'
   };
   const VALIDATION_INPUT_BORDER = {
     neutral: 'rgba(255,255,255,0.15)',
-    ok:      'rgba(46,204,113,0.6)',
-    warn:    'rgba(241,196,15,0.6)',
+    ok:      'rgba(16,185,129,0.6)',
+    warn:    'rgba(245,158,11,0.6)',
     error:   'rgba(255,118,117,0.6)'
   };
 
@@ -344,14 +344,14 @@
     // this CTA nudges toward a fix.
     if (keyInfo && !isProLocked) {
       if (hasKey) {
-        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
+        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" style="font-size: 10px; color: #10b981; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
       } else {
         keyBadgeHtml = `
           <div data-plugin-key-status="${p.id}" style="margin-top: 6px;">
             <button type="button" data-configure-key="${p.id}"
-              style="background: rgba(241,196,15,0.15); border: 1px solid rgba(241,196,15,0.3); color: #f1c40f; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; transition: background 0.2s;"
-              onmouseover="this.style.background='rgba(241,196,15,0.25)'"
-              onmouseout="this.style.background='rgba(241,196,15,0.15)'">
+              style="background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); color: #f59e0b; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; transition: background 0.2s;"
+              onmouseover="this.style.background='rgba(245,158,11,0.25)'"
+              onmouseout="this.style.background='rgba(245,158,11,0.15)'">
               ⚠️ Configure key
             </button>
           </div>
@@ -359,7 +359,7 @@
       }
     }
 
-    const badgeColor = tier === 'pro' ? '#f1c40f' : '#2ecc71';
+    const badgeColor = tier === 'pro' ? '#f59e0b' : '#10b981';
     const badgeText  = tier === 'pro' ? 'PRO'   : 'BASIC';
     const badgeHtml  = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
     const switchLocked = isProLocked; // isKeyMissing is no longer a hard lock (Phase 13.7)
@@ -372,7 +372,7 @@
     const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${switchLocked ? 'disabled' : ''}></button>`;
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer">Upgrade to Pro to enable</div>`;
-    else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" style="color: #f1c40f;" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
+    else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" style="color: #f59e0b;" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
     else if (isKeyMissing) footerHtml = `<div class="pref-tile-footer" data-plugin-key-footer="${p.id}">Key missing — falls back to Demo Mode</div>`;
     // Visual states (Phase 13.7):
     //   - Pro-locked:    opacity 0.55 (cold gray) — basic user, no escape.
@@ -381,7 +381,7 @@
     //                    currently toggled on.
     let wrapStyle = '';
     if (isProLocked) wrapStyle = 'opacity: 0.55;';
-    else if (isKeyMissing) wrapStyle = 'background: rgba(241,196,15,0.05); border: 1px dashed rgba(241,196,15,0.4);';
+    else if (isKeyMissing) wrapStyle = 'background: rgba(245,158,11,0.05); border: 1px dashed rgba(245,158,11,0.4);';
     return renderPrefTile({
       icon: p.icon,
       title: p.label,
@@ -402,9 +402,9 @@
       // partial include). Render an explicit empty state so the user
       // understands why nothing appears here.
       return `
-        <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.18); border-left: 3px solid #10b981; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
           <header>
-            <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
+            <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
             <span class="pref-autosave-chip" data-autosave-status>💾 Auto-saved</span>
           </header>
           <div style="padding: 18px; color: #888; font-size: 12px;">Extension catalog not available. The Extensions module failed to load.</div>
@@ -430,7 +430,7 @@
             <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700; margin-right: auto;">${entries.length}</span>
             <div style="display: flex; gap: 6px; align-items: center;">
               ${isBasic ? `
-                <button type="button" class="pref-toolbar-btn" data-pref-bulk="enable-basic" title="Enable all Basic extensions" style="background: rgba(46,204,113,0.1); border: 1px solid rgba(46,204,113,0.2); color: #2ecc71;">
+                <button type="button" class="pref-toolbar-btn" data-pref-bulk="enable-basic" title="Enable all Basic extensions" style="background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); color: #10b981;">
                   <span>✓</span> Enable All
                 </button>
                 <button type="button" class="pref-toolbar-btn" data-pref-bulk="reset" title="Reset to defaults">
@@ -451,20 +451,20 @@
     };
 
     return `
-      <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.18); border-left: 3px solid #2ecc71; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
-        <header>            <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
+      <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.18); border-left: 3px solid #10b981; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <header>            <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
         </header>
         ${!userPro ? `
-          <div style="background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
+          <div style="background: rgba(245,158,11,0.06); border: 1px dashed rgba(245,158,11,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
             <div style="font-size: 22px;">⭐</div>
             <div style="flex: 1;">
-              <div style="font-weight: 800; font-size: 13px; color: #f1c40f;">Basic User Mode</div>
+              <div style="font-weight: 800; font-size: 13px; color: #f59e0b;">Basic User Mode</div>
               <div style="font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4;">Basic extensions are enabled below. Pro extensions are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
             </div>
           </div>
         ` : ''}
-        ${renderSubsection('🟢 Basic Extensions', '#2ecc71', basicEntry)}
-        ${renderSubsection('🟡 Pro Extensions', '#f1c40f', proEntry)}
+        ${renderSubsection('🟢 Basic Extensions', '#10b981', basicEntry)}
+        ${renderSubsection('🟡 Pro Extensions', '#f59e0b', proEntry)}
       </div>
     `;
   }
@@ -479,9 +479,9 @@
     const keys = userApiKeys || {};
     const currentSettingsUnit = (typeof Storage !== 'undefined' && Storage?.agm?.getWeightUnit?.() || 'g') !== 'oz' ? 'g' : 'oz';
     return `
-      <div class="pref-section" id="sec-apikeys" data-section="apikeys" style="background: rgba(243,156,18,0.06); border: 1px solid rgba(243,156,18,0.18); border-left: 3px solid #f39c12; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section" id="sec-apikeys" data-section="apikeys" style="background: rgba(243,156,18,0.06); border: 1px solid rgba(243,156,18,0.18); border-left: 3px solid #f59e0b; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
+          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
         </header>
         <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension. Each key only needs to be entered once.</div>
         <div class="pref-api-key-grid">
@@ -536,7 +536,7 @@
           </div>
           <div class="pref-card-status-badge" style="flex-shrink: 0; margin-left: 12px;">
             ${hasKey 
-              ? `<div style="width: 20px; height: 20px; border-radius: 50%; background: #2ecc71; color: #0b1021; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900;">✓</div>`
+              ? `<div style="width: 20px; height: 20px; border-radius: 50%; background: #10b981; color: #0b1021; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900;">✓</div>`
               : `<div style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);"></div>`
             }
           </div>
@@ -566,7 +566,7 @@
             <button type="button" data-manage-key="${info.keyName}" style="${hasKey ? 'display: none;' : 'display: block;'} background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 6px 14px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
               Manage
             </button>
-            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" style="${hasKey ? 'display: block;' : 'display: none;'} background: transparent; border: none; color: #3498db; cursor: pointer; font-size: 11px; font-weight: 700; padding: 0; text-decoration: underline;">
+            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" style="${hasKey ? 'display: block;' : 'display: none;'} background: transparent; border: none; color: #06b6d4; cursor: pointer; font-size: 11px; font-weight: 700; padding: 0; text-decoration: underline;">
               Verify Key
             </button>
           </div>
@@ -650,9 +650,9 @@
     const localeEmoji = currentLocale === 'es' ? '🇪🇸' : '🇬🇧';
 
     return `
-      <div class="pref-section" id="sec-preferences" data-section="preferences" style="background: rgba(52,152,219,0.06); border: 1px solid rgba(52,152,219,0.18); border-left: 3px solid #3498db; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section" id="sec-preferences" data-section="preferences" style="background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-left: 3px solid #06b6d4; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
+          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
           <div style="display: flex; align-items: center; gap: 8px;">
             <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
             <button type="button" class="pref-section-restore-btn" data-pref-restore-defaults aria-label="Restore preferences section to defaults">↺ Restore defaults</button>
@@ -701,9 +701,9 @@
     const notifPrefs = window.globalGetNotificationPrefs();
     const proLocked = !isUserPro();
     return `
-      <div class="pref-section" id="sec-notifications" data-section="notifications" style="background: rgba(155,89,182,0.06); border: 1px solid rgba(155,89,182,0.18); border-left: 3px solid #9b59b6; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section" id="sec-notifications" data-section="notifications" style="background: rgba(167,139,250,0.06); border: 1px solid rgba(167,139,250,0.18); border-left: 3px solid #a78bfa; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔔 NOTIFICATIONS <span style="font-size: 9px; background: #f1c40f; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">PRO</span></h3>
+          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔔 NOTIFICATIONS <span style="font-size: 9px; background: #f59e0b; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">PRO</span></h3>
         </header>
         ${proLocked ? '' : `
           <div class="pref-card-grid" style="margin-bottom: 4px;">
@@ -740,9 +740,9 @@
       { key: 'tips',       title: 'Mission Tips',          icon: '💡', desc: 'Ultralight wisdom cards with no specific location.' }
     ];
     return `
-      <div class="pref-section" id="sec-inspiration" data-section="inspiration" style="background: rgba(52,152,219,0.06); border: 1px solid rgba(52,152,219,0.18); border-left: 3px solid #3498db; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section" id="sec-inspiration" data-section="inspiration" style="background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-left: 3px solid #06b6d4; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🚀 INSPIRATION</h3>
+          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🚀 INSPIRATION</h3>
         </header>
         <div style="font-size: 11px; color: #888; line-height: 1.5;">Personalize your adventure discovery engine. At least one source must remain enabled. Changes apply on the next refresh of the inspiration card.</div>
         <div class="pref-card-grid">
@@ -768,24 +768,24 @@
     var isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     if (!isDev) return '';
     return `
-      <div class="pref-section" id="sec-developer" data-section="developer" style="background: rgba(155,89,182,0.08); border: 1px solid rgba(155,89,182,0.25); border-left: 3px solid #9b59b6; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section" id="sec-developer" data-section="developer" style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.25); border-left: 3px solid #a78bfa; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #9b59b6; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🛠️ DEVELOPER TOOLS <span style="font-size: 8px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; padding: 2px 5px; border-radius: 4px; letter-spacing: 0.5px;">DEV</span></h3>
+          <h3 style="margin: 0; color: #a78bfa; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🛠️ DEVELOPER TOOLS <span style="font-size: 8px; background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; padding: 2px 5px; border-radius: 4px; letter-spacing: 0.5px;">DEV</span></h3>
         </header>
         <div style="font-size: 11px; color: #888; line-height: 1.5; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
-          <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; flex-shrink: 0;"></span>
+          <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0;"></span>
           Developer mode active. These tools are only available for developer accounts.
         </div>
         <div style="display: flex; flex-direction: column; gap: 8px;">
           <button type="button" onclick="if (typeof window.globalOpenDeveloperToolsModal === 'function') { window.globalOpenDeveloperToolsModal(); }"
-            style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(155,89,182,0.08); border: 1px solid rgba(155,89,182,0.2); color: #c39bd3; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
-            onmouseover="this.style.background='rgba(155,89,182,0.18)'"
-            onmouseout="this.style.background='rgba(155,89,182,0.08)'">
+            style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.2); color: #c39bd3; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
+            onmouseover="this.style.background='rgba(167,139,250,0.18)'"
+            onmouseout="this.style.background='rgba(167,139,250,0.08)'">
             <span style="font-size: 16px; flex-shrink: 0;">🛠️</span>
             <span style="flex: 1;">Developer Tools</span>
             <span style="opacity: 0.35; font-size: 14px;">›</span>
           </button>
-          <button type="button" onclick="if (typeof globalShowConfirmDialog === 'function') { globalShowConfirmDialogV2('Factory Reset?', 'This will clear all local data, cache, and reset the application. You will be logged out.', 'Reset', 'Cancel', 'globalClearCache', '🗑️', '#e74c3c', 'danger'); }"
+          <button type="button" onclick="if (typeof globalShowConfirmDialog === 'function') { globalShowConfirmDialogV2('Factory Reset?', 'This will clear all local data, cache, and reset the application. You will be logged out.', 'Reset', 'Cancel', 'globalClearCache', '🗑️', '#ef4444', 'danger'); }"
             style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14); color: #ff7675; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
             onmouseover="this.style.background='rgba(231,76,60,0.13)'"
             onmouseout="this.style.background='rgba(231,76,60,0.06)'">
@@ -794,7 +794,7 @@
             <span style="opacity: 0.35; font-size: 14px;">›</span>
           </button>
           <button type="button" onclick="try{localStorage.clear();sessionStorage.clear();if(typeof globalShowToast==='function')globalShowToast('Cache cleared.','success');}catch(e){console.warn('Cache clear error:',e);}"
-            style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(230,126,34,0.06); border: 1px solid rgba(230,126,34,0.14); color: #f39c12; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
+            style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(230,126,34,0.06); border: 1px solid rgba(230,126,34,0.14); color: #f59e0b; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
             onmouseover="this.style.background='rgba(230,126,34,0.13)'"
             onmouseout="this.style.background='rgba(230,126,34,0.06)'">
             <span style="font-size: 16px; flex-shrink: 0;">🧹</span>
@@ -837,9 +837,9 @@
             <div style="font-size: 11px; color: #aaa; line-height: 1.4;">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
           </div>
           <button type="button" data-buymecoffee-btn
-            style="flex: 0 0 auto; background: linear-gradient(135deg, #ffdd00 0%, #f1c40f 100%); color: #1a1a1a; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; box-shadow: 0 2px 8px rgba(241,196,15,0.25); white-space: nowrap;"
-            onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 14px rgba(241,196,15,0.4)'; this.style.filter='brightness(1.05)';"
-            onmouseout="this.style.transform='none'; this.style.boxShadow='0 2px 8px rgba(241,196,15,0.25)'; this.style.filter='none';"
+            style="flex: 0 0 auto; background: linear-gradient(135deg, #ffdd00 0%, #f59e0b 100%); color: #1a1a1a; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; box-shadow: 0 2px 8px rgba(245,158,11,0.25); white-space: nowrap;"
+            onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 14px rgba(245,158,11,0.4)'; this.style.filter='brightness(1.05)';"
+            onmouseout="this.style.transform='none'; this.style.boxShadow='0 2px 8px rgba(245,158,11,0.25)'; this.style.filter='none';"
             onmousedown="this.style.transform='scale(0.97)';"
             onmouseup="this.style.transform='translateY(-1px)';">
             ☕ Buy Me a Coffee
@@ -863,16 +863,16 @@
     const exposesConn = !!(Nm && Nm.exposesConnectionInfo && Nm.exposesConnectionInfo());
     const isCellular = !!(Nm && Nm.isCellular && Nm.isCellular());
     const statusChart = !exposesConn
-      ? '<span style="color: #f1c40f;">Browser doesn’t expose connection info — gate is best-effort.</span>'
+      ? '<span style="color: #f59e0b;">Browser doesn’t expose connection info — gate is best-effort.</span>'
       : (!mode.allowMobileData && isCellular)
         ? '<span style="color: #ff7675;">⚠️ On cellular — fetches blocked.</span>'
         : (!mode.allowMobileData)
-          ? '<span style="color: #f1c40f;">🛑 WiFi-only mode active.</span>'
-          : '<span style="color: #2ecc71;">✅ All networks allowed.</span>';
+          ? '<span style="color: #f59e0b;">🛑 WiFi-only mode active.</span>'
+          : '<span style="color: #10b981;">✅ All networks allowed.</span>';
     return `
-      <div class="pref-section" id="sec-network" data-section="network" style="background: rgba(155,89,182,0.06); border: 1px solid rgba(155,89,182,0.18); border-left: 3px solid #9b59b6; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section" id="sec-network" data-section="network" style="background: rgba(167,139,250,0.06); border: 1px solid rgba(167,139,250,0.18); border-left: 3px solid #a78bfa; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
-          <h3 style="margin: 0; color: #3498db; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">📡 NETWORK</h3>
+          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">📡 NETWORK</h3>
           <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
         </header>
         <div style="font-size: 11px; color: #888; line-height: 1.5; margin-bottom: 10px;">
@@ -884,9 +884,9 @@
         </div>
         <div style="display: flex; gap: 8px;">
           <button type="button" onclick="if (window.globalCloseSharedModal) window.globalCloseSharedModal('smc-preferences'); setTimeout(function(){ if (window.globalOpenNetworkStatsModal) window.globalOpenNetworkStatsModal(); }, 100);"
-            style="flex: 1; background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s;"
-            onmouseover="this.style.background='rgba(52,152,219,0.25)'"
-            onmouseout="this.style.background='rgba(52,152,219,0.15)'">
+            style="flex: 1; background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); color: #22d3ee; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s;"
+            onmouseover="this.style.background='rgba(6,182,212,0.25)'"
+            onmouseout="this.style.background='rgba(6,182,212,0.15)'">
             📊 Open Live Tracker…
           </button>
           <button type="button" onclick="if (window.NetworkMonitor && typeof window.NetworkMonitor.resetSession === 'function') window.NetworkMonitor.resetSession();"
@@ -939,7 +939,7 @@
             <a class="${cls}" ${hrefAttr} data-section-target="${item.section}" ${lockAttr}>
               <span class="pref-sidenav-icon">${item.icon}</span>
               <span class="pref-sidenav-label">${item.label}</span>
-              ${item.devOnly ? '<span class="pref-sidenav-pro" style="background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff;">DEV</span>' : (isLocked ? '<span class="pref-sidenav-pro">PRO</span>' : '')}
+              ${item.devOnly ? '<span class="pref-sidenav-pro" style="background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff;">DEV</span>' : (isLocked ? '<span class="pref-sidenav-pro">PRO</span>' : '')}
             </a>
           `;
         }).join('')}
@@ -1188,7 +1188,7 @@
             + '<div style="font-size: 32px; margin-bottom: 8px;">⚠️</div>'
             + '<div style="font-size: 12px; font-weight: 700;">Failed to load preferences</div>'
             + '<div style="font-size: 10px; color: #888; margin-top: 8px;">' + msg + '</div>'
-            + '<button type="button" data-pref-retry style="margin-top: 14px; background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px;">↻ Retry</button>'
+            + '<button type="button" data-pref-retry style="margin-top: 14px; background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); color: #22d3ee; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px;">↻ Retry</button>'
             + '</div>';
           const retry = content.querySelector('[data-pref-retry]');
           if (retry) retry.addEventListener('click', () => loadContent());
@@ -1391,7 +1391,7 @@
         root.setAttribute('data-active-tab', tab);
         root.querySelectorAll('[data-pref-tab]').forEach(b => {
           b.classList.toggle('active', b === btn);
-          b.style.borderBottom = b === btn ? '2px solid #3498db' : '2px solid transparent';
+          b.style.borderBottom = b === btn ? '2px solid #06b6d4' : '2px solid transparent';
         });
         
         // Also sync the active link in the side-nav!
@@ -1560,12 +1560,12 @@
         const feedbackDiv = root.querySelector(`[data-api-test-feedback="${keyName}"]`);
         if (feedbackDiv) {
           feedbackDiv.textContent = '⏳ Testing...';
-          feedbackDiv.style.color = '#f1c40f';
+          feedbackDiv.style.color = '#f59e0b';
         }
         const result = await testApiKeyDirectly(keyName, val);
         if (feedbackDiv) {
           feedbackDiv.textContent = result.msg;
-          feedbackDiv.style.color = result.ok ? '#2ecc71' : '#ff7675';
+          feedbackDiv.style.color = result.ok ? '#10b981' : '#ff7675';
         }
       });
     });
@@ -1611,7 +1611,7 @@
           root.setAttribute('data-active-tab', tabId);
           root.querySelectorAll('[data-pref-tab]').forEach(btn => {
             btn.classList.toggle('active', btn.getAttribute('data-pref-tab') === tabId);
-            btn.style.borderBottom = btn.getAttribute('data-pref-tab') === tabId ? '2px solid #3498db' : '2px solid transparent';
+            btn.style.borderBottom = btn.getAttribute('data-pref-tab') === tabId ? '2px solid #06b6d4' : '2px solid transparent';
           });
         }
 
@@ -2338,8 +2338,8 @@
         if (pill) {
           if (trimmed.length > 0 || hasDevKey) {
             pill.textContent = hasDevKey && trimmed.length === 0 ? '✓ Configured (.env)' : '✓ Configured';
-            pill.style.background = 'rgba(46,204,113,0.15)';
-            pill.style.color = '#2ecc71';
+            pill.style.background = 'rgba(16,185,129,0.15)';
+            pill.style.color = '#10b981';
             if (matchingInput) {
               const displayVal = trimmed || (hasDevKey ? devKeys[keyName] : '');
               matchingInput.placeholder = '••••••••' + displayVal.slice(-4);
@@ -2348,8 +2348,8 @@
             }
           } else {
             pill.textContent = '⚠️ Missing';
-            pill.style.background = 'rgba(241,196,15,0.15)';
-            pill.style.color = '#f1c40f';
+            pill.style.background = 'rgba(245,158,11,0.15)';
+            pill.style.color = '#f59e0b';
             if (matchingInput) {
               matchingInput.placeholder = 'Paste your API key…';
               matchingInput.setAttribute('data-current-value', '');
@@ -2405,11 +2405,11 @@
     card.setAttribute('data-highlight-pulse', '1');
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     card.style.transition = 'box-shadow 0.6s ease, border-color 0.6s ease, transform 0.6s ease';
-    card.style.boxShadow = '0 0 0 2px rgba(241,196,15,0.85), 0 0 22px rgba(241,196,15,0.45)';
-    card.style.borderColor = '#f1c40f';
+    card.style.boxShadow = '0 0 0 2px rgba(245,158,11,0.85), 0 0 22px rgba(245,158,11,0.45)';
+    card.style.borderColor = '#f59e0b';
     card.style.transform = 'translateZ(0) scale(1.015)';
     setTimeout(() => {
-      card.style.boxShadow = '0 0 0 2px rgba(241,196,15,0.4), 0 0 26px rgba(241,196,15,0.6)';
+      card.style.boxShadow = '0 0 0 2px rgba(245,158,11,0.4), 0 0 26px rgba(245,158,11,0.6)';
     }, 350);
     setTimeout(() => {
       card.style.boxShadow = '';
@@ -2462,7 +2462,7 @@
     // is a no-op.
     const statusEl = tile.querySelector('[data-plugin-key-status="' + pluginId + '"]');
     if (statusEl && statusEl.querySelector('[data-configure-key]')) {
-      statusEl.outerHTML = '<div data-plugin-key-status="' + pluginId + '" style="font-size: 10px; color: #2ecc71; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>';
+      statusEl.outerHTML = '<div data-plugin-key-status="' + pluginId + '" style="font-size: 10px; color: #10b981; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>';
     }
     // Drop the "Add API key to enable" footer — the switch is now
     // available, so the warning is no longer accurate.
@@ -2533,8 +2533,8 @@
             </span>
             ${__hasAvatar ? `<img src="${__safeAvatarUrl}" alt="" referrerpolicy="no-referrer" style="position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:2; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" onerror="this.remove();" />` : ''}
           </div>
-          ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
-          ${(typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper() ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #9b59b6, #6c5ce7); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">DEV</span>` : ''}
+          ${userPro ? `<span class="user-avatar-pro-pill" style="position: absolute; top: -4px; right: -4px; background: linear-gradient(135deg, #f59e0b, #e67e22); color: #000; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">PRO</span>` : ''}
+          ${(typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper() ? `<span class="user-avatar-dev-pill" style="position: absolute; bottom: -4px; left: -4px; background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; font-size: 8px; font-weight: 900; padding: 1px 4px; border-radius: 6px; letter-spacing: 0.5px; box-shadow: 0 1px 3px rgba(0,0,0,0.7); border: 1.5px solid #1a1a1a; line-height: 1; z-index: 3;">DEV</span>` : ''}
         </div>            <div style="display: flex; flex-direction: column; min-width: 0; max-width: 200px;">
             <div style="font-size: 11px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;">${__identity.displayName || 'User'}</div>
             <div style="font-size: 9px; color: #888; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;">${__identity.email || ''}</div>
@@ -2549,14 +2549,14 @@
     // modal. Hover styling is wired in JS (data-tier-active) so the
     // template-literal substitutions stay unnested.
     const tierSegHtml = `
-  <div data-tier-segmented
-    style="display: flex; margin: 0; padding: 2px; gap: 2px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
-    <button type="button" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}"
-      style="padding: 3px 9px; font-size: 10px; font-weight: 800; border-radius: 5px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #888;' : 'background: rgba(46,204,113,0.18); color: #2ecc71;'}">
+  <div data-tier-segmented role="group" aria-label="User mode" class="pref-tier-segmented"
+    style="display: flex; margin: 0; padding: 3px; gap: 3px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;">
+    <button type="button" class="pref-tier-seg-btn" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}" aria-pressed="${userPro ? 'false' : 'true'}"
+      style="padding: 6px 14px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #94a3b8;' : 'background: rgba(16,185,129,0.18); color: #10b981;'}">
       👤 Basic
     </button>
-    <button type="button" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}"
-      style="padding: 3px 9px; font-size: 10px; font-weight: 800; border-radius: 5px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(241,196,15,0.18); color: #f1c40f;' : 'background: transparent; color: #888;'}">
+    <button type="button" class="pref-tier-seg-btn" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}" aria-pressed="${userPro ? 'true' : 'false'}"
+      style="padding: 6px 14px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(245,158,11,0.18); color: #f59e0b;' : 'background: transparent; color: #94a3b8;'}">
       ⭐ Pro
     </button>
   </div>
@@ -2603,7 +2603,7 @@
                   <input type="search" data-pref-search-input placeholder="Search preferences, extensions, API keys…"
                     aria-label="Search preferences"
                     style="width: 100%; padding: 7px 36px 7px 32px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; color: #fff; font-size: 11px; font-weight: 600; outline: none; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s;"
-                    onfocus="this.style.borderColor='rgba(52,152,219,0.55)'; this.style.boxShadow='0 0 0 3px rgba(52,152,219,0.15)';"
+                    onfocus="this.style.borderColor='rgba(6,182,212,0.55)'; this.style.boxShadow='0 0 0 3px rgba(6,182,212,0.15)';"
                     onblur="this.style.borderColor='rgba(255,255,255,0.12)'; this.style.boxShadow='none';" />
                   <button type="button" data-pref-search-clear aria-label="Clear search"
                     style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: #cfc; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1; padding: 0; margin: 0; transition: background 0.15s;"
@@ -2680,7 +2680,7 @@
         }
         .pref-tab-btn.active {
           color: #fff !important;
-          border-bottom: 2px solid #00f2fe !important;
+          border-bottom: 2px solid #06b6d4 !important;
         }
 
         /* Grid for API Keys matching the mockup */
@@ -2696,7 +2696,7 @@
           }
         }
 
-        .pref-root { color: #fff; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 800px; font-family: 'Inter', system-ui, sans-serif; display: flex; flex-direction: column; }
+        .pref-root { color: var(--text-primary, #f8fafc); background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); min-height: 800px; font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; display: flex; flex-direction: column; }
         .pref-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 740px; flex: 1; min-height: 0; }
         /* Fullscreen (inspector-slot sheet): the panel fills the sheet body
            and manages its own internal scrolling so the side-nav + the
@@ -2715,17 +2715,17 @@
           .pref-shell { grid-template-columns: 180px 1fr; }
         }
         .pref-sidenav { background: rgba(0,0,0,0.3); border-right: 1px solid rgba(255,255,255,0.06); padding: 12px 0; overflow-y: auto; }
-        .pref-sidenav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #ccc; text-decoration: none; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; transition: all 0.15s; border-left: 3px solid transparent; }
-        .pref-sidenav-item:hover { background: rgba(255,255,255,0.04); color: #fff; }
-        .pref-sidenav-item.active { background: rgba(52,152,219,0.12); color: #fff; border-left-color: #3498db; }
+        .pref-sidenav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: var(--text-secondary, #94a3b8); text-decoration: none; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; transition: all 0.15s; border-left: 3px solid transparent; }
+        .pref-sidenav-item:hover { background: rgba(255,255,255,0.04); color: var(--text-primary, #f8fafc); }
+        .pref-sidenav-item.active { background: rgba(6,182,212,0.12); color: var(--text-primary, #f8fafc); border-left-color: var(--accent, #06b6d4); }
         .pref-sidenav-icon { font-size: 16px; }
         .pref-sidenav-item.locked { opacity: 0.5; cursor: not-allowed; }
-        .pref-sidenav-pro { margin-left: auto; background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; }
+        .pref-sidenav-pro { margin-left: auto; background: #f59e0b; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; }
         .pref-main { padding: 20px 24px; overflow-y: auto; max-height: 760px; }
         @keyframes pref-save-glow {
-          0% { box-shadow: 0 0 0 0px rgba(46,204,113,0); border-color: rgba(46,204,113,0.6); }
-          30% { box-shadow: 0 0 0 4px rgba(46,204,113,0.3); border-color: #2ecc71; }
-          100% { box-shadow: 0 0 0 0px rgba(46,204,113,0); border-color: rgba(255,255,255,0.05); }
+          0% { box-shadow: 0 0 0 0px rgba(16,185,129,0); border-color: rgba(16,185,129,0.6); }
+          30% { box-shadow: 0 0 0 4px rgba(16,185,129,0.3); border-color: #10b981; }
+          100% { box-shadow: 0 0 0 0px rgba(16,185,129,0); border-color: rgba(255,255,255,0.05); }
         }
         .pref-tile-saved-glow, .pref-card-saved-glow {
           animation: pref-save-glow 1.5s ease-out;
@@ -2738,12 +2738,17 @@
         }
         .pref-section { display: flex; flex-direction: column; gap: 12px; }
         .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        /* Typography: match the app's heading font (Outfit) for section
+           titles, tile/card names and side-nav labels. Body stays Inter. */
+        .pref-section header h3 { font-family: 'Outfit', sans-serif !important; font-weight: 850 !important; letter-spacing: 0.6px !important; }
+        .pref-sidenav-label { font-family: 'Outfit', sans-serif; }
+        .pref-header-group h2 { font-family: 'Outfit', sans-serif; }
         .pref-autosave-chip {
           display: inline-flex; align-items: center; justify-content: center;
           gap: 6px; height: 28px; padding: 0 10px;
-          background: rgba(46,204,113,0.18); color: #2ecc71;
+          background: rgba(16,185,129,0.18); color: #10b981;
           font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
-          border: 1px solid rgba(46,204,113,0.3);
+          border: 1px solid rgba(16,185,129,0.3);
           border-radius: 6px; white-space: nowrap;
           transition: opacity 0.5s ease;
         }
@@ -2767,7 +2772,7 @@
         }
         .pref-card-icon { font-size: 24px; padding: 8px; background: rgba(255,255,255,0.04); border-radius: 8px; text-align: center; height: max-content; }
         .pref-card-body { display: flex; flex-direction: column; gap: 6px; }
-        .pref-card-title { font-size: 14px; font-weight: 800; color: #fff; }
+        .pref-card-title { font-family: 'Outfit', sans-serif; font-size: 14px; font-weight: 800; color: var(--text-primary, #f8fafc); }
         .pref-card-desc { font-size: 11px; color: #888; line-height: 1.5; }
         .pref-tile {
           position: relative;
@@ -2813,23 +2818,26 @@
           box-shadow: inset 0 1px 2px rgba(255,255,255,0.05);
         }
         .pref-toolbar-btn {
-          background: rgba(255,255,255,0.03);
-          border: 1px solid rgba(255,255,255,0.1);
-          color: #ccc;
-          padding: 4px 10px;
-          border-radius: 6px;
+          background: rgba(255,255,255,0.04);
+          border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+          color: var(--text-secondary, #94a3b8);
+          padding: 5px 11px;
+          border-radius: var(--radius-sm, 8px);
           font-size: 10px;
-          font-weight: 700;
+          font-weight: 800;
+          letter-spacing: 0.3px;
           cursor: pointer;
-          transition: all 0.2s;
+          transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
           display: inline-flex;
           align-items: center;
-          gap: 4px;
+          gap: 5px;
           line-height: 1.2;
         }
         .pref-toolbar-btn:hover {
           transform: translateY(-1px);
-          box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+          color: var(--text-primary, #f8fafc);
+          border-color: var(--border-strong, rgba(255,255,255,0.12));
+          box-shadow: 0 4px 12px rgba(0,0,0,0.22);
         }
         .pref-toolbar-btn:active {
           transform: translateY(0);
@@ -2838,10 +2846,10 @@
         .pref-tile-icon { font-size: 20px; padding: 6px; background: rgba(255,255,255,0.04); border-radius: 6px; flex-shrink: 0; line-height: 1; }
         .pref-tile-body { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
         .pref-tile-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .pref-tile-name { font-size: 12px; font-weight: 800; color: #fff; }
+        .pref-tile-name { font-family: 'Outfit', sans-serif; font-size: 12.5px; font-weight: 800; color: var(--text-primary, #f8fafc); }
         .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
-        .pref-tile-desc { font-size: 10px; color: #888; line-height: 1.4; }
-        .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f1c40f; margin-top: 4px; }
+        .pref-tile-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; }
+        .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f59e0b; margin-top: 4px; }
         .pref-tile-switch { position: absolute; bottom: 12px; right: 12px; }
         .pref-api-status-badge { font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; letter-spacing: 0.5px; flex-shrink: 0; transition: all 0.2s ease-in-out; }
         .pref-api-format-hint { font-size: 10px; color: #888; opacity: 0; max-height: 0; overflow: hidden; transition: all 0.2s ease-in-out; }
@@ -2849,37 +2857,38 @@
         .pref-act-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; }
         .pref-act-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .pref-act-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 2px; gap: 4px; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.2); }
-        .pref-tile-segmented .pref-seg-btn { padding: 6px 10px; font-size: 11px; flex: 1 1 0%; min-width: 0; }
+        .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; background: rgba(0,0,0,0.25); }
+        .pref-tile-segmented .pref-seg-btn { padding: 6px 10px; font-size: 11px; flex: 1 1 0%; min-width: 0; border-radius: 6px; }
         .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
-        .pref-segmented { display: inline-flex; align-self: flex-start; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; overflow: hidden; max-width: max-content; }
-        .pref-seg-btn { background: rgba(255,255,255,0.03); border: none; color: #ccc; padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.15s; }
-        .pref-seg-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
-        .pref-seg-btn.active { background: #3498db; color: #fff; }
+        .pref-segmented { display: inline-flex; align-self: flex-start; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; max-width: max-content; background: rgba(0,0,0,0.25); }
+        .pref-seg-btn { background: transparent; border: none; color: var(--text-secondary, #94a3b8); padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer; border-radius: 6px; transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
+        .pref-seg-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); }
+        .pref-seg-btn.active { background: rgba(6,182,212,0.16); color: #67e8f9; box-shadow: inset 0 0 0 1px rgba(6,182,212,0.45); }
         .pref-switch {
           position: relative; display: inline-block;
           width: 44px; height: 24px;
-          border-radius: 12px; padding: 0; margin: 0; flex-shrink: 0;
-          background: rgba(255, 255, 255, 0.05);
-          border: 1px solid rgba(255, 255, 255, 0.15);
+          border-radius: 999px; padding: 0; margin: 0; flex-shrink: 0;
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
           cursor: pointer; outline: none; vertical-align: middle;
           transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
         }
+        .pref-switch:hover { border-color: rgba(255,255,255,0.22); }
         .pref-switch::after {
           content: ''; position: absolute; top: 2px; left: 2px;
           width: 18px; height: 18px; border-radius: 50%;
-          background: #888;
+          background: #94a3b8;
           transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
           pointer-events: none;
         }
         .pref-switch[aria-checked="true"] {
-          background: rgba(46, 204, 113, 0.18);
-          border-color: rgba(46, 204, 113, 0.6);
+          background: rgba(16, 185, 129, 0.18);
+          border-color: rgba(16, 185, 129, 0.6);
         }
         .pref-switch[aria-checked="true"]::after {
-          background: #2ecc71;
+          background: #10b981;
           transform: translateX(20px);
-          box-shadow: 0 0 8px rgba(46, 204, 113, 0.5);
+          box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
           /* ✓ glyph renders inside the dot for ON state so the toggle is
              not color-only. Font-size shrinks the glyph to fit the 18px
              dot; line-height centres it against the 2px top offset. */
@@ -2897,7 +2906,7 @@
           opacity: 0.35; cursor: not-allowed; filter: grayscale(1);
         }
         .pref-switch:focus-visible {
-          outline: 2px solid rgba(52, 152, 219, 0.55);
+          outline: 2px solid rgba(6, 182, 212, 0.55);
           outline-offset: 2px;
         }
         /* Side-nav locked items render for Basic users with a 🔒 PRO pill
@@ -2906,19 +2915,19 @@
            state without breaking the scroll-anchor layout. */
         .pref-sidenav-item.locked { opacity: 0.55; cursor: not-allowed; }
         .pref-sidenav-item.locked:hover { background: transparent; }
-        .pref-sidenav-item.locked .pref-sidenav-pro { background: #f1c40f; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; margin-left: auto; }
+        .pref-sidenav-item.locked .pref-sidenav-pro { background: #f59e0b; color: #000; font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; margin-left: auto; }
         /* Restore Defaults button — small subdued text button that lives
            in the section header. Hover lifts the colour so the secondary
            action reads as clickable without competing with the section
            title weight. */
-        .pref-section-restore-btn { background: transparent; border: 1px solid rgba(255,255,255,0.18); color: #aaa; padding: 4px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
-        .pref-section-restore-btn:hover { background: rgba(255,255,255,0.06); color: #fff; border-color: rgba(255,255,255,0.3); }
+        .pref-section-restore-btn { background: transparent; border: 1px solid var(--border-strong, rgba(255,255,255,0.12)); color: var(--text-secondary, #94a3b8); padding: 5px 11px; border-radius: var(--radius-sm, 8px); font-size: 10px; font-weight: 800; letter-spacing: 0.4px; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+        .pref-section-restore-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.28); }
         /* Bulk action strip above Basic/Pro plugin subsections. Single
            compact row of ghost buttons so users can mass-toggle without
            scrolling through every tile. */
-        .pref-bulk-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px 0; padding: 6px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; }
-        .pref-bulk-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #ccc; padding: 5px 10px; border-radius: 6px; font-size: 10px; font-weight: 700; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
-        .pref-bulk-btn:hover { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.25); }
+        .pref-bulk-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px 0; padding: 6px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); }
+        .pref-bulk-btn { background: rgba(255,255,255,0.05); border: 1px solid var(--border-strong, rgba(255,255,255,0.12)); color: var(--text-secondary, #94a3b8); padding: 5px 11px; border-radius: var(--radius-sm, 8px); font-size: 10px; font-weight: 800; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+        .pref-bulk-btn:hover { background: rgba(255,255,255,0.12); color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.25); }
         /* Search result count chip — subdued single-line text that fades
            in only when a query is non-empty. Sits below the search input
            so the count reads as a continuation of the search box. */
@@ -2950,7 +2959,7 @@
   border-radius: 14px;
   margin-bottom: 14px;
   background:
-    linear-gradient(135deg, rgba(6, 182, 212, 0.06) 0%, rgba(241, 196, 15, 0.06) 100%);
+    linear-gradient(135deg, rgba(6, 182, 212, 0.06) 0%, rgba(245, 158, 11, 0.06) 100%);
   border: 1px solid transparent;
   box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
   overflow: hidden;
@@ -3018,8 +3027,8 @@
   .pref-upsell-cta { transition: none !important; }
 }
 
-        .pref-pro-locked-card { text-align: center; background: rgba(241,196,15,0.06); border: 1px dashed rgba(241,196,15,0.3); border-radius: 12px; padding: 24px; }
-        .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f1c40f, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
+        .pref-pro-locked-card { text-align: center; background: rgba(245,158,11,0.06); border: 1px dashed rgba(245,158,11,0.3); border-radius: 12px; padding: 24px; }
+        .pref-pro-upgrade-btn { background: linear-gradient(135deg, #f59e0b, #e67e22); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 13px; }
 
         /* Phase 119 PR-N — plugin-jump-flash. Trip Designer plugin badges
            (src/new_onboarding/Step_Environment.html) jump to the matching
@@ -3048,15 +3057,15 @@
            inspector-drawer digest renders correctly outside that context. */
         .pref-condensed .pref-quick-jump { margin: 0 0 12px 0; }
         .pref-condensed .pref-quick-jump-track { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; }
-        .pref-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 16px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; min-height: 32px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
-        .pref-chip:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.18); color: #fff; }
-        .pref-chip:focus-visible { outline: 2px solid #3498db; outline-offset: 2px; }
+        .pref-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); color: var(--text-secondary, #94a3b8); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; min-height: 32px; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+        .pref-chip:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); color: #67e8f9; }
+        .pref-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-chip-icon { font-size: 14px; }
         .pref-chip-lock { font-size: 11px; opacity: 0.85; margin-left: 2px; }
         .pref-chip.is-pro-locked { border-style: dashed; opacity: 0.7; cursor: not-allowed; }
         .pref-tier-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
-        .pref-tier-pill-basic { background: rgba(46,204,113,0.18); color: #2ecc71; border: 1px solid rgba(46,204,113,0.4); }
-        .pref-tier-pill-pro { background: rgba(241,196,15,0.18); color: #f1c40f; border: 1px solid rgba(241,196,15,0.4); }
+        .pref-tier-pill-basic { background: rgba(16,185,129,0.18); color: #10b981; border: 1px solid rgba(16,185,129,0.4); }
+        .pref-tier-pill-pro { background: rgba(245,158,11,0.18); color: #f59e0b; border: 1px solid rgba(245,158,11,0.4); }
         .pref-condensed .pref-tier-comparison { display: none; }
       </style>
     `;
@@ -3103,7 +3112,7 @@
       var dv = (devKeys[info.keyName] || '').toString().trim();
       return v.length > 0 || dv.length > 0;
     }).length;
-    var keyTone = setKeys === 0 ? '#94a3b8' : (setKeys === totalKeys ? '#2ecc71' : '#f1c40f');
+    var keyTone = setKeys === 0 ? '#94a3b8' : (setKeys === totalKeys ? '#10b981' : '#f59e0b');
     var keyStatusLabel = setKeys === 0
       ? 'No API keys configured'
       : (setKeys === totalKeys ? 'All API keys configured' : (setKeys + ' of ' + totalKeys + ' API keys configured'));
@@ -3129,9 +3138,9 @@
       +     '<span role="img" aria-label="' + keyStatusLabel + '" title="' + keyStatusLabel + '" style="width:10px;height:10px;border-radius:50%;background:' + keyTone + ';flex-shrink:0;"></span>'
       +   '</div>'
       +   '<button type="button" data-pref-expand class="pref-condensed-expand" aria-label="Open full settings panel"'
-      +     ' style="margin-top:12px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;background:rgba(52,152,219,0.12);border:1px solid rgba(52,152,219,0.32);color:#7cc0ee;border-radius:10px;font-size:12px;font-weight:800;letter-spacing:0.3px;cursor:pointer;transition:background 0.15s,border-color 0.15s,color 0.15s;"'
-      +     ' onmouseover="this.style.background=\'rgba(52,152,219,0.2)\';this.style.color=\'#fff\';"'
-      +     ' onmouseout="this.style.background=\'rgba(52,152,219,0.12)\';this.style.color=\'#7cc0ee\';">'
+      +     ' style="margin-top:12px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.32);color:#7cc0ee;border-radius:10px;font-size:12px;font-weight:800;letter-spacing:0.3px;cursor:pointer;transition:background 0.15s,border-color 0.15s,color 0.15s;"'
+      +     ' onmouseover="this.style.background=\'rgba(6,182,212,0.2)\';this.style.color=\'#fff\';"'
+      +     ' onmouseout="this.style.background=\'rgba(6,182,212,0.12)\';this.style.color=\'#7cc0ee\';">'
       +     '<span aria-hidden="true">⛶</span><span>Open full settings</span>'
       +   '</button>'
       + '</div>';
@@ -3176,7 +3185,7 @@
         + '<div style="font-size: 32px; margin-bottom: 8px;">⚠️</div>'
         + '<div style="font-size: 12px; font-weight: 700;">Failed to load preferences</div>'
         + '<div style="font-size: 10px; color: #888; margin-top: 8px;">' + msg + '</div>'
-        + '<button type="button" data-pref-retry style="margin-top: 14px; background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px;">↻ Retry</button>'
+        + '<button type="button" data-pref-retry style="margin-top: 14px; background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); color: #22d3ee; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px;">↻ Retry</button>'
         + '</div>';
       var retry = content.querySelector('[data-pref-retry]');
       if (retry) retry.addEventListener('click', function () { window.globalLoadPreferencesContent(root, section); });
