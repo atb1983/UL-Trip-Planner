@@ -87,11 +87,21 @@
           if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
             try { window.globalRightInspector.mountPanel('crew'); } catch (_) {}
           }
-        } else if (link === 'conditions' || link === 'itinerary') {
+        } else if (link === 'itinerary') {
+          // Deep-link to the Today's Plan panel in the deployed workspace.
+          try { window.localStorage.setItem('last_active_tab', 'today'); } catch (_) {}
+          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
+            try { window.globalShellMode.set('deployed'); } catch (_) {}
+          }
+        } else if (link === 'conditions') {
+          // Deep-link to the Weather Detail panel in the deployed workspace.
+          try { window.localStorage.setItem('last_active_tab', 'weather'); } catch (_) {}
           if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
             try { window.globalShellMode.set('deployed'); } catch (_) {}
           }
         } else if (link === 'journal') {
+          // Deep-link to the Journal panel in the deployed workspace.
+          try { window.localStorage.setItem('last_active_tab', 'journal'); } catch (_) {}
           if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
             try { window.globalShellMode.set('deployed'); } catch (_) {}
           }

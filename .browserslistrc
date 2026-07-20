@@ -1,0 +1,15 @@
+# ── Browser targets for Trip Dialed ─────────────────────────────────
+# Shared across autoprefixer (PostCSS), ESLint, and any future tools.
+#
+# The app uses modern CSS features: CSS custom properties, backdrop-filter,
+# :has() selector, CSS Grid, flexbox gap, WOFF2-variation fonts.
+# Targeting last 2 versions of major browsers with >1% global usage.
+
+last 2 versions
+> 1%
+not dead
+Chrome >= 90
+Firefox >= 90
+Safari >= 15
+iOS >= 15
+Edge >= 90

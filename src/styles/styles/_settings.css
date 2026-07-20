@@ -1,0 +1,109 @@
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* Category-specific left borders and padding for essentials */
+    /* Embedded Settings Styling */
+    .embedded-settings-container { height: auto; overflow: visible; padding-right: 0; }
+    .settings-category-block {
+      background: rgba(255,255,255,0.03); /* Subtle background for the block */
+      border: 1px solid rgba(255,255,255,0.08); /* Light border */
+      border-radius: 10px;
+      margin-bottom: 15px; /* Space between categories */
+      overflow: hidden; /* Ensures border-radius applies to content */
+    }
+    .settings-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 15px; /* More padding */
+      border-bottom: 1px solid rgba(255,255,255,0.05); /* Clearer separator */
+      font-size: 14px; /* Slightly larger font */
+      min-height: 40px; /* Taller rows */
+      transition: background 0.2s ease;
+    }
+    .settings-row:last-child { border-bottom: none; } /* Keep last child border-bottom */
+    .settings-row:nth-child(even) { background: rgba(255, 255, 255, 0.02); } /* Keep alternating background */
+    /* Removed: .settings-row:hover { background: rgba(255,255,255,0.05); } */
+
+    .settings-row input[type="number"] {
+      width: 50px; /* Wider input */
+      background: transparent; /* Transparent background */
+      border: none;
+      color: #fff;
+      font-weight: bold;
+      font-size: 14px; /* Larger font */
+      text-align: right;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', sans-serif;
+    }
+    .settings-row .name {
+      flex: 1; margin-right: 10px; color: #fff; font-weight: 600;
+      text-transform: none; /* Don't uppercase all names */
+      letter-spacing: 0;
+    }
+    .settings-row .icon { width: 24px; font-size: 15px; text-align: center; margin-right: 10px; display: flex; align-items: center; justify-content: center; }
+
+    .settings-category-head {
+      color: #eee; /* Brighter text */
+      font-size: 14px; /* Larger font size */
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin: 0;
+      font-weight: 700; /* Bolder */
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 15px; /* More padding */
+      cursor: pointer;
+      user-select: none;
+      background: rgba(255,255,255,0.05); /* Slightly darker background for header */
+      border-bottom: 1px solid rgba(255,255,255,0.1); /* Separator */
+      transition: background 0.2s ease;
+    }
+    /* Removed: .settings-category-head:hover { background: rgba(255,255,255,0.08); } */
+    .settings-category-head::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.05); }
+    .settings-category-head::before {
+      content: '▾';
+      font-size: 16px; /* Larger arrow */
+      transition: transform 0.2s ease;
+      display: inline-block;
+      width: 20px; /* Wider arrow area */
+      text-align: center;
+      color: var(--accent); /* Accent color for arrow */
+    }
+    .settings-category-head.collapsed::before { transform: rotate(-90deg); }
+    .settings-category-block-content {
+      padding: 10px 0; /* Padding inside the content block */
+    }
+    .settings-category-block-content.collapsed { display: none; } /* Keep this for functionality */
+
+    /* Highlight Pulse for Scrolling */
+    .category-nav-buttons {
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); /* Slightly wider buttons */
+      gap: 8px; /* Less gap */
+      margin-bottom: 15px; /* Less margin */
+      padding: 0; /* Remove padding */
+    }
+
+    .category-nav-btn {
+      background: rgba(255, 255, 255, 0.03); /* Lighter background */
+      border: 1px solid rgba(255, 255, 255, 0.08); /* Lighter border */
+      color: #bbb; /* Lighter text */
+      padding: 12px 5px; /* Less vertical padding */
+      border-radius: 8px; /* Smaller border-radius */
+      font-size: 9px; /* Smaller font */
+      letter-spacing: 0.5px; /* Less letter spacing */
+    }
+    .category-nav-btn span:not(.category-count-badge) {
+      font-size: 20px; /* Slightly smaller icon */
+      margin-bottom: 4px; /* Less margin */
+    }
+    .category-nav-btn:hover {
+      background: rgba(52, 152, 219, 0.1); /* Lighter hover background */
+      border-color: var(--accent);
+      color: var(--accent);
+      transform: translateY(-1px); /* Less lift */
+    }
+
+    .category-count-badge {
+      top: -3px; /* Adjust position */
+      right: -3px; /* Adjust position */
+      font-size: 8px; /* Smaller badge */
+      padding: 1px 4px; /* Smaller padding */
+      border-radius: 8px; /* Smaller border-radius */
+    }

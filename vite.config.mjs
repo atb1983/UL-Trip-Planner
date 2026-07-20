@@ -410,7 +410,7 @@ export default defineConfig({
   build: {
     outDir: 'public',
     emptyOutDir: false,
-    minify: false, // byte-equivalent with the legacy build is the Phase 1A goal
+    minify: true,  // Phase 1A-complete: enable esbuild (JS) + Lightning CSS (CSS) minification. PostCSS with autoprefixer runs before minification (see postcss.config.mjs).
     rollupOptions: {
       // Dummy input to satisfy Vite's "input required" check. The
       // `scripts/vite-noop.js` file is empty (a build-infrastructure

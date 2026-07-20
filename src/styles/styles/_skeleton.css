@@ -1,0 +1,37 @@
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* P8.2 — Standardized skeleton loader pattern.
+       Usage: wrap placeholder content in <div class="skeleton-block"></div>.
+       The shimmer animation gives a loading-pulse effect. Override width/height
+       per-component for sizing. Components that already define their own
+       this base by adding `class="skeleton-block"` alongside their scoped class. */
+    .skeleton-block {
+      background: linear-gradient(90deg,
+        rgba(255,255,255,0.04) 25%,
+        rgba(255,255,255,0.10) 37%,
+        rgba(255,255,255,0.04) 63%);
+      background-size: 200% 100%;
+      animation: shimmer 1.8s ease-in-out infinite;
+      border-radius: 8px;
+      min-height: 16px;
+    }
+    .skeleton-block.skeleton-text {
+      height: 14px;
+      width: 60%;
+      margin-bottom: 8px;
+    }
+    .skeleton-block.skeleton-title {
+      height: 20px;
+      width: 40%;
+      margin-bottom: 12px;
+    }
+    .skeleton-block.skeleton-card {
+      min-height: 80px;
+      width: 100%;
+      margin-bottom: 12px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .skeleton-block {
+        animation: none;
+        opacity: 0.3;
+      }
+    }

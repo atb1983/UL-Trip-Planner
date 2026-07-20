@@ -2122,18 +2122,28 @@ function tdRefreshReadinessRing(canvasEl, state) {
   var pct = Math.round((complete / total) * 100);
 
   // Determine color based on completion thresholds.
+  // Resolve locale-aware lead/sub text from i18n dict (fallback to English).
+  var locale = (typeof window !== 'undefined' && window.__tripDesignerLocale) || 'en';
+  function tdRingTxt(key) {
+    try {
+      if (window.i18nDict && window.i18nDict[key]) {
+        var d = window.i18nDict[key];
+        return d[locale] || d.en || '';
+      }
+    } catch (_) {}
+    return '';
+  }
   var color, lead, sub, leadColor;
   if (pct >= 100) {
-    color = '#10b981'; lead = 'All set!'; sub = 'Ready to create your trip.'; leadColor = 'var(--td-success)';
+    color = '#10b981'; lead = tdRingTxt('designer.ring.lead.allSet'); sub = tdRingTxt('designer.ring.sub.allSet'); leadColor = 'var(--td-success)';
   } else if (pct >= 83) {
-    // 5/6 = 83% — almost ready, green ring.
-    color = '#10b981'; lead = 'Almost ready'; sub = 'Add an origin to unlock CREATE TRIP.'; leadColor = 'var(--td-success)';
+    color = '#10b981'; lead = tdRingTxt('designer.ring.lead.almostReady'); sub = tdRingTxt('designer.ring.sub.almostReady'); leadColor = 'var(--td-success)';
   } else if (pct >= 50) {
-    color = '#3b82f6'; lead = 'Halfway there'; sub = 'Keep filling the required fields.'; leadColor = 'var(--td-accent-blue)';
+    color = '#3b82f6'; lead = tdRingTxt('designer.ring.lead.halfway'); sub = tdRingTxt('designer.ring.sub.halfway'); leadColor = 'var(--td-accent-blue)';
   } else if (pct >= 1) {
-    color = '#f59e0b'; lead = 'Getting started'; sub = 'Fill activity, crew, and dates to continue.'; leadColor = 'var(--td-warning)';
+    color = '#f59e0b'; lead = tdRingTxt('designer.ring.lead.started'); sub = tdRingTxt('designer.ring.sub.started'); leadColor = 'var(--td-warning)';
   } else {
-    color = '#64748b'; lead = 'Get started'; sub = 'Fill the form to unlock CREATE TRIP.'; leadColor = 'var(--td-text-tertiary)';
+    color = '#64748b'; lead = tdRingTxt('designer.ring.lead.getStarted'); sub = tdRingTxt('designer.ring.sub.getStarted'); leadColor = 'var(--td-text-tertiary)';
   }
 
   if (ringEl) {

@@ -1,0 +1,8 @@
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* Phase 25 PR-E: bundled woff2 declarations replace the previous
+   Google Fonts <link> tags in Login/Forgot/Reset/Landing/landing.
+   Bundling gives us FOIT-free rendering (no network round-trip
+   before first paint) and removes the external 3rd-party request
+   (privacy + offline). See assets/fonts/README.md for the SIL OFL
+   attributions and verified SHA-256 hashes. */
+* { box-sizing: border-box; }

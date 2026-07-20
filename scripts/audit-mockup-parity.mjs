@@ -206,11 +206,39 @@ function classifyDrift(mockD, realD) {
   return 'low';
 }
 
+// Expand margin/padding shorthand into longhand so `margin:0 12px 16px`
+// is recognized as setting margin-bottom:16px (otherwise the audit reports
+// a false "margin-bottom missing" drift).
+function expandShorthand(decl) {
+  const [prop, ...rest] = decl.split(':');
+  const val = rest.join(':').trim();
+  if ((prop === 'margin' || prop === 'padding') && /\s/.test(val)) {
+    const parts = val.split(/\s+/);
+    const out = [];
+    if (parts.length === 1) {
+      out.push(prop + '-top:' + val, prop + '-right:' + val, prop + '-bottom:' + val, prop + '-left:' + val);
+    } else if (parts.length === 2) {
+      out.push(prop + '-top:' + parts[0], prop + '-bottom:' + parts[0],
+        prop + '-right:' + parts[1], prop + '-left:' + parts[1]);
+    } else if (parts.length === 3) {
+      out.push(prop + '-top:' + parts[0],
+        prop + '-right:' + parts[1], prop + '-left:' + parts[1],
+        prop + '-bottom:' + parts[2]);
+    } else if (parts.length === 4) {
+      out.push(prop + '-top:' + parts[0], prop + '-right:' + parts[1],
+        prop + '-bottom:' + parts[2], prop + '-left:' + parts[3]);
+    }
+    return out;
+  }
+  return [decl];
+}
+
 function keyDecls(body) {
   return body.split(';')
     .map((s) => s.trim())
     .filter(Boolean)
     .map(normDecl)
+    .flatMap(expandShorthand)
     .filter((d) => d.includes(':') && KEY_PROP.test(d.split(':')[0]));
 }
 

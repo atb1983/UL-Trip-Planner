@@ -134,7 +134,7 @@
     gap: 6px;
     cursor: pointer;
     transition: all 0.15s ease;
-    height: 38px;
+    min-height: 44px; /* WCAG 2.5.5 minimum touch target */
   }
   .dashboard-qa-btn:hover:not([aria-disabled="true"]):not(:disabled) {
     color: var(--text-primary, #f8fafc);
@@ -162,7 +162,7 @@
        visual hierarchy (matches modern consistent-button pattern). */
     padding: 9px 13px;
     font-size: 11px;
-    height: 38px;
+    min-height: 44px; /* WCAG 2.5.5 minimum touch target */
   }
   .dashboard-qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
@@ -588,7 +588,7 @@
     justify-content: center;
     gap: 6px;
     width: 100%;
-    height: 38px;
+    min-height: 44px; /* WCAG 2.5.5 minimum touch target */
     border-radius: 10px;
     background: linear-gradient(135deg,
       rgba(167,139,250,var(--alpha-brand-text-glow, 0.3)) 0%,
@@ -797,10 +797,65 @@
      Shown only when the canvas carries .dashboard-active-trip (mirrors
      proposal/dashboard_mockup.html .trip-prep-widget / .trip-quick-widget).
      The Last Adventure widget is hidden in that state. */
+  /* ── Tips widget (Today's Tips — onboarding cards) ──────────────── */
+  .tips-widget .w-title { color: var(--palette-purple, #a78bfa); }
+  .tips-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tips-card {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.02));
+    border: 1px solid rgba(255,255,255,var(--alpha-border-soft, 0.04));
+    border-radius: 10px;
+    padding: 10px 12px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    cursor: default;
+  }
+  .tips-card:hover {
+    background: rgba(255,255,255,var(--alpha-border-soft, 0.04));
+    border-color: rgba(255,255,255,var(--alpha-border-medium-soft, 0.08));
+  }
+  .tips-card-ico {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 8px;
+  }
+  .tips-card-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .tips-card-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.25;
+    margin-bottom: 2px;
+  }
+  .tips-card-sub {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.35;
+  }
+
   .dashboard-active-trip .last-adventure-widget { display: none; }
   .dashboard-active-trip #slot-inspiration { display: none; }
   .dashboard-active-trip .dashboard-trip-prep-row { display: grid; }
   .dashboard-trip-prep-row { display: none; }
+
+  /* Bottom row (tips + sponsor) uses 2 columns instead of 3 */
+  .dashboard-tips-row {
+    grid-template-columns: 2fr 1fr;
+  }
 
   /* Sponsor widget (the "Enjoying Trip Dialed?" support card — grid form) */
   .support-widget .sponsor-row { display: flex; align-items: center; gap: 12px; }
@@ -901,6 +956,13 @@
     'dashboard.hero.action.import':    { en: '📥 Import CSV',      es: '📥 Importar CSV' },
     'dashboard.hero.action.plan':      { en: '🚀 PLAN NEW TRIP',   es: '🚀 PLANEAR NUEVO VIAJE' },
     'dashboard.hero.action.planNext':  { en: '📋 PLAN NEXT TRIP',  es: '📋 PLANEAR PRÓXIMO VIAJE' },
+    'dashboard.hero.chip.newuser':  { en: 'No trips yet — start with a preset or from scratch',
+                                         es: 'Sin viajes aún — empieza con un plan predefinido o desde cero' },
+    'dashboard.hero.action.planFirst': { en: '🚀 PLAN YOUR FIRST TRIP', es: '🚀 PLANEAR TU PRIMER VIAJE' },
+    'dashboard.hero.subquote.newuser': {
+      en: '"Your dashboard will fill up as you plan trips and log adventures."',
+      es: '"Tu tablero se llenará a medida que planifiques viajes y registres aventuras."',
+    },
     'dashboard.hero.action.resumeTip': { en: 'No saved draft — start a new trip to begin',
                                          es: 'No hay borrador — empieza un nuevo viaje' },
     'dashboard.activeTrip.title':    { en: '🗺️ Trip in progress',     es: '🗺️ Viaje en curso' },
@@ -981,6 +1043,15 @@
     'dashboard.widget.tripPrep.gearCheck':{ en: 'Gear check',          es: 'Revisión de equipo' },
     'dashboard.widget.tripPrep.reviewCta':{ en: '⚠ Review gear check', es: '⚠ Revisar equipo' },
     'dashboard.widget.tripQuick.title':   { en: 'Trip workspace',       es: 'Espacio del viaje' },
+
+    // ── Tips widget (the "Today's Tips" onboarding widget) ─────────
+    'dashboard.widget.tips.title':     { en: "Today's Tips",            es: 'Consejos de Hoy' },
+    'dashboard.widget.tips.card1Title':{ en: 'Start with a preset',     es: 'Empieza con un plan' },
+    'dashboard.widget.tips.card1Sub':  { en: 'Browse curated trip templates to get going fast.', es: 'Explora plantillas de viaje para empezar rápido.' },
+    'dashboard.widget.tips.card2Title':{ en: 'Set your home base',      es: 'Configura tu base' },
+    'dashboard.widget.tips.card2Sub':  { en: 'Enable local weather, sunrise, and nearby trailheads.', es: 'Activa el clima local, amanecer y senderos cercanos.' },
+    'dashboard.widget.tips.card3Title':{ en: 'Add an API key',          es: 'Añade una clave API' },
+    'dashboard.widget.tips.card3Sub':  { en: 'Unlock live forecasts and map tiles for your trips.', es: 'Desbloquea pronósticos en vivo y mapas para tus viajes.' },
 
     // ── Sponsor widget (the "Enjoying Trip Dialed?" support card) ───
     'dashboard.widget.sponsor.title': { en: 'Enjoying Trip Dialed?',                 es: '¿Disfrutas Trip Dialed?' },

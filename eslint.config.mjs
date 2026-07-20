@@ -117,6 +117,20 @@ export default [
         'warn',
         { max: 1000, skipComments: true, skipBlankLines: true },
       ],
+      // Ban !important in JS template literals (inline CSS in .mjs files).
+      // CSS in <style> blocks is audited separately by scripts/audit-important.mjs.
+      // If !important is genuinely needed, add an eslint-disable-next-line comment.
+      'no-restricted-syntax': [
+        'warn',
+        {
+          // Match !important inside template literal strings (CSS in .mjs JS code).
+          // TemplateLiteral > TemplateElement selector is correct: TemplateLiteral
+          // nodes have `quasis[]` (TemplateElement[]), not a direct `value.raw`.
+          // The child combinator `>` targets the TemplateElement children.
+          selector: 'TemplateLiteral > TemplateElement[value.raw=/!important/]',
+          message: '!important should not be used in template literals. Use higher-specificity selectors (e.g., double-class, tag+class, ID). If genuinely needed, add a comment explaining why and an eslint-disable-next-line directive.',
+        },
+      ],
     },
   },
 

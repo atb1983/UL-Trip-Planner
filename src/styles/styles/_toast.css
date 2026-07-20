@@ -1,0 +1,33 @@
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* Toast Notification */
+    .toast-notification {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%) translateY(30px);
+      background: #27ae60;
+      color: white;
+      padding: 14px 28px;
+      border-radius: 50px;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 1px;
+      /* Phase 24 PR-N13: bumped from 10002 → 200000 so the "Copied!"
+         / "Bug report sent" / etc. toasts render ABOVE the
+    .toast-notification.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    /* P8.2 — Standardized toast type variants. */
+    .toast-notification.toast-ready {
+      background: linear-gradient(135deg, #3498db, #2980b9);
+    }
+    .toast-notification.toast-success {
+      background: linear-gradient(135deg, #2ecc71, #27ae60);
+    }
+    .toast-notification.toast-error {
+      background: linear-gradient(135deg, #e74c3c, #c0392b);
+    }
+    .toast-notification.toast-warn {
+      background: linear-gradient(135deg, #f39c12, #e67e22);
+    }

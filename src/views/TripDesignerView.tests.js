@@ -100,7 +100,25 @@ function buildMockCanvas() {
         this._nodeCache[fingerprint] = node;
         return node;
       }
-      // Class selectors: .class or [id] .class (return canvas-bound node).
+      // Descendant selectors: #id [attr="val"] (e.g. #td-readiness-ring [data-bind="canvas-ring-sub"]).
+      const descendantMatch = /^#([a-z0-9-]+)\s+\[([a-z-]+)="([^"]+)"\]$/i.exec(selector);
+      if (descendantMatch) {
+        const id = descendantMatch[1];
+        const attr = descendantMatch[2];
+        const val = descendantMatch[3];
+        const idFingerprint = 'id="' + id + '"';
+        const attrFingerprint = attr + '="' + val + '"';
+        // Verify the parent id exists and the child attr exists somewhere after it.
+        const idIdx = html.indexOf(idFingerprint);
+        if (idIdx === -1) return null;
+        const attrIdx = html.indexOf(attrFingerprint, idIdx);
+        if (attrIdx === -1) return null;
+        if (this._nodeCache[attrFingerprint]) return this._nodeCache[attrFingerprint];
+        const node = makeMockNode(canvas, attrFingerprint);
+        this._nodeCache[attrFingerprint] = node;
+        return node;
+      }
+      // Class selectors: .class or #id .class (return canvas-bound node).
       if (selector.indexOf('.') !== -1) {
         const cls = selector.replace(/.*\.([a-z0-9-]+)$/i, '$1');
         const fingerprint = 'class="' + cls;
@@ -182,7 +200,9 @@ function makeMockNode(canvas, fingerprint) {
     _fingerprint: fingerprint,
     _attrs: _attrs,
     _clickHandlers: {},
-    _style: {},
+    _style: {
+      setProperty: function (name, value) { this[name] = value; },
+    },
     addEventListener(type, fn) {
       if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
       this._clickHandlers[type].push(fn);

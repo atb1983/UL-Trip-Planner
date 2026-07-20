@@ -1,0 +1,1260 @@
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+shared-modal stack) + 1 so the inline tooltip sits ABOVE the
+     floating tooltip z-index for the rare overlap case. */
+  /* Phase 103 PR-N (2026-07-12) — structural fix for the user-reported
+     "bg of the tool tip is smaller" bug. The root cause was the default
+     `display: inline` ignoring inline `width: NNNpx` (and padding
+     expanding the width). `display: block` + `box-sizing: border-box`
+     makes the inline width respect the content box and keeps padding
+     inside the declared width.
+
+     This is a MINIMAL structural fix only. Visual styling (background,
+     border, padding, color, font-size, shadow, z-index, etc.) is
+     intentionally delegated to the per-component rules below
+         shared-modal stack (100040-100057) and the legacy
+         #webapp-modal-overlay (10002). Sits BELOW the loading-overlay
+         (1000000) so a loading screen still covers the toast during
+         a page transition. The src/views/DialogSavedLocation.html copy of
+         this rule mirrors the same value. The build's staticFilesPlugin
+         mirrors this file to public/src/styles/Styles.html so the runtime CSS
+         stays in lockstep with this source-of-truth. */
+      z-index: 200000;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+      opacity: 0;
+      transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      pointer-events: none;
+      text-transform: uppercase;
+    }
+       canonical shared-modal subsystem (see src/components/Error.html
+       docstring + js/shared-modal/core.mjs). The mount z-index is
+       derived from the modal's stack position (100040 base + stack
+       index per Phase 51 PR-N10). The legacy rules below remain
+       harmless dead-CSS for any tooling that still grep-searches the
+       10000-tier; the live UI no longer paints them. The .error-box
+       wrapper class is still USED as a sub-wrapper inside the
+       smc-server-error modal body — it gives the developer-bucket
+       <pre> blocks their red-on-black formatter. Keep `.error-box`
+       and `.error-box pre` rules as the live styling contract; only
+       the `#error-overlay` rule is purely historical. */
+    .error-box {
+      background: #1a1a1a; border: 2px solid #ff7675; border-radius: 12px;
+      width: 100%; max-width: 600px; padding: 20px; color: #eee;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+      box-sizing: border-box;
+    }
+    .error-box pre {
+      background: #000; color: #ff7675; padding: 10px; border-radius: 6px;
+      font-size: 11px; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+      user-select: text; -webkit-user-select: text; margin: 15px 0;
+      border: 1px solid #333; font-family: 'Consolas', monospace;
+    }
+
+  /* Navigation Buttons */
+  .nav-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .btn-secondary {
+    background: #ecf0f1;
+    color: #7f8c8d;
+  }
+
+  /* Make the checkbox look better */
+  input[type="checkbox"] {
+    accent-color: #3498db; /* Blue check to match your UI */
+    cursor: pointer;
+  }
+.hidden {
+  display: none !important;
+}
+
+select {
+  /* 1. Reset & Custom Arrow (Keep your previous logic) */
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23ffffff' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: calc(100% - 15px) center;
+  background-size: 12px;
+
+  /* 2. TEXT VISIBILITY FIXES */
+  display: block;        /* Ensures it takes up space */
+  width: 100%;           /* Fills the container */
+  color: #ffffff;        /* Explicitly set text color */
+  font-size: 16px;       /* Clear, readable size */
+  padding: 0 15px;       /* Left padding for the text */
+  padding-right: 40px;   /* Room for the arrow */
+  height: 48px;          /* Defined height */
+  line-height: 48px;     /* Matches height to vertically center text */
+
+  /* 3. STYLING */
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  outline: none;
+  font-family: inherit;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+select:focus, select:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: var(--accent);
+}
+
+/* 4. FIX FOR FOLDERS/OPTIONS COLOR */
+select option {
+  background-color: #1e1e1e; /* Dark background for the dropdown menu */
+  color: white;
+}
+/* ════════════════════════════════════════════════════════════════════════════════
+   PRE-PHASE-96 body{} RULE — REMOVED 2026-07-12. See top-of-file AUTHORITATIVE
+   body{} rule above. The override below was duplicating the canonical body{}
+   with non-themed defaults that clashed with the app's design tokens:
+     • font-family: 'Segoe UI', Roboto, …  — clashed with the Inter woff2
+       primary loaded by src/views/index-shell.html §9.3.A. The browser fell back
+       because Segoe UI is a built-in OS font, never reaching Inter.
+     • background overlay rgba(10,10,10,0.6)  — hardcoded; didn't blend with
+       the --bg token (#0b0f19 = rgb(11,15,25)) declared above.
+     • w=2000 background image  — 4× payload vs the curated 1200×80 fixture
+       at fixtures/unsplash-assets.json5 (project convention; the rest of the
+       app uses 1200×80 everywhere).
+     • background-attachment: fixed  — known to cause repaint jank on mobile
+       Safari + Android Chrome (the rest of the app uses no-fixed).
+
+   Cascade: since the LATER body{} had equal specificity to the TOP body{},
+   it won — so this Segoe UI font + 2000px hero was what users actually saw.
+   Removing this block lets the top body{} (Inter + 1200px hero + --bg-aligned
+   overlay) hold the cascade without fighting itself.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+#setup-view {
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+#result-view {
+  width: 100%; /* No change here */
+  max-width: 700px;
+  margin: 0 auto;
+  background: transparent;
+  padding: 20px;
+}
+
+/* Fix Location Input Width */
+input.location-input {
+  flex: 1;
+  text-align: left;
+  padding-left: 10px;
+  width: auto;
+}
+
+/* The Input Badge */
+  .input-badge {
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.07);
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.4s ease;
+  }
+
+  .input-badge.badge-highlight {
+    border-color: var(--accent);
+    box-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
+    background: rgba(52, 152, 219, 0.15);
+  }
+
+   /* Centralized style for location input icons */
+  .location-input-icon-style {
+    opacity: 0.5;
+    font-size: 16px;
+    transition: all 0.3s ease;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .location-input-icon-style:hover {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+
+  .option-opt.active {
+    background: var(--accent) !important;
+    color: white;
+    animation: badge-highlight-pulse 1.5s ease-out;
+  }
+  @keyframes badge-highlight-pulse {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 152, 219, 0.4); }
+    50% { transform: scale(1.02); box-shadow: 0 0 0 8px rgba(52, 152, 219, 0); }
+    100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 152, 219, 0); }
+  }
+
+  .input-badge input {
+    width: 38px;
+    background: none;
+    border: none;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 16px;
+    text-align: right;
+    outline: none;
+    font-family: inherit;
+    padding: 0;
+    margin: 0;
+    transition: color 0.2s ease;
+  }
+  .input-badge input:focus { color: var(--accent); }
+
+.stat-row {
+    display: flex;
+    align-items: center; /* &#127919; Critical for vertical centering */
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 12px 16px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    height: 56px; /* Fixed height for consistency */
+  }
+
+  /* Trend pill inside .stat-row .val (LifetimeStatsWidget + inspector card).
+     Mirrors proposal/dashboard_mockup.html lines 330-332. Up = positive delta
+     (success green), down = negative delta (critical red). Empty when the
+     trend field is 0 / null / NaN — "no trend yet" graceful default. */
+  .stat-row .trend {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    margin-left: 8px;
+    color: rgba(255, 255, 255, 0.4);
+  }
+  /* var(--xxx, #hex) fallback protects against silent regressions if the
+     :root token is ever dropped or renamed — falls back to the literal
+     color rather than the inherited initial value (which would lose color
+     entirely). Cost: ~30 chars. Cheap defensive insurance. */
+  .trend.up { color: var(--success, #10b981); }
+  .trend.down { color: var(--critical, #ef4444); }
+
+  .unit-text {
+    font-size: 12px;
+    font-weight: 700;
+    color: #777;
+    margin-left: 4px;
+    text-transform: lowercase;
+  }
+
+  /* Dog-specific active state */
+  .dog-active {
+    background: rgba(74, 222, 128, 0.1);
+    border-color: rgba(74, 222, 128, 0.2);
+  }
+
+    /* Option & Duration Grid Styles */
+    .option-grid, .duration-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    /* Distribution Bar */
+    .dist-container { margin-top: 10px; }
+    .dist-bar {
+      position: relative;
+      height: 12px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    #btn-pack-all.packed-success {
+      background: linear-gradient(135deg, #16a085, #2ecc71);
+      border-color: #27ae60;
+      box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+      opacity: 0.9;
+    }
+
+    #btn-pack-all {
+      width: 100%; /* No change here */
+      margin: 15px 0 25px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      background: linear-gradient(135deg, var(--accent), #2980b9);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: white;
+      font-size: 15px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      border-radius: 12px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .ul-limit-marker {
+      position: absolute;
+      top: 0;
+      left: 55%; /* Represents 5.5kg on a 10kg scale */
+      width: 2px;
+      height: 100%;
+      background: #f1c40f;
+      z-index: 5;
+      box-shadow: 0 0 5px rgba(241, 196, 15, 0.5);
+    }
+    .dist-fill-base {
+      height: 100%;
+      background: var(--accent); /* Base weight color (Blue) */
+      transition: width 0.4s ease;
+    }
+    .dist-fill-cons {
+      height: 100%;
+      background: #e67e22; /* Consumables color (Orange) */
+      transition: width 0.4s ease;
+    }
+    .dist-fill-worn {
+      height: 100%;
+      background: #95a5a6; /* Worn color (Gray) */
+      transition: width 0.4s ease;
+    }
+    .dist-labels { display: flex; justify-content: space-between; margin-top: 10px; font-size: 11px; color: #888; font-weight: bold; text-transform: uppercase; }
+    .dist-labels span { display: flex; align-items: center; gap: 5px; }
+    .dist-labels span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    .base-label::before { background: var(--accent); }
+    .cons-label::before { background: #e67e22; }
+    .worn-label::before { background: #95a5a6; }
+    .base-label { color: var(--accent); }
+    .cons-label { color: #e67e22; }
+    .worn-label { color: #95a5a6; }
+
+    /* Web App Modal Styles */
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.85); z-index: 10000;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(5px);
+    }
+    #webapp-modal-overlay {
+      z-index: 10002; /* Ensure confirmation dialogs appear above other modals */
+    }
+    .modal-content {
+      background: #1a1a1a; width: 95%; max-width: 750px;
+      border-radius: 12px; border: 1px solid #333;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+      animation: modal-slide-in 0.3s ease-out;
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 15px 20px; background: #222; border-bottom: 1px solid #333;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-header h3 { margin: 0; font-size: 16px; color: var(--accent); }
+    .modal-close { cursor: pointer; font-size: 24px; color: #888; }
+    #modal-body { max-height: 75vh; overflow-y: auto; }
+    #modal-body iframe { border: none; width: 100%; height: 750px; }
+
+    .modal-loader-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 0;
+    }
+
+    .shared-modal-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(8, 12, 24, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 20px;
+      box-sizing: border-box;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      /* API contract: z-index must stay above #webapp-modal-overlay (10002)
+         and floating tooltips (99999). Also set inline in
+         src/controllers/ModalsController.html:globalRenderSharedModal so the contract
+         survives inline-style stripping refactors. */
+      z-index: 100050;
+    }
+    .shared-modal-overlay[data-open="true"] {
+      opacity: 1;
+    }
+    .shared-modal-card {
+      position: relative;
+      background: linear-gradient(135deg, #1a1f35 0%, #0f1225 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.3);
+      width: 100%;
+      max-width: 760px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, sans-serif;
+      color: #fff;
+      transform: scale(0.92);
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .shared-modal-overlay[data-open="true"] .shared-modal-card {
+      transform: scale(1);
+      opacity: 1;
+    }
+    /* Fullscreen mode — toggled via .fullscreen class on the overlay.
+       Expands the card to viewport-fill so users can work with long
+       forms without the 760px max-width cramping the layout. */
+    .shared-modal-overlay.fullscreen {
+      padding: 0;
+    }
+    .shared-modal-overlay.fullscreen .shared-modal-card {
+      max-width: 100vw;
+      max-height: 100vh;
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+    }
+    /* Header row — flex layout: leading (icon + title + save badge)
+       on the left, actions (fullscreen + close) on the right. */
+    .smc-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      background: rgba(0, 0, 0, 0.25);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+      gap: 12px;
+      /* Phase 51 PR-N11 polish: visual alignment + stacking target.
+         - position: relative establishes a stacking context so the
+           z-index: 2 below actually participates in stacking
+           (default position: static ignores z-index entirely).
+         - z-index: 2 keeps the header above any future body content
+           that may use its own stacking context (e.g. absolute
+           child controls inside .smc-body).
+         - border-radius: 16px 16px 0 0 is defensive: the parent card's
+           overflow:hidden + border-radius:16px already clip the
+           header's outline, but this rule survives any future
+           loosening of the card's overflow.
+         Header is already pinned as the sibling above the only
+         overflow-y:auto child .smc-body; no sticky needed.
+         Mirrors verbatim in public/src/styles/Styles.html. */
+      position: relative;
+      border-radius: 16px 16px 0 0;
+      z-index: 2;
+    }
+    .smc-header-leading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .smc-icon {
+      font-size: 20px;
+      line-height: 1;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .smc-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .smc-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    /* Header buttons (close, fullscreen) — 32x32 transparent buttons
+       with hover bg + color transitions. Close button gets a
+       red-tinted hover state to signal destructive intent. */
+    .smc-btn {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      padding: 0;
+      margin: 0;
+      font-family: inherit;
+      flex-shrink: 0;
+    }
+    .smc-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+    .smc-btn-close:hover {
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7675;
+    }
+    /* Body region — scrollable. The inner component decides its own
+       padding (e.g. .edit-modal-card sets padding via the
+       nested-chrome reset). */
+    .smc-body {
+      padding: 20px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      flex: 1;
+      min-height: 0;
+    }
+    /* Save indicator slot — sits next to the title. data-state drives
+       the visual variant: idle (hidden), saving (yellow), saved
+       (green, auto-revert 2s), error (red, persistent). */
+    .smc-save-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      margin-left: 8px;
+      flex-shrink: 0;
+    }
+    .smc-save-indicator[data-state="saving"] {
+      opacity: 1;
+      background: rgba(241, 196, 15, 0.15);
+      color: #f1c40f;
+      border: 1px solid rgba(241, 196, 15, 0.3);
+    }
+    .smc-save-indicator[data-state="saved"] {
+      opacity: 1;
+      background: rgba(46, 204, 113, 0.15);
+      color: #2ecc71;
+      border: 1px solid rgba(46, 204, 113, 0.3);
+    }
+    .smc-save-indicator[data-state="error"] {
+      opacity: 1;
+      background: rgba(231, 76, 60, 0.15);
+      color: #ff7675;
+      border: 1px solid rgba(231, 76, 60, 0.3);
+    }
+    .smc-save-spinner {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border: 2px solid rgba(241, 196, 15, 0.3);
+      border-top-color: #f1c40f;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    /* ═══════════ SHARED MODAL Z-INDEX REGISTRY (Phase 51 PR-N10) ═══════════
+       Single source of truth for the modal-layering z-index values. The
+       shared-modal's z-index is DERIVED from its position in the live stack
+       (--z-shared-modal-base + stackIndex) at mount time — see
+       js/shared-modal/core.mjs globalShowSharedModal. This eliminates the
+       "magic number" coupling between callers and the chrome z-index.
+
+       Layering convention (lowest → highest, ranges are gapped so future
+       additions don't collide):
+
+         --z-floating-tooltip      99999   hover tooltips, popovers (legacy)
+         --z-shared-modal-base    100040  shared-modal mount z-index (base)
+         --z-shared-modal-stack  +0..+17  stack depth (100040..100057 for 17+1)
+         --z-clothing-layout      100060  gear-preview overlay (Clothing/Sleep)
+         --z-clothing-tooltip     100070  gear-preview inline tooltip
+         --z-loading-overlay    1000000   full-screen loaders, confetti
+
+       Anything below --z-shared-modal-base will be hidden by the shared-modal
+       stack. Anything above --z-loading-overlay is impossible by convention.
+       Inline-style z-indexes elsewhere (e.g. #webapp-modal-overlay 10002,
+       #global-menu-overlay 10002) are LEGACY and are scheduled for
+       followup migration in a separate PR. */
+      --z-floating-tooltip: 100080; /* Phase 53c: bumped from 99999 so body-appended floating tooltips + the preset-info popover (Onboarding_Welcome.html) survive the shared-modal stack (100040+) + clothing layers (100060-100070) */
+      --z-shared-modal-base: 100040;
+      --z-clothing-layout: 100060;
+      --z-clothing-tooltip: 100070;
+      --z-loading-overlay: 1000000;
+    }
+
+    /* Phase 51 PR-N10: "where am I?" affordance (P8 from UX_AUDIT.md).
+       Back button + "N of M" stack badge. Both are inline-flex by default
+       but set to display:none in the rendered HTML; the shared-modal core
+       flips them to inline-flex at mount time when the live stack has 2+
+       modals. Subtle chrome — same color tokens as .smc-btn so it reads
+       as part of the same control family. */
+    .smc-back-btn {
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      display: none; /* flipped to inline-flex by shared-modal core when stack depth >= 2 */
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+      padding: 0;
+      margin: 0;
+      font-family: inherit;
+      flex-shrink: 0;
+      font-weight: 700;
+    }
+    .smc-back-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--accent);
+      transform: translateX(-2px); /* small leftward nudge reinforces "back" semantics */
+    }
+    .smc-stack-badge {
+      display: none; /* flipped to inline-flex by shared-modal core when stack depth >= 2 */
+      align-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(52, 152, 219, 0.1);
+      color: var(--accent);
+      border: 1px solid rgba(52, 152, 219, 0.25);
+      margin-left: 8px;
+      flex-shrink: 0;
+      font-family: 'Inter', -apple-system, sans-serif;
+      font-feature-settings: 'tnum' 1; /* tabular numbers so 1/3 + 2/3 + 3/3 don't jitter */
+    }
+    /* Tour banner — dismissable single-tip rendered above the body.
+       Dismissal is a localStorage sentinel so the user sees the
+       banner once per id and never again. */
+    .smc-tour-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(162, 155, 254, 0.05);
+      border: 1px solid rgba(162, 155, 254, 0.15);
+      border-left: 4px solid #a29bfe;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.4;
+      /* Phase 51 PR-N11 polish: defensive stacking target. The new
+         .smc-header has position:relative + z-index:2, but the banner
+         lives in .smc-body and doesn't visually overlap with the
+         header (flex-column sibling). Adding position:relative +
+         z-index:1 means: if a future call uses position:absolute on
+         the banner to escape its scroll container OR the body's
+         layout ever introduces overlap with the header region, the
+         banner still stacks below the header rather than being
+         clipped by it. Pure insurance; no visible change today.
+         Mirrors verbatim in public/src/styles/Styles.html. */
+      position: relative;
+      z-index: 1;
+    }
+    .smc-tour-icon {
+      font-size: 14px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .smc-tour-text {
+      flex: 1;
+    }
+    .smc-tour-dismiss {
+      background: rgba(162, 155, 254, 0.15);
+      border: 1px solid rgba(162, 155, 254, 0.3);
+      color: #a29bfe;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+      font-family: inherit;
+      margin: 0;
+      width: auto;
+      height: auto;
+    }
+    .smc-tour-dismiss:hover {
+      background: rgba(162, 155, 254, 0.25);
+      border-color: rgba(162, 155, 254, 0.5);
+    }
+
+    /* ═══════════ SHARED MODAL PANEL VARIANT (Phase 108 PR-N) ═══════════
+       Stripped-down inline-panel variant of the shared-modal chassis
+       for callers that need an in-flow surface (no fixed-overlay
+       backdrop, no slide-in animation, no X close button). Used by
+       src/components/UserProfile.html to render the user profile as
+       an inner onboarding surface that visually integrates with the
+       dashboard cards — replacing the legacy modal-with-overlay UX.
+
+       Mount contract (paired with the .panel changes in
+       js/shared-modal/core.mjs):
+       • Caller MUST pass `opts.mountNode` to globalShowSharedModal
+         when opts.panel:true. The JS falls back to topDoc.body but
+         the panel would then render outside the intended dashboard
+         surface (the fix was a Phase 108 PR-N sub-thread).
+       • Caller MUST NOT pair panel:true with fullscreen or
+         with an explicit close button — the panel uses the
+         onboarding-style chrome below + has no X (the noClose
+         derivation is a free side-effect of panel:true).
+       • FocusTrap + autofocus are GATED OFF at the JS level so
+         keyboard users retain nav access to the dashboard chrome
+         visible behind the panel (the standard tab order survives).
+
+       Visual contract (values derived from the existing .dashboard
+       tokens in src/onboarding/Onboarding_Home.html so the panel
+       reads as part of the same onboarding surface):
+       • Overlay: position relative (in-flow), background transparent
+         (no dark backdrop), padding 0 (hugs container), opacity 1
+         (no fade animation), z-index auto (stacks via DOM order),
+         pointer-events normal (interactable like a section).
+         Uses !important to win the cascade against the default
+         .shared-modal-overlay rules which set position:fixed etc.
+       • Card: onboarding-style 145deg gradient + 16px radius +
+         cyan-tinted border + soft 30px shadow — visually reads as a
+         dashboard card. Drops the modal's max-width + slide-in
+         animation so the panel fills its mount container naturally.
+       • Body padding: 0 — the inner bodyHtml provides its own
+         padding so the panel surface is the panel-chrome background.
+       • smc-header: hidden — panels don't use the modal header
+         (icon + title + actions row). The bodyHtml owns the header
+         UX (the user-profile uses its own h2 + avatar header).
+       • Z-index inline: the JS-side `overlay.style.zIndex = 'auto'`
+         in globalShowSharedModal wins over this CSS rule. Belt-
+         and-suspenders is intentional: if the JS branch is missed
+         in a future refactor, the CSS still keeps the panel in flow.
+
+       Mirrors verbatim in public/src/styles/Styles.html at build
+       time (vite.config.mjs's staticFilesPlugin re-mirrors this
+       file to public/, and a `npm run build:legacy` invocation is
+       sufficient to keep them in sync).
+
+       Re-audit gate: any new caller that wants panel:true MUST
+       pass `opts.mountNode` (don't rely on topDoc.body default)
+       AND MUST NOT pair with opts.fullscreen (the chassis class
+       composition picks panel or fullscreen, not both). Future
+       per-panel CSS overrides belong BELOW this block, scoped
+       via the dialog's id (e.g. `#smc-X-user-profile .smc-header`
+       overrides are valid per-instance styling, mirroring the
+       Phase 51 PR-N11 precedent at `.shared-modal-overlay#smc-
+       crew-quick-editor .shared-modal-card`). */
+    .shared-modal-overlay.panel {
+      position: relative !important;
+      display: block !important;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding: 0 !important;
+      align-items: stretch !important;
+      justify-content: stretch !important;
+      opacity: 1 !important;
+      transition: none !important;
+      z-index: auto !important;
+      pointer-events: auto !important;
+      width: auto !important;
+      height: auto !important;
+      top: auto !important;
+      left: auto !important;
+      animation: none !important;
+    }
+    .shared-modal-overlay.panel .shared-modal-card {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.7) 0%, rgba(8, 12, 24, 0.9) 100%) !important;
+      border: 1px solid rgba(6, 182, 212, 0.2) !important;
+      border-radius: 16px !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45) !important;
+      max-width: 100% !important;
+      max-height: none !important;
+      width: auto !important;
+      height: auto !important;
+      transform: none !important;
+      opacity: 1 !important;
+      transition: none !important;
+      animation: none !important;
+    }
+    .shared-modal-overlay.panel .smc-body {
+      padding: 0 !important;
+      overflow: visible !important;
+      max-height: none !important;
+    }
+    /* Phase 108 PR-N: panels don't carry the modal chrome (icon +
+       title row + actions). The bodyHtml owns its own header UX.
+       Hides the smc-header entirely so the panel surface starts
+       directly at the body content. */
+    .shared-modal-overlay.panel .smc-header {
+      display: none !important;
+    }
+
+    .option-opt, .duration-opt {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 15px 5px;
+      border-radius: 12px;
+      text-align: center;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      color: #888;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .option-opt.option-opt.active, .duration-opt.duration-opt.active {
+      background: var(--accent);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.4);
+      box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4), inset 0 0 10px rgba(255,255,255,0.1);
+      opacity: 1;
+      transform: translateY(-2px);
+    }
+    .option-opt:hover:not(.active), .duration-opt:hover:not(.active) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); }
+    .option-opt span, .duration-opt span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      height: 36px;
+      margin-bottom: 5px;
+    }
+    .option-opt small {
+      display: block;
+      text-transform: uppercase;
+      margin-top: 4px;
+      font-size: 8px;
+      opacity: 0.5;
+      letter-spacing: 0.5px;
+    }
+
+    /* Gear Checklist Config Icon */
+    .gear-config-btn {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      color: var(--accent);
+      transition: all 0.2s ease;
+    }
+    .gear-config-btn:hover {
+      background: rgba(52, 152, 219, 0.15);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+  .dog-active input, .dog-active .unit-text {
+    color: #4ade80;
+  }
+
+  .icon-action-btn {
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 8px;
+
+  cursor: pointer;
+  transition: transform 0.2s ease, filter 0.2s ease;
+
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+
+  overflow: hidden;
+}
+
+.icon-action-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+  filter: brightness(1.1);
+}
+
+/* Animation for deleting log cards */
+@keyframes fadeOutSlideUp {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-20px); }
+}
+.deleting-log-card { animation: fadeOutSlideUp 0.3s ease-out forwards; pointer-events: none; }
+
+.add-to-checklist-btn {
+  margin-left: 10px;
+
+  width: 24px;
+  height: 24px;
+
+  border-radius: 50%;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: rgba(46, 204, 113, 0.15);
+  color: #2ecc71;
+  border: 1px solid rgba(46, 204, 113, 0.3);
+
+  font-size: 18px;
+  font-weight: bold;
+
+  flex-shrink: 0;
+}
+  .gear-item-display {
+    display: flex;
+    align-items: center;
+    flex: 1; /* Allow it to take available space */
+    position: relative; /* For tooltip positioning */
+  }
+
+  /* Main Content Layout */
+  #main-content-wrapper {
+    width: 100%;
+    padding-bottom: 10px;
+  }
+
+  /* Bottom Navigation Bar */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: #111;
+    display: flex;
+    justify-content: space-around;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+    z-index: 2000;
+    user-select: none;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.6);
+  }
+
+  .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #666;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex: 1;
+    text-align: center;
+  }
+
+  .nav-item span { font-size: 20px; margin-bottom: 2px; display: flex; align-items: center; justify-content: center; height: 32px; line-height: 1; }
+  .nav-item small { font-size: 9px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; }
+  .nav-item.active { color: var(--accent); }
+  .nav-item.active span { transform: scale(1.1); }
+
+  @media (max-width: 380px) {
+    .nav-item span { font-size: 16px; }
+    .nav-item small { font-size: 8px; letter-spacing: 0; }
+    .bottom-nav { padding: 8px 0; }
+  }
+
+  .pack-status-icon { transition: opacity 0.2s ease, transform 0.2s ease; display: inline-block; }
+  .pack-status-icon:active { transform: scale(1.2); }
+
+  /* Inline Gear Items in Briefing */
+  .gear-item-inline {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .pack-status-icon {
+    font-size: 0.85em;
+    margin-left: 5px;
+    filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  /* Tab Transition */
+  .result-tab-content {
+    width: 100%;
+    animation: tabFadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Consumers:
+       1. .result-tab-content (this file, L2426) — same-file consumer
+       2. .setup-step (src/onboarding/Onboarding_Shell.html — Phase 102
+          PR-N move) — cross-file consumer
+     If you rename this keyframe, update BOTH the `.result-tab-content`
+     rule above AND the `.setup-step` rule in Onboarding_Shell.html.
+     The cross-file naming dependency is currently prose-only, not
+     machine-enforced. */
+  @keyframes tabFadeIn {
+    from { opacity: 0; transform: scale(0.98); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* Trip Notes Panel */
+  #trip-notes-panel {
+    flex-shrink: 0;
+    width: 100%; /* Make the log panel fill the available width */
+    background: transparent;
+    border: none;
+    padding: 0;
+    box-shadow: none;
+    max-height: none;
+    overflow-y: visible;
+  }    /* Phase 55 PR-N — orphan CSS prune. The legacy `#global-menu-overlay`
+       static-modal rules (Phase 51 PR-N7 chrome) targeted an element
+       that no longer exists in the live DOM: the system menu was
+       migrated to the canonical shared-modal subsystem
+       (`globalShowSharedModal({id:'smc-system-menu', ...})` in
+       src/controllers/ModalsController.html:globalToggleGlobalMenu). The element id is
+       gone from render and the styles above (~50 lines) are dead
+       CSS — the `.menu-list` rules immediately below remain USED
+       (the shared-modal `<template id="system-menu-body">` clones
+       the menu-list markup into the live subtree on every open),
+       so leave those untouched. Audit-window-namespace and
+       audit-html-orphans will no longer flag the deleted rules. */
+  /* ═══════════ PHASE 51 PR-N11: per-modal CSS overrides ═══════════
+     Each rule is scoped to the shared-modal overlay's unique id so the
+     default 760px max-width + 20px body padding can be tuned per-modal
+     without bleeding into other shared-modals. */
+  .shared-modal-overlay#smc-crew-quick-editor .shared-modal-card {
+    max-width: 800px; /* Override the default 760px so the crew editor can fit the full team table */
+  }
+  .shared-modal-overlay#smc-saved-location-picker .smc-body {
+    padding: 0; /* Zero-out the body padding so the iframe picker fills the card edge-to-edge (PR-N12) */
+  }
+  /* Phase 51 PR-N13: fullscreen-chart modals. The Sky Timeline + Trends +
+     Temperature/Rain/Wind graphs each spawn a fullscreen shared modal that
+     moves the original chart DOM into `.smc-body`. The chart libs (custom
+     SVG, CSS, etc.) typically style themselves with `width:100%;
+     height:100%`, so the body must
+       (a) drop the default 20px padding (otherwise the chart sits inside
+           a padded box and the `:hover` getBoundingClientRect math in
+           the chart libs drifts),
+       (b) act as a flex column so the appended child resolves `height:
+           100%` against a known-flex container instead of collapsing to
+           0 when the parent has flex-direction:column itself.
+     Without these overrides, the temperature/rain/wind SVG graphs (which
+     are direct children of the .graph-clickable-wrapper moved into the
+     body) render at 0px height because the body behaves as a block
+     flex-item with overflow-y auto, and the children's `height:100%`
+     resolves to 0. Scoped per-id so other PR-N13 modals (which may want
+     the default padding) are unaffected. */
+  .shared-modal-overlay#smc-sky-timeline-fullscreen .smc-body,
+  .shared-modal-overlay#smc-trends-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-temperature-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-rain-fullscreen .smc-body,
+  .shared-modal-overlay#smc-graph-wind-fullscreen .smc-body {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .menu-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .menu-item {
+    margin-top: 0;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: #eee;
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 14px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: all 0.2s ease;
+  }
+  .menu-item:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); }
+  .menu-icon { font-size: 18px; width: 24px; text-align: center; }
+  .menu-item.danger { color: #ff7675; background: rgba(231,76,60,0.05); border-color: rgba(231,76,60,0.1); }
+  .menu-item.danger:hover { background: rgba(231,76,60,0.1); border-color: rgba(231,76,60,0.3); }
+  .menu-divider { height: 1px; background: rgba(255,255,255,0.05); margin: 4px 0; }
+
+  /* Trip Log Dedicated Tab Styling */
+  .log-editor-card {
+    background: linear-gradient(145deg, rgba(20, 20, 20, 0.95), rgba(10, 10, 10, 0.98));
+    border: 1px solid rgba(255,255,255,0.08);
+    border-left: 6px solid var(--accent);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5), inset 0 0 15px rgba(0,0,0,0.3);
+  }
+  .log-section-title { font-size: 12px; color: var(--accent); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; display: block; }
+  .rating-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; padding: 12px; background: rgba(255,255,255,0.02); border-radius: 8px; }
+  .rating-row label { margin: 0; font-size: 14px; text-transform: none; color: #bbb; }
+  .rating-container { display: flex; gap: 8px; margin: 0; }
+  .rating-icon { font-size: 22px; cursor: pointer; opacity: 0.3; transition: transform 0.2s; filter: grayscale(1); }
+  .rating-icon.active { opacity: 1; filter: grayscale(0); transform: scale(1.1); }
+
+  .log-textarea-group { margin-bottom: 20px; position: relative; }
+  .log-textarea-group label { margin-bottom: 8px; font-size: 13px; color: #888; text-transform: none; }
+  .log-textarea {
+    width: 100%; padding: 14px; background: rgba(0,0,0,0.4); border: 1px solid #444;
+    border-radius: 10px; color: #eee; font-family: inherit; font-size: 15px;
+    resize: vertical; transition: border-color 0.2s;
+  }
+  .log-textarea:focus { border-color: var(--accent); outline: none; }
+  .char-counter { position: absolute; bottom: -18px; right: 4px; font-size: 10px; color: #555; }
+
+  /* New Log Field Styles */
+  .log-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .log-stat-input { background: rgba(0,0,0,0.2); border: 1px solid #333; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; }
+  .log-stat-input label { font-size: 10px; color: #555; margin: 0 0 4px 0; text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px; }
+  .log-stat-input input { background: none; border: none !important; padding: 0 !important; margin: 0 !important; font-size: 18px !important; font-weight: bold !important; width: 100%; color: var(--accent) !important; outline: none; }
+  .log-condition-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .cond-item { display: flex; flex-direction: column; gap: 6px; } /* Removed !important */
+  .cond-item label { margin: 0; font-size: 11px; color: #666; } /* Removed !important */
+  .cond-item select {
+    padding: 0 15px;
+    font-size: 13px;
+    height: 44px;
+    margin-top: 0;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid #333;
+    line-height: 44px;
+  }
+
+  /* Multi-select for Tags */
+  .log-multi-select {
+    width: 100%;
+    padding: 10px 15px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid #333;
+    border-radius: 10px;
+    color: #eee;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    margin-top: 5px;
+  }
+  .log-multi-select option {
+    padding: 8px 10px;
+    background-color: #1e1e1e;
+    color: white;
+  }
+  .log-multi-select option:checked {
+    background-color: var(--accent);
+    color: white;
+  }
+
+  /* Multi-select for Tags */
+  .log-multi-select {
+    width: 100%;
+    padding: 10px 15px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid #333;
+    border-radius: 10px;
+    color: #eee;
+    font-family: inherit;
+    font-size: 15px;
+    resize: vertical;
+    outline: none;
+    /* Remove default arrow for multi-select */
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+  }
+  .log-multi-select option {
+    padding: 8px 10px;
+    background-color: #1e1e1e;
+    color: white;
+  }
+  .log-multi-select option:checked {
+    background-color: var(--accent);
+    color: white;
+  }
+
+  /* Slider Styles */
+  .slider-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .slider-group label {
+    font-size: 13px;
+    color: #888;
+    text-transform: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .slider-value {
+    font-weight: bold;
+    color: var(--accent);
+    font-size: 15px;
+  }
+  .log-slider {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 12px;
+    background: linear-gradient(to right, rgba(52, 152, 219, 0.15), rgba(255, 255, 255, 0.05));
+    outline: none;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.1);
+    cursor: pointer;
+    margin: 10px 0;
+  }
+  .log-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    border: 3px solid var(--accent);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4), 0 0 8px rgba(52, 152, 219, 0.4);
+    transition: transform 0.1s ease-in-out, background 0.2s;
+  }
+  .log-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+    background: var(--accent);
+    border-color: #fff;
+  }
+  .log-slider::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    border: 3px solid var(--accent);
+  }
+
+  /* History Modal Refinement */

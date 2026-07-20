@@ -62,70 +62,70 @@
     // ── Condensed view ──
     var html = '<div class="sheet-condensed">'
       + '<div style="padding:16px 20px 8px">'
-      + '<div style="font-size:22px;margin-bottom:6px">📍</div>'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Set Location</div>'
-      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Configure your home base location</div></div>';
+      + '<div class="text-22 mb-6">📍</div>'
+      + '<div class="text-14 font-800 text-primary">Set Location</div>'
+      + '<div class="text-11 text-secondary mt-2">Configure your home base location</div></div>';
 
     if (hasLocation) {
       // Status chip
       var statusColor = '#10b981';
       var statusLabel = 'Location set';
       html += '<div style="padding:8px 20px">'
-        + '<span style="display:inline-flex;align-items:center;gap:5px;background:rgba(16,185,129,.10);border:1px solid rgba(16,185,129,.25);'
-        + 'color:' + statusColor + ';padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700">'
+        + '<span class="inline-flex-row-gap-xs radius-full" style="background:rgba(16,185,129,.10);border:1px solid rgba(16,185,129,.25);'
+        + 'color:' + statusColor + ';padding:4px 10px;font-size:10px;font-weight:700">'
         + '<span style="width:5px;height:5px;border-radius:50%;background:' + statusColor + ';box-shadow:0 0 6px rgba(16,185,129,.5);display:inline-block"></span>'
         + _esc(statusLabel)
         + '</span></div>';
 
       // Location name + coords
       html += '<div style="padding:10px 20px;border-bottom:1px solid rgba(255,255,255,.06)">'
-        + '<div style="font-size:13px;font-weight:700;color:#f8fafc">' + _esc(home.name || 'Home Location') + '</div>'
-        + '<div style="font-size:11px;color:#94a3b8;margin-top:3px;font-family:monospace">'
+        + '<div class="text-13 font-700 text-primary">' + _esc(home.name || 'Home Location') + '</div>'
+        + '<div class="text-11 text-secondary mt-3 font-mono">'
         + home.lat.toFixed(4) + ', ' + (home.lon != null ? home.lon.toFixed(4) : '—')
         + '</div></div>';
 
       // Elevation placeholder
       html += '<div style="padding:6px 20px;display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.04)">'
-        + '<span style="font-size:11px;color:#64748b">Elevation</span>'
-        + '<span style="font-size:11px;color:#94a3b8">Set on map for precise altitude</span></div>';
+        + '<span class="text-11 text-tertiary">Elevation</span>'
+        + '<span class="text-11 text-secondary">Set on map for precise altitude</span></div>';
     } else {
-      html += '<div style="padding:28px 20px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6">'
-        + '<div style="font-size:36px;margin-bottom:8px;opacity:.6">📍</div>'
-        + '<strong style="color:#f8fafc;display:block;margin-bottom:4px">No home location set</strong>'
+      html += '<div class="text-center text-secondary text-12 line-16" style="padding:28px 20px">'
+        + '<div class="text-22 mb-8 op-6">📍</div>'
+        + '<strong class="block text-primary mb-4">No home location set</strong>'
         + 'Set your home base to unlock sunrise/sunset,<br>weather forecasts, and nearby trailheads.</div>';
     }
 
-    html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
+    html += '<button type="button" class="block cursor-pointer text-center font-700 text-12" style="width:calc(100% - 40px);margin:12px 20px;'
       + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
-      + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
+      + 'color:#06b6d4" '
       + 'id="set-location-open-full">' + (hasLocation ? 'Change Location' : 'Set Location') + '</button>'
       + '</div>';
 
     // ── Full-only view ──
     html += '<div class="sheet-full-only">'
-      + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">📍</div>'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Set Location</div>'
-      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full location configuration — expanded mode</div></div>';
+      + '<div style="padding:24px 20px 8px"><div class="text-22 mb-6">📍</div>'
+      + '<div class="text-14 font-800 text-primary">Set Location</div>'
+      + '<div class="text-11 text-secondary mt-2">Full location configuration — expanded mode</div></div>';
 
     if (hasLocation) {
       html += '<div style="padding:12px 20px">'
-        + '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:14px">'
-        + '<div style="font-size:16px;font-weight:800;color:#f8fafc;margin-bottom:8px">📍 ' + _esc(home.name || 'Home Location') + '</div>'
-        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-        + '<div><span style="font-size:10px;color:#64748b;display:block">Latitude</span><span style="font-size:14px;font-weight:700;color:#f8fafc;font-family:monospace">' + home.lat.toFixed(6) + '</span></div>'
-        + '<div><span style="font-size:10px;color:#64748b;display:block">Longitude</span><span style="font-size:14px;font-weight:700;color:#f8fafc;font-family:monospace">' + (home.lon != null ? home.lon.toFixed(6) : '—') + '</span></div>'
+        + '<div class="radius-10" style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);padding:14px">'
+        + '<div class="text-16 font-800 text-primary mb-8">📍 ' + _esc(home.name || 'Home Location') + '</div>'
+        + '<div class="grid-2 gap-md">'
+        + '<div><span class="text-10 text-tertiary block">Latitude</span><span class="text-14 font-700 text-primary font-mono">' + home.lat.toFixed(6) + '</span></div>'
+        + '<div><span class="text-10 text-tertiary block">Longitude</span><span class="text-14 font-700 text-primary font-mono">' + (home.lon != null ? home.lon.toFixed(6) : '—') + '</span></div>'
         + '</div></div></div>';
 
-      html += '<div style="padding:8px 20px;color:#94a3b8;font-size:11px;line-height:1.6">'
+      html += '<div class="text-secondary text-11 line-16" style="padding:8px 20px">'
         + '<p>Your home location powers sunrise/sunset calculations, weather widgets, '
         + 'lunar phase tracking, and celestial event forecasts.</p>'
-        + '<p style="margin-top:6px">Click "Change Location" to update, or use the map to set precise coordinates via the location badge on the dashboard.</p>'
+        + '<p class="mt-6">Click "Change Location" to update, or use the map to set precise coordinates via the location badge on the dashboard.</p>'
         + '</div>';
     } else {
-      html += '<div style="padding:12px 20px;color:#94a3b8;font-size:11px;line-height:1.6">'
+      html += '<div class="text-secondary text-11 line-16" style="padding:12px 20px">'
         + '<p>Set your home location to activate sunrise/sunset calculations, local weather, '
         + 'lunar phase tracking, and nearby trailhead discovery.</p>'
-        + '<p style="margin-top:6px">Use the location badge on the dashboard, the map rail tab, or the "Set Location" button to configure your home base.</p>'
+        + '<p class="mt-6">Use the location badge on the dashboard, the map rail tab, or the "Set Location" button to configure your home base.</p>'
         + '</div>';
     }
     html += '</div>';

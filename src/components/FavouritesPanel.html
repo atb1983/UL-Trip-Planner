@@ -16,23 +16,11 @@
   /**
    * Phase 157 PR-N — globalOpenFavouritesPanelInline.
    * Opens the Favourites V2 inline panel as a dashboard setup-step.
-   * Lazy-injects the clp-* + loc-v2-* CSS namespaces, calls
-   * globalChangeStep('favourites'), and injects the panel body
-   * (V2 LocationInput + favourites table) into
-   * #favourites-inline-container.
-   *
-   * Mirrors the opening pattern + post-mount wiring of
-   * globalOpenCurrentLocationInline, but scopes every element to the
-   * 'fav2' prefix so it can coexist with the Current Location panel's
-   * 'clp-fav' table.
+   * Mounts the FavouritesPanel (card grid design matching the mockup)
+   * into #favourites-inline-container.
    */
   async function globalOpenFavouritesPanelInline() {
-    // Step 1: Lazy-inject clp-* + loc-v2-* CSS so the panel chrome + V2
-    // input paint correctly. Both injectors are append-only + idempotent.
-    try { if (typeof window.ensureClpStyles === 'function') window.ensureClpStyles(); } catch (_) {}
-    try { if (typeof ensureLocV2Styles === 'function') ensureLocV2Styles(); } catch (_) {}
-
-    // Step 2: Navigate to the step via globalChangeStep.
+    // Step 1: Navigate to the step via globalChangeStep.
     if (typeof window.globalChangeStep === 'function') {
       try { window.globalChangeStep('favourites'); } catch (e) {
         console.error('[fav-v2] globalChangeStep threw:', e);
@@ -43,20 +31,21 @@
       return;
     }
 
-    // Step 3: Reset scroll to top (deferred via rAF so it fires AFTER the
+    // Step 2: Reset scroll to top (deferred via rAF so it fires AFTER the
     // step is unhidden).
     if (typeof window.globalResetInnerPanelScroll === 'function') {
       requestAnimationFrame(function() { try { window.globalResetInnerPanelScroll(); } catch (_) {} });
     }
 
-    // Step 4: Inject the panel body.
+    // Step 3: Inject the FavouritesPanel component.
     try {
       var container = document.getElementById('favourites-inline-container');
       if (container) {
-        var bodyHtml = (typeof window.globalBuildFavouritesPanelHtml === 'function')
-          ? window.globalBuildFavouritesPanelHtml()
-          : '<div style="padding:40px;text-align:center;color:#a0a0ab;">Loading…</div>';
-        container.innerHTML = bodyHtml;
+        if (window.FavouritesPanel && typeof window.FavouritesPanel.mount === 'function') {
+          window.FavouritesPanel.mount(container, { designingContext: false });
+        } else {
+          container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;">Loading Favourites component…</div>';
+        }
       } else {
         console.error('[fav-v2] #favourites-inline-container missing — body not mounted.');
       }
@@ -64,65 +53,6 @@
       console.error('[fav-v2] body inject failed:', err);
       try { if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to render favourites panel.', 'error'); } catch (_) {}
     }
-
-    // Step 5: Post-mount wiring. Each block is independently guarded so a
-    // single failure doesn't tank the rest of the panel. Deferred via rAF
-    // so the DOM lookups run AFTER the body has been injected.
-    requestAnimationFrame(function() {
-      // (a) Initialise the V2 LocationInput (prefix 'fav2'). The
-      //     onResolve callback fires when the user validates a city or GPS
-      //     resolves; it then saves the location as a new favourite with
-      //     full lat/lon via addFavoritePlaceEnriched and refreshes the
-      //     'fav2' table.
-      try {
-        if (typeof globalInitLocationComponentV2 === 'function') {
-          globalInitLocationComponentV2('fav2', function favOnResolve(res) {
-            if (res && res.name && Number.isFinite(res.lat) && Number.isFinite(res.lon)) {
-              if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
-                var favInput = document.getElementById('fav2-input');
-                var name = favInput ? (favInput.dataset.resolvedName || favInput.value) : (res.name || '');
-                window.API.rpc('addFavoritePlaceEnriched', { name: name, lat: res.lat, lon: res.lon }).then(function() {
-                  // Clear the input + reset its validated state.
-                  if (favInput) {
-                    favInput.value = '';
-                    favInput.dataset.validated = 'false';
-                    favInput.dataset.lat = '';
-                    favInput.dataset.lon = '';
-                    favInput.dataset.resolvedName = '';
-                  }
-                  // Refresh THIS panel's table (prefix 'fav2').
-                  if (typeof window.globalInitClpFavouritesTable === 'function') {
-                    window.globalInitClpFavouritesTable('fav2');
-                  }
-                  if (typeof window.globalShowToast === 'function') {
-                    window.globalShowToast('⭐ Added "' + name + '" to favourites', 'success');
-                  }
-                }).catch(function(err) {
-                  console.error('[fav-v2] addFavoritePlaceEnriched failed:', err);
-                  if (typeof window.globalShowToast === 'function') {
-                    window.globalShowToast('Failed to add favourite', 'error');
-                  }
-                });
-              }
-            }
-          }, null);
-        }
-      } catch (e) { console.warn('[fav-v2] init V2 component failed:', e); }
-
-      // (b) Render recent-locations chips below the input.
-      try {
-        if (typeof globalRenderRecentLocationsComponent === 'function') {
-          globalRenderRecentLocationsComponent('fav2-recent');
-        }
-      } catch (e) { console.warn('[fav-v2] render recent locations failed:', e); }
-
-      // (c) Initialise the favourites table (prefix 'fav2').
-      try {
-        if (typeof window.globalInitClpFavouritesTable === 'function') {
-          window.globalInitClpFavouritesTable('fav2');
-        }
-      } catch (e) { console.warn('[fav-v2] init favourites table failed:', e); }
-    });
   }
   window.globalOpenFavouritesPanelInline = globalOpenFavouritesPanelInline;
 </script>
