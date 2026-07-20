@@ -237,36 +237,23 @@ var HERO_TEMPLATE = `
 </section>
 `;
 
-// Empty slot divs — each widget's mount() fills its slot's innerHTML.
-// IDs are stable so future test mocks (and P3.x hot-reload) can target them.
-//
-// Row wrappers (added in P2.2 closeout). Row 1 carries the 3 P2.1 widgets
-// in equal columns (1fr 1fr 1fr). Row 2 carries the 3 P2.2 widgets with
-// Inspiration as the featured card (2fr 1fr 1fr — Inspiration gets 50%
-// width, Stats + Activity get 25% each). The .feature-row modifier class
-// tells the row to use the fractional-width spec instead of the equal
-// spec, so we don't need a per-slot grid-column: span 2 — which would
-// strand the Activity slot on a 2nd sub-row inside the row's auto-flow.
+// Flat auto-flow grid — no hardcoded rows. Each slot declares its
+// column span via .grid-span-N. `grid-auto-flow: dense` fills gaps
+// when widgets are hidden (filter pills, active-trip swap, etc.).
+// Order in the DOM = priority order (top-left first).
 var WIDGET_GRID_TEMPLATE = `
 <div class="dashboard-widget-grid" id="dashboard-widget-grid">
-  <div class="dashboard-widget-row">
-    <div id="slot-conditions" data-widget-cat="cond"></div>
-    <div id="slot-last-adventure" data-widget-cat="activity"></div>
-    <div id="slot-stats" data-widget-cat="gear activity"></div>
-  </div>
-  <div class="dashboard-widget-row feature-row">
-    <div id="slot-inspiration" data-widget-cat="activity"></div>
-    <div id="slot-tips" data-widget-cat="gear activity cond"></div>
-    <div id="slot-history" data-widget-cat="cond activity"></div>
-  </div>
-  <div class="dashboard-widget-row dashboard-trip-prep-row" data-widget-cat="activity" hidden>
-    <div id="slot-trip-prep" class="widget featured" data-widget-cat="activity"></div>
-    <div id="slot-trip-quick" class="widget featured" data-widget-cat="activity"></div>
-  </div>
-  <div class="dashboard-widget-row">
-    <div id="slot-favourites-rotor" class="widget featured" data-widget-cat="activity cond" style="grid-column:span 2"></div>
-    <div id="slot-sponsor" data-widget-cat="activity"></div>
-  </div>
+  <div id="slot-conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
+  <div id="slot-last-adventure" class="grid-span-1" data-widget-cat="activity" data-widget-tint="green"></div>
+  <div id="slot-stats" class="grid-span-1" data-widget-cat="gear activity" data-widget-tint="purple"></div>
+  <div id="slot-inspiration" class="grid-span-2 widget featured" data-widget-cat="activity" data-widget-tint="amber"></div>
+  <div id="slot-tips" class="grid-span-1" data-widget-cat="gear activity cond" data-widget-tint="teal"></div>
+  <div id="slot-history" class="grid-span-1" data-widget-cat="cond activity" data-widget-tint="slate"></div>
+  <div id="slot-trip-prep" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="indigo" hidden></div>
+  <div id="slot-trip-quick" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="emerald" hidden></div>
+  <div id="slot-favourites-rotor" class="grid-span-2 widget featured" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
+  <div id="slot-discovery-rotor" class="grid-span-3 widget featured" data-widget-cat="activity cond" data-widget-tint="amber"></div>
+  <div id="slot-sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
 </div>
 `;
 
@@ -713,14 +700,18 @@ function globalMountDashboardView(canvasEl, props) {
       try { window.globalMountTripQuickWidget(canvasRoot.querySelector('#slot-trip-quick'), { draft: atDraft, canvas: canvasRoot }); }
       catch (_) { /* best-effort */ }
     }
+    var _tpPrep = canvasRoot.querySelector('#slot-trip-prep');
+    var _tpQuick = canvasRoot.querySelector('#slot-trip-quick');
+    if (_tpPrep) _tpPrep.hidden = false;
+    if (_tpQuick) _tpQuick.hidden = false;
   } else {
     if (isEl(tripChip)) tripChip.hidden = true;
     // Restore distance chip visibility
     if (distChip) distChip.hidden = false;
     const prepSlot = canvasRoot.querySelector('#slot-trip-prep');
     const quickSlot = canvasRoot.querySelector('#slot-trip-quick');
-    if (prepSlot) prepSlot.innerHTML = '';
-    if (quickSlot) quickSlot.innerHTML = '';
+    if (prepSlot) { prepSlot.innerHTML = ''; prepSlot.hidden = true; }
+    if (quickSlot) { quickSlot.innerHTML = ''; quickSlot.hidden = true; }
   }
 
   // ── Scenario-specific chip visibility ─────────────────────────────
@@ -1122,7 +1113,7 @@ function globalMountDashboardView(canvasEl, props) {
     }
   }
 
-  // ── Discovery rotor widget (🧭 nearest-first rotating showcase) ──
+  // ── Discovery rotor widget (🧭 amber/gold distance-sorted showcase) ──
   if (typeof window.mountDiscoveryRotorWidget === 'function') {
     try {
       window.mountDiscoveryRotorWidget(

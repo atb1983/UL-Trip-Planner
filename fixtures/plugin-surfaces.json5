@@ -1,0 +1,663 @@
+// =============================================================================
+// plugin-surfaces.json5 — Single source of truth for plugin → surface mapping.
+// =============================================================================
+//
+// Every plugin in src/components/PluginsManager.html maps to zero or more
+// surfaces across the 4 shell surfaces:
+//
+//   1. SIDEBAR   — Left-rail tab (dashboard / designing / deployed mode).
+//                   Defined in src/shell/chrome/RailMounts.mjs.
+//   2. WIDGET    — Dashboard grid widget slot.
+//                   Defined in src/views/DashboardView.mjs WIDGET_GRID_TEMPLATE.
+//   3. ACTIVE     — Active Trip (deployed mode) inspector panel.
+//                   Defined in src/views/ActiveTripView.mjs AT_INSPECTOR_*_TEMPLATE.
+//   4. DESIGNER  — Trip Designer inspector card.
+//                   Defined in src/views/TripDesignerView.html .td-inspector.
+//   5. INSPECTOR — Right-side panel registered with globalRightInspector.
+//                   Defined in src/panels/*.mjs and PANEL_TABS in RailMounts.mjs.
+//   6. BADGE     — Topbar status indicator.
+//                   Defined in src/shell/chrome/Topbar.html +
+//                   src/onboarding/Client_Onboarding.html.
+//
+// WHO CONSUMES THIS
+//   - Currently: documentation / audit scripts.
+//   - Future: DashboardView.mjs auto-mount (hide slots when plugin disabled),
+//     RailMounts.mjs tab-visibility sync, Preferences panel "linked surfaces"
+//     tooltip, plugin-to-widget linker.
+//
+// HOW TO UPDATE
+//   1. Add/remove surfaces below.
+//   2. Keep in sync with PluginsManager.html pluginList.
+//   3. Run `npm run build` — the fixture is read at runtime (future) or
+//      at audit time (scripts/audit-plugin-surfaces.mjs, TBD).
+//
+// SCHEMA
+//   Each plugin entry:
+//     id         — matches pluginList[].id (canonical localStorage plugin_<id>)
+//     tier       — 'system' | 'basic' | 'pro'
+//     category   — group label
+//     surfaces:
+//       sidebar      — array of { mode: 'dashboard'|'designing'|'deployed', tab: string, label: string }
+//       widget       — array of { slot: string, span: number, tint: string }
+//       active       — array of { panel: string, atRef: string, dataPanelName: string }
+//       designer     — array of { slot: string }   // or null
+//       inspector    — array of { panelId: string, file: string }
+//       badge        — array of { id: string, label: string }
+//
+// Fields default to [] (empty = no surface) unless explicitly set to null
+// (explicitly no surface — vs not-yet-wired which is [] with a comment).
+// =============================================================================
+
+[
+  // ══════════════════════════════════════════════════════════════════════
+  // 🔧 SYSTEM — hidden, always-on plugins (tier: 'system')
+  // ══════════════════════════════════════════════════════════════════════
+
+  {
+    id: 'system',
+    tier: 'system',
+    category: 'System',
+    label: 'System Core',
+    icon: '⚙️',
+    desc: 'Core application features — always active.',
+    surfaces: {
+      sidebar: [],
+      widget: [
+        { slot: 'slot-trip-prep',  span: 1, tint: 'indigo',  label: 'Trip Prep' },
+        { slot: 'slot-trip-quick', span: 1, tint: 'emerald', label: 'Trip Quick' },
+      ],
+      active: [
+        { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
+        { panel: 'debrief',  atRef: 'AT-29', dataPanelName: 'debrief' },
+        { panel: 'score',    atRef: 'AT-24', dataPanelName: 'score' },
+        { panel: 'today',    atRef: 'AT-26', dataPanelName: 'today' },
+      ],
+      designer: [
+        { slot: '.td-inspector', label: 'Trip Designer context summary' },
+      ],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'statusBar',
+    tier: 'system',
+    category: 'System',
+    label: 'Status Bar',
+    icon: '📶',
+    desc: 'System status indicators for location, connection, and network quality.',
+    // statusBar gates ALL topbar badges via globalApplyPlugins:
+    //   statusBadges.style.display = statusBar ? '' : 'none';
+    // Individual badges are owned by their respective plugins (geolocation, network).
+    surfaces: {
+      sidebar: [],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [],
+      // Meta-gate: when statusBar is disabled, ALL badges are hidden.
+      // Individual badge ownership is on geolocation + network.
+      badge: [],
+    },
+  },
+
+  {
+    id: 'ultralight',
+    tier: 'system',
+    category: 'System',
+    label: 'Ultralight Loadout Toggle',
+    icon: '🪶',
+    desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.',
+    surfaces: {
+      sidebar: [],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 🌡️ WEATHER & ENVIRONMENT
+  // ══════════════════════════════════════════════════════════════════════
+
+  {
+    id: 'weather',
+    tier: 'basic',
+    category: 'Meteorology',
+    label: 'Detailed Forecast',
+    icon: '🌤️',
+    desc: 'Hourly atmospheric conditions, solar data, and wind tracking.',
+    surfaces: {
+      sidebar: [
+        { mode: 'deployed', tab: 'weather', label: 'Weather Detail' },
+      ],
+      widget: [
+        { slot: 'slot-conditions', span: 1, tint: 'blue', label: 'Conditions' },
+      ],
+      active: [
+        { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },
+      ],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'trends',
+    tier: 'basic',
+    category: 'Meteorology',
+    label: 'Weather Trends',
+    icon: '📈',
+    desc: 'Interactive graphs detailing meteorological variations.',
+    // No surfaces yet — trends data feeds into the weather briefing card
+    // (AT_CARD_TRENDS in the briefing grid) and future climate widgets.
+    surfaces: {
+      sidebar: [],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 🌌 SKY & ASTRONOMY
+  // ══════════════════════════════════════════════════════════════════════
+
+  {
+    id: 'celestial',
+    tier: 'pro',
+    category: 'Astronomy',
+    label: 'Celestial Outlook',
+    icon: '🔭',
+    desc: 'Scan future celestial events and lunar tracking details.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'celestial',  label: 'Celestial Outlook' },
+        { mode: 'deployed',  tab: 'celestial',  label: 'Celestial & Sky' },
+      ],
+      widget: [],
+      active: [
+        { panel: 'celestial', atRef: 'AT-27', dataPanelName: 'celestial' },
+      ],
+      designer: [],
+      inspector: [
+        { panelId: 'celestial', file: 'src/panels/CelestialOutlookPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'lunar',
+    tier: 'pro',
+    category: 'Astronomy',
+    label: 'Lunar Forecast',
+    icon: '🌙',
+    desc: 'Access moon phases, orbital data, and night-hike advisories.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'lunar', label: 'Lunar Forecast' },
+      ],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'lunar', file: 'src/panels/LunarForecastPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'sky',
+    tier: 'pro',
+    category: 'Astronomy',
+    label: 'Sky Map',
+    icon: '🌌',
+    desc: 'Interactive night-sky timelines, star transits, and stargazing guides.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'skytime', label: 'Skytime' },
+      ],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'skytime', file: 'src/panels/SkytimePanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 📍 PLACES & NAVIGATION
+  // ══════════════════════════════════════════════════════════════════════
+
+  {
+    id: 'geolocation',
+    tier: 'basic',
+    category: 'Location Services',
+    label: 'IP Geolocation',
+    icon: '📍',
+    desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.',
+    surfaces: {
+      sidebar: [],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'set-location', file: 'src/panels/SetLocationPanel.mjs' },
+      ],
+      badge: [
+        { id: 'status-badge-location', label: 'Location' },
+      ],
+    },
+  },
+
+  {
+    id: 'locations',
+    tier: 'basic',
+    category: 'Location Services',
+    label: 'Favourite Locations',
+    icon: '🌟',
+    desc: 'Manage your Favourite Locations database and explore nearby coordinates.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard',  tab: 'favourites', label: 'Favourites' },
+        { mode: 'dashboard',  tab: 'discovery',  label: 'Discovery' },
+        { mode: 'designing',  tab: 'favourites', label: 'Favourites' },
+      ],
+      widget: [
+        { slot: 'slot-favourites-rotor', span: 2, tint: 'cyan',  label: 'Favourites Rotor' },
+        { slot: 'slot-discovery-rotor',  span: 3, tint: 'amber', label: 'Discovery Rotor' },
+      ],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'favourites', file: 'src/panels/FavouritesPanel.mjs' },
+        { panelId: 'discovery',  file: 'src/panels/DiscoveryPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'map',
+    tier: 'pro',
+    category: 'Location Services',
+    label: 'In-App Map',
+    icon: '🗺️',
+    desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'map', label: 'Map' },
+        { mode: 'deployed',  tab: 'map', label: 'Route Map' },
+      ],
+      widget: [],
+      active: [
+        { panel: 'map', atRef: 'AT-20', dataPanelName: 'map' },
+      ],
+      designer: [],
+      inspector: [
+        { panelId: 'map', file: 'src/panels/MapPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 🎒 GEAR & PACKING
+  // ══════════════════════════════════════════════════════════════════════
+
+  {
+    id: 'gearInventory',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Gear Inventory',
+    icon: '📦',
+    desc: 'Manage your master gear library, categories, and inventory preferences.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard',  tab: 'gear',           label: 'Gear' },
+        { mode: 'designing',  tab: 'gear-optimizer', label: 'Gear Closet' },
+        { mode: 'deployed',   tab: 'gear',           label: 'Gear Checklist' },
+      ],
+      widget: [],
+      active: [
+        { panel: 'gear', atRef: 'AT-20', dataPanelName: 'gear' },
+      ],
+      designer: [],
+      inspector: [
+        { panelId: 'gear-optimizer', file: 'src/panels/GearOptimizerPanel.mjs' },
+        { panelId: 'gear-closet',    file: 'src/panels/GearClosetPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'logicManager',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Pack Optimiser',
+    icon: '⚙️',
+    desc: 'Access clothing recommendation logic and tuner rules.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'gear-optimizer', label: 'Pack Optimizer' },
+      ],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'gear-optimizer', file: 'src/panels/GearOptimizerPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'mock',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Scenario Mocking',
+    icon: '🧪',
+    desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.',
+    // No user-facing surfaces — dev-only feature that gates the mock forecast
+    // option in the forecast-source selector.
+    surfaces: {
+      sidebar: [],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 💡 PLANNING & INSIGHTS
+  // ══════════════════════════════════════════════════════════════════════
+
+  {
+    id: 'insights',
+    tier: 'basic',
+    category: 'Planning Utilities',
+    label: 'Trip Insights',
+    icon: '🛡️',
+    desc: 'Tactical warnings, gear logic advice, and safety highlights.',
+    surfaces: {
+      sidebar: [
+        { mode: 'deployed', tab: 'insights', label: 'Smart Insights' },
+      ],
+      widget: [],
+      active: [
+        { panel: 'insights', atRef: 'AT-25', dataPanelName: 'insights' },
+      ],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'inspiration',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Inspiration Card',
+    icon: '🚀',
+    desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.',
+    surfaces: {
+      sidebar: [],
+      widget: [
+        { slot: 'slot-inspiration', span: 2, tint: 'amber', label: 'Inspiration' },
+      ],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'inspiration-config', file: 'src/panels/InspirationConfigPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'tips',
+    tier: 'basic',
+    category: 'Planning Utilities',
+    label: 'Travel Tips',
+    icon: '💡',
+    desc: 'Safety checklists, tactical warnings, and travel preparation advice.',
+    surfaces: {
+      sidebar: [],
+      widget: [
+        { slot: 'slot-tips', span: 1, tint: 'teal', label: 'Tips' },
+      ],
+      active: [],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'pitch',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Pitch Guide',
+    icon: '🏕️',
+    desc: 'Sunset temperature charts and structural setup assistance.',
+    surfaces: {
+      sidebar: [],
+      widget: [],
+      active: [
+        { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
+      ],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'adventureTeam',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Adventure Team',
+    icon: '👥',
+    desc: 'Manage crew members, companion weights, and active team rosters.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'crew', label: 'Crew' },
+        { mode: 'designing', tab: 'crew', label: 'Crew' },
+      ],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'crew', file: 'src/panels/CrewPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'activities',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Activities Customisation',
+    icon: '🏃‍♂️',
+    desc: 'Configure active sports, customise visible activities, and toggle individual selection options.',
+    surfaces: {
+      sidebar: [],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'activities-config', file: 'src/panels/ActivitiesConfigPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'nutrition',
+    tier: 'basic',
+    category: 'Planning Utilities',
+    label: 'Nutrition & Hydration',
+    icon: '🍎',
+    desc: 'Monitor energy requirements, calorie logic, and water targets.',
+    surfaces: {
+      sidebar: [
+        { mode: 'deployed', tab: 'hydration', label: 'Hydration' },
+      ],
+      widget: [],
+      active: [
+        { panel: 'hydration', atRef: 'AT-20', dataPanelName: 'hydration' },
+      ],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 📊 STATS & HISTORY
+  // ══════════════════════════════════════════════════════════════════════
+
+  {
+    id: 'lifetime',
+    tier: 'pro',
+    category: 'Planning Utilities',
+    label: 'Lifetime Metrics',
+    icon: '📈',
+    desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'stats', label: 'Stats' },
+      ],
+      widget: [
+        { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats' },
+      ],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'stats', file: 'src/panels/StatsPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'lastAdventure',
+    tier: 'basic',
+    category: 'Planning Utilities',
+    label: 'Last Adventure',
+    icon: '🏔️',
+    desc: 'Display a summary card of your most recent completed trip on the dashboard.',
+    surfaces: {
+      sidebar: [],
+      widget: [
+        { slot: 'slot-last-adventure', span: 1, tint: 'green', label: 'Last Adventure' },
+      ],
+      active: [],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'history',
+    tier: 'basic',
+    category: 'Settings',
+    label: 'Trip & Search History',
+    icon: '📜',
+    desc: 'Track recent coordinates search history and archived trip logs.',
+    surfaces: {
+      sidebar: [
+        { mode: 'dashboard', tab: 'trip-history', label: 'Trip History' },
+      ],
+      widget: [
+        { slot: 'slot-history', span: 1, tint: 'slate', label: 'History' },
+      ],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'history',      file: 'src/panels/HistoryPanel.mjs' },
+        { panelId: 'trip-history', file: 'src/panels/HistoryPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // ⚙️ CONNECTIVITY & SETTINGS
+  // ══════════════════════════════════════════════════════════════════════
+
+  {
+    id: 'network',
+    tier: 'pro',
+    category: 'Settings',
+    label: 'Network Control',
+    icon: '📡',
+    desc: 'Gate data fetches to WiFi only and review live bandwidth usage.',
+    surfaces: {
+      sidebar: [],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'network-config', file: 'src/panels/NetworkConfigPanel.mjs' },
+      ],
+      badge: [
+        { id: 'status-badge-data',       label: 'Data quality' },
+        { id: 'status-badge-connection', label: 'Connection status' },
+      ],
+    },
+  },
+
+  {
+    id: 'notifications',
+    tier: 'pro',
+    category: 'Settings',
+    label: 'Notifications',
+    icon: '🔔',
+    desc: 'Celestial event alerts, weather advisories, and trip-day reminders.',
+    surfaces: {
+      sidebar: [],
+      widget: [],
+      active: [],
+      designer: [],
+      inspector: [
+        { panelId: 'notifications-config', file: 'src/panels/NotificationsConfigPanel.mjs' },
+      ],
+      badge: [],
+    },
+  },
+
+  {
+    id: 'sponsorslideshow',
+    tier: 'basic',
+    category: 'Planning Utilities',
+    label: 'Sponsor Slideshow',
+    icon: '💎',
+    desc: 'Display a floating slideshow of sponsored gear recommendations.',
+    surfaces: {
+      sidebar: [],
+      widget: [
+        { slot: 'slot-sponsor', span: 1, tint: 'rose', label: 'Sponsor' },
+      ],
+      active: [],
+      designer: [],
+      inspector: [],
+      badge: [],
+    },
+  },
+]

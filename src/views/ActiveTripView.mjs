@@ -565,8 +565,66 @@ var AT_INSPECTOR_WEATHER_TEMPLATE = `
 </div>
 `;
 
+// ── AT-30: Pitch Guide inspector panel ────────────────────────────
+// Placeholder for plugin_pitch. Shows campsite setup guidance — tent
+// orientation, wind exposure, ground type, and staking tips. Real-data
+// wiring (terrain analysis + weather-wind cross-reference) deferred.
+var AT_INSPECTOR_PITCH_TEMPLATE = `
+<div class="at-insp-panel" data-panel-name="pitch" id="at-insp-pitch" role="region" aria-labelledby="at-insp-pitch-title">
+  <div class="at-insp-panel-head">
+    <span class="at-insp-panel-icon" aria-hidden="true">\uD83C\uDFD5\uFE0F</span>
+    <span class="at-insp-panel-title" id="at-insp-pitch-title">Pitch Guide</span>
+    <span class="at-insp-panel-badge" data-bind="at-insp-pitch-badge">Campsite</span>
+  </div>
+  <!-- Pitch hero: elevation + exposure summary -->
+  <div class="at-insp-pitch-hero">
+    <div class="at-insp-pitch-ico" aria-hidden="true">⛰️</div>
+    <div class="at-insp-pitch-summary">
+      <div class="at-insp-pitch-elev" data-bind="at-insp-pitch-elev">-- m</div>
+      <div class="at-insp-pitch-exposure" data-bind="at-insp-pitch-exposure">Wind exposure: --</div>
+    </div>
+  </div>
+  <!-- Tips: tent orientation, wind shield, ground, staking -->
+  <div class="at-insp-pitch-tips" id="at-insp-pitch-tips">
+    <div class="at-insp-pitch-tip">
+      <span class="ti" aria-hidden="true">🧭</span>
+      <div class="tb">
+        <div class="tl" data-bind="at-insp-pitch-orient">Tent orientation</div>
+        <div class="ts" data-bind="at-insp-pitch-orient-tip">Face door away from prevailing wind. Align narrow profile to gusts.</div>
+      </div>
+    </div>
+    <div class="at-insp-pitch-tip">
+      <span class="ti" aria-hidden="true">🌲</span>
+      <div class="tb">
+        <div class="tl" data-bind="at-insp-pitch-shield">Wind shield</div>
+        <div class="ts" data-bind="at-insp-pitch-shield-tip">Natural barriers: trees, boulders, or ridge lines. Avoid dead branches overhead.</div>
+      </div>
+    </div>
+    <div class="at-insp-pitch-tip">
+      <span class="ti" aria-hidden="true">🪨</span>
+      <div class="tb">
+        <div class="tl" data-bind="at-insp-pitch-ground">Ground type</div>
+        <div class="ts" data-bind="at-insp-pitch-ground-tip">Clear loose rocks. Avoid depressions that pool water. Look for level, soft soil.</div>
+      </div>
+    </div>
+    <div class="at-insp-pitch-tip">
+      <span class="ti" aria-hidden="true">🔩</span>
+      <div class="tb">
+        <div class="tl" data-bind="at-insp-pitch-staking">Staking</div>
+        <div class="ts" data-bind="at-insp-pitch-staking-tip">Use 6–8 stakes in firm ground. Angle stakes 45° away from tent for max hold.</div>
+      </div>
+    </div>
+  </div>
+  <!-- Placeholder note -->
+  <div class="at-insp-pitch-note" id="at-insp-pitch-note">
+    <span>\u2139\uFE0F</span>
+    <span>Real terrain analysis + wind cross-reference coming in a future update. Tips above are general best-practice guidance.</span>
+  </div>
+</div>
+`;
+
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + AT_JOURNAL_SIDEBAR_TEMPLATE + AT_INSPECTOR_WEATHER_TEMPLATE + AT_INSPECTOR_INSIGHTS_TEMPLATE + AT_INSPECTOR_TODAY_TEMPLATE + AT_INSPECTOR_SCORE_TEMPLATE + AT_INSPECTOR_CELESTIAL_TEMPLATE + AT_INSPECTOR_TIMER_TEMPLATE + AT_INSPECTOR_HYDRATION_TEMPLATE + AT_INSPECTOR_GEAR_TEMPLATE + AT_INSPECTOR_MAP_TEMPLATE + AT_INSPECTOR_DEBRIEF_TEMPLATE + '</div>';
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + AT_JOURNAL_SIDEBAR_TEMPLATE + AT_INSPECTOR_WEATHER_TEMPLATE + AT_INSPECTOR_INSIGHTS_TEMPLATE + AT_INSPECTOR_TODAY_TEMPLATE + AT_INSPECTOR_SCORE_TEMPLATE + AT_INSPECTOR_CELESTIAL_TEMPLATE + AT_INSPECTOR_TIMER_TEMPLATE + AT_INSPECTOR_HYDRATION_TEMPLATE + AT_INSPECTOR_GEAR_TEMPLATE + AT_INSPECTOR_MAP_TEMPLATE + AT_INSPECTOR_DEBRIEF_TEMPLATE + AT_INSPECTOR_PITCH_TEMPLATE + '</div>';
 
 // Persistent journal sidebar (unchanged from P4.1).
 var AT_JOURNAL_SIDEBAR_TEMPLATE = `
