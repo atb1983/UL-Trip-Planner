@@ -549,6 +549,35 @@
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
+.thw-item[data-kind="draft"] {
+  background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 8%, rgba(255, 255, 255, 0.02));
+  border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 30%, transparent);
+}
+.thw-item[data-kind="draft"]:hover {
+  background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 14%, transparent);
+  border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 45%, transparent);
+}
+.thw-ico--draft {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--shell-chroma, #06b6d4) 45%, transparent));
+}
+.thw-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  vertical-align: middle;
+  line-height: 1.6;
+}
+.thw-badge--draft {
+  color: var(--palette-warning, #f59e0b);
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
 .thw-empty-body { text-align: center; padding: 20px 16px; }
 .thw-empty-text {
   color: var(--text-secondary, #94a3b8);

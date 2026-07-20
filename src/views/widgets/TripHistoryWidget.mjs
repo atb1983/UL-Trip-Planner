@@ -179,14 +179,26 @@
     }
     var draft = getDesignerDraft();
     if (draft) {
-      var draftName = draft.origin || draft.activity || 'Draft';
+      // Prefer a human label (activity/origin name) over a raw lat/lon pair.
+      // When the only value is a coordinate string, shorten it to 1 decimal
+      // (e.g. "38.9, -3.9") so the draft row reads cleanly, not as raw GPS.
+      var draftName = draft.origin || draft.activity || '';
+      if (!draftName || /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(String(draftName).trim())) {
+        var parts = String(draftName).split(',');
+        if (parts.length === 2) {
+          var la = parseFloat(parts[0]); var lo = parseFloat(parts[1]);
+          if (!isNaN(la) && !isNaN(lo)) draftName = la.toFixed(1) + ', ' + lo.toFixed(1);
+        }
+        if (!draftName) draftName = 'New trip';
+      }
       var draftTime = formatWhen(draft.updatedAt || draft.createdAt || draft.startDate);
       out.push({
         icon: '📝',
-        name: 'Draft: ' + draftName,
+        name: draftName,
         meta: '',
         time: draftTime,
         kind: 'draft',
+        isDraft: true,
         _ts: draft.updatedAt || draft.createdAt || draft.startDate || Date.now(),
       });
     }
@@ -258,11 +270,16 @@
     var kind = (item && item.kind) || 'trip';
     var cls = 'thw-item' + (isFirst ? ' featured' : '');
     var metaHtml = meta ? ('<div class="thw-meta">' + meta + '</div>') : '';
+    // Drafts get a small "Draft" pill inline so the row reads as an
+    // in-progress trip rather than a raw coordinate/name line.
+    var badge = (kind === 'draft')
+      ? '<span class="thw-badge thw-badge--draft">Draft</span>'
+      : '';
     return (
       '<div class="' + cls + '" data-kind="' + kind + '" role="listitem">' +
-        '<span class="thw-ico" aria-hidden="true">' + icon + '</span>' +
+        '<span class="thw-ico thw-ico--draft" aria-hidden="true">' + icon + '</span>' +
         '<div class="thw-body">' +
-          '<div class="thw-name">' + name + '</div>' +
+          '<div class="thw-name">' + name + badge + '</div>' +
           metaHtml +
         '</div>' +
         '<div class="thw-time">' + time + '</div>' +

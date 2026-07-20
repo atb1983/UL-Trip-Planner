@@ -113,22 +113,10 @@ function globalRefreshTopbarData(cfg) {
   if (!cfg) return;
   try {
     if (cfg.temperature != null) {
+      // Temperature is shown only on the dedicated #topbar-temp chip.
+      // It is intentionally NOT mirrored onto the location badge.
       var tempEl = document.querySelector('#topbar-temp span:last-child');
       if (tempEl) tempEl.textContent = cfg.temperature;
-      // Mirror the temperature onto the location badge so it reads
-      // "📍 Mt Whitney, CA · 18°C" (mockup parity). Only when a home
-      // base is set — the CTA state stays "Set home base".
-      try {
-        var locBadge = document.querySelector('#topbar-location');
-        if (locBadge && locBadge.getAttribute('data-td-loc-set') === 'true') {
-          var locSpan = locBadge.querySelector('span:last-child');
-          var baseName = locBadge.getAttribute('data-td-loc-name') || '';
-          var tval = String(cfg.temperature || '').trim();
-          if (locSpan && baseName) {
-            locSpan.textContent = (tval && tval !== '—°') ? (baseName + ' · ' + tval) : baseName;
-          }
-        }
-      } catch (_) { /* best-effort */ }
     }
     if (cfg.syncTime != null) {
       window.__topbarLastSync = cfg.syncTime;
@@ -513,21 +501,6 @@ function globalMountTopbar(container) {
           <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>
           <span class="topbar-brand-text">TRIP DIALED</span>
         </span>
-        <select id="scenario-switcher" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 10px; border-radius: 4px; padding: 1px 4px; margin-left: 10px; outline: none; cursor: pointer; height: 18px; vertical-align: middle;" title="Dev scenario switcher — change dashboard state for testing">
-          <option value="none">-- Select Scenario --</option>
-          <option value="active-trip">Active Trip</option>
-          <option value="has-history">Has History</option>
-          <option value="new-user">New User</option>
-          <option value="no-location">No Location Set</option>
-          <option value="missing-key">Missing API Key</option>
-          <option value="empty-closet">Empty Closet</option>
-          <option value="empty-optimizer">Empty Optimizer</option>
-          <option value="empty-crew">Empty Crew</option>
-          <option value="empty-favourites">Empty Favourites</option>
-          <option value="empty-history">Empty History</option>
-          <option value="basic-tier">Basic Tier</option>
-          <option value="pro-tier">Pro Tier</option>
-        </select>
       </div>
       <div class="topbar-right">
         <span class="topbar-draft-pill" id="topbar-draft-pill" role="status" aria-live="polite" aria-atomic="true" style="display: none;" title="Draft auto-saved">
@@ -563,49 +536,6 @@ function globalMountTopbar(container) {
   // Set initial body tier class based on current state
   if (typeof window.globalApplyTierClasses === 'function') {
     window.globalApplyTierClasses();
-  }
-
-  const savedScenario = (window.localStorage && window.localStorage.getItem('mock_scenario')) || 'none';
-  const switcher = container.querySelector('#scenario-switcher');
-  if (switcher && typeof switcher.addEventListener === 'function') {
-    switcher.value = savedScenario;
-    switcher.addEventListener('change', function () {
-      const val = switcher.value;
-      if (window.localStorage) window.localStorage.setItem('mock_scenario', val);
-
-      if (val === 'basic-tier') {
-        if (typeof window.globalSetUserTierPersist === 'function') {
-          window.globalSetUserTierPersist('basic');
-        }
-      } else if (val === 'pro-tier') {
-        if (typeof window.globalSetUserTierPersist === 'function') {
-          window.globalSetUserTierPersist('pro');
-        }
-      }
-
-      if (typeof window.globalApplyTierClasses === 'function') {
-        window.globalApplyTierClasses();
-      }
-
-      // Re-trigger topbar updates
-      const userPillEl = container.querySelector('#topbar-user');
-      if (userPillEl) {
-        _renderTopbarUserPill(userPillEl, _resolveUserIdentity());
-      }
-
-      // Re-mount the active canvas view to reflect updated scenarios
-      const canvasEl = document.getElementById('shell-canvas');
-      if (canvasEl) {
-        const activeMode = (window.globalShellMode && window.globalShellMode.currentMode) || 'dashboard';
-        if (activeMode === 'dashboard' && typeof window.globalMountDashboardView === 'function') {
-          window.globalMountDashboardView(canvasEl);
-        } else if (activeMode === 'designing' && typeof window.globalMountTripDesignerView === 'function') {
-          window.globalMountTripDesignerView(canvasEl);
-        } else if (activeMode === 'deployed' && typeof window.globalMountActiveTripView === 'function') {
-          window.globalMountActiveTripView(canvasEl);
-        }
-      }
-    });
   }
 
   // --- D.1 PR-N: Populate topbar data from real sources ---
@@ -691,21 +621,15 @@ function globalMountTopbar(container) {
           }
         } catch (_) { /* best-effort */ }
 
-      // Append temperature if the temp chip resolved a value.
-      let tempTxt = '';
-      try {
-        const tempEl = container.querySelector('#topbar-temp span:last-child');
-        if (tempEl && loc) {
-          const t = (tempEl.textContent || '').trim();
-          if (t && t !== '—°' && t !== '\u2014') tempTxt = t;
-        }
-      } catch (_) { /* best-effort */ }
-
+      // Location badge shows ONLY the place name (city, country). Weather
+      // temperature is intentionally NOT appended here — the dedicated
+      // temperature chip (#topbar-temp) carries that, and mirroring it onto
+      // the badge made the label noisy.
       if (loc) {
         locEl.setAttribute('data-td-loc-set', 'true');
         locEl.setAttribute('data-td-loc-name', loc);
         locEl.classList.remove('loc-unset');
-        if (span) span.textContent = tempTxt ? (loc + ' · ' + tempTxt) : loc;
+        if (span) span.textContent = loc;
         locEl.setAttribute('title', 'Home base: ' + loc + '. Change home base');
         locEl.setAttribute('aria-label', 'Home base: ' + loc + '. Change home base');
       } else {
