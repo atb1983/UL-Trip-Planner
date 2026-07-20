@@ -276,6 +276,170 @@
   }
   .wg-empty-action:hover { background: rgba(6,182,212,0.18); }
 
+  /* ── Body layout: gallery + preview sidebar ───────────────────── */
+  .wg-body { display: flex; gap: 12px; }
+  .wg-body-main { flex: 1; min-width: 0; }
+
+  /* ── Preview sidebar ──────────────────────────────────────────── */
+  .wg-preview {
+    width: 200px; flex-shrink: 0;
+    background: var(--glass, rgba(15,23,42,0.55));
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    border-radius: var(--radius, 12px);
+    padding: 16px 14px; display: flex; flex-direction: column; gap: 12px;
+    align-self: flex-start; position: sticky; top: 0;
+    transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+  .wg-preview-loading {
+    opacity: 0; transform: translateX(12px);
+  }
+  .wg-preview-ready {
+    opacity: 1; transform: translateX(0);
+  }
+
+  /* Preview placeholder */
+  .wg-preview-placeholder {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    gap: 8px; color: var(--text-tertiary, #64748b);
+  }
+  .wg-preview-placeholder .ph-icon { font-size: 32px; opacity: 0.4; margin-bottom: 4px; }
+  .wg-preview-placeholder .ph-text { font-size: 11px; line-height: 1.5; opacity: 0.6; }
+
+  /* Active preview content */
+  .wg-preview-content { display: none; flex-direction: column; gap: 12px; }
+  .wg-preview-active .wg-preview-content { display: flex; }
+  .wg-preview-active .wg-preview-placeholder { display: none; }
+
+  .wg-preview-hero {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .wg-preview-icon {
+    width: 52px; height: 52px; border-radius: var(--radius, 12px);
+    display: flex; align-items: center; justify-content: center; font-size: 26px;
+  }
+  .wg-preview-name {
+    font-family: 'Outfit', sans-serif; font-weight: 800;
+    font-size: 13px; color: var(--text-primary, #f8fafc); text-align: center; line-height: 1.3;
+  }
+  .wg-preview-cat {
+    font-size: 10px; font-weight: 600; padding: 3px 10px; border-radius: 10px;
+    background: rgba(255,255,255,0.04); color: var(--text-tertiary, #64748b);
+  }
+  .wg-preview-desc {
+    font-size: 10.5px; color: var(--text-secondary, #94a3b8);
+    line-height: 1.5; text-align: center;
+  }
+
+  /* ── Realistic preview content ───────────────────────────────── */
+  .wg-pv-real { display: flex; flex-direction: column; gap: 8px; }
+  .wg-pv-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); line-height: 1.4; }
+
+  /* Conditions-style: temp + 2x2 grid */
+  .wg-pv-temp { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 20px; line-height: 1; }
+  .wg-pv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .wg-pv-cell {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 6px; padding: 6px 8px;
+  }
+  .wg-pv-cell .k { display: block; font-size: 8px; font-weight: 700; text-transform: uppercase; color: var(--text-tertiary, #64748b); letter-spacing: 0.5px; }
+  .wg-pv-cell .v { display: block; font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12px; color: var(--text-primary, #f8fafc); margin-top: 2px; }
+
+  /* Stats-style: rows */
+  .wg-pv-stat-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .wg-pv-stat-row .l { font-size: 10px; color: var(--text-secondary, #94a3b8); }
+  .wg-pv-stat-row .v { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; }
+
+  /* Progress bar */
+  .wg-pv-progress { display: flex; align-items: center; gap: 8px; }
+  .wg-pv-progress .bar {
+    flex: 1; height: 8px; border-radius: 99px; overflow: hidden;
+  }
+  .wg-pv-progress .bar i { display: block; height: 100%; border-radius: 99px; }
+  .wg-pv-progress .pct { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; }
+
+  /* Hero card (inspiration) */
+  .wg-pv-hero-card {
+    border-radius: var(--radius-sm, 8px); padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .wg-pv-hero-card .tag { font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; }
+  .wg-pv-hero-card .title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12px; color: var(--text-primary, #f8fafc); }
+  .wg-pv-hero-card .sub { font-size: 9px; color: var(--text-secondary, #94a3b8); }
+
+  /* Carousel */
+  .wg-pv-carousel { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .wg-pv-carousel .slide {
+    width: 100%; height: 48px; border-radius: var(--radius-sm, 8px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .wg-pv-carousel .dots { display: flex; gap: 4px; }
+  .wg-pv-carousel .dot {
+    width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.1);
+  }
+
+  /* Activity list */
+  .wg-pv-activity { display: flex; flex-direction: column; gap: 5px; }
+  .wg-pv-activity .item {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04);
+    border-radius: 6px; padding: 5px 8px;
+  }
+  .wg-pv-activity .ico { font-size: 13px; }
+  .wg-pv-activity .name { flex: 1; font-size: 10px; color: var(--text-primary, #f8fafc); font-weight: 600; }
+  .wg-pv-activity .time { font-size: 9px; color: var(--text-tertiary, #64748b); }
+
+  /* Default card */
+  .wg-pv-card {
+    border-radius: var(--radius-sm, 8px); padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .wg-pv-card .line {
+    height: 5px; border-radius: 3px; background: rgba(255,255,255,0.06);
+  }
+  .wg-pv-card .line.w { width: 40px; }
+
+  /* ── Grid section headers ─────────────────────────────────────── */
+  .wg-grid-section { margin-bottom: 14px; grid-column: 1 / -1; }
+  .wg-grid-section:last-child { margin-bottom: 0; }
+  .wg-grid-section-head {
+    display: flex; align-items: center; gap: 8px; padding: 0 0 8px 2px;
+    font-family: 'Outfit', sans-serif; font-weight: 800;
+    font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase;
+    color: var(--text-primary, #f8fafc); cursor: pointer; user-select: none;
+  }
+  .wg-grid-section-head:hover { opacity: 0.8; }
+  .wg-grid-section-head .gs-ico { font-size: 14px; }
+  .wg-grid-section-head .gs-cnt {
+    font-size: 10px; color: var(--text-tertiary, #64748b);
+    font-weight: 600; margin-left: 2px;
+  }
+  .wg-grid-section-head .gs-chevron {
+    margin-left: auto; font-size: 10px; opacity: 0.5; transition: transform 0.2s;
+  }
+  .wg-grid-section-head.collapsed .gs-chevron { transform: rotate(-90deg); }
+  .wg-grid-section-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 900px) { .wg-grid-section-cards { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .wg-grid-section-cards { grid-template-columns: 1fr; } }
+  .wg-grid-section.collapsed .wg-grid-section-cards { display: none; }
+
+  .wg-preview-hint {
+    font-size: 9.5px; color: var(--text-tertiary, #64748b);
+    text-align: center; font-style: italic;
+  }
+
+  /* Pinned state */
+  .wg-preview-pin { cursor: pointer; transition: opacity 0.15s; }
+  .wg-preview-pin:hover { opacity: 0.7; }
+
+  /* Hidden on small screens */
+  @media (max-width: 800px) {
+    .wg-preview { display: none; }
+  }
+
   /* ── Animations ─────────────────────────────────────────────────── */
   .wg-card-enter { opacity: 0; transform: translateY(8px); }
 </style>
@@ -343,14 +507,32 @@
       return state;
     }
 
-    /** Load placement from localStorage with widget defaults. */
+    /** Load placement from localStorage with widget defaults. New format:
+     *  { dashboard: true, workspace: false }. Old string format ('always',
+     *  'trip', etc.) is migrated on read. */
     function _loadPlace() {
       var state = {};
       try { var raw = localStorage.getItem(PLACE_KEY); if (raw) state = JSON.parse(raw); } catch (_) {}
       WIDGETS.forEach(function (w) {
-        if (!(w.id in state)) state[w.id] = 'always';
+        if (!(w.id in state)) {
+          state[w.id] = { dashboard: true, workspace: false };
+        } else {
+          // Migrate old string format → new object format.
+          var v = state[w.id];
+          if (typeof v === 'string') {
+            state[w.id] = _migratePlace(v);
+          }
+        }
       });
       return state;
+    }
+
+    /** Migrate old placement string → { dashboard, workspace }. */
+    function _migratePlace(old) {
+      if (old === 'trip' || old === 'workspace') return { dashboard: false, workspace: true };
+      if (old === 'no-trip') return { dashboard: true, workspace: false };
+      // 'always' or unknown → default
+      return { dashboard: true, workspace: false };
     }
 
     function _saveVis(state) {
@@ -380,8 +562,15 @@
       _showSavedBadge(container);
       _updateCounts(container);
       _applyFloatingVis(vis);
-      // Sync dashboard grid without remount — hides/shows the slot in-place.
-      _syncDashboard();
+      // Sync dashboard grid for grid-type widgets only (floating widgets
+      // aren't in the dashboard grid, so the arrange call is wasted work).
+      if (_isGridWidget(widgetId)) _syncDashboard();
+    }
+
+    /** Check if a widget ID belongs to a dashboard grid slot. */
+    function _isGridWidget(widgetId) {
+      var w = WIDGETS.find(function (d) { return d.id === widgetId; });
+      return w && w.type === 'grid';
     }
 
     /** Call globalArrangeDashboardWidgets if available (cross-module bridge). */
@@ -393,19 +582,22 @@
       } catch (_) { /* best-effort */ }
     }
 
-    /** Change placement for one widget — DOM mutation + save only. */
-    function _softPlace(container, widgetId, value) {
+    /** Change placement for one widget — toggle dashboard or workspace. */
+    function _softPlace(container, widgetId, field) {
       var place = _loadPlace();
-      place[widgetId] = value;
+      if (!place[widgetId] || typeof place[widgetId] !== 'object') {
+        place[widgetId] = { dashboard: true, workspace: false };
+      }
+      place[widgetId][field] = !place[widgetId][field];
       _savePlace(place);
 
-      // Update all placement groups for this widget
+      // Update all placement checkbox groups for this widget
       var groups = container.querySelectorAll('[data-placement-group="' + widgetId + '"]');
       for (var g = 0; g < groups.length; g++) {
-        var opts = groups[g].querySelectorAll('[data-place]');
+        var opts = groups[g].querySelectorAll('.wg-place-opt[data-place="' + field + '"]');
         for (var o = 0; o < opts.length; o++) {
           var opt = opts[o];
-          if (opt.getAttribute('data-place') === value) {
+          if (place[widgetId][field]) {
             opt.classList.add('wg-place-active');
           } else {
             opt.classList.remove('wg-place-active');
@@ -467,8 +659,35 @@
 
     // ── Sorting ─────────────────────────────────────────────────────
 
+    var VIEW_KEY = 'td_widget_view';
+    var CATEGORY_KEY = 'td_widget_category';
+    var SORT_KEY = 'td_widget_sort';
+    var COLLAPSE_KEY = 'td_widget_collapsed';
+
     var _sortField = 'name';
     var _sortDir   = 'asc';
+    var _collapsedGroups = {};
+    var _persistedView = '';
+    var _persistedCategory = '';
+
+    // Load persisted preferences on init.
+    (function _loadPrefs() {
+      try {
+        var sortRaw = localStorage.getItem(SORT_KEY);
+        if (sortRaw) { var s = JSON.parse(sortRaw); if (s.field) _sortField = s.field; if (s.dir) _sortDir = s.dir; }
+        var collapseRaw = localStorage.getItem(COLLAPSE_KEY);
+        if (collapseRaw) _collapsedGroups = JSON.parse(collapseRaw) || {};
+        _persistedView = localStorage.getItem(VIEW_KEY) || '';
+        _persistedCategory = localStorage.getItem(CATEGORY_KEY) || '';
+      } catch (_) {}
+    })();
+
+    function _saveSortPref() {
+      try { localStorage.setItem(SORT_KEY, JSON.stringify({ field: _sortField, dir: _sortDir })); } catch (_) {}
+    }
+    function _saveCollapsePref() {
+      try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(_collapsedGroups)); } catch (_) {}
+    }
 
     function _sortWidgets(list, field, dir) {
       return list.slice().sort(function (a, b) {
@@ -500,8 +719,8 @@
       var visState = _loadVis();
       var placeState = _loadPlace();
       var filter = (opts.filter || '').toLowerCase();
-      var view = opts.view || 'grid';
-      var activeCat = opts.category || 'all';
+      var view = opts.view || _persistedView || 'grid';
+      var activeCat = opts.category || _persistedCategory || 'all';
       var categories = _buildCategories();
 
       // Filter
@@ -531,7 +750,7 @@
       } else if (view === 'table') {
         itemsHtml = _buildTableView(filtered, visState, placeState, activeCat);
       } else {
-        itemsHtml = _buildGridView(filtered, visState, placeState);
+        itemsHtml = _buildGridView(filtered, visState, placeState, activeCat);
       }
 
       var visibleCount = WIDGETS.filter(function (w) { return !!visState[w.id]; }).length;
@@ -553,8 +772,13 @@
         + '</div>'
         // ── Categories ──
         + '<div class="wg-categories" id="wg-categories">' + catChipsHtml + '</div>'
-        // ── Body ──
-        + (view === 'table' ? itemsHtml : '<div class="wg-grid" id="wg-grid">' + itemsHtml + '</div>')
+        // ── Body (flex: gallery main + preview sidebar) ──
+        + '<div class="wg-body">'
+        +   '<div class="wg-body-main">'
+        +     (view === 'table' ? itemsHtml : '<div class="wg-grid" id="wg-grid">' + itemsHtml + '</div>')
+        +   '</div>'
+        +   _buildPreviewSidebar()
+        + '</div>'
         // ── Footer ──
         + '<div class="wg-footer">'
         +   '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + WIDGETS.length + ' visible</span>'
@@ -566,12 +790,48 @@
       _animateCards(container);
     }
 
-    // ── Grid view builder ─────────────────────────────────────────
+    // ── Grid view builder (grouped by category) ────────────────────
 
-    function _buildGridView(widgets, visState, placeState) {
+    function _buildGridView(widgets, visState, placeState, activeCat) {
+      // When a specific category is active, no grouping needed
+      if (activeCat !== 'all') {
+        return _buildGridCards(widgets, visState, placeState);
+      }
+
+      // Group by category
+      var groups = [];
+      var groupMap = {};
+      widgets.forEach(function (w) {
+        var cat = w.category;
+        if (!groupMap[cat]) {
+          groupMap[cat] = { cat: cat, label: CAT_LABELS[cat] || cat, icon: CAT_ICONS[cat] || '▦', widgets: [] };
+          groups.push(groupMap[cat]);
+        }
+        groupMap[cat].widgets.push(w);
+      });
+
+      var html = '';
+      groups.forEach(function (grp) {
+        var collapsed = _collapsedGroups[grp.cat];
+        html += '<div class="wg-grid-section' + (collapsed ? ' collapsed' : '') + '" data-grid-group="' + grp.cat + '">'
+          + '<div class="wg-grid-section-head" data-grid-group-head="' + grp.cat + '">'
+          +   '<span class="gs-ico">' + grp.icon + '</span>'
+          +   '<span>' + grp.label + '</span>'
+          +   '<span class="gs-cnt">' + grp.widgets.length + '</span>'
+          +   '<span class="gs-chevron">▾</span>'
+          + '</div>'
+          + '<div class="wg-grid-section-cards">'
+          +   _buildGridCards(grp.widgets, visState, placeState)
+          + '</div>'
+          + '</div>';
+      });
+      return html;
+    }
+
+    function _buildGridCards(widgets, visState, placeState) {
       return widgets.map(function (w, i) {
         var on = !!visState[w.id];
-        var place = placeState[w.id] || 'always';
+        var place = placeState[w.id];
         var typeCls = w.type === 'grid' ? 'wg-type-grid' : 'wg-type-floating';
         var typeLabel = w.type === 'grid' ? 'grid' : 'float';
 
@@ -647,7 +907,7 @@
     function _buildTableRows(widgets, visState, placeState, rowCls, groupCat) {
       return widgets.map(function (w) {
         var on = !!visState[w.id];
-        var place = placeState[w.id] || 'always';
+        var place = placeState[w.id];
         return '<tr data-widget-id="' + w.id + '"' + (rowCls ? ' class="' + rowCls.trim() + '"' : '') + (groupCat ? ' data-group="' + groupCat + '"' : '') + '>'
           + '<td class="wg-td-icon" style="color:' + w.accent + '">' + w.icon + '</td>'
           + '<td class="wg-td-name">' + w.label + '</td>'
@@ -690,19 +950,188 @@
         + '</div>';
     }
 
-    // ── Placement options ───────────────────────────────────────────
+    // ── Placement options (Dashboard / Workspace checkboxes) ────────
 
     function _buildPlaceOpts(widgetId, current) {
-      var opts = [
-        { val: 'always',    label: 'Always',    title: 'Always visible on dashboard' },
-        { val: 'trip',       label: 'Trip',      title: 'Only when a trip is active' },
-        { val: 'no-trip',    label: 'No Trip',   title: 'Only when no trip is running' },
-        { val: 'workspace',  label: 'Workspace', title: 'Only on the active trip workspace' },
-      ];
-      return opts.map(function (o) {
-        var active = o.val === current ? ' wg-place-active' : '';
-        return '<button type="button" class="wg-place-opt' + active + '" data-place="' + o.val + '" data-widget="' + widgetId + '" title="' + o.title + '">' + o.label + '</button>';
-      }).join('');
+      var dOn = current && typeof current === 'object' ? !!current.dashboard : true;
+      var wOn = current && typeof current === 'object' ? !!current.workspace : false;
+      return '<button type="button" class="wg-place-opt' + (dOn ? ' wg-place-active' : '') + '" data-place="dashboard" data-widget="' + widgetId + '" title="Show on dashboard">📊 Dash</button>'
+        + '<button type="button" class="wg-place-opt' + (wOn ? ' wg-place-active' : '') + '" data-place="workspace" data-widget="' + widgetId + '" title="Show on active trip workspace">🗺️ Work</button>';
+    }
+
+    // ── Preview sidebar ────────────────────────────────────────────
+
+    var _previewTimer = null;
+    var _pinnedWidget = null;
+
+    function _buildPreviewSidebar() {
+      return '<div class="wg-preview wg-preview-loading" id="wg-preview">'
+        + '<div class="wg-preview-placeholder">'
+        +   '<div class="ph-icon">👆</div>'
+        +   '<div class="ph-text">Hover or click a widget to preview it here</div>'
+        + '</div>'
+        + '<div class="wg-preview-content" id="wg-preview-content"></div>'
+        + '</div>';
+    }
+
+    /** Populate the preview sidebar with a realistic mini-render of the widget. */
+    function _renderPreview(container, widget) {
+      var panel = container.querySelector('#wg-preview');
+      var content = container.querySelector('#wg-preview-content');
+      if (!panel || !content) return;
+
+      if (!widget) {
+        _clearPreview(container);
+        return;
+      }
+
+      var place = _loadPlace()[widget.id] || { dashboard: true, workspace: false };
+      var vis = _loadVis()[widget.id];
+      var catLabel = CAT_LABELS[widget.category] || widget.category;
+      var placeHint = [];
+      if (place.dashboard) placeHint.push('Dashboard');
+      if (place.workspace) placeHint.push('Workspace');
+      if (!placeHint.length) placeHint.push('Hidden');
+
+      // Build realistic mini-content based on widget type.
+      var bodyHtml = _buildRealisticPreview(widget, vis, catLabel);
+
+      content.innerHTML =
+        '<div class="wg-preview-hero">'
+        +   '<div class="wg-preview-icon" style="background:' + widget.accent + '15;color:' + widget.accent + '">' + widget.icon + '</div>'
+        +   '<div class="wg-preview-name">' + widget.label + '</div>'
+        +   '<span class="wg-preview-cat">' + catLabel + '</span>'
+        + '</div>'
+        + bodyHtml
+        + '<div class="wg-preview-hint">' + (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden') + '</div>';
+
+      panel.classList.remove('wg-preview-loading');
+      panel.classList.add('wg-preview-ready', 'wg-preview-active');
+    }
+
+    /** Build a realistic mini-render based on widget type/category. */
+    function _buildRealisticPreview(w, vis, catLabel) {
+      // ── Conditions-type widgets ──
+      if (w.category === 'cond' || w.id.indexOf('weather') >= 0 || w.id.indexOf('lunar') >= 0 || w.id.indexOf('astro') >= 0) {
+        return '<div class="wg-pv-real">'
+          +   '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' —°C</div>'
+          +   '<div class="wg-pv-grid">'
+          +     '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">-- km/h</span></div>'
+          +     '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">-- mm</span></div>'
+          +     '<div class="wg-pv-cell"><span class="k">UV</span><span class="v">--</span></div>'
+          +     '<div class="wg-pv-cell"><span class="k">Sun</span><span class="v">--:--</span></div>'
+          +   '</div>'
+          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '</div>';
+      }
+
+      // ── Stats-type widgets ──
+      if (w.category === 'gear' || w.id.indexOf('stats') >= 0 || w.id.indexOf('lifetime') >= 0) {
+        return '<div class="wg-pv-real">'
+          +   '<div class="wg-pv-stat-row"><span class="l">Distance</span><span class="v" style="color:' + w.accent + '">0 km</span></div>'
+          +   '<div class="wg-pv-stat-row"><span class="l">Elevation</span><span class="v" style="color:' + w.accent + '">0 m</span></div>'
+          +   '<div class="wg-pv-stat-row"><span class="l">Longest</span><span class="v" style="color:' + w.accent + '">-- km</span></div>'
+          +   '<div class="wg-pv-desc" style="margin-top:8px">' + _escHtml(w.desc) + '</div>'
+          + '</div>';
+      }
+
+      // ── Trip Prep / Trip Quick ──
+      if (w.id.indexOf('trip-prep') >= 0 || w.id.indexOf('trip-quick') >= 0) {
+        return '<div class="wg-pv-real">'
+          +   '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:60%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">60%</span></div>'
+          +   '<div class="wg-pv-grid" style="grid-template-columns:1fr 1fr">'
+          +     '<div class="wg-pv-cell"><span class="k">Days</span><span class="v">3 / 5</span></div>'
+          +     '<div class="wg-pv-cell"><span class="k">Gear</span><span class="v">12 kg</span></div>'
+          +   '</div>'
+          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '</div>';
+      }
+
+      // ── Inspiration & discovery widgets ──
+      if (w.id.indexOf('inspiration') >= 0 || w.id.indexOf('discovery') >= 0) {
+        return '<div class="wg-pv-real">'
+          +   '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
+          +     '<span class="tag" style="color:' + w.accent + '">FEATURED</span>'
+          +     '<span class="title">Explore nearby</span>'
+          +     '<span class="sub">Curated trails &amp; seasonal ideas</span>'
+          +   '</div>'
+          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '</div>';
+      }
+
+      // ── Rotor / carousel widgets ──
+      if (w.id.indexOf('rotor') >= 0 || w.id.indexOf('slideshow') >= 0 || w.id.indexOf('sponsor') >= 0) {
+        return '<div class="wg-pv-real">'
+          +   '<div class="wg-pv-carousel">'
+          +     '<div class="slide" style="background:' + w.accent + '10;border:1px solid ' + w.accent + '22"><span style="font-size:20px">' + w.icon + '</span></div>'
+          +     '<div class="dots"><span class="dot active" style="background:' + w.accent + '"></span><span class="dot"></span><span class="dot"></span></div>'
+          +   '</div>'
+          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '</div>';
+      }
+
+      // ── Activity / trip / history widgets ──
+      if (w.category === 'activity' || w.id.indexOf('history') >= 0 || w.id.indexOf('adventure') >= 0) {
+        return '<div class="wg-pv-real">'
+          +   '<div class="wg-pv-activity">'
+          +     '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">2d ago</span></div>'
+          +     '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">5d ago</span></div>'
+          +   '</div>'
+          +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+          + '</div>';
+      }
+
+      // ── Default: realistic card with accent & content lines ──
+      return '<div class="wg-pv-real">'
+        +   '<div class="wg-pv-card" style="border-left:3px solid ' + w.accent + ';background:' + w.accent + '08">'
+        +     '<span class="line w" style="width:70%"></span>'
+        +     '<span class="line" style="width:90%"></span>'
+        +     '<span class="line" style="width:55%"></span>'
+        +   '</div>'
+        +   '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
+        + '</div>';
+    }
+
+    /** Clear the preview sidebar back to placeholder. */
+    function _clearPreview(container) {
+      var panel = container.querySelector('#wg-preview');
+      if (!panel) return;
+      panel.classList.remove('wg-preview-ready', 'wg-preview-active');
+      panel.classList.add('wg-preview-loading');
+    }
+
+    /** Handle hover on a widget card/row — debounced preview render. */
+    function _onWidgetHover(container, widgetId) {
+      if (_pinnedWidget) return; // don't override a pinned preview
+      clearTimeout(_previewTimer);
+      _previewTimer = setTimeout(function () {
+        var w = WIDGETS.find(function (d) { return d.id === widgetId; });
+        _renderPreview(container, w || null);
+      }, 280);
+    }
+
+    /** Handle mouse leave — clear preview unless pinned. */
+    function _onWidgetLeave(container) {
+      clearTimeout(_previewTimer);
+      if (!_pinnedWidget) {
+        _previewTimer = setTimeout(function () {
+          _clearPreview(container);
+        }, 120);
+      }
+    }
+
+    /** Handle click — pin/unpin a widget preview. */
+    function _onWidgetClick(container, widgetId) {
+      clearTimeout(_previewTimer);
+      if (_pinnedWidget === widgetId) {
+        // Unpin
+        _pinnedWidget = null;
+        _clearPreview(container);
+      } else {
+        _pinnedWidget = widgetId;
+        var w = WIDGETS.find(function (d) { return d.id === widgetId; });
+        _renderPreview(container, w || null);
+      }
     }
 
     // ── Event binding ───────────────────────────────────────────────
@@ -721,6 +1150,8 @@
       container.querySelectorAll('.wg-cat-chip').forEach(function (chip) {
         chip.addEventListener('click', function () {
           opts.category = chip.getAttribute('data-cat');
+          _persistedCategory = opts.category;
+          try { localStorage.setItem(CATEGORY_KEY, opts.category); } catch (_) {}
           _render(container, opts);
         });
       });
@@ -741,6 +1172,49 @@
           _softPlace(container, widgetId, placeVal);
         });
       });
+
+      // ── Preview sidebar: hover + click on widget cards/rows ──
+
+      container.querySelectorAll('.wg-card[data-widget-id]').forEach(function (card) {
+        var widgetId = card.getAttribute('data-widget-id');
+        card.addEventListener('mouseenter', function () { _onWidgetHover(container, widgetId); });
+        card.addEventListener('mouseleave', function () { _onWidgetLeave(container); });
+        card.addEventListener('click', function (e) {
+          // Don't pin when clicking toggle or placement buttons
+          if (e.target && typeof e.target.closest === 'function') {
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-place-opt')) return;
+          }
+          _onWidgetClick(container, widgetId);
+        });
+      });
+
+      container.querySelectorAll('tr[data-widget-id]').forEach(function (row) {
+        var widgetId = row.getAttribute('data-widget-id');
+        row.addEventListener('mouseenter', function () { _onWidgetHover(container, widgetId); });
+        row.addEventListener('mouseleave', function () { _onWidgetLeave(container); });
+        row.addEventListener('click', function (e) {
+          if (e.target && typeof e.target.closest === 'function') {
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-place-opt')) return;
+          }
+          _onWidgetClick(container, widgetId);
+        });
+      });
+
+      // Preview sidebar fades in after mount (slow-mount).
+      var panel = container.querySelector('#wg-preview');
+      if (panel) {
+        setTimeout(function () {
+          panel.classList.remove('wg-preview-loading');
+        }, 150);
+      }
+
+      // Re-apply pinned widget preview after re-render (search, category
+      // change, view toggle, bulk action rebuild the DOM).
+      if (_pinnedWidget) {
+        var pw = WIDGETS.find(function (d) { return d.id === _pinnedWidget; });
+        if (pw) _renderPreview(container, pw);
+        else _pinnedWidget = null; // widget no longer exists
+      }
 
       // ── Bulk actions ──────────────────────────────────────────
 
@@ -775,7 +1249,7 @@
           WIDGETS.forEach(function (w) { vis[w.id] = !w.hideDefault; });
           _saveVis(vis);
           var place = {};
-          WIDGETS.forEach(function (w) { place[w.id] = 'always'; });
+          WIDGETS.forEach(function (w) { place[w.id] = { dashboard: true, workspace: false }; });
           _savePlace(place);
           _applyFloatingVis(vis);
           _syncDashboard();
@@ -788,6 +1262,8 @@
       if (viewToggle) {
         viewToggle.addEventListener('click', function () {
           opts.view = opts.view === 'grid' ? 'table' : 'grid';
+          _persistedView = opts.view;
+          try { localStorage.setItem(VIEW_KEY, opts.view); } catch (_) {}
           _render(container, opts);
         });
       }
@@ -802,18 +1278,32 @@
         });
       }
 
-      // ── Group collapse/expand (table mode) ────────────────────
+      // ── Group collapse/expand (table mode + grid mode) ──────────
 
       container.querySelectorAll('.wg-group-head').forEach(function (head) {
+        var groupCat = head.getAttribute('data-group');
         head.addEventListener('click', function () {
-          var groupCat = head.getAttribute('data-group');
           head.classList.toggle('collapsed');
+          _collapsedGroups[groupCat] = head.classList.contains('collapsed');
+          _saveCollapsePref();
           var rows = container.querySelectorAll('[data-group="' + groupCat + '"]');
-          rows.forEach(function (row) {
-            row.classList.toggle('hidden');
-          });
+          rows.forEach(function (row) { row.classList.toggle('hidden'); });
+        });
+        if (_collapsedGroups[groupCat]) head.classList.add('collapsed');
+      });
+
+      // Grid section headers (same collapse logic, shared _collapsedGroups)
+      container.querySelectorAll('.wg-grid-section-head').forEach(function (head) {
+        var groupCat = head.getAttribute('data-grid-group-head');
+        head.addEventListener('click', function () {
+          var section = head.closest('.wg-grid-section');
+          if (section) section.classList.toggle('collapsed');
+          _collapsedGroups[groupCat] = section && section.classList.contains('collapsed');
+          _saveCollapsePref();
         });
       });
+
+      _applyCollapsedState(container);
 
       // ── Sortable column headers (table mode) ──────────────────
 
@@ -826,8 +1316,18 @@
             _sortField = field;
             _sortDir = 'asc';
           }
+          _saveSortPref();
           _render(container, opts);
         });
+      });
+    }
+
+    /** Apply persisted collapse state: hide rows for collapsed groups. */
+    function _applyCollapsedState(container) {
+      Object.keys(_collapsedGroups).forEach(function (groupCat) {
+        if (!_collapsedGroups[groupCat]) return;
+        var rows = container.querySelectorAll('[data-group="' + groupCat + '"]');
+        rows.forEach(function (row) { row.classList.add('hidden'); });
       });
     }
 

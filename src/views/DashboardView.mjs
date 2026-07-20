@@ -254,6 +254,7 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-focus-count">--</span>
+      <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
       <div id="slot-conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
@@ -275,6 +276,7 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="lbl"><span class="ic" aria-hidden="true">📂</span> Everything else</span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="dw-secondary-count">0</span>
+      <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-secondary-grid"></div>
   </div>
