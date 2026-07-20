@@ -108,8 +108,6 @@
      character matches the mockup precisely even when theme.css is
      loaded (which has slightly drifted hex values for purple / cyan /
      success — see proposal/styles/theme.css vs the mockup's tokens). */  .tripdesigner-view {
-    /* Scoped tokens — keep separate from --palette-* so they don't
-       override shell tokens. */
     --td-accent: #06b6d4;
     --td-accent-blue: #3b82f6;
     --td-accent-purple: #a78bfa;
@@ -119,54 +117,52 @@
     --td-text-primary: #f8fafc;
     --td-text-secondary: #94a3b8;
     --td-text-tertiary: #64748b;
-    --td-border: rgba(255,255,255,0.08);
-    --td-border-strong: rgba(255,255,255,0.12);
-    --td-glass: rgba(15, 23, 42, 0.55);
-    --td-glass-strong: rgba(7, 10, 19, 0.75);
+    --td-border: rgba(255,255,255,0.09);
+    --td-border-strong: rgba(255,255,255,0.14);
+    --td-glass: rgba(12, 20, 40, 0.65);
+    --td-glass-strong: rgba(7, 10, 19, 0.82);
     --td-radius-sm: 8px;
     --td-radius: 12px;
     --td-radius-lg: 16px;
     --td-radius-xl: 20px;
     --td-bg-dark: #0b0f19;
-    --td-shadow-card: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.03);
-    --td-shadow-hover: 0 12px 30px rgba(6,182,212,0.12);
+    --td-shadow-card: 0 8px 32px rgba(0,0,0,0.35), inset 0 1px 1px rgba(255,255,255,0.04);
+    --td-shadow-hover: 0 12px 30px rgba(6,182,212,0.14);
+
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 
     display: flex;
     flex-direction: column;
-     /* gap: 0 — sections self-space with margin-bottom: 12px (matches
-        mockup `.form-section { margin-bottom: 12px }`). This produces
-        the same 12px rhythm between sections AND trailing space after
-        the last section. */
-     gap: 0;
-     padding: 14px 18px 16px 14px;
+    gap: 0;
+    padding: 14px 18px 16px 14px;
     min-width: 0;
     box-sizing: border-box;
 
-    /* Ambient radial-gradient glow — mirrors the mockup body bg
-       (radial-gradient(circle at 18% 14%, ...) + radial-gradient(circle
-       at 82% 86%, ...)). Scoped to the view wrapper so the shell body
-       bg is not disturbed. Provides the "atmospheric" glow when the
-       user is on this view alone (no other shell layer between). */
     background:
-      radial-gradient(circle at 18% 14%, rgba(6,182,212,0.07) 0%, transparent 40%),
-      radial-gradient(circle at 82% 86%, rgba(59,130,246,0.06) 0%, transparent 44%);
+      radial-gradient(circle at 18% 14%, rgba(167,139,250,0.06) 0%, transparent 40%),
+      radial-gradient(circle at 82% 86%, rgba(6,182,212,0.05) 0%, transparent 44%),
+      radial-gradient(circle at 50% 50%, rgba(59,130,246,0.03) 0%, transparent 60%);
   }
 
   /* ── Designer card header (planning mode) ────────────────────────── */
   .designer-card {
     background:
-      linear-gradient(135deg, rgba(167,139,250,0.08) 0%, transparent 60%),
+      linear-gradient(135deg, rgba(167,139,250,0.10) 0%, rgba(6,182,212,0.04) 50%, transparent 100%),
       var(--td-glass-strong);
-    border: 1px solid rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.11);
     border-radius: var(--td-radius-xl);
-    padding: 18px 22px;
+    padding: 20px 24px;
     box-shadow:
-      0 24px 60px rgba(0,0,0,0.45),
-      inset 0 1px 1px rgba(255,255,255,0.05);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+      0 24px 60px rgba(0,0,0,0.5),
+      0 8px 24px rgba(167,139,250,0.06),
+      inset 0 1px 1px rgba(255,255,255,0.06);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
     position: relative;
     overflow: hidden;
+    margin-bottom: 14px;
   }
   /* Purple→cyan→blue top-line gradient signals "planning" state (mockup). */
   .designer-card::before {
@@ -201,9 +197,11 @@
     background-clip: text;
   }
   .designer-card .sub {
-    font-size: 12px;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 11.5px;
     color: var(--td-text-secondary);
-    margin-top: 2px;
+    margin-top: 3px;
+    line-height: 1.4;
   }
   .designer-card .quick-acts {
     margin-left: auto;
@@ -239,22 +237,15 @@
      to 10/14 and add min-height: 44px while keeping the mockup's
      compact-typography feel. font-size: 11px keeps the text readable. */
   .td-qa-btn {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.10);
     color: var(--td-text-secondary);
     border-radius: 8px;
-    /* Mockup dimensions (proposal/trip_designer_mockup.html .qa-btn):
-       padding 6/10 + font-size 10px → ~28-32px tall × 50-80px wide.
-       5 buttons × ~60px ≈ 300-380px row. Pair with .row1 flex layout
-       (title block has flex: 1 + min-width: 0) so all 5 fit on a
-       SINGLE row in the 420-680px canvas range. WCAG 2.5.5 44×44px
-       touch-target is delegated to :focus-visible outline + spacing
-       safety net rather than raw padding (mockup fidelity won this
-       trade-off). */
-    padding: 6px 10px;
+    padding: 7px 12px;
     font-size: 10px;
     font-weight: 700;
-    letter-spacing: 0.4px;
+    font-family: 'Outfit', sans-serif;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
     display: inline-flex;
     align-items: center;
@@ -269,30 +260,25 @@
   }
   .td-qa-btn:hover {
     color: var(--td-text-primary);
-    border-color: rgba(255,255,255,0.18);
+    border-color: rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.09);
+    transform: translateY(-1px);
   }
-  /* Green gradient + glow matches mockup .qa-primary. Only styling
-     unique to the CTA. Padding/font-size overrides base .td-qa-btn
-     to match mockup's larger primary button. */
   .td-qa-primary {
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     color: #fff;
     font-weight: 800;
-    box-shadow: 0 4px 14px rgba(16,185,129,0.40);
+    box-shadow: 0 4px 16px rgba(16,185,129,0.35), 0 0 0 1px rgba(16,185,129,0.2);
     border-color: rgba(16,185,129,0.30);
-    padding: 8px 14px;
+    padding: 8px 16px;
     font-size: 11px;
   }
   .td-qa-primary:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
+    filter: brightness(1.10);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(16,185,129,0.45);
   }
   .td-qa-primary:focus-visible {
-    /* White outline (NOT green-on-green) per WCAG focus-indicator
-       contrast. With outline-offset: 2px the ring sits outside the
-       green button on the dark .designer-card surface — white on
-       dark glass averages ~12:1 contrast vs the green-on-dark
-       ~4:1 fallback. */
     outline: 2px solid var(--td-text-primary);
     outline-offset: 2px;
   }
@@ -640,23 +626,26 @@
   }
   .td-preset {
     flex: 1;
-    padding: 9px 10px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.05);
-    border-radius: 10px;
+    padding: 10px 8px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: all 0.18s ease;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    align-items: center;
+    gap: 4px;
     color: var(--td-text-primary);
+    text-align: center;
   }
   .td-preset:hover {
-    background: rgba(6,182,212,0.06);
-    border-color: rgba(6,182,212,0.25);
-    transform: translateY(-1px);
+    background: rgba(6,182,212,0.08);
+    border-color: rgba(6,182,212,0.3);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(6,182,212,0.1);
   }
-  .td-preset .pi { font-size: 16px; }
+  .td-preset .pi { font-size: 18px; }
   .td-preset .pn {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
@@ -666,38 +655,53 @@
     color: var(--td-text-primary);
   }
   .td-preset .pd {
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 9px;
     color: var(--td-text-tertiary);
     font-weight: 600;
   }
-  /* NEW (was missing): purple active ring + accent name color per mockup. */
   .td-preset.active {
-    background: rgba(167,139,250,0.10);
-    border-color: rgba(167,139,250,0.35);
+    background: rgba(167,139,250,0.12);
+    border-color: rgba(167,139,250,0.45);
+    box-shadow: 0 0 0 1px rgba(167,139,250,0.2), 0 4px 14px rgba(167,139,250,0.1);
   }
   .td-preset.active .pn { color: var(--td-accent-purple); }
-  /* PR-TD.4: AI preset styling — matches mockup .preset.ai-preset */
   .td-preset.ai-preset {
-    background: rgba(167,139,250,0.08);
-    border-color: rgba(167,139,250,0.30);
+    background: rgba(167,139,250,0.07);
+    border-color: rgba(167,139,250,0.25);
+    border-style: dashed;
   }
   .td-preset.ai-preset:hover {
     background: rgba(167,139,250,0.14);
-    border-color: rgba(167,139,250,0.45);
+    border-color: rgba(167,139,250,0.5);
+    border-style: solid;
   }
   .td-preset.ai-preset .pn { color: var(--td-accent-purple); }
 
   /* ── Form sections (.td-form-section) ──────────────────────────── */
    .td-form-section {
-     background: rgba(15,23,42,0.40);
+     background: linear-gradient(160deg, rgba(22,32,56,0.68) 0%, rgba(10,18,36,0.78) 100%);
      border: 1px solid var(--td-border);
      border-radius: var(--td-radius-lg);
-     padding: 16px;
+     padding: 18px;
      box-shadow: var(--td-shadow-card);
-     backdrop-filter: blur(16px);
-     -webkit-backdrop-filter: blur(16px);
+     backdrop-filter: blur(18px);
+     -webkit-backdrop-filter: blur(18px);
      position: relative;
-     margin-bottom: 12px;
+     overflow: hidden;
+     margin-bottom: 14px;
+     transition: border-color 0.2s ease, box-shadow 0.2s ease;
+   }
+   .td-form-section::before {
+     content: '';
+     position: absolute; top: 0; left: 0; right: 0;
+     height: 2px;
+     background: linear-gradient(90deg, rgba(167,139,250,0.5), rgba(6,182,212,0.3), transparent 70%);
+     border-radius: 16px 16px 0 0;
+   }
+   .td-form-section:focus-within {
+     border-color: rgba(167,139,250,0.3);
+     box-shadow: var(--td-shadow-card), 0 0 0 3px rgba(167,139,250,0.06);
    }
   .td-form-section .sec-h {
     display: flex;
@@ -721,8 +725,8 @@
      gap: 12px;
    }
   .td-form-section .sec-h .num {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     background: linear-gradient(135deg, var(--td-accent-purple) 0%, var(--td-accent) 100%);
     color: #fff;
@@ -732,6 +736,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 0 10px rgba(167,139,250,0.35);
+    flex-shrink: 0;
   }
   .td-form-section .sec-h .title {
     font-family: 'Outfit', sans-serif;
@@ -950,38 +956,48 @@
   .td-activity-grid {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
-    gap: 10px;
+    gap: 8px;
   }
   .td-activity-opt {
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 10px;
-    padding: 12px 8px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
+    padding: 14px 6px;
     text-align: center;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: all 0.18s ease;
     color: var(--td-text-primary);
   }
   .td-activity-opt:hover {
-    border-color: rgba(255,255,255,0.20);
-    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.06);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
   }
   .td-activity-opt:focus-visible {
     outline: 2px solid var(--td-accent);
     outline-offset: 2px;
   }
   .td-activity-opt[aria-checked="true"] {
-    background: rgba(6,182,212,0.10);
-    border-color: rgba(6,182,212,0.50);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.40), inset 0 1px 1px rgba(255,255,255,0.04);
+    background: rgba(6,182,212,0.12);
+    border-color: rgba(6,182,212,0.55);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.35), inset 0 1px 1px rgba(255,255,255,0.06), 0 4px 14px rgba(6,182,212,0.1);
+    transform: translateY(-1px);
   }
-  .td-activity-opt .ai { font-size: 24px; margin-bottom: 4px; }
-  .td-activity-opt .an { font-weight: 800; font-size: 12px; color: var(--td-text-primary); }
+  .td-activity-opt .ai { font-size: 26px; margin-bottom: 5px; }
+  .td-activity-opt .an {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800; font-size: 10px;
+    color: var(--td-text-primary);
+    letter-spacing: 0.3px;
+  }
   .td-activity-opt .al {
-    font-size: 9px;
+    font-family: 'Outfit', sans-serif;
+    font-size: 8px;
     font-weight: 800;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
     margin-top: 3px;
+    text-transform: uppercase;
   }
   .al.low  { color: #34d399; }
   .al.mod  { color: #fbbf24; }
@@ -997,30 +1013,36 @@
     flex: 1;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: 8px;
   }
   .td-crew-opt {
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px;
     padding: 14px;
     text-align: center;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: all 0.18s ease;
+    font-family: 'Outfit', sans-serif;
     font-weight: 700;
     font-size: 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 7px;
     color: var(--td-text-primary);
   }
-  .td-crew-opt:hover { border-color: rgba(255,255,255,0.20); }
+  .td-crew-opt:hover {
+    border-color: rgba(6,182,212,0.3);
+    background: rgba(6,182,212,0.06);
+    transform: translateY(-1px);
+  }
   .td-crew-opt:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 2px; }
   .td-crew-opt[aria-checked="true"] {
-    background: rgba(6,182,212,0.10);
-    border-color: rgba(6,182,212,0.50);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.40);
+    background: rgba(6,182,212,0.12);
+    border-color: rgba(6,182,212,0.55);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.3), 0 4px 14px rgba(6,182,212,0.1);
+    color: #22d3ee;
   }
 
   /* ── Date + duration (form-row + form-input + slider) ─────── */
@@ -1031,21 +1053,21 @@
   }
   .td-form-input {
     width: 100%;
-    height: 44px;
-    background: rgba(0,0,0,0.30);
+    height: 46px;
+    background: rgba(0,0,0,0.32);
     border: 1px solid rgba(255,255,255,0.10);
     border-radius: 10px;
     color: var(--td-text-primary);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
-    padding: 0 12px;
-    font-family: inherit;
+    font-family: 'Outfit', sans-serif;
+    padding: 0 14px;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .td-form-input:focus {
     border-color: var(--td-accent);
-    box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+    box-shadow: 0 0 0 3px rgba(6,182,212,0.12);
   }
   .td-form-input::-webkit-calendar-picker-indicator {
     filter: invert(0.7) brightness(1.4);

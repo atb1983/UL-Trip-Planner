@@ -1,15 +1,17 @@
-/* SOURCE FILE — edit this, then run: npm run sync:styles */
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap');
+
 @font-face {
-      font-family: 'Inter';
-      src: url('/assets/fonts/Inter-Variable.woff2') format('woff2-variations');
-      font-weight: 100 900;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: 'Outfit';
-      src: url('/assets/fonts/Outfit-Variable.woff2') format('woff2-variations');
-      font-weight: 100 900;
-      font-style: normal;
-      font-display: swap;
-    }
+  font-family: 'Inter';
+  src: url('/assets/fonts/Inter-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Outfit';
+  src: url('/assets/fonts/Outfit-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
