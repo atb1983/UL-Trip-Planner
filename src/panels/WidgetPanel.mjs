@@ -175,7 +175,7 @@ function _mountFull(slotEl, props) {
       + '</div>';
     return;
   }
-  window.globalRenderWidgetGallery(slotEl, { view: 'grid', category: 'all' });
+  window.globalRenderWidgetGallery(slotEl, {});
 }
 
 function widgetPanelUnmount() {

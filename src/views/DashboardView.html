@@ -280,13 +280,17 @@
   /* Section wrapper — hidden when empty (no widgets in secondary). */
   .dw-section { display: flex; flex-direction: column; }
   .dw-section-empty { display: none !important; }
-  /* Section header — icon + label + rule + count badge */
+  /* Section header — icon + label + rule + count badge + chevron */
   .dw-section-head {
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 0 18px 4px 14px;
+    cursor: pointer; user-select: none;
+    border-radius: var(--radius-sm, 8px);
+    transition: background 0.15s;
   }
+  .dw-section-head:hover { background: rgba(255,255,255,0.03); }
   .dw-section-head .lbl {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
@@ -305,6 +309,11 @@
     background: rgba(255,255,255,0.06);
     min-width: 12px;
   }
+  .dw-section-head .dw-chevron {
+    font-size: 10px; opacity: 0.4; transition: transform 0.2s;
+  }
+  .dw-section.collapsed .dw-chevron { transform: rotate(-90deg); }
+  .dw-section.collapsed .dashboard-widget-grid { display: none; }
   .dw-section-head .cnt {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
