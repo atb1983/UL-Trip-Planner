@@ -942,7 +942,25 @@
       return lookupKey(key, TD_ATTR_BRIDGE_DICT, tdGetLocale());
     };
     window.globalReapplyI18n = function () {
-      applyI18nBridge(document, TD_ATTR_BRIDGE_DICT, tdGetLocale());
+      // Merge window.i18nDict (populated by DashboardView.html's inline
+      // script + other views) into the bridge dict so dashboard-specific
+      // keys (dashboard.hero.*, dashboard.canvas.*, dashboard.widget.*)
+      // are available to the textContent walker. Without this merge,
+      // toggling the language badge leaves dashboard text in the old
+      // language until a full page reload.
+      var merged = {
+        en: Object.assign({}, TD_ATTR_BRIDGE_DICT.en),
+        es: Object.assign({}, TD_ATTR_BRIDGE_DICT.es)
+      };
+      if (window.i18nDict) {
+        Object.keys(window.i18nDict).forEach(function (key) {
+          var entry = window.i18nDict[key];
+          if (!entry || typeof entry !== 'object') return;
+          if (entry.en) merged.en[key] = entry.en;
+          if (entry.es) merged.es[key] = entry.es;
+        });
+      }
+      applyI18nBridge(document, merged, tdGetLocale());
     };
     document.addEventListener('DOMContentLoaded', () => {
       window.globalReapplyI18n();

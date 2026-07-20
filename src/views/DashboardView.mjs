@@ -66,76 +66,75 @@ function globalGetDesignerDraft() {
 // "GOOD MORNING, SCOUT" greeting is replaced with trip context so the user
 // immediately sees they're mid-trip and can resume.
 //
+// @param {Object} draft  — the trip designer draft
+// @param {string} locale — 'en' | 'es' (defaults to 'en')
 // Returns { greeting, sub } where:
-//   greeting — e.g. "DAY 3 OF 5 · SIERRA NEVADA" or "DEPARTS IN 2 DAYS · PCT"
+//   greeting — e.g. "DAY 3 OF 5 · SIERRA NEVADA" or "SALE EN 2 DÍAS · PCT"
 //   sub      — a single rotating, useful status line (daylight left, time
 //              to sunset/sunrise, departure countdown, days remaining…).
-// Pure + defensive: any missing field degrades gracefully.
-function buildActiveTripHero(draft) {
-  const out = { greeting: 'ACTIVE TRIP', sub: '' };
+// Pure + defensive: any missing field degrades gracefully. Locale-aware:
+// uses Spanish strings when locale === 'es'.
+function buildActiveTripHero(draft, locale) {
+  locale = (locale === 'es') ? 'es' : 'en';
+  var out = { greeting: 'ACTIVE TRIP', sub: '' };
   if (!draft || typeof draft !== 'object') return out;
-  const name = (draft.origin || draft.destination || draft.activity || 'Your trip');
-  const startRaw = draft.startDate;
-  let startMs = NaN;
-  try { if (startRaw) { const d = new Date(startRaw); if (!isNaN(d.getTime())) startMs = d.getTime(); } } catch (_) {}
-  const dur = (typeof draft.durationDays === 'number' && draft.durationDays > 0) ? draft.durationDays : NaN;
-  const now = new Date();
+  var name = (draft.origin || draft.destination || draft.activity || (locale === 'es' ? 'Tu viaje' : 'Your trip'));
+  var startRaw = draft.startDate;
+  var startMs = NaN;
+  try { if (startRaw) { var d = new Date(startRaw); if (!isNaN(d.getTime())) startMs = d.getTime(); } } catch (_) {}
+  var dur = (typeof draft.durationDays === 'number' && draft.durationDays > 0) ? draft.durationDays : NaN;
+  var now = new Date();
 
-  // Day math (whole days from start; trip day 1 = start date).
-  let dayNum = NaN, totalDays = dur;
+  var dayNum = NaN, totalDays = dur;
   if (!isNaN(startMs)) {
-    const startDay = new Date(startMs); startDay.setHours(0, 0, 0, 0);
-    const today = new Date(now); today.setHours(0, 0, 0, 0);
-    const diffDays = Math.round((today.getTime() - startDay.getTime()) / 86400000);
+    var startDay = new Date(startMs); startDay.setHours(0, 0, 0, 0);
+    var today = new Date(now); today.setHours(0, 0, 0, 0);
+    var diffDays = Math.round((today.getTime() - startDay.getTime()) / 86400000);
     if (diffDays >= 0) {
-      // Trip has started (or is today).
       dayNum = Math.min(diffDays + 1, (isNaN(totalDays) ? diffDays + 1 : totalDays));
     }
   }
 
-  // ── Greeting ──
+  // ── Greeting (locale-aware) ──
   if (!isNaN(startMs) && now.getTime() < startMs) {
-    // Future departure.
-    const ms = startMs - now.getTime();
-    const days = Math.floor(ms / 86400000);
-    const hrs = Math.floor((ms % 86400000) / 3600000);
-    const dep = days > 0 ? (days + (hrs >= 12 ? 1 : 0)) + ' DAYS' : (hrs + 'H ' + Math.floor((ms % 3600000) / 60000) + 'M');
-    out.greeting = 'DEPARTS IN ' + dep + ' · ' + name.toUpperCase();
+    var ms = startMs - now.getTime();
+    var days = Math.floor(ms / 86400000);
+    var hrs = Math.floor((ms % 86400000) / 3600000);
+    var dep = days > 0 ? (days + (hrs >= 12 ? 1 : 0)) + (locale === 'es' ? ' DÍAS' : ' DAYS') : (hrs + 'H ' + Math.floor((ms % 3600000) / 60000) + 'M');
+    out.greeting = (locale === 'es' ? 'SALE EN ' : 'DEPARTS IN ') + dep + ' · ' + name.toUpperCase();
   } else if (!isNaN(dayNum) && !isNaN(totalDays)) {
-    out.greeting = 'DAY ' + dayNum + ' OF ' + totalDays + ' · ' + name.toUpperCase();
+    out.greeting = (locale === 'es' ? 'DÍA ' : 'DAY ') + dayNum + (locale === 'es' ? ' DE ' : ' OF ') + totalDays + ' · ' + name.toUpperCase();
   } else if (!isNaN(dayNum)) {
-    out.greeting = 'DAY ' + dayNum + ' · ' + name.toUpperCase();
+    out.greeting = (locale === 'es' ? 'DÍA ' : 'DAY ') + dayNum + ' · ' + name.toUpperCase();
   } else {
-    out.greeting = 'ACTIVE TRIP · ' + name.toUpperCase();
+    out.greeting = (locale === 'es' ? 'VIAJE ACTIVO · ' : 'ACTIVE TRIP · ') + name.toUpperCase();
   }
 
-  // ── Sub line (rotating, useful) ──
-  // Prefer daylight / sun context (needs coords → home base). Fall back to
-  // trip-date context when coords aren't available or sun math fails.
-  const coords = _readHomeCoords();
-  let sun = null;
+  // ── Sub line ──
+  var coords = _readHomeCoords();
+  var sun = null;
   if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
     sun = _computeDaylight(coords.lat, coords.lon, now);
   }
 
   if (sun) {
     if (sun.phase === 'day') {
-      out.sub = '☀️ ' + sun.daylightLeft + ' of daylight left';
+      out.sub = (locale === 'es' ? '☀️ ' : '☀️ ') + sun.daylightLeft + (locale === 'es' ? ' de luz restante' : ' of daylight left');
     } else if (sun.phase === 'pre-dawn') {
-      out.sub = '🌅 Sunrise in ' + sun.until + ' — good time to prep';
-    } else { // night
-      out.sub = '🌙 ' + sun.until + ' until sunrise';
+      out.sub = (locale === 'es' ? '🌅 Amanece en ' : '🌅 Sunrise in ') + sun.until + (locale === 'es' ? ' — buen momento para preparar' : ' — good time to prep');
+    } else {
+      out.sub = (locale === 'es' ? '🌙 ' : '🌙 ') + sun.until + (locale === 'es' ? ' hasta el amanecer' : ' until sunrise');
     }
   } else if (!isNaN(startMs) && now.getTime() < startMs) {
-    const daysLeft = Math.ceil((startMs - now.getTime()) / 86400000);
-    out.sub = '📅 Your trip begins in ' + daysLeft + (daysLeft === 1 ? ' day' : ' days');
+    var daysLeft = Math.ceil((startMs - now.getTime()) / 86400000);
+    out.sub = (locale === 'es' ? '📅 Tu viaje empieza en ' : '📅 Your trip begins in ') + daysLeft + (daysLeft === 1 ? (locale === 'es' ? ' día' : ' day') : (locale === 'es' ? ' días' : ' days'));
   } else if (!isNaN(dayNum) && !isNaN(totalDays)) {
-    const remaining = Math.max(0, totalDays - dayNum);
+    var remaining = Math.max(0, totalDays - dayNum);
     out.sub = remaining > 0
-      ? ('🏔️ ' + remaining + (remaining === 1 ? ' day' : ' days') + ' remaining on this trip')
-      : '🏁 Final day — make it count';
+      ? ((locale === 'es' ? '🏔️ ' : '🏔️ ') + remaining + (remaining === 1 ? (locale === 'es' ? ' día restante' : ' day remaining') : (locale === 'es' ? ' días restantes' : ' days remaining')) + (locale === 'es' ? ' en este viaje' : ' on this trip'))
+      : (locale === 'es' ? '🏁 Último día — haz que cuente' : '🏁 Final day — make it count');
   } else {
-    out.sub = '🔁 Pick up right where you left off';
+    out.sub = locale === 'es' ? '🔁 Continúa donde lo dejaste' : '🔁 Pick up right where you left off';
   }
   return out;
 }
@@ -299,6 +298,27 @@ function dwFocusIDs(atActive) {
     'slot-inspiration', 'slot-tips', 'slot-history'];
 }
 
+// ── Dashboard section collapse persistence ─────────────────────────────
+// Shares the WidgetsPanel pattern: localStorage-backed, idempotent on
+// re-mount so a collapsed section stays collapsed across SPA view swaps.
+var DW_COLLAPSE_KEY = 'td_dw_section_collapse';
+var _dwCollapsed = {};
+(function _loadDwCollapse() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem(DW_COLLAPSE_KEY);
+      if (raw) _dwCollapsed = JSON.parse(raw) || {};
+    }
+  } catch (_) {}
+})();
+function _saveDwCollapse() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(DW_COLLAPSE_KEY, JSON.stringify(_dwCollapsed));
+    }
+  } catch (_) {}
+}
+
 // Moves widget slots between #dw-focus-grid and #dw-secondary-grid based
 // on the current dashboard context (active trip vs planning). Mirrors
 // ActiveTripView's globalArrangeOverviewSections() pattern.
@@ -306,6 +326,7 @@ function dwFocusIDs(atActive) {
 // - Non-focus widgets go to secondary with reduced opacity
 // - Slots whose td_widget_visibility is false are hidden (display:none)
 // - Updates section count badges; hides empty secondary section
+// - Wires section head collapse toggles (persisted to localStorage)
 //
 // Called from DashboardView mount AND from WidgetsPanel.softToggle
 // so the dashboard reflects visibility changes without remounting.
@@ -372,6 +393,35 @@ function globalArrangeDashboardWidgets() {
   if (sc) sc.textContent = String(sCount);
   var secWrap = document.getElementById('dw-secondary-wrap');
   if (secWrap) secWrap.classList.toggle('dw-section-empty', sCount === 0);
+
+  // ── Section collapse — wire click handlers (once per page load) ──
+  var focusHead = document.getElementById('dw-focus-head');
+  var secHead = document.getElementById('dw-secondary-head');
+  if (focusHead && !focusHead.dataset.dwCollapseWired) {
+    focusHead.dataset.dwCollapseWired = 'true';
+    focusHead.addEventListener('click', function () {
+      var wrap = document.getElementById('dw-focus-wrap');
+      if (!wrap) return;
+      wrap.classList.toggle('collapsed');
+      _dwCollapsed.focus = wrap.classList.contains('collapsed');
+      _saveDwCollapse();
+    });
+  }
+  if (secHead && !secHead.dataset.dwCollapseWired) {
+    secHead.dataset.dwCollapseWired = 'true';
+    secHead.addEventListener('click', function () {
+      var wrap = document.getElementById('dw-secondary-wrap');
+      if (!wrap) return;
+      wrap.classList.toggle('collapsed');
+      _dwCollapsed.secondary = wrap.classList.contains('collapsed');
+      _saveDwCollapse();
+    });
+  }
+
+  // Apply persisted collapse state (after widgets are arranged).
+  var focusWrap = document.getElementById('dw-focus-wrap');
+  if (_dwCollapsed.focus && focusWrap) focusWrap.classList.add('collapsed');
+  if (_dwCollapsed.secondary && secWrap) secWrap.classList.add('collapsed');
 }
 
 // DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE (concatenated at
@@ -788,7 +838,7 @@ function globalMountDashboardView(canvasEl, props) {
     }
     // Replace the generic greeting with trip-aware hero.
     try {
-      const hero = buildActiveTripHero(atDraft);
+      const hero = buildActiveTripHero(atDraft, locale);
       const h1El = heroRoot.querySelector('#dashboard-hero-heading');
       if (h1El && hero.greeting) {
         h1El.textContent = hero.greeting;
