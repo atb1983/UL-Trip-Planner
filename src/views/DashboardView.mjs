@@ -61,6 +61,135 @@ function globalGetDesignerDraft() {
   } catch (_) { return null; }
 }
 
+// ── Active-trip hero helper ─────────────────────────────────────────
+// Build a useful, time-aware hero for an in-progress trip. The generic
+// "GOOD MORNING, SCOUT" greeting is replaced with trip context so the user
+// immediately sees they're mid-trip and can resume.
+//
+// Returns { greeting, sub } where:
+//   greeting — e.g. "DAY 3 OF 5 · SIERRA NEVADA" or "DEPARTS IN 2 DAYS · PCT"
+//   sub      — a single rotating, useful status line (daylight left, time
+//              to sunset/sunrise, departure countdown, days remaining…).
+// Pure + defensive: any missing field degrades gracefully.
+function buildActiveTripHero(draft) {
+  const out = { greeting: 'ACTIVE TRIP', sub: '' };
+  if (!draft || typeof draft !== 'object') return out;
+  const name = (draft.origin || draft.destination || draft.activity || 'Your trip');
+  const startRaw = draft.startDate;
+  let startMs = NaN;
+  try { if (startRaw) { const d = new Date(startRaw); if (!isNaN(d.getTime())) startMs = d.getTime(); } } catch (_) {}
+  const dur = (typeof draft.durationDays === 'number' && draft.durationDays > 0) ? draft.durationDays : NaN;
+  const now = new Date();
+
+  // Day math (whole days from start; trip day 1 = start date).
+  let dayNum = NaN, totalDays = dur;
+  if (!isNaN(startMs)) {
+    const startDay = new Date(startMs); startDay.setHours(0, 0, 0, 0);
+    const today = new Date(now); today.setHours(0, 0, 0, 0);
+    const diffDays = Math.round((today.getTime() - startDay.getTime()) / 86400000);
+    if (diffDays >= 0) {
+      // Trip has started (or is today).
+      dayNum = Math.min(diffDays + 1, (isNaN(totalDays) ? diffDays + 1 : totalDays));
+    }
+  }
+
+  // ── Greeting ──
+  if (!isNaN(startMs) && now.getTime() < startMs) {
+    // Future departure.
+    const ms = startMs - now.getTime();
+    const days = Math.floor(ms / 86400000);
+    const hrs = Math.floor((ms % 86400000) / 3600000);
+    const dep = days > 0 ? (days + (hrs >= 12 ? 1 : 0)) + ' DAYS' : (hrs + 'H ' + Math.floor((ms % 3600000) / 60000) + 'M');
+    out.greeting = 'DEPARTS IN ' + dep + ' · ' + name.toUpperCase();
+  } else if (!isNaN(dayNum) && !isNaN(totalDays)) {
+    out.greeting = 'DAY ' + dayNum + ' OF ' + totalDays + ' · ' + name.toUpperCase();
+  } else if (!isNaN(dayNum)) {
+    out.greeting = 'DAY ' + dayNum + ' · ' + name.toUpperCase();
+  } else {
+    out.greeting = 'ACTIVE TRIP · ' + name.toUpperCase();
+  }
+
+  // ── Sub line (rotating, useful) ──
+  // Prefer daylight / sun context (needs coords → home base). Fall back to
+  // trip-date context when coords aren't available or sun math fails.
+  const coords = _readHomeCoords();
+  let sun = null;
+  if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
+    sun = _computeDaylight(coords.lat, coords.lon, now);
+  }
+
+  if (sun) {
+    if (sun.phase === 'day') {
+      out.sub = '☀️ ' + sun.daylightLeft + ' of daylight left';
+    } else if (sun.phase === 'pre-dawn') {
+      out.sub = '🌅 Sunrise in ' + sun.until + ' — good time to prep';
+    } else { // night
+      out.sub = '🌙 ' + sun.until + ' until sunrise';
+    }
+  } else if (!isNaN(startMs) && now.getTime() < startMs) {
+    const daysLeft = Math.ceil((startMs - now.getTime()) / 86400000);
+    out.sub = '📅 Your trip begins in ' + daysLeft + (daysLeft === 1 ? ' day' : ' days');
+  } else if (!isNaN(dayNum) && !isNaN(totalDays)) {
+    const remaining = Math.max(0, totalDays - dayNum);
+    out.sub = remaining > 0
+      ? ('🏔️ ' + remaining + (remaining === 1 ? ' day' : ' days') + ' remaining on this trip')
+      : '🏁 Final day — make it count';
+  } else {
+    out.sub = '🔁 Pick up right where you left off';
+  }
+  return out;
+}
+
+// Thin wrapper around the home-coords resolver (kept local to avoid a
+// cross-module dependency on ChromeMounts' _resolveHomeCoords).
+function _readHomeCoords() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem('user_location_coords');
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    if (c && typeof c.lat === 'number' && typeof c.lon === 'number') return c;
+  } catch (_) {}
+  return null;
+}
+
+// NOAA solar declination → sunrise/sunset minutes for `now`, then derive a
+// daylight summary. Returns { phase, daylightLeft, until } or null on failure.
+// phase: 'day' | 'pre-dawn' | 'night'. Times are human "Xh Ym" strings.
+function _computeDaylight(lat, lon, now) {
+  try {
+    const rad = Math.PI / 180;
+    const start = new Date(now.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now - start) / 86400000);
+    const decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
+    const latRad = lat * rad, declRad = decl * rad;
+    const cosHA = -Math.tan(latRad) * Math.tan(declRad);
+    let haHours;
+    if (cosHA < -1) haHours = 0;        // polar day
+    else if (cosHA > 1) haHours = 12;   // polar night
+    else haHours = Math.acos(cosHA) / rad / 15;
+    const tzOffset = -now.getTimezoneOffset() / 60;
+    const sunriseH = 12 - haHours + (tzOffset - lon / 15);
+    const sunsetH = 12 + haHours + (tzOffset - lon / 15);
+    const toMin = function (h) { let x = h; while (x < 0) x += 24; while (x >= 24) x -= 24; return Math.round(x * 60); };
+    const sr = toMin(sunriseH), ss = toMin(sunsetH);
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const fmt = function (m) {
+      m = Math.max(0, Math.round(m));
+      const h = Math.floor(m / 60), mm = m % 60;
+      return (h > 0 ? h + 'h ' : '') + mm + 'm';
+    };
+    if (nowMin >= sr && nowMin <= ss) {
+      return { phase: 'day', daylightLeft: fmt(ss - nowMin), until: fmt(ss - nowMin) };
+    } else if (nowMin < sr) {
+      // minutes until sunrise (wraps through midnight if needed)
+      const until = (sr - nowMin) <= nowMin + (1440 - ss) ? (sr - nowMin) : (sr - nowMin);
+      return { phase: 'pre-dawn', daylightLeft: fmt(ss - sr), until: fmt(sr - nowMin) };
+    }
+    return { phase: 'night', daylightLeft: fmt(sr + 1440 - ss), until: fmt(sr + 1440 - nowMin) };
+  } catch (_) { return null; }
+}
+
 var HERO_TEMPLATE = `
 <section class="dashboard-hero" aria-labelledby="dashboard-hero-heading">
   <div class="dashboard-hero-card">
@@ -91,11 +220,17 @@ var HERO_TEMPLATE = `
       <div class="dashboard-hero-actions">
         <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-cta" id="dashboard-btn-plan-new"
                 aria-label="Plan new trip — opens Trip Designer">
+          <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
           <span data-i18n="dashboard.hero.action.plan"></span>
         </button>
         <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-first-cta" id="dashboard-btn-plan-first" hidden
                 aria-label="Plan your first trip — opens Trip Designer">
           <span data-i18n="dashboard.hero.action.planFirst"></span>
+        </button>
+        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
+                aria-label="Resume your active trip">
+          <span aria-hidden="true">🔁</span>
+          <span data-i18n="dashboard.hero.action.resume"></span>
         </button>
     </div>
   </div>
@@ -526,7 +661,11 @@ function globalMountDashboardView(canvasEl, props) {
   const atDraft = globalGetDesignerDraft();
   const atScenario = (typeof window !== 'undefined' && window.localStorage)
     ? (window.localStorage.getItem('mock_scenario') || 'none') : 'none';
-  const atActive = (atScenario === 'active-trip') || (atScenario === 'none' && !!atDraft);
+  // Active trip is only "real" when an actual in-progress draft exists.
+  // The dev `mock_scenario === 'active-trip'` flag is no longer honored here
+  // (the scenario switcher was removed) — a stale 'active-trip' value in
+  // localStorage must NOT surface the Active-trip badge without a trip.
+  const atActive = !!atDraft;
   let canvasRoot = canvasEl;
   if (!canvasRoot && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
     try { canvasRoot = document.getElementById('shell-canvas'); } catch (_) { canvasRoot = null; }
@@ -549,6 +688,20 @@ function globalMountDashboardView(canvasEl, props) {
       const label = atDraft ? (atDraft.origin || atDraft.activity || 'Active trip') : 'Active trip';
       if (chipText && typeof chipText.textContent !== 'undefined') chipText.textContent = 'Active: ' + label;
     }
+    // Replace the generic "GOOD MORNING, SCOUT" greeting + stock sub-quote
+    // with a trip-aware hero so the user sees they're mid-trip and can
+    // resume (day N of M, departure countdown, daylight left, etc.).
+    try {
+      const hero = buildActiveTripHero(atDraft);
+      const h1El = heroRoot.querySelector('#dashboard-hero-heading');
+      if (h1El && hero.greeting) {
+        h1El.textContent = hero.greeting;
+        // Drop the time-of-day class — the trip greeting carries its own meaning.
+        h1El.className = '';
+      }
+      const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
+      if (subEl && hero.sub) subEl.textContent = hero.sub;
+    } catch (_) { /* best-effort — fall back to generic greeting */ }
     // Hide distance chip during active trip (mockup parity)
     if (distChip) distChip.hidden = true;
     if (typeof window.globalMountTripPrepWidget === 'function') {
@@ -632,19 +785,37 @@ function globalMountDashboardView(canvasEl, props) {
     if (newuserChip) newuserChip.hidden = true;
   }
 
-  // ── Consolidated CTA visibility (mutual exclusion) ─────────────────
-  // Exactly ONE primary CTA is visible:
-  //   • New user (no stored trips) → "Plan Your First Trip" (#dashboard-btn-plan-first)
-  //   • Everyone else (has history, default, or an active trip)
-  //     → "Plan New Trip" (#dashboard-btn-plan-new)
-  // The "Plan Next Trip" button was removed. The `hidden` attribute on each
-  // button is set explicitly to prevent both CTAs showing simultaneously.
-  if (isNewUser) {
+  // ── Consolidated CTA visibility ───────────────────────────────────
+  // Logic:
+  //   • Active trip present → show BOTH "Resume Trip" (#dashboard-btn-resume-trip)
+  //     and "Plan New Trip" (#dashboard-btn-plan-new). The plan-new button is
+  //     restyled as a destructive/orange warning (see .dashboard-plan-cta.warn)
+  //     because starting a new trip discards the in-progress one.
+  //   • New user (no stored trips, no active trip) → "Plan Your First Trip".
+  //   • Everyone else (has history or default) → "Plan New Trip" (normal).
+  // `hidden` is set explicitly on every branch so only the intended CTA(s)
+  // show ([hidden] is re-asserted via CSS so display:inline-flex can't leak).
+  const resumeCta = heroRoot.querySelector('#dashboard-btn-resume-trip');
+  const planWarnIco = planCta ? planCta.querySelector('.plan-warn-ico') : null;
+  function _setWarn(on) {
+    if (planCta) planCta.classList.toggle('warn', !!on);
+    if (planWarnIco) planWarnIco.hidden = !on;
+  }
+  if (atActive) {
+    if (isEl(planFirstCta)) planFirstCta.hidden = true;
+    if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan a new trip — your active trip will be discarded'); }
+    if (isEl(resumeCta)) resumeCta.hidden = false;
+    _setWarn(true);
+  } else if (isNewUser) {
     if (isEl(planFirstCta)) planFirstCta.hidden = false;
     if (isEl(planCta)) planCta.hidden = true;
+    if (isEl(resumeCta)) resumeCta.hidden = true;
+    _setWarn(false);
   } else {
     if (isEl(planFirstCta)) planFirstCta.hidden = true;
-    if (isEl(planCta)) planCta.hidden = false;
+    if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan new trip — opens Trip Designer'); }
+    if (isEl(resumeCta)) resumeCta.hidden = true;
+    _setWarn(false);
   }
 
   // Wire hero action buttons.
@@ -655,30 +826,75 @@ function globalMountDashboardView(canvasEl, props) {
   // element's own method is also more semantically correct.
   // P2.12: hero buttons live in #shell-header when slot is present, so
   // query through heroRoot (headerEl || canvasEl) — same probes as above.
+  // P2.10-fix v3 — SINGLE SOURCE OF TRUTH: flip the shell mode. The onChange
+  // listener in TripDesignerView.mjs handles the actual mount so the Trip
+  // Designer never renders twice. Stale-mode guard: if a prior session left
+  // localStorage `td_shell_mode = 'designing'`, shellMode.set() returns false
+  // (idempotent no-op) and the onChange listener never fires — in that narrow
+  // case we mount directly, exactly once.
+  function startNewTrip() {
+    var changed = false;
+    if (typeof window !== 'undefined' && window.globalShellMode &&
+        typeof window.globalShellMode.set === 'function') {
+      try { changed = window.globalShellMode.set('designing'); } catch (e) {
+        if (window.console && window.console.warn) {
+          window.console.warn('[DashboardView] shellMode.set("designing") failed:', e && e.message);
+        }
+      }
+    }
+    if (!changed && typeof window !== 'undefined' &&
+        typeof window.globalMountTripDesignerView === 'function') {
+      window.globalMountTripDesignerView(canvasEl);
+    }
+  }
+
+  // Discard the in-progress trip before starting a fresh one. Defensive:
+  // only clears the canonical draft key (mirrors ActiveTripView reset).
+  function discardActiveTrip() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem('td_shell_designer_draft');
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
   const planNew = heroRoot.querySelector('#dashboard-btn-plan-new');
   if (planNew && typeof planNew.addEventListener === 'function') {
     planNew.addEventListener('click', function () {
-      // P2.10-fix v3 — SINGLE SOURCE OF TRUTH: flip the shell mode.
-      // The onChange listener in TripDesignerView.mjs handles the
-      // actual mount so the Trip Designer never renders twice.
-      //
-      // Stale-mode guard: if a prior session left localStorage
-      // `td_shell_mode = 'designing'`, shellMode.set() returns false
-      // (idempotent no-op) and the onChange listener never fires.
-      // In that narrow case we mount directly — exactly once.
-      var changed = false;
-      if (typeof window !== 'undefined' && window.globalShellMode &&
-          typeof window.globalShellMode.set === 'function') {
-        try { changed = window.globalShellMode.set('designing'); } catch (e) {
-          if (window.console && window.console.warn) {
-            window.console.warn('[DashboardView] shellMode.set("designing") failed:', e && e.message);
+      // When an active trip is in progress, warn the user that starting a
+      // new trip discards the current one — offer Continue anyway / Cancel.
+      if (atActive) {
+        try {
+          if (typeof window.globalShowConfirmDialogV2 === 'function') {
+            var tripName = (atDraft && (atDraft.origin || atDraft.activity)) || 'your active trip';
+            window.globalShowConfirmDialogV2(
+              'Start a new trip?',
+              'This will discard ' + tripName + '. Your progress, route, and plan for this trip will be lost. Continue anyway?',
+              'Continue anyway',
+              'Cancel',
+              function () { discardActiveTrip(); startNewTrip(); },
+              '⚠️',
+              '#ef4444',
+              'danger'
+            );
+            return;
           }
+        } catch (_) { /* fall through to direct start if dialog unavailable */ }
+      }
+      startNewTrip();
+    });
+  }
+
+  // Resume Trip → jump straight back into the active trip (deployed mode).
+  const resumeCta2 = heroRoot.querySelector('#dashboard-btn-resume-trip');
+  if (resumeCta2 && typeof resumeCta2.addEventListener === 'function') {
+    resumeCta.addEventListener('click', function () {
+      try {
+        if (typeof window !== 'undefined' && window.globalShellMode &&
+            typeof window.globalShellMode.set === 'function') {
+          window.globalShellMode.set('deployed');
         }
-      }
-      if (!changed && typeof window !== 'undefined' &&
-          typeof window.globalMountTripDesignerView === 'function') {
-        window.globalMountTripDesignerView(canvasEl);
-      }
+      } catch (_) { /* best-effort */ }
     });
   }
   // ── P2.8: Wire Resume Draft + Import CSV click handlers ──────────────────────

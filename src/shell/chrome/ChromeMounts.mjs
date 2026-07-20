@@ -88,7 +88,7 @@ function _computeSunTimes(lat, lon, optDate) {
     if (cosHA > 1)  return { sunrise: null, sunset: null, polarNight: true };
     var ha = Math.acos(cosHA) / rad; // degrees
     var haHours = ha / 15;
-    var tzOffset = -now.getTimezoneOffset() / 60;
+    var tzOffset = -d.getTimezoneOffset() / 60;
     var sunriseH = 12 - haHours + (tzOffset - lon / 15);
     var sunsetH  = 12 + haHours + (tzOffset - lon / 15);
     function fmt(h) {
@@ -254,13 +254,17 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     } catch (_) {}
   }
 
-  let showActiveTrip = (mockScenario === 'active-trip') || (mockScenario === 'none' && _getDesignerDraft());
+  // Active-trip banner shows only for a REAL in-progress draft — the dev
+  // `mock_scenario === 'active-trip'` flag is no longer honored (the scenario
+  // switcher was removed), so a stale 'active-trip' value can't surface the
+  // banner without an actual trip.
+  let showActiveTrip = !!_getDesignerDraft();
   let showNoLocation = (mockScenario === 'no-location') || (mockScenario === 'none' && !_resolveHomeCoordsName());
   let showApiKey = (mockScenario === 'missing-key') || (mockScenario === 'none' && window.localStorage && !window.localStorage.getItem('pref_apikey_openweather'));
   let showNewUser = (mockScenario === 'new-user') || (mockScenario === 'none' && tripsCount === 0);
 
   if (mockScenario !== 'none') {
-    showActiveTrip = (mockScenario === 'active-trip');
+    showActiveTrip = (mockScenario === 'active-trip') && !!_getDesignerDraft();
     showNoLocation = (mockScenario === 'no-location');
     showApiKey = (mockScenario === 'missing-key');
     showNewUser = (mockScenario === 'new-user');

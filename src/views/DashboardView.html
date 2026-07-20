@@ -136,6 +136,11 @@
     transition: all 0.15s ease;
     min-height: 44px; /* WCAG 2.5.5 minimum touch target */
   }
+  /* The base rule sets display:inline-flex, which would override the UA
+     [hidden] { display:none } and keep toggled-off CTAs visible. Re-assert
+     hiding so only the active CTA (Plan New Trip vs Plan Your First Trip)
+     shows. */
+  .dashboard-qa-btn[hidden] { display: none !important; }
   .dashboard-qa-btn:hover:not([aria-disabled="true"]):not(:disabled) {
     color: var(--text-primary, #f8fafc);
     border-color: rgba(255,255,255,0.18);
@@ -164,7 +169,31 @@
     font-size: 11px;
     min-height: 44px; /* WCAG 2.5.5 minimum touch target */
   }
-  .dashboard-qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+   .dashboard-qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  /* Resume Trip (active-trip state) — cyan/brand to read as "continue". */
+  .dashboard-resume-cta {
+    background: linear-gradient(135deg, var(--shell-chroma, #06b6d4) 0%, #0891b2 100%);
+    color: #fff;
+    border-color: rgba(6, 182, 212, 0.3);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--shell-chroma, #06b6d4) 40%, transparent);
+  }
+  .dashboard-resume-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  /* Plan New Trip in active-trip state — destructive/orange (almost red)
+     warning, because starting a new trip discards the in-progress one. */
+  .dashboard-plan-cta.warn {
+    background: linear-gradient(135deg, #f97316 0%, #ef4444 100%);
+    border-color: rgba(239, 68, 68, 0.4);
+    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
+    animation: plan-warn-pulse 2.4s ease-in-out infinite;
+  }
+  .dashboard-plan-cta.warn .plan-warn-ico { display: inline; }
+  @keyframes plan-warn-pulse {
+    0%, 100% { box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4); }
+    50%      { box-shadow: 0 4px 20px rgba(239, 68, 68, 0.65); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dashboard-plan-cta.warn { animation: none; }
+  }
 
   /* Active trip banner — rendered by globalRenderScenarioBanners
      (src/shell/chrome/ChromeMounts.mjs) into .dashboard-hero-card when a
@@ -909,7 +938,7 @@
     'dashboard.hero.chip.level':       { en: 'Scout',              es: 'Explorador' },
     'dashboard.hero.chip.home':        { en: 'Home base set',      es: 'Base definida' },
     'dashboard.hero.chip.sunrise':     { en: 'Sunrise',            es: 'Amanecer' },
-    'dashboard.hero.action.resume':    { en: '📂 Resume Draft',    es: '📂 Reanudar borrador' },
+    'dashboard.hero.action.resume':    { en: '🔁 Resume Trip',     es: '🔁 Reanudar viaje' },
     'dashboard.hero.action.import':    { en: '📥 Import CSV',      es: '📥 Importar CSV' },
     'dashboard.hero.action.plan':      { en: '🚀 PLAN NEW TRIP',   es: '🚀 PLANEAR NUEVO VIAJE' },
     'dashboard.hero.action.planNext':  { en: '📋 PLAN NEXT TRIP',  es: '📋 PLANEAR PRÓXIMO VIAJE' },
