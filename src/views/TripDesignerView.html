@@ -1799,6 +1799,205 @@
     font-size: 9px;
     color: var(--td-text-primary);
   }
+
+  /* ── Custom activity pack (.td-custom-*) ──────────────────────── */
+  /* Revealed when the user picks the "Custom" activity tile. JS toggles
+     the `hidden` attribute on #td-custom-pack (see tdWireWhat); this rule
+     drives display:flex/none so the pack flows inline with the form
+     instead of relying on inline styles. */
+  .td-custom-pack {
+    margin-top: 14px;
+    padding: 12px;
+    background: rgba(167,139,250,0.06);
+    border: 1px solid rgba(167,139,250,0.20);
+    border-radius: 10px;
+    display: none;
+  }
+  .td-custom-pack:not([hidden]) { display: flex; }
+  .td-custom-pack-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .td-custom-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--td-text-secondary);
+  }
+  .td-custom-label--offset { margin-left: 6px; }
+  .td-custom-name {
+    flex: 1 1 200px;
+    min-width: 0;
+    height: 40px;
+    background: rgba(0,0,0,0.30);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 10px;
+    color: var(--td-text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 0 12px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .td-custom-name:focus {
+    border-color: var(--td-accent-purple);
+    box-shadow: 0 0 0 3px rgba(167,139,250,0.15);
+  }
+  .td-custom-name::placeholder { color: var(--td-text-tertiary); font-weight: 500; }
+  .td-custom-intensity {
+    height: 40px;
+    background: rgba(0,0,0,0.30);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 10px;
+    color: var(--td-text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 0 12px;
+    font-family: inherit;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .td-custom-intensity:focus {
+    border-color: var(--td-accent-purple);
+    box-shadow: 0 0 0 3px rgba(167,139,250,0.15);
+  }
+  .td-custom-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--td-text-secondary);
+    line-height: 1.4;
+  }
+  .td-custom-hint-icon {
+    flex-shrink: 0;
+    font-size: 14px;
+    color: var(--td-warning);
+  }
+
+  /* ── 8-Year Climate Trends box (.td-trends-box) ──────────────── */
+  /* Hidden by default (inline style="display:none"); JS sets
+     style.display='block' to reveal. Base styles below apply once shown. */
+  .td-trends-box {
+    margin-top: 14px;
+    padding: 12px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+  }
+  #td-trends-text {
+    font-size: 12px;
+    color: var(--td-text-primary);
+    line-height: 1.5;
+  }
+
+  /* ── Back button (.td-qa-btn-back) ───────────────────────────── */
+  /* Distinct, quieter treatment than the CTA — same .td-qa-btn chrome
+     but muted so it reads as "navigate back", not "primary action". */
+  .td-qa-btn-back {
+    color: var(--td-text-secondary);
+  }
+  .td-qa-btn-back:hover {
+    color: var(--td-text-primary);
+    border-color: rgba(255,255,255,0.18);
+  }
+
+  /* ── AI Suggestion Modal internals ──────────────────────────── */
+  /* The overlay wrapper (.ai-modal-overlay) + option states
+     (.ai-option / .selected / :hover) already have rules. The inner
+     structure below was previously styled only via inline styles; these
+     rules make it theme-consistent + survive FOUC / inline-style removal. */
+  .ai-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.60);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .ai-modal-card {
+    position: relative;
+    background: rgba(20, 24, 38, 0.92);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 12px;
+    padding: 24px;
+    max-width: 480px;
+    width: 90%;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 1001;
+  }
+  .ai-modal-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    transition: background 0.15s ease;
+  }
+  .ai-modal-close:hover { background: rgba(255,255,255,0.10); }
+  .ai-modal-close:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 2px; }
+  .ai-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .ai-modal-icon { font-size: 24px; }
+  .ai-modal-title {
+    margin: 0;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--td-text-primary);
+    line-height: 1.2;
+  }
+  .ai-modal-body { margin-bottom: 20px; }
+  .ai-options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .ai-option {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 8px;
+    padding: 12px;
+    color: var(--td-text-primary);
+    cursor: pointer;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    transition: all 0.2s ease;
+  }
+  /* The modal footer already relies on inline display:flex — normalize it. */
+  .ai-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+  }
+  /* Generate button reuses .td-qa-btn.td-qa-primary but needs its own
+     sizing since the markup inlines padding/font-size. */
+  #ai-generate-btn.td-qa-primary {
+    padding: 10px 20px;
+    font-size: 12px;
+    border-radius: 8px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
 </style>
 
 <script>
