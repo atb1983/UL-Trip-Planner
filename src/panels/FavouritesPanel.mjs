@@ -459,6 +459,59 @@
     if (nameInput) nameInput.focus();
   }
 
+  // ── Condensed view (rail panel) ────────────────────────────────────────
+  function _buildCondensedCard(x, idx) {
+    var p = x.place;
+    var name = (p && (p.name || p.locationName || p.city)) || 'Location';
+    var region = (p && p.region) || '';
+    var thumb = _thumbForPlace(p);
+    var cat = x.cat;
+    var accent = _accentForCat(cat);
+    var distStr = _distLabel(x.dist);
+    var cardId = (p && (p.id || p._id)) ? (p.id || p._id) : ('fav-' + idx);
+
+    return '<div class="fav-condensed-card" data-fav-card="' + _escAttr(cardId) + '" data-index="' + idx + '" role="button" tabindex="0">'
+      + '<span class="fav-cc-thumb" style="background:' + _heroForCat(cat) + '">' + _esc(thumb) + '</span>'
+      + '<div class="fav-cc-body">'
+      + '<div class="fav-cc-name">' + _esc(name) + '</div>'
+      + (region ? '<div class="fav-cc-meta">' + _esc(region) + '</div>' : '')
+      + '</div>'
+      + '<span class="fav-cc-cat" style="color:' + accent + '">' + _esc(cat) + '</span>'
+      + (distStr ? '<span class="fav-cc-dist">' + distStr + ' km</span>' : '<span class="fav-cc-dist fav-cc-dist-na">--</span>')
+      + '</div>';
+  }
+
+  function _buildCondensedView(raw, list) {
+    var total = _places.length;
+    var homeName = (_home && _home.name) || 'Your area';
+    var show = list.slice(0, 4);
+
+    var html = '<div class="fav-condensed-head">'
+      + '<div class="fav-condensed-title"><span class="fav-condensed-ico">⭐</span> <span data-i18n="favourites.condensed.title">Favourites</span></div>'
+      + '<div class="fav-condensed-sub"><span class="fav-hs-pin">📍</span> ' + _esc(homeName) + ' · ' + total + ' <span data-i18n="favourites.condensed.saved">saved</span></div>'
+      + '</div>';
+
+    html += '<div class="fav-condensed-list">';
+    if (show.length === 0) {
+      html += '<div class="fav-condensed-empty"><span class="fav-condensed-empty-ico">⭐</span>'
+        + '<div class="fav-condensed-empty-text" data-i18n="favourites.condensed.empty">No favourites yet</div></div>';
+    } else {
+      for (var i = 0; i < show.length; i++) html += _buildCondensedCard(show[i], i);
+    }
+    html += '</div>';
+
+    html += '<div class="fav-condensed-foot">'
+      + '<button type="button" class="fav-see-all-btn" data-fav-see-all>'
+      + '<span class="fav-see-all-inner">'
+      + '<span class="fav-see-all-label"><span data-i18n="favourites.condensed.seeAll">Open All</span> ' + total + ' <span data-i18n="favourites.condensed.favourite' + (total === 1 ? '' : 's') + '">favourite' + (total === 1 ? '' : 's') + '</span></span>'
+      + '</span>'
+      + '<span class="fav-see-all-arrow">→</span>'
+      + '</button>'
+      + '</div>';
+
+    return html;
+  }
+
   // ── Build full panel ────────────────────────────────────────────────────
   function _buildHtml(props) {
     var raw = _buildPlaceList();
@@ -468,6 +521,18 @@
     var designingContext = props && props.designingContext === true;
 
     var html = '<div class="fav-root" id="' + PANEL_ID + '">';
+
+    // ══════════════════════════════════════════════════════════════════
+    // CONDENSED — always rendered (CSS hides when .fullscreen active)
+    // ══════════════════════════════════════════════════════════════════
+    html += '<div class="sheet-condensed">';
+    html += _buildCondensedView(raw, list);
+    html += '</div>';
+
+    // ══════════════════════════════════════════════════════════════════
+    // FULL — always rendered (CSS reveals when .fullscreen active)
+    // ══════════════════════════════════════════════════════════════════
+    html += '<div class="sheet-full-only">';
 
     // Back-to-designer banner
     if (designingContext) {
@@ -550,6 +615,7 @@
     // ── Edit drawer ──
     html += _buildDrawerHtml();
 
+    html += '</div>'; // .sheet-full-only
     html += '</div>'; // .fav-root
     return { html: html, raw: raw, list: list };
   }
@@ -575,6 +641,17 @@
 
   // ── Event binding ───────────────────────────────────────────────────────
   function _bindEvents(slotEl, props, data) {
+    // ── See All (condensed view) — enters fullscreen via CSS toggle ────
+    var seeAllBtn = slotEl.querySelector('[data-fav-see-all]');
+    if (seeAllBtn) {
+      seeAllBtn.addEventListener('click', function () {
+        try {
+          var wrapper = slotEl.closest('.rail-sheet-wrapper');
+          if (wrapper) wrapper.classList.add('fullscreen');
+        } catch (_) {}
+      });
+    }
+
     // Search (debounced)
     var searchEl = slotEl.querySelector('#fav-search');
     if (searchEl) {
@@ -641,7 +718,17 @@
           }
           return;
         }
-        // Default: pin preview
+        // Condensed card: enter fullscreen + pin this card's preview.
+        var wrapper = slotEl.closest('.rail-sheet-wrapper');
+        var isFullView = wrapper && wrapper.classList.contains('fullscreen');
+        if (!isFullView) {
+          if (wrapper) wrapper.classList.add('fullscreen');
+          _pinnedId = card.dataset.favCard;
+          _renderPreview(slotEl, x);
+          return;
+        }
+
+        // Full-view card: toggle preview pin.
         if (_pinnedId === card.dataset.favCard) { _pinnedId = null; _clearPreview(slotEl); }
         else { _pinnedId = card.dataset.favCard; _renderPreview(slotEl, x); }
       });
@@ -920,6 +1007,29 @@
       '.btn.primary{background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border-color:rgba(16,185,129,.3)}',
       '.btn.danger{color:#f87171;border-color:rgba(239,68,68,.20)}',
       '.btn.danger:hover{background:rgba(239,68,68,.10)}',
+      /* ── Condensed view (rail / inspector sidebar) ── */
+      '.fav-condensed-head { padding: 14px 16px 8px; flex-shrink: 0; }',
+      '.fav-condensed-title { font-family: "Outfit", sans-serif; font-weight: 850; font-size: 16px; display: flex; align-items: center; gap: 8px; }',
+      '.fav-condensed-ico { font-size: 20px; }',
+      '.fav-condensed-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 3px; }',
+      '.fav-condensed-list { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 0 16px; overflow-y: auto; }',
+      '.fav-condensed-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; cursor: pointer; transition: all 0.15s ease; border: 1px solid transparent; }',
+      '.fav-condensed-card:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.06); }',
+      '.fav-cc-thumb { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }',
+      '.fav-cc-body { flex: 1; min-width: 0; }',
+      '.fav-cc-name { font-weight: 700; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.fav-cc-meta { font-size: 10px; color: var(--text-secondary, #94a3b8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+      '.fav-cc-cat { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; flex-shrink: 0; }',
+      '.fav-cc-dist { font-size: 10px; color: var(--text-tertiary, #64748b); flex-shrink: 0; }',
+      '.fav-cc-dist-na { font-style: italic; }',
+      '.fav-condensed-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; color: var(--text-tertiary, #64748b); font-size: 11px; }',
+      '.fav-condensed-empty-ico { font-size: 28px; opacity: 0.5; }',
+      '.fav-condensed-foot { padding: 12px 16px 16px; flex-shrink: 0; }',
+      '.fav-see-all-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border: 1px solid rgba(245,158,11,0.3); border-radius: var(--radius-sm, 8px); background: rgba(245,158,11,0.08); color: var(--warning, #f59e0b); font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.15s ease; }',
+      '.fav-see-all-btn:hover { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.5); }',
+      '.fav-see-all-label { font-family: "Outfit", sans-serif; font-weight: 800; }',
+      '.fav-see-all-arrow { font-size: 16px; transition: transform 0.15s ease; }',
+      '.fav-see-all-btn:hover .fav-see-all-arrow { transform: translateX(3px); }',
       '.hidden{display:none!important}'
     ].join('\n');
     document.head.appendChild(style);
@@ -958,7 +1068,7 @@
   var FavouritesPanel = {
     mount: mount,
     unmount: unmount,
-    refresh: mount,
+    refresh: function () { /* CSS handles fullscreen toggle */ },
     getContent: function (props) { return _buildHtml(props).html; }
   };
 

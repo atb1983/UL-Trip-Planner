@@ -748,18 +748,16 @@
         if (discoverBtn.disabled) return;
         discoverBtn.disabled = true;
         discoverBtn.classList.add('dp-hero-cta-loading');
-        var done = function () {
+        // Brief delay for visual feedback, then sync-refresh.
+        // _softRefresh re-reads places via _readPlaces() which tries
+        // FavoritePlacesRepository synchronously (no await), then
+        // falls back to localStorage. Never hangs unlike the async
+        // appDataStore.refresh() → repo.getAll() MongoDB path.
+        setTimeout(function () {
           discoverBtn.disabled = false;
           discoverBtn.classList.remove('dp-hero-cta-loading');
           _softRefresh(container);
-        };
-        try {
-          if (window.appDataStore && typeof window.appDataStore.refresh === 'function') {
-            window.appDataStore.refresh().then(done).catch(done);
-          } else {
-            done();
-          }
-        } catch (_) { done(); }
+        }, 400);
       });
     }
 
