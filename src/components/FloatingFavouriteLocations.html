@@ -44,6 +44,7 @@
     display: none;
     cursor: default;
   }
+
   #floating-favourite-locations-widget.fw-visible {
     display: block;
   }
@@ -61,16 +62,23 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
-  .ffl-header:active { cursor: grabbing; }
-  .ffl-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .ffl-header:active {
+    cursor: grabbing;
+  }
+
+  .ffl-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
 
   .ffl-pill {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
   }
+
   .ffl-title {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 750;
     font-size: 12px;
     text-transform: uppercase;
@@ -98,15 +106,21 @@
     transition: color 0.2s ease, background 0.2s ease;
     flex-shrink: 0;
   }
+
   .ffl-pin-btn:hover {
     color: rgba(255, 255, 255, 0.8);
     background: rgba(255, 255, 255, 0.06);
   }
+
   .ffl-pin-btn:focus-visible {
     outline: 2px solid #f59e0b;
     outline-offset: 2px;
   }
-  .ffl-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+
+  .ffl-pin-btn.is-pinned {
+    color: #f59e0b;
+    transform: rotate(-15deg);
+  }
 
   .ffl-body {
     padding: 12px 14px 6px;
@@ -138,6 +152,7 @@
     border-radius: 10px;
     transition: background 0.15s ease, border-color 0.15s ease;
   }
+
   .ffl-item:hover {
     background: rgba(255, 255, 255, 0.06);
     border-color: rgba(245, 158, 11, 0.25);
@@ -193,18 +208,22 @@
     transition: color 0.2s ease, background 0.2s ease;
     font-family: inherit;
   }
+
   .ffl-btn:hover {
     color: rgba(255, 255, 255, 0.85);
     background: rgba(255, 255, 255, 0.08);
   }
+
   .ffl-btn:focus-visible {
     outline: 2px solid #f59e0b;
     outline-offset: 2px;
   }
+
   .ffl-btn-use:hover {
     color: #06b6d4;
     background: rgba(6, 182, 212, 0.12);
   }
+
   .ffl-btn-del:hover {
     color: #ff7675;
     background: rgba(255, 118, 117, 0.12);
@@ -226,13 +245,18 @@
     transition: opacity 0.2s ease;
     border-radius: 0 0 14px 0;
   }
+
   #floating-favourite-locations-widget:hover .ffl-resize-handle,
   #floating-favourite-locations-widget.fw-dragging .ffl-resize-handle {
     opacity: 1;
   }
-  .ffl-resize-handle:hover { background: rgba(245, 158, 11, 0.12); }
+
+  .ffl-resize-handle:hover {
+    background: rgba(245, 158, 11, 0.12);
+  }
 
   @media (prefers-reduced-motion: reduce) {
+
     #floating-favourite-locations-widget,
     .ffl-pin-btn,
     .ffl-resize-handle,
@@ -243,18 +267,11 @@
   }
 </style>
 
-<aside id="floating-favourite-locations-widget"
-       class="fw-widget"
-       role="complementary"
-       aria-label="Favourite Locations">
+<aside id="floating-favourite-locations-widget" class="fw-widget" role="complementary" aria-label="Favourite Locations">
   <div class="ffl-header fw-header">
     <span class="ffl-pill" aria-hidden="true">⭐</span>
-    <h3 class="ffl-title"
-        data-i18n="dashboard.favouriteLocations.title">FAVOURITE LOCATIONS</h3>
-    <button class="ffl-pin-btn fw-pin-btn"
-            type="button"
-            title="Pin widget position"
-            aria-label="Pin widget position">
+    <h3 class="ffl-title" data-i18n="dashboard.favouriteLocations.title">FAVOURITE LOCATIONS</h3>
+    <button class="ffl-pin-btn fw-pin-btn" type="button" title="Pin widget position" aria-label="Pin widget position">
       <span aria-hidden="true">📌</span>
     </button>
   </div>
@@ -265,161 +282,159 @@
     <div id="ffl-list" class="ffl-list hidden"></div>
   </div>
 
-  <div id="ffl-resize-handle"
-       class="ffl-resize-handle fw-resize-handle"
-       title="Drag to resize"
-       aria-label="Drag to resize widget">
+  <div id="ffl-resize-handle" class="ffl-resize-handle fw-resize-handle" title="Drag to resize"
+    aria-label="Drag to resize widget">
     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
     </svg>
   </div>
 </aside>
 
 <script>
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function esc(str) {
-    return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  function fmtCoord(v) {
-    if (typeof v !== 'number') return '—';
-    return v.toFixed(4);
-  }
-
-  function useLocation(name, lat, lon) {
-    if (typeof window.globalSelectLocation === 'function') {
-      window.globalSelectLocation(name, lat, lon);
-    }
-  }
-
-  function deleteFavourite(name) {
-    if (!name) return;
-    if (!confirm('Remove "' + name + '" from favourites?')) return;
-    if (typeof window.API !== 'undefined' && window.API.rpc) {
-      window.API.rpc('deleteFavoritePlace', name).then(function() {
-        render();
-      }).catch(function(err) {
-        console.error('[FFL] deleteFavoritePlace failed:', err);
-      });
-    }
-  }
-
-  function render() {
-    var listEl = document.getElementById('ffl-list');
-    var emptyEl = document.getElementById('ffl-empty');
-    var loadingEl = document.getElementById('ffl-loading');
-    if (!listEl) return;
-
-    if (loadingEl) loadingEl.classList.add('hidden');
-
-    if (typeof window.API === 'undefined' || !window.API.rpc) {
-      if (emptyEl) { emptyEl.textContent = 'Favourites unavailable'; emptyEl.classList.remove('hidden'); }
-      return;
+    function esc(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    window.API.rpc('getFavoritePlaces').then(function(data) {
-      var places = [];
-      if (Array.isArray(data)) places = data;
-      else if (data && Array.isArray(data.places)) places = data.places;
+    function fmtCoord(v) {
+      if (typeof v !== 'number') return '—';
+      return v.toFixed(4);
+    }
 
-      if (places.length === 0) {
-        listEl.innerHTML = '';
-        listEl.classList.add('hidden');
-        if (emptyEl) emptyEl.classList.remove('hidden');
+    function useLocation(name, lat, lon) {
+      if (typeof window.globalSelectLocation === 'function') {
+        window.globalSelectLocation(name, lat, lon);
+      }
+    }
+
+    function deleteFavourite(name) {
+      if (!name) return;
+      if (!confirm('Remove "' + name + '" from favourites?')) return;
+      if (typeof window.API !== 'undefined' && window.API.rpc) {
+        window.API.rpc('deleteFavoritePlace', name).then(function () {
+          render();
+        }).catch(function (err) {
+          console.error('[FFL] deleteFavoritePlace failed:', err);
+        });
+      }
+    }
+
+    function render() {
+      var listEl = document.getElementById('ffl-list');
+      var emptyEl = document.getElementById('ffl-empty');
+      var loadingEl = document.getElementById('ffl-loading');
+      if (!listEl) return;
+
+      if (loadingEl) loadingEl.classList.add('hidden');
+
+      if (typeof window.API === 'undefined' || !window.API.rpc) {
+        if (emptyEl) { emptyEl.textContent = 'Favourites unavailable'; emptyEl.classList.remove('hidden'); }
         return;
       }
 
-      if (emptyEl) emptyEl.classList.add('hidden');
-      listEl.classList.remove('hidden');
+      window.API.rpc('getFavoritePlaces').then(function (data) {
+        var places = [];
+        if (Array.isArray(data)) places = data;
+        else if (data && Array.isArray(data.places)) places = data.places;
 
-      var html = '';
-      places.forEach(function(p) {
-        var name = esc(p.name || p.placeName || 'Unnamed');
-        var lat = p.lat != null ? p.lat : (p.coords && p.coords.lat);
-        var lon = p.lon != null ? p.lon : (p.coords && p.coords.lon);
-        html +=
-          '<div class="ffl-item" data-fav-name="' + name + '">' +
+        if (places.length === 0) {
+          listEl.innerHTML = '';
+          listEl.classList.add('hidden');
+          if (emptyEl) emptyEl.classList.remove('hidden');
+          return;
+        }
+
+        if (emptyEl) emptyEl.classList.add('hidden');
+        listEl.classList.remove('hidden');
+
+        var html = '';
+        places.forEach(function (p) {
+          var name = esc(p.name || p.placeName || 'Unnamed');
+          var lat = p.lat != null ? p.lat : (p.coords && p.coords.lat);
+          var lon = p.lon != null ? p.lon : (p.coords && p.coords.lon);
+          html +=
+            '<div class="ffl-item" data-fav-name="' + name + '">' +
             '<span class="ffl-item-icon" aria-hidden="true">⭐</span>' +
             '<div class="ffl-item-info">' +
-              '<div class="ffl-item-name">' + name + '</div>' +
-              '<div class="ffl-item-coords">' + fmtCoord(lat) + ', ' + fmtCoord(lon) + '</div>' +
+            '<div class="ffl-item-name">' + name + '</div>' +
+            '<div class="ffl-item-coords">' + fmtCoord(lat) + ', ' + fmtCoord(lon) + '</div>' +
             '</div>' +
             '<div class="ffl-item-actions">' +
-              '<button class="ffl-btn ffl-btn-use" type="button" title="Use this location" aria-label="Use ' + name + '" data-lat="' + (lat || '') + '" data-lon="' + (lon || '') + '" data-name="' + name + '">📍</button>' +
-              '<button class="ffl-btn ffl-btn-del" type="button" title="Remove from favourites" aria-label="Delete ' + name + '" data-name="' + name + '">🗑️</button>' +
+            '<button class="ffl-btn ffl-btn-use" type="button" title="Use this location" aria-label="Use ' + name + '" data-lat="' + (lat || '') + '" data-lon="' + (lon || '') + '" data-name="' + name + '">📍</button>' +
+            '<button class="ffl-btn ffl-btn-del" type="button" title="Remove from favourites" aria-label="Delete ' + name + '" data-name="' + name + '">🗑️</button>' +
             '</div>' +
-          '</div>';
-      });
-
-      listEl.innerHTML = html;
-
-      listEl.querySelectorAll('.ffl-btn-use').forEach(function(btn) {
-        btn.addEventListener('click', function(e) {
-          e.stopPropagation();
-          useLocation(btn.dataset.name, parseFloat(btn.dataset.lat), parseFloat(btn.dataset.lon));
+            '</div>';
         });
-      });
 
-      listEl.querySelectorAll('.ffl-btn-del').forEach(function(btn) {
-        btn.addEventListener('click', function(e) {
-          e.stopPropagation();
-          deleteFavourite(btn.dataset.name);
+        listEl.innerHTML = html;
+
+        listEl.querySelectorAll('.ffl-btn-use').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            useLocation(btn.dataset.name, parseFloat(btn.dataset.lat), parseFloat(btn.dataset.lon));
+          });
         });
-      });
-    }).catch(function(err) {
-      console.error('[FFL] getFavoritePlaces failed:', err);
-      if (emptyEl) { emptyEl.textContent = 'Failed to load favourites'; emptyEl.classList.remove('hidden'); }
-      if (loadingEl) loadingEl.classList.add('hidden');
-    });
-  }
 
-  function init() {
-    var widget = document.getElementById('floating-favourite-locations-widget');
-    if (!widget) return;
-
-    render();
-
-    var headerEl = document.querySelector('.db-content-header');
-    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
-
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.init({
-        widget: '#floating-favourite-locations-widget',
-        header: '.ffl-header',
-        resizeHandle: '#ffl-resize-handle',
-        pinButton: '.ffl-pin-btn',
-        accent: '#f59e0b',
-        namespace: 'ffl_widget',
-        defaultSize: 300,
-        minSize: 240,
-        maxSize: 420,
-        keepSquare: false,
-        defaultPinned: true,
-        defaultTop: 1080,
-        defaultRight: 16,
-        minTop: minTop,
-        boundary: '.db-content-workspace'
+        listEl.querySelectorAll('.ffl-btn-del').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            deleteFavourite(btn.dataset.name);
+          });
+        });
+      }).catch(function (err) {
+        console.error('[FFL] getFavoritePlaces failed:', err);
+        if (emptyEl) { emptyEl.textContent = 'Failed to load favourites'; emptyEl.classList.remove('hidden'); }
+        if (loadingEl) loadingEl.classList.add('hidden');
       });
     }
 
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.initVisibility({ widget: widget });
+    function init() {
+      var widget = document.getElementById('floating-favourite-locations-widget');
+      if (!widget) return;
+
+      render();
+
+      var headerEl = document.querySelector('.db-content-header');
+      var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
+
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.init({
+          widget: '#floating-favourite-locations-widget',
+          header: '.ffl-header',
+          resizeHandle: '#ffl-resize-handle',
+          pinButton: '.ffl-pin-btn',
+          accent: '#f59e0b',
+          namespace: 'ffl_widget',
+          defaultSize: 300,
+          minSize: 240,
+          maxSize: 420,
+          keepSquare: false,
+          defaultPinned: true,
+          defaultTop: 1080,
+          defaultRight: 16,
+          minTop: minTop,
+          boundary: '.db-content-workspace'
+        });
+      }
+
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.initVisibility({ widget: widget });
+      }
     }
-  }
 
-  // Expose refresh so external callers can re-render.
-  window.globalRefreshFloatingFavouriteLocations = function() {
-    render();
-  };
+    // Expose refresh so external callers can re-render.
+    window.globalRefreshFloatingFavouriteLocations = function () {
+      render();
+    };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
 </script>

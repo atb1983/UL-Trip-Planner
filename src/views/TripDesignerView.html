@@ -44,11 +44,14 @@
   .td-canvas-map-card {
     max-width: 420px;
   }
+
   /* 1-col collapse at <1180px fills the canvas — covers every viewport
      below 1180px including the narrow-mobile belt, so a separate
      @media (max-width: 720px) is no longer needed. */
   @media (max-width: 1180px) {
-    .td-canvas-map-card { max-width: 100%; }
+    .td-canvas-map-card {
+      max-width: 100%;
+    }
   }
 
   /* ── Canvas Trip Summary placeholder ────────────────────────── */
@@ -57,8 +60,11 @@
   .td-canvas-summary-card {
     max-width: 420px;
   }
+
   @media (max-width: 1180px) {
-    .td-canvas-summary-card { max-width: 100%; }
+    .td-canvas-summary-card {
+      max-width: 100%;
+    }
   }
 
   /* ── 2-column canvas grid (mirror of mockup .canvas + .inspector) ── */
@@ -71,17 +77,20 @@
      on long intrinsic content (activity names, location strings).
      The 420px side column matches proposal/trip_designer_mockup.html
      line 57's `grid-template-columns: 56px 1fr 420px` so the inspector
-     column proportion is preserved 1:1. */  .td-canvas-grid {
-      display: grid;
-      grid-template-columns: 56px 1fr 420px;
-      gap: 16px;
-      align-items: start;
-    }
+     column proportion is preserved 1:1. */
+  .td-canvas-grid {
+    display: grid;
+    grid-template-columns: 56px 1fr 420px;
+    gap: 16px;
+    align-items: start;
+  }
+
   .td-canvas-forms {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
+
   /* position: sticky keeps the side panel visible while the user scrolls
      long forms. Top offset 14px matches the wrapper's top padding. */
   .td-canvas-side {
@@ -92,12 +101,18 @@
     position: sticky;
     top: 14px;
   }
+
   /* Below 1180px the mockup collapses to 1 column — forms stack on top,
      side panel flows below. Sticky positioning becomes irrelevant
      (whole layout scrolls linearly) so we drop it. */
   @media (max-width: 1180px) {
-    .td-canvas-grid { grid-template-columns: 64px 1fr; }
-    .td-canvas-side { display: none; }
+    .td-canvas-grid {
+      grid-template-columns: 64px 1fr;
+    }
+
+    .td-canvas-side {
+      display: none;
+    }
   }
 
   /* ── Trip Designer view wrapper + scoped design tokens ────────── */
@@ -107,7 +122,8 @@
      mirror proposal/trip_designer_mockup.html :root so the view's visual
      character matches the mockup precisely even when theme.css is
      loaded (which has slightly drifted hex values for purple / cyan /
-     success — see proposal/styles/theme.css vs the mockup's tokens). */  .tripdesigner-view {
+     success — see proposal/styles/theme.css vs the mockup's tokens). */
+  .tripdesigner-view {
     --td-accent: #06b6d4;
     --td-accent-blue: #3b82f6;
     --td-accent-purple: #a78bfa;
@@ -117,8 +133,8 @@
     --td-text-primary: #f8fafc;
     --td-text-secondary: #94a3b8;
     --td-text-tertiary: #64748b;
-    --td-border: rgba(255,255,255,0.09);
-    --td-border-strong: rgba(255,255,255,0.14);
+    --td-border: rgba(255, 255, 255, 0.09);
+    --td-border-strong: rgba(255, 255, 255, 0.14);
     --td-glass: rgba(12, 20, 40, 0.65);
     --td-glass-strong: rgba(7, 10, 19, 0.82);
     --td-radius-sm: 8px;
@@ -126,10 +142,10 @@
     --td-radius-lg: 16px;
     --td-radius-xl: 20px;
     --td-bg-dark: #0b0f19;
-    --td-shadow-card: 0 8px 32px rgba(0,0,0,0.35), inset 0 1px 1px rgba(255,255,255,0.04);
-    --td-shadow-hover: 0 12px 30px rgba(6,182,212,0.14);
+    --td-shadow-card: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+    --td-shadow-hover: 0 12px 30px rgba(6, 182, 212, 0.14);
 
-    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-family: 'Sora', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 
@@ -141,29 +157,30 @@
     box-sizing: border-box;
 
     background:
-      radial-gradient(circle at 18% 14%, rgba(167,139,250,0.06) 0%, transparent 40%),
-      radial-gradient(circle at 82% 86%, rgba(6,182,212,0.05) 0%, transparent 44%),
-      radial-gradient(circle at 50% 50%, rgba(59,130,246,0.03) 0%, transparent 60%);
+      radial-gradient(circle at 18% 14%, rgba(167, 139, 250, 0.06) 0%, transparent 40%),
+      radial-gradient(circle at 82% 86%, rgba(6, 182, 212, 0.05) 0%, transparent 44%),
+      radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.03) 0%, transparent 60%);
   }
 
   /* ── Designer card header (planning mode) ────────────────────────── */
   .designer-card {
     background:
-      linear-gradient(135deg, rgba(167,139,250,0.10) 0%, rgba(6,182,212,0.04) 50%, transparent 100%),
+      linear-gradient(135deg, rgba(167, 139, 250, 0.10) 0%, rgba(6, 182, 212, 0.04) 50%, transparent 100%),
       var(--td-glass-strong);
-    border: 1px solid rgba(255,255,255,0.11);
+    border: 1px solid rgba(255, 255, 255, 0.11);
     border-radius: var(--td-radius-xl);
     padding: 20px 24px;
     box-shadow:
-      0 24px 60px rgba(0,0,0,0.5),
-      0 8px 24px rgba(167,139,250,0.06),
-      inset 0 1px 1px rgba(255,255,255,0.06);
+      0 24px 60px rgba(0, 0, 0, 0.5),
+      0 8px 24px rgba(167, 139, 250, 0.06),
+      inset 0 1px 1px rgba(255, 255, 255, 0.06);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     position: relative;
     overflow: hidden;
     margin-bottom: 14px;
   }
+
   /* Purple→cyan→blue top-line gradient signals "planning" state (mockup). */
   .designer-card::before {
     content: '';
@@ -171,22 +188,28 @@
     inset: 0 0 auto 0;
     height: 5px;
     background: linear-gradient(90deg,
-      var(--td-accent-purple) 0%,
-      var(--td-accent) 50%,
-      var(--td-accent-blue) 100%);
+        var(--td-accent-purple) 0%,
+        var(--td-accent) 50%,
+        var(--td-accent-blue) 100%);
     opacity: 0.95;
-    box-shadow: 0 0 18px rgba(167,139,250,0.4);
+    box-shadow: 0 0 18px rgba(167, 139, 250, 0.4);
   }
+
   .designer-card .row1 {
     display: flex;
     align-items: center;
     gap: 14px;
     padding-bottom: 12px;
   }
-  .designer-card .peak { font-size: 28px; line-height: 1; }
+
+  .designer-card .peak {
+    font-size: 28px;
+    line-height: 1;
+  }
+
   .designer-card h1 {
     margin: 0;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 22px;
     letter-spacing: -0.2px;
@@ -196,6 +219,7 @@
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
+
   .designer-card .sub {
     font-family: 'Inter', system-ui, sans-serif;
     font-size: 11.5px;
@@ -203,6 +227,7 @@
     margin-top: 3px;
     line-height: 1.4;
   }
+
   .designer-card .quick-acts {
     margin-left: auto;
     display: flex;
@@ -218,6 +243,7 @@
     flex-wrap: nowrap;
     justify-content: flex-end;
   }
+
   /* Narrow-viewport polish (matches the 720px breakpoint used by
      .td-crew-grid / .td-radio-grid further down). When .row1 has
      wrapped because the canvas is too narrow, give .quick-acts the
@@ -227,7 +253,12 @@
      net for the ~720→~330px viewport belt where 5 × ~60px + 4 ×
      8px = ~330px still exceeds the available width. */
   @media (max-width: 720px) {
-    .designer-card .quick-acts { width: 100%; flex-wrap: wrap; justify-content: flex-start; margin-left: 0; }
+    .designer-card .quick-acts {
+      width: 100%;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      margin-left: 0;
+    }
   }
 
   /* ── Quick-action buttons (.td-qa-btn is mockup .qa-btn equivalent) ── */
@@ -237,14 +268,14 @@
      to 10/14 and add min-height: 44px while keeping the mockup's
      compact-typography feel. font-size: 11px keeps the text readable. */
   .td-qa-btn {
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     color: var(--td-text-secondary);
     border-radius: 8px;
     padding: 7px 12px;
     font-size: 10px;
     font-weight: 700;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     letter-spacing: 0.5px;
     text-transform: uppercase;
     display: inline-flex;
@@ -254,40 +285,46 @@
     cursor: pointer;
     transition: all 0.15s ease;
   }
+
   .td-qa-btn:focus-visible {
     outline: 2px solid var(--td-accent);
     outline-offset: 2px;
   }
+
   .td-qa-btn:hover {
     color: var(--td-text-primary);
-    border-color: rgba(255,255,255,0.22);
-    background: rgba(255,255,255,0.09);
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.09);
     transform: translateY(-1px);
   }
+
   .td-qa-primary {
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     color: #fff;
     font-weight: 800;
-    box-shadow: 0 4px 16px rgba(16,185,129,0.35), 0 0 0 1px rgba(16,185,129,0.2);
-    border-color: rgba(16,185,129,0.30);
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35), 0 0 0 1px rgba(16, 185, 129, 0.2);
+    border-color: rgba(16, 185, 129, 0.30);
     padding: 8px 16px;
     font-size: 11px;
   }
+
   .td-qa-primary:hover {
     filter: brightness(1.10);
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(16,185,129,0.45);
+    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
   }
+
   .td-qa-primary:focus-visible {
     outline: 2px solid var(--td-text-primary);
     outline-offset: 2px;
   }
+
   .td-qa-primary:disabled,
   .td-qa-primary[aria-disabled="true"] {
-    background: rgba(255,255,255,0.04);
+    background: rgba(255, 255, 255, 0.04);
     color: var(--td-text-tertiary);
     box-shadow: none;
-    border-color: rgba(255,255,255,0.06);
+    border-color: rgba(255, 255, 255, 0.06);
     cursor: not-allowed;
     filter: none;
     transform: none;
@@ -298,9 +335,10 @@
     position: relative;
     display: inline-block;
   }
+
   .td-more-btn {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     color: var(--td-text-secondary);
     border-radius: 8px;
     padding: 6px 10px;
@@ -309,13 +347,15 @@
     cursor: pointer;
     transition: all 0.15s ease;
   }
+
   .td-more-btn:hover,
   .td-more-btn:focus-visible {
     color: var(--td-text-primary);
-    border-color: rgba(255,255,255,0.20);
-    background: rgba(255,255,255,0.08);
+    border-color: rgba(255, 255, 255, 0.20);
+    background: rgba(255, 255, 255, 0.08);
     outline: none;
   }
+
   .td-more-menu,
   .td-more-dropdown {
     display: none;
@@ -325,13 +365,14 @@
     z-index: 100;
     min-width: 170px;
     background: var(--td-glass-strong, rgba(7, 10, 19, 0.92));
-    border: 1px solid var(--td-border-strong, rgba(255,255,255,0.12));
+    border: 1px solid var(--td-border-strong, rgba(255, 255, 255, 0.12));
     border-radius: var(--td-radius, 12px);
     padding: 6px;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.05);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.05);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
+
   .td-more.open .td-more-menu,
   .td-more.open .td-more-dropdown,
   .td-more-menu.show,
@@ -340,6 +381,7 @@
     flex-direction: column;
     gap: 2px;
   }
+
   .td-more-item {
     background: transparent;
     border: none;
@@ -357,9 +399,10 @@
     transition: all 0.12s ease;
     font-family: inherit;
   }
+
   .td-more-item:hover,
   .td-more-item:focus-visible {
-    background: rgba(6,182,212,0.12);
+    background: rgba(6, 182, 212, 0.12);
     color: var(--td-text-primary);
     outline: none;
   }
@@ -368,19 +411,21 @@
   .td-custom-pack {
     margin-top: 10px;
     padding: 12px;
-    background: rgba(0,0,0,0.25);
-    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 10px;
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
+
   .td-custom-pack-row {
     display: flex;
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
   }
+
   .td-custom-label {
     font-size: 10px;
     font-weight: 800;
@@ -388,12 +433,13 @@
     text-transform: uppercase;
     color: var(--td-text-secondary);
   }
+
   .td-custom-name {
     flex: 1;
     min-width: 140px;
     height: 38px;
-    background: rgba(0,0,0,0.3);
-    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 8px;
     padding: 0 10px;
     color: var(--td-text-primary);
@@ -402,14 +448,16 @@
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
+
   .td-custom-name:focus {
     border-color: var(--td-accent);
-    box-shadow: 0 0 0 3px rgba(6,182,212,0.12);
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
   }
+
   .td-custom-intensity {
     height: 38px;
-    background: rgba(15,23,42,0.8);
-    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 8px;
     padding: 0 10px;
     color: var(--td-text-primary);
@@ -419,11 +467,13 @@
     cursor: pointer;
     transition: border-color 0.15s ease;
   }
+
   .td-custom-intensity:focus-visible {
     border-color: var(--td-accent);
     outline: 2px solid var(--td-accent);
     outline-offset: 1px;
   }
+
   .td-custom-hint {
     display: flex;
     align-items: center;
@@ -432,6 +482,7 @@
     color: var(--td-text-secondary);
     line-height: 1.4;
   }
+
   .td-custom-hint-icon {
     color: var(--td-warning);
     font-size: 12px;
@@ -440,8 +491,8 @@
   /* ── Add Destination CTA button (.td-loc-icon-btn#td-add-dest) ───── */
   #td-add-dest,
   .td-add-dest-btn {
-    background: rgba(6,182,212,0.06);
-    border: 1px dashed rgba(6,182,212,0.30);
+    background: rgba(6, 182, 212, 0.06);
+    border: 1px dashed rgba(6, 182, 212, 0.30);
     color: var(--td-accent);
     padding: 8px 12px;
     border-radius: 8px;
@@ -451,13 +502,15 @@
     cursor: pointer;
     transition: all 0.15s ease;
   }
+
   #td-add-dest:hover,
   .td-add-dest-btn:hover {
-    background: rgba(6,182,212,0.14);
+    background: rgba(6, 182, 212, 0.14);
     border-color: var(--td-accent);
     color: #fff;
     transform: translateY(-1px);
   }
+
   #td-add-dest:focus-visible,
   .td-add-dest-btn:focus-visible {
     outline: 2px solid var(--td-accent);
@@ -470,12 +523,14 @@
     height: 32px;
     margin-top: 8px;
   }
+
   .td-wx-spark svg {
     display: block;
     width: 100%;
     height: 100%;
     overflow: visible;
   }
+
   .td-wx-spark .line {
     fill: none;
     stroke: var(--td-accent, #06b6d4);
@@ -483,6 +538,7 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+
   .td-wx-spark .hi-dot {
     fill: var(--td-accent, #06b6d4);
     r: 3.5;
@@ -497,21 +553,26 @@
     background: rgba(245, 158, 11, 0.14);
     border: 1px solid rgba(245, 158, 11, 0.55);
     color: #fbbf24;
-    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25), inset 0 1px 1px rgba(255,255,255,0.04);
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.04);
     transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
   }
+
   .td-qa-btn.confirm-mode:hover {
     background: rgba(245, 158, 11, 0.22);
     border-color: rgba(245, 158, 11, 0.75);
     color: #fcd34d;
   }
+
   .td-qa-btn.confirm-mode:focus-visible {
     outline: 2px solid #fbbf24;
     outline-offset: 2px;
   }
+
   /* Respect reduced-motion preferences per AGENTS.md §a11y. */
   @media (prefers-reduced-motion: reduce) {
-    .td-qa-btn.confirm-mode { transition: none; }
+    .td-qa-btn.confirm-mode {
+      transition: none;
+    }
   }
 
   /* ── Status strip (.td-strip) + chips (.td-chip) ────────────────── */
@@ -521,40 +582,49 @@
     gap: 8px;
     flex-wrap: wrap;
     padding-top: 12px;
-    border-top: 1px dashed rgba(255,255,255,0.06);
+    border-top: 1px dashed rgba(255, 255, 255, 0.06);
   }
-  .td-strip > .td-chip { padding: 5px 12px; }
+
+  .td-strip>.td-chip {
+    padding: 5px 12px;
+  }
+
   .td-chip {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     padding: 4px 9px;
     border-radius: 20px;
     font-size: 10.5px;
     font-weight: 700;
     color: var(--td-text-secondary);
   }
+
   .td-chip.complete {
-    background: rgba(16,185,129,0.10);
-    border-color: rgba(16,185,129,0.30);
+    background: rgba(16, 185, 129, 0.10);
+    border-color: rgba(16, 185, 129, 0.30);
     color: var(--td-success);
   }
+
   .td-chip.incomplete {
-    background: rgba(245,158,11,0.10);
-    border-color: rgba(245,158,11,0.30);
+    background: rgba(245, 158, 11, 0.10);
+    border-color: rgba(245, 158, 11, 0.30);
     color: var(--td-warning);
   }
+
   .td-chip .dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
   }
+
   .td-chip.complete .dot {
     background: var(--td-success);
-    box-shadow: 0 0 6px rgba(16,185,129,0.6);
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
   }
+
   .td-chip.incomplete .dot {
     background: var(--td-warning);
   }
@@ -568,21 +638,26 @@
        the mockup's bar+text rhythm; 6px puts the unit on the visual baseline
        used by the chip row + label copy. */
     height: 6px;
-    background: rgba(255,255,255,0.05);
+    background: rgba(255, 255, 255, 0.05);
     border-radius: 99px;
     overflow: hidden;
     position: relative;
-  }  .td-progress .bar {
-    position: absolute; inset: 0 0 0 0;
+  }
+
+  .td-progress .bar {
+    position: absolute;
+    inset: 0 0 0 0;
     /* PR-TD.4: multi-threshold gradient matching mockup's .progress-bar */
     background: linear-gradient(90deg,
-      var(--td-success) 0%, var(--td-success) 85%,
-      var(--td-warning) 85%, var(--td-warning) 95%,
-      var(--td-critical) 95%);
-    box-shadow: 0 0 10px rgba(6,182,212,0.5);
+        var(--td-success) 0%, var(--td-success) 85%,
+        var(--td-warning) 85%, var(--td-warning) 95%,
+        var(--td-critical) 95%);
+    box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
     transition: width 0.3s ease, right 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
-    width: 0; right: auto;
+    width: 0;
+    right: auto;
   }
+
   /* T.10 — when all required fields are filled, JS drops the `.complete`
      class on the .td-progress host; this rule flips the bar from the
      cyan→blue "in-progress" gradient to a solid success-green that matches
@@ -591,15 +666,17 @@
      (proposal/trip_designer_mockup.html lines 167-171). */
   .td-progress.complete .bar {
     background: linear-gradient(90deg, var(--td-success) 0%, var(--td-success) 100%);
-    box-shadow: 0 0 10px rgba(16,185,129,0.55);
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
   }
+
   .td-progress-num {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 11px;
     color: var(--td-text-primary);
     margin-right: 8px;
   }
+
   .td-progress-label {
     /* T.10 — font-size 9px→10px + no uppercase to match the mockup's
        .progress-text (proposal/trip_designer_mockup.html:177-180).
@@ -621,14 +698,15 @@
     display: flex;
     gap: 8px;
     padding-top: 12px;
-    border-top: 1px dashed rgba(255,255,255,0.06);
+    border-top: 1px dashed rgba(255, 255, 255, 0.06);
     margin-top: 12px;
   }
+
   .td-preset {
     flex: 1;
     padding: 10px 8px;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.07);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
     cursor: pointer;
     transition: all 0.18s ease;
@@ -639,70 +717,91 @@
     color: var(--td-text-primary);
     text-align: center;
   }
+
   .td-preset:hover {
-    background: rgba(6,182,212,0.08);
-    border-color: rgba(6,182,212,0.3);
+    background: rgba(6, 182, 212, 0.08);
+    border-color: rgba(6, 182, 212, 0.3);
     transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(6,182,212,0.1);
+    box-shadow: 0 6px 18px rgba(6, 182, 212, 0.1);
   }
-  .td-preset .pi { font-size: 18px; }
+
+  .td-preset .pi {
+    font-size: 18px;
+  }
+
   .td-preset .pn {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 10px;
     letter-spacing: 0.4px;
     text-transform: uppercase;
     color: var(--td-text-primary);
   }
+
   .td-preset .pd {
     font-family: 'Inter', system-ui, sans-serif;
     font-size: 9px;
     color: var(--td-text-tertiary);
     font-weight: 600;
   }
+
   .td-preset.active {
-    background: rgba(167,139,250,0.12);
-    border-color: rgba(167,139,250,0.45);
-    box-shadow: 0 0 0 1px rgba(167,139,250,0.2), 0 4px 14px rgba(167,139,250,0.1);
+    background: rgba(167, 139, 250, 0.12);
+    border-color: rgba(167, 139, 250, 0.45);
+    box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.2), 0 4px 14px rgba(167, 139, 250, 0.1);
   }
-  .td-preset.active .pn { color: var(--td-accent-purple); }
+
+  .td-preset.active .pn {
+    color: var(--td-accent-purple);
+  }
+
   .td-preset.ai-preset {
-    background: rgba(167,139,250,0.07);
-    border-color: rgba(167,139,250,0.25);
+    background: rgba(167, 139, 250, 0.07);
+    border-color: rgba(167, 139, 250, 0.25);
     border-style: dashed;
   }
+
   .td-preset.ai-preset:hover {
-    background: rgba(167,139,250,0.14);
-    border-color: rgba(167,139,250,0.5);
+    background: rgba(167, 139, 250, 0.14);
+    border-color: rgba(167, 139, 250, 0.5);
     border-style: solid;
   }
-  .td-preset.ai-preset .pn { color: var(--td-accent-purple); }
+
+  .td-preset.ai-preset .pn {
+    color: var(--td-accent-purple);
+  }
 
   /* ── Form sections (.td-form-section) ──────────────────────────── */
-   .td-form-section {
-     background: linear-gradient(160deg, rgba(22,32,56,0.68) 0%, rgba(10,18,36,0.78) 100%);
-     border: 1px solid var(--td-border);
-     border-radius: var(--td-radius-lg);
-     padding: 18px;
-     box-shadow: var(--td-shadow-card);
-     backdrop-filter: blur(18px);
-     -webkit-backdrop-filter: blur(18px);
-     position: relative;
-     overflow: hidden;
-     margin-bottom: 14px;
-     transition: border-color 0.2s ease, box-shadow 0.2s ease;
-   }
-   .td-form-section::before {
-     content: '';
-     position: absolute; top: 0; left: 0; right: 0;
-     height: 2px;
-     background: linear-gradient(90deg, rgba(167,139,250,0.5), rgba(6,182,212,0.3), transparent 70%);
-     border-radius: 16px 16px 0 0;
-   }
-   .td-form-section:focus-within {
-     border-color: rgba(167,139,250,0.3);
-     box-shadow: var(--td-shadow-card), 0 0 0 3px rgba(167,139,250,0.06);
-   }
+  .td-form-section {
+    background: linear-gradient(160deg, rgba(22, 32, 56, 0.68) 0%, rgba(10, 18, 36, 0.78) 100%);
+    border: 1px solid var(--td-border);
+    border-radius: var(--td-radius-lg);
+    padding: 18px;
+    box-shadow: var(--td-shadow-card);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 14px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .td-form-section::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, rgba(167, 139, 250, 0.5), rgba(6, 182, 212, 0.3), transparent 70%);
+    border-radius: 16px 16px 0 0;
+  }
+
+  .td-form-section:focus-within {
+    border-color: rgba(167, 139, 250, 0.3);
+    box-shadow: var(--td-shadow-card), 0 0 0 3px rgba(167, 139, 250, 0.06);
+  }
+
   .td-form-section .sec-h {
     display: flex;
     align-items: center;
@@ -713,40 +812,44 @@
        adding/editing one rule can't accidentally double-spacing. */
     margin-bottom: 14px;
   }
+
   /* Section body wrapper — fixes the "missing gap" between field groups
      inside each form section (WHERE / WHAT / CONDITIONS use this class
      in TripDesignerView.mjs). Restores the 12px rhythm that was lost when
      the rule was previously removed as dead code. Scoped to .td-form-
      section descendants so accidental matches elsewhere in the codebase
      don't pull in 12px gaps unexpectedly. */
-   .td-form-section > .td-section-body {
-     display: flex;
-     flex-direction: column;
-     gap: 12px;
-   }
+  .td-form-section>.td-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
   .td-form-section .sec-h .num {
     width: 24px;
     height: 24px;
     border-radius: 50%;
     background: linear-gradient(135deg, var(--td-accent-purple) 0%, var(--td-accent) 100%);
     color: #fff;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 11px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 10px rgba(167,139,250,0.35);
+    box-shadow: 0 0 10px rgba(167, 139, 250, 0.35);
     flex-shrink: 0;
   }
+
   .td-form-section .sec-h .title {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 11px;
     letter-spacing: 1.4px;
     text-transform: uppercase;
     color: var(--td-text-primary);
   }
+
   /* Per TripDesignerView.mjs, the section badge is a <span>, NOT a
      <button> — it has no click handler, just `.complete` / text-content
      written by tdRefreshCompletion. So cursor: pointer would lie about
@@ -759,38 +862,40 @@
     letter-spacing: 0.8px;
     padding: 2px 7px;
     border-radius: 99px;
-    background: rgba(167,139,250,0.10);
-    border: 1px solid rgba(167,139,250,0.30);
+    background: rgba(167, 139, 250, 0.10);
+    border: 1px solid rgba(167, 139, 250, 0.30);
     color: var(--td-accent-purple);
     text-transform: uppercase;
     transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
   }
+
   /* NEW (was missing): success-tinted complete variant per mockup. */
   .td-form-section .sec-h .badge.complete {
-    background: rgba(16,185,129,0.10);
-    border-color: rgba(16,185,129,0.30);
+    background: rgba(16, 185, 129, 0.10);
+    border-color: rgba(16, 185, 129, 0.30);
     color: var(--td-success);
   }
+
   /* TODO(p3x-optional-badge): parked CSS rule — no DOM currently matches
      because tdRefreshCompletion only toggles `.complete`, never
      `.optional`. Will activate when destination/duration optional-badge
      logic lands. Greppable via `grep -n 'TODO(p3x'`. */
   .td-form-section .sec-h .badge.optional {
-    background: rgba(255,255,255,0.04);
-    border-color: rgba(255,255,255,0.08);
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
     color: var(--td-text-secondary);
   }
 
   /* ── Field labels (.td-field-label) ───────────────────────────── */
-   .td-field-label {
-     display: block;
-     font-size: 10px;
-     font-weight: 800;
-     letter-spacing: 1.2px;
-     text-transform: uppercase;
-     color: var(--td-text-secondary);
-     margin-bottom: 8px;
-   }
+  .td-field-label {
+    display: block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--td-text-secondary);
+    margin-bottom: 8px;
+  }
 
   /* ── Location inputs (.td-location-input-wrap / .td-location-input) ─ */
   .td-location-input-wrap {
@@ -798,10 +903,11 @@
     gap: 8px;
     align-items: center;
   }
+
   .td-location-input {
     flex: 1;
-    background: rgba(0,0,0,0.30);
-    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(0, 0, 0, 0.30);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 10px;
     padding: 12px 14px;
     color: var(--td-text-primary);
@@ -816,29 +922,40 @@
     text-align: left;
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
   }
+
   .td-location-input:hover {
-    border-color: rgba(255,255,255,0.20);
-    background: rgba(0,0,0,0.40);
+    border-color: rgba(255, 255, 255, 0.20);
+    background: rgba(0, 0, 0, 0.40);
   }
+
   .td-location-input:focus-within {
     border-color: var(--td-accent);
-    box-shadow: 0 0 0 3px rgba(6,182,212,0.10);
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.10);
   }
+
   /* Location input validation states — matching mockup .valid/.validating/.invalid */
   .td-location-input.valid {
     border-color: var(--td-success);
-    box-shadow: 0 0 0 3px rgba(16,185,129,0.15);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
   }
+
   .td-location-input.validating {
     border-color: var(--td-warning);
-    box-shadow: 0 0 0 3px rgba(245,158,11,0.15);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
   }
+
   .td-location-input.invalid {
     border-color: var(--td-critical);
-    box-shadow: 0 0 0 3px rgba(239,68,68,0.15);
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
   }
+
   /* Inline elements inside location-input — matching mockup .li-ico/.li-val/.li-check */
-  .td-li-ico { font-size: 16px; flex-shrink: 0; opacity: 0.7; }
+  .td-li-ico {
+    font-size: 16px;
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+
   .td-li-val {
     flex: 1;
     background: transparent;
@@ -851,15 +968,33 @@
     min-width: 0;
     padding: 0;
   }
-  .td-li-val::placeholder { color: var(--td-text-tertiary); font-weight: 500; }
-  .td-li-check { font-size: 14px; color: var(--td-success); font-weight: 700; flex-shrink: 0; }
-  .td-location-msg { font-size: 11px; color: var(--td-critical); padding: 4px 0 0 4px; line-height: 1.4; }
+
+  .td-li-val::placeholder {
+    color: var(--td-text-tertiary);
+    font-weight: 500;
+  }
+
+  .td-li-check {
+    font-size: 14px;
+    color: var(--td-success);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .td-location-msg {
+    font-size: 11px;
+    color: var(--td-critical);
+    padding: 4px 0 0 4px;
+    line-height: 1.4;
+  }
+
   /* Location helper buttons — 30×30px icon buttons matching mockup */
   .td-loc-icon-btn {
-    width: 30px; height: 30px;
+    width: 30px;
+    height: 30px;
     border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.08);
-    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
     color: var(--td-text-secondary);
     font-size: 14px;
     cursor: pointer;
@@ -870,13 +1005,19 @@
     padding: 0;
     transition: all 0.15s ease;
   }
-  .td-loc-icon-btn:hover { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.20); color: var(--td-text-primary); }
+
+  .td-loc-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.20);
+    color: var(--td-text-primary);
+  }
+
   /* ── Icon button (.td-icon-btn) — focused variant + hover ──── */
   .td-icon-btn {
     width: 44px;
     height: 44px;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 10px;
     display: flex;
     align-items: center;
@@ -887,10 +1028,12 @@
     flex-shrink: 0;
     color: var(--td-text-primary);
   }
+
   .td-icon-btn:hover {
-    background: rgba(6,182,212,0.12);
-    border-color: rgba(6,182,212,0.30);
+    background: rgba(6, 182, 212, 0.12);
+    border-color: rgba(6, 182, 212, 0.30);
   }
+
   .td-icon-btn:focus-visible {
     outline: 2px solid var(--td-accent);
     outline-offset: 2px;
@@ -900,8 +1043,8 @@
   .td-loc-icon-btn {
     width: 38px;
     height: 38px;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 8px;
     display: flex;
     align-items: center;
@@ -914,11 +1057,13 @@
     padding: 0;
     line-height: 1;
   }
+
   .td-loc-icon-btn:hover {
-    background: rgba(6,182,212,0.15);
-    border-color: rgba(6,182,212,0.35);
+    background: rgba(6, 182, 212, 0.15);
+    border-color: rgba(6, 182, 212, 0.35);
     transform: scale(1.05);
   }
+
   .td-loc-icon-btn:focus-visible {
     outline: 2px solid var(--td-accent);
     outline-offset: 2px;
@@ -926,31 +1071,70 @@
 
   /* ── Validate button (T.1 — explicit reverse-geocode on click) ──── */
   /* PR-TD.3: ⋯ more menu — matching mockup's .hero-more-btn/.hero-more-menu */
-  .td-more { position: relative; display: inline-flex; }
+  .td-more {
+    position: relative;
+    display: inline-flex;
+  }
+
   .td-more-btn {
-    width: 38px; height: 38px; border-radius: 10px;
-    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-    color: var(--td-text-secondary); font-size: 14px;
-    display: inline-flex; align-items: center; justify-content: center;
-    cursor: pointer; transition: all 0.15s ease;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--td-text-secondary);
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
     font-family: inherit;
   }
-  .td-more-btn:hover { color: var(--td-text-primary); border-color: rgba(255,255,255,0.18); }
-  .td-more-menu {
-    position: absolute; top: calc(100% + 6px); right: 0; z-index: 50;
-    background: rgba(15,23,42,0.96); border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 10px; padding: 6px; min-width: 180px;
-    box-shadow: 0 12px 30px rgba(0,0,0,0.5); display: none;
+
+  .td-more-btn:hover {
+    color: var(--td-text-primary);
+    border-color: rgba(255, 255, 255, 0.18);
   }
-  .td-more-menu.open { display: block; }
+
+  .td-more-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 50;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 6px;
+    min-width: 180px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    display: none;
+  }
+
+  .td-more-menu.open {
+    display: block;
+  }
+
   .td-more-item {
-    display: flex; align-items: center; gap: 8px;
-    width: 100%; padding: 8px 10px; border-radius: 8px;
-    background: transparent; border: none; color: var(--td-text-primary);
-    font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: transparent;
+    border: none;
+    color: var(--td-text-primary);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
     text-align: left;
   }
-  .td-more-item:hover { background: rgba(255,255,255,0.06); }
+
+  .td-more-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
 
   /* ── Activity picker (.td-activity-grid / .td-activity-opt) ──── */
   .td-activity-grid {
@@ -958,9 +1142,10 @@
     grid-template-columns: repeat(6, 1fr);
     gap: 8px;
   }
+
   .td-activity-opt {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.07);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
     padding: 14px 6px;
     text-align: center;
@@ -968,40 +1153,59 @@
     transition: all 0.18s ease;
     color: var(--td-text-primary);
   }
+
   .td-activity-opt:hover {
-    border-color: rgba(255,255,255,0.22);
-    background: rgba(255,255,255,0.06);
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.06);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   }
+
   .td-activity-opt:focus-visible {
     outline: 2px solid var(--td-accent);
     outline-offset: 2px;
   }
+
   .td-activity-opt[aria-checked="true"] {
-    background: rgba(6,182,212,0.12);
-    border-color: rgba(6,182,212,0.55);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.35), inset 0 1px 1px rgba(255,255,255,0.06), 0 4px 14px rgba(6,182,212,0.1);
+    background: rgba(6, 182, 212, 0.12);
+    border-color: rgba(6, 182, 212, 0.55);
+    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.06), 0 4px 14px rgba(6, 182, 212, 0.1);
     transform: translateY(-1px);
   }
-  .td-activity-opt .ai { font-size: 26px; margin-bottom: 5px; }
+
+  .td-activity-opt .ai {
+    font-size: 26px;
+    margin-bottom: 5px;
+  }
+
   .td-activity-opt .an {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800; font-size: 10px;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 10px;
     color: var(--td-text-primary);
     letter-spacing: 0.3px;
   }
+
   .td-activity-opt .al {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-size: 8px;
     font-weight: 800;
     letter-spacing: 0.8px;
     margin-top: 3px;
     text-transform: uppercase;
   }
-  .al.low  { color: #34d399; }
-  .al.mod  { color: #fbbf24; }
-  .al.high { color: #f87171; }
+
+  .al.low {
+    color: #34d399;
+  }
+
+  .al.mod {
+    color: #fbbf24;
+  }
+
+  .al.high {
+    color: #f87171;
+  }
 
   /* ── Crew picker (.td-crew-row / .td-crew-grid / .td-crew-opt) ─ */
   .td-crew-row {
@@ -1009,21 +1213,23 @@
     gap: 10px;
     align-items: center;
   }
+
   .td-crew-grid {
     flex: 1;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
+
   .td-crew-opt {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.07);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
     padding: 14px;
     text-align: center;
     cursor: pointer;
     transition: all 0.18s ease;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 700;
     font-size: 12px;
     display: flex;
@@ -1032,16 +1238,22 @@
     gap: 7px;
     color: var(--td-text-primary);
   }
+
   .td-crew-opt:hover {
-    border-color: rgba(6,182,212,0.3);
-    background: rgba(6,182,212,0.06);
+    border-color: rgba(6, 182, 212, 0.3);
+    background: rgba(6, 182, 212, 0.06);
     transform: translateY(-1px);
   }
-  .td-crew-opt:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 2px; }
+
+  .td-crew-opt:focus-visible {
+    outline: 2px solid var(--td-accent);
+    outline-offset: 2px;
+  }
+
   .td-crew-opt[aria-checked="true"] {
-    background: rgba(6,182,212,0.12);
-    border-color: rgba(6,182,212,0.55);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.3), 0 4px 14px rgba(6,182,212,0.1);
+    background: rgba(6, 182, 212, 0.12);
+    border-color: rgba(6, 182, 212, 0.55);
+    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.3), 0 4px 14px rgba(6, 182, 212, 0.1);
     color: #22d3ee;
   }
 
@@ -1051,28 +1263,32 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
+
   .td-form-input {
     width: 100%;
     height: 46px;
-    background: rgba(0,0,0,0.32);
-    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 10px;
     color: var(--td-text-primary);
     font-size: 13px;
     font-weight: 600;
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     padding: 0 14px;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
+
   .td-form-input:focus {
     border-color: var(--td-accent);
-    box-shadow: 0 0 0 3px rgba(6,182,212,0.12);
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
   }
+
   .td-form-input::-webkit-calendar-picker-indicator {
     filter: invert(0.7) brightness(1.4);
     cursor: pointer;
   }
+
   /* Date hint — sunrise/sunset under the start-date input (matches mockup). */
   .td-date-hint {
     font-size: 10px;
@@ -1080,19 +1296,22 @@
     margin-top: 6px;
     letter-spacing: 0.3px;
   }
+
   .td-slider-row {
     display: flex;
     align-items: center;
     gap: 12px;
   }
+
   .td-slider {
     flex: 1;
     height: 6px;
-    background: rgba(255,255,255,0.06);
+    background: rgba(255, 255, 255, 0.06);
     border-radius: 99px;
     position: relative;
     cursor: pointer;
   }
+
   .td-slider .thumb {
     position: absolute;
     left: 50%;
@@ -1102,13 +1321,15 @@
     height: 18px;
     border-radius: 50%;
     background: var(--td-accent);
-    box-shadow: 0 0 0 4px rgba(6,182,212,0.18), 0 0 12px rgba(6,182,212,0.5);
+    box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.18), 0 0 12px rgba(6, 182, 212, 0.5);
     cursor: grab;
     transition: transform 0.1s ease, box-shadow 0.15s ease;
   }
+
   .td-slider:hover .thumb {
-    box-shadow: 0 0 0 6px rgba(6,182,212,0.22), 0 0 14px rgba(6,182,212,0.55);
+    box-shadow: 0 0 0 6px rgba(6, 182, 212, 0.22), 0 0 14px rgba(6, 182, 212, 0.55);
   }
+
   .td-slider .fill {
     position: absolute;
     left: 0;
@@ -1119,6 +1340,7 @@
     border-radius: 99px;
     transition: width 0.2s ease;
   }
+
   .td-slider-days {
     display: flex;
     justify-content: space-between;
@@ -1129,14 +1351,16 @@
     text-transform: uppercase;
     color: var(--td-text-tertiary);
   }
+
   .td-duration-val {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 18px;
     color: var(--td-accent);
     min-width: 60px;
     text-align: right;
   }
+
   .td-duration-lbl {
     font-size: 9px;
     color: var(--td-text-tertiary);
@@ -1152,9 +1376,10 @@
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
+
   .td-radio-opt {
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 10px;
     padding: 14px 12px;
     text-align: center;
@@ -1163,25 +1388,40 @@
     position: relative;
     color: var(--td-text-primary);
   }
-  .td-radio-opt:hover { border-color: rgba(255,255,255,0.20); }
-  .td-radio-opt:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 2px; }
-  .td-radio-opt[aria-checked="true"] {
-    background: rgba(6,182,212,0.10);
-    border-color: rgba(6,182,212,0.50);
-    box-shadow: 0 0 0 1px rgba(6,182,212,0.40), inset 0 1px 1px rgba(255,255,255,0.04);
+
+  .td-radio-opt:hover {
+    border-color: rgba(255, 255, 255, 0.20);
   }
-  .td-radio-opt .ri { font-size: 22px; margin-bottom: 4px; }
+
+  .td-radio-opt:focus-visible {
+    outline: 2px solid var(--td-accent);
+    outline-offset: 2px;
+  }
+
+  .td-radio-opt[aria-checked="true"] {
+    background: rgba(6, 182, 212, 0.10);
+    border-color: rgba(6, 182, 212, 0.50);
+    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.40), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+  }
+
+  .td-radio-opt .ri {
+    font-size: 22px;
+    margin-bottom: 4px;
+  }
+
   .td-radio-opt .rn {
     font-weight: 800;
     font-size: 12px;
     color: var(--td-text-primary);
   }
+
   .td-radio-opt .rd {
     font-size: 9.5px;
     color: var(--td-text-secondary);
     margin-top: 3px;
     line-height: 1.4;
   }
+
   .td-plugin-badge {
     display: inline-flex;
     align-items: center;
@@ -1190,16 +1430,16 @@
     font-weight: 800;
     padding: 2px 6px;
     border-radius: 4px;
-    background: rgba(255,255,255,0.05);
+    background: rgba(255, 255, 255, 0.05);
     color: var(--td-text-secondary);
-    border: 1px solid rgba(255,255,255,0.10);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     margin-top: 8px;
   }
 
   /* ── Validation hint (.td-hint) ─────────────────────────────── */
   .td-hint {
-    background: rgba(6,182,212,0.06);
-    border: 1px solid rgba(6,182,212,0.18);
+    background: rgba(6, 182, 212, 0.06);
+    border: 1px solid rgba(6, 182, 212, 0.18);
     border-radius: 8px;
     padding: 8px 11px;
     font-size: 11px;
@@ -1208,16 +1448,25 @@
     gap: 8px;
     align-items: center;
   }
-  .td-hint .h-ico { font-size: 14px; }
+
+  .td-hint .h-ico {
+    font-size: 14px;
+  }
+
   .td-hint.warning {
-    background: rgba(245,158,11,0.06);
-    border-color: rgba(245,158,11,0.20);
+    background: rgba(245, 158, 11, 0.06);
+    border-color: rgba(245, 158, 11, 0.20);
   }
-  .td-hint.warning .h-ico { color: var(--td-warning); }
+
+  .td-hint.warning .h-ico {
+    color: var(--td-warning);
+  }
+
   .td-hint.success {
-    background: rgba(16,185,129,0.06);
-    border-color: rgba(16,185,129,0.20);
+    background: rgba(16, 185, 129, 0.06);
+    border-color: rgba(16, 185, 129, 0.20);
   }
+
   .td-hint a,
   .td-hint #td-add-key {
     /* WCAG 2.5.8 (target size, level AA): 24×24 minimum. The plaintext
@@ -1243,10 +1492,11 @@
        WCAG 2.5.8 target-size satisfied. */
     min-height: 24px;
   }
+
   .td-hint #td-add-key:hover,
   .td-hint #td-add-key:focus-visible {
     color: var(--td-accent-blue);
-    background: rgba(6,182,212,0.10);
+    background: rgba(6, 182, 212, 0.10);
     outline: none;
   }
 
@@ -1258,7 +1508,7 @@
     padding: 0;
     margin: -1px;
     overflow: hidden;
-    clip: rect(0,0,0,0);
+    clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
   }
@@ -1273,6 +1523,7 @@
     min-height: 100%;
     box-sizing: border-box;
   }
+
   .td-insp-card {
     background: var(--td-glass-strong);
     border: 1px solid var(--td-border);
@@ -1282,29 +1533,36 @@
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
+
   .td-insp-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin-bottom: 12px;
   }
+
   .td-insp-head .h {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  .td-insp-head .h .emoji { font-size: 16px; }
+
+  .td-insp-head .h .emoji {
+    font-size: 16px;
+  }
+
   .td-insp-head .h .title {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 11px;
     letter-spacing: 1.2px;
     text-transform: uppercase;
     color: var(--td-text-primary);
   }
+
   .td-insp-head .ic {
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     padding: 3px 9px;
     border-radius: 99px;
     font-size: 9.5px;
@@ -1313,23 +1571,27 @@
     text-transform: uppercase;
     color: var(--td-text-secondary);
   }
-  .td-insp-head .ic.accent { color: var(--td-accent); }
+
+  .td-insp-head .ic.accent {
+    color: var(--td-accent);
+  }
 
   /* ── Map preview (.td-insp-map + .map-pin + .map-overlay) ────── */
   /* 5-layer atmospheric background (matches mockup .map-preview). */
   .td-insp-map {
     height: 180px;
     border-radius: 12px;
-    border: 1px solid rgba(255,255,255,0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     background:
-      linear-gradient(135deg, rgba(6,182,212,0.08) 0%, transparent 70%),
-      repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 40px),
-      repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 40px),
-      radial-gradient(ellipse at 50% 50%, rgba(16,185,129,0.12) 0%, transparent 60%),
+      linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, transparent 70%),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 40px),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 40px),
+      radial-gradient(ellipse at 50% 50%, rgba(16, 185, 129, 0.12) 0%, transparent 60%),
       #0b0f19;
     position: relative;
     overflow: hidden;
   }
+
   .map-pin {
     position: absolute;
     top: 50%;
@@ -1339,13 +1601,14 @@
     height: 32px;
     border-radius: 50%;
     background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
-    box-shadow: 0 4px 16px rgba(6,182,212,0.5), 0 0 0 4px rgba(6,182,212,0.18);
+    box-shadow: 0 4px 16px rgba(6, 182, 212, 0.5), 0 0 0 4px rgba(6, 182, 212, 0.18);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 14px;
     color: white;
   }
+
   .map-pin::after {
     content: '';
     position: absolute;
@@ -1356,13 +1619,14 @@
     height: 16px;
     background: linear-gradient(to bottom, var(--td-accent), transparent);
   }
+
   .map-overlay {
     position: absolute;
     bottom: 8px;
     left: 8px;
     right: 8px;
-    background: rgba(15,23,42,0.85);
-    border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 8px;
     padding: 6px 10px;
     font-size: 10px;
@@ -1371,6 +1635,7 @@
     justify-content: space-between;
     align-items: center;
   }
+
   .map-overlay .mo-l {
     font-weight: 700;
     color: var(--td-text-primary);
@@ -1382,47 +1647,60 @@
     flex-direction: column;
     gap: 8px;
   }
+
   .td-insp-summary-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 9px 11px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.04);
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.04);
     border-radius: 10px;
     transition: border-color 0.2s ease, background 0.2s ease;
   }
+
   .td-insp-summary-row.complete {
-    background: rgba(16,185,129,0.06);
-    border-color: rgba(16,185,129,0.18);
+    background: rgba(16, 185, 129, 0.06);
+    border-color: rgba(16, 185, 129, 0.18);
   }
+
   /* NEW (was missing): dashed border on incomplete rows per mockup. */
   .td-insp-summary-row.incomplete {
     border-style: dashed;
   }
+
   .td-insp-summary-row .sr-l {
     display: flex;
     align-items: center;
     gap: 8px;
     font-size: 11px;
   }
+
   .td-insp-summary-row .sr-ico {
     font-size: 14px;
     width: 18px;
     text-align: center;
   }
+
   .td-insp-summary-row .sr-name {
     font-weight: 700;
     color: var(--td-text-primary);
   }
+
   .td-insp-summary-row .sr-val {
     font-size: 11px;
     color: var(--td-text-secondary);
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 600;
   }
-  .td-insp-summary-row .sr-status { font-size: 11px; }
-  .td-insp-summary-row.complete .sr-name { color: var(--td-text-primary); }
+
+  .td-insp-summary-row .sr-status {
+    font-size: 11px;
+  }
+
+  .td-insp-summary-row.complete .sr-name {
+    color: var(--td-text-primary);
+  }
 
   /* ── Forecast glance grid + cells ──────────────────────── */
   .td-insp-fc-grid {
@@ -1430,14 +1708,16 @@
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
+
   .td-insp-fc-cell {
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.04);
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.04);
     border-radius: 10px;
     padding: 10px;
     text-align: center;
     transition: border-color 0.2s ease;
   }
+
   .fc-k {
     font-size: 9px;
     color: var(--td-text-tertiary);
@@ -1445,14 +1725,19 @@
     letter-spacing: 1px;
     text-transform: uppercase;
   }
+
   .fc-v {
-    font-family: 'Outfit', sans-serif;
+    font-family: 'Sora', sans-serif;
     font-weight: 850;
     font-size: 16px;
     color: var(--td-accent);
     margin-top: 2px;
   }
-  .fc-v.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+  .fc-v.mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
   .fc-u {
     font-size: 11px;
     color: var(--td-text-secondary);
@@ -1465,23 +1750,25 @@
      — so the user can read carry-weight zones at a glance. */
   .td-insp-wt-bar {
     height: 6px;
-    background: rgba(255,255,255,0.05);
+    background: rgba(255, 255, 255, 0.05);
     border-radius: 99px;
     overflow: hidden;
     position: relative;
     margin-top: 10px;
   }
+
   .td-insp-wt-bar .fill {
     position: absolute;
     inset: 0;
     background:
       linear-gradient(90deg,
-        var(--td-success)  0%, var(--td-success)  78%,
-        var(--td-warning)  78%, var(--td-warning) 90%,
+        var(--td-success) 0%, var(--td-success) 78%,
+        var(--td-warning) 78%, var(--td-warning) 90%,
         var(--td-critical) 90%, var(--td-critical) 100%);
     border-radius: inherit;
     transition: width 0.4s ease;
   }
+
   .td-insp-wt-labels {
     display: flex;
     justify-content: space-between;
@@ -1495,6 +1782,7 @@
 
   /* ── Reduced-motion + small-screen responsive ───────────── */
   @media (prefers-reduced-motion: reduce) {
+
     .tripdesigner-view *,
     .tripdesigner-view *::before,
     .tripdesigner-view *::after {
@@ -1517,704 +1805,850 @@
     border-radius: 0 0 8px 0;
     text-decoration: none;
   }
+
   .td-skip-link:focus-visible {
     left: 0;
     outline: 2px solid #fff;
     outline-offset: 2px;
   }
-/* @media print styles were removed because the view doesn't print. */
+
+  /* @media print styles were removed because the view doesn't print. */
 
   /* The mockup collapses to 2 columns and hides inspector at 1180px.
      Inspector visibility is owned by the shell (#shell-inspector width
      toggling) — we only adjust the view-internal grid behavior here. */
   @media (max-width: 1180px) {
-    .td-activity-grid { grid-template-columns: repeat(3, 1fr); }
-    .td-form-row { grid-template-columns: 1fr; }
+    .td-activity-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .td-form-row {
+      grid-template-columns: 1fr;
+    }
   }
+
   @media (max-width: 720px) {
-    .td-activity-grid { grid-template-columns: repeat(2, 1fr); }
-    .td-crew-grid { grid-template-columns: 1fr; }
-  /* Crew member avatars & list */
-  .crew-members {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 8px;
-  }
-  .crew-member {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    cursor: pointer;
-    position: relative;
-    transition: transform 0.2s ease;
-  }
-  .crew-member:hover {
-    transform: scale(1.05);
-  }
-  .crew-member .avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    font-size: 16px;
-    transition: all 0.2s ease;
-    border: 2px solid transparent;
-  }
-  .crew-member.selected .avatar {
-    border-color: var(--td-accent-purple, #a78bfa);
-    box-shadow: 0 0 12px rgba(167, 139, 250, 0.4);
-  }
-  .crew-member .name {
-    font-size: 11px;
-    margin-top: 4px;
-    font-weight: 700;
-    color: var(--td-text-secondary);
-  }
-  .crew-member.selected .name {
-    color: #fff;
-  }
-  .crew-member .weight {
-    font-size: 9px;
-    color: var(--td-text-tertiary);
-    font-family: monospace;
-  }
-  .crew-member .check {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    background: var(--td-accent-purple, #a78bfa);
-    color: #000;
-    font-size: 8px;
-    font-weight: 900;
-    border-radius: 50%;
-    width: 14px;
-    height: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
+    .td-activity-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
 
-  /* Quick Info Chips */
-  .when-quick-info {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-  }
-  .quick-chip {
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 20px;
-    padding: 6px 12px;
-    font-size: 11px;
-    color: #fff;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.2s ease;
-  }
-  .quick-chip:hover {
-    background: rgba(255,255,255,0.08);
-    border-color: rgba(255,255,255,0.2);
-  }
-  .quick-chip.active {
-    background: rgba(6, 182, 212, 0.15);
-    border-color: var(--td-accent, #06b6d4);
-    box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
-  }
+    .td-crew-grid {
+      grid-template-columns: 1fr;
+    }
 
-  /* AI Suggestion Modal styles */
-  .ai-modal-overlay {
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-  }
-  .ai-option {
-    border: 1px solid rgba(255,255,255,0.1);
-    transition: all 0.2s ease;
-  }
-  .ai-option:hover {
-    background: rgba(255,255,255,0.08) !important;
-    border-color: rgba(255,255,255,0.2) !important;
-  }
-  .ai-option.selected {
-    background: rgba(167, 139, 250, 0.25) !important;
-    border-color: var(--td-accent-purple, #a78bfa) !important;
-    box-shadow: 0 0 12px rgba(167, 139, 250, 0.3);
-  }
+    /* Crew member avatars & list */
+    .crew-members {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 8px;
+    }
 
-  /* ── Trip preview sentence (mockup .trip-preview) ────────────── */
-  .trip-preview {
-    font-size: 12px;
-    color: var(--td-text-secondary);
-    margin-top: 6px;
-    line-height: 1.4;
-    min-height: 18px;
-    transition: color 0.2s ease;
-    animation: tpFadeIn 0.5s ease-out;
-  }
-  @keyframes tpFadeIn {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .trip-preview .tp-accent { color: var(--td-accent); font-weight: 700; }
+    .crew-member {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.2s ease;
+    }
 
-  /* ── Location input validation states (mockup) ──────────────── */
-  .td-location-input.valid {
-    border-color: var(--td-success);
-    box-shadow: 0 0 0 3px rgba(16,185,129,0.15);
-  }
-  .td-location-input.validating {
-    border-color: var(--td-warning);
-    box-shadow: 0 0 0 3px rgba(245,158,11,0.15);
-  }
-  .td-location-input.invalid {
-    border-color: var(--td-critical);
-    box-shadow: 0 0 0 3px rgba(239,68,68,0.15);
-  }
+    .crew-member:hover {
+      transform: scale(1.05);
+    }
 
-  /* ── PR-TD.3: Rail step navigation ──────────────────────────────── */
-  .td-rail {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0;
-    padding: 8px 2px;
-    background: rgba(0,0,0,0.2);
-    border-right: 1px solid rgba(255,255,255,0.06);
-    border-radius: 12px 0 0 12px;
-    min-width: 56px;
-    flex-shrink: 0;
-  }
-  .td-rail-step {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 8px 4px;
-    cursor: pointer;
-    position: relative;
-    width: 100%;
-    transition: all 0.15s ease;
-    border-radius: 10px;
-    outline: none;
-  }
-  .td-rail-step:hover {
-    background: rgba(255,255,255,0.05);
-  }
-  .td-rail-step:focus-visible {
-    outline: 2px solid var(--accent, #06b6d4);
-    outline-offset: 2px;
-  }
-  .td-rail-step.completed { opacity: 0.9; }
-  .td-rail-step.active { opacity: 1; }
-  .td-rail-step.active::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 8px;
-    bottom: 8px;
-    width: 3px;
-    border-radius: 99px;
-    background: var(--accent, #06b6d4);
-    box-shadow: 0 0 8px rgba(6,182,212,0.6);
-  }
-  .td-rail-step-num {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #3b82f6) 100%);
-    color: #fff;
-    font-family: 'Outfit', sans-serif;
-    font-weight: 850;
-    font-size: 14px;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    position: relative;
-    z-index: 1;
-    border: 2px solid transparent;
-    transition: all 0.2s ease;
-  }
-  .td-rail-step.completed .td-rail-step-num {
-    background: transparent;
-    border: 2px solid var(--success, #10b981);
-    color: var(--success, #10b981);
-  }
-  .td-rail-step.active .td-rail-step-num {
-    box-shadow: 0 0 0 4px rgba(6,182,212,0.25), 0 0 20px rgba(6,182,212,0.5);
-  }
-  .td-rail-step.incomplete .td-rail-step-num {
-    background: transparent;
-    border: 2px solid var(--warning, #f59e0b);
-    color: var(--warning, #f59e0b);
-  }
-  .td-rail-step-title {
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: var(--text-secondary, #94a3b8);
-    text-align: center;
-    line-height: 1.2;
-    transition: color 0.15s;
-  }
-  .td-rail-step.completed .td-rail-step-title {
-    color: var(--text-primary, #f8fafc);
-  }
-  .td-rail-step.active .td-rail-step-title {
-    color: var(--accent, #06b6d4);
-    font-weight: 900;
-  }
-  .td-rail-step.incomplete .td-rail-step-title {
-    color: var(--warning, #f59e0b);
-  }
-  .td-rail-step-check {
-    position: absolute;
-    top: -3px;
-    right: -3px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--success, #10b981);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 9px;
-    color: #fff;
-    font-weight: 900;
-    border: 2px solid var(--td-bg-dark, #0b0f19);
-    box-shadow: 0 0 6px rgba(16,185,129,0.4);
-    opacity: 0;
-    transition: opacity 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
-  }
-  .td-rail-step.completed .td-rail-step-check {
-    opacity: 1;
-  }
-  .td-rail-step.incomplete .td-rail-step-check {
-    opacity: 1;
-    background: var(--warning, #f59e0b);
-    box-shadow: 0 0 6px rgba(245,158,11,0.4);
-  }
+    .crew-member .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      transition: all 0.2s ease;
+      border: 2px solid transparent;
+    }
 
-  .td-rail-path {
-    width: 2px;
-    height: 18px;
-    min-height: 18px;
-    flex: 0 0 auto;
-    background: rgba(255,255,255,0.08);
-    border-radius: 99px;
-    margin: 0;
-    transition: background 0.3s ease;
-  }
-  .td-rail-path.completed {
-    background: linear-gradient(180deg, var(--success, #10b981) 0%, var(--accent, #06b6d4) 100%);
-    box-shadow: 0 0 6px rgba(16,185,129,0.2);
-  }
-  @media (max-width: 720px) {
+    .crew-member.selected .avatar {
+      border-color: var(--td-accent-purple, #a78bfa);
+      box-shadow: 0 0 12px rgba(167, 139, 250, 0.4);
+    }
+
+    .crew-member .name {
+      font-size: 11px;
+      margin-top: 4px;
+      font-weight: 700;
+      color: var(--td-text-secondary);
+    }
+
+    .crew-member.selected .name {
+      color: #fff;
+    }
+
+    .crew-member .weight {
+      font-size: 9px;
+      color: var(--td-text-tertiary);
+      font-family: monospace;
+    }
+
+    .crew-member .check {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      background: var(--td-accent-purple, #a78bfa);
+      color: #000;
+      font-size: 8px;
+      font-weight: 900;
+      border-radius: 50%;
+      width: 14px;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Quick Info Chips */
+    .when-quick-info {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .quick-chip {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 6px 12px;
+      font-size: 11px;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .quick-chip:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .quick-chip.active {
+      background: rgba(6, 182, 212, 0.15);
+      border-color: var(--td-accent, #06b6d4);
+      box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
+    }
+
+    /* AI Suggestion Modal styles */
+    .ai-modal-overlay {
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .ai-option {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.2s ease;
+    }
+
+    .ai-option:hover {
+      background: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(255, 255, 255, 0.2) !important;
+    }
+
+    .ai-option.selected {
+      background: rgba(167, 139, 250, 0.25) !important;
+      border-color: var(--td-accent-purple, #a78bfa) !important;
+      box-shadow: 0 0 12px rgba(167, 139, 250, 0.3);
+    }
+
+    /* ── Trip preview sentence (mockup .trip-preview) ────────────── */
+    .trip-preview {
+      font-size: 12px;
+      color: var(--td-text-secondary);
+      margin-top: 6px;
+      line-height: 1.4;
+      min-height: 18px;
+      transition: color 0.2s ease;
+      animation: tpFadeIn 0.5s ease-out;
+    }
+
+    @keyframes tpFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .trip-preview .tp-accent {
+      color: var(--td-accent);
+      font-weight: 700;
+    }
+
+    /* ── Location input validation states (mockup) ──────────────── */
+    .td-location-input.valid {
+      border-color: var(--td-success);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+    }
+
+    .td-location-input.validating {
+      border-color: var(--td-warning);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+    }
+
+    .td-location-input.invalid {
+      border-color: var(--td-critical);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+    }
+
+    /* ── PR-TD.3: Rail step navigation ──────────────────────────────── */
     .td-rail {
-      flex-direction: row;
-      min-width: 0;
-      padding: 4px 8px;
-      border-right: none;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-      border-radius: 12px 12px 0 0;
-      overflow-x: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      padding: 8px 2px;
+      background: rgba(0, 0, 0, 0.2);
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px 0 0 12px;
+      min-width: 56px;
+      flex-shrink: 0;
     }
-    .td-rail-step { flex-direction: row; gap: 6px; padding: 6px 10px; width: auto; }
+
+    .td-rail-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 4px;
+      cursor: pointer;
+      position: relative;
+      width: 100%;
+      transition: all 0.15s ease;
+      border-radius: 10px;
+      outline: none;
+    }
+
+    .td-rail-step:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .td-rail-step:focus-visible {
+      outline: 2px solid var(--accent, #06b6d4);
+      outline-offset: 2px;
+    }
+
+    .td-rail-step.completed {
+      opacity: 0.9;
+    }
+
+    .td-rail-step.active {
+      opacity: 1;
+    }
+
     .td-rail-step.active::before {
-      left: 8px;
-      right: 8px;
-      top: auto;
-      bottom: 0;
-      width: auto;
-      height: 3px;
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 99px;
+      background: var(--accent, #06b6d4);
+      box-shadow: 0 0 8px rgba(6, 182, 212, 0.6);
     }
-    .td-rail-step-num { width: 28px; height: 28px; font-size: 12px; }
-    .td-rail-step-title { font-size: 8px; }
-    .td-rail-path { display: none; }
-    .td-rail-step-check { margin-left: 2px; }
-  }
 
-  /* ── Gap 2: max-width matching mockup's 1440px app grid ────────── */
-  .tripdesigner-view {
-    max-width: 1440px;
-    margin: 0 auto;
-  }
+    .td-rail-step-num {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #3b82f6) 100%);
+      color: #fff;
+      font-family: 'Sora', sans-serif;
+      font-weight: 850;
+      font-size: 14px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+      border: 2px solid transparent;
+      transition: all 0.2s ease;
+    }
 
-  /* ── Gap 4: Sticky deploy bar — always-visible CREATE TRIP CTA ─── */
-  .td-sticky-deploy {
-    position: -webkit-sticky;
-    position: sticky;
-    bottom: 14px;
-    z-index: 10;
-    margin-top: 16px;
-    padding: 16px;
-    background: var(--td-glass-strong, rgba(7,10,19,0.75));
-    border: 1px solid var(--td-border, rgba(255,255,255,0.08));
-    border-radius: var(--td-radius-lg, 16px);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 -8px 32px rgba(0,0,0,0.4);
-  }
-  .td-sticky-deploy .td-deploy-btn {
-    display: block;
-    width: 100%;
-    padding: 14px;
-    border-radius: 10px;
-    border: 1px solid rgba(16,185,129,0.4);
-    background: linear-gradient(135deg, rgba(16,185,129,0.2), rgba(16,185,129,0.1));
-    color: var(--td-success, #10b981);
-    font-family: 'Outfit', sans-serif;
-    font-weight: 850;
-    font-size: 13px;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 0 0 20px rgba(16,185,129,0.15);
-  }
-  .td-sticky-deploy .td-deploy-btn:hover {
-    background: linear-gradient(135deg, rgba(16,185,129,0.3), rgba(16,185,129,0.15));
-    box-shadow: 0 0 30px rgba(16,185,129,0.3);
-    transform: translateY(-1px);
-  }
-  .td-sticky-deploy .td-deploy-btn:disabled {
-    background: rgba(148,163,184,0.08);
-    border-color: rgba(148,163,184,0.2);
-    color: var(--td-text-tertiary, #64748b);
-    box-shadow: none;
-    cursor: not-allowed;
-    transform: none;
-  }
+    .td-rail-step.completed .td-rail-step-num {
+      background: transparent;
+      border: 2px solid var(--success, #10b981);
+      color: var(--success, #10b981);
+    }
 
-  /* ── PR-TD.4: Draft pill — matches mockup .draft-pill ─────────── */
-  .draft-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 8px;
-    border-radius: 99px;
-    background: rgba(245,158,11,0.10);
-    border: 1px solid rgba(245,158,11,0.25);
-    color: #fcd34d;
-    font-size: 10px;
-    font-weight: 700;
-    white-space: nowrap;
-  }
+    .td-rail-step.active .td-rail-step-num {
+      box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.25), 0 0 20px rgba(6, 182, 212, 0.5);
+    }
 
-  /* ── PR-TD.4: Readiness ring — matches mockup .td-readiness ───── */
-  .td-readiness {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 12px;
-    padding: 10px 12px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.04);
-    border-radius: 12px;
-    transition: border-color 0.3s ease, background 0.3s ease;
-  }
-  .td-ring {
-    --ring-pct: 0;
-    --ring-color: #64748b;
-    position: relative;
-    width: 64px;
-    height: 64px;
-    flex-shrink: 0;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: conic-gradient(var(--ring-color) calc(var(--ring-pct) * 1%), rgba(255,255,255,0.09) 0);
-    filter: drop-shadow(0 0 10px rgba(100,116,139,0.3));
-    transition: background 0.4s ease, filter 0.4s ease;
-  }
-  .td-ring::before {
-    content: '';
-    position: absolute;
-    inset: 5px;
-    border-radius: 50%;
-    background: rgba(10,15,26,0.92);
-    border: 1px solid rgba(255,255,255,0.06);
-  }
-  .td-ring .rv {
-    position: relative;
-    z-index: 1;
-    text-align: center;
-    line-height: 1;
-    font-family: 'Outfit', sans-serif;
-    font-weight: 850;
-  }
-  .td-ring .rv b { font-size: 18px; color: var(--td-text-primary); }
-  .td-ring .rv .rl {
-    display: block;
-    font-size: 6px;
-    font-weight: 800;
-    letter-spacing: 0.8px;
-    text-transform: uppercase;
-    color: var(--td-text-tertiary);
-    margin-top: 1px;
-  }
-  .td-readiness .td-lead {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 850;
-    font-size: 14px;
-    color: var(--td-success);
-    transition: color 0.3s ease;
-  }
-  .td-readiness .td-sub {
-    font-size: 10px;
-    color: var(--td-text-secondary);
-    margin-top: 2px;
-  }
+    .td-rail-step.incomplete .td-rail-step-num {
+      background: transparent;
+      border: 2px solid var(--warning, #f59e0b);
+      color: var(--warning, #f59e0b);
+    }
 
-  /* ── PR-TD.4: Date presets — matches mockup .date-presets / .preset-chip ── */
-  .td-date-presets {
-    display: flex;
-    gap: 6px;
-    margin-top: 8px;
-  }
-  .td-preset-chip {
-    padding: 5px 10px;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 16px;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    cursor: pointer;
-    color: var(--td-text-secondary);
-    font-family: inherit;
-    transition: all 0.15s ease;
-  }
-  .td-preset-chip:hover {
-    background: rgba(6,182,212,0.06);
-    border-color: rgba(6,182,212,0.25);
-    color: var(--td-text-primary);
-  }
-  .td-preset-chip.active {
-    background: rgba(6,182,212,0.08);
-    border-color: rgba(6,182,212,0.40);
-    color: var(--td-accent);
-  }
+    .td-rail-step-title {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: var(--text-secondary, #94a3b8);
+      text-align: center;
+      line-height: 1.2;
+      transition: color 0.15s;
+    }
 
-  /* ── PR-TD.4: Utility classes matching mockup (.corr, .help-key) ───── */
-  .corr { color: var(--td-accent); }
-  .help-key {
-    font-family: 'JetBrains Mono', monospace;
-    background: rgba(255,255,255,0.06);
-    border: 1px solid rgba(255,255,255,0.08);
-    padding: 1px 5px;
-    border-radius: 3px;
-    font-size: 9px;
-    color: var(--td-text-primary);
-  }
+    .td-rail-step.completed .td-rail-step-title {
+      color: var(--text-primary, #f8fafc);
+    }
 
-  /* ── Custom activity pack (.td-custom-*) ──────────────────────── */
-  /* Revealed when the user picks the "Custom" activity tile. JS toggles
+    .td-rail-step.active .td-rail-step-title {
+      color: var(--accent, #06b6d4);
+      font-weight: 900;
+    }
+
+    .td-rail-step.incomplete .td-rail-step-title {
+      color: var(--warning, #f59e0b);
+    }
+
+    .td-rail-step-check {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--success, #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      color: #fff;
+      font-weight: 900;
+      border: 2px solid var(--td-bg-dark, #0b0f19);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.4);
+      opacity: 0;
+      transition: opacity 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .td-rail-step.completed .td-rail-step-check {
+      opacity: 1;
+    }
+
+    .td-rail-step.incomplete .td-rail-step-check {
+      opacity: 1;
+      background: var(--warning, #f59e0b);
+      box-shadow: 0 0 6px rgba(245, 158, 11, 0.4);
+    }
+
+    .td-rail-path {
+      width: 2px;
+      height: 18px;
+      min-height: 18px;
+      flex: 0 0 auto;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      margin: 0;
+      transition: background 0.3s ease;
+    }
+
+    .td-rail-path.completed {
+      background: linear-gradient(180deg, var(--success, #10b981) 0%, var(--accent, #06b6d4) 100%);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.2);
+    }
+
+    @media (max-width: 720px) {
+      .td-rail {
+        flex-direction: row;
+        min-width: 0;
+        padding: 4px 8px;
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 12px 12px 0 0;
+        overflow-x: auto;
+      }
+
+      .td-rail-step {
+        flex-direction: row;
+        gap: 6px;
+        padding: 6px 10px;
+        width: auto;
+      }
+
+      .td-rail-step.active::before {
+        left: 8px;
+        right: 8px;
+        top: auto;
+        bottom: 0;
+        width: auto;
+        height: 3px;
+      }
+
+      .td-rail-step-num {
+        width: 28px;
+        height: 28px;
+        font-size: 12px;
+      }
+
+      .td-rail-step-title {
+        font-size: 8px;
+      }
+
+      .td-rail-path {
+        display: none;
+      }
+
+      .td-rail-step-check {
+        margin-left: 2px;
+      }
+    }
+
+    /* ── Gap 2: max-width matching mockup's 1440px app grid ────────── */
+    .tripdesigner-view {
+      max-width: 1440px;
+      margin: 0 auto;
+    }
+
+    /* ── Gap 4: Sticky deploy bar — always-visible CREATE TRIP CTA ─── */
+    .td-sticky-deploy {
+      position: -webkit-sticky;
+      position: sticky;
+      bottom: 14px;
+      z-index: 10;
+      margin-top: 16px;
+      padding: 16px;
+      background: var(--td-glass-strong, rgba(7, 10, 19, 0.75));
+      border: 1px solid var(--td-border, rgba(255, 255, 255, 0.08));
+      border-radius: var(--td-radius-lg, 16px);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .td-sticky-deploy .td-deploy-btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(16, 185, 129, 0.1));
+      color: var(--td-success, #10b981);
+      font-family: 'Sora', sans-serif;
+      font-weight: 850;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.15);
+    }
+
+    .td-sticky-deploy .td-deploy-btn:hover {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.3), rgba(16, 185, 129, 0.15));
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.3);
+      transform: translateY(-1px);
+    }
+
+    .td-sticky-deploy .td-deploy-btn:disabled {
+      background: rgba(148, 163, 184, 0.08);
+      border-color: rgba(148, 163, 184, 0.2);
+      color: var(--td-text-tertiary, #64748b);
+      box-shadow: none;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* ── PR-TD.4: Draft pill — matches mockup .draft-pill ─────────── */
+    .draft-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: rgba(245, 158, 11, 0.10);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      color: #fcd34d;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* ── PR-TD.4: Readiness ring — matches mockup .td-readiness ───── */
+    .td-readiness {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 12px;
+      transition: border-color 0.3s ease, background 0.3s ease;
+    }
+
+    .td-ring {
+      --ring-pct: 0;
+      --ring-color: #64748b;
+      position: relative;
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: conic-gradient(var(--ring-color) calc(var(--ring-pct) * 1%), rgba(255, 255, 255, 0.09) 0);
+      filter: drop-shadow(0 0 10px rgba(100, 116, 139, 0.3));
+      transition: background 0.4s ease, filter 0.4s ease;
+    }
+
+    .td-ring::before {
+      content: '';
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      background: rgba(10, 15, 26, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .td-ring .rv {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      line-height: 1;
+      font-family: 'Sora', sans-serif;
+      font-weight: 850;
+    }
+
+    .td-ring .rv b {
+      font-size: 18px;
+      color: var(--td-text-primary);
+    }
+
+    .td-ring .rv .rl {
+      display: block;
+      font-size: 6px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--td-text-tertiary);
+      margin-top: 1px;
+    }
+
+    .td-readiness .td-lead {
+      font-family: 'Sora', sans-serif;
+      font-weight: 850;
+      font-size: 14px;
+      color: var(--td-success);
+      transition: color 0.3s ease;
+    }
+
+    .td-readiness .td-sub {
+      font-size: 10px;
+      color: var(--td-text-secondary);
+      margin-top: 2px;
+    }
+
+    /* ── PR-TD.4: Date presets — matches mockup .date-presets / .preset-chip ── */
+    .td-date-presets {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .td-preset-chip {
+      padding: 5px 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      cursor: pointer;
+      color: var(--td-text-secondary);
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .td-preset-chip:hover {
+      background: rgba(6, 182, 212, 0.06);
+      border-color: rgba(6, 182, 212, 0.25);
+      color: var(--td-text-primary);
+    }
+
+    .td-preset-chip.active {
+      background: rgba(6, 182, 212, 0.08);
+      border-color: rgba(6, 182, 212, 0.40);
+      color: var(--td-accent);
+    }
+
+    /* ── PR-TD.4: Utility classes matching mockup (.corr, .help-key) ───── */
+    .corr {
+      color: var(--td-accent);
+    }
+
+    .help-key {
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 9px;
+      color: var(--td-text-primary);
+    }
+
+    /* ── Custom activity pack (.td-custom-*) ──────────────────────── */
+    /* Revealed when the user picks the "Custom" activity tile. JS toggles
      the `hidden` attribute on #td-custom-pack (see tdWireWhat); this rule
      drives display:flex/none so the pack flows inline with the form
      instead of relying on inline styles. */
-  .td-custom-pack {
-    margin-top: 14px;
-    padding: 12px;
-    background: rgba(167,139,250,0.06);
-    border: 1px solid rgba(167,139,250,0.20);
-    border-radius: 10px;
-    display: none;
-  }
-  .td-custom-pack:not([hidden]) { display: flex; }
-  .td-custom-pack-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 10px;
-  }
-  .td-custom-label {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 1.2px;
-    text-transform: uppercase;
-    color: var(--td-text-secondary);
-  }
-  .td-custom-label--offset { margin-left: 6px; }
-  .td-custom-name {
-    flex: 1 1 200px;
-    min-width: 0;
-    height: 40px;
-    background: rgba(0,0,0,0.30);
-    border: 1px solid rgba(255,255,255,0.10);
-    border-radius: 10px;
-    color: var(--td-text-primary);
-    font-size: 13px;
-    font-weight: 600;
-    padding: 0 12px;
-    font-family: inherit;
-    outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-  .td-custom-name:focus {
-    border-color: var(--td-accent-purple);
-    box-shadow: 0 0 0 3px rgba(167,139,250,0.15);
-  }
-  .td-custom-name::placeholder { color: var(--td-text-tertiary); font-weight: 500; }
-  .td-custom-intensity {
-    height: 40px;
-    background: rgba(0,0,0,0.30);
-    border: 1px solid rgba(255,255,255,0.10);
-    border-radius: 10px;
-    color: var(--td-text-primary);
-    font-size: 12px;
-    font-weight: 600;
-    padding: 0 12px;
-    font-family: inherit;
-    outline: none;
-    cursor: pointer;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-  .td-custom-intensity:focus {
-    border-color: var(--td-accent-purple);
-    box-shadow: 0 0 0 3px rgba(167,139,250,0.15);
-  }
-  .td-custom-hint {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 10px;
-    font-size: 11px;
-    color: var(--td-text-secondary);
-    line-height: 1.4;
-  }
-  .td-custom-hint-icon {
-    flex-shrink: 0;
-    font-size: 14px;
-    color: var(--td-warning);
-  }
+    .td-custom-pack {
+      margin-top: 14px;
+      padding: 12px;
+      background: rgba(167, 139, 250, 0.06);
+      border: 1px solid rgba(167, 139, 250, 0.20);
+      border-radius: 10px;
+      display: none;
+    }
 
-  /* ── 8-Year Climate Trends box (.td-trends-box) ──────────────── */
-  /* Hidden by default (inline style="display:none"); JS sets
+    .td-custom-pack:not([hidden]) {
+      display: flex;
+    }
+
+    .td-custom-pack-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 10px;
+    }
+
+    .td-custom-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--td-text-secondary);
+    }
+
+    .td-custom-label--offset {
+      margin-left: 6px;
+    }
+
+    .td-custom-name {
+      flex: 1 1 200px;
+      min-width: 0;
+      height: 40px;
+      background: rgba(0, 0, 0, 0.30);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 10px;
+      color: var(--td-text-primary);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 0 12px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .td-custom-name:focus {
+      border-color: var(--td-accent-purple);
+      box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.15);
+    }
+
+    .td-custom-name::placeholder {
+      color: var(--td-text-tertiary);
+      font-weight: 500;
+    }
+
+    .td-custom-intensity {
+      height: 40px;
+      background: rgba(0, 0, 0, 0.30);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 10px;
+      color: var(--td-text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 12px;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .td-custom-intensity:focus {
+      border-color: var(--td-accent-purple);
+      box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.15);
+    }
+
+    .td-custom-hint {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--td-text-secondary);
+      line-height: 1.4;
+    }
+
+    .td-custom-hint-icon {
+      flex-shrink: 0;
+      font-size: 14px;
+      color: var(--td-warning);
+    }
+
+    /* ── 8-Year Climate Trends box (.td-trends-box) ──────────────── */
+    /* Hidden by default (inline style="display:none"); JS sets
      style.display='block' to reveal. Base styles below apply once shown. */
-  .td-trends-box {
-    margin-top: 14px;
-    padding: 12px;
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px;
-  }
-  #td-trends-text {
-    font-size: 12px;
-    color: var(--td-text-primary);
-    line-height: 1.5;
-  }
+    .td-trends-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+    }
 
-  /* ── Back button (.td-qa-btn-back) ───────────────────────────── */
-  /* Distinct, quieter treatment than the CTA — same .td-qa-btn chrome
+    #td-trends-text {
+      font-size: 12px;
+      color: var(--td-text-primary);
+      line-height: 1.5;
+    }
+
+    /* ── Back button (.td-qa-btn-back) ───────────────────────────── */
+    /* Distinct, quieter treatment than the CTA — same .td-qa-btn chrome
      but muted so it reads as "navigate back", not "primary action". */
-  .td-qa-btn-back {
-    color: var(--td-text-secondary);
-  }
-  .td-qa-btn-back:hover {
-    color: var(--td-text-primary);
-    border-color: rgba(255,255,255,0.18);
-  }
+    .td-qa-btn-back {
+      color: var(--td-text-secondary);
+    }
 
-  /* ── AI Suggestion Modal internals ──────────────────────────── */
-  /* The overlay wrapper (.ai-modal-overlay) + option states
+    .td-qa-btn-back:hover {
+      color: var(--td-text-primary);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    /* ── AI Suggestion Modal internals ──────────────────────────── */
+    /* The overlay wrapper (.ai-modal-overlay) + option states
      (.ai-option / .selected / :hover) already have rules. The inner
      structure below was previously styled only via inline styles; these
      rules make it theme-consistent + survive FOUC / inline-style removal. */
-  .ai-modal-backdrop {
-    position: absolute;
-    inset: 0;
-    background: rgba(0,0,0,0.60);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-  }
-  .ai-modal-card {
-    position: relative;
-    background: rgba(20, 24, 38, 0.92);
-    border: 1px solid rgba(255,255,255,0.10);
-    border-radius: 12px;
-    padding: 24px;
-    max-width: 480px;
-    width: 90%;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    z-index: 1001;
-  }
-  .ai-modal-close {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    background: transparent;
-    border: none;
-    color: #fff;
-    font-size: 24px;
-    line-height: 1;
-    cursor: pointer;
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    transition: background 0.15s ease;
-  }
-  .ai-modal-close:hover { background: rgba(255,255,255,0.10); }
-  .ai-modal-close:focus-visible { outline: 2px solid var(--td-accent); outline-offset: 2px; }
-  .ai-modal-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-  .ai-modal-icon { font-size: 24px; }
-  .ai-modal-title {
-    margin: 0;
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 18px;
-    color: var(--td-text-primary);
-    line-height: 1.2;
-  }
-  .ai-modal-body { margin-bottom: 20px; }
-  .ai-options-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .ai-option {
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.10);
-    border-radius: 8px;
-    padding: 12px;
-    color: var(--td-text-primary);
-    cursor: pointer;
-    text-align: left;
-    font-size: 13px;
-    font-weight: 600;
-    font-family: inherit;
-    transition: all 0.2s ease;
-  }
-  /* The modal footer already relies on inline display:flex — normalize it. */
-  .ai-modal-footer {
-    display: flex;
-    justify-content: flex-end;
-  }
-  /* Generate button reuses .td-qa-btn.td-qa-primary but needs its own
+    .ai-modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.60);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .ai-modal-card {
+      position: relative;
+      background: rgba(20, 24, 38, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 480px;
+      width: 90%;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      z-index: 1001;
+    }
+
+    .ai-modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      transition: background 0.15s ease;
+    }
+
+    .ai-modal-close:hover {
+      background: rgba(255, 255, 255, 0.10);
+    }
+
+    .ai-modal-close:focus-visible {
+      outline: 2px solid var(--td-accent);
+      outline-offset: 2px;
+    }
+
+    .ai-modal-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .ai-modal-icon {
+      font-size: 24px;
+    }
+
+    .ai-modal-title {
+      margin: 0;
+      font-family: 'Sora', sans-serif;
+      font-weight: 800;
+      font-size: 18px;
+      color: var(--td-text-primary);
+      line-height: 1.2;
+    }
+
+    .ai-modal-body {
+      margin-bottom: 20px;
+    }
+
+    .ai-options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .ai-option {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 8px;
+      padding: 12px;
+      color: var(--td-text-primary);
+      cursor: pointer;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      transition: all 0.2s ease;
+    }
+
+    /* The modal footer already relies on inline display:flex — normalize it. */
+    .ai-modal-footer {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    /* Generate button reuses .td-qa-btn.td-qa-primary but needs its own
      sizing since the markup inlines padding/font-size. */
-  #ai-generate-btn.td-qa-primary {
-    padding: 10px 20px;
-    font-size: 12px;
-    border-radius: 8px;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
+    #ai-generate-btn.td-qa-primary {
+      padding: 10px 20px;
+      font-size: 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
 </style>
 
 <script>
@@ -2224,83 +2658,83 @@
   window.i18nDict = window.i18nDict || {};
   Object.assign(window.i18nDict, {
     // ── Designer card header ──────────────────────────────────────
-    'designer.header.title':    { en: 'PLAN YOUR NEXT ADVENTURE', es: 'PLANEA TU PRÓXIMA AVENTURA' },
-    'designer.header.sub':      { en: 'Tell us where, when, and how — we will dial in the rest.', es: 'Dinos dónde, cuándo y cómo — nosotros afinamos el resto.' },
+    'designer.header.title': { en: 'PLAN YOUR NEXT ADVENTURE', es: 'PLANEA TU PRÓXIMA AVENTURA' },
+    'designer.header.sub': { en: 'Tell us where, when, and how — we will dial in the rest.', es: 'Dinos dónde, cuándo y cómo — nosotros afinamos el resto.' },
     'designer.header.draftSaved': { en: 'Draft auto-saved', es: 'Borrador auto-guardado' },
     'designer.action.favourites': { en: '🌟 Favourites', es: '🌟 Favoritos' },
-    'designer.action.drafts':     { en: '📂 Saved Drafts', es: '📂 Borradores' },
-    'designer.action.preset':     { en: '✏️ Save as Preset', es: '✏️ Guardar ajuste' },
+    'designer.action.drafts': { en: '📂 Saved Drafts', es: '📂 Borradores' },
+    'designer.action.preset': { en: '✏️ Save as Preset', es: '✏️ Guardar ajuste' },
     // T.12 — Reset CTA (rendered at the legacy "Clear all" button slot,
     // id #td-btn-reset). The .confirm-mode copy is shown when the 2-step
     // confirm UX is armed (see handleResetClick in TripDesignerView.mjs).
-    'designer.action.reset':             { en: '↺ Reset',                  es: '↺ Reiniciar' },
-    'designer.action.reset.confirm':     { en: '⚠ Click again to confirm',  es: '⚠ Pulsa otra vez para confirmar' },
-    'designer.action.create':     { en: '🚀 CREATE TRIP', es: '🚀 CREAR VIAJE' },
+    'designer.action.reset': { en: '↺ Reset', es: '↺ Reiniciar' },
+    'designer.action.reset.confirm': { en: '⚠ Click again to confirm', es: '⚠ Pulsa otra vez para confirmar' },
+    'designer.action.create': { en: '🚀 CREATE TRIP', es: '🚀 CREAR VIAJE' },
 
     // ── Canvas-side Map Preview placeholder (P3.x) ──────────────
-    'designer.canvas.map.title':  { en: 'Trip Map Preview', es: 'Vista previa del mapa' },
-    'designer.canvas.map.hint':   { en: 'Set your origin to see your trip on the map.', es: 'Define tu origen para ver tu viaje en el mapa.' },
+    'designer.canvas.map.title': { en: 'Trip Map Preview', es: 'Vista previa del mapa' },
+    'designer.canvas.map.hint': { en: 'Set your origin to see your trip on the map.', es: 'Define tu origen para ver tu viaje en el mapa.' },
 
     // ── Section badge labels ─────────────────────────────────────
     'designer.where.badge.originOnly': { en: '✓ Origin set', es: '✓ Origen fijado' },
     // ── Status strip chips ────────────────────────────────────────
-    'designer.strip.origin':      { en: 'Origin set', es: 'Origen fijado' },
+    'designer.strip.origin': { en: 'Origin set', es: 'Origen fijado' },
     'designer.strip.destination': { en: 'Destination optional', es: 'Destino opcional' },
-    'designer.strip.activity':    { en: 'Activity set', es: 'Actividad fijada' },
-    'designer.strip.dates':       { en: 'Dates set', es: 'Fechas fijadas' },
-    'designer.strip.duration':    { en: 'Duration set', es: 'Duración fijada' },
-    'designer.strip.forecast':    { en: 'Forecast source', es: 'Fuente meteorológica' },
-    'designer.strip.apikey':      { en: 'API key check', es: 'Verificación de API key' },
+    'designer.strip.activity': { en: 'Activity set', es: 'Actividad fijada' },
+    'designer.strip.dates': { en: 'Dates set', es: 'Fechas fijadas' },
+    'designer.strip.duration': { en: 'Duration set', es: 'Duración fijada' },
+    'designer.strip.forecast': { en: 'Forecast source', es: 'Fuente meteorológica' },
+    'designer.strip.apikey': { en: 'API key check', es: 'Verificación de API key' },
     // T.10 — Dynamic progress summary text written by tdRefreshCompletion
     // into the #td-progress-label node. The {complete}/{total} placeholders
     // are substituted in JS at runtime. Mockup spec:
     // proposal/trip_designer_mockup.html:553 — "6/6 required — Destination
     // optional" or "All required set — Destination optional".
     'designer.strip.label.complete': { en: 'All required set — Destination optional', es: 'Todo listo — Destino opcional' },
-    'designer.strip.label.partial':  { en: '{complete}/{total} required — Destination optional', es: '{complete}/{total} requerido — Destino opcional' },
+    'designer.strip.label.partial': { en: '{complete}/{total} required — Destination optional', es: '{complete}/{total} requerido — Destino opcional' },
 
     // ── Quick presets ─────────────────────────────────────────────
-    'designer.preset.dayhike':    { en: 'Day Hike', es: 'Caminata de día' },
-    'designer.preset.dayhike.d':  { en: '8h · Light pack', es: '8h · Equipo ligero' },
-    'designer.preset.weekend':    { en: 'Weekend', es: 'Fin de semana' },
-    'designer.preset.weekend.d':  { en: '2d · Tent + bag', es: '2d · Tienda + saco' },
-    'designer.preset.backcountry':{ en: 'Backcountry Loop', es: 'Bucle en naturaleza' },
+    'designer.preset.dayhike': { en: 'Day Hike', es: 'Caminata de día' },
+    'designer.preset.dayhike.d': { en: '8h · Light pack', es: '8h · Equipo ligero' },
+    'designer.preset.weekend': { en: 'Weekend', es: 'Fin de semana' },
+    'designer.preset.weekend.d': { en: '2d · Tent + bag', es: '2d · Tienda + saco' },
+    'designer.preset.backcountry': { en: 'Backcountry Loop', es: 'Bucle en naturaleza' },
     'designer.preset.backcountry.d': { en: '4–7d · Full kit', es: '4–7d · Equipo completo' },
-    'designer.preset.thruhike':   { en: 'Thru-hike Section', es: 'Sección de thru-hike' },
+    'designer.preset.thruhike': { en: 'Thru-hike Section', es: 'Sección de thru-hike' },
     'designer.preset.thruhike.d': { en: '5–14d · Resupply', es: '5–14d · Reabastecer' },
-    'designer.preset.custom':     { en: 'Custom', es: 'Personalizado' },
-    'designer.preset.custom.d':   { en: 'Build from scratch', es: 'Crear desde cero' },
+    'designer.preset.custom': { en: 'Custom', es: 'Personalizado' },
+    'designer.preset.custom.d': { en: 'Build from scratch', es: 'Crear desde cero' },
 
     // ── Section 1: Where ──────────────────────────────────────────
-    'designer.where.title':       { en: 'Where', es: 'Dónde' },
+    'designer.where.title': { en: 'Where', es: 'Dónde' },
     'designer.where.originLabel': { en: 'Origin', es: 'Origen' },
-    'designer.where.origin.ph':   { en: 'Add your starting point', es: 'Añade tu punto de partida' },
-    'designer.where.destLabel':   { en: 'Destination', es: 'Destino' },
-    'designer.where.dest.ph':     { en: 'Add a destination to compute route', es: 'Añade un destino para calcular la ruta' },
-    'designer.where.dest.note':   { en: 'optional — add to enable route planning & distance', es: 'opcional — añade para habilitar planificación de ruta y distancia' },    'designer.where.favourites': { en: 'Favourite locations', es: 'Ubicaciones favoritas' },
+    'designer.where.origin.ph': { en: 'Add your starting point', es: 'Añade tu punto de partida' },
+    'designer.where.destLabel': { en: 'Destination', es: 'Destino' },
+    'designer.where.dest.ph': { en: 'Add a destination to compute route', es: 'Añade un destino para calcular la ruta' },
+    'designer.where.dest.note': { en: 'optional — add to enable route planning & distance', es: 'opcional — añade para habilitar planificación de ruta y distancia' }, 'designer.where.favourites': { en: 'Favourite locations', es: 'Ubicaciones favoritas' },
     'designer.where.validate': { en: '✓ Validate', es: '✓ Validar' },
     'designer.a11y.skipLink': { en: 'Skip to trip form', es: 'Ir al formulario' },
 
     // ── Section 2: What ───────────────────────────────────────────
-    'designer.what.title':          { en: 'What', es: 'Qué' },
-    'designer.what.activityLabel':  { en: 'Activity & Intensity', es: 'Actividad e intensidad' },
-    'designer.what.activity.walk':  { en: 'Walk', es: 'Caminar' },
-    'designer.what.activity.hike':  { en: 'Hike', es: 'Caminata' },
+    'designer.what.title': { en: 'What', es: 'Qué' },
+    'designer.what.activityLabel': { en: 'Activity & Intensity', es: 'Actividad e intensidad' },
+    'designer.what.activity.walk': { en: 'Walk', es: 'Caminar' },
+    'designer.what.activity.hike': { en: 'Hike', es: 'Caminata' },
     'designer.what.activity.cycle': { en: 'Cycle', es: 'Ciclismo' },
-    'designer.what.activity.run':   { en: 'Run', es: 'Correr' },
-    'designer.what.intensity.low':  { en: 'Low', es: 'Baja' },
-    'designer.what.intensity.mod':  { en: 'Mod', es: 'Mod' },
+    'designer.what.activity.run': { en: 'Run', es: 'Correr' },
+    'designer.what.intensity.low': { en: 'Low', es: 'Baja' },
+    'designer.what.intensity.mod': { en: 'Mod', es: 'Mod' },
     'designer.what.intensity.high': { en: 'High', es: 'Alta' },
-    'designer.what.crewLabel':      { en: 'Adventure Crew', es: 'Equipo de aventura' },
-    'designer.what.crew.solo':      { en: 'Solo', es: 'Solo' },
-    'designer.what.crew.team':      { en: 'Team', es: 'Equipo' },
-    'designer.what.crew.config':    { en: 'Crew configuration', es: 'Configuración del equipo' },
+    'designer.what.crewLabel': { en: 'Adventure Crew', es: 'Equipo de aventura' },
+    'designer.what.crew.solo': { en: 'Solo', es: 'Solo' },
+    'designer.what.crew.team': { en: 'Team', es: 'Equipo' },
+    'designer.what.crew.config': { en: 'Crew configuration', es: 'Configuración del equipo' },
 
     // ── Section 3: When ───────────────────────────────────────────
-    'designer.when.title':          { en: 'When', es: 'Cuándo' },
-    'designer.when.startLabel':     { en: 'Trip Start Date & Time', es: 'Fecha y hora de inicio' },
-    'designer.when.durationLabel':  { en: 'Trip Duration', es: 'Duración del viaje' },
-    'designer.when.range':          { en: 'Range', es: 'Rango' },
+    'designer.when.title': { en: 'When', es: 'Cuándo' },
+    'designer.when.startLabel': { en: 'Trip Start Date & Time', es: 'Fecha y hora de inicio' },
+    'designer.when.durationLabel': { en: 'Trip Duration', es: 'Duración del viaje' },
+    'designer.when.range': { en: 'Range', es: 'Rango' },
     'designer.when.duration.daytrip': { en: 'Day Trip', es: 'Excursión de día' },
     'designer.when.duration.weekend': { en: 'Weekend Trip', es: 'Fin de semana' },
     'designer.when.duration.multiday': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
@@ -2308,62 +2742,62 @@
     'designer.when.duration.overnight': { en: 'Multi-Day Trek', es: 'Travesía de varios días' },
 
     // ── Section 4: Conditions ────────────────────────────────────
-    'designer.cond.title':            { en: 'Conditions', es: 'Condiciones' },
-    'designer.cond.forecastLabel':    { en: 'Forecast Source', es: 'Fuente meteorológica' },
-    'designer.cond.live':             { en: 'Live Data', es: 'Datos en vivo' },
-    'designer.cond.live.d':           { en: 'Real weather for your dates from OpenWeather', es: 'Clima real para tus fechas desde OpenWeather' },
-    'designer.cond.live.badge':       { en: '🌤️ Weather', es: '🌤️ Clima' },
-    'designer.cond.mock':             { en: 'Mock Simulator', es: 'Simulador' },
-    'designer.cond.mock.d':           { en: 'Test your kit against a synthetic scenario', es: 'Prueba tu equipo contra un escenario sintético' },
-    'designer.cond.mock.badge':       { en: '🧪 Mock', es: '🧪 Simulador' },
-    'designer.cond.apikey':           { en: 'OpenWeather API key required', es: 'Se requiere API key de OpenWeather' },
-    'designer.cond.apikey.add':       { en: 'Add key →', es: 'Añadir clave →' },
-    'designer.cond.apikey.note':      { en: 'your Live forecast will use the cached key from Preferences → Integrations.', es: 'tu pronóstico en vivo usará la clave en caché de Preferencias → Integraciones.' },
+    'designer.cond.title': { en: 'Conditions', es: 'Condiciones' },
+    'designer.cond.forecastLabel': { en: 'Forecast Source', es: 'Fuente meteorológica' },
+    'designer.cond.live': { en: 'Live Data', es: 'Datos en vivo' },
+    'designer.cond.live.d': { en: 'Real weather for your dates from OpenWeather', es: 'Clima real para tus fechas desde OpenWeather' },
+    'designer.cond.live.badge': { en: '🌤️ Weather', es: '🌤️ Clima' },
+    'designer.cond.mock': { en: 'Mock Simulator', es: 'Simulador' },
+    'designer.cond.mock.d': { en: 'Test your kit against a synthetic scenario', es: 'Prueba tu equipo contra un escenario sintético' },
+    'designer.cond.mock.badge': { en: '🧪 Mock', es: '🧪 Simulador' },
+    'designer.cond.apikey': { en: 'OpenWeather API key required', es: 'Se requiere API key de OpenWeather' },
+    'designer.cond.apikey.add': { en: 'Add key →', es: 'Añadir clave →' },
+    'designer.cond.apikey.note': { en: 'your Live forecast will use the cached key from Preferences → Integrations.', es: 'tu pronóstico en vivo usará la clave en caché de Preferencias → Integraciones.' },
 
     // ── P3.2 Inspector / Live Preview ──────────────────────────
-    'designer.insp.map.title':      { en: 'Map Preview', es: 'Vista del mapa' },
-    'designer.insp.map.locPin':     { en: '📍 Origin pinned', es: '📍 Origen fijado' },
-    'designer.insp.summary.title':  { en: 'Trip Summary', es: 'Resumen del viaje' },
+    'designer.insp.map.title': { en: 'Map Preview', es: 'Vista del mapa' },
+    'designer.insp.map.locPin': { en: '📍 Origin pinned', es: '📍 Origen fijado' },
+    'designer.insp.summary.title': { en: 'Trip Summary', es: 'Resumen del viaje' },
     'designer.insp.summary.origin': { en: 'Origin', es: 'Origen' },
-    'designer.insp.summary.dest':   { en: 'Destination', es: 'Destino' },
+    'designer.insp.summary.dest': { en: 'Destination', es: 'Destino' },
     'designer.insp.summary.activity': { en: 'Activity', es: 'Actividad' },
-    'designer.insp.summary.crew':   { en: 'Crew', es: 'Equipo' },
-    'designer.insp.summary.start':  { en: 'Start', es: 'Inicio' },
+    'designer.insp.summary.crew': { en: 'Crew', es: 'Equipo' },
+    'designer.insp.summary.start': { en: 'Start', es: 'Inicio' },
     'designer.insp.summary.duration': { en: 'Duration', es: 'Duración' },
     'designer.insp.summary.forecast': { en: 'Forecast', es: 'Pronóstico' },
     'designer.insp.summary.optional': { en: 'Optional', es: 'Opcional' },
     'designer.insp.summary.pending': { en: 'Pending', es: 'Pendiente' },
-    'designer.insp.summary.counterSuffix':     { en: '/6 required', es: '/6 requeridos' },
+    'designer.insp.summary.counterSuffix': { en: '/6 required', es: '/6 requeridos' },
     'designer.insp.summary.counterSuffixFull': { en: "/6 REQ'D · 1 OPTIONAL", es: "/6 REQ'D · 1 OPCIONAL" },
     'designer.insp.forecast.title': { en: 'Forecast Glance', es: 'Vistazo del pronóstico' },
     'designer.insp.forecast.sourceLive': { en: 'Live · OpenWeather', es: 'En vivo · OpenWeather' },
     'designer.insp.forecast.sourceMock': { en: 'Mock · Simulator', es: 'Simulado' },
     'designer.insp.forecast.sourceNone': { en: 'No source selected', es: 'Sin fuente' },
     'designer.insp.forecast.high': { en: 'High', es: 'Máx' },
-    'designer.insp.forecast.low':  { en: 'Low', es: 'Mín' },
+    'designer.insp.forecast.low': { en: 'Low', es: 'Mín' },
     'designer.insp.forecast.wind': { en: 'Wind', es: 'Viento' },
     'designer.insp.forecast.rain': { en: 'Rain', es: 'Lluvia' },
     'designer.insp.forecast.sunrise': { en: 'Sunrise', es: 'Amanecer' },
     'designer.insp.forecast.sunset': { en: 'Sunset', es: 'Atardecer' },
     'designer.insp.forecast.hint': { en: 'Context preview: based on your start date + duration. Full forecast loads at CREATE TRIP.', es: 'Previsualización: basada en tu fecha de inicio + duración. El pronóstico completo carga al CREAR VIAJE.' },
     'designer.insp.forecast.hintNoSource': { en: 'Select a forecast source to see estimated conditions.', es: 'Selecciona una fuente meteorológica para ver condiciones estimadas.' },
-    'designer.insp.weight.title':  { en: 'Est. Carry Weight', es: 'Peso estimado' },
-    'designer.insp.weight.text':   { en: 'Based on your saved gear closet + this trip profile. Final weight locks at CREATE TRIP when we generate the full pack list.', es: 'Basado en tu armario de equipo + este perfil de viaje. El peso final se fija al CREAR VIAJE cuando generamos la lista completa.' },
-    'designer.insp.weight.base':   { en: 'Base', es: 'Base' },
-    'designer.insp.weight.ul':     { en: 'UL 5kg', es: 'UL 5kg' },
-    'designer.insp.weight.heavy':  { en: 'Heavy', es: 'Pesado' },
+    'designer.insp.weight.title': { en: 'Est. Carry Weight', es: 'Peso estimado' },
+    'designer.insp.weight.text': { en: 'Based on your saved gear closet + this trip profile. Final weight locks at CREATE TRIP when we generate the full pack list.', es: 'Basado en tu armario de equipo + este perfil de viaje. El peso final se fija al CREAR VIAJE cuando generamos la lista completa.' },
+    'designer.insp.weight.base': { en: 'Base', es: 'Base' },
+    'designer.insp.weight.ul': { en: 'UL 5kg', es: 'UL 5kg' },
+    'designer.insp.weight.heavy': { en: 'Heavy', es: 'Pesado' },
     'designer.insp.weight.placeholder': { en: '— kg', es: '— kg' },
 
     // ── Readiness ring (canvas-side) ──────────────────────────────
-    'designer.ring.lead.allSet':        { en: 'All set!', es: '¡Todo listo!' },
-    'designer.ring.lead.almostReady':   { en: 'Almost ready', es: 'Casi listo' },
-    'designer.ring.lead.halfway':       { en: 'Halfway there', es: 'A medio camino' },
-    'designer.ring.lead.started':       { en: 'Getting started', es: 'Empezando' },
-    'designer.ring.lead.getStarted':    { en: 'Get started', es: 'Comienza' },
-    'designer.ring.sub.allSet':         { en: 'Ready to create your trip.', es: 'Listo para crear tu viaje.' },
-    'designer.ring.sub.almostReady':    { en: 'Add an origin to enable the button.', es: 'Añade un origen para habilitar el botón.' },
-    'designer.ring.sub.halfway':        { en: 'Keep filling the required fields.', es: 'Sigue llenando los campos requeridos.' },
-    'designer.ring.sub.started':        { en: 'Fill activity, crew, and dates to continue.', es: 'Completa actividad, equipo y fechas.' },
-    'designer.ring.sub.getStarted':     { en: 'Fill the form to enable the button.', es: 'Llena el formulario para habilitar el botón.' },
+    'designer.ring.lead.allSet': { en: 'All set!', es: '¡Todo listo!' },
+    'designer.ring.lead.almostReady': { en: 'Almost ready', es: 'Casi listo' },
+    'designer.ring.lead.halfway': { en: 'Halfway there', es: 'A medio camino' },
+    'designer.ring.lead.started': { en: 'Getting started', es: 'Empezando' },
+    'designer.ring.lead.getStarted': { en: 'Get started', es: 'Comienza' },
+    'designer.ring.sub.allSet': { en: 'Ready to create your trip.', es: 'Listo para crear tu viaje.' },
+    'designer.ring.sub.almostReady': { en: 'Add an origin to enable the button.', es: 'Añade un origen para habilitar el botón.' },
+    'designer.ring.sub.halfway': { en: 'Keep filling the required fields.', es: 'Sigue llenando los campos requeridos.' },
+    'designer.ring.sub.started': { en: 'Fill activity, crew, and dates to continue.', es: 'Completa actividad, equipo y fechas.' },
+    'designer.ring.sub.getStarted': { en: 'Fill the form to enable the button.', es: 'Llena el formulario para habilitar el botón.' },
   });
 </script>

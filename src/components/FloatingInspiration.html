@@ -25,24 +25,23 @@
 
 <?!= include('src/components/FloatingWidget'); ?>
 
-<aside id="fw-inspiration-widget" class="fw-inspiration fw-widget"
-       role="complementary" aria-label="Adventure Insights">
+<aside id="fw-inspiration-widget" class="fw-inspiration fw-widget" role="complementary" aria-label="Adventure Insights">
   <div class="fwi-container">
     <div class="fwi-header fw-header">
       <span class="fwi-pill">🚀</span>
       <span class="fwi-title">Adventure Insights</span>
-      <button id="fwi-settings-btn" class="fwi-action-btn" type="button"
-              title="Inspiration settings" aria-label="Open inspiration settings"
-              onclick="event.stopPropagation(); if(window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') { window.globalRightInspector.mountPanel('inspiration-config'); } else if(window.globalOpenPreferencesModal) { window.globalOpenPreferencesModal('inspiration'); }">
+      <button id="fwi-settings-btn" class="fwi-action-btn" type="button" title="Inspiration settings"
+        aria-label="Open inspiration settings"
+        onclick="event.stopPropagation(); if(window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') { window.globalRightInspector.mountPanel('inspiration-config'); } else if(window.globalOpenPreferencesModal) { window.globalOpenPreferencesModal('inspiration'); }">
         ⚙
       </button>
       <button id="fwi-refresh-btn" class="fwi-action-btn insp-refresh-btn" type="button"
-              title="Re-roll ideas (long-press for a specific type)" aria-label="Refresh inspiration"
-              onclick="event.stopPropagation(); var _ref=this; _ref.setAttribute('aria-busy','true'); if(window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">
+        title="Re-roll ideas (long-press for a specific type)" aria-label="Refresh inspiration"
+        onclick="event.stopPropagation(); var _ref=this; _ref.setAttribute('aria-busy','true'); if(window.globalRefreshInspiration) window.globalRefreshInspiration(event); setTimeout(function(){ _ref.removeAttribute('aria-busy'); }, 2500);">
         🔄
       </button>
-      <button id="fwi-pin-btn" class="fwi-pin-btn fw-pin-btn" type="button"
-              title="Pin widget position" aria-label="Pin widget position">
+      <button id="fwi-pin-btn" class="fwi-pin-btn fw-pin-btn" type="button" title="Pin widget position"
+        aria-label="Pin widget position">
         <span class="fwi-pin-icon" aria-hidden="true">📌</span>
       </button>
     </div>
@@ -50,12 +49,12 @@
     <div id="inspiration-slot" style="min-height: 180px;"></div>
 
     <!-- Resize handle: bottom-right corner grip -->
-    <div id="fwi-resize-handle" class="fwi-resize-handle fw-resize-handle"
-         title="Drag to resize" aria-label="Drag to resize widget">
+    <div id="fwi-resize-handle" class="fwi-resize-handle fw-resize-handle" title="Drag to resize"
+      aria-label="Drag to resize widget">
       <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+        <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+        <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+        <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
       </svg>
     </div>
   </div>
@@ -72,6 +71,7 @@
     /* Hidden by default; shown when dashboard overview is active */
     display: none;
   }
+
   .fw-inspiration.fw-visible {
     display: block;
   }
@@ -96,15 +96,23 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
-  .fwi-header:active { cursor: grabbing; }
-  .fwi-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .fwi-header:active {
+    cursor: grabbing;
+  }
+
+  .fwi-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
+
   .fwi-pill {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
   }
+
   .fwi-title {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 750;
     font-size: 12px;
     text-transform: uppercase;
@@ -119,10 +127,12 @@
     -webkit-touch-callout: none;
     user-select: none;
   }
+
   .fwi-action-btn.insp-refresh-btn[aria-busy="true"] {
     opacity: 0.35;
     pointer-events: none;
   }
+
   .fwi-action-btn {
     background: transparent;
     border: none;
@@ -142,8 +152,16 @@
     transition: color 0.2s ease, background 0.2s ease;
     flex-shrink: 0;
   }
-  .fwi-action-btn:hover { color: rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.06); }
-  .fwi-action-btn:focus-visible { outline: 2px solid #06b6d4; outline-offset: 2px; }
+
+  .fwi-action-btn:hover {
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .fwi-action-btn:focus-visible {
+    outline: 2px solid #06b6d4;
+    outline-offset: 2px;
+  }
 
   .fwi-pin-btn {
     background: transparent;
@@ -164,11 +182,29 @@
     transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease;
     flex-shrink: 0;
   }
-  .fwi-pin-btn:hover { color: rgba(255, 255, 255, 0.8); background: rgba(255, 255, 255, 0.06); }
-  .fwi-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
-  .fwi-pin-btn.is-pinned:hover { color: #fbbf24; }
-  .fwi-pin-btn:focus-visible { outline: 2px solid #06b6d4; outline-offset: 2px; }
-  .fwi-pin-icon { pointer-events: none; }
+
+  .fwi-pin-btn:hover {
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .fwi-pin-btn.is-pinned {
+    color: #f59e0b;
+    transform: rotate(-15deg);
+  }
+
+  .fwi-pin-btn.is-pinned:hover {
+    color: #fbbf24;
+  }
+
+  .fwi-pin-btn:focus-visible {
+    outline: 2px solid #06b6d4;
+    outline-offset: 2px;
+  }
+
+  .fwi-pin-icon {
+    pointer-events: none;
+  }
 
   /* Resize handle */
   .fwi-resize-handle {
@@ -187,10 +223,12 @@
     transition: opacity 0.2s ease;
     border-radius: 0 0 14px 0;
   }
+
   .fw-inspiration:hover .fwi-resize-handle,
   .fw-inspiration.fw-dragging .fwi-resize-handle {
     opacity: 1;
   }
+
   .fwi-resize-handle:hover {
     background: rgba(6, 182, 212, 0.1);
   }
@@ -205,6 +243,7 @@
     .fw-inspiration {
       transition: none !important;
     }
+
     .fw-inspiration:hover {
       transform: none !important;
     }
@@ -212,77 +251,77 @@
 </style>
 
 <script>
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function init() {
-    var widget = document.getElementById('fw-inspiration-widget');
-    if (!widget) return;
+    function init() {
+      var widget = document.getElementById('fw-inspiration-widget');
+      if (!widget) return;
 
-    // Init shared drag/resize/pin
-    if (typeof window.FloatingWidget !== 'undefined') {
-      FloatingWidget.init({
-        widget: '#fw-inspiration-widget',
-        header: '.fwi-header',
-        resizeHandle: '#fwi-resize-handle',
-        pinButton: '#fwi-pin-btn',
-        accent: '#14b8a6',
-        namespace: 'fwi_widget',
-        defaultSize: 320,
-        minSize: 260,
-        maxSize: 520,
-        keepSquare: false,
-        defaultPinned: true,
-        defaultTop: 680,
-        defaultRight: 16
-      });
-    }
+      // Init shared drag/resize/pin
+      if (typeof window.FloatingWidget !== 'undefined') {
+        FloatingWidget.init({
+          widget: '#fw-inspiration-widget',
+          header: '.fwi-header',
+          resizeHandle: '#fwi-resize-handle',
+          pinButton: '#fwi-pin-btn',
+          accent: '#14b8a6',
+          namespace: 'fwi_widget',
+          defaultSize: 320,
+          minSize: 260,
+          maxSize: 520,
+          keepSquare: false,
+          defaultPinned: true,
+          defaultTop: 680,
+          defaultRight: 16
+        });
+      }
 
-    // Visibility: shared via FloatingWidget.initVisibility
-    if (typeof window.FloatingWidget !== 'undefined') {
-      FloatingWidget.initVisibility({ widget: widget });
-    }
+      // Visibility: shared via FloatingWidget.initVisibility
+      if (typeof window.FloatingWidget !== 'undefined') {
+        FloatingWidget.initVisibility({ widget: widget });
+      }
 
-    // ── Phase 137 PR-N: auto-refresh timer (60s cycle) ────────────────
-    // Re-roll the inspiration card every 60 seconds so the dashboard
-    // always shows fresh ideas. Pauses when the user is hovering over
-    // the widget header (so they can read/interact without the card
-    // changing under them) or when the category popover is open.
-    // Also skips the tick when the widget is hidden (e.g. user navigated
-    // away from the dashboard overview).
-    if (window.__inspAutoRefreshTimer) {
-      clearInterval(window.__inspAutoRefreshTimer);
-      window.__inspAutoRefreshTimer = null;
-    }
-    window.__inspAutoRefreshPaused = false;
-    function _inspAutoRefreshTick() {
-      if (!widget.offsetParent) return;              // widget hidden
-      if (window.__inspAutoRefreshPaused) return;    // header hovered
-      var popover = document.getElementById('insp-cat-popover');
-      if (popover && popover.style.display !== 'none') return; // popover open
-      if (typeof window.globalRefreshInspiration === 'function') {
-        window.globalRefreshInspiration();
+      // ── Phase 137 PR-N: auto-refresh timer (60s cycle) ────────────────
+      // Re-roll the inspiration card every 60 seconds so the dashboard
+      // always shows fresh ideas. Pauses when the user is hovering over
+      // the widget header (so they can read/interact without the card
+      // changing under them) or when the category popover is open.
+      // Also skips the tick when the widget is hidden (e.g. user navigated
+      // away from the dashboard overview).
+      if (window.__inspAutoRefreshTimer) {
+        clearInterval(window.__inspAutoRefreshTimer);
+        window.__inspAutoRefreshTimer = null;
+      }
+      window.__inspAutoRefreshPaused = false;
+      function _inspAutoRefreshTick() {
+        if (!widget.offsetParent) return;              // widget hidden
+        if (window.__inspAutoRefreshPaused) return;    // header hovered
+        var popover = document.getElementById('insp-cat-popover');
+        if (popover && popover.style.display !== 'none') return; // popover open
+        if (typeof window.globalRefreshInspiration === 'function') {
+          window.globalRefreshInspiration();
+        }
+      }
+      window.__inspAutoRefreshTimer = setInterval(_inspAutoRefreshTick, 60000);
+
+      var header = widget.querySelector('.fwi-header');
+      if (header) {
+        header.addEventListener('mouseenter', function () {
+          window.__inspAutoRefreshPaused = true;
+        });
+        header.addEventListener('mouseleave', function () {
+          window.__inspAutoRefreshPaused = false;
+        });
       }
     }
-    window.__inspAutoRefreshTimer = setInterval(_inspAutoRefreshTick, 60000);
 
-    var header = widget.querySelector('.fwi-header');
-    if (header) {
-      header.addEventListener('mouseenter', function () {
-        window.__inspAutoRefreshPaused = true;
-      });
-      header.addEventListener('mouseleave', function () {
-        window.__inspAutoRefreshPaused = false;
-      });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
     }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+  })();
 </script>
 
 <script><?!= include('src/components/inspirationWidget.js'); ?></script>

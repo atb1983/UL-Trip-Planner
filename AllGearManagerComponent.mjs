@@ -40,22 +40,22 @@ export var Component_AllGearManager = {
       <div class="gc-summary" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 0 14px;">
         <div class="gc-sum-cell" style="background: rgba(0,0,0,0.22); border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px;">
           <span class="gc-sum-k" style="font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-mute, rgba(255,255,255,0.55)); display: inline-flex; align-items: center; gap: 5px;"><span class="gc-wt-badge pack" style="background: rgba(52, 152, 219, 0.12); color: #3498db; padding: 2px 6px; border-radius: 4px;">Pack</span> Base</span>
-          <span class="gc-sum-v" id="gc-sum-base-val" style="font-family: 'Outfit'; font-weight: 850; font-size: 17px;">${formatWeight(baseWeight)}</span>
+          <span class="gc-sum-v" id="gc-sum-base-val" style="font-family: 'Sora'; font-weight: 850; font-size: 17px;">${formatWeight(baseWeight)}</span>
           <span class="gc-sum-n" id="gc-sum-base-count" style="font-size: 10px; color: var(--text-mute, rgba(255,255,255,0.55));">${baseItems.length} items</span>
         </div>
         <div class="gc-sum-cell" style="background: rgba(0,0,0,0.22); border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px;">
           <span class="gc-sum-k" style="font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-mute, rgba(255,255,255,0.55)); display: inline-flex; align-items: center; gap: 5px;"><span class="gc-wt-badge worn" style="background: rgba(46, 204, 113, 0.12); color: #2ecc71; padding: 2px 6px; border-radius: 4px;">Worn</span> On body</span>
-          <span class="gc-sum-v" id="gc-sum-worn-val" style="font-family: 'Outfit'; font-weight: 850; font-size: 17px;">${formatWeight(wornWeight)}</span>
+          <span class="gc-sum-v" id="gc-sum-worn-val" style="font-family: 'Sora'; font-weight: 850; font-size: 17px;">${formatWeight(wornWeight)}</span>
           <span class="gc-sum-n" id="gc-sum-worn-count" style="font-size: 10px; color: var(--text-mute, rgba(255,255,255,0.55));">${wornItems.length} items</span>
         </div>
         <div class="gc-sum-cell" style="background: rgba(0,0,0,0.22); border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px;">
           <span class="gc-sum-k" style="font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-mute, rgba(255,255,255,0.55)); display: inline-flex; align-items: center; gap: 5px;"><span class="gc-wt-badge consumable" style="background: rgba(245, 158, 11, 0.12); color: #f1c40f; padding: 2px 6px; border-radius: 4px;">Consumable</span> Food/fuel</span>
-          <span class="gc-sum-v" id="gc-sum-consumable-val" style="font-family: 'Outfit'; font-weight: 850; font-size: 17px;">${formatWeight(consumableWeight)}</span>
+          <span class="gc-sum-v" id="gc-sum-consumable-val" style="font-family: 'Sora'; font-weight: 850; font-size: 17px;">${formatWeight(consumableWeight)}</span>
           <span class="gc-sum-n" id="gc-sum-consumable-count" style="font-size: 10px; color: var(--text-mute, rgba(255,255,255,0.55));">${consumableItems.length} items</span>
         </div>
         <div class="gc-sum-cell total" style="background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(16,185,129,0.05)); border-color: rgba(6,182,212,0.25); display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px;">
           <span class="gc-sum-k" style="font-size: 9px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--text-mute, rgba(255,255,255,0.55));">Total pack-out</span>
-          <span class="gc-sum-v" id="gc-sum-total-val" style="font-family: 'Outfit'; font-weight: 850; font-size: 17px;">${formatWeight(totalWeight)}</span>
+          <span class="gc-sum-v" id="gc-sum-total-val" style="font-family: 'Sora'; font-weight: 850; font-size: 17px;">${formatWeight(totalWeight)}</span>
           <span class="gc-sum-n" id="gc-sum-total-count" style="font-size: 10px; color: var(--text-mute, rgba(255,255,255,0.55));">${itemsList.length} items</span>
         </div>
       </div>
@@ -929,7 +929,7 @@ export var Component_AllGearManager = {
             <div class="gc-dialog-backdrop" onclick="window.globalCloseGcDrawer()" style="position: absolute; inset: 0; background: rgba(2,6,23,0.7); backdrop-filter: blur(3px);"></div>
             <div class="gc-dialog-card drawer" style="position: relative; height: 100%; border-radius: 16px 0 0 16px; width: 420px; max-width: 90vw; background: var(--color-bg, #0f121e); border-left: 1px solid var(--border-soft); box-shadow: -10px 0 30px rgba(0,0,0,0.5); display: flex; flex-direction: column;" role="dialog" aria-modal="true" aria-label="Item details">
               <div class="gc-dialog-head" style="display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 0;">
-                <div class="gc-dialog-title" style="font-family: 'Outfit'; font-weight: 850; font-size: 18px;">ℹ️ Item details</div>
+                <div class="gc-dialog-title" style="font-family: 'Sora'; font-weight: 850; font-size: 18px;">ℹ️ Item details</div>
                 <button class="gc-dialog-x" onclick="window.globalCloseGcDrawer()" style="background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border-soft); color: var(--text-mute); width: 28px; height: 28px; border-radius: 8px; cursor: pointer;">✕</button>
               </div>
               <div class="gc-dialog-body" style="padding: 20px; flex: 1; overflow-y: auto;">

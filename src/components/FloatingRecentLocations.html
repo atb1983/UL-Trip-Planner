@@ -50,6 +50,7 @@
     display: none;
     cursor: default;
   }
+
   #floating-recent-locations-widget.fw-visible {
     display: block;
   }
@@ -67,16 +68,23 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
-  .frl-header:active { cursor: grabbing; }
-  .frl-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .frl-header:active {
+    cursor: grabbing;
+  }
+
+  .frl-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
 
   .frl-pill {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
   }
+
   .frl-title {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 750;
     font-size: 12px;
     text-transform: uppercase;
@@ -104,15 +112,21 @@
     transition: color 0.2s ease, background 0.2s ease;
     flex-shrink: 0;
   }
+
   .frl-pin-btn:hover {
     color: rgba(255, 255, 255, 0.8);
     background: rgba(255, 255, 255, 0.06);
   }
+
   .frl-pin-btn:focus-visible {
     outline: 2px solid #3498db;
     outline-offset: 2px;
   }
-  .frl-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+
+  .frl-pin-btn.is-pinned {
+    color: #f59e0b;
+    transform: rotate(-15deg);
+  }
 
   .frl-body {
     padding: 12px 14px 6px;
@@ -144,13 +158,18 @@
     transition: opacity 0.2s ease;
     border-radius: 0 0 14px 0;
   }
+
   #floating-recent-locations-widget:hover .frl-resize-handle,
   #floating-recent-locations-widget.fw-dragging .frl-resize-handle {
     opacity: 1;
   }
-  .frl-resize-handle:hover { background: rgba(52, 152, 219, 0.12); }
+
+  .frl-resize-handle:hover {
+    background: rgba(52, 152, 219, 0.12);
+  }
 
   @media (prefers-reduced-motion: reduce) {
+
     #floating-recent-locations-widget,
     .frl-pin-btn,
     .frl-resize-handle {
@@ -160,18 +179,11 @@
   }
 </style>
 
-<aside id="floating-recent-locations-widget"
-       class="fw-widget"
-       role="complementary"
-       aria-label="Recent Locations">
+<aside id="floating-recent-locations-widget" class="fw-widget" role="complementary" aria-label="Recent Locations">
   <div class="frl-header fw-header">
     <span class="frl-pill" aria-hidden="true">📍</span>
-    <h3 class="frl-title"
-        data-i18n="dashboard.recentLocations.title">RECENT LOCATIONS</h3>
-    <button class="frl-pin-btn fw-pin-btn"
-            type="button"
-            title="Pin widget position"
-            aria-label="Pin widget position">
+    <h3 class="frl-title" data-i18n="dashboard.recentLocations.title">RECENT LOCATIONS</h3>
+    <button class="frl-pin-btn fw-pin-btn" type="button" title="Pin widget position" aria-label="Pin widget position">
       <span aria-hidden="true">📌</span>
     </button>
   </div>
@@ -181,86 +193,84 @@
     <div id="frl-empty-state" class="frl-empty hidden">No recent locations yet</div>
   </div>
 
-  <div id="frl-resize-handle"
-       class="frl-resize-handle fw-resize-handle"
-       title="Drag to resize"
-       aria-label="Drag to resize widget">
+  <div id="frl-resize-handle" class="frl-resize-handle fw-resize-handle" title="Drag to resize"
+    aria-label="Drag to resize widget">
     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
     </svg>
   </div>
 </aside>
 
 <script>
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function render() {
-    var list = document.getElementById('floating-recent-locations-list');
-    var empty = document.getElementById('frl-empty-state');
-    if (!list) return;
+    function render() {
+      var list = document.getElementById('floating-recent-locations-list');
+      var empty = document.getElementById('frl-empty-state');
+      if (!list) return;
 
-    if (typeof window.globalRenderRecentLocationsComponent === 'function') {
-      window.globalRenderRecentLocationsComponent('floating-recent-locations-list');
-    }
-
-    // If the component hid the list (no history / empty result), show empty state.
-    setTimeout(function() {
-      if (list.classList.contains('hidden')) {
-        list.classList.remove('hidden');
-        list.innerHTML = '';
-        if (empty) empty.classList.remove('hidden');
-      } else {
-        if (empty) empty.classList.add('hidden');
+      if (typeof window.globalRenderRecentLocationsComponent === 'function') {
+        window.globalRenderRecentLocationsComponent('floating-recent-locations-list');
       }
-    }, 400);
-  }
 
-  function init() {
-    var widget = document.getElementById('floating-recent-locations-widget');
-    if (!widget) return;
-
-    render();
-
-    var headerEl = document.querySelector('.db-content-header');
-    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
-
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.init({
-        widget: '#floating-recent-locations-widget',
-        header: '.frl-header',
-        resizeHandle: '#frl-resize-handle',
-        pinButton: '.frl-pin-btn',
-        accent: '#3498db',
-        namespace: 'frl_widget',
-        defaultSize: 240,
-        minSize: 200,
-        maxSize: 360,
-        keepSquare: false,
-        defaultPinned: true,
-        defaultTop: 850,
-        defaultRight: 16,
-        minTop: minTop,
-        boundary: '.db-content-workspace'
-      });
+      // If the component hid the list (no history / empty result), show empty state.
+      setTimeout(function () {
+        if (list.classList.contains('hidden')) {
+          list.classList.remove('hidden');
+          list.innerHTML = '';
+          if (empty) empty.classList.remove('hidden');
+        } else {
+          if (empty) empty.classList.add('hidden');
+        }
+      }, 400);
     }
 
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.initVisibility({ widget: widget });
+    function init() {
+      var widget = document.getElementById('floating-recent-locations-widget');
+      if (!widget) return;
+
+      render();
+
+      var headerEl = document.querySelector('.db-content-header');
+      var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
+
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.init({
+          widget: '#floating-recent-locations-widget',
+          header: '.frl-header',
+          resizeHandle: '#frl-resize-handle',
+          pinButton: '.frl-pin-btn',
+          accent: '#3498db',
+          namespace: 'frl_widget',
+          defaultSize: 240,
+          minSize: 200,
+          maxSize: 360,
+          keepSquare: false,
+          defaultPinned: true,
+          defaultTop: 850,
+          defaultRight: 16,
+          minTop: minTop,
+          boundary: '.db-content-workspace'
+        });
+      }
+
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.initVisibility({ widget: widget });
+      }
     }
-  }
 
-  // Expose a refresh function so external callers can re-render this widget.
-  window.globalRefreshFloatingRecentLocations = function() {
-    render();
-  };
+    // Expose a refresh function so external callers can re-render this widget.
+    window.globalRefreshFloatingRecentLocations = function () {
+      render();
+    };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();
 </script>

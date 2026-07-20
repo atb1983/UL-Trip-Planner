@@ -22,9 +22,9 @@
       margin: 20px auto !important;
       border-top: 4px solid #10b981 !important;
     }
-    
+
     #view-summary-tab #ready-mission-summary-card h2 {
-      font-family: 'Outfit', sans-serif !important;
+      font-family: 'Sora', sans-serif !important;
       font-weight: 850 !important;
       color: #10b981 !important;
       letter-spacing: 2px !important;
@@ -44,7 +44,7 @@
       cursor: pointer !important;
       transition: all 0.2s ease !important;
     }
-    
+
     #view-summary-tab .icon-action-btn:hover {
       background: rgba(255, 255, 255, 0.1) !important;
       transform: scale(1.05) !important;
@@ -53,7 +53,7 @@
     #view-summary-tab .summary-action-primary {
       border: none !important;
       border-radius: 12px !important;
-      font-family: 'Outfit', sans-serif !important;
+      font-family: 'Sora', sans-serif !important;
       font-weight: 800 !important;
       cursor: pointer !important;
       transition: all 0.2s ease !important;
@@ -68,7 +68,7 @@
       background: rgba(255, 255, 255, 0.04) !important;
       border: 1px solid rgba(255, 255, 255, 0.08) !important;
       border-radius: 12px !important;
-      font-family: 'Outfit', sans-serif !important;
+      font-family: 'Sora', sans-serif !important;
       font-weight: 700 !important;
       transition: all 0.2s ease !important;
     }
@@ -79,28 +79,46 @@
       transform: translateY(-1px) !important;
     }
   </style>
-  <div class="card summary-hero-card" id="ready-mission-summary-card" data-default-bg="https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80" style="position: relative; text-align: center; padding: 40px 20px; background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
-     <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-emoji 2s infinite;">🌄</div>
-     <h2 style="margin-bottom: 10px; font-weight: 900; letter-spacing: 2px;">ADVENTURE TIME</h2>
-     <div id="deployed-timestamp-wrapper" style="margin-bottom: 25px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(0,0,0,0.3); display: inline-block; padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
-       <span style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">📡 STARTED:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">--</span>
-      </div>
-      <div id="summary-location-details" style="font-size: 12px; color: #ccc; margin-bottom: 15px;">
-        <span id="summary-location-name"></span>
-        <span id="summary-location-coords" style="margin-left: 10px; opacity: 0.8;"></span>
-        <span id="summary-location-weather-brief" style="margin-left: 10px;"></span>
-     </div>
-     <p id="trip-start-info" style="font-size: 15px; color: #eee; margin-bottom: 18px; line-height: 1.5;"></p>
-     <div class="ready-top-actions" style="display: flex; justify-content: space-between; position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; pointer-events: none;">
-       <button onclick="globalExitMissionReadyMode()" class="icon-action-btn" style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto;" title="Unlock gear">🔓</button>
-       <button onclick="globalAddTripToCalendar()" class="icon-action-btn" style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3); pointer-events: auto;" title="Add to Calendar">🗓️</button>
-     </div>
-     <div class="summary-action-grid" style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex-wrap: wrap;">
-       <button onclick="globalDownloadTripSummary(event)" class="summary-action-primary" style="background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 14px; height: 55px; border-radius: 8px; font-weight: 800; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(46,204,113,0.3);">📝 EXPORT TRIP</button>
-       <button id="btn-journal-ready" onclick="globalSwitchMainTab('journal')" class="btn-journal-glow summary-action-primary" style="background: linear-gradient(135deg, var(--accent), #2980b9); font-size: 14px; height: 55px; border-radius: 8px; font-weight: 800; letter-spacing: 0.5px;">📓 JOURNAL TRIP</button>
-       <button id="btn-share-trip" onclick="globalShareTrip(event)" class="summary-action-secondary" aria-label="Share this trip" data-i18n-aria-label="summary.share.ariaLabel" style="grid-column: 1 / -1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 13px; height: 44px; border-radius: 8px; font-weight: 700; letter-spacing: 0.5px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: all 0.2s ease;">
-         <span aria-hidden="true">📤</span> <span data-i18n="summary.share.cta">SHARE MY TRIP</span>
-       </button>
-     </div>
+  <div class="card summary-hero-card" id="ready-mission-summary-card"
+    data-default-bg="https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=1200&q=80"
+    style="position: relative; text-align: center; padding: 40px 20px; background-size: cover; background-position: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5);">
+    <div style="font-size: 64px; margin-bottom: 20px; animation: pulse-emoji 2s infinite;">🌄</div>
+    <h2 style="margin-bottom: 10px; font-weight: 900; letter-spacing: 2px;">ADVENTURE TIME</h2>
+    <div id="deployed-timestamp-wrapper"
+      style="margin-bottom: 25px; font-family: monospace; font-size: 11px; color: #aaa; background: rgba(0,0,0,0.3); display: inline-block; padding: 8px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(4px);">
+      <span
+        style="opacity: 0.6; text-transform: uppercase; font-weight: 800; font-size: 10px; letter-spacing: 1px; color: var(--accent);">📡
+        STARTED:</span> <span id="deployed-at-time" style="font-weight: 800; color: #fff;">--</span>
+    </div>
+    <div id="summary-location-details" style="font-size: 12px; color: #ccc; margin-bottom: 15px;">
+      <span id="summary-location-name"></span>
+      <span id="summary-location-coords" style="margin-left: 10px; opacity: 0.8;"></span>
+      <span id="summary-location-weather-brief" style="margin-left: 10px;"></span>
+    </div>
+    <p id="trip-start-info" style="font-size: 15px; color: #eee; margin-bottom: 18px; line-height: 1.5;"></p>
+    <div class="ready-top-actions"
+      style="display: flex; justify-content: space-between; position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; pointer-events: none;">
+      <button onclick="globalExitMissionReadyMode()" class="icon-action-btn"
+        style="background: rgba(231, 76, 60, 0.1); color: #ff7675; border-color: rgba(231, 76, 60, 0.3); pointer-events: auto;"
+        title="Unlock gear">🔓</button>
+      <button onclick="globalAddTripToCalendar()" class="icon-action-btn"
+        style="background: rgba(66, 133, 244, 0.1); color: #4285F4; border-color: rgba(66, 133, 244, 0.3); pointer-events: auto;"
+        title="Add to Calendar">🗓️</button>
+    </div>
+    <div class="summary-action-grid"
+      style="margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex-wrap: wrap;">
+      <button onclick="globalDownloadTripSummary(event)" class="summary-action-primary"
+        style="background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 14px; height: 55px; border-radius: 8px; font-weight: 800; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(46,204,113,0.3);">📝
+        EXPORT TRIP</button>
+      <button id="btn-journal-ready" onclick="globalSwitchMainTab('journal')"
+        class="btn-journal-glow summary-action-primary"
+        style="background: linear-gradient(135deg, var(--accent), #2980b9); font-size: 14px; height: 55px; border-radius: 8px; font-weight: 800; letter-spacing: 0.5px;">📓
+        JOURNAL TRIP</button>
+      <button id="btn-share-trip" onclick="globalShareTrip(event)" class="summary-action-secondary"
+        aria-label="Share this trip" data-i18n-aria-label="summary.share.ariaLabel"
+        style="grid-column: 1 / -1; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 13px; height: 44px; border-radius: 8px; font-weight: 700; letter-spacing: 0.5px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: all 0.2s ease;">
+        <span aria-hidden="true">📤</span> <span data-i18n="summary.share.cta">SHARE MY TRIP</span>
+      </button>
+    </div>
   </div>
 </div>

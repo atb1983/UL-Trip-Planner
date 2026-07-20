@@ -49,6 +49,7 @@
     display: none;
     cursor: default;
   }
+
   #floating-status-checklist-widget.fw-visible {
     display: block;
   }
@@ -66,16 +67,23 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     transition: background 0.15s ease;
   }
-  .fsc-header:active { cursor: grabbing; }
-  .fsc-header:hover { background: rgba(255, 255, 255, 0.02); }
+
+  .fsc-header:active {
+    cursor: grabbing;
+  }
+
+  .fsc-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+  }
 
   .fsc-pill {
     font-size: 14px;
     line-height: 1;
     flex-shrink: 0;
   }
+
   .fsc-title {
-    font-family: 'Outfit', 'Inter', sans-serif;
+    font-family: 'Sora', 'Inter', sans-serif;
     font-weight: 750;
     font-size: 12px;
     text-transform: uppercase;
@@ -103,15 +111,21 @@
     transition: color 0.2s ease, background 0.2s ease;
     flex-shrink: 0;
   }
+
   .fsc-pin-btn:hover {
     color: rgba(255, 255, 255, 0.8);
     background: rgba(255, 255, 255, 0.06);
   }
+
   .fsc-pin-btn:focus-visible {
     outline: 2px solid #10b981;
     outline-offset: 2px;
   }
-  .fsc-pin-btn.is-pinned { color: #f59e0b; transform: rotate(-15deg); }
+
+  .fsc-pin-btn.is-pinned {
+    color: #f59e0b;
+    transform: rotate(-15deg);
+  }
 
   .fsc-body {
     padding: 12px 14px 6px;
@@ -135,13 +149,18 @@
     transition: opacity 0.2s ease;
     border-radius: 0 0 14px 0;
   }
+
   #floating-status-checklist-widget:hover .fsc-resize-handle,
   #floating-status-checklist-widget.fw-dragging .fsc-resize-handle {
     opacity: 1;
   }
-  .fsc-resize-handle:hover { background: rgba(16, 185, 129, 0.1); }
+
+  .fsc-resize-handle:hover {
+    background: rgba(16, 185, 129, 0.1);
+  }
 
   @media (prefers-reduced-motion: reduce) {
+
     #floating-status-checklist-widget,
     .fsc-pin-btn,
     .fsc-resize-handle {
@@ -151,18 +170,11 @@
   }
 </style>
 
-<aside id="floating-status-checklist-widget"
-       class="fw-widget"
-       role="complementary"
-       aria-label="Status Checklist">
+<aside id="floating-status-checklist-widget" class="fw-widget" role="complementary" aria-label="Status Checklist">
   <div class="fsc-header fw-header">
     <span class="fsc-pill" aria-hidden="true">📍</span>
-    <h3 class="fsc-title"
-        data-i18n="dashboard.statusChecklist.title">STATUS CHECKLIST</h3>
-    <button class="fsc-pin-btn fw-pin-btn"
-            type="button"
-            title="Pin widget position"
-            aria-label="Pin widget position">
+    <h3 class="fsc-title" data-i18n="dashboard.statusChecklist.title">STATUS CHECKLIST</h3>
+    <button class="fsc-pin-btn fw-pin-btn" type="button" title="Pin widget position" aria-label="Pin widget position">
       <span aria-hidden="true">📌</span>
     </button>
   </div>
@@ -187,58 +199,56 @@
     </div>
   </div>
 
-  <div id="fsc-resize-handle"
-       class="fsc-resize-handle fw-resize-handle"
-       title="Drag to resize"
-       aria-label="Drag to resize widget">
+  <div id="fsc-resize-handle" class="fsc-resize-handle fw-resize-handle" title="Drag to resize"
+    aria-label="Drag to resize widget">
     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
-      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+      <path d="M0 10L10 0" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M4 10L10 4" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
+      <path d="M7 10L10 7" stroke="rgba(255,255,255,0.3)" stroke-width="1.2" />
     </svg>
   </div>
 </aside>
 
 <script>
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function init() {
-    var widget = document.getElementById('floating-status-checklist-widget');
-    if (!widget) return;
+    function init() {
+      var widget = document.getElementById('floating-status-checklist-widget');
+      if (!widget) return;
 
-    var headerEl = document.querySelector('.db-content-header');
-    var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
+      var headerEl = document.querySelector('.db-content-header');
+      var minTop = headerEl ? headerEl.getBoundingClientRect().bottom + 8 : 100;
 
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.init({
-        widget: '#floating-status-checklist-widget',
-        header: '.fsc-header',
-        resizeHandle: '#fsc-resize-handle',
-        pinButton: '.fsc-pin-btn',
-        accent: '#10b981',
-        namespace: 'fsc_widget',
-        defaultSize: 300,
-        minSize: 220,
-        maxSize: 420,
-        keepSquare: false,
-        defaultPinned: true,
-        defaultTop: 400,
-        defaultRight: -1,
-        minTop: minTop,
-        boundary: '.db-content-workspace'
-      });
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.init({
+          widget: '#floating-status-checklist-widget',
+          header: '.fsc-header',
+          resizeHandle: '#fsc-resize-handle',
+          pinButton: '.fsc-pin-btn',
+          accent: '#10b981',
+          namespace: 'fsc_widget',
+          defaultSize: 300,
+          minSize: 220,
+          maxSize: 420,
+          keepSquare: false,
+          defaultPinned: true,
+          defaultTop: 400,
+          defaultRight: -1,
+          minTop: minTop,
+          boundary: '.db-content-workspace'
+        });
+      }
+
+      if (typeof window.FloatingWidget !== 'undefined') {
+        window.FloatingWidget.initVisibility({ widget: widget });
+      }
     }
 
-    if (typeof window.FloatingWidget !== 'undefined') {
-      window.FloatingWidget.initVisibility({ widget: widget });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
     }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
-})();
+  })();
 </script>
