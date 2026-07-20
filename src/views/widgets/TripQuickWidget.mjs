@@ -23,20 +23,22 @@
   'use strict';
 
   var TEMPLATE =
-    '<div class="widget featured trip-quick-widget" role="region" aria-labelledby="tq-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">🧭</span>' +
-        '<span class="w-title" id="tq-title" data-i18n="dashboard.widget.tripQuick.title"></span>' +
-        '<span class="w-meta" data-i18n="dashboard.widget.tripPrep.departs"></span>' +
-      '</div>' +
-      '<div class="tp-quick-grid">' +
-        '<button type="button" class="tp-quick" data-tp-link="itinerary"><span class="tp-quick-ico" aria-hidden="true">🗺️</span><span class="tp-quick-label">Itinerary</span><span class="tp-quick-sub">Plan · map</span></button>' +
-        '<button type="button" class="tp-quick" data-tp-link="gear"><span class="tp-quick-ico" aria-hidden="true">🎒</span><span class="tp-quick-label">Gear list</span><span class="tp-quick-sub">Packed</span></button>' +
-        '<button type="button" class="tp-quick alert" data-tp-link="gearcheck"><span class="tp-quick-ico" aria-hidden="true">⚠️</span><span class="tp-quick-label">Gear check</span><span class="tp-quick-sub">Needs attention</span></button>' +
-        '<button type="button" class="tp-quick" data-tp-link="journal"><span class="tp-quick-ico" aria-hidden="true">📓</span><span class="tp-quick-label">Journal</span><span class="tp-quick-sub">Add note</span></button>' +
-        '<button type="button" class="tp-quick" data-tp-link="crew"><span class="tp-quick-ico" aria-hidden="true">🧥</span><span class="tp-quick-label">Crew</span><span class="tp-quick-sub">Solo</span></button>' +
-        '<button type="button" class="tp-quick" data-tp-link="conditions"><span class="tp-quick-ico" aria-hidden="true">🌡️</span><span class="tp-quick-label">Conditions</span><span class="tp-quick-sub">Trailhead</span></button>' +
-      '</div>' +
+    '<div class="widget featured trip-quick-widget" role="region" aria-labelledby="tq-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
+      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">'+
+        '<div style="display:flex;align-items:center;gap:8px;">'+
+          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🧭</span>'+
+          '<span class="w-title" id="tq-title" data-i18n="dashboard.widget.tripQuick.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Quick Access</span>'+
+        '</div>'+
+        '<span class="w-meta" data-i18n="dashboard.widget.tripPrep.departs" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.1);padding:2px 7px;border-radius:999px;">Active Trip</span>'+
+      '</div>'+
+      '<div class="tp-quick-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;">'+
+        '<button type="button" class="tp-quick" data-tp-link="itinerary" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px 6px;text-align:center;cursor:pointer;transition:all 0.15s;"><span class="tp-quick-ico" aria-hidden="true" style="display:block;font-size:20px;margin-bottom:4px;">🗺️</span><span class="tp-quick-label" style="display:block;font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);">Itinerary</span><span class="tp-quick-sub" style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);">Plan · map</span></button>'+
+        '<button type="button" class="tp-quick" data-tp-link="gear" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px 6px;text-align:center;cursor:pointer;transition:all 0.15s;"><span class="tp-quick-ico" aria-hidden="true" style="display:block;font-size:20px;margin-bottom:4px;">🎒</span><span class="tp-quick-label" style="display:block;font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);">Gear list</span><span class="tp-quick-sub" style="display:block;font-size:10px;color:#10b981;">Packed</span></button>'+
+        '<button type="button" class="tp-quick alert" data-tp-link="gearcheck" style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:10px 6px;text-align:center;cursor:pointer;transition:all 0.15s;"><span class="tp-quick-ico" aria-hidden="true" style="display:block;font-size:20px;margin-bottom:4px;">⚠️</span><span class="tp-quick-label" style="display:block;font-size:10px;font-weight:700;color:#ef4444;">Gear check</span><span class="tp-quick-sub" style="display:block;font-size:10px;color:#ef4444;">Attention!</span></button>'+
+        '<button type="button" class="tp-quick" data-tp-link="journal" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px 6px;text-align:center;cursor:pointer;transition:all 0.15s;"><span class="tp-quick-ico" aria-hidden="true" style="display:block;font-size:20px;margin-bottom:4px;">📓</span><span class="tp-quick-label" style="display:block;font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);">Journal</span><span class="tp-quick-sub" style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);">Add note</span></button>'+
+        '<button type="button" class="tp-quick" data-tp-link="crew" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px 6px;text-align:center;cursor:pointer;transition:all 0.15s;"><span class="tp-quick-ico" aria-hidden="true" style="display:block;font-size:20px;margin-bottom:4px;">🧥</span><span class="tp-quick-label" style="display:block;font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);">Crew</span><span class="tp-quick-sub" style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);">Solo</span></button>'+
+        '<button type="button" class="tp-quick" data-tp-link="conditions" style="background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:10px 6px;text-align:center;cursor:pointer;transition:all 0.15s;"><span class="tp-quick-ico" aria-hidden="true" style="display:block;font-size:20px;margin-bottom:4px;">🌡️</span><span class="tp-quick-label" style="display:block;font-size:10px;font-weight:700;color:var(--accent,#06b6d4);">Conditions</span><span class="tp-quick-sub" style="display:block;font-size:10px;color:var(--text-secondary,#94a3b8);">Trailhead</span></button>'+
+      '</div>'+
     '</div>';
 
   function applyI18n(rootHtml, locale) {

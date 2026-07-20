@@ -43,25 +43,25 @@
   // CSS for the .qa-widget / .qa-widget-cta / .qa-widget-stats classes lives
   // in src/views/DashboardView.html (the widget-grid CSS block).
   const QUICK_ACTION_TEMPLATE =
-    '<div class="qa-widget" role="region" aria-labelledby="qa-widget-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">🚀</span>' +
-        '<span class="w-title" id="qa-widget-title" data-i18n="dashboard.widget.quickAction.title"></span>' +
-      '</div>' +
-      '<div class="qa-widget-body">' +
-        '<button type="button" class="qa-widget-cta" id="qa-widget-cta-start" ' +
-                'aria-label="Open Trip Designer to plan new adventure">' +
-          '<span data-i18n="dashboard.widget.quickAction.cta"></span>' +
-        '</button>' +
-        '<div class="qa-widget-stats">' +
-          '<div class="qa-widget-stat"><strong data-bind="qa-stat-setup">~2 min</strong>' +
-            '<span data-i18n="dashboard.widget.quickAction.stat.setupTime"></span></div>' +
-          '<div class="qa-widget-stat"><strong data-bind="qa-stat-presets">4</strong>' +
-            '<span data-i18n="dashboard.widget.quickAction.stat.presets"></span></div>' +
-          '<div class="qa-widget-stat"><strong data-bind="qa-stat-in-progress">0</strong>' +
-            '<span data-i18n="dashboard.widget.quickAction.stat.inProgress"></span></div>' +
-        '</div>' +
-      '</div>' +
+    '<div class="qa-widget" role="region" aria-labelledby="qa-widget-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
+      '<div class="w-h" style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">'+
+        '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🚀</span>'+
+        '<span class="w-title" id="qa-widget-title" data-i18n="dashboard.widget.quickAction.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Plan New Trip</span>'+
+      '</div>'+
+      '<div class="qa-widget-body">'+
+        '<button type="button" class="qa-widget-cta" id="qa-widget-cta-start" '+
+                'aria-label="Open Trip Designer to plan new adventure" style="width:100%;padding:14px;border-radius:10px;border:1px solid rgba(6,182,212,0.4);background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(59,130,246,0.1));color:var(--accent,#06b6d4);font-size:14px;font-weight:700;cursor:pointer;margin-bottom:12px;font-family:\'Outfit\',sans-serif;">'+
+          '<span data-i18n="dashboard.widget.quickAction.cta">🧭 Start Planning</span>'+
+        '</button>'+
+        '<div class="qa-widget-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">'+
+          '<div class="qa-widget-stat" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px;text-align:center;"><strong data-bind="qa-stat-setup" style="display:block;font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);">~2 min</strong>'+
+            '<span data-i18n="dashboard.widget.quickAction.stat.setupTime" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Setup</span></div>'+
+          '<div class="qa-widget-stat" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px;text-align:center;"><strong data-bind="qa-stat-presets" style="display:block;font-size:14px;font-weight:800;color:var(--accent,#06b6d4);">4</strong>'+
+            '<span data-i18n="dashboard.widget.quickAction.stat.presets" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Presets</span></div>'+
+          '<div class="qa-widget-stat" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px;text-align:center;"><strong data-bind="qa-stat-in-progress" style="display:block;font-size:14px;font-weight:800;color:#10b981;">0</strong>'+
+            '<span data-i18n="dashboard.widget.quickAction.stat.inProgress" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Drafts</span></div>'+
+        '</div>'+
+      '</div>'+
     '</div>';
 
   // ─── i18n walker (flat-only, mirrors DashboardView.applyI18n) ──────────

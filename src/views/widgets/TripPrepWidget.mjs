@@ -25,23 +25,25 @@
   'use strict';
 
   var TEMPLATE =
-    '<div class="widget featured trip-prep-widget" role="region" aria-labelledby="tp-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">🚀</span>' +
-        '<span class="w-title" id="tp-title" data-i18n="dashboard.widget.tripPrep.title"></span>' +
-        '<span class="w-meta" data-bind="tp-day"></span>' +
+    '<div class="widget featured trip-prep-widget" role="region" aria-labelledby="tp-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
+      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
+        '<div style="display:flex;align-items:center;gap:8px;">' +
+          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🚀</span>' +
+          '<span class="w-title" id="tp-title" data-i18n="dashboard.widget.tripPrep.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">Trip Preparation</span>' +
+        '</div>' +
+        '<span class="w-meta" data-bind="tp-day" style="font-size:10px;font-weight:700;color:#10b981;background:rgba(16,185,129,0.12);padding:2px 7px;border-radius:999px;">T-3 Days</span>' +
       '</div>' +
-      '<div class="tp-progress">' +
-        '<div class="tp-bar"><i data-bind="tp-progress-fill" style="width:0%"></i></div>' +
-        '<span class="tp-pct" data-bind="tp-progress-pct">0/0 packed</span>' +
+      '<div class="tp-progress" style="margin-bottom:12px;">' +
+        '<div class="tp-bar" style="height:8px;border-radius:999px;background:rgba(255,255,255,0.06);overflow:hidden;"><i data-bind="tp-progress-fill" style="display:block;height:100%;width:65%;background:linear-gradient(90deg,#06b6d4,#10b981);border-radius:999px;"></i></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:4px;"><span class="tp-pct" data-bind="tp-progress-pct">14/22 packed (64%)</span><span style="color:var(--accent,#06b6d4);font-weight:600;">Base: 4.2 kg</span></div>' +
       '</div>' +
-      '<div class="tp-grid">' +
-        '<div class="tp-cell tp-countdown"><div class="k" data-i18n="dashboard.widget.tripPrep.departs"></div><div class="v" data-bind="tp-departs">—</div></div>' +
-        '<div class="tp-cell"><div class="k" data-i18n="dashboard.widget.tripPrep.trailhead"></div><div class="v" data-bind="tp-trailhead">—</div></div>' +
-        '<div class="tp-cell"><div class="k" data-i18n="dashboard.widget.tripPrep.milestone"></div><div class="v" data-bind="tp-milestone">—</div></div>' +
-        '<div class="tp-cell"><div class="k" data-i18n="dashboard.widget.tripPrep.gearCheck"></div><div class="v" data-bind="tp-gearcheck">—</div></div>' +
+      '<div class="tp-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">' +
+        '<div class="tp-cell tp-countdown" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;"><div class="k" data-i18n="dashboard.widget.tripPrep.departs" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Departs</div><div class="v" data-bind="tp-departs" style="font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);">Oct 12, 2026</div></div>' +
+        '<div class="tp-cell" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;"><div class="k" data-i18n="dashboard.widget.tripPrep.trailhead" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Trailhead</div><div class="v" data-bind="tp-trailhead" style="font-size:12px;font-weight:700;color:var(--accent,#06b6d4);">Rainy Pass</div></div>' +
+        '<div class="tp-cell" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;"><div class="k" data-i18n="dashboard.widget.tripPrep.milestone" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Next Milestone</div><div class="v" data-bind="tp-milestone" style="font-size:12px;font-weight:700;color:#f59e0b;">Cutthroat Pass</div></div>' +
+        '<div class="tp-cell" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;"><div class="k" data-i18n="dashboard.widget.tripPrep.gearCheck" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Gear Status</div><div class="v" data-bind="tp-gearcheck" style="font-size:12px;font-weight:700;color:#10b981;">Ready</div></div>' +
       '</div>' +
-      '<button type="button" class="widget-cta" id="tp-gearcheck-btn" data-i18n="dashboard.widget.tripPrep.reviewCta"></button>' +
+      '<button type="button" class="widget-cta" id="tp-gearcheck-btn" data-i18n="dashboard.widget.tripPrep.reviewCta" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.14);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;">Review Packing Checklist</button>' +
     '</div>';
 
   function applyI18n(rootHtml, locale) {
