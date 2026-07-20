@@ -2,15 +2,15 @@
 /* Toast Notification */
     .toast-notification {
       position: fixed;
-      bottom: 100px;
+      bottom: 140px;
       left: 50%;
       transform: translateX(-50%) translateY(30px);
       background: #27ae60;
       color: white;
-      padding: 14px 28px;
-      border-radius: 50px;
+      padding: 42px 84px;
+      border-radius: 90px;
       font-weight: 800;
-      font-size: 14px;
+      font-size: 40px;
       letter-spacing: 1px;
       /* Phase 24 PR-N13: bumped from 10002 → 200000 so the "Copied!"
          / "Bug report sent" / etc. toasts render ABOVE the

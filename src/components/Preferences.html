@@ -21,10 +21,7 @@
     { id: 'preferences', label: 'Preferences', i18nKey: 'preferences.quickjump.preferences', icon: '🎨', section: 'sec-preferences' },
     { id: 'apikeys',      label: 'API Keys',    i18nKey: 'preferences.quickjump.apikeys',     icon: '🔑', section: 'sec-apikeys' },
     { id: 'plugins',      label: 'Extensions',     i18nKey: 'preferences.quickjump.plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
-    { id: 'notifications', label: 'Notifications', i18nKey: 'preferences.quickjump.notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
-    { id: 'inspiration',  label: 'Inspiration',  i18nKey: 'preferences.quickjump.inspiration', icon: '🚀', section: 'sec-inspiration', proOnly: true },
     { id: 'support',      label: 'Support',     i18nKey: 'preferences.quickjump.support',     icon: '☕', section: 'sec-support' },
-    { id: 'network',       label: 'Network',      i18nKey: 'preferences.quickjump.network',     icon: '📡', section: 'sec-network' },
     { id: 'developer',    label: 'Developer',    i18nKey: 'preferences.quickjump.developer',   icon: '🛠️', section: 'sec-developer', devOnly: true }
   ];
 
@@ -191,18 +188,6 @@
         title: opts.headline || _t('preferences.upsell.plugins.title', 'UNLOCK EXTENSIONS'),
         body:  opts.body     || _t('preferences.upsell.plugins.body',  'Switch to Pro User Mode to enable advanced workflow extensions for mapping, gear, and space.'),
         id: 'sec-plugins', dataSection: 'plugins'
-      },
-      notifications: {
-        emoji: '\ud83d\udd14',
-        title: opts.headline || _t('preferences.upsell.notifications.title', 'UNLOCK NOTIFICATIONS'),
-        body:  opts.body     || _t('preferences.upsell.notifications.body',  'Switch to Pro User Mode to be alerted about celestial events near your favourite locations, weather advisories, and trip-day windows.'),
-        id: 'sec-notifications', dataSection: 'notifications'
-      },
-      inspiration: {
-        emoji: '\ud83d\ude80',
-        title: opts.headline || _t('preferences.upsell.inspiration.title', 'UNLOCK INSPIRATION'),
-        body:  opts.body     || _t('preferences.upsell.inspiration.body',  'Switch to Pro User Mode to personalize your adventure discovery engine with moon phases, activities, and saved spots.'),
-        id: 'sec-inspiration', dataSection: 'inspiration'
       }
     };
     var c = COPY[featureKey];
@@ -274,8 +259,9 @@
   }
 
   function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs }) {
+    const hasSwitch = !!(control && control.indexOf('pref-tile-switch') !== -1);
     return `
-      <div class="pref-tile" ${wrapAttrs || ''}>
+      <div class="pref-tile${hasSwitch ? ' pref-tile--switch' : ''}" ${wrapAttrs || ''}>
         <div class="pref-tile-top">
           <div class="pref-tile-icon">${icon}</div>
           <div class="pref-tile-body">
@@ -370,6 +356,15 @@
     // toggles a plugin OFF→ON, the toast correctly reads "available,
     // not demo"). Single source of truth; no staleness window.
     const controlHtml = `<button type="button" role="switch" data-plugin-id="${p.id}" data-plugin-tier="${tier}" aria-checked="${isChecked ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${switchLocked ? 'disabled' : ''}></button>`;
+    // Contextual config: plugins that expose a dedicated right-side config
+    // panel get a "Configure" button. The user opens the extension's own
+    // settings there instead of a flat toggle list in Preferences (the
+    // inspiration/activities settings moved into their own panels).
+    const CONFIG_PANEL_FOR = { inspiration: 'inspiration-config', activities: 'activities-config', notifications: 'notifications-config', network: 'network-config' };
+    let configureHtml = '';
+    if (CONFIG_PANEL_FOR[p.id] && !isProLocked) {
+      configureHtml = `<button type="button" class="pref-plugin-configure" data-plugin-configure="${CONFIG_PANEL_FOR[p.id]}">⚙️ Configure</button>`;
+    }
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer">Upgrade to Pro to enable</div>`;
     else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" style="color: #f59e0b;" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
@@ -388,7 +383,7 @@
       badgeHtml: badgeHtml,
       desc: p.desc,
       control: controlHtml,
-      footer: footerHtml,
+      footer: (footerHtml ? footerHtml + ' ' : '') + configureHtml,
       extra: keyBadgeHtml,
       wrapAttrs: `data-plugin-card="${p.id}"${wrapStyle ? ' style="' + wrapStyle + '"' : ''}`
     });
@@ -422,26 +417,11 @@
 
     const renderSubsection = (headingLabel, accentColor, entries) => {
       if (!entries.length) return '';
-      const isBasic = headingLabel.includes('Basic');
       return `
         <div style="margin-top: 4px;">
           <h4 style="margin: 8px 0 12px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 8px; width: 100%;">
             <span>${headingLabel}</span>
             <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700; margin-right: auto;">${entries.length}</span>
-            <div style="display: flex; gap: 6px; align-items: center;">
-              ${isBasic ? `
-                <button type="button" class="pref-toolbar-btn" data-pref-bulk="enable-basic" title="Enable all Basic extensions" style="background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); color: #10b981;">
-                  <span>✓</span> Enable All
-                </button>
-                <button type="button" class="pref-toolbar-btn" data-pref-bulk="reset" title="Reset to defaults">
-                  <span>↺</span> Reset
-                </button>
-              ` : `
-                <button type="button" class="pref-toolbar-btn" data-pref-bulk="disable-pro" title="Disable all Pro extensions" style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #ef4444;">
-                  <span>✕</span> Disable All
-                </button>
-              `}
-            </div>
           </h4>
           <div class="pref-card-grid">
             ${entries.map(e => renderPluginCard(e.p, e.tier, userApiKeys)).join('')}
@@ -452,7 +432,16 @@
 
     return `
       <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.18); border-left: 3px solid #10b981; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
-        <header>            <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
+        <header style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <button type="button" class="pref-toolbar-btn" data-pref-bulk="enable-all" title="Enable all extensions (Basic and Pro)" style="background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); color: #10b981;">
+              <span>✓</span> Enable All
+            </button>
+            <button type="button" class="pref-toolbar-btn" data-pref-bulk="disable-all" title="Disable all extensions (Basic and Pro)" style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #ef4444;">
+              <span>✕</span> Disable All
+            </button>
+          </div>
         </header>
         ${!userPro ? `
           <div style="background: rgba(245,158,11,0.06); border: 1px dashed rgba(245,158,11,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
@@ -486,27 +475,6 @@
         <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension. Each key only needs to be entered once.</div>
         <div class="pref-api-key-grid">
           ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
-        </div>
-
-        <!-- Unit Preferences Section (matches mockup under API keys tab) -->
-        <div id="unit-preferences-section" style="margin-top: 24px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.06);">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-            <h3 style="margin: 0; color: #fff; font-size: 16px; font-weight: 700; letter-spacing: -0.3px;">Unit Preferences</h3>
-            <button type="button" class="pref-section-restore-btn" data-manage-keys style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #fff; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">Manage Keys</button>
-          </div>
-          <div class="pref-card" style="display: block; padding: 18px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px;">
-            <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;">Standard Units</div>
-            <div style="display: flex; gap: 24px; align-items: center;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <button type="button" role="switch" class="pref-switch" aria-checked="${currentSettingsUnit === 'g' ? 'true' : 'false'}" data-pref-key="unit__g"></button>
-                <span class="pref-unit-label-g" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'g' ? '#fff' : '#94a3b8'}; transition: color 0.2s;">Metric (C°, km, kg)</span>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <button type="button" role="switch" class="pref-switch" aria-checked="${currentSettingsUnit === 'oz' ? 'true' : 'false'}" data-pref-key="unit__oz"></button>
-                <span class="pref-unit-label-oz" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'oz' ? '#fff' : '#94a3b8'}; transition: color 0.2s;">Imperial (F°, miles, lbs)</span>
-              </div>
-            </div>
-          </div>
         </div>
 
       </div>
@@ -601,15 +569,16 @@
   };
 
   // ── Preferences section renderer ────────────────────────────────────────
-  // All 4 cards (Activities, Weight Units, Ultralight, History) sit in a single
+  // All 4 cards (Activities, Unit Preferences, Ultralight, History) sit in a single
   // 2-column pref-card-grid so the section reads as a uniform 2×2 tile mosaic
   // matching the plugin/notification/inspiration sections. Each tile uses the
   // shared renderPrefTile so the icon / title / desc / control / footer layout
   // is consistent across every section of the dialog.
   //   - Activities: pref-tile with a 2-col sub-grid of activity switches rendered
   //     inside the body via the `extra` slot.
-  //   - Weight Units: pref-tile with the 2-button segmented control rendered
-  //     in the right-side control slot.
+  //   - Unit Preferences: pref-tile with Metric (C°, km, kg) / Imperial
+  //     (F°, miles, lbs) switch pair rendered in the extra slot (moved out
+  //     of the API Keys section into Preferences).
   //   - Ultralight + History: pref-tile with a single switch (pro-locked footer
   //     appears when the user is on Basic User Mode).
   function renderPreferencesPanel() {
@@ -653,27 +622,27 @@
       <div class="pref-section" id="sec-preferences" data-section="preferences" style="background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-left: 3px solid #06b6d4; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
         <header>
           <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
-            <button type="button" class="pref-section-restore-btn" data-pref-restore-defaults aria-label="Restore preferences section to defaults">↺ Restore defaults</button>
-          </div>
+          <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
         </header>
         <div class="pref-card-grid pref-card-grid--2col">
-          ${!isUserPro() ? '' : renderPrefTile({
-            icon: '🏃',
-            title: 'Setup Activities',
-            desc: 'Show activity options on the stepper. At least 1 must remain enabled.',
-            footer: !activitiesPluginEnabled ? '<div class="pref-tile-footer">Enable the "Activities Customisation" extension to configure</div>' : '',
-            extra: activitiesHtml
-          })}
           ${renderPrefTile({
             icon: '⚖️',
-            title: 'Weight Units',
-            desc: 'Choose the default measurement unit across gear weight displays.',
-            control: `<div class="pref-tile-segmented">
-              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'g' ? 'active' : ''}" data-pref-key="unit__g">Grams (g)</button>
-              <button type="button" class="pref-seg-btn ${currentSettingsUnit === 'oz' ? 'active' : ''}" data-pref-key="unit__oz">Ounces (oz)</button>
-            </div>`
+            title: 'Unit Preferences',
+            desc: 'Choose the default measurement system across temperature, distance, and weight displays.',
+            extra: `
+              <div class="pref-card" style="display: block; padding: 18px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; margin-top: 4px;">
+                <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;">Standard Units</div>
+                <div style="display: flex; gap: 24px; align-items: center;">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <button type="button" role="switch" class="pref-switch" aria-checked="${currentSettingsUnit === 'g' ? 'true' : 'false'}" data-pref-key="unit__g"></button>
+                    <span class="pref-unit-label-g" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'g' ? '#fff' : '#94a3b8'}; transition: color 0.2s;">Metric (C°, km, kg)</span>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <button type="button" role="switch" class="pref-switch" aria-checked="${currentSettingsUnit === 'oz' ? 'true' : 'false'}" data-pref-key="unit__oz"></button>
+                    <span class="pref-unit-label-oz" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'oz' ? '#fff' : '#94a3b8'}; transition: color 0.2s;">Imperial (F°, miles, lbs)</span>
+                  </div>
+                </div>
+              </div>`
           })}
           ${renderPrefTile({
             icon: '📜',
@@ -692,66 +661,6 @@
             </div>`,
             wrapAttrs: 'data-locale-tile'
           })}
-        </div>
-      </div>
-    `;
-  }
-
-  function renderNotificationsPanel() {
-    const notifPrefs = window.globalGetNotificationPrefs();
-    const proLocked = !isUserPro();
-    return `
-      <div class="pref-section" id="sec-notifications" data-section="notifications" style="background: rgba(167,139,250,0.06); border: 1px solid rgba(167,139,250,0.18); border-left: 3px solid #a78bfa; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
-        <header>
-          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔔 NOTIFICATIONS <span style="font-size: 9px; background: #f59e0b; color: #000; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px;">PRO</span></h3>
-        </header>
-        ${proLocked ? '' : `
-          <div class="pref-card-grid" style="margin-bottom: 4px;">
-            ${[
-              { icon: '🔕', key: 'notificationsEnabled', title: 'Enable Notifications', desc: 'Master switch that turns all browser notifications on or off. This site must be allowed to send notifications in your browser for this to work.' },
-              { icon: '🔭', key: 'celestialNearby', title: 'Celestial events', desc: 'Highlight when a notable event lines up with a Favourite Location within ±7 days.' },
-              { icon: '⛈️', key: 'weatherAdvisory', title: 'Weather advisories', desc: "Critical advisories for the locations you're actively planning to." },
-              { icon: '📅', key: 'savedDayWindow', title: 'Trip-day reminders', desc: 'Send a 24h reminder before any archived trip date.' }
-            ].map(meta => renderPrefTile({
-              icon: meta.icon,
-              title: meta.title,
-              desc: meta.desc,
-              control: `<button type="button" role="switch" id="pref-notif-${meta.key}" class="pref-notif-toggle pref-switch pref-tile-switch" data-notif-key="${meta.key}" aria-checked="${notifPrefs[meta.key] !== false ? 'true' : 'false'}"></button>`,
-              footer: (meta.key !== 'notificationsEnabled' && notifPrefs.notificationsEnabled === false) ? '<div class="pref-tile-footer" style="color: #888;">Notifications are paused</div>' : ''
-            })).join('')}
-          </div>
-        `}
-      </div>
-    `;
-  }
-
-  // ── Inspiration settings (formerly a standalone dialog) ──────────────────
-  // Same 2-col card grid + unified .pref-tile visual as the plugin / notification
-  // sections, so a plugin tile and an inspiration tile are visually consistent.
-  // Each switch writes to localStorage.insp_<key>, the same key the dashboard's
-  // picker / generate functions already read.
-  function renderInspirationPanel() {
-    const items = [
-      { key: 'celestial',  title: 'Celestial Windows',     icon: '🌌', desc: 'Meteor showers, eclipses, planetary alignments.' },
-      { key: 'moon',       title: 'Moon Phases',           icon: '🌙', desc: 'New & full moon ideas for dark-sky or night hikes.' },
-      { key: 'favorites',  title: 'Saved Favorites',       icon: '⭐', desc: 'Trips near spots you starred.' },
-      { key: 'discovery',  title: 'Discovered Landmarks',  icon: '🛰️', desc: 'New places the engine found nearby.' },
-      { key: 'activities', title: 'Activity Ideas',        icon: '🥾', desc: 'Distance + activity suggestions (walk, hike, cycle, run).' },
-      { key: 'tips',       title: 'Mission Tips',          icon: '💡', desc: 'Ultralight wisdom cards with no specific location.' }
-    ];
-    return `
-      <div class="pref-section" id="sec-inspiration" data-section="inspiration" style="background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-left: 3px solid #06b6d4; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
-        <header>
-          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🚀 INSPIRATION</h3>
-        </header>
-        <div style="font-size: 11px; color: #888; line-height: 1.5;">Personalize your adventure discovery engine. At least one source must remain enabled. Changes apply on the next refresh of the inspiration card.</div>
-        <div class="pref-card-grid">
-          ${items.map(item => renderPrefTile({
-            icon: item.icon,
-            title: item.title,
-            desc: item.desc,
-            control: `<button type="button" role="switch" id="pref-insp-${item.key}" data-insp-key="${item.key}" class="pref-insp-toggle pref-switch pref-tile-switch" aria-checked="${localStorage.getItem('insp_' + item.key) !== 'false' ? 'true' : 'false'}"></button>`
-          })).join('')}
         </div>
       </div>
     `;
@@ -849,73 +758,19 @@
     `;
   }
 
-  // ── Phase 65: Network panel (compact mirror of Component_NetworkStats) ──
-  // Renders a 2-button segmented mode switcher + an "Open Live Tracker…" CTA
-  // that closes the prefs modal and opens smc-network-stats (where the user
-  // gets the sparkline + live counters). Reads NetworkMonitor live via the
-  // singleton so the tile + dialog stay coherent when the user toggles mode
-  // in one place and re-opens the other. The tile intentionally omits the
-  // sparkline canvas (compact) and the live counters (dialog-only) — full
-  // bandwidth UI lives in smc-network-stats.
-  function renderNetworkPanel() {
-    const Nm = window.NetworkMonitor;
-    const mode = (Nm && typeof Nm.getMode === 'function') ? Nm.getMode() : { allowMobileData: true };
-    const exposesConn = !!(Nm && Nm.exposesConnectionInfo && Nm.exposesConnectionInfo());
-    const isCellular = !!(Nm && Nm.isCellular && Nm.isCellular());
-    const statusChart = !exposesConn
-      ? '<span style="color: #f59e0b;">Browser doesn’t expose connection info — gate is best-effort.</span>'
-      : (!mode.allowMobileData && isCellular)
-        ? '<span style="color: #ff7675;">⚠️ On cellular — fetches blocked.</span>'
-        : (!mode.allowMobileData)
-          ? '<span style="color: #f59e0b;">🛑 WiFi-only mode active.</span>'
-          : '<span style="color: #10b981;">✅ All networks allowed.</span>';
-    return `
-      <div class="pref-section" id="sec-network" data-section="network" style="background: rgba(167,139,250,0.06); border: 1px solid rgba(167,139,250,0.18); border-left: 3px solid #a78bfa; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
-        <header>
-          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">📡 NETWORK</h3>
-          <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
-        </header>
-        <div style="font-size: 11px; color: #888; line-height: 1.5; margin-bottom: 10px;">
-          Track bandwidth (KB/s down + up) and gate fetches to WiFi only. Live panel + all-time totals live in the dedicated tracker — this tile is the quick-togglable surface. ${statusChart}
-        </div>
-        <div class="pref-tile-segmented" style="margin: 0 0 10px 0; background: rgba(0,0,0,0.2);">
-          <button type="button" class="pref-seg-btn ${mode.allowMobileData ? 'active' : ''}" data-network-mode="all" data-network-active="${mode.allowMobileData ? '1' : '0'}" style="flex: 1; padding: 8px 10px; font-size: 11px;">📶 + 📱 WiFi + Mobile</button>
-          <button type="button" class="pref-seg-btn ${!mode.allowMobileData ? 'active' : ''}" data-network-mode="wifi" data-network-active="${!mode.allowMobileData ? '1' : '0'}" style="flex: 1; padding: 8px 10px; font-size: 11px;">📶 WiFi only</button>
-        </div>
-        <div style="display: flex; gap: 8px;">
-          <button type="button" onclick="if (window.globalCloseSharedModal) window.globalCloseSharedModal('smc-preferences'); setTimeout(function(){ if (window.globalOpenNetworkStatsModal) window.globalOpenNetworkStatsModal(); }, 100);"
-            style="flex: 1; background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); color: #22d3ee; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s;"
-            onmouseover="this.style.background='rgba(6,182,212,0.25)'"
-            onmouseout="this.style.background='rgba(6,182,212,0.15)'">
-            📊 Open Live Tracker…
-          </button>
-          <button type="button" onclick="if (window.NetworkMonitor && typeof window.NetworkMonitor.resetSession === 'function') window.NetworkMonitor.resetSession();"
-            style="flex: 1; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #ccc; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 11px; transition: background 0.15s;"
-            onmouseover="this.style.background='rgba(255,255,255,0.12)'"
-            onmouseout="this.style.background='rgba(255,255,255,0.05)'">
-            ↺ Reset Session
-          </button>
-        </div>
-      </div>
-    `;
-  }
-
   function renderSectionPanels(tiers, userApiKeys) {
     // Match the order declared in PREFERENCES_NAV so the scroll view reads
     // in the same sequence the side-nav promises. Otherwise users land on
     // a section that isn't the first in the nav — disorienting.
-    // Pro-only sections (Extensions, Notifications, Inspiration) are skipped
+    // Pro-only sections (Extensions, Notifications) are skipped
     // entirely for Basic users so the prefs dialog reads as a focused
     // Preferences + API Keys hub instead of teasing locked content.
     const proLocked = !isUserPro();
     return renderPreferencesPanel()
        + renderApiKeysPanel(userApiKeys || {})
        + (proLocked ? window.globalRenderProUpsellStrip('plugins') : renderPluginsPanel(tiers || {}, userApiKeys || {}))
-       + (proLocked ? window.globalRenderProUpsellStrip('notifications') : renderNotificationsPanel())
-      + (proLocked ? window.globalRenderProUpsellStrip('inspiration') : renderInspirationPanel())
-      + renderNetworkPanel()
-      + renderDeveloperPanel()
-      + renderSupportPanel();
+       + renderSupportPanel()
+       + renderDeveloperPanel();
   }
 
   function renderSideNav() {
@@ -1384,39 +1239,9 @@
   }
 
   function wirePreferenceHandlers(root, initialSection) {
-    // Horizontal Tab switcher logic
-    root.querySelectorAll('[data-pref-tab]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tab = btn.getAttribute('data-pref-tab');
-        root.setAttribute('data-active-tab', tab);
-        root.querySelectorAll('[data-pref-tab]').forEach(b => {
-          b.classList.toggle('active', b === btn);
-          b.style.borderBottom = b === btn ? '2px solid #06b6d4' : '2px solid transparent';
-        });
-        
-        // Also sync the active link in the side-nav!
-        const sectionMap = {
-          'general': 'sec-preferences',
-          'apikeys': 'sec-apikeys',
-          'plugins': 'sec-plugins',
-          'notifications': 'sec-notifications',
-          'inspiration': 'sec-inspiration',
-          'developer': 'sec-developer'
-        };
-        const targetSection = sectionMap[tab];
-        if (targetSection) {
-          const activeNav = root.querySelector(`[data-section-target="${targetSection}"]`);
-          if (activeNav) {
-            root.querySelectorAll('[data-section-target]').forEach(link => {
-              link.classList.remove('active');
-              link.removeAttribute('aria-current');
-            });
-            activeNav.classList.add('active');
-            activeNav.setAttribute('aria-current', 'true');
-          }
-        }
-      });
-    });
+    // Side-nav is a pure jump-to-section nav: clicking an item scrolls to
+    // its section and the scrollspy highlights the active one. No tab
+    // switching / section hiding — every section is always visible.
 
     // Copy API Key handler
     root.querySelectorAll('[data-copy-key]').forEach(btn => {
@@ -1477,18 +1302,6 @@
             setTimeout(() => card.classList.remove('pref-tile-saved-glow'), 1500);
           });
         }
-      });
-    });
-
-    // View Mode Switcher
-    root.querySelectorAll('[data-pref-view-mode]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const mode = btn.getAttribute('data-pref-view-mode');
-        localStorage.setItem('pref_view_mode', mode);
-        root.querySelectorAll('[data-pref-view-mode]').forEach(b => {
-          b.classList.toggle('active', b.getAttribute('data-pref-view-mode') === mode);
-        });
-        root.classList.toggle('pref-view-table', mode === 'table');
       });
     });
 
@@ -1595,26 +1408,6 @@
         if (link.getAttribute('aria-disabled') === 'true') { ev.preventDefault(); return; }
         const target = link.getAttribute('data-section-target');
         
-        // Match horizontal tab first
-        const sectionMap = {
-          'sec-preferences': 'general',
-          'sec-support': 'general',
-          'sec-network': 'general',
-          'sec-apikeys': 'apikeys',
-          'sec-plugins': 'plugins',
-          'sec-notifications': 'notifications',
-          'sec-inspiration': 'inspiration',
-          'sec-developer': 'developer'
-        };
-        const tabId = sectionMap[target];
-        if (tabId) {
-          root.setAttribute('data-active-tab', tabId);
-          root.querySelectorAll('[data-pref-tab]').forEach(btn => {
-            btn.classList.toggle('active', btn.getAttribute('data-pref-tab') === tabId);
-            btn.style.borderBottom = btn.getAttribute('data-pref-tab') === tabId ? '2px solid #06b6d4' : '2px solid transparent';
-          });
-        }
-
         const secEl = document.getElementById(target);
         if (secEl) secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         ev.preventDefault();
@@ -1752,27 +1545,40 @@
     root.querySelectorAll('[data-pref-bulk]').forEach(btn => {
       btn.addEventListener('click', () => {
         const action = btn.getAttribute('data-pref-bulk');
-        const confirmMsg = action === 'enable-basic'
-          ? 'Enable every Basic extension? You can still toggle individual extensions off afterwards.'
-          : action === 'disable-pro'
-          ? 'Disable every Pro extension? You can re-enable them individually later.'
-          : 'Reset every extension to its default? Basic extensions enabled; Pro extensions follow your current tier.';
-        if (!window.confirm(confirmMsg)) return;
+        const enabling = action === 'enable-all';
         const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
-        const userPro = isUserPro();
-        catalog.forEach(p => {
-          let desired;
-          if (action === 'enable-basic') desired = p.tier !== 'pro';
-          else if (action === 'disable-pro') desired = !(p.tier === 'pro');
-          else desired = (p.tier !== 'pro') || userPro;
-          try { localStorage.setItem('plugin_' + p.id, desired ? 'true' : 'false'); } catch (_) {}
-        });
+        const count = catalog.length;
+        if (!enabling) {
+          // Enabling is recoverable per-extension; disabling wipes every
+          // selection, so require explicit confirmation.
+          if (typeof window.globalShowConfirmDialogV2 === 'function') {
+            window.globalShowConfirmDialogV2({
+              title: 'Disable all extensions?',
+              message: 'This turns off every Basic and Pro extension. You can re-enable any of them individually afterwards.',
+              confirmLabel: 'Disable all',
+              cancelLabel: 'Cancel',
+              iconHtml: '✕',
+              confirmBtnBg: '#ef4444',
+              type: 'danger',
+              onConfirm: function () { applyBulk(action, catalog); }
+            });
+          } else if (!window.confirm('Disable every extension (Basic and Pro)? You can re-enable them individually later.')) {
+            return;
+          } else {
+            applyBulk(action, catalog);
+          }
+          return;
+        }
+        applyBulk(action, catalog);
+      });
+
+      function applyBulk(action, catalog) {
+        const enabling = action === 'enable-all';
+        const desiredFor = () => enabling;
         const payload = {};
         catalog.forEach(p => {
-          let desired;
-          if (action === 'enable-basic') desired = p.tier !== 'pro';
-          else if (action === 'disable-pro') desired = !(p.tier === 'pro');
-          else desired = (p.tier !== 'pro') || userPro;
+          const desired = desiredFor(p);
+          try { localStorage.setItem('plugin_' + p.id, desired ? 'true' : 'false'); } catch (_) {}
           payload['plugin_' + p.id] = desired ? 'true' : 'false';
         });
         try {
@@ -1797,7 +1603,7 @@
         } else {
           flashSaved(root);
         }
-      });
+      }
     });
 
     // Activities toggles
@@ -2050,18 +1856,18 @@
       });
     });
 
-    // Notification toggles (only rendered for Pro users).
-    root.querySelectorAll('.pref-notif-toggle').forEach(cb => {
-      cb.addEventListener('click', () => {
-        const key = cb.getAttribute('data-notif-key');
-        const wasChecked = cb.getAttribute('aria-checked') === 'true';
-        const desired = !wasChecked;
-        cb.setAttribute('aria-checked', desired ? 'true' : 'false');
-        window.globalSetNotificationPref(key, desired);
-        if (desired && 'Notification' in window && Notification.permission === 'default') {
-          Notification.requestPermission();
+    // Extension "Configure" buttons — open the extension's dedicated
+    // right-side config panel (contextual settings). Each plugin tile that
+    // exposes a config panel renders a data-plugin-configure="<panelId>"
+    // button; clicking it mounts that panel in the inspector slot.
+    root.querySelectorAll('[data-plugin-configure]').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const panelId = btn.getAttribute('data-plugin-configure');
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          try { window.globalRightInspector.mountPanel(panelId); } catch (_) { /* best-effort */ }
         }
-        flashSaved(root, cb);
       });
     });
 
@@ -2198,16 +2004,23 @@
       requestAnimationFrame(() => { spyFirstFire = false; applyActive(); });
     }
 
-    // Default active section: either the caller-requested one (e.g. 'plugins'
-    // from the hamburger menu), or the first item in the side-nav. Skip
-    // locked items so a Basic user doesn't seed the highlight on a section
-    // they can't actually see — fall back to the first NON-locked link.
+    // Default active section: respect an explicit caller-requested section
+    // (e.g. 'plugins' from the hamburger menu). Otherwise always land on
+    // Preferences (sec-preferences) — it's the first section, always
+    // available to every tier, and is the natural entry point when the
+    // panel opens. Seed the highlight so the side-nav shows the active
+    // item immediately, even before the async section content finishes
+    // loading (the scrollspy would otherwise leave nothing highlighted
+    // for the first 500ms).
     let activeLink = null;
-    if (initialSection) {
-      activeLink = root.querySelector(`[data-section-target="${initialSection}"]`);
-      if (activeLink && activeLink.getAttribute('aria-disabled') === 'true') activeLink = null;
-      const secEl = activeLink && document.getElementById(activeLink.getAttribute('data-section-target'));
-      if (secEl) secEl.scrollIntoView({ behavior: 'auto', block: 'start' });
+    const requestedSection = initialSection || 'sec-preferences';
+    activeLink = root.querySelector(`[data-section-target="${requestedSection}"]`);
+    if (activeLink && activeLink.getAttribute('aria-disabled') === 'true') activeLink = null;
+    const secEl = activeLink && document.getElementById(activeLink.getAttribute('data-section-target'));
+    if (secEl) {
+      const m = root.querySelector('[data-pref-main]');
+      if (m) m.scrollTop = 0;
+      secEl.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
     if (!activeLink) activeLink = root.querySelector('[data-section-target]:not([aria-disabled="true"])');
     if (activeLink) {
@@ -2512,7 +2325,6 @@
 
   function getMarkup(__markupSectionArg) {
     const userPro = isUserPro();
-    const viewMode = localStorage.getItem('pref_view_mode') || 'grid';
     const __identity = window.__userIdentity || { displayName: 'Loading…', email: '', initial: 'U', avatarUrl: '' };
     __identity.avatarUrl = __identity.avatarUrl || __resolveAvatarUrl();
     const __hasAvatar = !!__identity.avatarUrl;
@@ -2562,33 +2374,20 @@
       style="padding: 8px 18px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(245,158,11,0.18); color: #f59e0b;' : 'background: transparent; color: #94a3b8;'}">
       ⭐ Pro
     </button>
-  </div>
+   </div>
 `;
-    const SECTION_TO_TAB = {
-      'sec-preferences': 'general',
-      'sec-support': 'general',
-      'sec-network': 'general',
-      'sec-apikeys': 'apikeys',
-      'sec-plugins': 'plugins',
-      'sec-notifications': 'notifications',
-      'sec-inspiration': 'inspiration',
-      'sec-developer': 'developer'
-    };
-    let activeTab = 'general'; // Default to the General group (Preferences + Support + Network); aligns with the default sec-preferences landing section.
-    // Section resolves to the explicit arg (panel adapter path) or the
-    // last section set by globalOpenPreferencesModal via window.__prefCurrentSection.
+    // Section to land on: explicit arg (panel adapter path) or the last
+    // section set by globalOpenPreferencesModal via window.__prefCurrentSection.
     var __getMarkupSection = __markupSectionArg || window.__prefCurrentSection || null;
-    if (__getMarkupSection && SECTION_TO_TAB[__getMarkupSection]) {
-      activeTab = SECTION_TO_TAB[__getMarkupSection];
-    }
-    
+
     const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
+
 
     // First paint: shell + side-nav + a loading placeholder in main. The
     // shell is mounted synchronously so the user sees responsive feedback
     // even while tiers + API keys are still in flight.
     return `
-      <div class="pref-root ${viewMode === 'table' ? 'pref-view-table' : ''}" data-pref-root data-active-tab="${activeTab}">
+      <div class="pref-root" data-pref-root>
         <header style="display: flex; align-items: center; justify-content: space-between; padding: 5px 14px; background: rgba(0,0,0,0.3); border-bottom: 1px solid rgba(255,255,255,0.06); gap: 10px;">
           ${identityHtml}
           <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
@@ -2614,11 +2413,6 @@
                     onmouseout="this.style.background='rgba(255,255,255,0.06)';"
                     >✕</button>
                 </div>
-                <!-- View Mode Switcher -->
-                <div style="display: flex; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 2px; gap: 2px; flex-shrink: 0;" role="group" aria-label="View Mode">
-                  <button type="button" class="pref-view-btn ${viewMode === 'grid' ? 'active' : ''}" data-pref-view-mode="grid" title="Grid View">田</button>
-                  <button type="button" class="pref-view-btn ${viewMode === 'table' ? 'active' : ''}" data-pref-view-mode="table" title="Table Row View">☰</button>
-                </div>
               </div>
               <div data-pref-search-count class="pref-search-count" style="display: none;" aria-live="polite"></div>
               <div data-pref-search-empty style="display: none; text-align: center; padding: 18px 16px; color: #888; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; margin-top: 6px;">
@@ -2636,27 +2430,11 @@
       </div>
 
       <style>
-        /* Horizontal Tab Filtering Rules */
-        .pref-root[data-active-tab="general"] .pref-section:not(#sec-preferences):not(#sec-support):not(#sec-network) {
-          display: none !important;
-        }
-        .pref-root[data-active-tab="apikeys"] .pref-section:not(#sec-apikeys):not(#unit-preferences-section) {
-          display: none !important;
-        }
-        .pref-root[data-active-tab="plugins"] .pref-section:not(#sec-plugins) {
-          display: none !important;
-        }
-        .pref-root[data-active-tab="notifications"] .pref-section:not(#sec-notifications) {
-          display: none !important;
-        }
-        .pref-root[data-active-tab="inspiration"] .pref-section:not(#sec-inspiration) {
-          display: none !important;
-        }
-        .pref-root[data-active-tab="developer"] .pref-section:not(#sec-developer) {
-          display: none !important;
-        }
+        /* All sections render in one scrollable view; the side-nav is a
+           pure jump-to-section nav (scroll + scrollspy highlight), not a
+           tab switcher. No section is hidden by default. */
         .pref-root.pref-searching .pref-section {
-          display: flex !important;
+          display: flex;
         }
 
         /* Tab Button Styles */
@@ -2750,12 +2528,6 @@
         .pref-tile-saved-glow, .pref-card-saved-glow {
           animation: pref-save-glow 1.5s ease-out;
         }
-        .pref-root.pref-view-table .pref-card-grid {
-          grid-template-columns: 1fr !important;
-        }
-        .pref-root.pref-view-table .pref-card-grid--2col {
-          grid-template-columns: 1fr !important;
-        }
         .pref-section { display: flex; flex-direction: column; gap: 12px; }
         .pref-section header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
         /* Typography: match the app's heading font (Outfit) for section
@@ -2798,7 +2570,7 @@
           position: relative;
           background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%);
           border: 1px solid rgba(255,255,255,0.08);
-          padding: 16px 64px 16px 16px;
+          padding: 16px;
           border-radius: 14px;
           display: flex;
           flex-direction: column;
@@ -2807,35 +2579,12 @@
           backdrop-filter: blur(10px);
           transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
         }
+        .pref-tile--switch { padding: 16px 64px 20px 16px; }
         .pref-tile:hover {
           background: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%);
           border-color: rgba(6, 182, 212, 0.45);
           box-shadow: 0 10px 30px rgba(6, 182, 212, 0.08);
           transform: translateY(-2px);
-        }
-        .pref-view-btn {
-          width: 32px;
-          height: 32px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: transparent;
-          border: none;
-          border-radius: 6px;
-          cursor: pointer;
-          color: #94a3b8;
-          font-size: 14px;
-          transition: all 0.2s;
-          line-height: 1;
-        }
-        .pref-view-btn:hover {
-          color: #fff;
-          background: rgba(255, 255, 255, 0.04);
-        }
-        .pref-view-btn.active {
-          color: #fff !important;
-          background: rgba(255, 255, 255, 0.08) !important;
-          box-shadow: inset 0 1px 2px rgba(255,255,255,0.05);
         }
         .pref-toolbar-btn {
           background: rgba(255,255,255,0.04);
@@ -2870,7 +2619,7 @@
         .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
         .pref-tile-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; }
         .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f59e0b; margin-top: 4px; }
-        .pref-tile-switch { position: absolute; bottom: 12px; right: 12px; }
+        .pref-tile-switch { position: absolute; bottom: 14px; right: 14px; z-index: 2; }
         .pref-api-status-badge { font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; letter-spacing: 0.5px; flex-shrink: 0; transition: all 0.2s ease-in-out; }
         .pref-api-format-hint { font-size: 10px; color: #888; opacity: 0; max-height: 0; overflow: hidden; transition: all 0.2s ease-in-out; }
         .pref-card:focus-within .pref-api-format-hint { opacity: 1; max-height: 24px; margin-top: 6px; }
@@ -2893,6 +2642,32 @@
         .pref-tier-seg-btn:hover { filter: brightness(1.12); }
         .pref-tier-seg-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-tier-seg-btn[disabled], .pref-tier-seg-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+        /* Extension tile "Configure" action — opens the extension's own
+           right-side config panel (contextual settings). Reuses the
+           toolbar-btn language so it matches the bulk Enable/Disable buttons. */
+        .pref-plugin-configure {
+          background: rgba(6,182,212,0.12);
+          border: 1px solid rgba(6,182,212,0.32);
+          color: #67e8f9;
+          padding: 5px 11px;
+          border-radius: var(--radius-sm, 8px);
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 0.3px;
+          cursor: pointer;
+          transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        }
+        .pref-plugin-configure:hover {
+          transform: translateY(-1px);
+          background: rgba(6,182,212,0.2);
+          color: #fff;
+          border-color: rgba(6,182,212,0.5);
+          box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+        }
+        .pref-plugin-configure:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-switch {
           position: relative; display: inline-block;
           width: 44px; height: 24px;
@@ -2964,12 +2739,9 @@
         .pref-card-grid {
           display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
         }
-        @media (min-width: 1100px) {
-          .pref-card-grid { grid-template-columns: repeat(3, 1fr); }
-        }
         @media (max-width: 800px) {
-          .pref-card-grid { grid-template-columns: 1fr !important; }
-          .pref-card-grid--2col { grid-template-columns: 1fr !important; }
+          .pref-card-grid { grid-template-columns: 1fr; }
+          .pref-card-grid--2col { grid-template-columns: 1fr; }
         }
 /* Phase 141 PR-N \u2014 Unified Pro Upsell Strip chrome.
    Replaces the heterogeneous Pro-locked surfaces (per-tile footer +
@@ -3205,7 +2977,7 @@
     if (!root || !content) return Promise.resolve();
 
     var section = initialSection
-      || (root.querySelector('.pref-tab-btn.active') && root.querySelector('.pref-tab-btn.active').getAttribute('data-pref-tab'))
+      || (root.querySelector('.pref-sidenav-item.active[data-section-target]') && root.querySelector('.pref-sidenav-item.active[data-section-target]').getAttribute('data-section-target'))
       || 'sec-preferences';
 
     var showError = function (err) {
