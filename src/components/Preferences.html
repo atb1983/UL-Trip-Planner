@@ -3048,11 +3048,162 @@
         .plugin-jump-flash {
           animation: plugin-jump-flash 2s ease-out 1;
         }
+
+        /* ── Condensed drawer digest (.sheet-condensed) ───────────────────
+           Quick-jump chips + tier pill used by getCondensedMarkup(). These
+           mirror the onboarding subnav styles (Onboarding_Home.html) so the
+           inspector-drawer digest renders correctly outside that context. */
+        .pref-condensed .pref-quick-jump { margin: 0 0 12px 0; }
+        .pref-condensed .pref-quick-jump-track { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; }
+        .pref-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 16px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; min-height: 32px; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
+        .pref-chip:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.18); color: #fff; }
+        .pref-chip:focus-visible { outline: 2px solid #3498db; outline-offset: 2px; }
+        .pref-chip-icon { font-size: 14px; }
+        .pref-chip-lock { font-size: 11px; opacity: 0.85; margin-left: 2px; }
+        .pref-chip.is-pro-locked { border-style: dashed; opacity: 0.7; cursor: not-allowed; }
+        .pref-tier-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+        .pref-tier-pill-basic { background: rgba(46,204,113,0.18); color: #2ecc71; border: 1px solid rgba(46,204,113,0.4); }
+        .pref-tier-pill-pro { background: rgba(241,196,15,0.18); color: #f1c40f; border: 1px solid rgba(241,196,15,0.4); }
+        .pref-condensed .pref-tier-comparison { display: none; }
       </style>
     `;
   }
 
+  /**
+   * Condensed digest for the inspector-drawer (.sheet-condensed) view.
+   * ==================================================================
+   * The full getMarkup() panel (side-nav + tabs + every section) is far
+   * too dense for the narrow rail-sheet drawer, so the drawer shows a
+   * lightweight summary card: current plan, quick-jump chips into each
+   * section, and an at-a-glance API-key status. Tapping the fullscreen
+   * toggle swaps in the complete getMarkup() panel (.sheet-full-only).
+   *
+   * Pure / side-effect-free — returns an HTML string. Clicks are handled
+   * by the existing delegated wirePreferenceHandlers (pref-chip →
+   * section jump) plus the fullscreen affordance from the shell chrome.
+   */
+  function getCondensedMarkup() {
+    var _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+    var userPro = isUserPro();
+    var tier = userPro ? 'pro' : 'basic';
+
+    // Identity line (reuses the avatar resolver used by the full panel).
+    var identity = window.__userIdentity || { displayName: 'User', email: '', initial: 'U', avatarUrl: '' };
+    var avatarUrl = identity.avatarUrl || __resolveAvatarUrl();
+    var safeAvatar = avatarUrl ? String(avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+    var avatarInner = safeAvatar
+      ? '<img src="' + safeAvatar + '" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;" onerror="this.remove();" />'
+      : (identity.initial || 'U');
+
+    // Quick-jump chips (shares the pref-chip contract wired in
+    // wirePreferenceHandlers → data-pref-chip="sec-…").
+    var quickJump = (typeof window.globalRenderPrefQuickJump === 'function')
+      ? window.globalRenderPrefQuickJump(PREFERENCES_NAV, { proLocked: !userPro, currentTier: tier })
+      : '';
+
+    // API-key status summary — counts configured keys (incl. developer .env).
+    var keys = (window.currentPluginsApiKeys || window.__userApiKeys || {});
+    var devKeys = (typeof window !== 'undefined' && window.__developerEnvApiKeys) || {};
+    var totalKeys = API_KEY_INFO.length;
+    var setKeys = API_KEY_INFO.filter(function (info) {
+      var v = (keys[info.keyName] || '').trim();
+      var dv = (devKeys[info.keyName] || '').toString().trim();
+      return v.length > 0 || dv.length > 0;
+    }).length;
+    var keyTone = setKeys === 0 ? '#94a3b8' : (setKeys === totalKeys ? '#2ecc71' : '#f1c40f');
+
+    return ''
+      + '<div class="pref-condensed" style="padding:2px 2px 8px;color:#e2e8f0;">'
+      +   '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">'
+      +     '<div style="width:34px;height:34px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#fff;flex-shrink:0;">' + avatarInner + '</div>'
+      +     '<div style="min-width:0;flex:1;">'
+      +       '<div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (identity.displayName || 'User') + '</div>'
+      +       '<div style="font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (identity.email || '') + '</div>'
+      +     '</div>'
+      +     '<span class="pref-tier-pill pref-tier-pill-' + tier + '" style="flex-shrink:0;">' + (userPro ? '⭐ Pro' : '👤 Basic') + '</span>'
+      +   '</div>'
+      +   quickJump
+      +   '<div style="display:flex;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:10px;">'
+      +     '<span style="font-size:16px;flex-shrink:0;">🔑</span>'
+      +     '<div style="flex:1;min-width:0;">'
+      +       '<div style="font-size:11px;font-weight:800;color:#fff;">API Keys</div>'
+      +       '<div style="font-size:10px;color:#94a3b8;">' + setKeys + ' of ' + totalKeys + ' configured</div>'
+      +     '</div>'
+      +     '<span style="width:10px;height:10px;border-radius:50%;background:' + keyTone + ';flex-shrink:0;"></span>'
+      +   '</div>'
+      + '</div>';
+  }
+
   window.getMarkup = getMarkup;
+  window.getCondensedMarkup = getCondensedMarkup;
   window.wirePreferenceHandlers = wirePreferenceHandlers;
   window.__resolveAvatarUrl = __resolveAvatarUrl;
+
+  /**
+   * Populate the async section content of a mounted Preferences panel.
+   * ================================================================
+   * getMarkup() renders a shell with a "Loading extension
+   * configurations…" placeholder inside [data-pref-content]; the modal
+   * open path fills it via its internal loadContent(). The inspector-slot
+   * panel adapter (src/panels/PreferencesPanel.mjs) bypasses the modal, so
+   * it calls this exported loader instead to fetch tiers + API keys and
+   * render the real sections, then re-wire handlers.
+   *
+   * @param {HTMLElement} [rootEl] — the pref-root (or a container of it).
+   *   Falls back to document scope for backwards compatibility.
+   * @param {string} [initialSection] — side-nav section to land on.
+   * @returns {Promise<void>}
+   */
+  window.globalLoadPreferencesContent = function (rootEl, initialSection) {
+    var scope = rootEl || document;
+    var root = (rootEl && rootEl.matches && rootEl.matches('[data-pref-root]'))
+      ? rootEl
+      : (scope.querySelector ? scope.querySelector('[data-pref-root]') : null);
+    var content = root ? root.querySelector('[data-pref-content]')
+      : (scope.querySelector ? scope.querySelector('[data-pref-content]') : null);
+    if (!root || !content) return Promise.resolve();
+
+    var section = initialSection
+      || (root.querySelector('.pref-tab-btn.active') && root.querySelector('.pref-tab-btn.active').getAttribute('data-pref-tab'))
+      || 'sec-preferences';
+
+    var showError = function (err) {
+      var msg = (err && err.message) || 'Unknown error';
+      content.innerHTML = '<div style="text-align: center; padding: 60px 20px; color: #ff7675;">'
+        + '<div style="font-size: 32px; margin-bottom: 8px;">⚠️</div>'
+        + '<div style="font-size: 12px; font-weight: 700;">Failed to load preferences</div>'
+        + '<div style="font-size: 10px; color: #888; margin-top: 8px;">' + msg + '</div>'
+        + '<button type="button" data-pref-retry style="margin-top: 14px; background: rgba(52,152,219,0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px;">↻ Retry</button>'
+        + '</div>';
+      var retry = content.querySelector('[data-pref-retry]');
+      if (retry) retry.addEventListener('click', function () { window.globalLoadPreferencesContent(root, section); });
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Failed to load preferences. See console for details.', 'error');
+      }
+    };
+
+    return Promise.all([fetchPluginTiers(), fetchUserApiKeys()])
+      .then(function (results) {
+        var tiers = results[0], userApiKeys = results[1];
+        try {
+          // Cache keys so plugin key-status derivations stay in sync.
+          window.currentPluginsApiKeys = userApiKeys || {};
+          content.innerHTML = renderSectionPanels(tiers || {}, userApiKeys || {});
+          var main = root.querySelector('[data-pref-main]');
+          if (main) main.scrollTop = 0;
+          if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(function () { wirePreferenceHandlers(root, section); });
+          } else {
+            wirePreferenceHandlers(root, section);
+          }
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.error) console.error('[PREFS] render failed:', err);
+          showError(err);
+        }
+      })
+      .catch(function (fetchErr) {
+        if (typeof console !== 'undefined' && console.error) console.error('[PREFS] loadContent fetch failed:', fetchErr);
+        showError(fetchErr);
+      });
+  };
 </script>
