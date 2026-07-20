@@ -193,6 +193,8 @@
     var cta = slotEl.querySelector('#gear-closet-panel-open-full');
     if (cta) {
       cta.addEventListener('click', function () {
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
         try {
           if (typeof window.globalOpenGearClosetInline === 'function') {
             window.globalOpenGearClosetInline();
