@@ -264,8 +264,7 @@ var WIDGET_GRID_TEMPLATE = `
     <div id="slot-trip-quick" class="widget featured" data-widget-cat="activity"></div>
   </div>
   <div class="dashboard-widget-row">
-    <div id="slot-favourites-rotor" class="widget featured" data-widget-cat="activity cond"></div>
-    <div id="slot-discovery-rotor" class="widget featured" data-widget-cat="activity cond"></div>
+    <div id="slot-favourites-rotor" class="widget featured" data-widget-cat="activity cond" style="grid-column:span 2"></div>
     <div id="slot-sponsor" data-widget-cat="activity"></div>
   </div>
 </div>
