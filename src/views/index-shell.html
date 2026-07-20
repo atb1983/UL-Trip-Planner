@@ -1019,6 +1019,10 @@
   <?!= include('src/panels/SkytimePanel.mjs'); ?>
   <?!= include('src/panels/ProfilePanel.mjs'); ?>
   <?!= include('src/panels/SetLocationPanel.mjs'); ?>
+  <?!= include('src/panels/InspirationConfigPanel.mjs'); ?>
+  <?!= include('src/panels/ActivitiesConfigPanel.mjs'); ?>
+  <?!= include('src/panels/NotificationsConfigPanel.mjs'); ?>
+  <?!= include('src/panels/NetworkConfigPanel.mjs'); ?>
 
   /* P5.1–P5.4: register all panels with globalRightInspector. Rail clicks
      mountPanel(panelId). Must run AFTER InspectorSlot.mjs and BEFORE
@@ -1040,6 +1044,10 @@
       if (window.SkytimePanel) window.globalRightInspector.registerPanel('skytime', window.SkytimePanel);
       if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
       if (window.SetLocationPanel) window.globalRightInspector.registerPanel('set-location', window.SetLocationPanel);
+      if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
+      if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
+      if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
+      if (window.NetworkConfigPanel) window.globalRightInspector.registerPanel('network-config', window.NetworkConfigPanel);
     } catch (_) { /* best-effort */ }
   }
 

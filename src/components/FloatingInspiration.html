@@ -33,7 +33,7 @@
       <span class="fwi-title">Adventure Insights</span>
       <button id="fwi-settings-btn" class="fwi-action-btn" type="button"
               title="Inspiration settings" aria-label="Open inspiration settings"
-              onclick="event.stopPropagation(); if(window.globalOpenPreferencesModal) window.globalOpenPreferencesModal('inspiration');">
+              onclick="event.stopPropagation(); if(window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') { window.globalRightInspector.mountPanel('inspiration-config'); } else if(window.globalOpenPreferencesModal) { window.globalOpenPreferencesModal('inspiration'); }">
         ⚙
       </button>
       <button id="fwi-refresh-btn" class="fwi-action-btn insp-refresh-btn" type="button"
