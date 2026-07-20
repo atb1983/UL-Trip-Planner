@@ -45,7 +45,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.hero.toggle.details': 'Details',
     // PR-N — Custom activity labels (designer.what section)
     'designer.what.activity.custom': 'Custom',
-    'designer.what.customHint': 'Name your activity and pick the closest intensity profile — hydration, energy, and gear calculations use this multiplier.',
+    'designer.what.customHint': 'Name your activity and pick the closest intensity profile. Hydration, energy, and gear calculations use this multiplier.',
       'briefing.empty': 'No briefing data yet — fill in your trip details to generate one.',
       'briefing.error': "Couldn't load briefing. Check your connection and try again.",
       'briefing.retry': 'Retry',
@@ -59,35 +59,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.userPill.tooltip': 'Account & System Status',
     'logic.tuner.loading': 'Loading…',
     'logic.tuner.loadingRule': 'Loading rule…',
-    // Phase 56 PR-N2 cleanup tax: the 2 `logic.tuner.*` keys above were added
-    // so Spanish users (localStorage.td_locale='es') stop seeing hardcoded
-    // English on every gear-rule open (see ARCHITECTURE.md §17.4 entry).
+    // Phase 56 cleanup: logic.tuner keys for Spanish users.
     'dashboard.userPill.ariaLabel': 'Account & System Status',
     'dashboard.statusBadge.location': 'Home location status',
     'dashboard.statusBadge.connection': 'Server connection status',
     'dashboard.title': 'TRIP DASHBOARD',
     'dashboard.subtext': 'Your next adventure, planned.',
-    // Phase 53+53b i18n forward-compat: the keys below (13 Phase 53
-    // + 4 Phase 53b) carry textContent-walker strings used by
-    // Onboarding_Welcome.html (globalSetPresetMode +
-    // _buildPresetInfoPanelHTML + the Basic/Pro preset card titles/
-    // descriptions in both the wizard AND the welcome-back dialog).
-    // The current js/i18n-bridge.mjs walker only resolves the 4
-    // attribute hooks, not plain [data-i18n] textContent — so these
-    // entries are a CONTRACT update, not a behavior change. They'll
-    // activate when a future PR extends the walker to walk
-    // textContent. The {count} / {proCount} placeholders follow the
-    // t(key, vars) convention from the auth pages' i18n helper
-    // (src/views/Landing.html + Auth/{Login,ForgotPassword,ResetPassword}.html).
-    'onboarding.welcome.basic.options.desc': 'The basic workspace will be configured and recommended gear setup will be automatically imported.',
-    // Phase 53b i18n forward-compat: these 4 keys are used by both
-    // the wizard (showImportSampleDataDialog) AND the welcome-back
-    // dialog (showWelcomeBackDialog) for the Basic/Pro preset card
-    // titles + descriptions. Today the welcome-back dialog had the
-    // data-i18n attrs but the wizard didn't — Phase 53b adds them
-    // to the wizard for consistency (and the dict for forward-compat
-    // — see the COORDINATION CONTRACT comment at the top of
-    // TD_ATTR_BRIDGE_DICT for the walker contract).
+    // Phase 53+53b forward-compat: textContent keys for Onboarding_Welcome.
+    'onboarding.welcome.basic.options.desc': 'Basic workspace will be configured and recommended gear will be automatically imported.',
+    // Phase 53b forward-compat: Basic/Pro preset card keys for wizard + welcome-back.
     'onboarding.welcome.basic.title': 'Basic Version',
     'onboarding.welcome.basic.desc': 'Simpler workspace with core plugins enabled: Activities, Insights, Travel Tips, and History.',
     'onboarding.welcome.basic.feature1': 'Activities & Insights',
@@ -114,13 +94,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.presetInfo.seeDetails': 'See details',
     'onboarding.presetInfo.hideDetails': 'Hide details',
     'onboarding.presetInfo.toggleAriaLabel': 'See details for this workspace preset',
-    // Phase 53d: the 19 keys below are the pre-existing static-HTML
-    // onboarding strings that were forward-compat only before the
-    // textContent walker landed. They're needed for the welcome dialog,
-    // the 4-step wizard (all 4 steps), and the welcome-back dialog to
-    // translate fully in Spanish. Modal titles + the OK/confirmation
-    // buttons are also here so call-sites can resolve them via
-    // `window.globalT('onboarding.welcome.modalTitle.fresh')` etc.
+    // Phase 53d: onboarding strings for welcome dialog, wizard steps, and welcome-back.
     'onboarding.welcome.modalTitle.welcomeBack': 'WELCOME BACK',
     'onboarding.welcome.modalTitle.fresh': 'WELCOME TO TRIP DIALED APP',
     // Welcome-back dialog (single-screen for users with existing data).
@@ -140,9 +114,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.welcome.gearCloset.subtitle': 'Your core rules are set! Now choose how to populate your gear repository.',
     'onboarding.welcome.gearCloset.recommended': 'RECOMMENDED',
     'onboarding.welcome.gearCloset.sample.title': 'Use Sample Data',
-    'onboarding.welcome.gearCloset.sample.desc': "Import atb1983's curated ultralight pack (~200 items). Perfect for getting started right away.",
+    'onboarding.welcome.gearCloset.sample.desc': "Import atb1983's curated ultralight pack (~200 items). Perfect for getting started.",
     'onboarding.welcome.gearCloset.import.title': 'Import from Pack Wizard / CSV',
-    'onboarding.welcome.gearCloset.import.desc': 'Opens the file picker so you can drop in a PackWizard.com CSV/JSON, or your own gear list, right now.',
+    'onboarding.welcome.gearCloset.import.desc': 'Opens the file picker to drop in a PackWizard.com CSV/JSON or your own gear list.',
     'onboarding.welcome.gearCloset.empty.title': 'Start Empty',
     'onboarding.welcome.gearCloset.empty.desc': 'Begin with an empty closet. You can add items manually or import later.',
     'onboarding.welcome.gearLoading': 'Loading gear\u2026',
@@ -182,25 +156,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // Spanish review note).
     'bmc.aria': 'Support the project \u2014 Buy Me a Coffee (opens in new tab)',
     'bmc.badge': 'Support my work',
-    // Phase 99 PR-N: 6 dashboard tooltip translations closing the UX
-    // audit P0 HIGH finding. Each tooltipped control now resolves via
-    // the i18n walker on DOMContentLoaded, so Spanish users get
-    // translated hover hints instead of hardcoded English. The walker
-    // resolves the textContent of the [data-i18n] element, so placing
-    // the attribute on the .custom-tooltip div itself (not on a
-    // child span) is intentional — the inner text is the tooltip
-    // body and that's what gets translated. Native-speaker signoff
-    // is the standard precondition (see §17.4 Phase 53 Spanish
-    // review note).
+    // Phase 99: dashboard tooltip translations.
     'dashboard.tooltip.locationNotSet': 'Home location not set. Click to set with GPS.',
     'dashboard.tooltip.locationIsSet': 'Home location is set. Click to change.',
     'dashboard.tooltip.checkingConnection': 'Checking connection\u2026',
-    // Phase 103 PR-N: initial fallback text for the NEW 3rd status
-    // badge (network status). The text is overwritten dynamically by
-    // globalUpdateStatusBadges() based on the actual network state
-    // (online/4g/3g/2g/offline), so this is the static pre-JS render
-    // value + the i18n walker fallback. Mirrors the
-    // dashboard.tooltip.checkingConnection pattern.
+    // Phase 103: network status badge fallback text.
     'dashboard.tooltip.dataStatus': 'Network status',
     'dashboard.statusBadge.data': 'Network status',
     'dashboard.statusBadge.notifications': 'Notifications',
@@ -268,11 +228,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.upsell.shared.ctaTitle': 'Unlock <span class="upsell-cta-plus">more</span> with Pro',
     'preferences.upsell.shared.upgradeCta': '✨ Upgrade to Pro',
     'preferences.upsell.plugins.title': '📦 Pro plugins you’re missing',
-    'preferences.upsell.plugins.body':  'Power-user extensions (DeepBriefing, SponsorDeck, VendorSync) live behind Pro. Upgrade to compose a trip planner that fits your exact workflow.',
+    'preferences.upsell.plugins.body':  'Power-user extensions live behind Pro. Upgrade to unlock your full workflow.',
     'preferences.upsell.notifications.title': '🔔 Smart alerts you’re missing',
-    'preferences.upsell.notifications.body':  'Storm-window pings, gear-failure correlates, and lunar dark-mode nudges are Pro-only. Stay ahead — never after.',
+    'preferences.upsell.notifications.body':  'Storm-window pings and smart alert correlates are Pro-only. Stay ahead.',
     'preferences.upsell.inspiration.title': '🚀 Trip inspiration you’re missing',
-    'preferences.upsell.inspiration.body':  'Curated regional lookbooks, seasonal wildcards, and untransacted invites from destinations near you — all behind Pro.',
+    'preferences.upsell.inspiration.body':  'Curated regional lookbooks and seasonal wildcards — all behind Pro.',
     // Phase 142 PR-N (Quick-Jump + tier microcopy)
     'preferences.quickjump.preferences': 'General',
     'preferences.quickjump.plugins':     'Extensions',
@@ -283,32 +243,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.quickjump.network':     'Network',
     'preferences.quickjump.developer':   'Developer',
     'preferences.upsell.tier.label':     'Current plan',
-    'preferences.upsell.tier.globalLine': 'Basic gets the core planner. Pro unlocks all plugins, smart alerts, and curated inspiration.',
-    // Phase 148 PR-N — floating Nearest-Astronomy-Event widget
-    // (src/components/FloatingNearestAstroWidget.html). 6 keys cover the
-    // widget chrome (title) + 2 button i18n hooks (refresh + open) + 2
-    // empty states (no events in 180d vs no home location yet). The
-    // open-panel button routes to the sibling CelestialOutlookPanel via
-    // window.globalOpenAstroEventsInline, so its translation mirrors
-    // existing dashboard.astro.* voice (calibrated against Phase 99 +
-    // Phase 103 dashboards.tooltip.* en style: imperative, brief).
-    // Native-speaker signoff is the standard precondition for new es
-    // entries (see §17.4 Phase 53 Spanish review note).
+    'preferences.upsell.tier.globalLine': 'Basic: core planner. Pro: all plugins, smart alerts, and curated inspiration.',
+    // Phase 148: floating Nearest-Astronomy-Event widget keys.
     'dashboard.astro.widget.title': 'NEXT SKY EVENT',
     'dashboard.astro.widget.empty': 'Quiet skies ahead — no major events detected.',
     'dashboard.astro.widget.emptyNoLoc': 'Set your home location to detect upcoming celestial events.',
     'dashboard.astro.widget.refreshAria': 'Refresh celestial events',
     'dashboard.astro.widget.openTooltip': 'Open detailed Celestial Outlook',
     'dashboard.astro.widget.openAria': 'Open detailed Celestial Outlook panel',
-    // Phase 152 PR-N polish: empty-state copy for the Current Location
-    // inner panel (READ STATE card when no home base is set yet).
-    // Forward-compat keys today — the i18n walker currently resolves
-    // only attribute hooks, not [data-i18n] textContent; the data-i18n
-    // call-sites in src/controllers/ModalsController.html's
-    // globalBuildCurrentLocationPanelHtml activate when the walker
-    // expands to textContent (a Phase 53d-style followup). Native-
-    // speaker signoff is the standard precondition for new es entries
-    // (see §17.4 Phase 53 Spanish review note).
+    // Phase 152: Current Location empty-state copy (forward-compat).
     'currentLocation.empty.headline': 'No home base set yet',
     "currentLocation.empty.sub": "Type a city, drop a pin, or use GPS \u2192",
     // Phase 156 PR-N — favourites table i18n keys (en)
@@ -345,6 +288,89 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.missionTips.widget.title': 'MISSION TIPS',
     'dashboard.missionTips.refresh': 'Next tip',
     'dashboard.missionTips.badge': 'ULTRALIGHT WISDOM',
+    // Phase 157 PR-N — Preferences panel i18n (en).
+    'preferences.section.title': 'PREFERENCES',
+    'preferences.apikeys.title': 'API KEYS',
+    'preferences.apikeys.desc': 'Paste API keys here. Stored encrypted per user and applied to dependent extensions.',
+    'preferences.plugins.title': 'EXTENSIONS',
+    'preferences.plugins.empty': 'Extension catalog not available. The module failed to load.',
+    'preferences.plugins.basicTitle': '🟢 Basic Extensions',
+    'preferences.plugins.proTitle': '🟡 Pro Extensions',
+    'preferences.plugins.basicUserMode.title': 'Basic User Mode',
+    'preferences.plugins.basicUserMode.desc': 'Basic extensions enabled below. Pro extensions locked — switch to Pro User Mode to unlock.',
+    'preferences.plugins.enableAll': '✓ Enable All',
+    'preferences.plugins.disableAll': '✕ Disable All',
+    'preferences.plugins.proLocked': 'Upgrade to Pro to enable',
+    'preferences.plugins.demoMode.running': 'Running in Demo Mode',
+    'preferences.plugins.demoMode.keyMissing': 'Key missing — falls back to Demo Mode',
+    'preferences.support.title': 'SUPPORT THE PROJECT',
+    'preferences.support.buyCoffee': 'Buy Me a Coffee',
+    'preferences.support.desc': 'If Trip Dialed helps you plan, consider fueling the next update.',
+    'preferences.developer.title': 'DEVELOPER TOOLS',
+    'preferences.developer.devBadge': 'DEV',
+    'preferences.developer.active': 'Developer mode active. Tools available for developer accounts only.',
+    'preferences.developer.tools': 'Developer Tools',
+    'preferences.developer.factoryReset': 'Factory Reset',
+    'preferences.developer.clearCache': 'Clear Local Cache',
+    'preferences.search.placeholder': 'Search preferences, extensions, API keys…',
+    'preferences.search.clear': 'Clear search',
+    'preferences.search.noMatches': 'No matches found',
+    'preferences.restoreDefaults.confirm': 'Restore Preferences to defaults? Activity list, weight unit, and ultralight toggle will reset.',
+    'preferences.activity.minOne': 'At least one activity must remain enabled.',
+    'preferences.inspiration.minOne': 'At least one inspiration source must remain enabled.',
+    'preferences.ultralight.locked': 'Locked while on Basic User Mode.',
+    'preferences.demoMode.toast': 'Running in Demo Mode — add an API key in 🔑 for live data.',
+    'preferences.configPanel.error': 'Could not open the configuration panel.',
+    'preferences.apiKey.noCopy': 'No API key to copy',
+    'preferences.apiKey.copied': 'API key copied to clipboard!',
+    'preferences.apiKey.copy': 'Copy API Key',
+    'preferences.apiKey.verifyKey': 'Verify Key',
+    'preferences.apiKey.manage': 'Manage',
+    'preferences.apiKey.inactive': 'Inactive',
+    'preferences.apiKey.lastUpdated': 'Last updated: Oct 2023',
+    'preferences.apiKey.verified': '🔑 API Key verified',
+    'preferences.apiKey.configureKey': '⚠️ Configure key',
+    'preferences.apiKey.missing': '⚠️ Missing',
+    'preferences.apiKey.configured': '✓ Configured',
+    'preferences.apiKey.saved': '{name} API key saved.',
+    'preferences.apiKey.tooShort': '{name} is too short (need at least {min} characters)',
+    'preferences.apiKey.invalidChars': '{name} has invalid characters — {format}',
+    'preferences.apiKey.notSaved': '{name} API key not saved.',
+    'preferences.apiKey.networkError': 'Network error — {name} API key not saved.',
+    'preferences.apiKey.clearConfirm': 'Clear this API key? Dependent plugins will stop working.',
+    'preferences.failedToLoad': 'Failed to load preferences.',
+    'preferences.loading': 'Loading extension configurations…',
+    'preferences.retry': '↻ Retry',
+    'preferences.saved': '💾 Saved',
+    'preferences.tier.basic': '👤 Basic',
+    'preferences.tier.pro': '⭐ Pro',
+    'preferences.unitPreferences': 'Unit Preferences',
+    'preferences.unitPreferences.desc': 'Choose the default temperature, distance, and weight measurement system.',
+    'preferences.units.metric': 'Metric (C°, km, kg)',
+    'preferences.units.imperial': 'Imperial (F°, miles, lbs)',
+    'preferences.language': 'Language',
+    'preferences.language.desc': 'Switch interface language. Currently: <b>{name}</b>. Changes apply immediately.',
+    'preferences.language.english': '🇬🇧 English',
+    'preferences.language.spanish': '🇪🇸 Español',
+    'preferences.condensed.jumpHint': 'Jump to a section',
+    'preferences.condensed.openFull': 'Open full settings',
+    'preferences.condensed.apiKeysTitle': 'API Keys',
+    'preferences.condensed.noKeys': 'No API keys configured',
+    'preferences.condensed.allKeys': 'All API keys configured',
+    'preferences.condensed.someKeys': '{n} of {total} configured',
+    'preferences.condensed.openFullAria': 'Open full settings panel',
+    'preferences.error.title': 'Failed to load preferences',
+    'preferences.error.desc': 'Preferences markup unavailable. Requires full application bundle load.',
+    'preferences.settingsHub': 'Settings hub',
+    'preferences.fullSettings': 'Full settings — expanded mode',
+    'preferences.currentPlan': 'Current plan',
+    'preferences.plugins.bulkEnable': 'Enable all extensions',
+    'preferences.plugins.bulkDisable': 'Disable all extensions',
+    'preferences.plugins.disableAll.desc': 'Turns off all Basic and Pro extensions. Re-enable individually afterwards.',
+    'preferences.plugins.disableAll.fallback': 'Disable all extensions? You can re-enable them individually later.',
+    'preferences.sidenav.preferences': 'General',
+    'preferences.cache.cleared': 'Cache cleared.',
+    'preferences.developer.cacheClear': 'Cache cleared.',
   },
   es: {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
@@ -354,7 +380,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.hero.toggle.details': 'Detalles',
     // PR-N — Custom activity labels (designer.what section)
     'designer.what.activity.custom': 'Personalizado',
-    'designer.what.customHint': 'Nombra tu actividad y elige el perfil de intensidad más cercano: los cálculos de hidratación, energía y equipo usan este multiplicador.',
+    'designer.what.customHint': 'Nombra tu actividad y elige el perfil de intensidad. Cálculos de hidratación, energía y equipo usan este multiplicador.',
       'briefing.empty': 'Aún no hay datos del briefing — completa los detalles de tu viaje para generar uno.',
       'briefing.error': 'No se pudo cargar el briefing. Verifica tu conexión e inténtalo de nuevo.',
       'briefing.retry': 'Reintentar',
@@ -377,18 +403,18 @@ const TD_ATTR_BRIDGE_DICT = {
     // resolve-time once the textContent walker lands (the walker MUST
     // also read el.dataset.count / el.dataset.proCount — see the
     // COORDINATION CONTRACT comment at the top of TD_ATTR_BRIDGE_DICT).
-    'onboarding.welcome.basic.options.desc': 'Se configurará el espacio de trabajo básico y se importará automáticamente la configuración de equipo recomendada.',
+    'onboarding.welcome.basic.options.desc': 'Configura el espacio de trabajo básico e importa automáticamente el equipo recomendado.',
     // Spanish translations of the 4 Basic/Pro preset card keys above.
     'onboarding.welcome.basic.title': 'Versión básica',
     // "Insights" kept as English brand name (it's a plugin tile in
     // the app, not a generic word — see src/components/PluginsManager.html).
-    'onboarding.welcome.basic.desc': 'Espacio de trabajo más simple con los plugins principales habilitados: Actividades, Insights, Consejos de viaje e Historial.',
+    'onboarding.welcome.basic.desc': 'Espacio simple con plugins principales: Actividades, Insights, Consejos de viaje e Historial.',
     'onboarding.welcome.basic.feature1': 'Actividades e Insights',
     'onboarding.welcome.basic.feature2': 'Consejos de viaje e Historial',
     'onboarding.welcome.basic.feature3': 'Clima y Geolocalización',
     'onboarding.welcome.pro.title': 'Versión Pro',
     // "que habilitan" (plural) to agree with "los plugins avanzados".
-    'onboarding.welcome.pro.desc': 'Espacio de trabajo con todas las funciones que habilitan los plugins avanzados, incluyendo Celestial, Lunar y Packwizard.',
+    'onboarding.welcome.pro.desc': 'Todas las funciones con plugins avanzados: Celestial, Lunar y Packwizard.',
     'onboarding.welcome.pro.feature1': 'Todo lo del Básico',
     'onboarding.welcome.pro.feature2': 'Celestial, Lunar y Sky',
     'onboarding.welcome.pro.feature3': 'Pack Wizard, Mapa e Inventario de Equipo',
@@ -425,11 +451,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'onboarding.welcome.gearCloset.subtitle': '¡Tus reglas principales están listas! Ahora elige cómo poblar tu repositorio de equipo.',
     'onboarding.welcome.gearCloset.recommended': 'RECOMENDADO',
     'onboarding.welcome.gearCloset.sample.title': 'Usar Datos de Muestra',
-    'onboarding.welcome.gearCloset.sample.desc': 'Importa el paquete ultraligero curado de atb1983 (~200 artículos). Perfecto para empezar de inmediato.',
+    'onboarding.welcome.gearCloset.sample.desc': 'Importa el paquete ultraligero curado de atb1983 (~200 artículos). Perfecto para empezar.',
     'onboarding.welcome.gearCloset.import.title': 'Importar desde Pack Wizard / CSV',
-    'onboarding.welcome.gearCloset.import.desc': 'Abre el selector de archivos para que puedas subir un CSV/JSON de PackWizard.com, o tu propia lista, ahora mismo.',
+    'onboarding.welcome.gearCloset.import.desc': 'Abre el selector de archivos para subir un CSV/JSON de PackWizard.com o tu propia lista.',
     'onboarding.welcome.gearCloset.empty.title': 'Empezar Vacío',
-    'onboarding.welcome.gearCloset.empty.desc': 'Empieza con un armario vacío. Puedes añadir artículos manualmente o importar más tarde.',
+    'onboarding.welcome.gearCloset.empty.desc': 'Empieza con armario vacío. Añade artículos manualmente o importa más tarde.',
     'onboarding.welcome.gearLoading': 'Cargando equipo\u2026',
     'onboarding.welcome.success.title': '¡Configuración Completa!',
     'onboarding.welcome.success.ok': '¡OK, Vamos!',
@@ -480,7 +506,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Calibrated against the existing dashboard.* es voice (informal tú,
     // same formal \u00bf\u00bf construction used in the auth pages' i18n helper).
     'dashboard.location.confirm.title': '\u00bfCONFIGURAR UBICACI\u00d3N DE CASA?',
-    'dashboard.location.confirm.desc': '\u00bfUsar el GPS de tu dispositivo para configurar tu ubicaci\u00f3n de casa? Esto personaliza los pron\u00f3sticos del clima y el seguimiento de luz del d\u00eda.',
+    'dashboard.location.confirm.desc': '\u00bfUsar GPS para configurar tu ubicaci\u00f3n? Personaliza pron\u00f3sticos y seguimiento de luz diurna.',
     'dashboard.location.confirm.allow': 'PERMITIR',
     'dashboard.location.confirm.cancel': 'AHORA NO',
     'dashboard.location.toast.supported': 'La geolocalizaci\u00f3n no es compatible con este navegador.',
@@ -574,6 +600,89 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.missionTips.widget.title': 'CONSEJOS DE MISIÓN',
     'dashboard.missionTips.refresh': 'Siguiente consejo',
     'dashboard.missionTips.badge': 'SABIDURÍA ULTRALIGERA',
+    // Phase 157 PR-N — Preferences panel i18n (es).
+    'preferences.section.title': 'PREFERENCIAS',
+    'preferences.apikeys.title': 'CLAVES API',
+    'preferences.apikeys.desc': 'Pega claves API aquí. Almacenadas encriptadas por usuario. Se aplican a extensiones dependientes.',
+    'preferences.plugins.title': 'EXTENSIONES',
+    'preferences.plugins.empty': 'Catálogo de extensiones no disponible. No se pudo cargar el módulo.',
+    'preferences.plugins.basicTitle': '🟢 Extensiones Básicas',
+    'preferences.plugins.proTitle': '🟡 Extensiones Pro',
+    'preferences.plugins.basicUserMode.title': 'Modo Básico',
+    'preferences.plugins.basicUserMode.desc': 'Extensiones básicas habilitadas abajo. Pro bloqueadas — cambia a Modo Pro desde Ajustes para desbloquear.',
+    'preferences.plugins.enableAll': '✓ Habilitar todas',
+    'preferences.plugins.disableAll': '✕ Deshabilitar todas',
+    'preferences.plugins.proLocked': 'Actualiza a Pro para habilitar',
+    'preferences.plugins.demoMode.running': 'Ejecutándose en modo Demo',
+    'preferences.plugins.demoMode.keyMissing': 'Falta clave — recurre al modo Demo',
+    'preferences.support.title': 'APOYA EL PROYECTO',
+    'preferences.support.buyCoffee': 'Invítame un café',
+    'preferences.support.desc': 'Si Trip Dialed te ayuda a planificar, considera apoyar la próxima actualización.',
+    'preferences.developer.title': 'HERRAMIENTAS DE DESARROLLO',
+    'preferences.developer.devBadge': 'DEV',
+    'preferences.developer.active': 'Modo desarrollador activo. Herramientas solo para cuentas de desarrollador.',
+    'preferences.developer.tools': 'Herramientas de desarrollador',
+    'preferences.developer.factoryReset': 'Restablecimiento de fábrica',
+    'preferences.developer.clearCache': 'Limpiar caché local',
+    'preferences.search.placeholder': 'Buscar preferencias, extensiones, claves API…',
+    'preferences.search.clear': 'Limpiar búsqueda',
+    'preferences.search.noMatches': 'Sin coincidencias',
+    'preferences.restoreDefaults.confirm': '¿Restaurar Preferencias? Se restablecerán actividades, unidad de peso y alternador ultraligero.',
+    'preferences.activity.minOne': 'Debe permanecer al menos una actividad habilitada.',
+    'preferences.inspiration.minOne': 'Debe permanecer al menos una fuente de inspiración habilitada.',
+    'preferences.ultralight.locked': 'Bloqueado mientras estés en Modo Básico.',
+    'preferences.demoMode.toast': 'Ejecutándose en modo Demo — añade una clave API en 🔑 para datos en vivo.',
+    'preferences.configPanel.error': 'No se pudo abrir el panel de configuración.',
+    'preferences.apiKey.noCopy': 'No hay clave API para copiar',
+    'preferences.apiKey.copied': '¡Clave API copiada al portapapeles!',
+    'preferences.apiKey.copy': 'Copiar clave API',
+    'preferences.apiKey.verifyKey': 'Verificar clave',
+    'preferences.apiKey.manage': 'Gestionar',
+    'preferences.apiKey.inactive': 'Inactiva',
+    'preferences.apiKey.lastUpdated': 'Última actualización: Oct 2023',
+    'preferences.apiKey.verified': '🔑 Clave API verificada',
+    'preferences.apiKey.configureKey': '⚠️ Configurar clave',
+    'preferences.apiKey.missing': '⚠️ Falta',
+    'preferences.apiKey.configured': '✓ Configurada',
+    'preferences.apiKey.saved': 'Clave API {name} guardada.',
+    'preferences.apiKey.tooShort': '{name} es demasiado corta (necesita al menos {min} caracteres)',
+    'preferences.apiKey.invalidChars': '{name} contiene caracteres inválidos — {format}',
+    'preferences.apiKey.notSaved': 'Clave API {name} no guardada.',
+    'preferences.apiKey.networkError': 'Error de red — clave API {name} no guardada.',
+    'preferences.apiKey.clearConfirm': '¿Borrar esta clave API? Las extensiones dependientes dejarán de funcionar.',
+    'preferences.failedToLoad': 'Error al cargar preferencias.',
+    'preferences.loading': 'Cargando configuraciones de extensiones…',
+    'preferences.retry': '↻ Reintentar',
+    'preferences.saved': '💾 Guardado',
+    'preferences.tier.basic': '👤 Básico',
+    'preferences.tier.pro': '⭐ Pro',
+    'preferences.unitPreferences': 'Preferencias de unidad',
+    'preferences.unitPreferences.desc': 'Elige el sistema de medición para temperatura, distancia y peso.',
+    'preferences.units.metric': 'Métrico (C°, km, kg)',
+    'preferences.units.imperial': 'Imperial (F°, millas, lbs)',
+    'preferences.language': 'Idioma',
+    'preferences.language.desc': 'Cambia el idioma. Actualmente: <b>{name}</b>. Los cambios se aplican inmediatamente.',
+    'preferences.language.english': '🇬🇧 Inglés',
+    'preferences.language.spanish': '🇪🇸 Español',
+    'preferences.condensed.jumpHint': 'Saltar a una sección',
+    'preferences.condensed.openFull': 'Abrir ajustes completos',
+    'preferences.condensed.apiKeysTitle': 'Claves API',
+    'preferences.condensed.noKeys': 'Sin claves API configuradas',
+    'preferences.condensed.allKeys': 'Todas las claves API configuradas',
+    'preferences.condensed.someKeys': '{n} de {total} configuradas',
+    'preferences.condensed.openFullAria': 'Abrir panel de ajustes completo',
+    'preferences.error.title': 'Error al cargar preferencias',
+    'preferences.error.desc': 'Marcado de preferencias no disponible. Requiere carga completa del paquete de la aplicación.',
+    'preferences.settingsHub': 'Centro de ajustes',
+    'preferences.fullSettings': 'Ajustes completos — modo ampliado',
+    'preferences.currentPlan': 'Plan actual',
+    'preferences.plugins.bulkEnable': 'Habilitar todas las extensiones',
+    'preferences.plugins.bulkDisable': 'Deshabilitar todas las extensiones',
+    'preferences.plugins.disableAll.desc': 'Apaga todas las extensiones. Puedes re-habilitarlas individualmente después.',
+    'preferences.plugins.disableAll.fallback': '¿Deshabilitar todas las extensiones? Puedes re-habilitarlas individualmente más tarde.',
+    'preferences.sidenav.preferences': 'General',
+    'preferences.cache.cleared': 'Caché limpiada.',
+    'preferences.developer.cacheClear': 'Caché limpiada.',
   },
 };
 export default TD_ATTR_BRIDGE_DICT;
