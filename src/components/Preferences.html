@@ -1875,11 +1875,17 @@
     // right-side config panel (contextual settings). Each plugin tile that
     // exposes a config panel renders a data-plugin-configure="<panelId>"
     // button; clicking it mounts that panel in the inspector slot.
+    // When the Preferences dialog is open (modal mode), close it first so the
+    // right panel isn't blocked by the modal backdrop — the panel is the new
+    // focused surface. In inline (dashboard) mode there is no modal to close.
     root.querySelectorAll('[data-plugin-configure]').forEach(btn => {
       btn.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         const panelId = btn.getAttribute('data-plugin-configure');
+        if (typeof window.globalCloseSharedModal === 'function') {
+          try { window.globalCloseSharedModal('smc-preferences'); } catch (_) {}
+        }
         if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
           try { window.globalRightInspector.mountPanel(panelId); } catch (_) { /* best-effort */ }
         }
