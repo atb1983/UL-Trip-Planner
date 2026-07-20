@@ -144,10 +144,34 @@ function preferencesPanelMount(slotEl, props) {
 }
 
 /**
- * Wire the .sheet-condensed quick-jump chips. Clicking a chip flips the
- * enclosing rail-sheet wrapper to fullscreen (revealing the full panel)
- * and drives the full panel to the chip's section via getMarkup()'s tab +
- * scroll logic (re-wired through wirePreferenceHandlers).
+ * Enter fullscreen (reveals .sheet-full-only) and optionally drive the
+ * full pref-root to a section. Shared by the quick-jump chips and the
+ * "Open full settings" button in the condensed drawer.
+ * @param {HTMLElement} slotEl
+ * @param {string} [section] — sec-* id to land on (omit for no jump)
+ */
+function _preferencesPanelEnterFullscreen(slotEl, section) {
+  var wrapper = slotEl && slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+  if (!wrapper) {
+    var c = document.getElementById('shell-inspector');
+    wrapper = c ? c.querySelector('.rail-sheet-wrapper') : null;
+  }
+  if (wrapper) wrapper.classList.add('fullscreen');
+
+  if (!section) return;
+  // Re-wiring the full pref-root with the target section replays
+  // getMarkup()'s section-activate + scrollIntoView. Content is already
+  // loaded at mount time.
+  var fullRoot = slotEl.querySelector('.sheet-full-only [data-pref-root]');
+  if (fullRoot && typeof window !== 'undefined' && typeof window.wirePreferenceHandlers === 'function') {
+    try { window.wirePreferenceHandlers(fullRoot, section); } catch (_) { /* best-effort */ }
+  }
+}
+
+/**
+ * Wire the .sheet-condensed drawer affordances: the quick-jump chips
+ * (enter fullscreen + jump to that section) and the "Open full settings"
+ * button (enter fullscreen at the default section).
  * @param {HTMLElement} slotEl
  */
 function _preferencesPanelWireCondensedChips(slotEl) {
@@ -155,27 +179,24 @@ function _preferencesPanelWireCondensedChips(slotEl) {
   var condensed = slotEl.querySelector('.sheet-condensed');
   if (!condensed) return;
   condensed.addEventListener('click', function (e) {
-    var chip = e.target && e.target.closest ? e.target.closest('.pref-chip[data-pref-chip]') : null;
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    // "Open full settings" button.
+    var expand = t.closest('[data-pref-expand]');
+    if (expand) {
+      e.preventDefault();
+      _preferencesPanelEnterFullscreen(slotEl);
+      return;
+    }
+
+    // Quick-jump chip.
+    var chip = t.closest('.pref-chip[data-pref-chip]');
     if (!chip) return;
     if (chip.classList.contains('is-pro-locked')) return;
     e.preventDefault();
     var section = chip.getAttribute('data-pref-chip') || 'sec-preferences';
-
-    // Enter fullscreen so .sheet-full-only becomes visible.
-    var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-    if (!wrapper) {
-      var c = document.getElementById('shell-inspector');
-      wrapper = c ? c.querySelector('.rail-sheet-wrapper') : null;
-    }
-    if (wrapper) wrapper.classList.add('fullscreen');
-
-    // Drive the full panel to the requested section. Re-wiring the full
-    // pref-root with the target section replays getMarkup()'s tab-activate
-    // + scrollIntoView. Content is already loaded at mount time.
-    var fullRoot = slotEl.querySelector('.sheet-full-only [data-pref-root]');
-    if (fullRoot && typeof window !== 'undefined' && typeof window.wirePreferenceHandlers === 'function') {
-      try { window.wirePreferenceHandlers(fullRoot, section); } catch (_) { /* best-effort */ }
-    }
+    _preferencesPanelEnterFullscreen(slotEl, section);
   });
 }
 
