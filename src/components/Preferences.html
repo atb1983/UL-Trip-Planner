@@ -19,8 +19,8 @@
 
   const PREFERENCES_NAV = [
     { id: 'preferences', label: 'Preferences', i18nKey: 'preferences.quickjump.preferences', icon: '🎨', section: 'sec-preferences' },
+    { id: 'apikeys',      label: 'API Keys',    i18nKey: 'preferences.quickjump.apikeys',     icon: '🔑', section: 'sec-apikeys' },
     { id: 'plugins',      label: 'Extensions',     i18nKey: 'preferences.quickjump.plugins',     icon: '🧩', section: 'sec-plugins', proOnly: true },
-    { id: 'apikeys',     label: 'API Keys',    i18nKey: 'preferences.quickjump.apikeys',     icon: '🔑', section: 'sec-apikeys' },
     { id: 'notifications', label: 'Notifications', i18nKey: 'preferences.quickjump.notifications', icon: '🔔', section: 'sec-notifications', proOnly: true },
     { id: 'inspiration',  label: 'Inspiration',  i18nKey: 'preferences.quickjump.inspiration', icon: '🚀', section: 'sec-inspiration', proOnly: true },
     { id: 'support',      label: 'Support',     i18nKey: 'preferences.quickjump.support',     icon: '☕', section: 'sec-support' },
@@ -635,7 +635,7 @@
     const ulEnabled = localStorage.getItem('plugin_ultralight') !== 'false';
     const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
     const ultralightDisabledForBasic = !isUserPro();
-    const historyDisabledForBasic = !isUserPro();
+    const historyDisabledForBasic = false;
 
     // Language switcher: read current locale from localStorage.td_locale
     // (matches the canonical tdGetLocale() in index-shell.html).
@@ -659,11 +659,11 @@
           </div>
         </header>
         <div class="pref-card-grid pref-card-grid--2col">
-          ${renderPrefTile({
+          ${!isUserPro() ? '' : renderPrefTile({
             icon: '🏃',
             title: 'Setup Activities',
             desc: 'Show activity options on the stepper. At least 1 must remain enabled.',
-            footer: !isUserPro() ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : (!activitiesPluginEnabled ? '<div class="pref-tile-footer">Enable the "Activities Customisation" extension to configure</div>' : ''),
+            footer: !activitiesPluginEnabled ? '<div class="pref-tile-footer">Enable the "Activities Customisation" extension to configure</div>' : '',
             extra: activitiesHtml
           })}
           ${renderPrefTile({
@@ -909,9 +909,9 @@
     // Preferences + API Keys hub instead of teasing locked content.
     const proLocked = !isUserPro();
     return renderPreferencesPanel()
-      + (proLocked ? window.globalRenderProUpsellStrip('plugins') : renderPluginsPanel(tiers || {}, userApiKeys || {}))
-      + renderApiKeysPanel(userApiKeys || {})
-      + (proLocked ? window.globalRenderProUpsellStrip('notifications') : renderNotificationsPanel())
+       + renderApiKeysPanel(userApiKeys || {})
+       + (proLocked ? window.globalRenderProUpsellStrip('plugins') : renderPluginsPanel(tiers || {}, userApiKeys || {}))
+       + (proLocked ? window.globalRenderProUpsellStrip('notifications') : renderNotificationsPanel())
       + (proLocked ? window.globalRenderProUpsellStrip('inspiration') : renderInspirationPanel())
       + renderNetworkPanel()
       + renderDeveloperPanel()
@@ -1848,6 +1848,8 @@
     });
 
     // Ultralight / History toggles (rendered in the Preferences section).
+    // History is a basic plugin (always available); only Ultralight stays
+    // Basic-locked, so the "locked off" guard applies to ultralight alone.
     ['ultralight', 'history'].forEach(id => {
       const cb = root.querySelector(`button[data-pref-key="plugin__${id}"]`);
       if (!cb) return;
@@ -1855,8 +1857,9 @@
         if (cb.hasAttribute('disabled')) return;
         const wasChecked = cb.getAttribute('aria-checked') === 'true';
         const desired = !wasChecked;
-        // Basic-user mode locks these ON — we don't let a click flip them off.
-        if (!isUserPro() && !desired) {
+        // Basic-user mode still locks ULTRALIGHT ON — we don't let a click
+        // flip it off. History is a basic plugin and is never locked.
+        if (id === 'ultralight' && !isUserPro() && !desired) {
           if (typeof globalShowToast === 'function') globalShowToast('Locked while on Basic User Mode.', 'warn');
           return;
         }
@@ -2552,11 +2555,11 @@
   <div data-tier-segmented role="group" aria-label="User mode" class="pref-tier-segmented"
     style="display: flex; margin: 0; padding: 3px; gap: 3px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;">
     <button type="button" class="pref-tier-seg-btn" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}" aria-pressed="${userPro ? 'false' : 'true'}"
-      style="padding: 6px 14px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #94a3b8;' : 'background: rgba(16,185,129,0.18); color: #10b981;'}">
+      style="padding: 8px 18px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #94a3b8;' : 'background: rgba(16,185,129,0.18); color: #10b981;'}">
       👤 Basic
     </button>
     <button type="button" class="pref-tier-seg-btn" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}" aria-pressed="${userPro ? 'true' : 'false'}"
-      style="padding: 6px 14px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(245,158,11,0.18); color: #f59e0b;' : 'background: transparent; color: #94a3b8;'}">
+      style="padding: 8px 18px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(245,158,11,0.18); color: #f59e0b;' : 'background: transparent; color: #94a3b8;'}">
       ⭐ Pro
     </button>
   </div>
@@ -2704,6 +2707,16 @@
            (data-pref-content) scrolls. */
         .pref-root--fullscreen { min-height: 0; height: 100%; overflow: hidden; }
         .pref-root--fullscreen .pref-shell { min-height: 0; height: 100%; overflow: hidden; }
+        /* The full panel is mounted inside .sheet-full-only which lives in
+           .rail-sheet-body (overflow-y:auto). Without these, .pref-root's
+           height:100% resolves against auto content height, so the WHOLE
+           panel grows past the viewport and the OUTER rail-sheet-body
+           scrolls — taking the side-nav with it (sidebar hidden on scroll).
+           Pin the full panel to fill its sheet so only the inner
+           [data-pref-content] scrolls and the side-nav stays put. */
+        .rail-sheet-wrapper.fullscreen .sheet-full-only:has(.pref-root--fullscreen) { height: 100%; display: flex; flex-direction: column; }
+        .rail-sheet-wrapper.fullscreen .sheet-full-only:has(.pref-root--fullscreen) > .pref-root { flex: 1 1 auto; min-height: 0; }
+        .rail-sheet-wrapper.fullscreen .sheet-full-only:has(.pref-root--fullscreen) ~ .pref-condensed { display: none; }
         /* Side-nav: independent scroll region, never scrolls with content. */
         .pref-root--fullscreen .pref-sidenav { height: 100%; overflow-y: auto; min-height: 0; }
         /* Main column becomes a non-scrolling flex column: search bar fixed
@@ -2711,6 +2724,13 @@
         .pref-root--fullscreen .pref-main { max-height: none; height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
         .pref-root--fullscreen [data-pref-search-bar] { position: static; flex-shrink: 0; margin-top: 0; }
         .pref-root--fullscreen [data-pref-content] { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+        /* The inspector sheet body (.rail-sheet-body) is itself a scroll
+           container. When the fullscreen Preferences panel is mounted we
+           neutralise that outer scroll so the WHOLE panel can't scroll
+           (which would drag the side-nav out of view) — only
+           [data-pref-content] scrolls. :has() is supported in all current
+           evergreen browsers (2024+). */
+        .rail-sheet-body:has([data-pref-root].pref-root--fullscreen) { overflow: hidden; }
         @media (max-width: 700px) {
           .pref-shell { grid-template-columns: 180px 1fr; }
         }
@@ -2858,12 +2878,21 @@
         .pref-act-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
         .pref-act-label { font-size: 12px; font-weight: 600; color: #eee; cursor: pointer; user-select: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .pref-tile-segmented { display: flex; flex-direction: row; flex-wrap: nowrap; margin: 0; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; background: rgba(0,0,0,0.25); }
-        .pref-tile-segmented .pref-seg-btn { padding: 6px 10px; font-size: 11px; flex: 1 1 0%; min-width: 0; border-radius: 6px; }
+        .pref-tile-segmented .pref-seg-btn { padding: 9px 12px; font-size: 12px; font-weight: 700; flex: 1 1 0%; min-width: 0; border-radius: 6px; }
         .pref-card-grid--2col { grid-template-columns: repeat(2, 1fr) !important; }
         .pref-segmented { display: inline-flex; align-self: flex-start; padding: 3px; gap: 3px; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); border-radius: var(--radius-sm, 8px); overflow: hidden; max-width: max-content; background: rgba(0,0,0,0.25); }
-        .pref-seg-btn { background: transparent; border: none; color: var(--text-secondary, #94a3b8); padding: 7px 14px; font-size: 12px; font-weight: 700; cursor: pointer; border-radius: 6px; transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
+        .pref-seg-btn { background: transparent; border: none; color: var(--text-secondary, #94a3b8); padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; border-radius: 6px; transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
         .pref-seg-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); }
         .pref-seg-btn.active { background: rgba(6,182,212,0.16); color: #67e8f9; box-shadow: inset 0 0 0 1px rgba(6,182,212,0.45); }
+        .pref-tier-seg-btn { transition: background 0.15s ease, color 0.15s ease, filter 0.15s ease; }
+        .pref-tier-seg-btn:hover { filter: brightness(1.12); }
+        /* BASIC | PRO user-mode switcher — same segmented control language
+           as .pref-seg-btn (token radius, accent-tinted hover/focus, no
+           flat fill) so the tier switch reads as part of the same system. */
+        .pref-tier-seg-btn { font-family: 'Inter', sans-serif; letter-spacing: 0.3px; }
+        .pref-tier-seg-btn:hover { filter: brightness(1.12); }
+        .pref-tier-seg-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+        .pref-tier-seg-btn[disabled], .pref-tier-seg-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
         .pref-switch {
           position: relative; display: inline-block;
           width: 44px; height: 24px;
