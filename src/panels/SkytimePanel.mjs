@@ -41,8 +41,24 @@
    * Read solar event data from canonical sources.
    * Priority: AstroEventsService.getSunTimes() → localStorage.td_astro_events fallback.
    */
+  /**
+   * Check whether a home location is configured (same keys as DiscoveryPanel,
+   * FavouritesPanel, MapPanel, SetLocationPanel).
+   */
+  function _hasHomeLocation() {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return false;
+      var raw = window.localStorage.getItem('user_location_coords');
+      if (raw) {
+        var c = JSON.parse(raw);
+        if (c && typeof c.lat === 'number' && typeof c.lon === 'number') return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function _readSkyData() {
-    var out = { sunrise: null, sunset: null, goldenHour: null, moonPhase: null, daylightHrs: null };
+    var out = { sunrise: null, sunset: null, goldenHour: null, moonPhase: null, daylightHrs: null, hasHome: _hasHomeLocation() };
     try {
       if (typeof window === 'undefined') return out;
 
@@ -122,6 +138,7 @@
   function _buildHtml(props) {
     var sky = _readSkyData();
     var hasData = !!(sky.sunrise && sky.sunset);
+    var hasHomeLoc = sky.hasHome;
 
     // ── Condensed view ──
     var html = '<div class="sheet-condensed">'
@@ -155,10 +172,18 @@
       }
       html += '</div></div>';
     } else {
-      html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6">'
-        + '<div style="font-size:36px;margin-bottom:8px;opacity:.6">🌇</div>'
-        + '<strong style="color:#f8fafc;display:block;margin-bottom:4px">No location set</strong>'
-        + 'Set your home location to see sunrise,<br>sunset, and daylight duration.</div>';
+      // Different empty state depending on whether a home location exists.
+      if (hasHomeLoc) {
+        html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6">'
+          + '<div style="font-size:36px;margin-bottom:8px;opacity:.6">🌇</div>'
+          + '<strong style="color:#f8fafc;display:block;margin-bottom:4px">Sun times unavailable</strong>'
+          + 'Solar data hasn\'t been computed yet.<br>Open a trip or refresh to load sun times.</div>';
+      } else {
+        html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6">'
+          + '<div style="font-size:36px;margin-bottom:8px;opacity:.6">🌇</div>'
+          + '<strong style="color:#f8fafc;display:block;margin-bottom:4px">No location set</strong>'
+          + 'Set your home location to see sunrise,<br>sunset, and daylight duration.</div>';
+      }
     }
 
     html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
@@ -210,10 +235,15 @@
         + '<p style="margin-top:6px">Open the Celestial Outlook for meteor showers, planet visibility, and moon calendar.</p>'
         + '</div>';
     } else {
-      html += '<div style="padding:12px 20px;color:#94a3b8;font-size:11px;line-height:1.6">'
-        + '<p>Set your home location to activate the live timeline with accurate dawn/dusk transitions, '
-        + 'golden hour, and twilight phase data.</p>'
-        + '</div>';
+      html += '<div style="padding:12px 20px;color:#94a3b8;font-size:11px;line-height:1.6">';
+      if (hasHomeLoc) {
+        html += '<p>Solar data hasn\'t been computed for your location yet. '
+          + 'Open a trip or refresh to load sun times, golden hour, and twilight data.</p>';
+      } else {
+        html += '<p>Set your home location to activate the live timeline with accurate dawn/dusk transitions, '
+          + 'golden hour, and twilight phase data.</p>';
+      }
+      html += '</div>';
     }
     html += '</div>';
 
