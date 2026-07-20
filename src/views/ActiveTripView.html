@@ -41,6 +41,13 @@
      trip is already deployed at this point — that button made sense
      on the "designing" view, where it triggered the `designing → deployed`
      transition this file's mount listens for). */
+  #active-trip-workspace,
+  .at-workspace,
+  .at-trip-card {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
   .at-trip-card {
     background:
       linear-gradient(135deg, rgba(6,182,212,0.06) 0%, transparent 60%),
@@ -121,9 +128,213 @@
     background: rgba(6,182,212,0.18);
     border-color: rgba(6,182,212,0.5);
   }
+
+  /* ── Trip Card More Menu (.at-trip-more) ────────────────────────── */
+  .at-trip-more {
+    position: relative;
+    display: inline-block;
+  }
+  .at-trip-more-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary, #94a3b8);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .at-trip-more-btn:hover,
+  .at-trip-more-btn:focus-visible {
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255,255,255,0.20);
+    background: rgba(255,255,255,0.08);
+    outline: none;
+  }
+  .at-trip-more-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 100;
+    min-width: 150px;
+    background: var(--glass-strong, rgba(7, 10, 19, 0.92));
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.12));
+    border-radius: var(--radius, 12px);
+    padding: 6px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.05);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+  .at-trip-more.open .at-trip-more-menu,
+  .at-trip-more-menu.show {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .at-trip-more-item {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: var(--text-secondary, #94a3b8);
+    padding: 8px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    transition: all 0.12s ease;
+    font-family: inherit;
+  }
+  .at-trip-more-item:hover,
+  .at-trip-more-item:focus-visible {
+    background: rgba(6,182,212,0.12);
+    color: var(--text-primary, #f8fafc);
+    outline: none;
+  }
+
+  /* ── Trip Route Bar (.at-trip-route) ───────────────────────────── */
+  .at-trip-route {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: rgba(0,0,0,0.20);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    font-size: 11px;
+  }
+  .at-route-pt {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 700;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-route-pt .ic {
+    font-size: 13px;
+  }
+  .at-route-pt .co {
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--text-tertiary, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-left: 4px;
+    background: rgba(255,255,255,0.04);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .at-route-arrow {
+    color: var(--shell-chroma, #06b6d4);
+    font-weight: 800;
+    font-size: 13px;
+    margin: 0 4px;
+  }
+
+  /* ── Header Weather Block (.at-trip-weather) ─────────────────────── */
+  .at-trip-weather {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 10px 14px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.08) 0%, rgba(15,23,42,0.35) 100%);
+    border: 1px solid rgba(6,182,212,0.18);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .at-trip-weather:hover {
+    background: linear-gradient(135deg, rgba(6,182,212,0.14) 0%, rgba(15,23,42,0.45) 100%);
+    border-color: rgba(6,182,212,0.35);
+    transform: translateY(-1px);
+  }
+  .at-trip-weather:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: 2px;
+  }
+  .at-trip-weather .wx-ico {
+    font-size: 28px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .at-trip-weather .wx-temp {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 18px;
+    color: var(--text-primary, #f8fafc);
+  }
+  .at-trip-weather .wx-temp .lo {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-tertiary, #64748b);
+  }
+  .at-trip-weather .wx-desc {
+    font-size: 10.5px;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-trip-weather .wx-warn {
+    display: flex;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .at-trip-wx-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+  }
+  .at-trip-wx-chip.high {
+    background: rgba(239,68,68,0.12);
+    border: 1px solid rgba(239,68,68,0.3);
+    color: #ff7675;
+  }
+  .at-trip-wx-chip.med {
+    background: rgba(245,158,11,0.12);
+    border: 1px solid rgba(245,158,11,0.3);
+    color: #f59e0b;
+  }
+
+  /* ── Header Progress Bar (.at-progress) ──────────────────────────── */
+  .at-progress {
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+    margin: 0 6px;
+  }
+  .at-progress .bar,
+  #at-header-progress-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    background: linear-gradient(90deg, var(--shell-chroma, #06b6d4) 0%, var(--success, #10b981) 100%);
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+  .at-progress-num {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 11px;
+    color: var(--shell-chroma, #06b6d4);
+  }
+
   .at-trip-strip {
     display: flex; align-items: center; gap: 8px;
-
+    margin-top: 12px;
     padding-top: 10px;
     border-top: 1px dashed rgba(255,255,255,0.06);
   }
@@ -620,8 +831,8 @@
     padding: 2px 7px; border-radius: 999px;
     font-size: 9px; font-weight: 800; letter-spacing: 0.3px;
   }
-  .ov-hero-wx-chip.high { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #ff7675; }
-  .ov-hero-wx-chip.med  { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); color: #f59e0b; }
+  .ov-hero-wx-chip.high { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: var(--critical, #ef4444); }
+  .ov-hero-wx-chip.med  { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); color: var(--warning, #f59e0b); }
 
   /* Metrics grid */
   .ov-hero-meta { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -650,18 +861,22 @@
     display: flex; align-items: center; gap: 10px;
     margin-top: 12px; padding: 10px 14px;
     border-radius: 10px; cursor: pointer;
-    background: rgba(255,118,117,0.08);
-    border: 1px solid rgba(255,118,117,0.2);
+    background: rgba(239,68,68,0.08);
+    border: 1px solid rgba(239,68,68,0.2);
     transition: background 0.15s ease, transform 0.15s ease;
   }
-  .ov-hero-warn:hover { background: rgba(255,118,117,0.16); transform: translateY(-1px); }
+  .ov-hero-warn:hover { background: rgba(239,68,68,0.16); transform: translateY(-1px); }
+  .ov-hero-warn:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: 2px;
+  }
   .ov-hero-warn .warn-ic { font-size: 16px; flex-shrink: 0; }
   .ov-hero-warn .warn-body { flex: 1; min-width: 0; }
-  .ov-hero-warn .warn-title { font-family: 'Outfit'; font-weight: 800; font-size: 12px; color: var(--text-primary); }
+  .ov-hero-warn .warn-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12px; color: var(--text-primary); }
   .ov-hero-warn .warn-sub { font-size: 10px; color: var(--text-secondary); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ov-hero-warn .warn-count { font-family: 'Outfit'; font-weight: 850; font-size: 11px; }
-  .ov-hero-warn .warn-count .high { color: #ff7675; }
-  .ov-hero-warn .warn-count .med { color: #f1c40f; }
+  .ov-hero-warn .warn-count { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 11px; }
+  .ov-hero-warn .warn-count .high { color: var(--critical, #ef4444); }
+  .ov-hero-warn .warn-count .med { color: var(--warning, #f59e0b); }
   .ov-hero-warn .warn-arrow { font-size: 11px; color: var(--text-tertiary); flex-shrink: 0; }
 
   /* ── AT-next: Mission stepper ────────────────────────────────────── */
@@ -894,8 +1109,8 @@
     font-family: 'Outfit'; font-weight: 850; font-size: 15px;
     color: var(--text-primary);
   }
-  .ov-insight-count .high { color: #ff7675; }
-  .ov-insight-count .med { color: #f1c40f; }
+  .ov-insight-count .high { color: var(--critical, #ef4444); }
+  .ov-insight-count .med { color: var(--warning, #f59e0b); }
   .ov-insight-sub { font-size: 10.5px; color: var(--text-secondary); margin-top: 2px; }
 
   .ov-advice-list { display: flex; flex-direction: column; gap: 6px; }
@@ -905,12 +1120,12 @@
     background: rgba(0,0,0,0.2);
     border-left: 4px solid rgba(255,255,255,0.15);
   }
-  .ov-advice-item.critical { border-left-color: #ff7675; background: rgba(255,118,117,0.06); }
-  .ov-advice-item.advisory { border-left-color: #f1c40f; background: rgba(241,196,15,0.05); }
+  .ov-advice-item.critical { border-left-color: var(--critical, #ef4444); background: rgba(239,68,68,0.06); }
+  .ov-advice-item.advisory { border-left-color: var(--warning, #f59e0b); background: rgba(245,158,11,0.05); }
   .ov-advice-item .ai { font-size: 16px; flex-shrink: 0; line-height: 1.3; }
   .ov-advice-item .at {
     display: flex; align-items: center; gap: 8px;
-    font-family: 'Outfit'; font-weight: 800; font-size: 12px;
+    font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 12px;
     color: var(--text-primary);
   }
   .ov-advice-item .as {
@@ -921,12 +1136,12 @@
   .ov-card .ov-open-link {
     display: inline-flex; align-items: center; gap: 4px;
     margin-top: 10px;
-    font-family: 'Outfit'; font-weight: 700; font-size: 11px;
-    color: #06b6d4; text-decoration: none;
+    font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 11px;
+    color: var(--shell-chroma, #06b6d4); text-decoration: none;
     transition: gap 0.15s, color 0.15s;
     align-self: flex-start; cursor: pointer;
   }
-  .ov-card .ov-open-link:hover { gap: 8px; color: #22d3ee; }
+  .ov-card .ov-open-link:hover { gap: 8px; color: var(--shell-chroma, #06b6d4); filter: brightness(1.2); }
   .ov-card .ov-open-link .arw { transition: transform 0.15s ease; }
   .ov-card .ov-open-link:hover .arw { transform: translateX(2px); }
 
@@ -1500,9 +1715,9 @@
 
   /* Trends card — PRO badge in title */
   .at-badge-pro {
-    background: rgba(241,196,15,0.15);
-    color: #f1c40f;
-    border: 1px solid rgba(241,196,15,0.35);
+    background: rgba(245,158,11,0.15);
+    color: var(--warning, #f59e0b);
+    border: 1px solid rgba(245,158,11,0.35);
     padding: 1px 5px;
     border-radius: 3px;
     font-weight: 800;
