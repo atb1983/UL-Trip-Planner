@@ -322,9 +322,9 @@ var CONDITIONS_TEMPLATE = `
       <span class="h-ico" aria-hidden="true">🔑</span>
       <span><strong data-i18n="designer.cond.apikey">OpenWeather API key required</strong> — <span data-i18n="designer.cond.apikey.note">your Live forecast will use the cached key from Preferences → Integrations.</span> <a type="button" id="td-add-key" data-i18n="designer.cond.apikey.add">Add key →</a></span>
     </div>
-    <div class="td-trends-box" id="td-trends-box" style="margin-top: 14px; padding: 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; display: none;">
+    <div class="td-trends-box" id="td-trends-box" style="display: none;">
       <div style="font-size: 11px; font-weight: 700; color: var(--td-accent-purple, #a78bfa); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">8-Year Climate Trends</div>
-      <div style="font-size: 12px; color: #fff;" id="td-trends-text">Loading trends...</div>
+      <div id="td-trends-text">Loading trends...</div>
     </div>
   </div>
 </section>
@@ -629,23 +629,23 @@ var TRIPDESIGNER_TEMPLATE =
       '</aside>' +
     '</div>' +
     '<div id="ai-suggestion-modal" class="ai-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000; align-items: center; justify-content: center;">' +
-      '<div class="ai-modal-backdrop" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);"></div>' +
-      '<div class="ai-modal-card" style="position: relative; background: rgba(30, 30, 40, 0.85); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 24px; max-width: 480px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.5); backdrop-filter: blur(10px); z-index: 1001;">' +
-        '<button class="ai-modal-close" aria-label="Close" style="position: absolute; top: 12px; right: 12px; background: transparent; border: none; color: #fff; font-size: 24px; cursor: pointer;">&times;</button>' +
-        '<div class="ai-modal-header" style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px;">' +
-          '<span class="ai-modal-icon" style="font-size: 24px;">🪄</span>' +
-          '<h3 class="ai-modal-title" style="margin: 0; font-size: 18px; color: #fff;" data-i18n="designer.ai.modal.title">What kind of trip are you in the mood for?</h3>' +
+      '<div class="ai-modal-backdrop"></div>' +
+      '<div class="ai-modal-card">' +
+        '<button class="ai-modal-close" aria-label="Close">&times;</button>' +
+        '<div class="ai-modal-header">' +
+          '<span class="ai-modal-icon" aria-hidden="true">🪄</span>' +
+          '<h3 class="ai-modal-title" data-i18n="designer.ai.modal.title">What kind of trip are you in the mood for?</h3>' +
         '</div>' +
-        '<div class="ai-modal-body" style="margin-bottom: 20px;">' +
-          '<div class="ai-options-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">' +
-            '<button class="ai-option" data-preset="weekend-relax" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; color: #fff; cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; transition: all 0.2s;">A relaxing weekend</button>' +
-            '<button class="ai-option" data-preset="peak-challenge" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; color: #fff; cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; transition: all 0.2s;">A challenging peak</button>' +
-            '<button class="ai-option" data-preset="scenic-views" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; color: #fff; cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; transition: all 0.2s;">Something with great views</button>' +
-            '<button class="ai-option" data-preset="multi-day" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 12px; color: #fff; cursor: pointer; text-align: left; font-size: 13px; font-weight: 600; transition: all 0.2s;">A multi-day trek</button>' +
+        '<div class="ai-modal-body">' +
+          '<div class="ai-options-grid">' +
+            '<button class="ai-option" data-preset="weekend-relax">A relaxing weekend</button>' +
+            '<button class="ai-option" data-preset="peak-challenge">A challenging peak</button>' +
+            '<button class="ai-option" data-preset="scenic-views">Something with great views</button>' +
+            '<button class="ai-option" data-preset="multi-day">A multi-day trek</button>' +
           '</div>' +
         '</div>' +
-        '<div class="ai-modal-footer" style="display: flex; justify-content: flex-end;">' +
-          '<button class="td-qa-btn td-qa-primary" id="ai-generate-btn" disabled style="padding: 10px 20px; font-size: 12px; border-radius: 8px; font-weight: 700; text-transform: uppercase;">Generate Trip</button>' +
+        '<div class="ai-modal-footer">' +
+          '<button class="td-qa-btn td-qa-primary" id="ai-generate-btn" disabled>Generate Trip</button>' +
         '</div>' +
       '</div>' +
     '</div>' +
@@ -1516,8 +1516,6 @@ function tdSetupAiModal(canvasEl) {
     selectedPreset = null;
     if (generateBtn) generateBtn.disabled = true;
     options.forEach(function (opt) {
-      opt.style.background = 'rgba(255,255,255,0.05)';
-      opt.style.borderColor = 'rgba(255,255,255,0.1)';
       opt.classList.remove('selected');
     });
   }
@@ -1533,12 +1531,8 @@ function tdSetupAiModal(canvasEl) {
     if (typeof opt.addEventListener === 'function') {
       opt.addEventListener('click', function () {
         options.forEach(function (o) {
-          o.style.background = 'rgba(255,255,255,0.05)';
-          o.style.borderColor = 'rgba(255,255,255,0.1)';
           o.classList.remove('selected');
         });
-        opt.style.background = 'rgba(167, 139, 250, 0.2)';
-        opt.style.borderColor = 'var(--td-accent-purple, #a78bfa)';
         opt.classList.add('selected');
         selectedPreset = opt.getAttribute('data-preset');
         if (generateBtn) generateBtn.disabled = false;
