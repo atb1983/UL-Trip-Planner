@@ -166,11 +166,11 @@
   }
   .dashboard-qa-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
-  /* Active trip banner — mirrors proposal/dashboard_mockup.html .active-trip-banner
-     layout (gradient/border/radius/padding/flex row). Selector is namespaced
-     to .dashboard-active-trip-banner in the real app; the mockup's
-     .active-trip-banner is toggled by .dashboard-view.active-trip. Behavior
-     is equivalent: shown only when an active trip exists. */
+  /* Active trip banner — rendered by globalRenderScenarioBanners
+     (src/shell/chrome/ChromeMounts.mjs) into .dashboard-hero-card when a
+     trip is active / scenarios are present. Namespaced to
+     .dashboard-active-trip-banner; shared primitives (.at-badge etc.) live
+     in src/styles/Styles.html (UI-kit). */
   .dashboard-active-trip-banner {
     background: linear-gradient(135deg, rgba(6,182,212,0.10) 0%, rgba(59,130,246,0.06) 100%);
     border: 1px solid rgba(6,182,212,0.20);
@@ -187,8 +187,6 @@
   .dashboard-active-trip-banner .at-banner-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 13px; color: var(--text-primary, #f8fafc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dashboard-active-trip-banner .at-banner-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 5px; display: flex; flex-wrap: wrap; gap: 6px; }
   .dashboard-active-trip-banner .at-banner-sub-fallback { color: var(--text-secondary, #94a3b8); }
-  /* .at-badge / .at-badge--hard / .ul-ico now live in src/styles/Styles.html
-     (shared UI-kit primitives) — single source of truth, no duplication. */
   .dashboard-active-trip-banner .at-banner-actions { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; flex-shrink: 0; margin-left: auto; }
   .dashboard-active-trip-banner .at-banner-actions .at-progress-mini { flex-shrink: 0; align-self: center; }
   .dashboard-active-trip-banner .at-resume-btn {
@@ -239,15 +237,6 @@
     font-weight: 850;
     font-size: 11px;
     color: var(--palette-cyan, #06b6d4);
-  }
-
-  /* Visually-hidden helper for screen readers — mirrors Onboarding_Home.html */
-  .dashboard-sr-only {
-    position: absolute;
-    width: 1px; height: 1px;
-    padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0,0,0,0);
-    white-space: nowrap; border: 0;
   }
 
   /* ── Widget grid (P2.1 closeout — 3 widgets; P2.2 closeout grew to 6 in 2 rows) ── */
@@ -327,69 +316,48 @@
     letter-spacing: 0.4px;
     text-transform: uppercase;
   }
-
-  /* Quick-action widget (CTA card) — mirrors proposal mockup .qa-widget */
-  .qa-widget {
-    background:
-      linear-gradient(135deg, rgba(16,185,129,var(--alpha-brand-hover-bg, 0.1)) 0%, rgba(6,182,212,var(--alpha-border-soft, 0.06)) 100%),
-      rgba(15,23,42,var(--alpha-border-medium, 0.4));
-    border-color: rgba(16,185,129,0.30);
-    /* P2.9 polish: more breathing room; keep --radius-lg for grid harmony */
-    padding: 20px;
+  /* Widget header action buttons (refresh / settings) — themed to match the
+     shell chrome: chroma-tinted circular icon buttons with a subtle border,
+     hover lift, and a visible focus ring (a11y). Replaces the unstyled
+     browser-default <button> that previously rendered small/ugly. */
+  .widget .widget-actions {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
-  .qa-widget .w-h { margin-bottom: 16px; }
-  .qa-widget .w-title { color: var(--palette-success, #10b981); }
-  .qa-widget-body { padding: 6px 0 4px; }
-  .qa-widget-cta {
-    display: flex;
+  .widget .w-meta + .widget-actions { margin-left: 0; }
+  .widget .widget-action-btn {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    width: 100%;
-    height: 44px; /* WCAG 2.5.5 minimum touch target */
-    border-radius: var(--radius-md, 12px);
-    background: linear-gradient(135deg,
-      var(--palette-success, #10b981) 0%,
-      #059669 100%);
-    color: #fff;
-    font-weight: 800;
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    border: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 14px;
+    line-height: 1;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(16,185,129,0.35), inset 0 1px 1px rgba(255,255,255,var(--alpha-brand-text-glow, 0.18));
-    transition: all 0.15s ease;
+    color: var(--shell-chroma, #06b6d4);
+    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--shell-chroma, #06b6d4) 35%, transparent);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
-  .qa-widget-cta:hover { filter: brightness(1.08); transform: scale(1.02); }
-  .qa-widget-stats {
-    display: flex;
-    gap: 14px;
-    margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px dashed rgba(255,255,255,var(--alpha-border-soft, 0.06));
+  .widget .widget-action-btn:hover {
+    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 20%, transparent);
+    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 55%, transparent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--shell-chroma, #06b6d4) 25%, transparent);
   }
-  .qa-widget-stat {
-    font-size: 9.5px;
-    color: var(--text-tertiary, #64748b);
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    font-weight: 700;
-    flex: 1;
-    min-width: 0;
+  .widget .widget-action-btn:focus-visible {
+    outline: 2px solid var(--shell-chroma, #06b6d4);
+    outline-offset: 2px;
   }
-  .qa-widget-stat strong {
-    color: var(--text-primary, #f8fafc);
-    font-family: 'Outfit', sans-serif;
-    font-weight: 850;
-    font-size: 16px;
-    display: block;
-    margin-bottom: 3px;
-    letter-spacing: -0.2px;
-    /* Tabular numeric width stability (parity with .stat-row .val strong). */
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: 'tnum' on;
-    text-transform: none;
+  .widget .widget-action-btn[aria-busy="true"] {
+    opacity: 0.6;
+    cursor: progress;
+    transform: none;
   }
 
   /* Conditions widget — temperature + 4-cell grid */
@@ -556,7 +524,18 @@
       repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 28px),
       repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 28px);
   }
-  .insp-content { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+  /* Legibility scrim: sits ABOVE the photo background-image but BELOW the
+     text/buttons so the trip photo stays visible while the tag, title, sub
+     and CTA stay readable on bright shots. */
+  .insp-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(15,23,42,0.35) 0%, rgba(15,23,42,0.15) 40%, rgba(15,23,42,0.72) 100%);
+    pointer-events: none;
+  }
+  .insp-content { display: flex; flex-direction: column; gap: 6px; max-width: 100%; position: relative; z-index: 1; }
   .insp-tag {
     font-size: 9.5px;
     color: var(--palette-purple, #a78bfa);
@@ -666,8 +645,10 @@
     letter-spacing: 0.5px;
   }
 
-  /* ── Recent Activity widget (P2.2) — 4-item feed ───────────── */
-  .recent-activity-widget .w-title { color: var(--palette-warning, #f59e0b); }
+  /* ── Trip History widget (consolidates Recent Activity + Last Adventure,
+        D.11 PR-N) — title keeps the amber accent the Recent Activity widget
+        used to carry before the consolidation. ──────────────────────── */
+  .trip-history-widget .w-title { color: var(--palette-warning, #f59e0b); }
   .activity-list {
     display: flex;
     flex-direction: column;
@@ -770,29 +751,6 @@
     border-color: rgba(255,255,255,var(--alpha-border-medium, 0.1));
   }
 
-  /* ── QuickAction bottom-strip stats (was missing; aligned with mockup) ── */
-  /* Already in QuickActionWidget.mjs template; only needs CSS for spacing. */
-  .qa-widget-stats {
-    display: flex;
-    gap: 16px;
-    margin-top: 14px;
-    padding-top: 12px;
-    border-top: 1px dashed rgba(255,255,255,var(--alpha-border-medium-soft, 0.06));
-  }
-  .qa-widget-stat {
-    font-size: 10px;
-    color: var(--text-tertiary, #64748b);
-    line-height: 1.2;
-  }
-  .qa-widget-stat strong {
-    color: var(--text-primary, #f8fafc);
-    font-family: 'Outfit', sans-serif;
-    font-weight: 850;
-    font-size: 14px;
-    display: block;
-    margin-bottom: 2px;
-  }
-
   /* ── Active Trip prep + quick-link widgets (dashboard active-trip state) ──
      Shown only when the canvas carries .dashboard-active-trip (mirrors
      proposal/dashboard_mockup.html .trip-prep-widget / .trip-quick-widget).
@@ -849,7 +807,10 @@
 
   .dashboard-active-trip .last-adventure-widget { display: none; }
   .dashboard-active-trip #slot-inspiration { display: none; }
-  .dashboard-active-trip .dashboard-trip-prep-row { display: grid; }
+  .dashboard-active-trip .dashboard-trip-prep-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
   .dashboard-trip-prep-row { display: none; }
 
   /* Bottom row (tips + sponsor) uses 2 columns instead of 3 */
@@ -916,15 +877,12 @@
   /* Reduced-motion respect — kill hover lift on the primary CTAs + widget cards */
   @media (prefers-reduced-motion: reduce) {
     .dashboard-qa-primary:hover,
-    .qa-widget-cta:hover,
     .widget:hover,
     .insp-cta:hover { transform: none !important; filter: none !important; }
     .dashboard-qa-btn,
-    .qa-widget-cta,
     .widget,
     .insp-cta,
-    .sponsor-cta,
-    .ach { transition: none !important; }
+    .sponsor-cta { transition: none !important; }
   }
 </style>
 
@@ -946,7 +904,6 @@
       en: '"Long days, big ambitions. Plan your next summit."',
       es: '"Días largos, grandes ambiciones. Planea tu próxima cima."',
     },
-    'dashboard.hero.chip.tracker':     { en: 'Tracker online',     es: 'Rastreador activo' },
     'dashboard.hero.chip.trips':       { en: 'trips',              es: 'viajes' },
     'dashboard.hero.chip.totalDist':   { en: 'km total',           es: 'km total' },
     'dashboard.hero.chip.level':       { en: 'Scout',              es: 'Explorador' },
@@ -976,13 +933,6 @@
                                          es: '¿Marcar este viaje como completo?\n\nDespués puedes revisar tu registro y diario del viaje.' },
 
     // ── Quick Action widget (P2.1 closeout) ─────────────────────────
-    'dashboard.widget.quickAction.title':           { en: 'Plan New Trip',            es: 'Planear Nuevo Viaje' },
-
-    'dashboard.widget.quickAction.cta':             { en: '🚀 START PLANNING →',      es: '🚀 EMPEZAR A PLANEAR →' },
-    'dashboard.widget.quickAction.stat.setupTime':  { en: 'avg setup time',           es: 'tiempo promedio' },
-    'dashboard.widget.quickAction.stat.presets':    { en: 'ready to use',             es: 'listos para usar' },
-    'dashboard.widget.quickAction.stat.inProgress': { en: 'in progress',              es: 'en progreso' },
-
     // ── Conditions widget (P2.1 closeout) ──────────────────────────
     'dashboard.widget.conditions.title':     { en: "Today's Conditions",                     es: 'Condiciones de hoy' },
     'dashboard.widget.conditions.empty':     { en: 'Set home location to see conditions',     es: 'Configura tu ubicación base para ver el clima' },

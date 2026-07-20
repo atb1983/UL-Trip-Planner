@@ -539,14 +539,21 @@
   // The gear icon in Component_Inspiration.js now opens Preferences and lands
   // on sec-inspiration instead of mounting this dialog.
 
-  window.globalGenerateInspiration = function(hasLastAdventure, force = false, forceCategory = null) {
+  window.globalGenerateInspiration = function(hasLastAdventure, force = false, forceCategory = null, onChoice) {
     // Phase 42 PR-N — forward forceCategory through the helper that
     // consults the cache. Mirrors `_inspirationCategoryByKey` filtering in
-    // the picker. Existing callers (1-2 args) see forceCategory === null
+    // the picker. Existing callers (1-3 args) see forceCategory === null
     // and continue with full-pool re-rolls as before.
+    // onChoice (4th arg, P-): optional callback `(choice) => void` fired
+    // with the selected inspiration choice once resolved. Used by the
+    // dashboard Inspiration widget which renders into its own hero slot
+    // (#insp-hero-root) rather than the legacy #inspiration-slot, so it
+    // needs the choice object to adapt — not the injected HTML.
 
     const inspSlot = document.getElementById('inspiration-slot');
-    if (!inspSlot) return;
+    // onChoice callers (e.g. dashboard) don't need the legacy slot to exist.
+    if (!inspSlot && typeof onChoice !== 'function') return;
+    const _emitChoice = function (c) { try { if (typeof onChoice === 'function') onChoice(c); } catch (_e) {} };
 
     // Re-bind mood bar so persistence + active-class underline the user's current vibe every render.
     if (typeof window.globalBootstrapInspirationMoodBar === 'function') window.globalBootstrapInspirationMoodBar();
@@ -610,7 +617,7 @@
       const moonCanGenerate = inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92 || (moonPhase >= 0.45 && moonPhase <= 0.55) || (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78));
       if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && !inspSettings.activities) {
         if (!hasLastAdventure && !hasRealBasecamp) {
-          inspSlot.innerHTML = `
+          if (inspSlot) inspSlot.innerHTML = `
             <div class="insp-cta-card" onclick="window.globalSendToBasecampSetup && window.globalSendToBasecampSetup()">
               <div class="insp-cta-icon">🗺️</div>
               <div class="insp-cta-title">Set your basecamp</div>
@@ -618,7 +625,7 @@
               <button class="insp-cta-button" type="button">📍 SET BASECAMP</button>
             </div>`;
         } else if (!hasLastAdventure) {
-          inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock regional mission ideas.</div></div>`;
+          if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock regional mission ideas.</div></div>`;
         }
         return;
       }
@@ -894,7 +901,7 @@
           return _cat.badges.some(function (kw) { return b.indexOf(kw) !== -1; });
         });
         if (filteredPool.length === 0) {
-          inspSlot.innerHTML = '<div class="insp-loader"><div style="font-size:11px; opacity:0.7; max-width:280px; margin:0 auto; line-height:1.4;">No ' + _cat.label + ' ideas match your current conditions.<br><span style="opacity:0.7;">Try a normal refresh to re-roll the full pool.</span></div></div>';
+          if (inspSlot) inspSlot.innerHTML = '<div class="insp-loader"><div style="font-size:11px; opacity:0.7; max-width:280px; margin:0 auto; line-height:1.4;">No ' + _cat.label + ' ideas match your current conditions.<br><span style="opacity:0.7;">Try a normal refresh to re-roll the full pool.</span></div></div>';
           return;
         }
       }
@@ -936,15 +943,20 @@
         // there's no value in a server round-trip for template
         // substitution. Wrapped in try/catch as a defense-in-depth — a
         // malformed choice shouldn't break the inspiration card slot.
-        try {
-          inspSlot.innerHTML = _renderInspirationCardHtml(choice);
-        } catch (renderErr) {
-          console.error('[Inspiration] local render failed:', renderErr);
-          inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Could not render idea card.</div></div>`;
+        if (inspSlot) {
+          try {
+            inspSlot.innerHTML = _renderInspirationCardHtml(choice);
+          } catch (renderErr) {
+            console.error('[Inspiration] local render failed:', renderErr);
+            inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Could not render idea card.</div></div>`;
+          }
         }
+        // P-: surface the resolved choice to onChoice consumers (dashboard
+        // hero adapter) regardless of whether the legacy slot rendered.
+        _emitChoice(choice);
       } else {
         // Safety fallback: if no idea was selected (empty pool), show a message
-        inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">No ideas match your current settings.<br>Try enabling more inspiration sources.</div></div>`;
+        if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">No ideas match your current settings.<br>Try enabling more inspiration sources.</div></div>`;
       }
     }; // End of handleAllData
 
