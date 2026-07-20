@@ -1164,6 +1164,16 @@ function tdRefreshRailSteps(canvasEl) {
       activeFound = true;
     } else {
       step.classList.add('incomplete');
+    // Sync path connector state: the path AFTER this step gets .completed
+    // only when this step itself is completed.
+    var pathEl = step.nextElementSibling;
+    if (pathEl && pathEl.classList && pathEl.classList.contains('td-rail-path')) {
+      if (allFilled) {
+        pathEl.classList.add('completed');
+      } else {
+        pathEl.classList.remove('completed');
+      }
+    }
     }
   }
 }

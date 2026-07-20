@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-19T21:54:39.842Z
+  Generated: 2026-07-20T05:16:10.760Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -2218,8 +2218,10 @@ whether `.mission-card-compact` is on or off. The matching
     margin: 0 auto;
     width: calc(100% - 30px);
     max-width: 660px;
-    background: #111;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(11, 15, 25, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-top: 3px solid var(--accent);
     border-radius: 12px;
     padding: 6px 15px 10px 15px;
@@ -2228,7 +2230,7 @@ whether `.mission-card-compact` is on or off. The matching
     flex-direction: column;
     gap: 8px;
     z-index: 2500;
-    transition: border-color 0.4s ease;
+    transition: border-color 0.4s ease, opacity 0.3s ease;
     pointer-events: auto;
   }
 
@@ -2286,9 +2288,9 @@ whether `.mission-card-compact` is on or off. The matching
   }
 
   .weight-segment { height: 100%; transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
-  .carry-bg { background: var(--accent); box-shadow: 0 0 10px rgba(52, 152, 219, 0.3); }
-  .cons-bg { background: #e67e22; }
-  .worn-bg { background: #95a5a6; }
+  .carry-bg { background: linear-gradient(90deg, var(--accent), #3b82f6); box-shadow: 0 0 10px rgba(6,182,212,0.3); }
+  .cons-bg { background: linear-gradient(90deg, #e67e22, #f1c40f); }
+  .worn-bg { background: linear-gradient(90deg, #95a5a6, #bdc3c7); }
 
   .telemetry-chips { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
   .telemetry-chip {
@@ -2296,13 +2298,20 @@ whether `.mission-card-compact` is on or off. The matching
     background: rgba(255,255,255,0.02);
     border: 1px solid rgba(255,255,255,0.05);
     border-radius: 6px;
-    padding: 4px 6px;
+    padding: 5px 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 5px;
     font-size: 10px;
     font-weight: 800;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    cursor: help;
+  }
+  .telemetry-chip:hover {
+    background: rgba(255,255,255,0.06);
+    border-color: rgba(255,255,255,0.12);
+    transform: translateY(-1px);
   }
   .telemetry-chip small { opacity: 0.4; font-family: monospace; font-weight: normal; }
 
@@ -4064,18 +4073,40 @@ input.location-input {
 .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 11px; }
 .bar-row .bl { width: 90px; color: var(--text-secondary); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-row .bar-track { flex: 1; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.06); overflow: hidden; }
-.bar-row .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); }
+.bar-row .bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #3b82f6) 100%); box-shadow: 0 0 6px color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); transition: width 0.4s ease; }
 .bar-row .bar-fill.w { background: var(--warning, #fbbf24); }
 .bar-row .bar-fill.p { background: #9b59b6; }
 .bar-row .bar-fill.g { background: #10b981; }
 .bar-row .bv { width: 50px; text-align: right; color: var(--text-tertiary); font-family: monospace; font-weight: 700; }
 
-.db-ring-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-.db-ring { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--accent); display: flex; align-items: center; justify-content: center; }
-.db-ring .rv { text-align: center; line-height: 1; font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 16px; }
+.db-ring-row {
+  display: flex; align-items: center; gap: 16px; margin-bottom: 16px;
+  padding: 10px 12px;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.04);
+  border-radius: 12px;
+  transition: border-color 0.3s ease, background 0.3s ease;
+}
+.db-ring {
+  --ring-pct: 0; --ring-color: var(--accent, #06b6d4);
+  position: relative; width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: conic-gradient(var(--ring-color) calc(var(--ring-pct) * 1%), rgba(255,255,255,0.09) 0);
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ring-color) 40%, transparent));
+  transition: background 0.4s ease, filter 0.4s ease;
+}
+.db-ring::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: rgba(10,15,26,0.92);
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.db-ring .rv { position: relative; z-index: 1; text-align: center; line-height: 1; font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 16px; }
 .db-ring .rv b { color: var(--text-primary); }
 .db-ring .rv .rl { display: block; font-size: 8px; color: var(--text-tertiary); text-transform: uppercase; margin-top: 1px; }
-.db-lead { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 14px; color: var(--accent); }
+.db-lead { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 14px; color: var(--accent); transition: color 0.3s ease; }
 .db-sub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
 
 /* Setup banners (no-location / missing-key / new-user) */
