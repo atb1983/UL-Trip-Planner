@@ -284,6 +284,52 @@
     .rail-sheet-panel { transition: none !important; }
   }
 
+  /* ── Nested sub-panel overlay (globalRightInspector.openSubPanel) ─────
+     The inspector slot holds ONE primary sheet at a time, but a full panel
+     (e.g. Preferences) and a right config panel must coexist. openSubPanel()
+     renders a registered panel into a SECOND, stacked overlay above the base
+     .rail-sheet-wrapper (z-index 9000) so it covers the current sheet. Each
+     sub-panel has its own backdrop + close; closing it reveals the sheet
+     beneath. Reusable by any caller with a registered panel id. */
+  #shell-inspector .insp-subpanel-overlay {
+    position: fixed; inset: 0; z-index: 9500;
+    display: flex; justify-content: flex-end;
+    pointer-events: none;
+  }
+  #shell-inspector .insp-subpanel-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,0.55);
+    pointer-events: auto;
+  }
+  #shell-inspector .insp-subpanel-panel {
+    position: relative;
+    width: min(480px, 92vw); max-width: 100vw; height: 100%;
+    background: var(--glass-strong, rgba(7,10,19,0.75));
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-left: 1px solid var(--border-strong, rgba(255,255,255,0.12));
+    display: flex; flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.16,1,0.3,1);
+    pointer-events: auto;
+  }
+  #shell-inspector .insp-subpanel-overlay { transform: translateX(0); }
+  #shell-inspector .insp-subpanel-overlay .insp-subpanel-panel { transform: translateX(0); }
+  #shell-inspector .insp-subpanel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  }
+  #shell-inspector .insp-subpanel-head .h {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; color: var(--text-primary, #f8fafc);
+  }
+  #shell-inspector .insp-subpanel-close {
+    width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    background: rgba(255,255,255,0.06); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08)); color: var(--text-secondary, #94a3b8);
+    display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;
+  }
+  #shell-inspector .insp-subpanel-close:hover { color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18); }
+  #shell-inspector .insp-subpanel-body { flex: 1; overflow-y: auto; padding: 18px 20px 28px; }
+
   /* ── Mode-dependent accent override — single source of truth. ─────
      The chrome in Topbar.html + Footer.html consumes
      `var(--shell-chroma)` so it re-themes automatically on

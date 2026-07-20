@@ -304,7 +304,96 @@ export class InspectorSlot {
   getPanel(panelId) {
     return this._panels.get(panelId) || null;
   }
+
+  /**
+   * Open a registered panel as a NESTED sub-panel OVER the currently-mounted
+   * inspector sheet (e.g. Preferences). The inspector slot only holds one
+   * primary sheet at a time, so this renders the panel into a second, stacked
+   * .rail-sheet-wrapper-like overlay that covers the base sheet. Closing the
+   * sub-panel reveals the sheet beneath — both stay "mounted" at once, which
+   * matches the shell model where a full panel (Preferences) and a right
+   * config panel coexist.
+   *
+   * Reusable across the app: any caller with a registered panel id can open it
+   * this way (Preferences "Configure" buttons, plugin tiles, quick actions).
+   *
+   * @param {string} panelId — a registered panel id (e.g. 'inspiration-config')
+   * @param {object} [opts]
+   * @param {string} [opts.title] — header title (defaults to a prettified panelId)
+   * @param {string} [opts.icon]  — header icon glyph
+   * @returns {HTMLElement|null} the overlay element, or null on failure
+   */
+  openSubPanel(panelId, opts) {
+    opts = opts || {};
+    const panel = this.getPanel(panelId);
+    const c = this.container;
+    if (!panel || !c) return null;
+    // Idempotent: don't open the same sub-panel twice.
+    const existing = c.querySelector('[data-subpanel="' + panelId + '"]');
+    if (existing) return existing;
+
+    const title = opts.title != null ? String(opts.title)
+      : panelId.replace(/-config$/, '').replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
+    const icon = opts.icon != null ? String(opts.icon) : '⚙️';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'insp-subpanel-overlay';
+    overlay.setAttribute('data-subpanel', panelId);
+    overlay.setAttribute('role', 'presentation');
+    overlay.innerHTML = ''
+      + '<div class="insp-subpanel-backdrop" data-subpanel-close="true"></div>'
+      + '<div class="insp-subpanel-panel" role="dialog" aria-modal="true" aria-label="' + _escAttr(title) + '">'
+      +   '<div class="insp-subpanel-head">'
+      +     '<div class="h"><span class="insp-subpanel-icon">' + icon + '</span>'
+      +       '<span class="insp-subpanel-title">' + _escHtml(title) + '</span></div>'
+      +     '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="Close">✕</button>'
+      +   '</div>'
+      +   '<div class="insp-subpanel-body"></div>'
+      + '</div>';
+    c.appendChild(overlay);
+
+    const bodyEl = overlay.querySelector('.insp-subpanel-body');
+    try { if (typeof panel.mount === 'function') panel.mount(bodyEl, opts.props || {}); } catch (_) { /* best-effort */ }
+
+    const close = () => {
+      if (!overlay.parentNode) return;
+      try { if (typeof panel.unmount === 'function') panel.unmount(); } catch (_) { /* best-effort */ }
+      overlay.parentNode.removeChild(overlay);
+      document.removeEventListener('keydown', onKey);
+    };
+    overlay.querySelectorAll('[data-subpanel-close]').forEach(function (btn) {
+      btn.addEventListener('click', close);
+    });
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      // Only the topmost sub-panel responds to ESC.
+      const top = c.querySelector('.insp-subpanel-overlay:last-of-type');
+      if (top === overlay) close();
+    };
+    document.addEventListener('keydown', onKey);
+    return overlay;
+  }
+
+  /** Close the topmost open sub-panel (if any). @returns {boolean} */
+  closeSubPanel() {
+    const c = this.container;
+    if (!c) return false;
+    const top = c.querySelector('.insp-subpanel-overlay:last-of-type');
+    if (!top) return false;
+    const btn = top.querySelector('[data-subpanel-close]');
+    if (btn) { btn.click(); return true; }
+    if (top.parentNode) top.parentNode.removeChild(top);
+    return true;
+  }
 }
+
+/** Minimal HTML/attr escaper for sub-panel header strings. */
+function _escHtml(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+  });
+}
+function _escAttr(s) { return _escHtml(s); }
 
 /**
  * Default singleton for the 420px right-side inspector panel defined
