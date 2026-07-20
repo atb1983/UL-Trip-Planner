@@ -252,25 +252,21 @@ var WIDGET_GRID_TEMPLATE = `
   <div class="dashboard-widget-row">
     <div id="slot-conditions" data-widget-cat="cond"></div>
     <div id="slot-last-adventure" data-widget-cat="activity"></div>
+    <div id="slot-stats" data-widget-cat="gear activity"></div>
   </div>
   <div class="dashboard-widget-row feature-row">
     <div id="slot-inspiration" data-widget-cat="activity"></div>
-    <div id="slot-stats" data-widget-cat="gear activity"></div>
+    <div id="slot-tips" data-widget-cat="gear activity cond"></div>
     <div id="slot-history" data-widget-cat="cond activity"></div>
   </div>
   <div class="dashboard-widget-row dashboard-trip-prep-row" data-widget-cat="activity" hidden>
     <div id="slot-trip-prep" class="widget featured" data-widget-cat="activity"></div>
     <div id="slot-trip-quick" class="widget featured" data-widget-cat="activity"></div>
   </div>
-  <div class="dashboard-widget-row dashboard-tips-row">
-    <div id="slot-tips" data-widget-cat="gear activity cond"></div>
-    <div id="slot-sponsor" data-widget-cat="activity"></div>
-  </div>
   <div class="dashboard-widget-row">
     <div id="slot-favourites-rotor" class="widget featured" data-widget-cat="activity cond"></div>
-  </div>
-  <div class="dashboard-widget-row">
     <div id="slot-discovery-rotor" class="widget featured" data-widget-cat="activity cond"></div>
+    <div id="slot-sponsor" data-widget-cat="activity"></div>
   </div>
 </div>
 `;

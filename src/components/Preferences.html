@@ -31,12 +31,16 @@
   // surface live per-vendor format hints and block saving malformed keys.
   const API_KEY_INFO = [
     { keyName: 'openweather', icon: '🌤️', displayName: 'OpenWeather', signUpUrl: 'https://openweathermap.org/api', usedBy: 'Detailed Forecast',
+      pluginIds: ['weather'],
       validation: { minLength: 32, pattern: /^[A-Fa-f0-9]+$/, formatLabel: '32-character hexadecimal string (0–9, a–f)' } },
     { keyName: 'nasa', icon: '🚀', displayName: 'NASA', signUpUrl: 'https://api.nasa.gov', usedBy: 'Celestial Outlook, Lunar Forecast, Sky Map',
+      pluginIds: ['celestial', 'lunar', 'sky'],
       validation: { minLength: 8, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '8+ alphanumeric characters (DEMO_KEY works as a free test key)' } },
     { keyName: 'ipgeolocation', icon: '📍', displayName: 'IP Geolocation', signUpUrl: 'https://ipgeolocation.io', usedBy: 'IP Geolocation',
+      pluginIds: ['geolocation'],
       validation: { minLength: 16, pattern: /^[A-Za-z0-9]+$/, formatLabel: '16+ alphanumeric characters (case-insensitive)' } },
     { keyName: 'openrouteservice', icon: '🗺️', displayName: 'OpenRouteService', signUpUrl: 'https://openrouteservice.org/dev/#/signup', usedBy: 'In-App Map (foot-hiking routes)',
+      pluginIds: ['map'],
       // ORS keys are 64-character alphanumeric strings; base64-derived
       // keys (e.g. self-hosted or rotated credentials) can also include
       // `=` as base64 padding, so we accept that character at any
@@ -47,6 +51,7 @@
       // silently lock out valid pasted keys.
       validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' } },
     { keyName: 'unsplash', icon: '📷', displayName: 'Unsplash', signUpUrl: 'https://unsplash.com/developers', usedBy: 'Journal photos, Inspiration card backgrounds',
+      pluginIds: ['journal'],
       // Unsplash access keys are 43-character base64url strings
       // (alphanumeric + `-` and `_`). The official sign-up flow generates
       // them at https://unsplash.com/oauth/applications — free tier is
@@ -482,6 +487,14 @@
   function renderApiKeysPanel(userApiKeys) {
     const keys = userApiKeys || {};
     const currentSettingsUnit = (typeof Storage !== 'undefined' && Storage?.agm?.getWeightUnit?.() || 'g') !== 'oz' ? 'g' : 'oz';
+    function isPluginEnabled(id) {
+      return typeof localStorage !== 'undefined' && localStorage.getItem('plugin_' + id) !== 'false';
+    }
+    const visibleKeys = API_KEY_INFO.filter(function(info) {
+      var pids = info.pluginIds || [];
+      if (pids.length === 0) return true;
+      return pids.some(isPluginEnabled);
+    });
     return `
       <div class="pref-section pref-section--apikeys" id="sec-apikeys" data-section="apikeys">
         <header>
@@ -489,7 +502,7 @@
         </header>
         <div data-i18n="preferences.apikeys.desc" style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension. Each key only needs to be entered once.</div>
         <div class="pref-api-key-grid">
-          ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
+          ${visibleKeys.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
         </div>
 
       </div>
