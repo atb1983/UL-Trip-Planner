@@ -1282,6 +1282,106 @@ async function runTests() {
     t.assert(i.activePanelId === null, 'activePanelId cleared despite unmount error');
   });
 
+  // ─── 26b. InspectorSlot: openSubPanel / closeSubPanel (nested overlay) ──
+  // openSubPanel mounts a registered panel as a stacked overlay OVER the
+  // current inspector sheet (so a full panel + a right config panel coexist),
+  // and closeSubPanel tears it down (calling panel.unmount) without touching
+  // the base sheet. Uses a small DOM shim with createElement + attribute/
+  // class querySelector so we can exercise the real method.
+  await tester.group('InspectorSlot: openSubPanel / closeSubPanel (nested overlay)', (t) => {
+    function mkEl(tag) {
+      return {
+        tagName: tag, _attrs: {}, _classes: new Set(), children: [], _listeners: {},
+        parentNode: null,
+        set innerHTML(v) { this._html = v; this.children = []; },
+        get innerHTML() { return this._html || ''; },
+        setAttribute(k, v) { this._attrs[k] = String(v); },
+        getAttribute(k) { return this._attrs[k] != null ? this._attrs[k] : null; },
+        classList: {
+          add: function (c) { this._owner._classes.add(c); },
+          remove: function (c) { this._owner._classes.delete(c); },
+          contains: function (c) { return this._owner._classes.has(c); },
+          toggle: function (c) { if (this._owner._classes.has(c)) this._owner._classes.delete(c); else this._owner._classes.add(c); }
+        },
+        appendChild: function (n) { n.parentNode = this; this.children.push(n); return n; },
+        removeChild: function (n) { this.children = this.children.filter(c => c !== n); if (n) n.parentNode = null; return n; },
+        addEventListener: function (ev, fn) { (this._listeners[ev] = this._listeners[ev] || []).push(fn); },
+        querySelector: function (sel) { return this._find(sel, false); },
+        querySelectorAll: function (sel) { return this._find(sel, true); },
+        _matches: function (sel) {
+          if (sel.indexOf('.') === 0) return this._classes.has(sel.slice(1));
+          if (sel.indexOf('[') === 0) { const k = sel.slice(1, -1).split('=')[0]; return this._attrs[k] != null; }
+          return this.tagName && this.tagName.toLowerCase() === sel.toLowerCase();
+        },
+        _find: function (sel, all) {
+          const out = [];
+          const walk = (node) => {
+            for (const ch of node.children || []) {
+              if (ch._matches && ch._matches(sel)) { if (all) out.push(ch); else return ch; }
+              const r = walk(ch); if (!all && r) return r;
+            }
+            return all ? out : null;
+          };
+          return walk(this);
+        }
+      };
+    }
+    // classList needs back-reference to owner
+    function makeEl(tag) { const el = mkEl(tag); el.classList._owner = el; return el; }
+
+    const inspEl = makeEl('div');
+    inspEl.setAttribute('id', 'shell-inspector');
+    const doc = {
+      getElementById: function (id) { return id === 'shell-inspector' ? inspEl : null; },
+      createElement: function (tag) { return makeEl(tag); },
+      addEventListener: function () {},
+      removeEventListener: function () {}
+    };
+    const sb = buildSandbox({ document: doc });
+    // Run the same transformed InspectorSlot source used elsewhere in this
+    // file (the `combined` script already strips ESM exports) so the class
+    // resolves #shell-inspector via our custom document.
+    vm.runInContext(combined, sb);
+    const { InspectorSlot } = sb;
+    const i = new InspectorSlot('shell-inspector');
+
+    // mounts the panel + calls panel.mount
+    let mountCalls = 0;
+    const cfgPanel = {
+      mount: function (el) { mountCalls++; el.innerHTML = '<p>config body</p>'; },
+      unmount: function () {}
+    };
+    i.registerPanel('inspiration-config', cfgPanel);
+
+    const overlay = i.openSubPanel('inspiration-config', { icon: '💡' });
+    t.assert(overlay !== null, 'openSubPanel returns the overlay element on success');
+    t.assert(overlay.getAttribute('data-subpanel') === 'inspiration-config', 'overlay carries data-subpanel=panelId');
+    t.assert(mountCalls === 1, 'openSubPanel calls panel.mount once');
+    t.assert(inspEl.children.indexOf(overlay) !== -1, 'overlay appended to #shell-inspector');
+    t.assert(overlay.querySelector('.insp-subpanel-body').innerHTML === '<p>config body</p>', 'panel mounted into .insp-subpanel-body');
+
+    // idempotent — second open returns existing, no extra mount
+    const overlay2 = i.openSubPanel('inspiration-config');
+    t.assert(overlay2 === overlay, 'openSubPanel is idempotent (same panelId returns existing overlay)');
+    t.assert(mountCalls === 1, 'idempotent open does not re-mount');
+
+    // closeSubPanel — calls unmount + removes overlay
+    let unmountCalls = 0;
+    cfgPanel.unmount = function () { unmountCalls++; };
+    const closed = i.closeSubPanel();
+    t.assert(closed === true, 'closeSubPanel returns true when an overlay was open');
+    t.assert(unmountCalls === 1, 'closeSubPanel calls panel.unmount()');
+    t.assert(inspEl.children.indexOf(overlay) === -1, 'closeSubPanel removes the overlay from #shell-inspector');
+    t.assert(i.closeSubPanel() === false, 'closeSubPanel returns false when no overlay open');
+
+    // unknown panel returns null (no throw)
+    t.assert(i.openSubPanel('does-not-exist') === null, 'openSubPanel returns null for unknown panelId');
+
+    // missing container returns null
+    const iOrphan = new InspectorSlot('nope');
+    t.assert(iOrphan.openSubPanel('inspiration-config') === null, 'openSubPanel returns null when container missing');
+  });
+
   // ─── 27. P5.1 + P5.2 static source check: panel adapters ───────────
   await tester.group('P5.1 + P5.2 static source check: panel adapters follow conventions', (t) => {
     const ppSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'PreferencesPanel.mjs'), 'utf8');
