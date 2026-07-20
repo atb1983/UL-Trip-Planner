@@ -81,6 +81,10 @@
    *                         wouldn't fit on one line in the wizard).
    */
   const pluginList = [
+    // System plugin — always enabled, never shown in Preferences.
+    // Houses core app surfaces: Trip Prep/Quick widgets, Timer, Debrief,
+    // Today's Plan, Score detail, and the Trip Designer inspector.
+    { id: 'system', label: 'System Core', icon: '⚙️', desc: 'Core application features — always active.', isCard: false, tier: 'system', location: 'system', category: 'System' },
     { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
     { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
     { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, tier: 'pro', location: 'plugin', category: 'Astronomy' },
@@ -92,7 +96,6 @@
     { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'packwizard', label: 'Packwizard Sync', icon: '🧙‍♂️', desc: 'Enable compatibility with Packwizard CSV importing and direct access shortcuts.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'mock', label: 'Scenario Mocking', shortLabel: 'Mock', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
     { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
@@ -103,15 +106,11 @@
     { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
     { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
     { id: 'sponsorslideshow', label: 'Sponsor Slideshow', icon: '💎', desc: 'Display a floating slideshow of sponsored gear recommendations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'statusBar', label: 'Status Bar', icon: '📶', desc: 'System status indicators for location, connection, and network quality.', isCard: false, tier: 'pro', location: 'plugin', category: 'Settings' },
+    { id: 'statusBar', label: 'Status Bar', icon: '📶', desc: 'System status indicators for location, connection, and network quality.', isCard: false, tier: 'system', location: 'system', category: 'System' },
     { id: 'notifications', label: 'Notifications', icon: '🔔', desc: 'Celestial event alerts, weather advisories, and trip-day reminders.', isCard: false, tier: 'pro', location: 'plugin', category: 'Settings' },
     { id: 'network', label: 'Network Control', icon: '📡', desc: 'Gate data fetches to WiFi only and review live bandwidth usage.', isCard: false, tier: 'pro', location: 'plugin', category: 'Settings' },
 
-    // Settings-only entries — these always render under the Preferences
-    // section's History card, not under the plugin subsections.
-    // Ultralight was promoted to a Pro plugin (location: 'plugin') so it
-    // renders in the Pro Plugins subsection and is hidden for Basic users.
-    { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.', isCard: false, tier: 'pro', location: 'plugin', category: 'Settings' },
+    { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.', isCard: false, tier: 'system', location: 'system', category: 'System' },
     { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Track recent coordinates search history and archived trip logs.', isCard: false, tier: 'basic', location: 'settings', category: 'Settings' }
   ];
 
@@ -171,7 +170,6 @@
     const sky = localStorage.getItem('plugin_sky') !== 'false';
     const tips = localStorage.getItem('plugin_tips') !== 'false';
     const locations = localStorage.getItem('plugin_locations') !== 'false';
-    const packwizard = localStorage.getItem('plugin_packwizard') !== 'false';
     const mock = localStorage.getItem('plugin_mock') !== 'false';
     const history = localStorage.getItem('plugin_history') !== 'false';
     const weather = localStorage.getItem('plugin_weather') !== 'false';
@@ -345,10 +343,7 @@
       step1Btn.style.display = locations ? 'flex' : 'none';
     }
 
-    const pwGroup = document.getElementById('gear-manager-pw-sync-group');
-    if (pwGroup) {
-      pwGroup.style.display = packwizard ? 'block' : 'none';
-    }
+
 
     const weatherEnabled = localStorage.getItem('plugin_weather') !== 'false';
     const mockEnabled = mock && userIsPro;
@@ -456,7 +451,8 @@
 
     const statusBadges = document.getElementById('dashboard-status-badges');
     if (statusBadges) {
-      statusBadges.style.display = (statusBar && userIsPro) ? '' : 'none';
+      // System-tier plugin — no pro gate (always-on regardless of user tier).
+      statusBadges.style.display = statusBar ? '' : 'none';
     }
 
     // Sync sidebar plugin item visibility with their toggles.
@@ -488,7 +484,7 @@
    * different idiom and shouldn't be re-rendered as plugin toggles.
    */
   window.globalGetPluginCatalog = function () {
-    return pluginList.filter(p => p.location !== 'settings');
+    return pluginList.filter(p => p.location !== 'settings' && p.location !== 'system');
   };
   window.globalGetPluginKeysMap = function () {
     return pluginKeysMap;

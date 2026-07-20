@@ -271,38 +271,40 @@
   /* ── Widget grid (P2.1 closeout — 3 widgets; P2.2 closeout grew to 6 in 2 rows) ── */
 
   /* Outer container: vertical flex of row sub-grids.
-     Was a single grid in P2.1; P2.2 closeout split into 2 sub-rows so that
-     P2.1 widgets stay in their own row and P2.2 widgets stay in theirs. */
+     Auto-flow dense grid — no hardcoded rows. Each slot uses .grid-span-N
+     to declare column width. Hidden slots are skipped; dense fill closes
+     gaps automatically, packing top-left. */
   .dashboard-widget-grid {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: dense;
     gap: 12px;
     padding: 14px 18px 16px 14px;
   }
-  .dashboard-widget-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-  }
-  /* Row 2 (P2.2 widgets): Inspiration is the featured card (2fr width),
-     Stats + Activity are 1fr each. Fractional widths avoid the
-     grid-column: span 2 trap that would strand Activity on a 2nd sub-row
-     of the row's auto-flow. (See code-review P2.2 closeout, concern A.) */
-  .dashboard-widget-row.feature-row {
-    grid-template-columns: 2fr 1fr 1fr;
-  }
+  .grid-span-1 { grid-column: span 1; }
+  .grid-span-2 { grid-column: span 2; }
+  .grid-span-3 { grid-column: span 3; }
   @media (max-width: 1180px) {
-    .dashboard-widget-row,
-    .dashboard-widget-row.feature-row {
-      grid-template-columns: repeat(2, 1fr);
-    }
+    .dashboard-widget-grid { grid-template-columns: repeat(2, 1fr); }
   }
   @media (max-width: 767px) {
-    .dashboard-widget-row,
-    .dashboard-widget-row.feature-row {
-      grid-template-columns: 1fr;
-    }
+    .dashboard-widget-grid { grid-template-columns: 1fr; }
+    .grid-span-2, .grid-span-3 { grid-column: span 1; }
   }
+
+  /* ── Widget tints — subtle left-bar accent + background wash keyed
+     to plugin category via [data-widget-tint]. In the near future
+     plugins → widgets linkage will reuse these tints. ─────────── */
+  [data-widget-tint="blue"]    { border-left: 3px solid #3b82f6; background: rgba(59,130,246,0.06); }
+  [data-widget-tint="green"]   { border-left: 3px solid #10b981; background: rgba(16,185,129,0.06); }
+  [data-widget-tint="purple"]  { border-left: 3px solid #a78bfa; background: rgba(167,139,250,0.06); }
+  [data-widget-tint="amber"]   { border-left: 3px solid #f59e0b; background: rgba(245,158,11,0.06); }
+  [data-widget-tint="teal"]    { border-left: 3px solid #14b8a6; background: rgba(20,184,166,0.06); }
+  [data-widget-tint="slate"]   { border-left: 3px solid #64748b; background: rgba(100,116,139,0.06); }
+  [data-widget-tint="indigo"]  { border-left: 3px solid #6366f1; background: rgba(99,102,241,0.06); }
+  [data-widget-tint="emerald"] { border-left: 3px solid #059669; background: rgba(5,150,105,0.06); }
+  [data-widget-tint="cyan"]    { border-left: 3px solid #06b6d4; background: rgba(6,182,212,0.06); }
+  [data-widget-tint="rose"]    { border-left: 3px solid #f43f5e; background: rgba(244,63,94,0.06); }
 
   /* Base widget card chrome — mirrors proposal/dashboard_mockup.html .widget */
   .widget {
@@ -836,11 +838,11 @@
 
   .dashboard-active-trip .last-adventure-widget { display: none; }
   .dashboard-active-trip #slot-inspiration { display: none; }
-  .dashboard-active-trip .dashboard-trip-prep-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .dashboard-trip-prep-row { display: none; }
+  .dashboard-active-trip .dashboard-trip-prep-row,
+  .dashboard-active-trip #slot-trip-prep,
+  .dashboard-active-trip #slot-trip-quick {
+    display: block;
+  }  /* trip-prep slots hidden by default, shown via JS [hidden] toggle */
 
   /* Sponsor widget (the "Enjoying Trip Dialed?" support card — grid form) */
   .support-widget .sponsor-row { display: flex; align-items: center; gap: 12px; }
