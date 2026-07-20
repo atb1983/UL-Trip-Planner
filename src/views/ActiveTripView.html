@@ -41,11 +41,26 @@
      trip is already deployed at this point — that button made sense
      on the "designing" view, where it triggered the `designing → deployed`
      transition this file's mount listens for). */
+  /* ── Root typography — matches DashboardView (Outfit base, Inter body) ── */
   #active-trip-workspace,
   .at-workspace,
   .at-trip-card {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Body / paragraph text scoped to Inter for readability */
+  #active-trip-workspace p,
+  #active-trip-workspace .ov-insight-sub,
+  #active-trip-workspace .ov-advice-item .as,
+  #active-trip-workspace .ov-scorecard-sub,
+  #active-trip-workspace .ov-timer-sub,
+  #active-trip-workspace .ov-wx-hero .desc,
+  #active-trip-workspace .ov-today-note,
+  #active-trip-workspace .ov-hydro-hero .sub,
+  #active-trip-workspace .ov-debrief-compare,
+  #active-trip-workspace .at-card-sub {
+    font-family: 'Inter', system-ui, sans-serif;
   }
 
   .at-trip-card {
@@ -94,6 +109,7 @@
     background-clip: text;
   }
   .at-trip-card .sub {
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 11px; color: var(--text-secondary, #94a3b8);
     margin-top: 4px;
   }
@@ -767,6 +783,7 @@
     line-height: 1.15;
   }
   .ov-hero-sub {
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 11px; color: var(--text-secondary);
     margin-top: 2px; line-height: 1.3;
   }
@@ -838,19 +855,23 @@
   .ov-hero-meta { display: flex; gap: 10px; flex-wrap: wrap; }
   .ov-metric {
     flex: 1; min-width: 80px;
-    background: rgba(0,0,0,0.25);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: var(--radius);
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 10px;
     padding: 10px 12px;
     text-align: center;
+    transition: border-color 0.15s, transform 0.15s;
   }
+  .ov-metric:hover { border-color: rgba(6,182,212,0.2); transform: translateY(-1px); }
   .ov-metric-label {
+    font-family: 'Outfit', sans-serif;
     font-size: 8px; font-weight: 800; color: var(--text-tertiary, #64748b);
     text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px;
   }
   .ov-metric-value {
     font-family: 'Outfit', sans-serif; font-weight: 850;
-    font-size: 16px; color: var(--text-primary, #f8fafc);
+    font-size: 17px; color: var(--text-primary, #f8fafc);
+    line-height: 1;
   }
   .ov-metric-value.accent { color: var(--shell-chroma, #06b6d4); }
   .ov-metric-value.success { color: var(--td-success, #10b981); }
@@ -951,26 +972,28 @@
 
   .ov-section-head {
     display: flex; align-items: center; gap: 10px;
-    margin: 16px 2px 2px;
+    margin: 20px 2px 6px;
   }
   .ov-section-head .lbl {
-    font-family: 'Outfit'; font-weight: 850; font-size: 12px;
-    letter-spacing: 0.4px; text-transform: uppercase;
+    font-family: 'Outfit'; font-weight: 850; font-size: 11px;
+    letter-spacing: 0.8px; text-transform: uppercase;
     color: var(--text-secondary);
     display: flex; align-items: center; gap: 7px;
+    white-space: nowrap;
   }
-  .ov-section-head .lbl .ic { font-size: 13px; }
+  .ov-section-head .lbl .ic { font-size: 14px; }
   .ov-section-head .rule {
     flex: 1; height: 1px;
-    background: rgba(255,255,255,0.08);
+    background: linear-gradient(90deg, rgba(6,182,212,0.25), rgba(255,255,255,0.04));
   }
   .ov-section-head .cnt {
-    font-size: 10px; font-weight: 800;
-    color: var(--text-tertiary);
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 999px; padding: 2px 9px;
+    font-family: 'Outfit'; font-size: 10px; font-weight: 800;
+    color: #22d3ee;
+    background: rgba(6,182,212,0.1);
+    border: 1px solid rgba(6,182,212,0.22);
+    border-radius: 999px; padding: 2px 10px;
   }
+
 
   /* ── AT-8: Deploy button + state variants ────────────────────── */
   .deploy-btn {
@@ -1057,71 +1080,88 @@
   /* ── AT-10: Focus cards — ov-card + insights/advice ──────────── */
   .ov-card {
     display: flex; flex-direction: column;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.07);
-    border-radius: var(--radius, 10px);
-    padding: 14px 16px;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+    background: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 14px;
+    padding: 16px 18px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.05);
     transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
     position: relative; overflow: hidden;
   }
   .ov-card::before {
     content: ''; position: absolute; top: 0; left: 0; right: 0;
-    height: 2px;
-    background: linear-gradient(90deg, var(--card-accent, rgba(255,255,255,0.1)), transparent 70%);
+    height: 2.5px;
+    background: linear-gradient(90deg, var(--card-accent, rgba(6,182,212,0.6)) 0%, transparent 70%);
+    border-radius: 14px 14px 0 0;
   }
   .ov-card:hover {
-    border-color: rgba(255,255,255,0.14);
+    border-color: rgba(255,255,255,0.16);
     transform: translateY(-2px);
-    box-shadow: 0 4px 18px rgba(0,0,0,0.25);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.07);
   }
+  /* Per-card accent colours */
+  #ov-insights-card  { --card-accent: rgba(239,68,68,0.7); }
+  #ov-score-card     { --card-accent: rgba(6,182,212,0.7); }
+  #ov-today-card     { --card-accent: rgba(167,139,250,0.7); }
+  #ov-timer-card     { --card-accent: rgba(245,158,11,0.7); }
+  #ov-weather-card   { --card-accent: rgba(96,165,250,0.7); }
+  #ov-gear-card      { --card-accent: rgba(16,185,129,0.7); }
+  #ov-hydration-card { --card-accent: rgba(14,165,233,0.7); }
+  #ov-map-card       { --card-accent: rgba(34,197,94,0.7); }
+  #ov-celestial-card { --card-accent: rgba(196,181,253,0.7); }
+  #ov-debrief-card   { --card-accent: rgba(251,191,36,0.7); }
 
   .ov-card-head {
     display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
   .ov-card-title {
-    font-family: 'Outfit'; font-weight: 800; font-size: 10px;
-    letter-spacing: 1.2px; text-transform: uppercase;
+    font-family: 'Outfit'; font-weight: 800; font-size: 11px;
+    letter-spacing: 1px; text-transform: uppercase;
     color: var(--text-secondary);
     display: flex; align-items: center; gap: 8px;
   }
+  .ov-card-title span[aria-hidden] { font-size: 14px; }
 
   .ov-badge {
     font-size: 9px; font-weight: 800; letter-spacing: 0.5px;
     text-transform: uppercase;
-    padding: 3px 8px; border-radius: 999px;
+    padding: 3px 9px; border-radius: 999px;
   }
-  .ov-badge.success { background: rgba(16,185,129,0.12); color: #10b981; border: 1px solid rgba(16,185,129,0.25); }
-  .ov-badge.warning { background: rgba(245,158,11,0.12); color: #f59e0b; border: 1px solid rgba(245,158,11,0.25); }
-  .ov-badge.accent { background: rgba(6,182,212,0.12); color: #06b6d4; border: 1px solid rgba(6,182,212,0.25); }
+  .ov-badge.success { background: rgba(16,185,129,0.14); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+  .ov-badge.warning { background: rgba(245,158,11,0.14); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+  .ov-badge.accent  { background: rgba(6,182,212,0.14);  color: #22d3ee; border: 1px solid rgba(6,182,212,0.3);  }
+  .ov-badge.danger  { background: rgba(239,68,68,0.14);  color: #f87171; border: 1px solid rgba(239,68,68,0.3);  }
 
   .ov-insight-summary {
-    display: flex; align-items: center; gap: 10px;
-    margin-bottom: 12px; padding: 10px 12px;
-    background: rgba(0,0,0,0.22);
-    border-radius: var(--radius, 10px);
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 12px; padding: 12px 14px;
+    background: rgba(0,0,0,0.28);
+    border-radius: 10px;
+    border: 1px solid rgba(239,68,68,0.12);
   }
-  .ov-insight-summary .big { font-size: 22px; line-height: 1; }
+  .ov-insight-summary .big { font-size: 24px; line-height: 1; }
   .ov-insight-count {
-    font-family: 'Outfit'; font-weight: 850; font-size: 15px;
+    font-family: 'Outfit'; font-weight: 850; font-size: 16px;
     color: var(--text-primary);
   }
-  .ov-insight-count .high { color: var(--critical, #ef4444); }
-  .ov-insight-count .med { color: var(--warning, #f59e0b); }
-  .ov-insight-sub { font-size: 10.5px; color: var(--text-secondary); margin-top: 2px; }
+  .ov-insight-count .high { color: #f87171; }
+  .ov-insight-count .med  { color: #fbbf24; }
+  .ov-insight-sub { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
 
-  .ov-advice-list { display: flex; flex-direction: column; gap: 6px; }
+  .ov-advice-list { display: flex; flex-direction: column; gap: 7px; }
   .ov-advice-item {
     display: flex; align-items: flex-start; gap: 10px;
-    padding: 10px 12px; border-radius: 10px;
-    background: rgba(0,0,0,0.2);
-    border-left: 4px solid rgba(255,255,255,0.15);
+    padding: 10px 13px; border-radius: 10px;
+    background: rgba(0,0,0,0.22);
+    border-left: 3px solid rgba(255,255,255,0.15);
+    transition: background 0.15s;
   }
-  .ov-advice-item.critical { border-left-color: var(--critical, #ef4444); background: rgba(239,68,68,0.06); }
-  .ov-advice-item.advisory { border-left-color: var(--warning, #f59e0b); background: rgba(245,158,11,0.05); }
+  .ov-advice-item:hover { background: rgba(0,0,0,0.3); }
+  .ov-advice-item.critical { border-left-color: #ef4444; background: rgba(239,68,68,0.07); box-shadow: inset 3px 0 0 rgba(239,68,68,0.15); }
+  .ov-advice-item.advisory { border-left-color: #f59e0b; background: rgba(245,158,11,0.06); box-shadow: inset 3px 0 0 rgba(245,158,11,0.12); }
   .ov-advice-item .ai { font-size: 16px; flex-shrink: 0; line-height: 1.3; }
   .ov-advice-item .at {
     display: flex; align-items: center; gap: 8px;
@@ -1130,20 +1170,23 @@
   }
   .ov-advice-item .as {
     font-size: 10.5px; color: var(--text-secondary);
-    line-height: 1.45; margin-top: 2px;
+    line-height: 1.5; margin-top: 3px;
   }
 
   .ov-card .ov-open-link {
-    display: inline-flex; align-items: center; gap: 4px;
-    margin-top: 10px;
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 12px;
     font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 11px;
     color: var(--shell-chroma, #06b6d4); text-decoration: none;
-    transition: gap 0.15s, color 0.15s;
+    transition: gap 0.15s, color 0.15s, opacity 0.15s;
     align-self: flex-start; cursor: pointer;
+    padding: 5px 10px; border-radius: 6px;
+    background: rgba(6,182,212,0.06);
+    border: 1px solid rgba(6,182,212,0.15);
   }
-  .ov-card .ov-open-link:hover { gap: 8px; color: var(--shell-chroma, #06b6d4); filter: brightness(1.2); }
+  .ov-card .ov-open-link:hover { gap: 8px; background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3); }
   .ov-card .ov-open-link .arw { transition: transform 0.15s ease; }
-  .ov-card .ov-open-link:hover .arw { transform: translateX(2px); }
+  .ov-card .ov-open-link:hover .arw { transform: translateX(3px); }
 
   /* ── AT-11: Score card — dial + breakdown ────────────────────── */
   .ov-scorecard-top { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
@@ -1198,7 +1241,6 @@
   .ov-score-window { font-size: 9px; color: var(--text-tertiary); margin-top: 6px; }
 
   /* ── AT-12: Today's Plan card ───────────────────────────────── */
-  #ov-today-card { --card-accent: #a78bfa; }
   .ov-today-hero { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
   .ov-today-daybadge {
     width: 48px; height: 48px; flex-shrink: 0;
@@ -1242,10 +1284,10 @@
   }
 
   /* ── AT-13: Day-dots timer track ────────────────────────────── */
-  #ov-timer-card { --card-accent: #10b981; }
   .ov-timer-clock {
-    font-family: 'Outfit'; font-weight: 850; font-size: 20px;
+    font-family: 'Outfit'; font-weight: 850; font-size: 28px;
     color: var(--text-primary);
+    letter-spacing: -1px;
   }
   .ov-timer-sub { font-size: 10.5px; color: var(--text-secondary); margin-top: 2px; }
   .ov-progress-head {
@@ -1302,12 +1344,11 @@
   .ov-timer-row .ov-timer-icon { font-size: 28px; flex-shrink: 0; }
 
   /* ── AT-14: Weather Snapshot card ───────────────────────────── */
-  #ov-weather-card { --card-accent: #06b6d4; }
   .ov-wx-hero {
     display: flex; align-items: center; gap: 12px;
-    padding: 10px 12px; margin-bottom: 12px;
-    background: linear-gradient(135deg, rgba(6,182,212,0.1), rgba(59,130,246,0.04));
-    border: 1px solid rgba(6,182,212,0.2); border-radius: var(--radius, 10px);
+    padding: 12px 14px; margin-bottom: 12px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(59,130,246,0.05));
+    border: 1px solid rgba(6,182,212,0.22); border-radius: 10px;
   }
   .ov-wx-hero .big { font-size: 32px; line-height: 1; }
   .ov-wx-hero .temp { font-family: 'Outfit'; font-weight: 850; font-size: 26px; color: var(--text-primary); }
@@ -1371,7 +1412,6 @@
   }
 
   /* ── AT-15: Gear Progress card ─────────────────────────────── */
-  #ov-gear-card { --card-accent: #f59e0b; }
   .ov-gear-ring {
     position: relative; width: 72px; height: 72px; flex-shrink: 0;
     border-radius: 50%;
@@ -1413,7 +1453,6 @@
   .ov-finish-btn:hover { transform: translateY(-1px); background: linear-gradient(135deg, rgba(16,185,129,0.35), rgba(16,185,129,0.18)); }
 
   /* ── AT-16: Hydration card ──────────────────────────────────── */
-  #ov-hydration-card { --card-accent: #38bdf8; }
   .ov-hydro-hero { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
   .ov-hydro-gauge {
     position: relative; width: 56px; height: 56px; flex-shrink: 0;
@@ -1434,7 +1473,6 @@
   .ov-hydro-cell .v { font-family: 'Outfit'; font-weight: 800; font-size: 12px; color: var(--text-primary); margin-top: 2px; }
 
   /* ── AT-17: Route Map card ──────────────────────────────────── */
-  #ov-map-card { --card-accent: #06b6d4; }
   .ov-mapmini {
     position: relative; height: 120px;
     background: radial-gradient(ellipse at 30% 60%, rgba(6,182,212,0.12) 0%, transparent 50%),
@@ -1487,12 +1525,14 @@
   @media (max-width: 560px) { .ov-debrief-stats { grid-template-columns: repeat(2, 1fr); } }
   .ov-debrief-stat {
     text-align: center; padding: 12px;
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.07); border-radius: 12px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+    transition: border-color 0.15s, transform 0.15s;
   }
+  .ov-debrief-stat:hover { border-color: rgba(16,185,129,0.25); transform: translateY(-1px); }
   .ov-debrief-stat .k { font-size: 9px; font-weight: 800; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
-  .ov-debrief-stat .v { font-size: 18px; font-weight: 850; color: var(--text-primary); margin-top: 4px; }
-  .ov-debrief-stat .v small { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+  .ov-debrief-stat .v { font-family: 'Outfit'; font-size: 20px; font-weight: 850; color: var(--text-primary); margin-top: 5px; }
+  .ov-debrief-stat .v small { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
   .ov-debrief-compare {
     display: flex; align-items: flex-start; gap: 8px;
     margin-top: 12px; padding: 10px 12px;
@@ -1610,19 +1650,21 @@
     font-family: 'Outfit', sans-serif;
   }
   .at-weather-tile .l {
-    font-size: 9px;
-    color: var(--text-secondary, #94a3b8);
-    font-family: ui-monospace, monospace;
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
   }
   .at-weather-meta { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 12px; }
   .at-meta-cell {
-    background: rgba(255,255,255,0.02);
-    border: 1px solid rgba(255,255,255,0.04);
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
     border-radius: 8px;
-    padding: 7px 8px;
+    padding: 8px 8px;
     text-align: center;
   }
   .at-meta-cell .k {
+    font-family: 'Outfit', sans-serif;
     font-size: 8px;
     color: var(--text-tertiary, #64748b);
     font-weight: 800;
@@ -1633,8 +1675,8 @@
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 13px;
-    color: var(--shell-chroma, #06b6d4);
-    margin-top: 2px;
+    color: var(--text-primary, #f8fafc);
+    margin-top: 3px;
   }
 
   /* Lunar card — moon glyph + info column */

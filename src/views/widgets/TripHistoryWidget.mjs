@@ -43,28 +43,31 @@
 
   // ─── Templates ────────────────────────────────────────────────────────
   var POPULATED_TEMPLATE =
-    '<div class="widget trip-history-widget" role="region" aria-labelledby="trip-history-widget-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">📜</span>' +
-        '<span class="w-title" id="trip-history-widget-title" data-i18n="dashboard.widget.tripHistory.title"></span>' +
-        '<span class="w-meta" data-i18n="dashboard.widget.tripHistory.meta"></span>' +
-      '</div>' +
-      '<div class="thw-list" id="trip-history-list" role="list"></div>' +
+    '<div class="widget trip-history-widget" role="region" aria-labelledby="trip-history-widget-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
+      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
+        '<div style="display:flex;align-items:center;gap:8px;">'+
+          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📜</span>'+
+          '<span class="w-title" id="trip-history-widget-title" data-i18n="dashboard.widget.tripHistory.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Trip Timeline</span>'+
+        '</div>'+
+        '<span class="w-meta" data-i18n="dashboard.widget.tripHistory.meta" style="font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);">Recent Activity</span>'+
+      '</div>'+
+      '<div class="thw-list" id="trip-history-list" role="list" style="display:flex;flex-direction:column;gap:6px;"></div>'+
     '</div>';
 
   var EMPTY_TEMPLATE =
-    '<div class="widget trip-history-widget empty" role="region" aria-labelledby="trip-history-empty-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">📜</span>' +
-        '<span class="w-title" id="trip-history-empty-title" data-i18n="dashboard.widget.tripHistory.title"></span>' +
-      '</div>' +
-      '<div class="thw-empty-body">' +
-        '<p class="thw-empty-text" data-i18n="dashboard.widget.tripHistory.empty"></p>' +
-        '<button type="button" class="dashboard-qa-btn dashboard-qa-primary" id="trip-history-empty-cta" ' +
-                'aria-label="Plan your first trip">' +
-          '<span data-i18n="dashboard.widget.tripHistory.emptyCta"></span>' +
-        '</button>' +
-      '</div>' +
+    '<div class="widget trip-history-widget empty" role="region" aria-labelledby="trip-history-empty-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;">'+
+      '<div class="w-h" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">'+
+        '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📜</span>'+
+        '<span class="w-title" id="trip-history-empty-title" data-i18n="dashboard.widget.tripHistory.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">Trip Timeline</span>'+
+      '</div>'+
+      '<div class="thw-empty-body" style="text-align:center;padding:16px 0;">'+
+        '<div style="font-size:32px;margin-bottom:8px;">🚀</div>'+
+        '<p class="thw-empty-text" data-i18n="dashboard.widget.tripHistory.empty" style="font-size:12px;color:var(--text-secondary,#94a3b8);margin:0 0 12px;">Your adventure timeline will appear here</p>'+
+        '<button type="button" class="dashboard-qa-btn dashboard-qa-primary" id="trip-history-empty-cta" '+
+                'aria-label="Plan your first trip" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;">'+
+          '<span data-i18n="dashboard.widget.tripHistory.emptyCta">🚀 Plan First Trip</span>'+
+        '</button>'+
+      '</div>'+
     '</div>';
 
   // ─── i18n walker (flat-only, mirrors sibling widgets) ─────────────────

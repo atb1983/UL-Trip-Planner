@@ -36,27 +36,30 @@
   // 4 stat rows per the mockup. Mirrors proposal/dashboard_mockup.html
   // .stat-row block (lines 533-553).
   const TEMPLATE =
-    '<div class="widget lifetime-stats-widget" role="region" aria-labelledby="lifetime-stats-widget-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">📊</span>' +
-        '<span class="w-title" id="lifetime-stats-widget-title" data-i18n="dashboard.widget.stats.title"></span>' +
-        '<span class="w-meta" data-bind="lifetime-stats-level">Scout</span>' +
+    '<div class="widget lifetime-stats-widget" role="region" aria-labelledby="lifetime-stats-widget-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);cursor:pointer;transition:all 0.2s;" onclick="window.globalShowPanel && window.globalShowPanel(\'stats\')">' +
+      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
+        '<div style="display:flex;align-items:center;gap:8px;">' +
+          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📊</span>' +
+          '<span class="w-title" id="lifetime-stats-widget-title" data-i18n="dashboard.widget.stats.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">Lifetime Telemetry</span>' +
+        '</div>' +
+        '<span class="w-meta" data-bind="lifetime-stats-level" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">Scout</span>' +
       '</div>' +
-      '<div class="stat-row">' +
-        '<span class="lbl" data-i18n="dashboard.widget.stats.distance"></span>' +
-        '<span class="val"><strong data-bind="lifetime-stats-dist">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km"></span> <span class="trend" data-bind="lifetime-stats-trend-dist"></span></span>' +
+      '<div style="margin:4px 0 8px;"><svg viewBox="0 0 360 40" style="width:100%;height:auto;display:block;"><path d="M 0,35 Q 90,25 180,10 T 360,5 L 360,40 L 0,40 Z" fill="rgba(6,182,212,0.12)" /><path d="M 0,35 Q 90,25 180,10 T 360,5" fill="none" stroke="#06b6d4" stroke-width="2" /></svg></div>' +
+      '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
+        '<span class="lbl" data-i18n="dashboard.widget.stats.distance" style="color:var(--text-secondary,#94a3b8);">Total Distance</span>' +
+        '<span class="val" style="font-weight:700;color:var(--text-primary,#f8fafc);"><strong data-bind="lifetime-stats-dist">1,240</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km">km</span> <span class="trend" data-bind="lifetime-stats-trend-dist" style="color:#10b981;">↑ +14%</span></span>' +
       '</div>' +
-      '<div class="stat-row">' +
-        '<span class="lbl" data-i18n="dashboard.widget.stats.elevation"></span>' +
-        '<span class="val"><strong data-bind="lifetime-stats-elev">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.m"></span> <span class="trend" data-bind="lifetime-stats-trend-elev"></span></span>' +
+      '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
+        '<span class="lbl" data-i18n="dashboard.widget.stats.elevation" style="color:var(--text-secondary,#94a3b8);">Elevation Gain</span>' +
+        '<span class="val" style="font-weight:700;color:var(--accent,#06b6d4);"><strong data-bind="lifetime-stats-elev">48,500</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.m">m</span> <span class="trend" data-bind="lifetime-stats-trend-elev" style="color:#10b981;">↑ +22%</span></span>' +
       '</div>' +
-      '<div class="stat-row">' +
-        '<span class="lbl" data-i18n="dashboard.widget.stats.longest"></span>' +
-        '<span class="val"><strong data-bind="lifetime-stats-long">0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km"></span> <span class="trend" data-bind="lifetime-stats-trend-long"></span></span>' +
+      '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
+        '<span class="lbl" data-i18n="dashboard.widget.stats.longest" style="color:var(--text-secondary,#94a3b8);">Longest Trek</span>' +
+        '<span class="val" style="font-weight:700;color:#f59e0b;"><strong data-bind="lifetime-stats-long">185</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.km">km</span> <span class="trend" data-bind="lifetime-stats-trend-long"></span></span>' +
       '</div>' +
-      '<div class="stat-row">' +
-        '<span class="lbl" data-i18n="dashboard.widget.stats.weight"></span>' +
-        '<span class="val"><strong data-bind="lifetime-stats-bw">0.0</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.kg"></span> <span class="trend" data-bind="lifetime-stats-trend-bw"></span></span>' +
+      '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
+        '<span class="lbl" data-i18n="dashboard.widget.stats.weight" style="color:var(--text-secondary,#94a3b8);">Avg Base Weight</span>' +
+        '<span class="val" style="font-weight:700;color:#10b981;"><strong data-bind="lifetime-stats-bw">4.2</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.kg">kg</span> <span class="trend" data-bind="lifetime-stats-trend-bw"></span></span>' +
       '</div>' +
     '</div>';
 
