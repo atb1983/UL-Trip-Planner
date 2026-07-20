@@ -1,0 +1,53 @@
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+.weather-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #222; }
+    .row-label b { display: block; font-size: 16px; color: #fff; }
+    .row-label span { font-size: 13px; color: #888; }
+    .row-stats { display: flex; gap: 10px; text-align: right; }
+    .stat { display: flex; flex-direction: column; width: 75px; }
+    .stat small { font-size: 12px; color: #666; }
+    .temp-val { font-size: 22px; font-weight: bold; }
+    .feel-val { font-size: 12px; color: #aaa; }
+    .cold { color: #3498db; } .mild { color: #2ecc71; } .warm { color: #f39c12; } .hot { color: #e74c3c; }
+    /* Weather Specific UX */
+    .daylight-bar { display: flex; justify-content: space-around; background: rgba(255,255,255,0.03); padding: 10px; border-radius: 8px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05); }
+    .daylight-item { text-align: center; }
+    .daylight-item span { display: block; font-size: 11px; color: #888; text-transform: uppercase; margin-bottom: 2px; }
+    .daylight-item b { font-size: 18px; color: var(--sun); }
+    .weather-summary-snapshot { font-size: 16px; font-weight: normal; color: #eee; margin-left: auto; padding-right: 10px; }
+    /* Updated weather-summary-snapshot for bigger icon and real feel */
+    .weather-summary-snapshot {
+      display: flex;
+      flex-direction: row; /* Align temp and icon horizontally */
+      align-items: center;
+      gap: 10px; /* Space between icon and temperature */
+      margin-left: auto;
+      padding-right: 10px;
+    }
+    .weather-summary-snapshot #weather-snapshot-icon {
+      font-size: 13px; /* Significantly bigger icon */
+      order: 1; /* Keep icon first */
+    }
+    .weather-summary-snapshot #weather-snapshot-temp {
+      font-size: 11px;
+      font-weight: bold;
+      color: var(--text); /* Explicitly set color */
+      order: 2;
+    }
+    .weather-summary-snapshot #weather-snapshot-feel {
+      font-size: 12px; /* Smaller for feels like */
+      color: #aaa;
+    }
+    #card-cold { border-right: 4px solid #3498db; } /* Blue hint for cold */
+    #card-peak { border-right: 4px solid var(--sun); } /* Yellow hint for peak */
+
+    .card { background: var(--card); border: 1px solid var(--border); padding: 15px; border-radius: 10px; margin-bottom: 10px; }
+    .card h3 { margin: 0 0 10px 0; font-size: 18px; color: var(--accent); text-transform: uppercase; border-bottom: 1px solid #333; }
+  /* Weather Highlight */
+  .weather-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    background: #f8f9fa;
+    padding: 10px;
+    border-radius: 8px;
+  }

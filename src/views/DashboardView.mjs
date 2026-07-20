@@ -65,13 +65,13 @@ var HERO_TEMPLATE = `
     <div class="dashboard-hero-greeting">
       <div class="dashboard-hero-emoji" data-bind="hero-emoji">☀️</div>
       <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder">GOOD DAY, SCOUT</h1>
-      <p class="dashboard-hero-sub" data-i18n="dashboard.hero.subquote.standard"></p>
+      <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard"></p>
         <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
           <span class="dashboard-chip ok" aria-label="Tracker online">
             <span class="dot" aria-hidden="true"></span>
             <span data-i18n="dashboard.hero.chip.tracker"></span>
           </span>
-          <span class="dashboard-chip">
+          <span class="dashboard-chip dashboard-dist-chip">
             <span class="emoji" aria-hidden="true">🏔️</span>
             <span class="num" data-bind="total-km">0</span>
             <span data-i18n="dashboard.hero.chip.totalDist"></span>
@@ -80,12 +80,24 @@ var HERO_TEMPLATE = `
             <span class="dot" style="background:var(--palette-success,#10b981);"></span>
             <span data-bind="active-trip-chip">Active trip</span>
           </span>
+          <span class="dashboard-chip dashboard-last-trip-chip" hidden>
+            <span aria-hidden="true">🗓️</span>
+            <span data-bind="last-trip-text">Last trip · —</span>
+          </span>
+          <span class="dashboard-chip dashboard-newuser-chip" hidden>
+            <span aria-hidden="true">✨</span>
+            <span data-i18n="dashboard.hero.chip.newuser"></span>
+          </span>
         </div>
       </div>
       <div class="dashboard-hero-actions">
         <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-cta" id="dashboard-btn-plan-new"
                 aria-label="Plan new trip — opens Trip Designer">
           <span data-i18n="dashboard.hero.action.plan"></span>
+        </button>
+        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-first-cta" id="dashboard-btn-plan-first" hidden
+                aria-label="Plan your first trip — opens Trip Designer">
+          <span data-i18n="dashboard.hero.action.planFirst"></span>
         </button>
         <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-trip-cta" id="dashboard-btn-plan-next" hidden
                 aria-label="Plan next trip — opens Trip Designer">
@@ -131,7 +143,8 @@ var WIDGET_GRID_TEMPLATE = `
     <div id="slot-trip-quick" class="widget featured" data-widget-cat="activity"></div>
     <div id="slot-trip-spacer"></div>
   </div>
-  <div class="dashboard-widget-row">
+  <div class="dashboard-widget-row dashboard-tips-row">
+    <div id="slot-tips" data-widget-cat="gear activity cond"></div>
     <div id="slot-sponsor" data-widget-cat="activity"></div>
   </div>
 </div>
@@ -544,9 +557,10 @@ function globalMountDashboardView(canvasEl, props) {
   // ── Active-trip context swap ─────────────────────────────────────
   // Mirror proposal/dashboard_mockup.html "Active trip in progress":
   // when an active trip exists, show the trip-prep + trip-quick widgets,
-  // hide the Last Adventure widget, surface a hero trip-chip, and swap the
-  // primary CTA to "Plan Next Trip". Driven by the same scenario flags the
-  // banner uses so the header banner + widget swap stay in sync.
+  // hide the Last Adventure + Inspiration widgets, surface a hero trip-chip,
+  // hide the distance chip, and swap the primary CTA to "Plan Next Trip".
+  // Driven by the same scenario flags the banner uses so the header banner
+  // + widget swap stay in sync.
   const atDraft = globalGetDesignerDraft();
   const atScenario = (typeof window !== 'undefined' && window.localStorage)
     ? (window.localStorage.getItem('mock_scenario') || 'none') : 'none';
@@ -563,8 +577,10 @@ function globalMountDashboardView(canvasEl, props) {
     return n && typeof n.querySelector === 'function' && typeof n.setAttribute === 'function';
   };
   const tripChip = heroRoot.querySelector('.dashboard-trip-chip');
+  const distChip = heroRoot.querySelector('.dashboard-dist-chip');
   const planCta = heroRoot.querySelector('#dashboard-btn-plan-new');
   const planNext = heroRoot.querySelector('#dashboard-btn-plan-next');
+  const planFirstCta = heroRoot.querySelector('#dashboard-btn-plan-first');
   if (atActive) {
     if (isEl(tripChip)) {
       tripChip.hidden = false;
@@ -572,8 +588,8 @@ function globalMountDashboardView(canvasEl, props) {
       const label = atDraft ? (atDraft.origin || atDraft.activity || 'Active trip') : 'Active trip';
       if (chipText && typeof chipText.textContent !== 'undefined') chipText.textContent = 'Active: ' + label;
     }
-    if (isEl(planCta)) planCta.hidden = true;
-    if (isEl(planNext)) planNext.hidden = false;
+    // Hide distance chip during active trip (mockup parity)
+    if (distChip) distChip.hidden = true;
     if (typeof window.globalMountTripPrepWidget === 'function') {
       try { window.globalMountTripPrepWidget(canvasRoot.querySelector('#slot-trip-prep'), { draft: atDraft, canvas: canvasRoot }); }
       catch (_) { /* best-effort */ }
@@ -584,12 +600,100 @@ function globalMountDashboardView(canvasEl, props) {
     }
   } else {
     if (isEl(tripChip)) tripChip.hidden = true;
-    if (isEl(planCta)) planCta.hidden = false;
-    if (isEl(planNext)) planNext.hidden = true;
+    // Restore distance chip visibility
+    if (distChip) distChip.hidden = false;
     const prepSlot = canvasRoot.querySelector('#slot-trip-prep');
     const quickSlot = canvasRoot.querySelector('#slot-trip-quick');
     if (prepSlot) prepSlot.innerHTML = '';
     if (quickSlot) quickSlot.innerHTML = '';
+  }
+
+  // ── Scenario-specific chip visibility ─────────────────────────────
+  // last-trip-chip: shown in has-history / non-active default scenarios.
+  // newuser-chip: shown in new-user scenario.
+  // First CTA: shown in new-user scenario.
+  const lastTripChip = heroRoot.querySelector('.dashboard-last-trip-chip');
+  const newuserChip = heroRoot.querySelector('.dashboard-newuser-chip');
+  const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
+  let tripsCount = 0;
+  try {
+    const stats = globalGetDashboardHeroStats();
+    tripsCount = stats.tripsCount || 0;
+  } catch (_) { /* best-effort */ }
+  const isNewUser = (atScenario === 'new-user') || (tripsCount === 0 && atScenario === 'none' && !atActive);
+  const hasHistory = (atScenario === 'has-history') || (tripsCount > 0 && atScenario === 'none' && !atActive);
+
+  if (isNewUser) {
+    if (newuserChip) newuserChip.hidden = false;
+    if (lastTripChip) lastTripChip.hidden = true;
+    // New-user greeting: different sub-quote
+    if (subEl) {
+      try {
+        const dict = window.i18nDict;
+        if (dict && dict['dashboard.hero.subquote.newuser']) {
+          subEl.textContent = dict['dashboard.hero.subquote.newuser'][locale] || dict['dashboard.hero.subquote.newuser'].en || '';
+        }
+      } catch (_) { /* best-effort */ }
+    }
+  } else if (hasHistory) {
+    if (lastTripChip) lastTripChip.hidden = false;
+    if (newuserChip) newuserChip.hidden = true;
+    // Populate last-trip-chip with most recent trip name
+    if (lastTripChip) {
+      try {
+        var lastTripText = lastTripChip.querySelector('[data-bind="last-trip-text"]');
+        if (lastTripText) {
+          var logs = [];
+          try {
+            var raw = window.localStorage && window.localStorage.getItem('trip_dialed_pastLogs_cache');
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) logs = parsed;
+            }
+          } catch (_) {}
+          if (logs.length) {
+            var sorted = logs.slice().sort(function (a, b) {
+              var ta = (b && (b.completedAt || b.endTs || b.startTs || 0)) || 0;
+              var tb = (a && (a.completedAt || a.endTs || a.startTs || 0)) || 0;
+              return ta - tb;
+            });
+            var recent = sorted[0];
+            if (recent) {
+              var name = recent.activity || recent.name || recent.locationName || 'Trip';
+              lastTripText.textContent = 'Last trip: ' + name;
+            }
+          }
+        }
+      } catch (_) { /* best-effort */ }
+    }
+  } else {
+    if (lastTripChip) lastTripChip.hidden = true;
+    if (newuserChip) newuserChip.hidden = true;
+  }
+
+  // ── Consolidated CTA visibility (mutual exclusion) ─────────────────
+  // Exactly ONE primary CTA is visible based on priority:
+  //   1. New user → "Plan Your First Trip" (#dashboard-btn-plan-first)
+  //   2. Active trip → "Plan Next Trip"      (#dashboard-btn-plan-next)
+  //   3. Has history or default → "Plan New Trip" (#dashboard-btn-plan-new)
+  // The 
+  // `hidden` attribute on each button is set explicitly to prevent
+  // the previous two-block race where both plan-first and plan-next
+  // could be visible simultaneously (the old approach scattered CTA
+  // logic across the active-trip swap block and scenario-chip block).
+  if (isNewUser) {
+    if (isEl(planFirstCta)) planFirstCta.hidden = false;
+    if (isEl(planCta)) planCta.hidden = true;
+    if (isEl(planNext)) planNext.hidden = true;
+  } else if (atActive) {
+    if (isEl(planFirstCta)) planFirstCta.hidden = true;
+    if (isEl(planCta)) planCta.hidden = true;
+    if (isEl(planNext)) planNext.hidden = false;
+  } else {
+    // has-history or default (normal returning user with no active trip)
+    if (isEl(planFirstCta)) planFirstCta.hidden = true;
+    if (isEl(planCta)) planCta.hidden = false;
+    if (isEl(planNext)) planNext.hidden = true;
   }
 
   // Wire hero action buttons.
@@ -830,6 +934,20 @@ function globalMountDashboardView(canvasEl, props) {
       }
     }
   }
+  // ── Tips widget (the "Today's Tips" onboarding widget) ────────────
+  if (typeof window.mountTipsWidget === 'function') {
+    try {
+      window.mountTipsWidget(
+        canvasEl.querySelector('#slot-tips'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] TipsWidget mount failed:', e && e.message);
+      }
+    }
+  }
+
   // ── Sponsor widget (the "Enjoying Trip Dialed?" card, lives in the grid
   //    now that the right inspector drawer is retired) ────────────────
   if (typeof window.mountSponsorWidget === 'function') {
@@ -979,6 +1097,18 @@ function globalUnmountDashboardView(canvasEl) {
   }
   if (typeof window.unmountLifetimeStatsWidget === 'function') {
     try { window.unmountLifetimeStatsWidget(canvasEl.querySelector('#slot-stats')); } catch (_) {}
+  }
+  if (typeof window.unmountTipsWidget === 'function') {
+    try { window.unmountTipsWidget(canvasEl.querySelector('#slot-tips')); } catch (_) {}
+  }
+  if (typeof window.unmountSponsorWidget === 'function') {
+    try { window.unmountSponsorWidget(canvasEl.querySelector('#slot-sponsor')); } catch (_) {}
+  }
+  if (typeof window.unmountTripPrepWidget === 'function') {
+    try { window.unmountTripPrepWidget(canvasEl.querySelector('#slot-trip-prep')); } catch (_) {}
+  }
+  if (typeof window.unmountTripQuickWidget === 'function') {
+    try { window.unmountTripQuickWidget(canvasEl.querySelector('#slot-trip-quick')); } catch (_) {}
   }
 
   canvasEl.innerHTML = '';

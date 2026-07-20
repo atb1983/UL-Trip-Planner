@@ -1,0 +1,465 @@
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+whether `.mission-card-compact` is on or off. The matching
+     rule is mirrored verbatim in public/src/styles/Styles.html (auto-generated
+     static bundle). */
+  .trip-log-history-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px; /* Reduced gap */
+    padding: 10px; /* Reduced padding */
+  }
+  /* Make elements inside the mission card more compact for history view */
+  .trip-log-history-card .active-mission-bg {
+    padding: 15px 10px; /* Reduced padding */
+  }
+  .trip-log-history-card .active-mission-bg h3 {
+    font-size: 20px; /* Smaller title */
+  }
+  .trip-log-history-card .active-mission-bg #journal-header-title {
+    font-size: 20px; /* Smaller title */
+  }
+  .trip-log-history-card .active-mission-bg #journal-header-tags {
+    margin-top: 5px; /* Reduced margin */
+    gap: 2px; /* Reduced gap */
+  }
+  .history-header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .history-date { font-size: 11px; color: #666; font-weight: bold; text-transform: uppercase; }
+  .history-location { margin: 2px 0 0 0; font-size: 16px; color: #fff; }
+  .history-actions { display: flex; align-items: center; gap: 8px; }
+  .history-score-badge { font-size: 10px; font-weight: bold; border: 1px solid; padding: 2px 8px; border-radius: 4px; }
+  button.history-btn-icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+    background: rgba(20, 20, 20, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 6px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    transition: all 0.2s ease;
+  }
+  .history-btn-icon:hover { background: rgba(255,255,255,0.1); }
+  .history-btn-icon.danger { color: #ff7675; }
+
+  .history-body { display: flex; flex-direction: column; gap: 12px; }
+  .history-rating { font-size: 14px; }
+
+  .history-content-grid { display: flex; flex-direction: column; gap: 10px; }
+  .history-text-block { background: rgba(0,0,0,0.2); padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.02); }
+  .history-text-block span { display: block; font-size: 9px; color: #555; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .history-text-block p { margin: 0; font-size: 13px; color: #ccc; line-height: 1.4; }
+  .history-text-block.highlight-unused { border-left: 2px solid #e67e22; background: rgba(230, 126, 34, 0.03); }
+  .history-text-block.highlight-unused span { color: #e67e22; }
+
+  .history-footer-stats {
+    display: flex;
+    gap: 15px;
+    font-size: 10px;
+    color: #444;
+    font-weight: bold;
+    padding-top: 5px;
+    border-top: 1px dashed rgba(255,255,255,0.1);
+  }
+
+  .logs-search-wrapper {
+    padding: 0 15px;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    position: relative;
+    display: flex;
+    align-items: center; /* Restore vertical center alignment */
+    gap: 10px;
+    height: 70px;
+    box-sizing: border-box;
+  }
+  .logs-search-icon {
+    position: absolute;
+    left: 26px;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0.5;
+    font-size: 18px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  #logs-search-input {
+    padding: 0 15px 0 45px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    font-size: 14px;
+    flex: 1 1 auto; /* Maximize search width */
+    width: 100%;
+    height: 40px;
+    line-height: 40px; /* Center text cursor vertically */
+    color: #fff;
+    margin: 0;
+    min-width: 0;
+  }
+  .logs-sort-select {
+    height: 40px;
+    line-height: 38px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.1);
+    padding: 0 30px 0 12px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #fff;
+    cursor: pointer;
+    flex: 0 0 145px; /* Constrain sort width */
+    width: 145px;
+    margin: 0;
+  }
+  .logs-view-toggle {
+    display: flex;
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    padding: 2px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  button.view-mode-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    opacity: 0.5;
+    transition: all 0.2s;
+  }
+  button.view-mode-btn.active {
+    background: var(--accent);
+    opacity: 1;
+  }
+  .logs-list {
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 20px;
+    min-height: 450px; /* Prevent dialog collapse during filtering */
+  }
+
+  /* Fix for list mode: elements now span a single row instead of stacking vertically */
+  .logs-list.view-mode-list .trip-log-history-card {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 10px 18px;
+    gap: 15px;
+    min-height: 60px;
+  }
+  .logs-list.view-mode-list .trip-log-history-card > div { margin: 0; }
+
+  /* List Mode Row Item Styling */
+  .trip-log-history-card .row-date { min-width: 65px; font-weight: 800; font-size: 11px; color: #666; text-transform: uppercase; }
+  .trip-log-history-card .row-icon { font-size: 22px; margin-right: 5px !important; }
+  .trip-log-history-card .row-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .trip-log-history-card .row-title { font-weight: 700; color: #fff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trip-log-history-card .row-meta { font-size: 11px; opacity: 0.5; font-weight: 600; }
+  .trip-log-history-card .row-score { font-weight: 900; font-size: 16px; margin: 0 15px !important; min-width: 30px; text-align: center; }
+  .trip-log-history-card .row-actions { display: flex; gap: 8px; align-items: center; }
+
+  .logs-list.view-mode-list .trip-log-history-card > div { margin: 0 !important; }
+
+  /* History Gear Details: Show as a full list instead of the default grid of x3 */
+  .active-mission-bg {
+    position: relative;
+    padding: 30px 25px;
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+    background-size: cover;
+    background-position: center;
+  }
+
+  .mission-card-content-wrapper {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    position: relative;
+    z-index: 2;
+  }
+
+  .mission-card-text-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mission-card-title {
+    margin: 0;
+    font-size: 26px;
+    color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    cursor: pointer;
+  }
+
+  .mission-card-location {
+    font-size: 14px;
+    color: rgba(255,255,255,0.8);
+    margin-top: 4px;
+    font-weight: 600;
+  }
+  .mission-card-details {
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    margin-top: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 800;
+  }
+
+  .mission-card-activity-link {
+    display: inline-block;
+    margin-top: 8px;
+    font-size: 9px;
+    font-weight: 800;
+    color: #fff;
+    background: rgba(255,255,255,0.1);
+    padding: 3px 8px;
+    border-radius: 12px;
+    text-decoration: none;
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255,255,255,0.2);
+    letter-spacing: 0.5px;
+    width: fit-content;
+  }
+
+  .mission-card-specs-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+    text-transform: none;
+    font-weight: 600;
+  }
+
+  .mission-card-spec-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .mission-card-spec-icon {
+    font-size: 14px;
+  }
+
+  .mission-card-footer-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 25px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .mission-card-stats-bar {
+    display: flex;
+    gap: 20px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 12px 15px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    width: fit-content;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+    position: relative;
+  }
+
+  .mission-card-stat-item {
+    text-align: center;
+  }
+
+  .mission-card-stat-label {
+    display: block;
+    font-size: 8px;
+    font-weight: 900;
+    opacity: 0.6;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .mission-card-stat-value {
+    font-size: 14px;
+  }
+
+  .mission-card-weather-summary {
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 800;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+    margin-left: auto;
+    padding-left: 15px;
+    margin-bottom: auto;
+  }
+
+  .mission-card-tags-container {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ── Compact mission card (dashboard + history gallery) ──────────
+     Mirrors the rules in src/components/TripCommonCard.html. The public
+     bundle flattens both stylesheets, so we keep the duplication to
+     match the existing mission-card-* conventions elsewhere in this
+     file. Pairs with the isCompact option in
+     globalGenerateMissionCardHtml. */
+  .mission-card-compact {
+    padding: 12px 14px !important;
+    border-radius: 10px !important;
+  }
+  .mission-card-compact .mission-card-utility-bar {
+    margin-bottom: 8px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mission-card-compact .mission-card-content-wrapper {
+    margin-bottom: 4px !important;
+  }
+  .mission-card-compact .mission-card-title {
+    font-size: 15px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6) !important;
+  }
+  .mission-card-compact .mission-card-location {
+    font-size: 11px !important;
+    margin-top: 2px !important;
+  }
+  .mission-card-compact .mission-card-footer-row {
+    margin-top: 10px !important;
+  }
+  .mission-card-compact .mission-card-stats-bar {
+    padding: 8px 10px !important;
+    gap: 14px !important;
+  }
+  .mission-card-compact .mission-card-stat-value {
+    font-size: 11px !important;
+  }
+  .mission-card-compact .mission-card-stat-label {
+    font-size: 7px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary {
+    gap: 6px !important;
+    padding-left: 8px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary > div:last-child > span {
+    font-size: 16px !important;
+  }
+  .mission-card-compact .mission-status-pill {
+    font-size: 8px !important;
+    padding: 2px 7px !important;
+  }
+  .mission-card-compact .mock-badge {
+    font-size: 8px !important;
+    padding: 1px 4px !important;
+    margin-left: 5px !important;
+  }
+  #active-mission-summary-card:has(.mission-card-compact) {
+    max-width: 360px;
+  }
+  .trip-log-history-card:has(.mission-card-compact) {
+    /* PAST TRIP LOGS modal is 750px wide; previously capped at 360px + centered,
+       leaving ~390px whitespace around each card. Raised to 700px to let the
+       gallery card span comfortably while leaving a small margin for the
+       modal padding. The fullscreen button on the modal-header can then
+       uncap it entirely (see src/components/PastTripLogs.html). */
+    max-width: 700px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* ── Compact mission card (dashboard + history gallery) ──────────
+     Mirrors the rules in src/components/TripCommonCard.html. The public
+     bundle flattens both stylesheets, so we keep the duplication to
+     match the existing mission-card-* conventions elsewhere in this
+     file. Pairs with the isCompact option in
+     globalGenerateMissionCardHtml. */
+  .mission-card-compact {
+    padding: 12px 14px !important;
+    border-radius: 10px !important;
+  }
+  .mission-card-compact .mission-card-utility-bar {
+    margin-bottom: 8px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mission-card-compact .mission-card-content-wrapper {
+    margin-bottom: 4px !important;
+  }
+  .mission-card-compact .mission-card-title {
+    font-size: 15px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.6) !important;
+  }
+  .mission-card-compact .mission-card-location {
+    font-size: 11px !important;
+    margin-top: 2px !important;
+  }
+  .mission-card-compact .mission-card-footer-row {
+    margin-top: 10px !important;
+  }
+  .mission-card-compact .mission-card-stats-bar {
+    padding: 8px 10px !important;
+    gap: 14px !important;
+  }
+  .mission-card-compact .mission-card-stat-value {
+    font-size: 11px !important;
+  }
+  .mission-card-compact .mission-card-stat-label {
+    font-size: 7px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary {
+    gap: 6px !important;
+    padding-left: 8px !important;
+  }
+  .mission-card-compact .mission-card-weather-summary > div:last-child > span {
+    font-size: 16px !important;
+  }
+  .mission-card-compact .mission-status-pill {
+    font-size: 8px !important;
+    padding: 2px 7px !important;
+  }
+  .mission-card-compact .mock-badge {
+    font-size: 8px !important;
+    padding: 1px 4px !important;
+    margin-left: 5px !important;
+  }
+  #active-mission-summary-card:has(.mission-card-compact) {
+    max-width: 360px;
+  }
+  .trip-log-history-card:has(.mission-card-compact) {
+    /* PAST TRIP LOGS modal is 750px wide; previously capped at 360px + centered,
+       leaving ~390px whitespace around each card. Raised to 700px to let the
+       gallery card span comfortably while leaving a small margin for the
+       modal padding. The fullscreen button on the modal-header can then
+       uncap it entirely (see src/components/PastTripLogs.html). */
+    max-width: 700px;
+    margin-left: auto;
+    margin-right: auto;
+  }

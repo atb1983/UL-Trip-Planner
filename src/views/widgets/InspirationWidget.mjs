@@ -10,17 +10,20 @@
  * Mount contract (SRP, mirrors DashboardView + P2.1 sibling widgets):
  *   window.mountInspirationWidget(slotEl, props) → fills slot.innerHTML
  *     props.data: override the inspiration object (for tests + manual injection)
- *       shape: { tag, title, sub, location, ctaHref }
+ *       shape: { tag, title, sub, location, ctaHref, image }
  *     props.locale: 'en' | 'es' (default: detectLocale())
  *   window.unmountInspirationWidget(slotEl)        → clears slot
  *   window.refreshInspirationWidget(slotEl, data)  → re-mounts with new data
  *
- * Empty state: NONE. This widget always shows the curated featured card
- * (per the mockup — it's a recommendation panel, not user-specific).
- * When the service is missing, falls back to the "Maple Pass Loop" default.
+ * Business logic (P3.0 — wired to real data):
+ *   - Reads the user's saved favourite places via window.appDataStore.getFavourites()
+ *   - If favourites exist, randomly picks one as the featured inspiration card
+ *   - If no favourites, falls back to 3 curated destinations (Chamonix, Yosemite, Dolomites)
+ *   - The tag, title, sub, and image from the favourite place populate the card
+ *   - CTA opens the Favourites panel so the user can explore more
  *
- * Service wiring (defensive):
- *   - window.InspirationService.getFeatured() → { tag, title, sub, location, ctaHref }
+ * Empty state: NONE. This widget always shows a card — either a real favourite
+ * or a curated location. There's always something to inspire.
  *
  * Conventions (mirrors DashboardView.mjs + sibling widgets + AGENTS.md):
  *   - NO `import` statements (GAS include-pipeline gotcha).
@@ -33,10 +36,42 @@
 (function () {
   'use strict';
 
+  // ─── Curated fallback destinations (inline — mirrors curated-locations.json5) ──
+  // These 3 iconic destinations are shown to users with no saved favourites.
+  // Byte-faithful copy of fixtures/curated-locations.json5 locations array.
+  var CURATED_FALLBACKS = [
+    {
+      name: 'Chamonix, FR',
+      region: 'French Alps',
+      details: 'The heart of the French Alps. Iconic trails and high-alpine views.',
+      img: 'https://images.unsplash.com/photo-1535443274868-756b0f070b6e?w=600',
+      lat: 45.9237,
+      lon: 6.8694,
+    },
+    {
+      name: 'Yosemite, US',
+      region: 'California',
+      details: 'Vast wilderness and granite monoliths. A must-do for any hiker.',
+      img: 'https://images.unsplash.com/photo-1533094689290-30a24b1e4524?w=600',
+      lat: 37.8651,
+      lon: -119.5383,
+    },
+    {
+      name: 'Dolomites, IT',
+      region: 'Italian Alps',
+      details: 'Sharp limestone peaks and perfect alpine meadows.',
+      img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600',
+      lat: 46.41,
+      lon: 11.84,
+    },
+  ];
+
   // ─── Template ────────────────────────────────────────────────────────
   // Single template (no empty state). The w-h header + w-emoji are at the
   // bottom of the card so the gradient hero image fills the top.
   // Mirrors proposal/dashboard_mockup.html lines 469-498 (.insp-hero block).
+  // The insp-hero element receives a dynamic style="background-image: ..."
+  // via post-render mutation so each favourite's image is used as the hero bg.
   const TEMPLATE =
     '<div class="widget featured insp-widget" role="region" aria-labelledby="insp-widget-title">' +
       '<div class="w-h">' +
@@ -44,7 +79,7 @@
         '<span class="w-title" id="insp-widget-title" data-i18n="dashboard.widget.inspiration.title"></span>' +
         '<span class="w-meta" data-i18n="dashboard.widget.inspiration.meta"></span>' +
       '</div>' +
-      '<div class="insp-hero">' +
+      '<div class="insp-hero" id="insp-hero-root">' +
         '<div class="insp-content">' +
           '<span class="insp-tag" data-bind="insp-tag">Featured · North Cascades</span>' +
           '<h2 class="insp-title" data-bind="insp-title">The Maple Pass Loop</h2>' +
@@ -56,6 +91,8 @@
       '</div>' +
     '</div>';
 
+  var INSPIRATION_EMOJIS = ['🏔️', '🌲', '⛰️', '🏕️', '🗻', '🌋', '🏝️', '🌄', '🌅', '🏞️'];
+
   // ─── i18n walker (flat-only, mirrors sibling widgets) ────────────────
   function applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
@@ -63,7 +100,7 @@
     const dict = window.i18nDict;
     let out = rootHtml;
     out = out.replace(
-      /<([a-z0-9]+)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
+      /<([a-z0-9]+)([^>]*?)data-i18n=\"([^\"]+)\"([^>]*)>([\s\S]*?)<\/\1>/gi,
       function (_match, tag, attrsBefore, key, attrsAfter, inner) {
         const value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
         return '<' + tag + attrsBefore + attrsAfter + '>' + value + '</' + tag + '>';
@@ -85,25 +122,127 @@
     return 'en';
   }
 
-  // ─── Service accessors (defensive — fall back to curated default) ───
-  const CURATED_DEFAULT = {
-    tag: 'Featured · North Cascades',
-    title: 'The Maple Pass Loop',
-    sub: 'A 12km ridge traverse through golden larches and granite basins — peak color hits the second week of October.',
-    location: 'North Cascades, WA',
-    ctaHref: '#/inspiration/maple-pass-loop',
-  };
+  // ─── Data accessors ──────────────────────────────────────────────────
 
-  function getFeatured() {
-    if (typeof window === 'undefined') return CURATED_DEFAULT;
+  /**
+   * Read the user's saved favourite places from the canonical appDataStore.
+   * Falls back to the inline curated destinations when no favourites exist.
+   * Returns an array of place objects (may be empty).
+   */
+  function getPlaces() {
+    // Priority 1: appDataStore.getFavourites() — the canonical store.
     try {
-      const svc = window.InspirationService;
-      if (svc && typeof svc.getFeatured === 'function') {
-        const data = svc.getFeatured();
-        if (data && typeof data === 'object' && data.title) return data;
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getFavourites === 'function') {
+        var favs = window.appDataStore.getFavourites();
+        if (Array.isArray(favs) && favs.length > 0) {
+          // Filter out items without a valid name (the card needs at least a title).
+          var valid = [];
+          for (var fi = 0; fi < favs.length; fi++) {
+            if (favs[fi] && (favs[fi].name || favs[fi].title || favs[fi].locationName)) {
+              valid.push(favs[fi]);
+            }
+          }
+          if (valid.length > 0) return valid;
+        }
       }
     } catch (_) { /* fall through */ }
-    return CURATED_DEFAULT;
+
+    // Priority 2: Legacy localStorage key (td_favourite_places) for users
+    // whose data hasn't been migrated to appDataStore yet.
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_favourite_places');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      }
+    } catch (_) { /* fall through */ }
+
+    // Priority 3: Inline curated fallbacks (no saved favourites).
+    return CURATED_FALLBACKS;
+  }
+
+  /**
+   * Pick a random place from any source, with a deterministic-ish seed
+   * so the user doesn't see the same one on every dashboard mount.
+   * Uses a simple day-based hash so the pick changes at most daily.
+   */
+  function pickFeatured(places) {
+    if (!places || places.length === 0) return null;
+    // Day-based index: changes daily but stays stable within a day so the
+    // user doesn't see a different card on every page load / re-mount.
+    var daySeed = 0;
+    try {
+      var now = new Date();
+      daySeed = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+      // XOR with the number of places so users with different-size favourite
+      // sets see different cards on the same day (not everyone sees "Chamonix"
+      // just because it's Wednesday). The bitwise XOR on (places.length) mixes
+      // the day hash with the user's unique place count.
+      daySeed = daySeed ^ (places.length * 137);
+    } catch (_) {
+      daySeed = Math.floor(Math.random() * 99999);
+    }
+    var idx = daySeed % places.length;
+    return places[idx];
+  }
+
+  /**
+   * Map a place object (from any source) to the inspiration card shape:
+   *   { tag, title, sub, location, ctaHref, image }
+   */
+  function formatPlace(place) {
+    if (!place) return null;
+
+    var name = place.name || place.title || place.locationName || 'Unknown destination';
+    var region = place.region || place.country || '';
+    var details = place.details || place.excerpt || place.description || '';
+    var imgUrl = place.img || place.image || place.imageUrl || '';
+    var icon = place.icon || '';
+    var tags = place.tags || [];
+
+    // Build the tag line: "Saved · Region" or "Featured · Region"
+    var tag = '';
+    if (tags.length > 0) {
+      tag = tags.slice(0, 2).join(' · ');
+    } else if (region) {
+      tag = region;
+    }
+    if (tag) {
+      tag = '✨ ' + tag;
+    } else {
+      tag = '✨ Saved location';
+    }
+
+    // Fallback description when the place has no excerpt/details.
+    var sub = details;
+    if (!sub) {
+      sub = region ? ('Explore ' + name + ' in ' + region + '.') : ('Discover ' + name + '.');
+    }
+
+    // Build CTA href from available links.
+    var ctaHref = place.ctaHref || place.wiki || place.link || place.url || '#';
+
+    return {
+      tag: tag,
+      title: name,
+      sub: sub,
+      location: region || name,
+      ctaHref: ctaHref,
+      image: imgUrl,
+      icon: icon,
+      placeId: place.id || place._id || null,
+    };
+  }
+
+  // ─── Service accessor ────────────────────────────────────────────────
+  // Returns a formatted inspiration object from real data or curated fallback.
+  function getFeatured() {
+    var places = getPlaces();
+    var pick = pickFeatured(places);
+    return formatPlace(pick);
   }
 
   // ─── Mount ─────────────────────────────────────────────────────────────
@@ -119,12 +258,25 @@
     // Post-render mutation: populate the data-bind spans.
     const setText = function (sel, val) {
       const el = slotEl.querySelector('[data-bind="' + sel + '"]');
-      if (el) el.textContent = String(val);
+      if (el) el.textContent = String(val || '');
     };
 
-    setText('insp-tag', data.tag || CURATED_DEFAULT.tag);
-    setText('insp-title', data.title || CURATED_DEFAULT.title);
-    setText('insp-sub', data.sub || CURATED_DEFAULT.sub);
+    setText('insp-tag', data.tag || '✨ Saved location');
+    setText('insp-title', data.title || '');
+    setText('insp-sub', data.sub || '');
+
+    // Set the hero background image (if available) via inline style.
+    // The .insp-hero CSS has overflow:hidden + gradient backgrounds;
+    // we prepend an image layer so the gradient acts as a vignette overlay.
+    var heroEl = slotEl.querySelector('#insp-hero-root');
+    if (heroEl && data.image) {
+      heroEl.style.setProperty(
+        'background-image',
+        'url("' + data.image.replace(/"/g, '%22') + '"), linear-gradient(135deg, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.55) 100%), radial-gradient(circle at 30% 30%, rgba(167,139,250,0.25) 0%, transparent 60%), radial-gradient(circle at 80% 70%, rgba(6,182,212,0.25) 0%, transparent 60%)'
+      );
+      heroEl.style.setProperty('background-size', 'cover, auto, auto, auto');
+      heroEl.style.setProperty('background-position', 'center, 0 0, 0 0, 0 0');
+    }
 
     // D.8 PR-N — Wire the CTA click to open the inspiration detail.
     // Tries globalShowPanel('favourites') first (the favourites panel shows

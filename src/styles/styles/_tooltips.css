@@ -1,0 +1,215 @@
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* Tooltip */
+    .score-tooltip {
+      visibility: hidden;
+      width: 240px;
+      background-color: #1a1a1a;
+      color: #fff;
+      text-align: left;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 12px;
+      position: absolute;
+      z-index: 99999; /* Unify z-index with other floating tooltips */
+
+      top: 130%;
+      left: 50%;
+      transform: translateX(-50%);
+
+      opacity: 0;
+      transition:
+        opacity 0.2s ease,
+        top 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-line;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      pointer-events: none;
+    }
+    .mission-score-badge:hover .score-tooltip,
+    .mission-score-badge.tooltip-open .score-tooltip {
+      visibility: visible;
+      opacity: 1;
+      top: 120%; /* Move to final visible position below badge */
+    }
+
+    /* Generic Custom Tooltip (Based on Mission Score) */
+    .custom-tooltip {
+      visibility: hidden;
+      width: 180px;
+      background-color: rgba(26, 26, 26, 0.98);
+      color: #fff;
+      text-align: left;
+      border: 1px solid rgba(255,255,255,0.25);
+      backdrop-filter: blur(8px);
+      border-radius: 8px;
+      padding: 10px;
+      position: absolute;
+      z-index: 10001;
+      bottom: 115%; /* Show above the element */
+      left: 50%;
+      transform: translateX(-50%);
+      opacity: 0;
+      transition: opacity 0.2s ease, bottom 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      font-size: 12px;
+      line-height: 1.4;
+      white-space: normal;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      pointer-events: none;
+      font-weight: normal;
+    }
+    .custom-tooltip::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      margin-left: -6px;
+      border-width: 6px;
+      border-style: solid;
+      border-color: rgba(255,255,255,0.2) transparent transparent transparent;
+    }
+
+    /* Tooltip Severity Colors */
+    .tooltip-yellow { background-color: #f1c40f !important; color: #000 !important; border-color: #d4ac0d !important; }
+    .tooltip-yellow::after { border-top-color: #f1c40f !important; }
+    .tooltip-yellow-below::after { border-bottom-color: #f1c40f !important; } /* For Mission Score */
+
+    .tooltip-red { background-color: #e74c3c !important; color: #fff !important; border-color: #c0392b !important; }
+    .tooltip-red::after { border-top-color: #e74c3c !important; }
+    .tooltip-red-below::after { border-bottom-color: #e74c3c !important; } /* For Mission Score */
+
+  .has-tooltip { position: relative; }
+
+  /* ── Global .custom-tooltip (Phase 103 PR-N) ──────────────────────────
+     Inline tooltips (the .custom-tooltip divs nested inside
+     .has-tooltip containers — used by the dashboard status badges,
+     NEW TRIP / HISTORY buttons, mgmt cards, etc.) had NO global
+     background color, padding, or display:block before this PR.
+     The user's complaint: "right now the bg of the tool tip is
+     smaller" — the tooltip rendered as floating text on the
+     dashboard chrome with no visible bg. Fix: a single global rule
+     that applies the dark-glass surface + padding + border to every
+     inline .custom-tooltip div, with display:block + box-sizing
+     so the inline `width: 180px` etc. is actually respected (inline
+     default is `display: inline`, which sizes to content and
+     ignores the width). The .floating-tooltip system (used by the
+     active-mission-bg large mission card) is a SEPARATE system
+     already styled in this file (search for .floating-tooltip) and
+     is NOT affected by this rule — the two systems are mutually
+     exclusive (see the .active-mission-bg visibility:hidden override
+     in the same area). The show states (visibility/opacity) stay
+     governed by the existing .has-tooltip:hover + .has-tooltip.tooltip-open
+     rules below. z-index: 100081 matches the --z-floating-tooltip
+     token (Phase 53c bumped from 99999 to 100080 to survive the
+     (.has-tooltip:hover .custom-tooltip, .dashboard .custom-tooltip,
+     .mission-card-location.has-tooltip, .floating-tooltip, etc.) so
+     the 30+ tooltips across the codebase each keep their own look. */
+  .custom-tooltip {
+    display: block;
+    box-sizing: border-box;
+  }
+  .has-tooltip:hover .custom-tooltip,
+  .has-tooltip.tooltip-open .custom-tooltip {
+    visibility: visible;
+    opacity: 1;
+    bottom: 125%;
+  }
+
+  /* Phase 37 PR-N — dashboard trip-card tooltip z-order bug fix.
+     The dashboard's mission summary card (#active-mission-summary-
+     card) and its inner .active-mission-bg both use overflow:hidden
+     (the wrapper also uses backdrop-filter, which creates a
+     stacking context). The base CSS rules above (`:hover` and
+     `.tooltip-open`) make the inline .custom-tooltip/.location-
+     tooltip/.score-tooltip visible at `bottom: 125%`, so any
+     portion that extends above the card's padding area gets
+     clipped — and when the card lifts via
+     `#active-mission-summary-card:hover { transform: scale(1.01) }`
+     (src/onboarding/Onboarding_Shell.html:82) or `.card:hover { transform: translateY
+     (-2px) }`, the inline tooltip's z-index 10001 is now stacked
+     inside the card's own stacking context, so the inline tooltip
+     ends up behind other card siblings or clipped at the boundary.
+     Net effect: tooltips on the trip component card appear partly
+     hidden / "behind" the card.
+
+     Fix: hide ALL inline tooltip descendants inside
+     #active-mission-summary-card unconditionally (covering both
+     `:hover` AND `.tooltip-open` paths inside the card). The JS
+     pipeline (src/utils/Tooltips.html →
+     `globalAttachTripCardHoverTooltip` for hover + the existing
+     `globalToggleCustomTooltip` for click) renders the tooltip as
+     a body-appended floating div with `z-index: 99999`, which sits
+     above every parent stacking context and overflow boundary.
+
+     Scoping is intentionally limited to the trip card so other
+     dashboard tooltips keep their existing CSS :hover fallback
+     (unchanged behaviour for non-JS boot paths). The rule applies
+  #active-mission-summary-card .active-mission-bg .has-tooltip .custom-tooltip,
+  #active-mission-summary-card .active-mission-bg .has-tooltip .location-tooltip,
+  #active-mission-summary-card .active-mission-bg .has-tooltip .score-tooltip,
+  #active-mission-summary-card .active-mission-bg .mission-score-badge .score-tooltip {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+    /* Global Floating Tooltip System Support */
+    .floating-tooltip {
+      visibility: visible !important;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.1s ease;
+      pointer-events: auto !important; /* Allow interaction with buttons inside */
+      background: #1a1a1a !important; /* Solid background for visibility */
+      border: 1px solid rgba(255,255,255,0.25) !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.9) !important;
+    }
+    .floating-tooltip.visible {
+      opacity: 1 !important;
+    }
+
+    /* Tooltip Alignment Fixes */
+    .tooltip-left .custom-tooltip { left: 0; transform: none; }
+    .tooltip-left .custom-tooltip::after { left: 20px; margin-left: 0; }
+    .tooltip-right .custom-tooltip { left: auto; right: 0; transform: none; }
+    .tooltip-right .custom-tooltip::after { left: auto; right: 20px; margin-left: 0; }
+
+    .tooltip-bottom .custom-tooltip {
+      bottom: auto;
+      top: 115%;
+      transition: opacity 0.2s ease, top 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .has-tooltip.tooltip-bottom:hover .custom-tooltip,
+    .has-tooltip.tooltip-bottom.tooltip-open .custom-tooltip {
+      bottom: auto;
+      top: 125%;
+      visibility: visible;
+      opacity: 1;
+    }
+    .tooltip-bottom .custom-tooltip::after {
+      top: auto;
+      bottom: 100%;
+      border-color: transparent transparent rgba(255,255,255,0.2) transparent;
+    }
+
+    /* Force hide arrows for briefing cards in src/styles/Styles.html to avoid global summary interference */
+    details.sit-rep-details > summary::after { display: none; content: none; }
+    details.sit-rep-details[open] > summary::after { display: flex; content: '▾'; margin-left: auto; }
+
+     /* Location Tooltip Specifics (For more control) */
+    .location-tooltip.floating-tooltip {
+      border-left: 4px solid var(--accent) !important;
+      padding: 16px;
+      max-width: 320px;
+    }
+
+    .location-tooltip.floating-tooltip b {
+      color: var(--accent);
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    .mission-card-location.has-tooltip > .location-tooltip { /* More specific rule for location tooltip */
+      display: none !important;
+    }

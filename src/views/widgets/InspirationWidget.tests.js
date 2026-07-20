@@ -2,12 +2,16 @@
  * InspirationWidget.tests.js — P2.2 PR-N — tests for the dashboard
  * Inspiration widget (featured gradient hero with tag + title + sub + CTA).
  *
- * Coverage (5 groups):
+ * Coverage (8 groups):
  *   1. Source check — no ESM, window-attached.
  *   2. Mount fills slot with featured gradient hero markup + locale-resolved strings.
  *   3. locale="es" renders Spanish translations without English leak.
  *   4. Data prop override populates title/sub from the override object.
  *   5. Unmount clears the slot.
+ *   6. Favourite places from appDataStore.getFavourites() power the card.
+ *   7. Legacy localStorage fallback (td_favourite_places) works.
+ *   8. Empty/no-places state falls back to curated destinations.
+ *   9. image background is set via inline style on insp-hero when available.
  *
  * Run:    node src/views/widgets/InspirationWidget.tests.js
  */
@@ -48,15 +52,16 @@ function stripEsm(src) {
 const WIDGET_DIR = path.join(__dirname);
 const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'InspirationWidget.mjs'), 'utf8');
 
-// ─── Mock DOM slot ──────────────────────────────────────────────────────
+// ─── Mock DOM slot (extended: supports style.setProperty for bg-image) ───
 function buildMockSlot() {
   const slot = {
     id: 'slot-inspiration',
     _innerHTML: '',
     _clickHandlers: {},
     _textByFingerprint: {},
+    _styleProperties: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._styleProperties = {}; },
     addEventListener(type, fn) {
       if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
       this._clickHandlers[type].push(fn);
@@ -82,11 +87,20 @@ function buildMockSlot() {
         _text: self._textByFingerprint[fp] || '',
         _fingerprint: fp,
         _clickHandlers: self._clickHandlers,
+        _styleProperties: self._styleProperties,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         addEventListener(type, fn) {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
+        },
+        style: {
+          setProperty: function (prop, value) {
+            self._styleProperties[prop] = value;
+          },
+          getPropertyValue: function (prop) {
+            return self._styleProperties[prop] || '';
+          },
         },
       };
       return node;
@@ -99,13 +113,14 @@ function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
   const i18n = (opts.overrides && opts.overrides.i18nDict) || {};
-  const inspirationSvc = (opts.overrides && opts.overrides.inspirationSvc) || null;
+  const appDataStore = (opts.overrides && opts.overrides.appDataStore) || null;
+  const localStorageMock = (opts.overrides && opts.overrides.localStorageMock) || { getItem() { return null; }, setItem() {}, removeItem() {} };
 
   const win = {
-    localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    localStorage: localStorageMock,
     i18nDict: i18n,
     navigator: { language: locale + '-XX' },
-    InspirationService: inspirationSvc || null,
+    appDataStore: appDataStore,
     addEventListener() {},
     console: console,
   };
@@ -128,6 +143,17 @@ function minimalI18nDict() {
   };
 }
 
+// The 3 inline curated fallback names. The day-based pick uses
+// (today's YYYYMMDD) % 3, so we check that ANY curated name appears.
+var CURATED_NAMES = ['Chamonix', 'Yosemite', 'Dolomites'];
+
+function assertCuratedTitle(t, title) {
+  for (var i = 0; i < CURATED_NAMES.length; i++) {
+    if (title.indexOf(CURATED_NAMES[i]) !== -1) return true;
+  }
+  return false;
+}
+
 async function runTests() {
   const tester = new SimpleTester();
 
@@ -144,7 +170,7 @@ async function runTests() {
       'refresh function attached to window.refreshInspirationWidget');
   });
 
-  await tester.group('mount fills slot with featured gradient hero markup + locale-resolved strings', (t) => {
+  await tester.group('mount fills slot with featured gradient hero markup + locale-resolved strings (curated fallback)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -158,10 +184,14 @@ async function runTests() {
       'locale=en: widget.meta rendered');
     t.assert(slot._innerHTML.includes('View Trip Inspiration'),
       'locale=en: widget.cta rendered');
-    t.assert(slot.querySelector('[data-bind="insp-title"]').textContent === 'The Maple Pass Loop',
-      'default curated title rendered');
-    t.assert(slot.querySelector('[data-bind="insp-tag"]').textContent === 'Featured · North Cascades',
-      'default curated tag rendered');
+    // The curated fallback shows one of 3 destinations (Chamonix, Yosemite, Dolomites).
+    var title = slot.querySelector('[data-bind="insp-title"]').textContent;
+    t.assert(assertCuratedTitle(t, title),
+      'curated title is one of [' + CURATED_NAMES.join(', ') + '] (got: ' + title + ')');
+    // Tag should start with "✨"
+    var tag = slot.querySelector('[data-bind="insp-tag"]').textContent;
+    t.assert(tag.indexOf('✨') === 0,
+      'curated tag starts with star emoji (got: ' + tag + ')');
   });
 
   await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
@@ -210,6 +240,105 @@ async function runTests() {
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
     sb.sandbox.window.unmountInspirationWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
+  });
+
+  await tester.group('Favourite places from appDataStore.getFavourites() power the card', (t) => {
+    const i18n = minimalI18nDict();
+    // Seed favourites with a test place.
+    var favData = [{
+      name: 'Test Peak',
+      region: 'Test Range',
+      excerpt: 'A beautiful test destination for verifying logic.',
+      image: 'https://example.com/test.jpg',
+      tags: ['Test Tag'],
+    }];
+    const appDataStore = {
+      getFavourites: function () { return favData; },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, appDataStore: appDataStore } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInspirationWidget(slot);
+
+    // The favourite place should be used instead of the curated fallback.
+    var title = slot.querySelector('[data-bind="insp-title"]').textContent;
+    t.assert(title.indexOf('Test Peak') !== -1,
+      'favourite place title rendered (got: ' + title + ')');
+    var tag = slot.querySelector('[data-bind="insp-tag"]').textContent;
+    t.assert(tag.indexOf('Test Tag') !== -1,
+      'first tag from favourite rendered in tag (got: ' + tag + ')');
+    var sub = slot.querySelector('[data-bind="insp-sub"]').textContent;
+    t.assert(sub.indexOf('test destination') !== -1,
+      'favourite excerpt rendered as sub (got: ' + sub + ')');
+  });
+
+  await tester.group('Legacy localStorage fallback (td_favourite_places) works without appDataStore', (t) => {
+    const i18n = minimalI18nDict();
+    var lsData = JSON.stringify([{
+      name: 'Legacy Peak',
+      region: 'Old Range',
+      excerpt: 'From the old storage key.',
+    }]);
+    const localStorageMock = {
+      getItem: function (key) {
+        if (key === 'td_favourite_places') return lsData;
+        return null;
+      },
+      setItem: function () {},
+      removeItem: function () {},
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorageMock: localStorageMock } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInspirationWidget(slot);
+
+    var title = slot.querySelector('[data-bind="insp-title"]').textContent;
+    t.assert(title.indexOf('Legacy Peak') !== -1,
+      'legacy localStorage place rendered (got: ' + title + ')');
+  });
+
+  await tester.group('Empty/no-places state falls back to curated destinations', (t) => {
+    const i18n = minimalI18nDict();
+    // No appDataStore, no localStorage — should fall back to inline CURATED_FALLBACKS.
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInspirationWidget(slot);
+
+    var title = slot.querySelector('[data-bind="insp-title"]').textContent;
+    t.assert(assertCuratedTitle(t, title),
+      'curated fallback title is one of [' + CURATED_NAMES.join(', ') + '] (got: ' + title + ')');
+    // Background image should be set (the curated fallbacks have img URLs).
+    var heroEl = slot.querySelector('#insp-hero-root');
+    t.assert(heroEl && heroEl._styleProperties && heroEl._styleProperties['background-image'],
+      'hero background-image is set from curated img URL');
+  });
+
+  await tester.group('Image background is set via inline style on insp-hero when available', (t) => {
+    const i18n = minimalI18nDict();
+    var favData = [{
+      name: 'Image Peak',
+      region: 'Photo Range',
+      excerpt: 'Has an image.',
+      image: 'https://example.com/hero.jpg',
+    }];
+    const appDataStore = {
+      getFavourites: function () { return favData; },
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, appDataStore: appDataStore } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountInspirationWidget(slot);
+
+    var heroEl = slot.querySelector('#insp-hero-root');
+    t.assert(heroEl !== null, 'insp-hero element exists');
+    t.assert(heroEl._styleProperties['background-image'] !== undefined,
+      'background-image inline style is set');
+    var bgImage = heroEl._styleProperties['background-image'] || '';
+    t.assert(bgImage.indexOf('example.com/hero.jpg') !== -1,
+      'background-image contains the place image URL (got: ' + bgImage.substring(0, 80) + '...)');
+    t.assert(bgImage.indexOf('linear-gradient') !== -1,
+      'background-image also includes the gradient fallback layer');
   });
 
   return tester.report();

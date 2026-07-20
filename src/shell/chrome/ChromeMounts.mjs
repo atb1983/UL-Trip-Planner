@@ -513,12 +513,18 @@ function globalMountTopbar(container) {
           <span class="topbar-brand-icon" aria-hidden="true">🏔️</span>
           <span class="topbar-brand-text">TRIP DIALED</span>
         </span>
-        <select id="scenario-switcher" style="display:none;background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 10px; border-radius: 4px; padding: 1px 4px; margin-left: 10px; outline: none; cursor: pointer; height: 18px; vertical-align: middle;">
+        <select id="scenario-switcher" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; font-size: 10px; border-radius: 4px; padding: 1px 4px; margin-left: 10px; outline: none; cursor: pointer; height: 18px; vertical-align: middle;" title="Dev scenario switcher — change dashboard state for testing">
           <option value="none">-- Select Scenario --</option>
           <option value="active-trip">Active Trip</option>
+          <option value="has-history">Has History</option>
+          <option value="new-user">New User</option>
           <option value="no-location">No Location Set</option>
           <option value="missing-key">Missing API Key</option>
-          <option value="new-user">New User</option>
+          <option value="empty-closet">Empty Closet</option>
+          <option value="empty-optimizer">Empty Optimizer</option>
+          <option value="empty-crew">Empty Crew</option>
+          <option value="empty-favourites">Empty Favourites</option>
+          <option value="empty-history">Empty History</option>
           <option value="basic-tier">Basic Tier</option>
           <option value="pro-tier">Pro Tier</option>
         </select>

@@ -1,0 +1,579 @@
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+/* Mission Control Dashboard */
+  .packing-dashboard {
+    position: fixed;
+    bottom: 20px;
+    left: 15px;
+    right: 15px;
+    margin: 0 auto;
+    width: calc(100% - 30px);
+    max-width: 660px;
+    background: #111;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-top: 3px solid var(--accent);
+    border-radius: 12px;
+    padding: 6px 15px 10px 15px;
+    box-shadow: 0 -10px 40px rgba(0,0,0,0.8);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 2500;
+    transition: border-color 0.4s ease;
+    pointer-events: auto;
+  }
+
+  .packing-dashboard.packing-dashboard-relative {
+    position: relative;
+    bottom: auto;
+    left: auto;
+      right: auto;
+      margin: 15px auto 10px auto; /* Adjust margin for flow */
+    width: 100%;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4); /* Less intense shadow for non-sticky */
+  }
+
+  .tracker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 2px;
+    margin-top: 32px;
+  }
+
+  .tracker-legend {
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    margin-top: 0;
+  }
+
+  .dashboard-topbar {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+  /* Top right */
+.sticky-toggle-btn {
+  cursor: pointer;
+}
+
+  .segmented-bar {
+    display: flex;
+    height: 8px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .weight-segment { height: 100%; transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+  .carry-bg { background: var(--accent); box-shadow: 0 0 10px rgba(52, 152, 219, 0.3); }
+  .cons-bg { background: #e67e22; }
+  .worn-bg { background: #95a5a6; }
+
+  .telemetry-chips { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+  .telemetry-chip {
+    flex: 1;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 6px;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .telemetry-chip small { opacity: 0.4; font-family: monospace; font-weight: normal; }
+
+  .tracker-bars { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .packing-count-bar { width: 0%; height: 2px; background: #2ecc71; border-radius: 1px; transition: width 0.4s ease; }
+
+  .weight-bar-container {
+    height: 10px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 5px;
+    position: relative;
+    overflow: visible;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .weight-fill-bar { height: 100%; width: 0%; background: #2ecc71; border-radius: 5px; transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.4s ease; }
+
+  .bar-marker {
+    position: absolute;
+    top: 0;
+    width: 2px;
+    height: 100%;
+    z-index: 10;
+  }
+  .marker-ul { background: #2ecc71; box-shadow: 0 0 8px rgba(46, 204, 113, 0.6); }
+  .marker-limit { background: #e67e22; box-shadow: 0 0 8px rgba(230, 126, 34, 0.6); }
+
+  .marker-label {
+    position: absolute;
+    top: -15px;
+    transform: translateX(-50%);
+    font-size: 8px;
+    font-weight: 900;
+    text-transform: uppercase;
+    white-space: nowrap;
+    opacity: 0.8;
+  }
+  .marker-ul .marker-label { color: #2ecc71; }
+  .marker-limit .marker-label { color: #e67e22; }
+
+  button.tracker-pack-all-btn {
+    width: auto; height: 36px; padding: 0 12px; margin: 0;
+    background: #27ae60; border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px; color: #fff; font-size: 11px; font-weight: 800;
+    display: flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s;
+  }
+  button.tracker-pack-all-btn:hover { background: rgba(255,255,255,0.1) !important; }
+  .tracker-pack-all-btn.active { background: var(--accent) !important; border-color: var(--accent) !important; }
+
+  .tracker-review-btn {
+    width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
+    background: transparent !important; border: 1px solid rgba(255,255,255,0.2) !important;
+    border-radius: 8px !important; color: var(--accent) !important; font-size: 10px !important; font-weight: 800 !important;
+    cursor: pointer;
+  }
+  .tracker-review-btn:hover { border-color: var(--accent); }
+
+  /* New: Tracker Row for main stats */
+  .tracker-review-btn {
+    width: auto !important; height: 36px !important; padding: 0 12px !important; margin: 0 !important;
+    background: rgba(255, 255, 255, 0.08) !important; /* Subtle background */
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 8px !important; color: var(--accent) !important; font-size: 10px !important; font-weight: 800 !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .tracker-review-btn:hover {
+    background: rgba(52, 152, 219, 0.2) !important;
+    border-color: var(--accent) !important;
+    transform: translateY(-1px);
+  }
+  .tracker-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .tracker-btn-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tracker-stat {
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* New Global Segmented Progress Bar */
+  .global-segmented-weight-display {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .segmented-bar-wrapper {
+    flex: 1;
+    display: flex;
+    height: 16px; /* Increased size */
+    background: rgba(255,255,255,0.05);
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .global-segment-bar {
+    height: 100%;
+    transition: width 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  .global-segmented-weight-display .tracker-weight-display {
+    min-width: 80px; /* Adjust as needed */
+    text-align: right;
+  }
+  .global-segmented-weight-display .tracker-weight-display .weight-value {
+    font-size: 20px; /* Slightly smaller than main display but still prominent */
+  }
+
+  /* Integrated Pack All Button */
+  .tracker-pack-all-btn {
+    background: #27ae60 !important;
+    border: 1px solid rgba(255,255,255,0.2) !important;
+    width: auto !important;
+    height: 32px !important;
+    padding: 0 12px !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px !important;
+    border-radius: 8px !important;
+    cursor: pointer;
+    color: #fff !important;
+    letter-spacing: 0.5px;
+  }
+  .tracker-pack-all-btn.active {
+    background: var(--accent) !important;
+    border-color: var(--accent) !important;
+  }
+
+  .tracker-review-btn {
+    width: auto !important;
+    margin: 0 !important;
+    padding: 4px 10px !important;
+    font-size: 10px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    color: var(--accent) !important;
+    border-radius: 4px !important;
+    font-weight: 800 !important;
+    cursor: pointer;
+  }
+
+  /* Adjust marker for the new global bar */
+  .global-segmented-weight-display .bar-marker {
+    height: calc(100% + 10px); /* Extend slightly above/below the bar */
+    top: -5px;
+  }
+  .global-segmented-weight-display .marker-label {
+    top: -20px;
+  }
+
+  /* Global Progress Bar Legend */
+  .global-progress-legend {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 10px;
+    font-size: 10px;
+    color: #aaa;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .legend-color-box {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  #loader b {
+    display: inline-block;
+    animation: pulse 2.5s infinite;
+  }
+
+     scoped to .dashboard-hero (the title + subtitle + brand block
+     region) only — NOT the full dashboard panel — so the panel
+     chrome is already fully painted behind it. The previous
+     view-reveal-anim (Phase 60) was removed because it overlapped
+     the loader fade and produced a perceptible dark-frame gap; this
+     shorter + delayed version (0.3s duration, 0.15s delay) lets
+     the loader reach ~70% faded before the hero starts moving, so
+     the two motions are SEQUENTIAL not concurrent. The result is
+     a polished "settle" without re-introducing the dark-frame
+     risk. transform-origin: center top anchors the scale so the
+     hero grows DOWN toward the user (matching the loader's
+     "exhale outward" scale direction). Honours prefers-reduced-motion
+     (see the @media block at the bottom of this file). */
+  @keyframes dbHeroShellAnim {
+    from { opacity: 0.96; transform: scale(0.99); }
+    to   { opacity: 1;    transform: scale(1); }
+  }
+  .db-hero-shell-anim {
+    animation: dbHeroShellAnim 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+    transform-origin: center top;
+  }
+
+  .loader-content {
+    text-align: center;
+    color: #fff;
+    font-size: 1.2em;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+
+  .loader-message {
+    margin-top: 20px;
+    font-size: 1.1em;
+    color: var(--accent);
+  }
+
+  .loader-sub-message {
+    margin-top: 10px;
+    font-size: 0.8em;
+    color: #aaa;
+    opacity: 0.7;
+  }
+
+  #loader {
+    /* Phase 105 PR-N — mirror the .loader-overlay transition list
+       here so the #loader selector (more specific) carries the same
+       multi-property ramp. See the .loader-overlay docblock above
+       for the full rationale. */
+    transition:
+      opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      -webkit-backdrop-filter 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Spinner-ring is already defined in src/styles/Styles.html */
+.spinner-ring {
+  width: 50px;
+  height: 50px;
+  border: 3px solid rgba(255, 255, 255, 0.05);
+  border-top: 3px solid #3498db;
+  border-right: 3px solid #2ecc71;
+  border-bottom: 3px solid #e74c3c;
+  border-left: 3px solid #f1c40f;
+  border-radius: 50%;
+  margin: 0 auto 20px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}
+
+  .btn-spinner {
+    width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite;
+    display: inline-block; vertical-align: middle;
+  }
+
+  .header-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-top: 2px solid var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    display: inline-block;
+    margin-left: 10px;
+    vertical-align: middle;
+  }
+
+  /* Step Container — MOVED to src/onboarding/Onboarding_Shell.html in
+     Phase 102 PR-N. The Shell is the canonical wrapper for the 4
+     wizard step files + the dashboard + the post-mission stepper, so
+     the rule is in scope before any .setup-step markup is rendered.
+     The tabFadeIn keyframe (defined nearby in this file) stays here
+     because it’s shared with other tab-transitions. Cross-reference:
+     ARCHITECTURE.md §11.1 Phase 102 PR-N row + AGENTS.md §CRITICAL. */
+
+  .step-overlay {
+    position: absolute;
+    top: -10px; left: -10px; right: -10px; bottom: -10px;
+    background: rgba(30, 30, 30, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    border-radius: 15px;
+    backdrop-filter: blur(2px);
+  }
+
+  #gps-btn, #clear-loc-btn {
+    transition: all 0.2s ease;
+    display: inline-block;
+  }
+  #gps-btn:hover, #clear-loc-btn:hover { opacity: 1 !important; transform: scale(1.15); }
+
+  .pulsing-gps {
+    animation: pulse-gps 1.2s infinite ease-in-out;
+    pointer-events: none;
+    opacity: 1 !important;
+  }
+
+   Dashboard Hero — D.9 PR-N (Details toggle)
+   ════════════════════════════════════════════════════════════════════════════════ */
+.dashboard-chip-toggle {
+  cursor: pointer;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.18);
+  transition: all 0.15s ease;
+}
+.dashboard-chip-toggle:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.40); }
+.dashboard-chip-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.dashboard-chip-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.dashboard-chip-toggle .caret { display: inline-block; transition: transform 0.15s ease; margin-left: 4px; font-size: 10px; }
+.dashboard-chip-toggle[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.hero-details-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; animation: heroDetailsFadeIn 150ms ease-out; }
+.hero-details-row[hidden] { display: none; }
+@keyframes heroDetailsFadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .hero-details-row { animation: none; } }
+
+/* ════════════════════════════════════════════════════════════════════════════════
+   Dashboard Hero — D.10 PR-N (More-actions dropdown)
+   ════════════════════════════════════════════════════════════════════════════════ */
+.dashboard-hero-more { position: relative; display: inline-flex; }
+.dashboard-hero-more-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 900;
+  justify-content: center;
+  line-height: 1;
+}
+.dashboard-hero-more-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.dashboard-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 200px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
+  padding: 6px;
+  z-index: 100;
+  animation: dropdownFadeIn 100ms ease-out;
+}
+.dashboard-dropdown-menu[hidden] { display: none; }
+@keyframes dropdownFadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.dashboard-dropdown-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  background: transparent;
+  border: 0;
+  color: var(--text-primary, #f8fafc);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  font-family: inherit;
+}
+.dashboard-dropdown-item:hover, .dashboard-dropdown-item:focus { background: rgba(255, 255, 255, 0.08); outline: none; }
+.dashboard-dropdown-item:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px; }
+.dashboard-dropdown-item[hidden] { display: none; }
+
+/* ════════════════════════════════════════════════════════════════════════════════
+   Dashboard — D.11 PR-N (Trip History widget, replaces RecentActivity + LastAdventure)
+   ════════════════════════════════════════════════════════════════════════════════ */
+.trip-history-widget .w-title { color: var(--palette-warning, #f59e0b); }
+.trip-history-widget .thw-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.thw-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.thw-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  /* translateY matches dashboard's vertical-lift language (QuickActionWidget
+     + LifetimeStatsWidget use translateY(-2px)). */
+  transform: translateY(-2px);
+}
+.thw-item.featured {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(6, 182, 212, 0.04));
+  border-color: rgba(245, 158, 11, 0.2);
+  border-left: 3px solid var(--palette-warning, #f59e0b);
+  /* padding-left: 9px (instead of 12px) so the 3px border-left + 9px padding
+     = 12px total chrome, matching regular .thw-item's 12px padding-left.
+     Without this compensation, featured content renders 3px right of
+     regular items. */
+  padding: 14px 14px 14px 9px;
+}
+.thw-item.featured .thw-name { font-weight: 700; font-size: 13px; }
+.thw-ico {
+  font-size: 18px;
+  line-height: 1.2;
+  flex-shrink: 0;
+  width: 24px;
+  text-align: center;
+}
+.thw-body { flex: 1; min-width: 0; }
+.thw-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary, #f8fafc);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thw-meta {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 2px;
+}
+.thw-time {
+  font-size: 10px;
+  color: var(--text-tertiary, #64748b);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.thw-empty-body { text-align: center; padding: 20px 16px; }
+.thw-empty-text {
+  color: var(--text-secondary, #94a3b8);
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 0 auto 16px;
+  max-width: 320px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .thw-item { transition: none; }
+  .thw-item:hover { transform: none; }
+}
+
+/* Weather animations & pulse (PR-S.1) */
+.wx-anim { display: inline-block; transform-origin: center; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .wx-anim { animation: none !important; } }
+@keyframes wx-sun-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes wx-sun-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@keyframes wx-cloud-drift { 0%,100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+@keyframes wx-rain-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+@keyframes wx-snow-fall { 0%,100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+@keyframes wx-storm-flash { 0%,92%,100% { filter: none; } 94%,98% { filter: drop-shadow(0 0 6px #fbbf24) brightness(1.3); } }
+@keyframes wx-moon-glow { 0%,100% { filter: drop-shadow(0 0 2px rgba(167,139,250,0.4)); } 50% { filter: drop-shadow(0 0 8px rgba(167,139,250,0.8)); } }
+@keyframes wx-star-twinkle { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.88); } }
+.wx-anim[data-anim="sun"]   { animation: wx-sun-pulse 3.2s ease-in-out infinite; }
+.wx-anim[data-anim="clear"] { animation: wx-sun-spin 14s linear infinite; }
+.wx-anim[data-anim="cloud"] { animation: wx-cloud-drift 4s ease-in-out infinite; }
+.wx-anim[data-anim="rain"]  { animation: wx-rain-bob 1.6s ease-in-out infinite; }
+.wx-anim[data-anim="snow"]  { animation: wx-snow-fall 3s ease-in-out infinite; }
+.wx-anim[data-anim="storm"] { animation: wx-storm-flash 4.5s ease-in-out infinite; }
+.wx-anim[data-anim="moon"]  { animation: wx-moon-glow 4s ease-in-out infinite; }
+.wx-anim[data-anim="star"]  { animation: wx-star-twinkle 3.5s ease-in-out infinite; }
+
+  * active-trip banner duplicated these under a .dashboard-active-trip-banner
+  * scope in DashboardView.html, which drifted from the mockup. They now live
+  * here so any component using globalBadge()/globalIconSpan() renders
+  * identically. Keep this block in sync with proposal/dashboard_mockup.html. */

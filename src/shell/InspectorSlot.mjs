@@ -320,12 +320,47 @@ if (typeof window !== 'undefined') {
   // P5.6 — Panel-as-modal path. Opens any registered panel as a
   // full-screen shared-modal overlay via globalShowSharedModal.
   // Usage: globalShowPanel('preferences') / globalShowPanel('map', { lat, lon })
+  // Also handles alias remapping (mirrors mountPanel) and deployed-mode
+  // inline panels (at-insp-* elements in ActiveTripView).
   window.globalShowPanel = function globalShowPanel(panelId, props) {
     if (!panelId) return;
+    // Alias support (mirrors mountPanel).
+    if (panelId === 'history') panelId = 'trip-history';
+    if (panelId === 'gear') panelId = 'gear-closet';
     var insp = window.globalRightInspector;
     if (!insp) return;
     var panel = insp.getPanel(panelId);
     if (!panel) {
+      // Deployed-mode inline panels: when the panel isn't registered,
+      // check if there's a corresponding at-insp-<id> element in the
+      // DOM (ActiveTripView's inline inspector panels). If found, show
+      // it and hide the others — avoids console warnings for deployed
+      // rail tabs while keeping the inline panel UX correct.
+      var panelIdToShow = panelId;
+      // Journal uses a different pattern (data-panel-name instead of id).
+      if (panelIdToShow === 'journal') {
+        var journalPanel = document.querySelector('[data-panel-name="journal"]');
+        if (journalPanel) {
+          var inspContainer = document.querySelector('.at-inspector') || document.getElementById('shell-inspector');
+          if (inspContainer) {
+            var allInlinePanels = inspContainer.querySelectorAll('.at-insp-panel, [data-panel-name]');
+            for (var ji = 0; ji < allInlinePanels.length; ji++) allInlinePanels[ji].hidden = true;
+          }
+          journalPanel.hidden = false;
+          return;
+        }
+      } else {
+        var panelEl = document.getElementById('at-insp-' + panelIdToShow);
+        if (panelEl) {
+          var container = panelEl.closest('.at-inspector') || document.getElementById('shell-inspector');
+          if (container) {
+            var allPanels = container.querySelectorAll('.at-insp-panel');
+            for (var i = 0; i < allPanels.length; i++) allPanels[i].hidden = true;
+          }
+          panelEl.hidden = false;
+          return;
+        }
+      }
       console.warn('[globalShowPanel] panel not registered: ' + panelId);
       return;
     }
