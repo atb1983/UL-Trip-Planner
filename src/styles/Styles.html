@@ -1514,6 +1514,10 @@ body {
     repeating-linear-gradient(0deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 28px),
     repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 1px, transparent 1px, transparent 28px);
 }
+.insp-hero::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(15,23,42,0.35) 0%, rgba(15,23,42,0.15) 40%, rgba(15,23,42,0.72) 100%);
+}
 .insp-content { position: relative; z-index: 1; }
 .insp-tag { display: inline-block; padding: 3px 9px; border-radius: 99px; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.20); font-size: 9px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: #fff; margin-bottom: 8px; }
 .insp-title { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 22px; line-height: 1.15; margin: 0 0 6px; color: #fff; }

@@ -640,10 +640,12 @@ function globalMountTopbar(container) {
       if (sunEl && times.sunrise) {
         const span = sunEl.querySelector('span:last-child');
         if (span) span.textContent = times.sunrise;
+        sunEl.style.display = '';
       }
       if (setEl && times.sunset) {
         const span = setEl.querySelector('span:last-child');
         if (span) span.textContent = times.sunset;
+        setEl.style.display = '';
       }
     }
   } catch (_) { /* swallow */ }
@@ -652,35 +654,42 @@ function globalMountTopbar(container) {
     // panel. Shows the resolved home base name (or coordinates), plus the
     // temperature when weather data is available. Falls back to a
     // "Set home base" call-to-action when no location is configured.
-    const locEl = container.querySelector('#topbar-location');
-    if (locEl) {
-      // Location badge is always shown — either the resolved home base or
-      // the "Set home base" CTA (mockup parity: topbar always offers a
-      // location entry point).
-      locEl.style.display = '';
-      const span = locEl.querySelector('span:last-child');
-      let loc = '';
-      try {
-        var homedLoc = _resolveHomeCoords();
-        if (homedLoc && homedLoc.name) loc = homedLoc.name;
-        else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
-          loc = homedLoc.lat.toFixed(2) + ', ' + homedLoc.lon.toFixed(2);
-        }
-      } catch (_) { /* best-effort */ }
+      const locEl = container.querySelector('#topbar-location');
+      if (locEl) {
+        // Location badge is always shown — either the resolved home base or
+        // the "Set home base" CTA (mockup parity: topbar always offers a
+        // location entry point).
+        locEl.style.display = '';
+        const span = locEl.querySelector('span:last-child');
+        let loc = '';
+        let hasRealName = false;
+        try {
+          var homedLoc = _resolveHomeCoords();
+          if (homedLoc && homedLoc.name) {
+            loc = homedLoc.name;
+            hasRealName = true;
+          } else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
+            // No human-readable name → fall back to a short coordinate pair
+            // (1 decimal: "38.9, -3.9"), never the full precision.
+            loc = homedLoc.lat.toFixed(1) + ', ' + homedLoc.lon.toFixed(1);
+          }
+        } catch (_) { /* best-effort */ }
 
-      // If a human-readable place name is present, never also show raw
-      // lat/lon. Some setters persist the name as "City, Country · 48.21,
-      // 16.37" (or with °N/°E) — strip any trailing coordinate suffix so
-      // the badge reads "📍 City, Country" cleanly.
-      try {
-        loc = String(loc).trim();
-        const coordSuffix = /\s*[·|,\-]?\s*-?\d{1,3}(?:\.\d+)?\s*°?\s*[NSns]?\s*[,·]?\s*-?\d{1,3}(?:\.\d+)?\s*°?\s*[EWew]?\s*$/;
-        const hasLetters = /[A-Za-z\u00C0-\u024F]/.test(loc);
-        if (hasLetters) {
-          const stripped = loc.replace(coordSuffix, '').replace(/[·,\s]+$/, '').trim();
-          if (stripped && /[A-Za-z\u00C0-\u024F]/.test(stripped)) loc = stripped;
-        }
-      } catch (_) { /* best-effort */ }
+        // If a human-readable place name is present, never also show raw
+        // lat/lon. Some setters persist the name as "City, Country · 48.21,
+        // 16.37" (or with °N/°E) — strip any trailing coordinate suffix so
+        // the badge reads "📍 City, Country" cleanly.
+        try {
+          loc = String(loc).trim();
+          if (hasRealName) {
+            const coordSuffix = /\s*[·|,\-]?\s*-?\d{1,3}(?:\.\d+)?\s*°?\s*[NSns]?\s*[,·]?\s*-?\d{1,3}(?:\.\d+)?\s*°?\s*[EWew]?\s*$/;
+            const hasLetters = /[A-Za-z\u00C0-\u024F]/.test(loc);
+            if (hasLetters) {
+              const stripped = loc.replace(coordSuffix, '').replace(/[·,\s]+$/, '').trim();
+              if (stripped && /[A-Za-z\u00C0-\u024F]/.test(stripped)) loc = stripped;
+            }
+          }
+        } catch (_) { /* best-effort */ }
 
       // Append temperature if the temp chip resolved a value.
       let tempTxt = '';

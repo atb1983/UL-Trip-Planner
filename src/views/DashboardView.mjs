@@ -5,16 +5,18 @@
  * Owns the shell's canvas slot via globalShellRegistry. Mounts:
  *   1. The WelcomeHero block from proposal/dashboard_mockup.html
  *      (time-of-day greeting + sub-quote + 5 meta chips + 3 actions).
- *   2. A 3-col responsive widget grid containing (6 widgets total):
- *      - QuickActionWidget   (CTA card — opens Trip Designer)
+ *   2. A responsive widget grid containing:
  *      - ConditionsWidget    (live weather preview + empty state)
  *      - LastAdventureWidget (most recent trip card + empty state)
- *      - InspirationWidget   (curated featured gradient card · span 2)
+ *      - InspirationWidget   (curated featured gradient card)
  *      - LifetimeStatsWidget (4 stat rows: distance/elevation/longest/weight)
- *      - RecentActivityWidget (activity feed with empty-state CTA)
+ *      - TripHistoryWidget   (consolidates Recent Activity + Last Adventure)
+ *      - TipsWidget          (onboarding cards)
+ *      - SponsorWidget       (support card)
+ *      - TripPrepWidget / TripQuickWidget (active-trip state)
  *
  * Widget SRP: each widget is its own file (SRP + OCP per roadmap line
- * 223-228). Adding a 7th widget = drop a new .mjs file + 1-line call
+ * 223-228). Adding a widget = drop a new .mjs file + 1-line call
  * in the orchestrator below + 1 include in index-shell.html.
  *
  * Mount contract:
@@ -22,7 +24,6 @@
  *     - props.dateHour (number 0-23): overrides new Date().getHours() for tests
  *     - props.stats (object): overrides localStorage reads ({ tripsCount, totalKm, level })
  *     - props.locale ('en'|'es'): default: detectLocale()
- *     - props.quickActionDrafts (number): override TripLogsRepository.getDrafts()
  *
  * Internationalization: walks [data-i18n] elements and reads
  * window.i18nDict[key][currentLocale]. The i18nDict literal lives in
@@ -36,8 +37,9 @@
  *   - Auto-registers itself with globalShellRegistry at module init.
  *
  * Tests: src/views/DashboardView.tests.js
- *         src/views/widgets/{QuickActionWidget,ConditionsWidget,LastAdventureWidget,
- *                            InspirationWidget,LifetimeStatsWidget,RecentActivityWidget}.tests.js
+ *         src/views/widgets/{ConditionsWidget,LastAdventureWidget,
+ *                            InspirationWidget,LifetimeStatsWidget,TripHistoryWidget,
+ *                            TipsWidget,SponsorWidget,TripPrepWidget,TripQuickWidget}.tests.js
  */
 
 // ─── Templates ──────────────────────────────────────────────────────────────
@@ -67,10 +69,6 @@ var HERO_TEMPLATE = `
       <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder">GOOD DAY, SCOUT</h1>
       <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard"></p>
         <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
-          <span class="dashboard-chip ok" aria-label="Tracker online">
-            <span class="dot" aria-hidden="true"></span>
-            <span data-i18n="dashboard.hero.chip.tracker"></span>
-          </span>
           <span class="dashboard-chip dashboard-dist-chip">
             <span class="emoji" aria-hidden="true">🏔️</span>
             <span class="num" data-bind="total-km">0</span>
@@ -99,18 +97,6 @@ var HERO_TEMPLATE = `
                 aria-label="Plan your first trip — opens Trip Designer">
           <span data-i18n="dashboard.hero.action.planFirst"></span>
         </button>
-        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-trip-cta" id="dashboard-btn-plan-next" hidden
-                aria-label="Plan next trip — opens Trip Designer">
-          <span data-i18n="dashboard.hero.action.planNext"></span>
-        </button>
-      <div class="dashboard-hero-more">
-        <button type="button" class="dashboard-qa-btn dashboard-hero-more-btn" id="dashboard-hero-more-btn" aria-label="More actions" aria-haspopup="menu" aria-expanded="false">⋯</button>
-        <div class="dashboard-dropdown-menu" id="dashboard-hero-more-menu" role="menu" hidden>
-          <button type="button" class="dashboard-dropdown-item" role="menuitem" id="dashboard-btn-resume"><span data-i18n="dashboard.hero.action.resume"></span></button>
-          <button type="button" class="dashboard-dropdown-item" role="menuitem" id="dashboard-btn-import"><span data-i18n="dashboard.hero.action.import"></span></button>
-        </div>
-      </div>
-      <button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize" style="margin-left:8px">⚙️</button>
     </div>
   </div>
 </section>
@@ -129,7 +115,6 @@ var HERO_TEMPLATE = `
 var WIDGET_GRID_TEMPLATE = `
 <div class="dashboard-widget-grid" id="dashboard-widget-grid">
   <div class="dashboard-widget-row">
-    <div id="slot-quick-action" data-widget-cat="gear activity"></div>
     <div id="slot-conditions" data-widget-cat="cond"></div>
     <div id="slot-last-adventure" data-widget-cat="activity"></div>
   </div>
@@ -138,10 +123,9 @@ var WIDGET_GRID_TEMPLATE = `
     <div id="slot-stats" data-widget-cat="gear activity"></div>
     <div id="slot-history" data-widget-cat="cond activity"></div>
   </div>
-  <div class="dashboard-widget-row feature-row dashboard-trip-prep-row" data-widget-cat="activity" hidden>
+  <div class="dashboard-widget-row dashboard-trip-prep-row" data-widget-cat="activity" hidden>
     <div id="slot-trip-prep" class="widget featured" data-widget-cat="activity"></div>
     <div id="slot-trip-quick" class="widget featured" data-widget-cat="activity"></div>
-    <div id="slot-trip-spacer"></div>
   </div>
   <div class="dashboard-widget-row dashboard-tips-row">
     <div id="slot-tips" data-widget-cat="gear activity cond"></div>
@@ -557,7 +541,6 @@ function globalMountDashboardView(canvasEl, props) {
   const tripChip = heroRoot.querySelector('.dashboard-trip-chip');
   const distChip = heroRoot.querySelector('.dashboard-dist-chip');
   const planCta = heroRoot.querySelector('#dashboard-btn-plan-new');
-  const planNext = heroRoot.querySelector('#dashboard-btn-plan-next');
   const planFirstCta = heroRoot.querySelector('#dashboard-btn-plan-first');
   if (atActive) {
     if (isEl(tripChip)) {
@@ -650,28 +633,18 @@ function globalMountDashboardView(canvasEl, props) {
   }
 
   // ── Consolidated CTA visibility (mutual exclusion) ─────────────────
-  // Exactly ONE primary CTA is visible based on priority:
-  //   1. New user → "Plan Your First Trip" (#dashboard-btn-plan-first)
-  //   2. Active trip → "Plan Next Trip"      (#dashboard-btn-plan-next)
-  //   3. Has history or default → "Plan New Trip" (#dashboard-btn-plan-new)
-  // The 
-  // `hidden` attribute on each button is set explicitly to prevent
-  // the previous two-block race where both plan-first and plan-next
-  // could be visible simultaneously (the old approach scattered CTA
-  // logic across the active-trip swap block and scenario-chip block).
+  // Exactly ONE primary CTA is visible:
+  //   • New user (no stored trips) → "Plan Your First Trip" (#dashboard-btn-plan-first)
+  //   • Everyone else (has history, default, or an active trip)
+  //     → "Plan New Trip" (#dashboard-btn-plan-new)
+  // The "Plan Next Trip" button was removed. The `hidden` attribute on each
+  // button is set explicitly to prevent both CTAs showing simultaneously.
   if (isNewUser) {
     if (isEl(planFirstCta)) planFirstCta.hidden = false;
     if (isEl(planCta)) planCta.hidden = true;
-    if (isEl(planNext)) planNext.hidden = true;
-  } else if (atActive) {
-    if (isEl(planFirstCta)) planFirstCta.hidden = true;
-    if (isEl(planCta)) planCta.hidden = true;
-    if (isEl(planNext)) planNext.hidden = false;
   } else {
-    // has-history or default (normal returning user with no active trip)
     if (isEl(planFirstCta)) planFirstCta.hidden = true;
     if (isEl(planCta)) planCta.hidden = false;
-    if (isEl(planNext)) planNext.hidden = true;
   }
 
   // Wire hero action buttons.
@@ -828,29 +801,7 @@ function globalMountDashboardView(canvasEl, props) {
   // inject deterministic data without faking localStorage / services.
   //
   // The orchestrator hands each widget the same locale the hero used,
-  // so locale toggling (en ↔ es) propagates uniformly. Drafts count
-  // is read defensively from window.TripLogsRepository and passed to
-  // QuickActionWidget as a prop override.
-  let quickActionDrafts = props.quickActionDrafts;
-  if (typeof quickActionDrafts !== 'number') {
-    try {
-      const draft = globalGetDesignerDraft();
-      if (draft) quickActionDrafts = 1;
-    } catch (_) { /* leave undefined → widget falls back to 0 */ }
-  }
-
-  if (typeof window.mountQuickActionWidget === 'function') {
-    try {
-      window.mountQuickActionWidget(
-        canvasEl.querySelector('#slot-quick-action'),
-        { locale: locale, draftsCount: quickActionDrafts }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] QuickActionWidget mount failed:', e && e.message);
-      }
-    }
-  }
+  // so locale toggling (en ↔ es) propagates uniformly.
   if (typeof window.mountConditionsWidget === 'function') {
     try {
       window.mountConditionsWidget(
@@ -1056,9 +1007,6 @@ function globalUnmountDashboardView(canvasEl) {
   // Defensive: call each widget's unmount before clearing the canvas
   // (their slots disappear with the innerHTML wipe, but explicit
   // unmount gives widgets a chance to clean up timers / listeners).
-  if (typeof window.unmountQuickActionWidget === 'function') {
-    try { window.unmountQuickActionWidget(canvasEl.querySelector('#slot-quick-action')); } catch (_) {}
-  }
   if (typeof window.unmountConditionsWidget === 'function') {
     try { window.unmountConditionsWidget(canvasEl.querySelector('#slot-conditions')); } catch (_) {}
   }

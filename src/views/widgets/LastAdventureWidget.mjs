@@ -48,20 +48,6 @@
       '</div>' +
     '</div>';
 
-  var EMPTY_TEMPLATE =
-    '<div class="widget last-adventure-widget empty" role="region" aria-labelledby="last-adventure-empty-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">🥾</span>' +
-        '<span class="w-title" id="last-adventure-empty-title" data-i18n="dashboard.widget.lastAdventure.title"></span>' +
-      '</div>' +
-      '<div class="last-adventure-empty-body">' +
-        '<p class="last-adventure-empty-text" data-i18n="dashboard.widget.lastAdventure.empty"></p>' +
-        '<button type="button" class="dashboard-qa-btn dashboard-qa-primary" id="last-adventure-empty-cta" aria-label="Plan your first trip">' +
-          '<span data-i18n="dashboard.widget.lastAdventure.emptyCta"></span>' +
-        '</button>' +
-      '</div>' +
-    '</div>';
-
   // ─── i18n walker (flat-only, mirrors sibling widgets) ─────────────────
   function applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
@@ -140,27 +126,11 @@
     var trip = (props && props.items && props.items.length) ? props.items[0] : getMostRecentTrip();
 
     if (!trip) {
-      slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
-      var ctaBtn = slotEl.querySelector('#last-adventure-empty-cta');
-      if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
-        ctaBtn.addEventListener('click', function () {
-          if (typeof window === 'undefined') return;
-          var changed = false;
-          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-            try { changed = window.globalShellMode.set('designing'); } catch (e) {
-              if (window.console && window.console.warn) {
-                window.console.warn('[LastAdventureWidget] shellMode.set("designing") failed:', e && e.message);
-              }
-            }
-          }
-          if (!changed) {
-            var canvasEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById('shell-canvas') : null;
-            if (canvasEl && typeof window.globalMountTripDesignerView === 'function') {
-              window.globalMountTripDesignerView(canvasEl);
-            }
-          }
-        });
-      }
+      // No trips yet — hide the widget entirely (leave the slot empty) so
+      // the grid doesn't show a placeholder card. The hero's
+      // "PLAN YOUR FIRST TRIP" CTA + TripHistory's empty state already
+      // cover the new-user entry point.
+      slotEl.innerHTML = '';
       return;
     }
 

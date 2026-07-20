@@ -78,6 +78,12 @@
         '<span class="w-emoji" aria-hidden="true">✨</span>' +
         '<span class="w-title" id="insp-widget-title" data-i18n="dashboard.widget.inspiration.title"></span>' +
         '<span class="w-meta" data-i18n="dashboard.widget.inspiration.meta"></span>' +
+        '<span class="widget-actions">' +
+          '<button type="button" class="widget-action-btn insp-refresh-btn" id="insp-refresh-btn" ' +
+                  'title="Refresh inspiration" aria-label="Refresh inspiration">🔄</button>' +
+          '<button type="button" class="widget-action-btn insp-settings-btn" id="insp-settings-btn" ' +
+                  'title="Inspiration settings" aria-label="Inspiration settings">⚙️</button>' +
+        '</span>' +
       '</div>' +
       '<div class="insp-hero" id="insp-hero-root">' +
         '<div class="insp-content">' +
@@ -245,6 +251,106 @@
     return formatPlace(pick);
   }
 
+  // ─── Global inspiration adapter ─────────────────────────────────────
+  // The dashboard hero reuses the rich, real-data pipeline from the global
+  // Component_Inspiration (favourites + discovery places + astro/moon events +
+  // golden-hour + weighted-random activity ideas) instead of rendering its own
+  // poverty-stricken "favourite name" card. globalGenerateInspiration() builds
+  // the choice and (since P-) fires onChoice(choice) with the resolved object.
+  // We adapt that choice into the dashboard's .insp-hero / .insp-tag /
+  // .insp-title / .insp-sub structure and set the hero background image.
+  function applyGlobalChoice(slotEl, choice) {
+    if (!slotEl || !choice) return;
+
+    // Strip the highlight spans from choice.text into plain copy so the
+    // dashboard .insp-sub <p> stays readable (the legacy card relies on the
+    // insp-highlight-* spans for color; the dashboard hero uses a single
+    // muted sub-line). Collapse the leading "Hey! " chatter too.
+    function _plainText(html) {
+      if (!html) return '';
+      var tmp = String(html)
+        .replace(/<span class="insp-highlight-[^"]*">/g, '')
+        .replace(/<\/span>/g, '')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+        .replace(/^Hey!\s*/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return tmp;
+    }
+
+    // Tag: keep the human badge (e.g. "🌑 NEW MOON — DARK SKY"). Fall back to
+    // a generic ✨ line so the hero never renders an empty tag.
+    var tag = (choice.badge || '').trim() || '✨ Daily inspiration';
+
+    // Title: prefer the destination name (split off the country/region tail).
+    var placeName = choice.place && choice.place.name ? choice.place.name : '';
+    var title = placeName.split(',')[0].trim() || _plainText(choice.text).slice(0, 40);
+
+    // Sub: the de-markedup inspiration copy.
+    var sub = _plainText(choice.text);
+    if (!sub) {
+      sub = placeName ? ('Wanna explore ' + placeName + '?') : 'A fresh idea is ready for you.';
+    }
+
+    var setText = function (sel, val) {
+      var el = slotEl.querySelector('[data-bind="' + sel + '"]');
+      if (el) el.textContent = String(val || '');
+    };
+    setText('insp-tag', tag);
+    setText('insp-title', title);
+    setText('insp-sub', sub);
+
+    // Hero background image (mirrors the mount() image layer so gradients
+    // still vignette the photo). Choice.img is already escaped by the
+    // renderer, but re-quote " defensively for the url() context.
+    var heroEl = slotEl.querySelector('#insp-hero-root');
+    var imgUrl = choice.img || '';
+    if (heroEl && imgUrl) {
+      heroEl.style.setProperty(
+        'background-image',
+        'url("' + String(imgUrl).replace(/"/g, '%22') + '"), linear-gradient(135deg, rgba(0,0,0,0.10) 0%, rgba(0,0,0,0.55) 100%), radial-gradient(circle at 30% 30%, rgba(167,139,250,0.25) 0%, transparent 60%), radial-gradient(circle at 80% 70%, rgba(6,182,212,0.25) 0%, transparent 60%)'
+      );
+      heroEl.style.setProperty('background-size', 'cover, auto, auto, auto');
+      heroEl.style.setProperty('background-position', 'center, 0 0, 0 0, 0 0');
+    }
+
+    // CTA → reuse the global "plan this trip" bridge (pre-fills the setup
+    // wizard with choice.place then opens it). The global __startInspirationTrip
+    // already reads window.__lastInspirationChoice, which the renderer sets.
+    var ctaBtn = slotEl.querySelector('#insp-widget-cta');
+    if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
+      // Replace any prior listener by cloning (idempotent re-adapt).
+      var fresh = ctaBtn.cloneNode(true);
+      if (ctaBtn.parentNode) ctaBtn.parentNode.replaceChild(fresh, ctaBtn);
+      fresh.addEventListener('click', function () {
+        try {
+          if (typeof window.__startInspirationTrip === 'function') {
+            window.__startInspirationTrip();
+            return;
+          }
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('favourites');
+        } catch (_) { /* best-effort */ }
+      });
+    }
+  }
+
+  // Kick off the global inspiration pipeline and adapt the result into the
+  // dashboard hero. Falls back silently to mount()'s own favourite/curated
+  // card if the global is unavailable or returns no choice.
+  function hydrateFromGlobal(slotEl, force) {
+    if (!slotEl || typeof window.globalGenerateInspiration !== 'function') return;
+    try {
+      window.globalGenerateInspiration(
+        !!window.lastApiResult,
+        !!force,
+        null,
+        function (choice) { applyGlobalChoice(slotEl, choice); }
+      );
+    } catch (_) { /* best-effort */ }
+  }
+
   // ─── Mount ─────────────────────────────────────────────────────────────
   function mountInspirationWidget(slotEl, props) {
     if (!slotEl) return;
@@ -294,6 +400,37 @@
         } catch (_) { /* best-effort */ }
       });
     }
+
+    // P-: Wire the refresh button → re-roll the global inspiration pipeline
+    // and re-adapt the result into this hero (force=true bypasses the cache).
+    var refreshBtn = slotEl.querySelector('#insp-refresh-btn');
+    if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
+      refreshBtn.addEventListener('click', function () {
+        try {
+          refreshBtn.setAttribute('aria-busy', 'true');
+          setTimeout(function () { refreshBtn.removeAttribute('aria-busy'); }, 2500);
+          hydrateFromGlobal(slotEl, true);
+        } catch (_) { /* best-effort */ }
+      });
+    }
+
+    // P-: Wire the settings gear → open the Preferences dialog on the
+    // inspiration section (mirrors the legacy FloatingInspiration behavior).
+    var settingsBtn = slotEl.querySelector('#insp-settings-btn');
+    if (settingsBtn && typeof settingsBtn.addEventListener === 'function') {
+      settingsBtn.addEventListener('click', function () {
+        try {
+          if (typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal('inspiration');
+          }
+        } catch (_) { /* best-effort */ }
+      });
+    }
+
+    // P-: Hydrate the hero from the global inspiration pipeline. The initial
+    // favourite/curated card (above) renders instantly; this overlays the
+    // richer real-data choice once the pipeline resolves (cache or RPC).
+    hydrateFromGlobal(slotEl, false);
   }
 
   function unmountInspirationWidget(slotEl) {
