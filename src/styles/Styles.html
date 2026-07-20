@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-20T10:16:43.113Z
+  Generated: 2026-07-20T11:44:07.454Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -1060,38 +1060,125 @@ body {
 <!-- ── toast ──────────────────────────────────── -->
 <style>
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-/* Toast Notification */
-    .toast-notification {
-      position: fixed;
-      bottom: 140px;
-      left: 50%;
-      transform: translateX(-50%) translateY(30px);
-      background: #27ae60;
-      color: white;
-      padding: 42px 84px;
-      border-radius: 90px;
-      font-weight: 800;
-      font-size: 40px;
-      letter-spacing: 1px;
-      /* Phase 24 PR-N13: bumped from 10002 → 200000 so the "Copied!"
-         / "Bug report sent" / etc. toasts render ABOVE the
-    .toast-notification.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-    /* P8.2 — Standardized toast type variants. */
-    .toast-notification.toast-ready {
-      background: linear-gradient(135deg, #3498db, #2980b9);
-    }
-    .toast-notification.toast-success {
-      background: linear-gradient(135deg, #2ecc71, #27ae60);
-    }
-    .toast-notification.toast-error {
-      background: linear-gradient(135deg, #e74c3c, #c0392b);
-    }
-    .toast-notification.toast-warn {
-      background: linear-gradient(135deg, #f39c12, #e67e22);
-    }
+/* Toast Notification — compact glass card, bottom-center, per-variant accent. */
+.toast-notification {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  z-index: 200000; /* above floating widgets / modals */
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(17, 26, 46, 0.92);
+  color: var(--text-primary, #f8fafc);
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.1));
+  border-left: 3px solid var(--accent, #06b6d4);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast-notification.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+.toast-notification .toast-icon {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 14px;
+  background: rgba(6, 182, 212, 0.16);
+  color: #67e8f9;
+}
+.toast-notification .toast-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.toast-notification .toast-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-primary, #f8fafc);
+}
+.toast-notification .toast-msg {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--text-secondary, #94a3b8);
+  margin-top: 1px;
+  word-break: break-word;
+}
+.toast-notification .toast-close {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.toast-notification .toast-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary, #f8fafc);
+}
+.toast-notification:focus-within {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+/* P8.2 — variant accents (icon + left bar per type). */
+.toast-notification.toast-ready {
+  border-left-color: #3b82f6;
+}
+.toast-notification.toast-ready .toast-icon {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+}
+.toast-notification.toast-success {
+  border-left-color: var(--success, #10b981);
+}
+.toast-notification.toast-success .toast-icon {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}
+.toast-notification.toast-error {
+  border-left-color: var(--critical, #ef4444);
+}
+.toast-notification.toast-error .toast-icon {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+.toast-notification.toast-warn {
+  border-left-color: var(--warning, #f59e0b);
+}
+.toast-notification.toast-warn .toast-icon {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-notification {
+    transition: opacity 0.15s ease;
+    transform: translateX(-50%);
+  }
+  .toast-notification.show {
+    transform: translateX(-50%);
+  }
+}
 </style>
 
 <!-- ── skeleton ──────────────────────────────────── -->

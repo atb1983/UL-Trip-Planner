@@ -1389,7 +1389,32 @@
     };
   }
 
+  const _TOAST_META = {
+    info:    { icon: 'ℹ️', label: 'Heads up' },
+    ready:   { icon: '📡', label: 'Status' },
+    success: { icon: '✅', label: 'Success' },
+    error:   { icon: '⚠️', label: 'Error' },
+    warn:    { icon: '⚠️', label: 'Warning' }
+  };
+
   function globalShowToast(message, type = 'info', duration = 3500) {
+    // Support both (message, type, duration) and (title, message, options)
+    // call shapes so legacy + new callers both resolve.
+    let title, body, variant, ms;
+    if (typeof type === 'object' && type !== null) {
+      variant = type.variant || 'info';
+      ms = type.duration || 3500;
+      title = message;
+      body = type.message || '';
+    } else {
+      variant = (type === 'ready' || type === 'success' || type === 'error' || type === 'warn') ? type : 'info';
+      ms = duration || 3500;
+      body = message;
+    }
+    const meta = _TOAST_META[variant] || _TOAST_META.info;
+    const label = body ? (title || meta.label) : meta.label;
+    const text = body || title || message || '';
+
     let toast = document.getElementById('app-toast');
     if (!toast) {
       toast = document.createElement('div');
@@ -1397,16 +1422,28 @@
       document.body.appendChild(toast);
     }
 
-    // Apply specialized styling based on toast type
-    toast.className = 'toast-notification';
-    if (type === 'ready') toast.classList.add('toast-ready');
-    else if (type === 'success') toast.classList.add('toast-success');
-    else if (type === 'error') toast.classList.add('toast-error');
+    toast.className = 'toast-notification toast-' + variant;
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.innerHTML =
+      '<span class="toast-icon" aria-hidden="true">' + meta.icon + '</span>' +
+      '<span class="toast-body">' +
+        '<span class="toast-title">' + String(label) + '</span>' +
+        '<span class="toast-msg">' + String(text) + '</span>' +
+      '</span>' +
+      '<button type="button" class="toast-close" aria-label="Dismiss">✕</button>';
 
-    toast.innerHTML = `🚀 ${message}`;
+    const dismiss = () => toast.classList.remove('show');
+    const closeBtn = toast.querySelector('.toast-close');
+    if (closeBtn) closeBtn.addEventListener('click', dismiss);
+
+    // Force reflow so the entrance transition runs on repeated calls.
+    void toast.offsetWidth;
     toast.classList.add('show');
-    // Auto-hide after duration
-    setTimeout(() => toast.classList.remove('show'), duration);
+    clearTimeout(toast._hideTimer);
+    toast._hideTimer = setTimeout(dismiss, ms);
+    toast.onmouseenter = () => clearTimeout(toast._hideTimer);
+    toast.onmouseleave = () => { toast._hideTimer = setTimeout(dismiss, ms); };
   }
   window.globalShowToast = globalShowToast;
 

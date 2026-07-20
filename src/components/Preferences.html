@@ -5,7 +5,7 @@
    * live in src/components/PluginsManager.html's standalone modal.
    *
    * Sections (side-nav):
-   *   - 🎨 Preferences   Activities / Units / Ultralight / History toggles.
+   *   - 🎨 Preferences   Activities / Units / Ultralight toggles.
    *   - 🧩 Extensions    Basic + Pro extension toggles, with API-key CTAs.
    *                       Source of truth: src/components/PluginsManager.html
    *                       (canonical `pluginList`) — accessed via
@@ -105,6 +105,24 @@
   function isUserPro() {
     return (typeof window.globalGetUserTier === 'function') ? window.globalGetUserTier() === 'pro' : false;
   }
+
+  // Reset the Preferences scroll position to the top. In fullscreen mode
+  // (.pref-root--fullscreen) the scroll container is [data-pref-content]
+  // (.pref-main is switched to overflow:hidden), so resetting
+  // [data-pref-main].scrollTop has NO effect and the content stays at
+  // whatever offset it was — which on a tier switch / re-enter reads as
+  // "scrolled all the way down". When NOT fullscreen, [data-pref-main] is
+  // the scroller. Reset whichever one is actually scrollable.
+  // Defined at module top-level (on window) so it's available no matter
+  // which entry point runs first — the modal path (globalOpenPreferencesModal)
+  // or the out-of-closure dashboard adapter (globalLoadPreferencesContent).
+  window.resetPrefsScrollTop = function (root) {
+    if (!root) return;
+    const main = root.querySelector('[data-pref-main]');
+    const content = root.querySelector('[data-pref-content]');
+    if (main) main.scrollTop = 0;
+    if (content) content.scrollTop = 0;
+  };
 
   // ── Plugin rendering ─────────────────────────────────────────────────────
   // Shared tile renderer — same visual for plugin / notification / inspiration / preference
@@ -259,9 +277,8 @@
   }
 
   function renderPrefTile({ icon, title, badgeHtml, desc, control, footer, extra, wrapAttrs }) {
-    const hasSwitch = !!(control && control.indexOf('pref-tile-switch') !== -1);
     return `
-      <div class="pref-tile${hasSwitch ? ' pref-tile--switch' : ''}" ${wrapAttrs || ''}>
+      <div class="pref-tile" ${wrapAttrs || ''}>
         <div class="pref-tile-top">
           <div class="pref-tile-icon">${icon}</div>
           <div class="pref-tile-body">
@@ -569,8 +586,8 @@
   };
 
   // ── Preferences section renderer ────────────────────────────────────────
-  // All 4 cards (Activities, Unit Preferences, Ultralight, History) sit in a single
-  // 2-column pref-card-grid so the section reads as a uniform 2×2 tile mosaic
+  // Cards (Activities, Unit Preferences, Ultralight, Language) sit in a single
+  // 2-column pref-card-grid so the section reads as a uniform tile mosaic
   // matching the plugin/notification/inspiration sections. Each tile uses the
   // shared renderPrefTile so the icon / title / desc / control / footer layout
   // is consistent across every section of the dialog.
@@ -579,8 +596,7 @@
   //   - Unit Preferences: pref-tile with Metric (C°, km, kg) / Imperial
   //     (F°, miles, lbs) switch pair rendered in the extra slot (moved out
   //     of the API Keys section into Preferences).
-  //   - Ultralight + History: pref-tile with a single switch (pro-locked footer
-  //     appears when the user is on Basic User Mode).
+  //   - Trip & Search History is an always-on feature (no user toggle).
   function renderPreferencesPanel() {
     const activities = window.UNIFIED_ACTIVITIES || [];
     const activitiesPluginEnabled = isUserPro() && (localStorage.getItem('plugin_activities') !== 'false');
@@ -602,9 +618,7 @@
     // (not `??`) for behavioral parity with the pre-fix intent.
     const currentSettingsUnit = (Storage?.agm?.getWeightUnit?.() || 'g') !== 'oz' ? 'g' : 'oz';
     const ulEnabled = localStorage.getItem('plugin_ultralight') !== 'false';
-    const historyEnabled = localStorage.getItem('plugin_history') !== 'false';
     const ultralightDisabledForBasic = !isUserPro();
-    const historyDisabledForBasic = false;
 
     // Language switcher: read current locale from localStorage.td_locale
     // (matches the canonical tdGetLocale() in index-shell.html).
@@ -643,13 +657,6 @@
                   </div>
                 </div>
               </div>`
-          })}
-          ${renderPrefTile({
-            icon: '📜',
-            title: 'Trip & Search History',
-            desc: 'Track recent coordinates search history and archived trip logs.',
-            footer: historyDisabledForBasic ? '<div class="pref-tile-footer">Locked while on Basic User Mode</div>' : '',
-            control: `<button type="button" role="switch" id="pref-history" data-pref-key="plugin__history" aria-checked="${historyEnabled ? 'true' : 'false'}" class="pref-switch pref-tile-switch" ${historyDisabledForBasic ? 'disabled' : ''}></button>`
           })}
           ${renderPrefTile({
             icon: localeEmoji,
@@ -1010,6 +1017,7 @@
     // .pref-main.innerHTML directly would wipe the search bar and crash
     // wirePreferenceHandlers when it later tried to attach event
     // listeners to the now-missing data-pref-search-input.
+
     function loadContent() {
       // Returns the Promise so callers can chain focus resets / reload
       // handoffs after the async fetch completes. Required by the tier
@@ -1061,7 +1069,7 @@
             if (content && root) {
               content.innerHTML = renderSectionPanels(tiers, userApiKeys);
               const main = document.querySelector('[data-pref-main]');
-              if (main) main.scrollTop = 0;
+              if (main) resetPrefsScrollTop(main.closest('[data-pref-root]') || document);
               requestAnimationFrame(() => wirePreferenceHandlers(root, currentInitialSection));
             }
           } catch (renderErr) {
@@ -1313,11 +1321,20 @@
       btn.addEventListener('click', () => {
         const next = btn.getAttribute('data-locale-toggle');
         if (!next) return;
+        const prev = (function() { try { return localStorage.getItem('td_locale') || 'en'; } catch(_) { return 'en'; } })();
+        if (next === prev) return; // no change — don't re-toast
         try { localStorage.setItem('td_locale', next); } catch(_) {}
         // Re-apply i18n across the whole page so every translated element
         // picks up the new locale immediately (no page reload).
         if (typeof window.globalReapplyI18n === 'function') {
           window.globalReapplyI18n();
+        }
+        // Toast confirmation so the user gets immediate feedback that the
+        // interface language changed.
+        if (typeof globalShowToast === 'function') {
+          var t = typeof window.globalT === 'function' ? window.globalT : function(k, fb) { return fb || k; };
+          var key = next === 'es' ? 'preferences.language.switchedToEs' : 'preferences.language.switchedToEn';
+          globalShowToast(t(key, next === 'es' ? 'Idioma cambiado a Español.' : 'Language changed to English.'), 'success');
         }
         // Soft-refresh the Preferences panel so the language tile's
         // own active state + "Currently: X" label + emoji icon update inline.
@@ -1518,13 +1535,12 @@
     // Restore defaults
     root.querySelectorAll('[data-pref-restore-defaults]').forEach(btn => {
       btn.addEventListener('click', () => {
-        if (!window.confirm('Restore the Preferences section to defaults? Your activity list, weight unit, ultralight toggle, and history toggle will be reset.')) return;
+        if (!window.confirm('Restore the Preferences section to defaults? Your activity list, weight unit, and ultralight toggle will be reset.')) return;
         const userPro = isUserPro();
         const activities = window.UNIFIED_ACTIVITIES || [];
         activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
         Storage?.agm?.setWeightUnit?.('g');
         localStorage.setItem('plugin_ultralight', userPro ? 'true' : 'true');
-        localStorage.setItem('plugin_history', 'true');
         if (typeof window.globalSetWeightUnit === 'function') window.globalSetWeightUnit('g');
         window.globalApplyPlugins && window.globalApplyPlugins();
         const content = document.querySelector('[data-pref-content]');
@@ -1653,10 +1669,9 @@
       });
     });
 
-    // Ultralight / History toggles (rendered in the Preferences section).
-    // History is a basic plugin (always available); only Ultralight stays
-    // Basic-locked, so the "locked off" guard applies to ultralight alone.
-    ['ultralight', 'history'].forEach(id => {
+    // Ultralight toggle (rendered in the Preferences section). It stays
+    // Basic-locked, so the "locked off" guard applies here alone.
+    ['ultralight'].forEach(id => {
       const cb = root.querySelector(`button[data-pref-key="plugin__${id}"]`);
       if (!cb) return;
       cb.addEventListener('click', () => {
@@ -1908,6 +1923,14 @@
     const sideNav = root.querySelector('.pref-sidenav');
     const navItems = Array.from(root.querySelectorAll('[data-section-target]'));
     if (prefMain && sideNav && navItems.length && typeof IntersectionObserver !== 'undefined') {
+      // The real scroll container depends on mode: in fullscreen
+      // (.pref-root--fullscreen) .pref-main is overflow:hidden and the
+      // scrollable region is [data-pref-content]; otherwise [data-pref-main]
+      // itself scrolls. The scrollspy MUST observe / listen on whichever
+      // element actually scrolls — otherwise (fullscreen) the IO root never
+      // scrolls, the scroll listener never fires, and the side-nav stops
+      // tracking the section as the user scrolls.
+      const prefScroll = (prefMain.querySelector('[data-pref-content]') && getComputedStyle(prefMain.querySelector('[data-pref-content]')).overflowY !== 'visible') ? prefMain.querySelector('[data-pref-content]') : prefMain;
       // Shared gate so BOTH the IO observer AND the defensive scrollspy
       // sit out the initial scrollIntoView('start') driven by initialSection.
       // Without it, the scroll handler can race the default-active logic
@@ -1920,8 +1943,8 @@
       let spyFirstFire = true;
       setTimeout(() => { spyFirstFire = false; recomputeActive(); }, 500);
       const recomputeActive = () => {
-        const containerTop = prefMain.getBoundingClientRect().top;
-        const isAtBottom = prefMain.scrollTop + prefMain.clientHeight >= prefMain.scrollHeight - 15;
+        const containerTop = prefScroll.getBoundingClientRect().top;
+        const isAtBottom = prefScroll.scrollTop + prefScroll.clientHeight >= prefScroll.scrollHeight - 15;
         let bestId = navItems[0].getAttribute('data-section-target');
         if (isAtBottom) {
           const nonDisabledItems = navItems.filter(l => l.style.display !== 'none' && l.getAttribute('aria-disabled') !== 'true');
@@ -1934,7 +1957,7 @@
             const secEl = document.getElementById(secId);
             if (!secEl || secEl.style.display === 'none') continue;
             const rect = secEl.getBoundingClientRect();
-            if (rect.top - containerTop <= prefMain.clientHeight / 3) bestId = secId;
+            if (rect.top - containerTop <= prefScroll.clientHeight / 3) bestId = secId;
           }
         }
         // aria-current pairs with .active so the scrollspy winner is
@@ -1949,7 +1972,7 @@
       const observer = new IntersectionObserver(() => {
         if (spyFirstFire) { return; }
         recomputeActive();
-      }, { root: prefMain, threshold: [0, 0.25, 0.5, 0.75, 1], rootMargin: '0px' });
+      }, { root: prefScroll, threshold: [0, 0.25, 0.5, 0.75, 1], rootMargin: '0px' });
       navItems.forEach(item => {
         const secId = item.getAttribute('data-section-target');
         const secEl = document.getElementById(secId);
@@ -1961,18 +1984,20 @@
       // might miss (sections that exactly fit the viewport and never cross a
       // threshold). Recompute is idempotent so dual-fire is harmless.
       let spyRafPending = false;
-      prefMain.addEventListener('scroll', () => {
+      prefScroll.addEventListener('scroll', () => {
         if (spyRafPending || spyFirstFire) return;
         spyRafPending = true;
         requestAnimationFrame(() => { spyRafPending = false; recomputeActive(); });
       });
     } else if (prefMain && navItems.length) {
       // Pre-IO browsers fall back to a rAF-throttled scroll listener.
+      // Resolve the real scroll container the same way as the IO path.
+      const prefScroll = (prefMain.querySelector('[data-pref-content]') && getComputedStyle(prefMain.querySelector('[data-pref-content]')).overflowY !== 'visible') ? prefMain.querySelector('[data-pref-content]') : prefMain;
       let spyFirstFire = true;
       const applyActive = () => {
         spyRafPending = false;
-        const containerTop = prefMain.getBoundingClientRect().top;
-        const isAtBottom = prefMain.scrollTop + prefMain.clientHeight >= prefMain.scrollHeight - 15;
+        const containerTop = prefScroll.getBoundingClientRect().top;
+        const isAtBottom = prefScroll.scrollTop + prefScroll.clientHeight >= prefScroll.scrollHeight - 15;
         let bestId = navItems[0].getAttribute('data-section-target');
         if (isAtBottom) {
           const nonDisabledItems = navItems.filter(l => l.style.display !== 'none' && l.getAttribute('aria-disabled') !== 'true');
@@ -1985,7 +2010,7 @@
             const secEl = document.getElementById(secId);
             if (!secEl || secEl.style.display === 'none') continue;
             const rect = secEl.getBoundingClientRect();
-            if (rect.top - containerTop <= prefMain.clientHeight / 3) bestId = secId;
+            if (rect.top - containerTop <= prefScroll.clientHeight / 3) bestId = secId;
           }
         }
         navItems.forEach((l) => {
@@ -1996,7 +2021,7 @@
         });
       };
       let spyRafPending = false;
-      prefMain.addEventListener('scroll', () => {
+      prefScroll.addEventListener('scroll', () => {
         if (spyRafPending || spyFirstFire) return;
         spyRafPending = true;
         requestAnimationFrame(applyActive);
@@ -2019,7 +2044,7 @@
     const secEl = activeLink && document.getElementById(activeLink.getAttribute('data-section-target'));
     if (secEl) {
       const m = root.querySelector('[data-pref-main]');
-      if (m) m.scrollTop = 0;
+      if (m) resetPrefsScrollTop(m.closest('[data-pref-root]') || root);
       secEl.scrollIntoView({ behavior: 'auto', block: 'start' });
     }
     if (!activeLink) activeLink = root.querySelector('[data-section-target]:not([aria-disabled="true"])');
@@ -2335,11 +2360,7 @@
     const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
     const identityHtml = `
       <div data-pref-identity-header
-        onclick="if (window.globalCloseSharedModal) window.globalCloseSharedModal('smc-preferences'); setTimeout(function(){ if (window.globalOpenProfileModal) window.globalOpenProfileModal(); }, 60);"
-        style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 2px 8px; border-radius: 6px; transition: background 0.15s; min-width: 0;"
-        onmouseover="this.style.background='rgba(255,255,255,0.05)'"
-        onmouseout="this.style.background='transparent'"
-        title="Open user profile">
+        style="display: flex; align-items: center; gap: 8px; padding: 2px 8px; border-radius: 6px; min-width: 0;">
         <div style="position: relative; flex-shrink: 0;">
           <div data-pref-identity-avatar
             style="position: relative; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: white;">
@@ -2579,7 +2600,6 @@
           backdrop-filter: blur(10px);
           transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
         }
-        .pref-tile--switch { padding: 16px 64px 20px 16px; }
         .pref-tile:hover {
           background: linear-gradient(135deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%);
           border-color: rgba(6, 182, 212, 0.45);
@@ -2619,7 +2639,7 @@
         .pref-tile-badge { font-size: 8px; font-weight: 900; padding: 2px 5px; border-radius: 3px; letter-spacing: 0.5px; color: #000; }
         .pref-tile-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; }
         .pref-tile-footer { font-size: 9px; font-weight: 700; text-align: left; color: #f59e0b; margin-top: 4px; }
-        .pref-tile-switch { position: absolute; bottom: 14px; right: 14px; z-index: 2; }
+        .pref-tile-switch { flex-shrink: 0; margin-left: auto; align-self: flex-start; z-index: 2; }
         .pref-api-status-badge { font-size: 9px; font-weight: 800; padding: 3px 6px; border-radius: 4px; letter-spacing: 0.5px; flex-shrink: 0; transition: all 0.2s ease-in-out; }
         .pref-api-format-hint { font-size: 10px; color: #888; opacity: 0; max-height: 0; overflow: hidden; transition: all 0.2s ease-in-out; }
         .pref-card:focus-within .pref-api-format-hint { opacity: 1; max-height: 24px; margin-top: 6px; }
@@ -2646,6 +2666,7 @@
            right-side config panel (contextual settings). Reuses the
            toolbar-btn language so it matches the bulk Enable/Disable buttons. */
         .pref-plugin-configure {
+          align-self: flex-start;
           background: rgba(6,182,212,0.12);
           border: 1px solid rgba(6,182,212,0.32);
           color: #67e8f9;
@@ -3003,7 +3024,7 @@
           window.currentPluginsApiKeys = userApiKeys || {};
           content.innerHTML = renderSectionPanels(tiers || {}, userApiKeys || {});
           var main = root.querySelector('[data-pref-main]');
-          if (main) main.scrollTop = 0;
+          if (main) resetPrefsScrollTop(main.closest('[data-pref-root]') || root);
           if (typeof requestAnimationFrame === 'function') {
             requestAnimationFrame(function () { wirePreferenceHandlers(root, section); });
           } else {
