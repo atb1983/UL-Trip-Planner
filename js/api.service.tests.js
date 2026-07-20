@@ -950,8 +950,9 @@ async function runTests() {
     t.assert(dataPluginIdIdx !== -1 &&
              handlerSlice.includes('PluginKeyAvailability.computeStatus') &&
              handlerSlice.includes('.demo === true') &&
-             handlerSlice.includes("globalShowToast('Running in Demo Mode"),
-      'Phase 13.7: plugin-toggle click handler derives wasKeyMissing LIVE via PluginKeyAvailability.computeStatus(id).demo and fires the OFF\u2192ON toast with the correct demo-mode copy');
+             handlerSlice.includes("globalShowToast") &&
+             handlerSlice.includes('preferences.demoMode.toast'),
+       'Phase 13.7: plugin-toggle click handler derives wasKeyMissing LIVE via PluginKeyAvailability.computeStatus(id).demo and fires the OFF→ON toast with the correct demo-mode copy');
   });
 
   // 13e. Phase 13.8 — Last Adventure card override: an ACTIVE trip

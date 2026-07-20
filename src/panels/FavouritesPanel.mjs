@@ -20,7 +20,7 @@ function _esc(s) {
     .replace(/'/g, '&#39;');
 }
 
-function _escAttr(s) {
+function _favEscAttr(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;');
@@ -142,23 +142,23 @@ function _buildCardHtml(p, index, state) {
   var allTags = (p && Array.isArray(p.tags)) ? p.tags.filter(function (t) { return t != null && String(t).trim(); }).map(String) : [];
   var searchText = [name, loc, region, country].concat(allTags).join(' ').toLowerCase();
 
-  var dataAttrs = ' data-fav-card="' + _escAttr(cardId) + '"'
-    + ' data-name="' + _escAttr(name) + '"'
+  var dataAttrs = ' data-fav-card="' + _favEscAttr(cardId) + '"'
+    + ' data-name="' + _favEscAttr(name) + '"'
     + ' data-lat="' + (lat != null ? lat : '') + '"'
     + ' data-lon="' + (lon != null ? lon : '') + '"'
     + ' data-fav-index="' + index + '"'
     + ' data-fav-dist="' + (dist != null ? dist : '') + '"'
-    + ' data-fav-search="' + _escAttr(searchText) + '"';
+    + ' data-fav-search="' + _favEscAttr(searchText) + '"';
 
   var cls = 'fav-card' + (selected ? ' selected' : '') + (editing ? ' editing' : '');
 
   var html = '<div class="' + cls + '"'
     + dataAttrs
-    + ' role="button" tabindex="0" aria-label="' + _escAttr(name) + '">';
+    + ' role="button" tabindex="0" aria-label="' + _favEscAttr(name) + '">';
 
   if (img) {
     html += '<div class="fav-card-img">'
-      + '<img src="' + _escAttr(img) + '" alt="' + _escAttr(name) + '" loading="lazy" onerror="this.parentNode.innerHTML=\'<span class=&quot;fav-emoji-fallback&quot;>' + thumb + '</span>\'">'
+      + '<img src="' + _favEscAttr(img) + '" alt="' + _favEscAttr(name) + '" loading="lazy" onerror="this.parentNode.innerHTML=\'<span class=&quot;fav-emoji-fallback&quot;>' + thumb + '</span>\'">'
       + '</div>';
   } else {
     html += '<div class="fav-card-img">'
@@ -170,8 +170,8 @@ function _buildCardHtml(p, index, state) {
   html += '<div class="fav-card-header">';
   html += '<div class="fav-card-name">' + _esc(name) + '</div>';
   html += '<div class="fav-card-actions">'
-    + '<button type="button" class="fav-action-btn" data-fav-edit="' + _escAttr(cardId) + '" aria-label="Edit">✏️</button>'
-    + '<button type="button" class="fav-action-btn danger" data-fav-delete="' + _escAttr(cardId) + '" aria-label="Delete">🗑️</button>'
+    + '<button type="button" class="fav-action-btn" data-fav-edit="' + _favEscAttr(cardId) + '" aria-label="Edit">✏️</button>'
+    + '<button type="button" class="fav-action-btn danger" data-fav-delete="' + _favEscAttr(cardId) + '" aria-label="Delete">🗑️</button>'
     + '</div>';
   html += '</div>';
 
@@ -182,7 +182,7 @@ function _buildCardHtml(p, index, state) {
     html += '<span class="fav-dist">' + dist + ' km</span>';
   }
   if (wiki) {
-    html += '<a href="' + _escAttr(wiki) + '" target="_blank" rel="noopener" class="fav-wiki-link">🌐 Wikipedia</a>';
+    html += '<a href="' + _favEscAttr(wiki) + '" target="_blank" rel="noopener" class="fav-wiki-link">🌐 Wikipedia</a>';
   }
   html += '</div>';
 
@@ -198,6 +198,72 @@ function _buildCardHtml(p, index, state) {
     html += '<div class="fav-wiki-excerpt"><strong>Wikipedia:</strong> ' + _esc(excerpt) + '</div>';
   }
   html += '</div>';
+  html += '</div>';
+  return html;
+}
+
+function _buildQuickCardHtml(p, index) {
+  var name = (p && (p.name || p.locationName || p.city)) || 'Location';
+  var region = (p && p.region) || '';
+  var country = (p && p.country) || '';
+  var loc = [region, country].filter(Boolean).join(', ');
+  var lat = (p && typeof p.lat === 'number') ? p.lat : null;
+  var lon = (p && typeof p.lon === 'number') ? p.lon : null;
+  var thumb = _esc(_thumbForPlace(p));
+  var tags = _tagsForPlace(p);
+  var cardId = (p && (p.id || p._id)) ? (p.id || p._id) : ('fav-q-' + index);
+
+  var home = _homeLocation();
+  var dist = home && lat != null && lon != null ? _haversineKm(home.lat, home.lon, lat, lon) : null;
+
+  var html = '<div class="fav-quick-card" data-fav-card="' + _favEscAttr(cardId) + '"'
+    + ' data-name="' + _favEscAttr(name) + '"'
+    + ' data-lat="' + (lat != null ? lat : '') + '"'
+    + ' data-lon="' + (lon != null ? lon : '') + '"'
+    + ' data-fav-index="' + index + '"'
+    + ' role="button" tabindex="0" aria-label="' + _favEscAttr(name) + '">'
+    + '<div class="fav-quick-thumb">' + thumb + '</div>'
+    + '<div class="fav-quick-body">'
+    + '<div class="fav-quick-name">' + _esc(name) + '</div>'
+    + '<div class="fav-quick-loc">📍 ' + _esc(loc)
+    + (dist != null ? ' · <span class="fav-dist">' + dist + ' km</span>' : '')
+    + '</div>';
+  if (tags.length) {
+    html += '<div class="fav-quick-tags">';
+    for (var j = 0; j < tags.length; j++) {
+      html += '<span class="chip" style="font-size:9px">' + tags[j] + '</span>';
+    }
+    html += '</div>';
+  }
+  html += '</div></div>';
+  return html;
+}
+
+function _buildCondensedView(places) {
+  var count = places.length;
+  var html = '<div class="sheet-condensed" style="display:flex;flex-direction:column;height:100%">';
+
+  if (count > 0) {
+    var maxQuick = Math.min(count, 4);
+    html += '<div class="mini-section" style="flex:1;overflow-y:auto;padding:4px 12px 0">'
+      + '<div class="mini-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 2px">'
+      + '<span style="font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#64748b">Recently saved</span>'
+      + '<button type="button" class="lnk" data-sheet-fullscreen="true" style="background:transparent;border:none;color:#06b6d4;font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;padding:0">All ' + count + ' →</button>'
+      + '</div>'
+      + '<div class="fav-quick-grid">';
+    for (var k = 0; k < maxQuick; k++) {
+      html += _buildQuickCardHtml(places[k], k);
+    }
+    html += '</div></div>';
+  } else {
+    html += '<div class="sheet-empty-state" style="text-align:center;padding:28px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:160px;flex:1">'
+      + '<span aria-hidden="true" style="font-size:36px;opacity:.55;display:block">⭐</span>'
+      + '<h3 style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;margin:0;color:#f8fafc">No favourites saved</h3>'
+      + '<p style="font-size:11px;color:#94a3b8;margin:0;max-width:280px;line-height:1.5">Save locations from the map or trip planner to build your favourites list.</p>'
+      + '<button type="button" class="sheet-empty-state-btn fav-add-drawer-btn" style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:10px;padding:9px 12px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.4);transition:all .15s ease"><span aria-hidden="true" style="font-size:12px;line-height:1">➕</span> Add your first favourite</button>'
+      + '</div>';
+  }
+
   html += '</div>';
   return html;
 }
@@ -266,10 +332,12 @@ function _buildDrawerHtml() {
 
 function _favouritesPanelBuildBodyHtml(props) {
   // CSS mirrored 1:1 from proposal/dashboard_mockup.html Favourites section.
-  // Uses the mockup's design tokens (var(--border), var(--accent), etc.),
-  // all defined in src/styles/Styles.html :root, so this is byte-faithful
-  // to the mockup while resolving correctly in the inspector slot.
   var html = '<style>'
+    + '.mini-section{margin-bottom:18px}'
+    + '.mini-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:0 2px}'
+    + '.mini-h span:first-child{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#64748b}'
+    + '.mini-h .lnk{background:transparent;border:none;color:var(--accent,#06b6d4);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;padding:0}'
+    + '.mini-h .lnk:hover{color:#67e8f9}'
     + '.fav-toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap;padding:0 12px 4px}'
     + '.fav-toolbar .fav-search{flex:1;min-width:200px}'
     + '.fav-search{background:rgba(0,0,0,.30);border:1px solid rgba(255,255,255,.10);border-radius:10px;padding:9px 14px;color:var(--text-primary);font-family:inherit;font-size:12px;outline:none}'
@@ -302,11 +370,18 @@ function _favouritesPanelBuildBodyHtml(props) {
     + '.fav-action-btn{width:28px;height:28px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:var(--text-secondary,#94a3b8);cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center}'
     + '.fav-action-btn:hover{color:var(--text-primary);border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.10)}'
     + '.fav-action-btn.danger:hover{color:#f87171;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.10)}'
-    + '.fav-add-form{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;padding:16px;margin:0 12px 16px}'
-    + '.fav-form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}'
-    + '.fav-form-grid .fav-input{width:100%;height:40px;background:rgba(0,0,0,.30);border:1px solid rgba(255,255,255,.10);border-radius:8px;color:var(--text-primary);font-size:12px;padding:0 10px;font-family:inherit;outline:none}'
-    + '.fav-form-grid .fav-input:focus{border-color:var(--accent)}'
-    + '.fav-form-actions{grid-column:span 2;display:flex;gap:8px;justify-content:flex-end;margin-top:4px}'
+    + '.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px 10px}'
+    + '.ph-title{font-family:\'Outfit\';font-weight:800;font-size:13px;color:var(--text-primary);display:flex;align-items:center;gap:4px}'
+    + '.ph-sub{font-size:10px;font-weight:700;color:#94a3b8}'
+    + '.sheet-empty-state-btn:hover{filter:brightness(1.08)}'
+    + '.fav-quick-grid{display:flex;flex-direction:column;gap:10px}'
+    + '.fav-quick-card{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;cursor:pointer;transition:all .15s ease}'
+    + '.fav-quick-card:hover{border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.05)}'
+    + '.fav-quick-thumb{width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}'
+    + '.fav-quick-body{flex:1;min-width:0}'
+    + '.fav-quick-name{font-weight:800;font-size:13px;color:var(--text-primary)}'
+    + '.fav-quick-loc{font-size:11px;color:var(--text-secondary);margin-top:2px}'
+    + '.fav-quick-tags{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}'
     + '.fav-drawer{position:absolute;inset:0;z-index:20;display:flex;justify-content:flex-end;pointer-events:none;visibility:hidden}'
     + '.fav-drawer.open{pointer-events:auto;visibility:visible}'
     + '.fav-drawer::before{content:\'\';position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s ease}'
@@ -342,29 +417,27 @@ function _favouritesPanelBuildBodyHtml(props) {
     + '.fav-home-banner .fav-home-body{flex:1}'
     + '.fav-home-banner .fav-home-title{font-size:11px;font-weight:800;color:var(--accent)}'
     + '.fav-home-banner .fav-home-sub{font-size:10px;color:var(--text-secondary);margin-top:2px}'
-    + '.sheet-empty-state-btn:hover{filter:brightness(1.08)}'
-    + '.fav-quick-grid{display:flex;flex-direction:column;gap:10px}'
-    + '.fav-quick-card{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;cursor:pointer;transition:all .15s ease}'
-    + '.fav-quick-card:hover{border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.05)}'
-    + '.fav-quick-thumb{width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}'
-    + '.fav-quick-body{flex:1;min-width:0}'
-    + '.fav-quick-name{font-weight:800;font-size:13px;color:var(--text-primary)}'
-    + '.fav-quick-loc{font-size:11px;color:var(--text-secondary);margin-top:2px}'
-    + '.fav-quick-tags{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}'
-    + '</style>'
-    + '<div class="fav-panel-inner" style="display:flex;flex-direction:column;height:100%;overflow:hidden;position:relative">';
-
-  if (props && props.designingContext === true) {
-    html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 12px 8px;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="fav-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
-  }
+    + '</style>';
 
   var places = _readPlaces();
   var count = places.length;
   var state = { selectedId: props && props.selectedId, editingId: props && props.editingId };
 
-  html += '<div style="padding:10px 12px 6px;display:flex;align-items:center;justify-content:space-between;gap:8px">'
-    + '<div style="font-size:13px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">⭐ Favourites <span style="font-size:10px;font-weight:700;color:#94a3b8;margin-left:4px" id="fav-count-sub">' + count + ' saved</span></div>'
-    + '<button type="button" id="fav-add-toggle" style="flex-shrink:0;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-family:inherit;font-weight:800;font-size:10px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.3)">+ Add</button>'
+  html += '<div class="fav-panel-inner" style="display:flex;flex-direction:column;height:100%;overflow:hidden;position:relative">';
+
+  if (props && props.designingContext === true) {
+    html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 12px 8px;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="fav-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
+  }
+
+  // ── Condensed view: Recently saved (max 4 quick-cards) ──
+  html += _buildCondensedView(places);
+
+  // ── Full view (visible when fullscreen toggled) ──
+  html += '<div class="sheet-full-only" style="display:flex;flex-direction:column;height:100%">';
+
+  html += '<div class="ph">'
+    + '<h3 class="ph-title">⭐ Favourites · <span class="ph-sub" id="fav-count-sub">' + count + ' saved locations</span></h3>'
+    + '<button type="button" class="btn btn-primary fav-add-drawer-btn" id="fav-add-toggle" style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.3)">+ Add location</button>'
     + '</div>';
 
   html += '<div class="fav-toolbar">'
@@ -378,20 +451,6 @@ function _favouritesPanelBuildBodyHtml(props) {
     + '</select>'
     + '</div>';
 
-  html += '<div class="fav-add-form" id="fav-add-form" hidden>'
-    + '<div class="fav-form-grid">'
-    + '<input class="fav-input" id="fav-add-name" placeholder="Name">'
-    + '<input class="fav-input" id="fav-add-region" placeholder="Region / Country">'
-    + '<input class="fav-input" id="fav-add-lat" placeholder="Latitude">'
-    + '<input class="fav-input" id="fav-add-lon" placeholder="Longitude">'
-    + '<input class="fav-input" id="fav-add-tags" placeholder="Tags (comma separated)">'
-    + '<input class="fav-input" id="fav-add-wiki" placeholder="Wikipedia URL (optional)">'
-    + '<div class="fav-form-actions">'
-    + '<button type="button" class="btn btn-secondary" id="fav-add-cancel" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#cbd5e1;border-radius:8px;padding:8px 12px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer">Cancel</button>'
-    + '<button type="button" class="btn btn-primary" id="fav-add-save" style="background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer">💾 Save favourite</button>'
-    + '</div>'
-    + '</div></div>';
-
   if (count > 0) {
     html += '<div class="fav-card-grid" id="fav-data">';
     var maxCards = Math.min(count, 24);
@@ -404,12 +463,14 @@ function _favouritesPanelBuildBodyHtml(props) {
       + '<span aria-hidden="true" style="font-size:36px;opacity:.55;display:block">⭐</span>'
       + '<h3 style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;margin:0;color:#f8fafc">No favourites saved</h3>'
       + '<p style="font-size:11px;color:#94a3b8;margin:0;max-width:280px;line-height:1.5">Save locations from the map or trip planner to build your favourites list.</p>'
-      + '<button type="button" id="fav-empty-add" class="sheet-empty-state-btn" style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:10px;padding:9px 12px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.4);transition:all .15s ease"><span aria-hidden="true" style="font-size:12px;line-height:1">➕</span> Add your first favourite</button>'
+      + '<button type="button" class="sheet-empty-state-btn fav-add-drawer-btn" id="fav-empty-add" style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;border:none;border-radius:10px;padding:9px 12px;font-family:inherit;font-weight:800;font-size:10.5px;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.4);transition:all .15s ease"><span aria-hidden="true" style="font-size:12px;line-height:1">➕</span> Add your first favourite</button>'
       + '</div>';
   }
 
+  html += '</div>'; // .sheet-full-only
+
   html += _buildDrawerHtml();
-  html += '</div>';
+  html += '</div>'; // .fav-panel-inner
 
   return html;
 }
@@ -428,43 +489,112 @@ function favouritesPanelMount(slotEl, props) {
     });
   }
 
+  // ── Fullscreen toggle: bind [data-sheet-fullscreen] inside body ──
+  var wrapper = slotEl.closest && slotEl.closest('.rail-sheet-wrapper');
+  slotEl.querySelectorAll('[data-sheet-fullscreen]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (wrapper) {
+        wrapper.classList.toggle('fullscreen');
+        // Scroll body to top when entering fullscreen
+        var body = wrapper.querySelector('.rail-sheet-body');
+        if (body && wrapper.classList.contains('fullscreen')) body.scrollTop = 0;
+      }
+    });
+  });
+
+  var drawer = slotEl.querySelector('#fav-drawer');
+  function closeDrawer() { if (drawer) { drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); } }
+
+  // ── openAddDrawer: clears fields + opens drawer in "Add location" mode ──
+  function openAddDrawer() {
+    if (!drawer) return;
+    var title = drawer.querySelector('#fav-drawer-title');
+    var dName = drawer.querySelector('#fav-d-name');
+    var dLoc = drawer.querySelector('#fav-d-loc');
+    var dIco = drawer.querySelector('#fav-d-ico');
+    var nameInput = drawer.querySelector('#fav-d-input-name');
+    var regionInput = drawer.querySelector('#fav-d-input-region');
+    var latInput = drawer.querySelector('#fav-d-input-lat');
+    var lonInput = drawer.querySelector('#fav-d-input-lon');
+    var wikiInput = drawer.querySelector('#fav-d-input-wiki');
+    var tagsInput = drawer.querySelector('#fav-d-input-tags');
+    var tagsEl = drawer.querySelector('#fav-d-tags');
+    var notesInput = drawer.querySelector('#fav-d-input-notes');
+    if (title) title.textContent = 'Add location';
+    if (dName) dName.textContent = 'New favourite';
+    if (dLoc) dLoc.textContent = '';
+    if (dIco) dIco.textContent = '📍';
+    if (nameInput) nameInput.value = '';
+    if (regionInput) regionInput.value = '';
+    if (latInput) latInput.value = '';
+    if (lonInput) lonInput.value = '';
+    if (wikiInput) wikiInput.value = '';
+    if (tagsInput) tagsInput.value = '';
+    if (tagsEl) tagsEl.innerHTML = '';
+    if (notesInput) notesInput.value = '';
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    if (nameInput) nameInput.focus();
+  }
+
+  // ── "+ Add location" buttons → open drawer in add mode ──
+  slotEl.querySelectorAll('.fav-add-drawer-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { openAddDrawer(); });
+  });
+
+  // ── Condensed quick-cards: click to open drawer in edit mode ──
+  slotEl.querySelectorAll('.fav-quick-card').forEach(function (card) {
+    card.addEventListener('click', function () {
+      // Find matching full card id and open drawer for it
+      var cardId = card.getAttribute('data-fav-card') || '';
+      var places = _readPlaces();
+      var place = null;
+      for (var pi = 0; pi < places.length; pi++) {
+        var pid = (places[pi] && (places[pi].id || places[pi]._id)) || '';
+        var qId = 'fav-q-' + pi;
+        if ((pid && pid === cardId.replace('fav-q-', '')) || qId === cardId) { place = places[pi]; break; }
+      }
+      if (!place) return;
+      _openEditDrawer(drawer, place);
+    });
+  });
+
+  // ── Full-view card grid: click to select location or open drawer ──
   var cards = slotEl.querySelectorAll('.fav-card');
   cards.forEach(function (card) {
     card.addEventListener('click', function (e) {
       if (e.target.closest('[data-fav-edit], [data-fav-delete]')) return;
       var name = card.dataset.name || '';
       var cardId = card.dataset.favCard || '';
-      if (cardId) {
-        var nextProps = {};
-        if (props) {
-          for (var pk in props) { if (props.hasOwnProperty(pk)) nextProps[pk] = props[pk]; }
+      // In the inspector slot (not trip designer context), clicking a card
+      // opens the edit drawer rather than selecting a location.
+      if (props && props.designingContext) {
+        if (name && typeof window.globalSelectLocation === 'function') {
+          var lat = card.dataset.lat ? parseFloat(card.dataset.lat) : NaN;
+          var lon = card.dataset.lon ? parseFloat(card.dataset.lon) : NaN;
+          try {
+            window.globalSelectLocation(name, isNaN(lat) ? null : lat, isNaN(lon) ? null : lon);
+          } catch (err) { console.warn('[FavouritesPanel] globalSelectLocation threw:', err); }
         }
-        nextProps.selectedId = cardId;
-        try { favouritesPanelMount(slotEl, nextProps); } catch (_) {}
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+            window.globalRightInspector.close();
+          }
+        } catch (err) { console.warn('[FavouritesPanel] close threw:', err); }
         return;
       }
-      if (name && typeof window.globalSelectLocation === 'function') {
-        var lat = card.dataset.lat ? parseFloat(card.dataset.lat) : NaN;
-        var lon = card.dataset.lon ? parseFloat(card.dataset.lon) : NaN;
-        try {
-          window.globalSelectLocation(name, isNaN(lat) ? null : lat, isNaN(lon) ? null : lon);
-        } catch (err) { console.warn('[FavouritesPanel] globalSelectLocation threw:', err); }
+      // Default: open drawer for editing this favourite
+      var places = _readPlaces();
+      var place = null;
+      for (var pi = 0; pi < places.length; pi++) {
+        var pid = (places[pi] && (places[pi].id || places[pi]._id)) || '';
+        if (pid && pid === cardId) { place = places[pi]; break; }
+        var pname = (places[pi] && (places[pi].name || places[pi].locationName || places[pi].city)) || '';
+        if (!pid && pname === card.dataset.name) { place = places[pi]; break; }
       }
-      try {
-        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-          window.globalRightInspector.close();
-        }
-      } catch (err) { console.warn('[FavouritesPanel] close threw:', err); }
+      if (place) _openEditDrawer(drawer, place);
     });
   });
-
-  var addForm = slotEl.querySelector('#fav-add-form');
-  var addName = slotEl.querySelector('#fav-add-name');
-  var addRegion = slotEl.querySelector('#fav-add-region');
-  var addLat = slotEl.querySelector('#fav-add-lat');
-  var addLon = slotEl.querySelector('#fav-add-lon');
-  var addTags = slotEl.querySelector('#fav-add-tags');
-  var addWiki = slotEl.querySelector('#fav-add-wiki');
 
   // ── Search + Sort ──────────────────────────────────────────────
   var searchInput = slotEl.querySelector('#fav-search-input');
@@ -504,7 +634,6 @@ function favouritesPanelMount(slotEl, props) {
     });
     sorted.forEach(function (c) { grid.appendChild(c); });
 
-    // empty-search feedback
     var noRes = slotEl.querySelector('#fav-no-results');
     if (visibleCount === 0 && q) {
       if (!noRes) {
@@ -522,7 +651,6 @@ function favouritesPanelMount(slotEl, props) {
     }
   }
 
-  // Restore persisted search/sort from props, then apply.
   if (searchInput && props && props.searchQuery) searchInput.value = props.searchQuery;
   if (sortSelect && props && props.sortMode) sortSelect.value = props.sortMode;
   if (searchInput) {
@@ -539,85 +667,41 @@ function favouritesPanelMount(slotEl, props) {
   }
   _applyFilterSort();
 
-  function _clearAddForm() {
-    if (addName) addName.value = '';
-    if (addRegion) addRegion.value = '';
-    if (addLat) addLat.value = '';
-    if (addLon) addLon.value = '';
-    if (addTags) addTags.value = '';
-    if (addWiki) addWiki.value = '';
+  // ── _openEditDrawer: populates drawer from a place object ──
+  function _openEditDrawer(drawerEl, place) {
+    if (!drawerEl || !place) return;
+    var name = (place && (place.name || place.locationName || place.city)) || '';
+    var lat = (place && typeof place.lat === 'number') ? String(place.lat) : '';
+    var lon = (place && typeof place.lon === 'number') ? String(place.lon) : '';
+    var title = drawerEl.querySelector('#fav-drawer-title');
+    var dName = drawerEl.querySelector('#fav-d-name');
+    var dLoc = drawerEl.querySelector('#fav-d-loc');
+    var dIco = drawerEl.querySelector('#fav-d-ico');
+    var nameInput = drawerEl.querySelector('#fav-d-input-name');
+    var regionInput = drawerEl.querySelector('#fav-d-input-region');
+    var latInput = drawerEl.querySelector('#fav-d-input-lat');
+    var lonInput = drawerEl.querySelector('#fav-d-input-lon');
+    var wikiInput = drawerEl.querySelector('#fav-d-input-wiki');
+    var tagsEl = drawerEl.querySelector('#fav-d-tags');
+    var tagsInput = drawerEl.querySelector('#fav-d-input-tags');
+    var notesInput = drawerEl.querySelector('#fav-d-input-notes');
+    if (title) title.textContent = 'Edit Favourite';
+    if (dName) dName.textContent = name;
+    if (dLoc) dLoc.textContent = lat && lon ? Number(lat).toFixed(3) + '°, ' + Number(lon).toFixed(3) + '°' : '';
+    if (dIco) dIco.textContent = _thumbForPlace(place);
+    if (nameInput) nameInput.value = name;
+    if (regionInput) regionInput.value = (place.region || place.country) || '';
+    if (latInput) latInput.value = lat;
+    if (lonInput) lonInput.value = lon;
+    if (wikiInput) wikiInput.value = _wikiForPlace(place);
+    var ptags = (place && Array.isArray(place.tags)) ? place.tags.filter(function (t) { return t != null && String(t).trim(); }).map(String) : [];
+    if (tagsInput) tagsInput.value = ptags.join(', ');
+    if (tagsEl) _renderDrawerTagChips(tagsEl, ptags);
+    if (notesInput) notesInput.value = _notesForPlace(place);
+    drawerEl.classList.add('open');
+    drawerEl.setAttribute('aria-hidden', 'false');
+    if (nameInput) nameInput.focus();
   }
-
-  var addToggle = slotEl.querySelector('#fav-add-toggle');
-  if (addToggle) {
-    addToggle.addEventListener('click', function () {
-      if (!addForm) return;
-      var opening = addForm.hasAttribute('hidden');
-      if (opening) {
-        _clearAddForm();
-        addForm.removeAttribute('hidden');
-        if (addName) addName.focus();
-      } else {
-        addForm.setAttribute('hidden', '');
-      }
-    });
-  }
-
-  var addCancel = slotEl.querySelector('#fav-add-cancel');
-  if (addCancel) {
-    addCancel.addEventListener('click', function () {
-      if (addForm) addForm.setAttribute('hidden', '');
-    });
-  }
-
-  var addSave = slotEl.querySelector('#fav-add-save');
-  if (addSave) {
-    addSave.addEventListener('click', function () {
-      if (!addName) return;
-      var name = addName.value.trim();
-      if (!name) { addName.focus(); return; }
-      var payload = { name: name };
-      if (addRegion && addRegion.value.trim()) payload.region = addRegion.value.trim();
-      var lat = addLat && addLat.value.trim() ? parseFloat(addLat.value.trim()) : NaN;
-      var lon = addLon && addLon.value.trim() ? parseFloat(addLon.value.trim()) : NaN;
-      if (!isNaN(lat)) payload.lat = lat;
-      if (!isNaN(lon)) payload.lon = lon;
-      if (addTags && addTags.value.trim()) payload.tags = addTags.value.split(',').map(function (t) { return t.trim(); }).filter(Boolean);
-      if (addWiki && addWiki.value.trim()) payload.wiki = addWiki.value.trim();
-      if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
-        window.API.rpc('addFavoritePlaceEnriched', payload).then(function () {
-          if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
-            window.appDataStore.refresh().then(function () {
-              favouritesPanelRefresh(slotEl, props);
-            });
-          }
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('⭐ Added "' + name + '" to favourites', 'success');
-          }
-        }).catch(function (err) {
-          console.error('[FavouritesPanel] inline add failed:', err);
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Failed to add favourite', 'error');
-          }
-        });
-      } else {
-        console.warn('[FavouritesPanel] window.API.rpc missing — cannot save favourite.');
-      }
-    });
-  }
-
-  var addBtns = slotEl.querySelectorAll('#fav-empty-add');
-  addBtns.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      if (!addForm) return;
-      _clearAddForm();
-      addForm.removeAttribute('hidden');
-      if (addName) addName.focus();
-    });
-  });
-
-  var drawer = slotEl.querySelector('#fav-drawer');
-  function closeDrawer() { if (drawer) { drawer.classList.remove('open'); drawer.setAttribute('aria-hidden', 'true'); } }
 
   var drawerTagsInput = slotEl.querySelector('#fav-d-input-tags');
   var drawerTagsPreview = slotEl.querySelector('#fav-d-tags');
@@ -683,32 +767,23 @@ function favouritesPanelMount(slotEl, props) {
           console.warn('[FavouritesPanel] window.API.rpc missing — cannot save favourite.');
         }
       } else {
+        // Update existing favourite via RPC (server delegates to FavoritePlacesRepositoryInstance.updateByName)
         var editName = drawer.querySelector('#fav-d-name') ? drawer.querySelector('#fav-d-name').textContent : name;
-        if (typeof window.FavoritePlacesRepository !== 'undefined' && window.FavoritePlacesRepository && typeof window.FavoritePlacesRepository.updateByName === 'function') {
-          window.FavoritePlacesRepository.updateByName(editName, payload).then(function () {
-            if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
-              window.appDataStore.refresh().then(function () {
-                favouritesPanelRefresh(slotEl, props);
-              });
-            }
-            if (typeof window.globalShowToast === 'function') {
-              window.globalShowToast('💾 Saved "' + name + '"', 'success');
-            }
-          }).catch(function (err) {
-            console.error('[FavouritesPanel] update failed:', err);
-            if (typeof window.globalShowToast === 'function') {
-              window.globalShowToast('Failed to save changes', 'error');
-            }
-          });
-        } else if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
-          window.API.rpc('updateFavoritePlace', editName, payload).then(function () {
-            if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
-              window.appDataStore.refresh().then(function () {
-                favouritesPanelRefresh(slotEl, props);
-              });
-            }
-            if (typeof window.globalShowToast === 'function') {
-              window.globalShowToast('💾 Saved "' + name + '"', 'success');
+        if (typeof window.API !== 'undefined' && typeof window.API.rpc === 'function') {
+          window.API.rpc('updateFavoritePlace', editName, payload).then(function (success) {
+            if (success) {
+              if (typeof window.appDataStore !== 'undefined' && typeof window.appDataStore.refresh === 'function') {
+                window.appDataStore.refresh().then(function () {
+                  favouritesPanelRefresh(slotEl, props);
+                });
+              }
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast('💾 Saved "' + name + '"', 'success');
+              }
+            } else {
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast('Failed to save changes', 'error');
+              }
             }
           }).catch(function (err) {
             console.error('[FavouritesPanel] update via RPC failed:', err);
@@ -717,7 +792,7 @@ function favouritesPanelMount(slotEl, props) {
             }
           });
         } else {
-          console.warn('[FavouritesPanel] No save path available — cannot update favourite.');
+          console.warn('[FavouritesPanel] window.API.rpc missing — cannot update favourite.');
         }
       }
       closeDrawer();
@@ -738,37 +813,7 @@ function favouritesPanelMount(slotEl, props) {
         var pname = (places[pi] && (places[pi].name || places[pi].locationName || places[pi].city)) || '';
         if (!pid && pname === card.dataset.name) { place = places[pi]; break; }
       }
-      var name = card.dataset.name || (place && (place.name || place.locationName || place.city)) || '';
-      var lat = card.dataset.lat || '';
-      var lon = card.dataset.lon || '';
-      var title = drawer.querySelector('#fav-drawer-title');
-      var dName = drawer.querySelector('#fav-d-name');
-      var dLoc = drawer.querySelector('#fav-d-loc');
-      var dIco = drawer.querySelector('#fav-d-ico');
-      var nameInput = drawer.querySelector('#fav-d-input-name');
-      var regionInput = drawer.querySelector('#fav-d-input-region');
-      var latInput = drawer.querySelector('#fav-d-input-lat');
-      var lonInput = drawer.querySelector('#fav-d-input-lon');
-      var wikiInput = drawer.querySelector('#fav-d-input-wiki');
-      var tagsEl = drawer.querySelector('#fav-d-tags');
-      var tagsInput = drawer.querySelector('#fav-d-input-tags');
-      var notesInput = drawer.querySelector('#fav-d-input-notes');
-      if (title) title.textContent = 'Edit Favourite';
-      if (dName) dName.textContent = name;
-      if (dLoc) dLoc.textContent = lat && lon ? Number(lat).toFixed(3) + '°, ' + Number(lon).toFixed(3) + '°' : '';
-      if (dIco) dIco.textContent = '📍';
-      if (nameInput) nameInput.value = name;
-      if (regionInput) regionInput.value = (place && (place.region || place.country)) ? (place.region || place.country) : '';
-      if (latInput) latInput.value = lat;
-      if (lonInput) lonInput.value = lon;
-      if (wikiInput) wikiInput.value = (place && place.wiki) ? place.wiki : '';
-      var ptags = (place && Array.isArray(place.tags)) ? place.tags.filter(function (t) { return t != null && String(t).trim(); }).map(String) : [];
-      if (tagsInput) tagsInput.value = ptags.join(', ');
-      if (tagsEl) _renderDrawerTagChips(tagsEl, ptags);
-      if (notesInput) notesInput.value = (place && place.notes) ? place.notes : '';
-      drawer.classList.add('open');
-      drawer.setAttribute('aria-hidden', 'false');
-      if (nameInput) nameInput.focus();
+      if (place) _openEditDrawer(drawer, place);
     });
   });
 

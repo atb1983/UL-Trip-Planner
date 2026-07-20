@@ -73,14 +73,15 @@
 
   function validationMessage(info, value) {
     const trimmed = (value || '').trim();
-    if (!trimmed) return { tone: 'neutral', text: 'Awaiting key' };
+    var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+    if (!trimmed) return { tone: 'neutral', text: t('Awaiting key', 'Awaiting key') };
     const result = validateApiKey(info, trimmed);
-    if (result.ok) return { tone: 'ok', text: '✓ Looks good — ' + trimmed.length + ' chars' };
+    if (result.ok) return { tone: 'ok', text: '✓ ' + t('Looks good — ' + trimmed.length + ' chars', 'Looks good — ' + trimmed.length + ' chars') };
     if (result.reason === 'tooShort') {
-      return { tone: 'warn', text: '⚠️ Too short (need at least ' + info.validation.minLength + ' characters)' };
+      return { tone: 'warn', text: '⚠️ ' + t('preferences.apiKey.tooShort', 'Too short (need at least ' + info.validation.minLength + ' characters)') };
     }
     if (result.reason === 'invalidChars') {
-      return { tone: 'error', text: '⚠️ Invalid characters — ' + info.validation.formatLabel };
+      return { tone: 'error', text: '⚠️ ' + t('preferences.apiKey.invalidChars', 'Invalid characters — ' + info.validation.formatLabel) };
     }
     return { tone: 'neutral', text: '' };
   }
@@ -188,7 +189,7 @@
     }).join('');
 
     var nav = '<nav class="pref-quick-jump" aria-label="Quick jump"><div class="pref-quick-jump-track">' + chipsHtml + '</div></nav>';
-    var tierPill = '<span class="pref-tier-pill pref-tier-pill-' + currentTier + '">' + _t('preferences.upsell.tier.label', 'Current plan') + ': ' + (currentTier === 'pro' ? 'Pro' : 'Basic') + '</span>';
+    var tierPill = '<span class="pref-tier-pill pref-tier-pill-' + currentTier + '">' + _t('preferences.upsell.tier.label', 'Current plan') + ': ' + (currentTier === 'pro' ? _t('preferences.tier.pro', 'Pro') : _t('preferences.tier.basic', 'Basic')) + '</span>';
     var tierLine = '<p class="pref-tier-microcopy">' + _t('preferences.upsell.tier.globalLine', '') + '</p>';
     var tier = '<div class="pref-tier-comparison">' + tierPill + tierLine + '</div>';
 
@@ -347,14 +348,11 @@
     // this CTA nudges toward a fix.
     if (keyInfo && !isProLocked) {
       if (hasKey) {
-        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" style="font-size: 10px; color: #10b981; margin-top: 6px; font-weight: 700;">🔑 API Key verified</div>`;
+        keyBadgeHtml = `<div data-plugin-key-status="${p.id}" style="font-size: 10px; color: #10b981; margin-top: 6px; font-weight: 700;" data-i18n="preferences.apiKey.verified">🔑 API Key verified</div>`;
       } else {
         keyBadgeHtml = `
           <div data-plugin-key-status="${p.id}" style="margin-top: 6px;">
-            <button type="button" data-configure-key="${p.id}"
-              style="background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); color: #f59e0b; padding: 3px 8px; border-radius: 4px; cursor: pointer; font-size: 10px; font-weight: 700; transition: background 0.2s;"
-              onmouseover="this.style.background='rgba(245,158,11,0.25)'"
-              onmouseout="this.style.background='rgba(245,158,11,0.15)'">
+            <button type="button" data-configure-key="${p.id}" class="pref-btn--warning" data-i18n="preferences.apiKey.configureKey" aria-label="preferences.apiKey.configureKey">
               ⚠️ Configure key
             </button>
           </div>
@@ -383,9 +381,9 @@
       configureHtml = `<button type="button" class="pref-plugin-configure" data-plugin-configure="${CONFIG_PANEL_FOR[p.id]}">⚙️ Configure</button>`;
     }
     let footerHtml = '';
-    if (isProLocked) footerHtml = `<div class="pref-tile-footer">Upgrade to Pro to enable</div>`;
-    else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" style="color: #f59e0b;" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
-    else if (isKeyMissing) footerHtml = `<div class="pref-tile-footer" data-plugin-key-footer="${p.id}">Key missing — falls back to Demo Mode</div>`;
+    if (isProLocked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.proLocked">Upgrade to Pro to enable</div>`;
+    else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.demoMode.running" data-plugin-key-footer="${p.id}">Running in Demo Mode</div>`;
+    else if (isKeyMissing) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.demoMode.keyMissing" data-plugin-key-footer="${p.id}">Key missing — falls back to Demo Mode</div>`;
     // Visual states (Phase 13.7):
     //   - Pro-locked:    opacity 0.55 (cold gray) — basic user, no escape.
     //   - Key-missing:   yellow tint + dashed border — fixable signal,
@@ -414,12 +412,12 @@
       // partial include). Render an explicit empty state so the user
       // understands why nothing appears here.
       return `
-        <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.18); border-left: 3px solid #10b981; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+        <div class="pref-section pref-section--plugins" id="sec-plugins" data-section="plugins">
           <header>
-            <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
-            <span class="pref-autosave-chip" data-autosave-status>💾 Auto-saved</span>
+            <h3 data-i18n="preferences.plugins.title" style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
+            <span class="pref-autosave-chip" data-autosave-status>💾 <span data-i18n="preferences.saved">Auto-saved</span></span>
           </header>
-          <div style="padding: 18px; color: #888; font-size: 12px;">Extension catalog not available. The Extensions module failed to load.</div>
+          <div data-i18n="preferences.plugins.empty" style="padding: 18px; color: #888; font-size: 12px;">Extension catalog not available. The Extensions module failed to load.</div>
         </div>
       `;
     }
@@ -432,12 +430,12 @@
     const proEntry = withTier.filter(e => e.tier === 'pro')
       .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
 
-    const renderSubsection = (headingLabel, accentColor, entries) => {
+    const renderSubsection = (headingKey, headingLabel, accentColor, entries) => {
       if (!entries.length) return '';
       return `
         <div style="margin-top: 4px;">
           <h4 style="margin: 8px 0 12px 0; font-size: 11px; font-weight: 800; color: ${accentColor}; text-transform: uppercase; letter-spacing: 1.2px; display: flex; align-items: center; gap: 8px; width: 100%;">
-            <span>${headingLabel}</span>
+            <span data-i18n="${headingKey}">${headingLabel}</span>
             <span style="font-size: 9px; background: rgba(255,255,255,0.06); color: #aaa; padding: 2px 6px; border-radius: 10px; font-weight: 700; margin-right: auto;">${entries.length}</span>
           </h4>
           <div class="pref-card-grid">
@@ -447,31 +445,31 @@
       `;
     };
 
-    return `
-      <div class="pref-section" id="sec-plugins" data-section="plugins" style="background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.18); border-left: 3px solid #10b981; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
-        <header style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
-          <div style="display: flex; gap: 6px; align-items: center;">
-            <button type="button" class="pref-toolbar-btn" data-pref-bulk="enable-all" title="Enable all extensions (Basic and Pro)" style="background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); color: #10b981;">
-              <span>✓</span> Enable All
-            </button>
-            <button type="button" class="pref-toolbar-btn" data-pref-bulk="disable-all" title="Disable all extensions (Basic and Pro)" style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #ef4444;">
-              <span>✕</span> Disable All
-            </button>
-          </div>
-        </header>
-        ${!userPro ? `
-          <div style="background: rgba(245,158,11,0.06); border: 1px dashed rgba(245,158,11,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
-            <div style="font-size: 22px;">⭐</div>
-            <div style="flex: 1;">
-              <div style="font-weight: 800; font-size: 13px; color: #f59e0b;">Basic User Mode</div>
-              <div style="font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4;">Basic extensions are enabled below. Pro extensions are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
+      return `
+        <div class="pref-section pref-section--plugins" id="sec-plugins" data-section="plugins">
+          <header style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <h3 data-i18n="preferences.plugins.title" style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <button type="button" class="pref-toolbar-btn" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions (Basic and Pro)" style="background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); color: #10b981;">
+                <span>✓</span> <span data-i18n="preferences.plugins.enableAll">Enable All</span>
+              </button>
+              <button type="button" class="pref-toolbar-btn" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.bulkDisable" title="Disable all extensions (Basic and Pro)" style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #ef4444;">
+                <span>✕</span> <span data-i18n="preferences.plugins.disableAll">Disable All</span>
+              </button>
             </div>
-          </div>
-        ` : ''}
-        ${renderSubsection('🟢 Basic Extensions', '#10b981', basicEntry)}
-        ${renderSubsection('🟡 Pro Extensions', '#f59e0b', proEntry)}
-      </div>
+          </header>
+          ${!userPro ? `
+            <div style="background: rgba(245,158,11,0.06); border: 1px dashed rgba(245,158,11,0.3); border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px;">
+              <div style="font-size: 22px;">⭐</div>
+              <div style="flex: 1;">
+                <div data-i18n="preferences.plugins.basicUserMode.title" style="font-weight: 800; font-size: 13px; color: #f59e0b;">Basic User Mode</div>
+                <div data-i18n="preferences.plugins.basicUserMode.desc" style="font-size: 11px; color: #aaa; margin-top: 2px; line-height: 1.4;">Basic extensions are enabled below. Pro extensions are listed but locked — switch to Pro User Mode from Settings → User Mode Presets to unlock them.</div>
+              </div>
+            </div>
+          ` : ''}
+        ${renderSubsection('preferences.plugins.basicTitle', '🟢 Basic Extensions', '#10b981', basicEntry)}
+        ${renderSubsection('preferences.plugins.proTitle', '🟡 Pro Extensions', '#f59e0b', proEntry)}
+        </div>
     `;
   }
 
@@ -485,11 +483,11 @@
     const keys = userApiKeys || {};
     const currentSettingsUnit = (typeof Storage !== 'undefined' && Storage?.agm?.getWeightUnit?.() || 'g') !== 'oz' ? 'g' : 'oz';
     return `
-      <div class="pref-section" id="sec-apikeys" data-section="apikeys" style="background: rgba(243,156,18,0.06); border: 1px solid rgba(243,156,18,0.18); border-left: 3px solid #f59e0b; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section pref-section--apikeys" id="sec-apikeys" data-section="apikeys">
         <header>
-          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
+          <h3 data-i18n="preferences.apikeys.title" style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
         </header>
-        <div style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension. Each key only needs to be entered once.</div>
+        <div data-i18n="preferences.apikeys.desc" style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension. Each key only needs to be entered once.</div>
         <div class="pref-api-key-grid">
           ${API_KEY_INFO.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
         </div>
@@ -507,15 +505,17 @@
     const initialMsg = hasDevKey && !(currentValue || '').trim()
       ? { tone: 'ok', text: '✓ Active via developer .env config' }
       : validationMessage(info, currentValue || '');
+    const inactiveLabel = hasKey ? '' : 'preferences.apiKey.inactive';
+    const activeNoteLabel = hasKey ? '' : 'preferences.apiKey.lastUpdated';
     return `
       <div class="pref-card ${hasKey ? 'pref-card-active' : 'pref-card-inactive'}" data-api-key-card="${info.keyName}" style="position: relative; display: flex; flex-direction: column; padding: 20px; border-radius: 12px; transition: all 0.3s ease; min-height: 140px; justify-content: space-between; background: rgba(255, 255, 255, 0.02); border: 1px solid ${hasKey ? 'rgba(0, 242, 254, 0.25)' : 'rgba(255, 255, 255, 0.05)'}; box-shadow: ${hasKey ? '0 0 16px rgba(0, 242, 254, 0.06)' : 'none'};">
         <div style="display: flex; justify-content: space-between; align-items: flex-start; width: 100%;">
           <div>
-            <div style="font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 4px;">${info.displayName} API Key</div>
+            <div style="font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 4px;">${info.displayName} <span data-i18n="preferences.apiKey.verified" style="font-size: 11px; color: var(--text-tertiary, #64748b);">API Key</span></div>
             <div class="pref-card-desc-active" style="font-size: 12px; color: #94a3b8; ${hasKey ? 'display: block;' : 'display: none;'}">
               Enter ${info.displayName} API Key.
             </div>
-            <div class="pref-card-desc-inactive" style="font-size: 12px; color: #94a3b8; ${hasKey ? 'display: none;' : 'display: block;'}">
+            <div class="pref-card-desc-inactive" data-i18n="preferences.apiKey.inactive.desc" style="font-size: 12px; color: #94a3b8; ${hasKey ? 'display: none;' : 'display: block;'}">
               Setup needed to your system key configuration.
             </div>
           </div>
@@ -533,25 +533,25 @@
               style="flex: 1; border: none; background: transparent; outline: none; color: #fff; font-size: 12px; font-family: monospace; padding: 0; margin: 0;" />
             <button type="button" data-toggle-password="${info.keyName}" title="Toggle password visibility" style="background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 13px; padding: 0 4px; display: flex; align-items: center;">👁️</button>
           </div>
-          <button type="button" data-copy-key="${info.keyName}" title="Copy API Key" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; cursor: pointer; color: #94a3b8; font-size: 14px; transition: all 0.2s; flex-shrink: 0;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
+          <button type="button" data-copy-key="${info.keyName}" data-i18n-title="preferences.apiKey.copy" title="Copy API Key" class="pref-btn--ghost" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #94a3b8; font-size: 14px; flex-shrink: 0;">
             📋
           </button>
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; width: 100%;">
           <div>
-            <div class="pref-card-inactive-pill" style="${hasKey ? 'display: none;' : 'display: inline-block;'} background: rgba(255,255,255,0.06); color: #94a3b8; padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: 600;">
+            <div class="pref-card-inactive-pill" data-i18n="${inactiveLabel}" style="${hasKey ? 'display: none;' : 'display: inline-block;'} background: rgba(255,255,255,0.06); color: #94a3b8; padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: 600;">
               Inactive
             </div>
-            <div class="pref-card-active-note" style="${hasKey ? 'display: block;' : 'display: none;'} font-size: 11px; color: #64748b;">
+            <div class="pref-card-active-note" data-i18n="${activeNoteLabel}" style="${hasKey ? 'display: block;' : 'display: none;'} font-size: 11px; color: #64748b;">
               Last updated: Oct 2023
             </div>
           </div>
           <div>
             <button type="button" data-manage-key="${info.keyName}" style="${hasKey ? 'display: none;' : 'display: block;'} background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 6px 14px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.05)'">
-              Manage
+              <span data-i18n="preferences.apiKey.manage">Manage</span>
             </button>
-            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" style="${hasKey ? 'display: block;' : 'display: none;'} background: transparent; border: none; color: #06b6d4; cursor: pointer; font-size: 11px; font-weight: 700; padding: 0; text-decoration: underline;">
+            <button type="button" class="pref-section-restore-btn" data-test-key="${info.keyName}" data-i18n="preferences.apiKey.verifyKey" style="${hasKey ? 'display: block;' : 'display: none;'} background: transparent; border: none; color: #06b6d4; cursor: pointer; font-size: 11px; font-weight: 700; padding: 0; text-decoration: underline;">
               Verify Key
             </button>
           </div>
@@ -633,38 +633,38 @@
     const localeEmoji = currentLocale === 'es' ? '🇪🇸' : '🇬🇧';
 
     return `
-      <div class="pref-section" id="sec-preferences" data-section="preferences" style="background: rgba(6,182,212,0.06); border: 1px solid rgba(6,182,212,0.18); border-left: 3px solid #06b6d4; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section pref-section--preferences" id="sec-preferences" data-section="preferences">
         <header>
-          <h3 style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
-          <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
+          <h3 data-i18n="preferences.section.title" style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🎨 PREFERENCES</h3>
+          <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 <span data-i18n="preferences.saved">Saved</span></span>
         </header>
         <div class="pref-card-grid pref-card-grid--2col">
           ${renderPrefTile({
             icon: '⚖️',
-            title: 'Unit Preferences',
-            desc: 'Choose the default measurement system across temperature, distance, and weight displays.',
+            title: '<span data-i18n="preferences.unitPreferences">Unit Preferences</span>',
+            desc: '<span data-i18n="preferences.unitPreferences.desc">Choose the default measurement system across temperature, distance, and weight displays.</span>',
             extra: `
               <div class="pref-card" style="display: block; padding: 18px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; margin-top: 4px;">
-                <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;">Standard Units</div>
+                <div style="font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 12px;" data-i18n="preferences.units.standard">Standard Units</div>
                 <div style="display: flex; gap: 24px; align-items: center;">
                   <div style="display: flex; align-items: center; gap: 8px;">
                     <button type="button" role="switch" class="pref-switch" aria-checked="${currentSettingsUnit === 'g' ? 'true' : 'false'}" data-pref-key="unit__g"></button>
-                    <span class="pref-unit-label-g" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'g' ? '#fff' : '#94a3b8'}; transition: color 0.2s;">Metric (C°, km, kg)</span>
+                    <span class="pref-unit-label-g" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'g' ? '#fff' : '#94a3b8'}; transition: color 0.2s;" data-i18n="preferences.units.metric">Metric (C°, km, kg)</span>
                   </div>
                   <div style="display: flex; align-items: center; gap: 8px;">
                     <button type="button" role="switch" class="pref-switch" aria-checked="${currentSettingsUnit === 'oz' ? 'true' : 'false'}" data-pref-key="unit__oz"></button>
-                    <span class="pref-unit-label-oz" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'oz' ? '#fff' : '#94a3b8'}; transition: color 0.2s;">Imperial (F°, miles, lbs)</span>
+                    <span class="pref-unit-label-oz" style="font-size: 13px; font-weight: 600; color: ${currentSettingsUnit === 'oz' ? '#fff' : '#94a3b8'}; transition: color 0.2s;" data-i18n="preferences.units.imperial">Imperial (F°, miles, lbs)</span>
                   </div>
                 </div>
               </div>`
           })}
           ${renderPrefTile({
             icon: localeEmoji,
-            title: 'Language',
-            desc: 'Switch the interface language. Currently: <b>' + localeLabel + '</b>. Changes apply immediately across every page.',
+            title: '<span data-i18n="preferences.language">Language</span>',
+            desc: '<span data-i18n="preferences.language.desc">Switch the interface language. Currently: <b>' + localeLabel + '</b>. Changes apply immediately across every page.</span>',
             extra: `<div class="pref-tile-segmented" style="margin-top: 6px;">
-              <button type="button" id="pref-locale-en" data-locale-toggle="en" class="pref-seg-btn ${currentLocale === 'en' ? 'active' : ''}" style="font-size: 11px;">🇬🇧 English</button>
-              <button type="button" id="pref-locale-es" data-locale-toggle="es" class="pref-seg-btn ${currentLocale === 'es' ? 'active' : ''}" style="font-size: 11px;">🇪🇸 Español</button>
+              <button type="button" id="pref-locale-en" data-locale-toggle="en" class="pref-seg-btn ${currentLocale === 'en' ? 'active' : ''}" style="font-size: 11px;"><span data-i18n="preferences.language.english">🇬🇧 English</span></button>
+              <button type="button" id="pref-locale-es" data-locale-toggle="es" class="pref-seg-btn ${currentLocale === 'es' ? 'active' : ''}" style="font-size: 11px;"><span data-i18n="preferences.language.spanish">🇪🇸 Español</span></button>
             </div>`,
             wrapAttrs: 'data-locale-tile'
           })}
@@ -684,35 +684,29 @@
     var isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     if (!isDev) return '';
     return `
-      <div class="pref-section" id="sec-developer" data-section="developer" style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.25); border-left: 3px solid #a78bfa; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section pref-section--developer" id="sec-developer" data-section="developer">
         <header>
-          <h3 style="margin: 0; color: #a78bfa; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🛠️ DEVELOPER TOOLS <span style="font-size: 8px; background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; padding: 2px 5px; border-radius: 4px; letter-spacing: 0.5px;">DEV</span></h3>
+          <h3 data-i18n="preferences.developer.title" style="margin: 0; color: #a78bfa; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🛠️ DEVELOPER TOOLS <span data-i18n="preferences.developer.devBadge" style="font-size: 8px; background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff; padding: 2px 5px; border-radius: 4px; letter-spacing: 0.5px;">DEV</span></h3>
         </header>
-        <div style="font-size: 11px; color: #888; line-height: 1.5; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+        <div data-i18n="preferences.developer.active" style="font-size: 11px; color: #888; line-height: 1.5; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
           <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex-shrink: 0;"></span>
           Developer mode active. These tools are only available for developer accounts.
         </div>
         <div style="display: flex; flex-direction: column; gap: 8px;">
-          <button type="button" onclick="if (typeof window.globalOpenDeveloperToolsModal === 'function') { window.globalOpenDeveloperToolsModal(); }"
-            style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.2); color: #c39bd3; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
-            onmouseover="this.style.background='rgba(167,139,250,0.18)'"
-            onmouseout="this.style.background='rgba(167,139,250,0.08)'">
+          <button type="button" class="pref-dev-btn pref-dev-btn--tools" data-i18n="preferences.developer.tools" aria-label="preferences.developer.tools"
+            onclick="if (typeof window.globalOpenDeveloperToolsModal === 'function') { window.globalOpenDeveloperToolsModal(); }">
             <span style="font-size: 16px; flex-shrink: 0;">🛠️</span>
             <span style="flex: 1;">Developer Tools</span>
             <span style="opacity: 0.35; font-size: 14px;">›</span>
           </button>
-          <button type="button" onclick="if (typeof globalShowConfirmDialog === 'function') { globalShowConfirmDialogV2('Factory Reset?', 'This will clear all local data, cache, and reset the application. You will be logged out.', 'Reset', 'Cancel', 'globalClearCache', '🗑️', '#ef4444', 'danger'); }"
-            style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14); color: #ff7675; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
-            onmouseover="this.style.background='rgba(231,76,60,0.13)'"
-            onmouseout="this.style.background='rgba(231,76,60,0.06)'">
+          <button type="button" class="pref-dev-btn pref-dev-btn--factory" data-i18n="preferences.developer.factoryReset" aria-label="preferences.developer.factoryReset"
+            onclick="if (typeof globalShowConfirmDialog === 'function') { globalShowConfirmDialogV2('Factory Reset?', 'This will clear all local data, cache, and reset the application. You will be logged out.', 'Reset', 'Cancel', 'globalClearCache', '🗑️', '#ef4444', 'danger'); }">
             <span style="font-size: 16px; flex-shrink: 0;">🗑️</span>
             <span style="flex: 1;">Factory Reset</span>
             <span style="opacity: 0.35; font-size: 14px;">›</span>
           </button>
-          <button type="button" onclick="try{localStorage.clear();sessionStorage.clear();if(typeof globalShowToast==='function')globalShowToast('Cache cleared.','success');}catch(e){console.warn('Cache clear error:',e);}"
-            style="width: 100%; display: flex; align-items: center; gap: 10px; background: rgba(230,126,34,0.06); border: 1px solid rgba(230,126,34,0.14); color: #f59e0b; padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px; transition: all 0.2s; text-align: left;"
-            onmouseover="this.style.background='rgba(230,126,34,0.13)'"
-            onmouseout="this.style.background='rgba(230,126,34,0.06)'">
+          <button type="button" class="pref-dev-btn pref-dev-btn--cache" data-i18n="preferences.developer.clearCache" aria-label="preferences.developer.clearCache"
+            onclick="try{localStorage.clear();sessionStorage.clear();if(typeof globalShowToast==='function'){var t=typeof window.globalT==='function'?window.globalT:function(k,fb){return fb||k;};globalShowToast(t('preferences.developer.cacheClear','Cache cleared.'),'success');} }catch(e){console.warn('Cache clear error:',e);}">
             <span style="font-size: 16px; flex-shrink: 0;">🧹</span>
             <span style="flex: 1;">Clear Local Cache</span>
             <span style="opacity: 0.35; font-size: 14px;">›</span>
@@ -742,23 +736,20 @@
     // emoji + label on one line. On narrow viewports the row wraps so
     // the button drops below the body.
     return `
-      <div class="pref-section" id="sec-support" data-section="support" style="background: rgba(255,221,0,0.06); border: 1px solid rgba(255,221,0,0.18); border-left: 3px solid #ffdd00; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px;">
+      <div class="pref-section pref-section--support" id="sec-support" data-section="support">
         <header>
-          <h3 style="margin: 0; color: #ffdd00; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">☕ SUPPORT THE PROJECT</h3>
+          <h3 data-i18n="preferences.support.title" style="margin: 0; color: #ffdd00; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">☕ SUPPORT THE PROJECT</h3>
         </header>
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 6px 0 2px 0;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 6px 0 2px 0;">
           <div style="font-size: 24px; flex-shrink: 0;">☕</div>
           <div style="flex: 1 1 220px; min-width: 200px;">
-            <div style="font-size: 13px; font-weight: 800; color: #fff; margin-bottom: 2px;">Buy Me a Coffee</div>
-            <div style="font-size: 11px; color: #aaa; line-height: 1.4;">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
+            <div data-i18n="preferences.support.buyCoffee" style="font-size: 13px; font-weight: 800; color: #fff; margin-bottom: 2px;">Buy Me a Coffee</div>
+            <div data-i18n="preferences.support.desc" style="font-size: 11px; color: #aaa; line-height: 1.4;">If Trip Dialed helps you plan better adventures, consider fueling the next update.</div>
           </div>
-          <button type="button" data-buymecoffee-btn
-            style="flex: 0 0 auto; background: linear-gradient(135deg, #ffdd00 0%, #f59e0b 100%); color: #1a1a1a; border: none; padding: 10px 22px; border-radius: 8px; font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease; box-shadow: 0 2px 8px rgba(245,158,11,0.25); white-space: nowrap;"
-            onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 14px rgba(245,158,11,0.4)'; this.style.filter='brightness(1.05)';"
-            onmouseout="this.style.transform='none'; this.style.boxShadow='0 2px 8px rgba(245,158,11,0.25)'; this.style.filter='none';"
-            onmousedown="this.style.transform='scale(0.97)';"
-            onmouseup="this.style.transform='translateY(-1px)';">
-            ☕ Buy Me a Coffee
+          <button type="button" data-buymecoffee-btn class="pref-cta--bmc"
+            style="flex: 0 0 auto; background: linear-gradient(135deg, #ffdd00 0%, #f59e0b 100%); color: #1a1a1a; border: none; padding: 10px 22px; border-radius: var(--radius-sm, 8px); font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; white-space: nowrap;"
+            aria-label="preferences.support.buyCoffee">
+            ☕ <span data-i18n="preferences.support.buyCoffee">Buy Me a Coffee</span>
           </button>
         </div>
       </div>
@@ -781,6 +772,7 @@
   }
 
   function renderSideNav() {
+    var _t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
     const proLocked = !isUserPro();
     const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
     return `
@@ -800,7 +792,7 @@
           return `
             <a class="${cls}" ${hrefAttr} data-section-target="${item.section}" ${lockAttr}>
               <span class="pref-sidenav-icon">${item.icon}</span>
-              <span class="pref-sidenav-label">${item.label}</span>
+              <span class="pref-sidenav-label">${_t(item.i18nKey, item.label)}</span>
               ${item.devOnly ? '<span class="pref-sidenav-pro" style="background: linear-gradient(135deg, #a78bfa, #8b5cf6); color: #fff;">DEV</span>' : (isLocked ? '<span class="pref-sidenav-pro">PRO</span>' : '')}
             </a>
           `;
@@ -1047,17 +1039,19 @@
         const msg = (err && err.message) || 'Unknown error';
         const content = document.querySelector('[data-pref-content]');
         if (content) {
-          content.innerHTML = '<div style="text-align: center; padding: 60px 20px; color: #ff7675;">'
-            + '<div style="font-size: 32px; margin-bottom: 8px;">⚠️</div>'
-            + '<div style="font-size: 12px; font-weight: 700;">Failed to load preferences</div>'
-            + '<div style="font-size: 10px; color: #888; margin-top: 8px;">' + msg + '</div>'
-            + '<button type="button" data-pref-retry style="margin-top: 14px; background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); color: #22d3ee; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px;">↻ Retry</button>'
+          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          content.innerHTML = '<div class="pref-error-state">'
+            + '<div class="pref-error-icon">⚠️</div>'
+            + '<div class="pref-error-title" data-i18n="preferences.error.title">Failed to load preferences</div>'
+            + '<div class="pref-error-desc">' + msg + '</div>'
+            + '<button type="button" data-pref-retry class="pref-error-btn" data-i18n="preferences.retry">↻ Retry</button>'
             + '</div>';
           const retry = content.querySelector('[data-pref-retry]');
           if (retry) retry.addEventListener('click', () => loadContent());
         }
         if (typeof globalShowToast === 'function') {
-          globalShowToast('Failed to load preferences. See console for details.', 'error');
+          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          globalShowToast(t('preferences.failedToLoad', 'Failed to load preferences. See console for details.'), 'error');
         }
       };
 
@@ -1071,6 +1065,9 @@
               const main = document.querySelector('[data-pref-main]');
               if (main) resetPrefsScrollTop(main.closest('[data-pref-root]') || document);
               requestAnimationFrame(() => wirePreferenceHandlers(root, currentInitialSection));
+              if (typeof window.globalReapplyI18n === 'function') {
+                window.globalReapplyI18n();
+              }
             }
           } catch (renderErr) {
             console.error('[PREFS] loadContent render failed:', renderErr);
@@ -1260,13 +1257,15 @@
         const val = input.value.trim() || input.getAttribute('data-current-value') || '';
         if (!val) {
           if (typeof globalShowToast === 'function') {
-            globalShowToast('No API key to copy', 'error');
+            var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+            globalShowToast(t('preferences.apiKey.noCopy', 'No API key to copy'), 'error');
           }
           return;
         }
         navigator.clipboard.writeText(val).then(() => {
           if (typeof globalShowToast === 'function') {
-            globalShowToast('API key copied to clipboard!', 'success');
+            var t2 = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+            globalShowToast(t2('preferences.apiKey.copied', 'API key copied to clipboard!'), 'success');
           }
           btn.textContent = '✓';
           setTimeout(() => { btn.textContent = '📋'; }, 2000);
@@ -1535,7 +1534,8 @@
     // Restore defaults
     root.querySelectorAll('[data-pref-restore-defaults]').forEach(btn => {
       btn.addEventListener('click', () => {
-        if (!window.confirm('Restore the Preferences section to defaults? Your activity list, weight unit, and ultralight toggle will be reset.')) return;
+        var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+        if (!window.confirm(t('preferences.restoreDefaults.confirm', 'Restore the Preferences section to defaults? Your activity list, weight unit, and ultralight toggle will be reset.'))) return;
         const userPro = isUserPro();
         const activities = window.UNIFIED_ACTIVITIES || [];
         activities.forEach(act => localStorage.setItem('activity_' + act.label, 'true'));
@@ -1565,20 +1565,19 @@
         const catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
         const count = catalog.length;
         if (!enabling) {
-          // Enabling is recoverable per-extension; disabling wipes every
-          // selection, so require explicit confirmation.
+          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
           if (typeof window.globalShowConfirmDialogV2 === 'function') {
             window.globalShowConfirmDialogV2({
-              title: 'Disable all extensions?',
-              message: 'This turns off every Basic and Pro extension. You can re-enable any of them individually afterwards.',
-              confirmLabel: 'Disable all',
+              title: t('preferences.plugins.disableAll', 'Disable all extensions?'),
+              message: t('preferences.plugins.disableAll.desc', 'This turns off every Basic and Pro extension. You can re-enable any of them individually afterwards.'),
+              confirmLabel: t('preferences.plugins.disableAll', 'Disable all'),
               cancelLabel: 'Cancel',
               iconHtml: '✕',
               confirmBtnBg: '#ef4444',
               type: 'danger',
               onConfirm: function () { applyBulk(action, catalog); }
             });
-          } else if (!window.confirm('Disable every extension (Basic and Pro)? You can re-enable them individually later.')) {
+          } else if (!window.confirm(t('preferences.plugins.disableAll.fallback', 'Disable every extension (Basic and Pro)? You can re-enable them individually later.'))) {
             return;
           } else {
             applyBulk(action, catalog);
@@ -1632,7 +1631,10 @@
           const enabledCount = Array.from(root.querySelectorAll('button[data-pref-key^="activity__"]'))
             .filter(el => el !== cb && el.getAttribute('aria-checked') === 'true').length;
           if (enabledCount === 0) {
-            if (typeof globalShowToast === 'function') globalShowToast('At least one activity must remain enabled.', 'error');
+            if (typeof globalShowToast === 'function') {
+              var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+              globalShowToast(t('preferences.activity.minOne', 'At least one activity must remain enabled.'), 'error');
+            }
             return;
           }
         }
@@ -1681,7 +1683,10 @@
         // Basic-user mode still locks ULTRALIGHT ON — we don't let a click
         // flip it off. History is a basic plugin and is never locked.
         if (id === 'ultralight' && !isUserPro() && !desired) {
-          if (typeof globalShowToast === 'function') globalShowToast('Locked while on Basic User Mode.', 'warn');
+          if (typeof globalShowToast === 'function') {
+            var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+            globalShowToast(t('preferences.ultralight.locked', 'Locked while on Basic User Mode.'), 'warn');
+          }
           return;
         }
         cb.setAttribute('aria-checked', desired ? 'true' : 'false');
@@ -1749,7 +1754,8 @@
         // window.PluginKeyAvailability — a second fetch / re-derive
         // would risk a stale read right at the click moment.
         if (!wasChecked && desired && wasKeyMissing && typeof globalShowToast === 'function') {
-          globalShowToast('Running in Demo Mode — add an API key in 🔑 for live data.', 'info');
+          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          globalShowToast(t('preferences.demoMode.toast', 'Running in Demo Mode — add an API key in 🔑 for live data.'), 'info');
         }
         try {
           fetch('/api/auth/preferences', {
@@ -1888,7 +1894,10 @@
         const panelId = btn.getAttribute('data-plugin-configure');
         const insp = window.globalRightInspector;
         if (!insp || typeof insp.openSubPanel !== 'function') {
-          if (typeof globalShowToast === 'function') globalShowToast('Could not open the configuration panel.', 'error');
+          if (typeof globalShowToast === 'function') {
+            var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+            globalShowToast(t('preferences.configPanel.error', 'Could not open the configuration panel.'), 'error');
+          }
           return;
         }
         insp.openSubPanel(panelId, { icon: SUBPANEL_ICONS[panelId] || '⚙️' });
@@ -1910,7 +1919,8 @@
             .filter((el) => el !== cb && el.getAttribute('aria-checked') === 'true').length;
           if (stillEnabled === 0) {
             if (typeof globalShowToast === 'function') {
-              globalShowToast('At least one inspiration source must remain enabled.', 'error');
+              var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+              globalShowToast(t('preferences.inspiration.minOne', 'At least one inspiration source must remain enabled.'), 'error');
             }
             return;
           }
@@ -2079,12 +2089,13 @@
     // them on every new flash.
     const scope = (root && typeof root.closest === 'function' && root.closest('[data-pref-root]')) || root || document;
     const chips = scope.querySelectorAll('[data-autosave-status]');
+    var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
     chips.forEach(chip => {
       if (chip._saveFadeTimers && chip._saveFadeTimers.length) {
         chip._saveFadeTimers.forEach(id => clearTimeout(id));
       }
       chip._saveFadeTimers = [];
-      chip.textContent = '💾 Saved ✓';
+      chip.textContent = '💾 ' + t('preferences.saved', 'Saved') + ' ✓';
       chip.style.display = 'inline-flex';
       chip.style.opacity = '1';
       const fadeTimer = setTimeout(() => {
@@ -2092,7 +2103,7 @@
         const hideTimer = setTimeout(() => {
           chip.style.display = 'none';
           chip.style.opacity = '';
-          chip.textContent = '💾 Saved';
+          chip.textContent = '💾 ' + t('preferences.saved', 'Saved');
         }, 500);
         chip._saveFadeTimers.push(hideTimer);
       }, 1300);
@@ -2128,18 +2139,17 @@
     const trimmed = (value || '').trim();
     if (trimmed.length > 0 && info) {
       const result = validateApiKey(info, trimmed);
-      if (!result.ok && result.reason !== 'empty') {
-        // Skip the POST; the visual state already shows the format issue.
-        // Surface a toast so the user understands why the green Auto-saved
-        // chip didn't light up — silent rejection is worse UX.
-        if (typeof globalShowToast === 'function') {
-          const reasonText = result.reason === 'tooShort'
-            ? ' is too short (need at least ' + info.validation.minLength + ' characters)'
-            : ' has invalid characters';
-          globalShowToast(info.displayName + reasonText + '. Not saved.', 'error');
+        if (!result.ok && result.reason !== 'empty') {
+          if (typeof globalShowToast === 'function') {
+            var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+            var reasonKey = result.reason === 'tooShort' ? 'preferences.apiKey.tooShort' : 'preferences.apiKey.invalidChars';
+            var reasonText = result.reason === 'tooShort'
+              ? ' is too short (need at least ' + info.validation.minLength + ' characters)'
+              : ' has invalid characters';
+            globalShowToast(info.displayName + ' ' + t(reasonKey, reasonText) + '. Not saved.', 'error');
+          }
+          return;
         }
-        return;
-      }
     }
     // CRITICAL: payload MUST seed from the in-memory cache, NOT iterate
     // every input. Inputs render with `placeholder` set to the masked key
@@ -2159,16 +2169,16 @@
       body: JSON.stringify(payload)
     })
       .then(res => (res && typeof res.json === 'function') ? res.json() : {})
-      .then(data => {
-        if (!data || data.success === false) {
-          // Surface server-side validation/network failures so the user
-          // isn't left wondering why the green Auto-saved chip never lit up.
-          if (typeof globalShowToast === 'function') {
-            const msg = (data && data.error) ? data.error : ('Failed to save ' + (info ? info.displayName : 'API key') + '.');
-            globalShowToast(msg, 'error');
-          }
-          return;
-        }
+       .then(data => {
+         if (!data || data.success === false) {
+           if (typeof globalShowToast === 'function') {
+             var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+             var errKey = data && data.error ? '' : 'preferences.apiKey.notSaved';
+             var errMsg = data && data.error ? data.error : t(errKey, 'Failed to save ' + (info ? info.displayName : 'API key') + '.');
+             globalShowToast(errMsg, 'error');
+           }
+           return;
+         }
         // Phase 36 PR-N — trust the server's freshly merged
         // `effectiveApiKeys` for the runtime view of
         // `currentPluginsApiKeys` instead of locally merging the
@@ -2209,7 +2219,8 @@
         }
         flashSaved(root, matchingInput);
         if (info && typeof globalShowToast === 'function') {
-          globalShowToast(info.displayName + ' API key saved.', 'success');
+          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          globalShowToast(t('preferences.apiKey.saved', info.displayName + ' API key saved.'), 'success');
         }
         // Re-evaluate the dashboard warning banner now that window.currentPluginsApiKeys
         // has been updated — if this save was triggered from a banner click, the banner
@@ -2230,10 +2241,9 @@
         }
       })
       .catch(() => {
-        // Network failure (offline, CSP, etc.) — show a toast so the user
-        // knows their edit didn't persist silently.
         if (typeof globalShowToast === 'function') {
-          globalShowToast('Network error — ' + (info ? info.displayName : '') + ' API key not saved.', 'error');
+          var t = (typeof window.globalT === 'function') ? window.globalT : function(k, fb) { return fb || k; };
+          globalShowToast(t('preferences.apiKey.networkError', 'Network error — ' + (info ? info.displayName : '') + ' API key not saved.'), 'error');
         }
       });
   }
@@ -2398,11 +2408,11 @@
     style="display: flex; margin: 0; padding: 3px; gap: 3px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;">
     <button type="button" class="pref-tier-seg-btn" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}" aria-pressed="${userPro ? 'false' : 'true'}"
       style="padding: 8px 18px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: transparent; color: #94a3b8;' : 'background: rgba(16,185,129,0.18); color: #10b981;'}">
-      👤 Basic
+      <span data-i18n="preferences.tier.basic">👤 Basic</span>
     </button>
     <button type="button" class="pref-tier-seg-btn" data-set-tier="pro" data-tier-active="${userPro ? '1' : '0'}" aria-pressed="${userPro ? 'true' : 'false'}"
       style="padding: 8px 18px; font-size: 12px; font-weight: 800; border-radius: 7px; border: none; cursor: pointer; transition: all 0.15s; margin: 0; letter-spacing: 0.3px; ${userPro ? 'background: rgba(245,158,11,0.18); color: #f59e0b;' : 'background: transparent; color: #94a3b8;'}">
-      ⭐ Pro
+      <span data-i18n="preferences.tier.pro">⭐ Pro</span>
     </button>
    </div>
 `;
@@ -2422,37 +2432,28 @@
           ${identityHtml}
           <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
             ${tierSegHtml}
-            <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 Saved</span>
+            <span class="pref-autosave-chip" data-autosave-status style="display: none;">💾 <span data-i18n="preferences.saved">Saved</span></span>
           </div>
         </header>
         <div class="pref-shell">
           ${renderSideNav()}
           <main class="pref-main" data-pref-main tabindex="-1">
-            <div data-pref-search-bar style="position: sticky; z-index: 5; background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%); padding-top: 0; padding-bottom: 6px; margin: 0 -24px 6px -24px; padding-left: 24px; padding-right: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);">
+            <div class="pref-search-bar">
               <div style="display: flex; gap: 10px; align-items: center;">
                 <div style="position: relative; flex: 1;">
-                  <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;">🔍</span>
-                  <input type="search" data-pref-search-input placeholder="Search preferences, extensions, API keys…"
-                    aria-label="Search preferences"
-                    style="width: 100%; padding: 7px 36px 7px 32px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; color: #fff; font-size: 11px; font-weight: 600; outline: none; box-sizing: border-box; transition: border-color 0.15s, box-shadow 0.15s;"
-                    onfocus="this.style.borderColor='rgba(6,182,212,0.55)'; this.style.boxShadow='0 0 0 3px rgba(6,182,212,0.15)';"
-                    onblur="this.style.borderColor='rgba(255,255,255,0.12)'; this.style.boxShadow='none';" />
-                  <button type="button" data-pref-search-clear aria-label="Clear search"
-                    style="position: absolute; right: 5px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08); color: #cfc; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1; padding: 0; margin: 0; transition: background 0.15s;"
-                    onmouseover="this.style.background='rgba(255,255,255,0.12)';"
-                    onmouseout="this.style.background='rgba(255,255,255,0.06)';"
-                    >✕</button>
+                  <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #888; font-size: 12px; pointer-events: none;" aria-hidden="true">🔍</span>
+                  <input type="search" data-pref-search-input data-i18n-placeholder="preferences.search.placeholder" placeholder="Search preferences, extensions, API keys…"
+                    aria-label="Search preferences" class="pref-search-input" />
+                  <button type="button" data-pref-search-clear data-i18n-aria-label="preferences.search.clear" aria-label="Clear search" class="pref-search-clear">✕</button>
                 </div>
               </div>
               <div data-pref-search-count class="pref-search-count" style="display: none;" aria-live="polite"></div>
-              <div data-pref-search-empty style="display: none; text-align: center; padding: 18px 16px; color: #888; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; background: rgba(255,255,255,0.02); border: 1px dashed rgba(255,255,255,0.1); border-radius: 10px; margin-top: 6px;">
-                No matches found.
-              </div>
+              <div data-pref-search-empty class="pref-search-empty" data-i18n="preferences.search.noMatches">No matches found</div>
             </div>
             <div data-pref-content>
-              <div style="text-align: center; padding: 60px 20px; color: #888;">
-                <div style="font-size: 32px; margin-bottom: 8px;">⏳</div>
-                <div style="font-size: 12px; font-weight: 700;">Loading extension configurations…</div>
+              <div class="pref-loading">
+                <div class="pref-loading-icon">⏳</div>
+                <div data-i18n="preferences.loading" class="pref-loading-text">Loading extension configurations…</div>
               </div>
             </div>
           </main>
@@ -2903,6 +2904,184 @@
         .pref-tier-pill-basic { background: rgba(16,185,129,0.18); color: #10b981; border: 1px solid rgba(16,185,129,0.4); }
         .pref-tier-pill-pro { background: rgba(245,158,11,0.18); color: #f59e0b; border: 1px solid rgba(245,158,11,0.4); }
         .pref-condensed .pref-tier-comparison { display: none; }
+
+        /* ── Section shell tokens (Phase 157) ─────────────────────────────
+           Replaces the 6 repeating inline style blocks on .pref-section
+           wrappers with token-driven classes. Each section gets its own
+           accent color via the section-specific class. */
+        .pref-section {
+          background: rgba(255,255,255,0.02);
+          border: 1px solid rgba(255,255,255,0.08);
+          border-left: 3px solid var(--border-strong, rgba(255,255,255,0.12));
+          border-radius: var(--radius, 12px);
+          padding: 16px 18px;
+          margin-bottom: 14px;
+        }
+        .pref-section--preferences { border-left-color: var(--accent, #06b6d4); }
+        .pref-section--apikeys { border-left-color: var(--warning, #f59e0b); }
+        .pref-section--plugins { border-left-color: var(--success, #10b981); }
+        .pref-section--support { border-left-color: #ffdd00; }
+        .pref-section--developer { border-left-color: var(--accent-purple, #a78bfa); }
+
+        /* ── Condensed drawer tokens (Phase 157) ────────────────────────── */
+        .pref-condensed { padding: 2px 2px 8px; color: var(--text-primary, #f8fafc); }
+        .pref-condensed-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+        .pref-condensed-avatar {
+          width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
+          background: linear-gradient(135deg, #667eea, #764ba2);
+          display: flex; align-items: center; justify-content: center;
+          font-size: 13px; font-weight: 900; color: #fff; flex-shrink: 0;
+        }
+        .pref-condensed-identity { min-width: 0; flex: 1; }
+        .pref-condensed-name {
+          font-size: 13px; font-weight: 800; color: #fff;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .pref-condensed-email {
+          font-size: 10px; color: var(--text-secondary, #94a3b8);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .pref-condensed-jumphint {
+          font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 700;
+          text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px;
+        }
+        .pref-condensed-api-card {
+          display: flex; align-items: center; gap: 8px; margin-top: 14px;
+          padding: 10px 12px; background: rgba(255,255,255,0.03);
+          border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius-sm, 8px);
+        }
+        .pref-condensed-api-title { font-size: 11px; font-weight: 800; color: #fff; }
+        .pref-condensed-api-sub { font-size: 10px; color: var(--text-secondary, #94a3b8); }
+        .pref-condensed-expand {
+          margin-top: 12px; width: 100%; display: flex; align-items: center;
+          justify-content: center; gap: 8px; padding: 10px 12px;
+          background: rgba(6,182,212,0.12); border: 1px solid rgba(6,182,212,0.32);
+          color: #7cc0ee; border-radius: var(--radius, 12px); font-size: 12px;
+          font-weight: 800; letter-spacing: 0.3px; cursor: pointer;
+          transition: background 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .pref-condensed-expand:hover {
+          background: rgba(6,182,212,0.2); color: #fff;
+          border-color: rgba(6,182,212,0.5);
+        }
+        .pref-condensed-expand:focus-visible {
+          outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+        }
+        .pref-cta--bmc {
+          transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+          box-shadow: 0 2px 8px rgba(245,158,11,0.25);
+        }
+        .pref-cta--bmc:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 4px 14px rgba(245,158,11,0.4);
+          filter: brightness(1.05);
+        }
+        .pref-cta--bmc:active {
+          transform: scale(0.97);
+        }
+
+        /* ── Button hover utilities (Phase 157) ─────────────────────────── */
+        .pref-btn--warning {
+          background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3);
+          color: #f59e0b; padding: 3px 8px; border-radius: var(--radius-sm, 8px);
+          cursor: pointer; font-size: 10px; font-weight: 700;
+          transition: background 0.2s;
+        }
+        .pref-btn--warning:hover { background: rgba(245,158,11,0.25); }
+
+        .pref-btn--ghost {
+          background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+          color: var(--text-secondary, #94a3b8); cursor: pointer;
+          transition: background 0.2s;
+        }
+        .pref-btn--ghost:hover { background: rgba(255,255,255,0.1); }
+
+        .pref-btn--danger-ghost {
+          background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2);
+          color: #ef4444; cursor: pointer; transition: background 0.2s;
+        }
+        .pref-btn--danger-ghost:hover { background: rgba(239,68,68,0.18); }
+
+        /* Developer panel button tokens */
+        .pref-dev-btn {
+          width: 100%; display: flex; align-items: center; gap: 10px;
+          padding: 10px 14px; border-radius: var(--radius-sm, 8px);
+          font-weight: 700; cursor: pointer; font-size: 12px;
+          text-align: left; transition: background 0.2s, border-color 0.2s, color 0.2s;
+        }
+        .pref-dev-btn:focus-visible {
+          outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+        }
+        .pref-dev-btn--tools {
+          background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.2);
+          color: #c39bd3;
+        }
+        .pref-dev-btn--tools:hover { background: rgba(167,139,250,0.18); }
+        .pref-dev-btn--factory {
+          background: rgba(231,76,60,0.06); border: 1px solid rgba(231,76,60,0.14);
+          color: #ff7675;
+        }
+        .pref-dev-btn--factory:hover { background: rgba(231,76,60,0.13); }
+        .pref-dev-btn--cache {
+          background: rgba(230,126,34,0.06); border: 1px solid rgba(230,126,34,0.14);
+          color: #f59e0b;
+        }
+        .pref-dev-btn--cache:hover { background: rgba(230,126,34,0.13); }
+
+        /* Search chrome tokens */
+        .pref-search-bar {
+          position: sticky; z-index: 5;
+          background: linear-gradient(135deg, #0f1225 0%, #0b1021 100%);
+          padding-top: 0; padding-bottom: 6px; margin: 0 -24px 6px -24px;
+          padding-left: 24px; padding-right: 24px;
+          border-bottom: 1px solid rgba(255,255,255,0.06);
+          box-shadow: 0 6px 14px -10px rgba(0,0,0,0.6);
+        }
+        .pref-search-input {
+          width: 100%; padding: 7px 36px 7px 32px;
+          background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12);
+          border-radius: var(--radius-sm, 8px); color: #fff; font-size: 11px;
+          font-weight: 600; outline: none; box-sizing: border-box;
+          transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .pref-search-input:focus {
+          border-color: rgba(6,182,212,0.55);
+          box-shadow: 0 0 0 3px rgba(6,182,212,0.15);
+        }
+        .pref-search-clear {
+          position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+          background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+          color: #cfc; width: 22px; height: 22px; display: none;
+          align-items: center; justify-content: center; border-radius: 6px;
+          cursor: pointer; font-size: 12px; line-height: 1; padding: 0; margin: 0;
+          transition: background 0.15s;
+        }
+        .pref-search-clear:hover { background: rgba(255,255,255,0.12); }
+        .pref-search-empty {
+          display: none; text-align: center; padding: 18px 16px; color: #888;
+          font-size: 11px; font-weight: 700; text-transform: uppercase;
+          letter-spacing: 0.6px; background: rgba(255,255,255,0.02);
+          border: 1px dashed rgba(255,255,255,0.1); border-radius: var(--radius, 12px);
+          margin-top: 6px;
+        }
+
+        /* Error / loading state tokens */
+        .pref-error-state { text-align: center; padding: 60px 20px; color: #ff7675; }
+        .pref-error-icon { font-size: 32px; margin-bottom: 8px; }
+        .pref-error-title { font-size: 12px; font-weight: 700; }
+        .pref-error-desc { font-size: 10px; color: #888; margin-top: 8px; }
+        .pref-error-btn {
+          margin-top: 14px; background: rgba(6,182,212,0.15);
+          border: 1px solid rgba(6,182,212,0.3); color: #22d3ee;
+          padding: 8px 16px; border-radius: var(--radius-sm, 8px);
+          font-weight: 700; cursor: pointer; font-size: 11px;
+        }
+        .pref-error-btn:hover { background: rgba(6,182,212,0.25); }
+
+        /* Loading placeholder */
+        .pref-loading { text-align: center; padding: 60px 20px; color: #888; }
+        .pref-loading-icon { font-size: 32px; margin-bottom: 8px; }
+        .pref-loading-text { font-size: 12px; font-weight: 700; }
       </style>
     `;
   }
@@ -2954,30 +3133,27 @@
       : (setKeys === totalKeys ? 'All API keys configured' : (setKeys + ' of ' + totalKeys + ' API keys configured'));
 
     return ''
-      + '<div class="pref-condensed" style="padding:2px 2px 8px;color:#e2e8f0;">'
-      +   '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">'
-      +     '<div style="width:34px;height:34px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#fff;flex-shrink:0;">' + avatarInner + '</div>'
-      +     '<div style="min-width:0;flex:1;">'
-      +       '<div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (identity.displayName || 'User') + '</div>'
-      +       '<div style="font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (identity.email || '') + '</div>'
+      + '<div class="pref-condensed">'
+      +   '<div class="pref-condensed-header">'
+      +     '<div class="pref-condensed-avatar">' + avatarInner + '</div>'
+      +     '<div class="pref-condensed-identity">'
+      +       '<div class="pref-condensed-name" data-i18n="preferences.condensed.name">' + (identity.displayName || 'User') + '</div>'
+      +       '<div class="pref-condensed-email">' + (identity.email || '') + '</div>'
       +     '</div>'
       +     '<span class="pref-tier-pill pref-tier-pill-' + tier + '" style="flex-shrink:0;">' + (userPro ? '⭐ Pro' : '👤 Basic') + '</span>'
       +   '</div>'
-      +   '<div class="pref-condensed-jumphint" style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">Jump to a section</div>'
+      +   '<div class="pref-condensed-jumphint" data-i18n="preferences.condensed.jumpHint">Jump to a section</div>'
       +   quickJump
-      +   '<div style="display:flex;align-items:center;gap:8px;margin-top:14px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:10px;">'
+      +   '<div class="pref-condensed-api-card">'
       +     '<span style="font-size:16px;flex-shrink:0;" aria-hidden="true">🔑</span>'
       +     '<div style="flex:1;min-width:0;">'
-      +       '<div style="font-size:11px;font-weight:800;color:#fff;">API Keys</div>'
-      +       '<div style="font-size:10px;color:#94a3b8;">' + setKeys + ' of ' + totalKeys + ' configured</div>'
+      +       '<div class="pref-condensed-api-title" data-i18n="preferences.condensed.apiKeysTitle">API Keys</div>'
+      +       '<div class="pref-condensed-api-sub">' + setKeys + ' of ' + totalKeys + ' configured</div>'
       +     '</div>'
       +     '<span role="img" aria-label="' + keyStatusLabel + '" title="' + keyStatusLabel + '" style="width:10px;height:10px;border-radius:50%;background:' + keyTone + ';flex-shrink:0;"></span>'
       +   '</div>'
-      +   '<button type="button" data-pref-expand class="pref-condensed-expand" aria-label="Open full settings panel"'
-      +     ' style="margin-top:12px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.32);color:#7cc0ee;border-radius:10px;font-size:12px;font-weight:800;letter-spacing:0.3px;cursor:pointer;transition:background 0.15s,border-color 0.15s,color 0.15s;"'
-      +     ' onmouseover="this.style.background=\'rgba(6,182,212,0.2)\';this.style.color=\'#fff\';"'
-      +     ' onmouseout="this.style.background=\'rgba(6,182,212,0.12)\';this.style.color=\'#7cc0ee\';">'
-      +     '<span aria-hidden="true">⛶</span><span>Open full settings</span>'
+      +   '<button type="button" data-pref-expand class="pref-condensed-expand" data-i18n-aria-label="preferences.condensed.openFullAria" aria-label="Open full settings panel">'
+      +     '<span aria-hidden="true">⛶</span><span data-i18n="preferences.condensed.openFull">Open full settings</span>'
       +   '</button>'
       + '</div>';
   }
@@ -3017,11 +3193,11 @@
 
     var showError = function (err) {
       var msg = (err && err.message) || 'Unknown error';
-      content.innerHTML = '<div style="text-align: center; padding: 60px 20px; color: #ff7675;">'
-        + '<div style="font-size: 32px; margin-bottom: 8px;">⚠️</div>'
-        + '<div style="font-size: 12px; font-weight: 700;">Failed to load preferences</div>'
-        + '<div style="font-size: 10px; color: #888; margin-top: 8px;">' + msg + '</div>'
-        + '<button type="button" data-pref-retry style="margin-top: 14px; background: rgba(6,182,212,0.15); border: 1px solid rgba(6,182,212,0.3); color: #22d3ee; padding: 8px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 11px;">↻ Retry</button>'
+      content.innerHTML = '<div class="pref-error-state">'
+        + '<div class="pref-error-icon">⚠️</div>'
+        + '<div class="pref-error-title" data-i18n="preferences.error.title">Failed to load preferences</div>'
+        + '<div class="pref-error-desc">' + msg + '</div>'
+        + '<button type="button" data-pref-retry class="pref-error-btn" data-i18n="preferences.retry">↻ Retry</button>'
         + '</div>';
       var retry = content.querySelector('[data-pref-retry]');
       if (retry) retry.addEventListener('click', function () { window.globalLoadPreferencesContent(root, section); });
@@ -3038,11 +3214,14 @@
           window.currentPluginsApiKeys = userApiKeys || {};
           content.innerHTML = renderSectionPanels(tiers || {}, userApiKeys || {});
           var main = root.querySelector('[data-pref-main]');
-          if (main) resetPrefsScrollTop(main.closest('[data-pref-root]') || root);
+          if (main) resetPrefsScrollTop(main.closest('[data-pref-root]') || document);
           if (typeof requestAnimationFrame === 'function') {
             requestAnimationFrame(function () { wirePreferenceHandlers(root, section); });
           } else {
             wirePreferenceHandlers(root, section);
+          }
+          if (typeof window.globalReapplyI18n === 'function') {
+            window.globalReapplyI18n();
           }
         } catch (err) {
           if (typeof console !== 'undefined' && console.error) console.error('[PREFS] render failed:', err);

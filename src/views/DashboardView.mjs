@@ -266,6 +266,12 @@ var WIDGET_GRID_TEMPLATE = `
     <div id="slot-tips" data-widget-cat="gear activity cond"></div>
     <div id="slot-sponsor" data-widget-cat="activity"></div>
   </div>
+  <div class="dashboard-widget-row">
+    <div id="slot-favourites-rotor" class="widget featured" data-widget-cat="activity cond"></div>
+  </div>
+  <div class="dashboard-widget-row">
+    <div id="slot-discovery-rotor" class="widget featured" data-widget-cat="activity cond"></div>
+  </div>
 </div>
 `;
 
@@ -1108,6 +1114,32 @@ function globalMountDashboardView(canvasEl, props) {
     }
   }
 
+  // ── Favourites rotor widget (rotating hero-card showcase of saved places) ──
+  if (typeof window.mountFavouritesRotorWidget === 'function') {
+    try {
+      window.mountFavouritesRotorWidget(
+        canvasEl.querySelector('#slot-favourites-rotor')
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] FavouritesRotorWidget mount failed:', e && e.message);
+      }
+    }
+  }
+
+  // ── Discovery rotor widget (🧭 nearest-first rotating showcase) ──
+  if (typeof window.mountDiscoveryRotorWidget === 'function') {
+    try {
+      window.mountDiscoveryRotorWidget(
+        canvasEl.querySelector('#slot-discovery-rotor')
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] DiscoveryRotorWidget mount failed:', e && e.message);
+      }
+    }
+  }
+
 
   // --- P2.5 polish --- canvas head filter pills + Customize.
 
@@ -1243,6 +1275,12 @@ function globalUnmountDashboardView(canvasEl) {
   }
   if (typeof window.unmountSponsorWidget === 'function') {
     try { window.unmountSponsorWidget(canvasEl.querySelector('#slot-sponsor')); } catch (_) {}
+  }
+  if (typeof window.unmountFavouritesRotorWidget === 'function') {
+    try { window.unmountFavouritesRotorWidget(canvasEl.querySelector('#slot-favourites-rotor')); } catch (_) {}
+  }
+  if (typeof window.unmountDiscoveryRotorWidget === 'function') {
+    try { window.unmountDiscoveryRotorWidget(canvasEl.querySelector('#slot-discovery-rotor')); } catch (_) {}
   }
   if (typeof window.unmountTripPrepWidget === 'function') {
     try { window.unmountTripPrepWidget(canvasEl.querySelector('#slot-trip-prep')); } catch (_) {}
