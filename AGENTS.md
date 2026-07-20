@@ -218,6 +218,76 @@ standards (minimum 4.5:1 for normal text, 3:1 for large text).
 * [ ] No Visual-Only Theme Hooks: Theme changes toggled via a high-level data attribute
 (e.g., data-theme="dark" on the <html> or <body> element), never by writing inline styles
 via JavaScript.
+
+---
+
+## PROJECT UI STYLE — use the design tokens + UI kit (read before styling any view/component)
+
+> **Why this exists:** older views/components (e.g. the pre-reskin
+> `src/components/Preferences.html`) shipped an ad-hoc flat-UI palette
+> (`#3498db` blue, `#2ecc71` green, `#f1c40f` yellow), hardcoded `Inter`,
+> and one-off button/toggle styles. That drifts from the app's look. **Any
+> new or edited view/component MUST use the shared tokens + fonts + control
+> patterns below so it is visually uniform with the rest of the app.** When
+> you touch a legacy screen for styling, migrate it toward these tokens
+> rather than extending the old palette.
+
+### Canonical design tokens (single source of truth)
+Tokens live in **`src/styles/styles/_tokens.css`** (edit there, then run
+`npm run sync:styles` to regenerate `src/styles/Styles.html`; the build then
+inlines them). They are exposed as CSS custom properties on `:root` and are
+available to every rendered surface. **Reference them with `var(--token,
+fallback)` — never hardcode the raw hex.**
+
+| Purpose | Token | Value |
+| --- | --- | --- |
+| Primary accent (active states, links, focus, selected) | `--accent` | `#06b6d4` (cyan) |
+| Secondary accents | `--accent-blue` / `--accent-purple` / `--accent-green` | `#3b82f6` / `#a78bfa` / `#10b981` |
+| Success / enabled | `--success` | `#10b981` |
+| Warning / Pro / caution | `--warning` | `#f59e0b` |
+| Danger / destructive | `--critical` | `#ef4444` |
+| Text primary / secondary / tertiary | `--text-primary` / `--text-secondary` / `--text-tertiary` | `#f8fafc` / `#94a3b8` / `#64748b` |
+| Borders | `--border-mockup` / `--border-strong` | `rgba(255,255,255,0.08)` / `rgba(255,255,255,0.12)` |
+| Surfaces | `--card` / `--glass` / `--glass-strong` | `#111a2e` / `rgba(15,23,42,0.55)` / `rgba(7,10,19,0.75)` |
+| Radius scale | `--radius-sm` / `--radius` / `--radius-lg` / `--radius-xl` | `8px` / `12px` / `16px` / `20px` |
+| Elevation | `--shadow-card` / `--shadow-hover` | (see `_tokens.css`) |
+
+**Do NOT introduce these legacy literals** (they are the "old look" and are
+now fully removed from Preferences): `#3498db`, `#2ecc71`, `#f1c40f`,
+`#e74c3c`, `#5dade2`, `#00f2fe`, `#9b59b6`/`155,89,182` (use
+`--accent-purple`), `#f39c12` (use `--warning`). For tinted backgrounds use
+the matching rgb triple of the token (cyan `6,182,212`, success
+`16,185,129`, warning `245,158,11`, critical `239,68,68`), e.g.
+`background: rgba(6,182,212,0.16)`.
+
+### Fonts
+- **Body / UI text:** `'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif` (add `-webkit-font-smoothing: antialiased`).
+- **Headings, section titles, tile/card names, numeric emphasis:** `'Outfit', sans-serif` at weight `800–850`.
+- Both are self-hosted WOFF2 (declared in `src/styles/Styles.html`). Do not link web-font CDNs and do not hardcode `'Segoe UI'`.
+
+### Control patterns (match these, don't reinvent)
+- **Toggle switch:** a `<button role="switch" aria-checked>` styled like `.pref-switch` — pill track, OFF dot `--text-secondary`, ON = `--success` tint + `#10b981` dot with a `✓` glyph (so state is not color-only). Always `aria-checked` + `:focus-visible` cyan ring.
+- **Segmented control:** container with `--radius-sm` + `--border-mockup`; the active segment is an **accent tint** (`rgba(6,182,212,0.16)` + inset `rgba(6,182,212,0.45)` ring + `#67e8f9` text), NOT a solid flat fill.
+- **Buttons / pills (toolbar, bulk, restore, chips):** `--radius-sm`, `--border-mockup`/`--border-strong`, `--text-secondary` idle → `--text-primary` on hover, subtle `translateY(-1px)` + shadow lift. Primary/gradient CTAs use the accent gradient (`linear-gradient(135deg,#06b6d4,#0891b2)` or the cyan→gold Pro-upsell gradient).
+- **Active nav item:** left `--accent` accent bar + `rgba(6,182,212,0.12)` background + `aria-current`.
+- **Focus:** never `outline: none`; use `outline: 2px solid var(--accent); outline-offset: 2px` on `:focus-visible`.
+- **Status indicators:** any color-only signal (dots, chips) needs a `title`/`aria-label` for a11y.
+
+### Where to put the CSS
+- Reusable primitives → the shared stylesheet (`src/styles/styles/_shared-ui.css` or `_tokens.css`) so multiple surfaces get them; run `npm run sync:styles`.
+- Component-scoped rules → that component's own inline `<style>` block (Separation-of-Concerns exception for these GAS-include sources), still consuming `var(--token)`.
+- Do not duplicate a canonical shared class (e.g. `.at-badge`, `.ul-ico`) inside a component — `npm run audit:uikit` fails on that.
+
+### Verify styling work
+```bash
+npm run build          # regenerate public/ from sources
+npm run audit:uikit    # UI-kit contract (no inlined icon glyphs / duplicated badge CSS)
+# sanity-check no legacy palette crept in (should print 0 for each):
+grep -oc '3498db\|2ecc71\|f1c40f\|00f2fe' public/index.html
+```
+
+---
+
 ### 5. Typography & Font Performance Standards
 * [ ] Self-Hosting Fonts: Custom web fonts hosted locally on the project server rather than
 linking to third-party CDNs to optimize DNS lookup times.
