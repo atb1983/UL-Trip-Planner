@@ -1,457 +1,890 @@
 <!--
   src/components/WidgetsPanel.html
-  ─────────────────────────────────────────────────────────────────────────
-  Phase 165 PR-N — WIDGETS INNER PANEL (PREMIUM).
+  ─────────────────────────────────────────────────────────────────────
+  Phase 165+ PR-N — WIDGET GALLERY (FULL).
 
-  Dashboard inner panel that lists all available floating widgets, lets
-  the user toggle each one on/off, preview each widget live on the
-  dashboard, and provides bulk actions. State is persisted to
-  localStorage under the key `td_widget_visibility`.
+  Unified widget management panel that shows ALL available widgets
+  (dashboard grid slots + floating widgets). Renders via:
+    window.globalRenderWidgetGallery(containerEl, opts)
 
-  Sidebar item: #sidebar-widgets → calls globalOpenWidgetsPanelInline()
-  Step container: #step-widgets #widgets-inline-container
-  SMC mapping: 'smc-widgets' → { container: 'widgets-inline-container', step: 'widgets' }
+  Features:
+    • Grid ⇄ Table toggle
+    • Search bar (filters by name / id)
+    • Dynamic category chips (derived from widget data)
+    • Per-widget trip-state visibility: always | trip | no-trip | workspace
+    • On/off toggle per widget (soft-refresh — no full re-render)
+    • Table mode: group by category, sortable columns
+    • Bulk actions: Show All / Hide All / Reset
+    • Auto-save on every change with ✓ badge feedback
 
-  Cross-reference: ARCHITECTURE.md §11.1 Phase 164/165 PR-N row.
+  State persisted to localStorage:
+    td_widget_visibility  — { widgetId: true|false }
+    td_widget_placement   — { widgetId: 'always'|'trip'|'no-trip'|'workspace' }
+
+  Included by src/views/index-shell.html via:
+    <?!= include('src/components/WidgetsPanel'); ?>
 -->
+
+<style>
+  /* ── Widget Gallery ─────────────────────────────────────────────── */
+  .wg-gallery {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wg-gallery * { box-sizing: border-box; }
+
+  /* Headings use Outfit */
+  .wg-card-name,
+  .wg-td-name,
+  .wg-group-label {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+  }
+
+  /* ── Toolbar ──────────────────────────────────────────────────── */
+  .wg-toolbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 0 0 14px; border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    margin-bottom: 14px;
+  }
+  .wg-search-wrap { position: relative; flex: 1; min-width: 180px; }
+  .wg-search {
+    width: 100%; padding: 9px 14px 9px 36px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    border-radius: var(--radius-sm, 8px); color: var(--text-primary, #f8fafc);
+    font-size: 12px; outline: none; font-family: inherit;
+    transition: border-color 0.2s;
+  }
+  .wg-search:focus { border-color: var(--accent, #06b6d4); }
+  .wg-search-icon {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    font-size: 14px; color: var(--text-tertiary, #64748b); pointer-events: none;
+  }
+  .wg-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .wg-btn {
+    padding: 7px 12px; border-radius: var(--radius-sm, 8px);
+    font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit;
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8);
+    transition: all 0.15s; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .wg-btn:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); }
+  .wg-btn-primary {
+    background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3);
+    color: var(--accent, #06b6d4);
+  }
+  .wg-btn-primary:hover { background: rgba(6,182,212,0.2); }
+  .wg-btn-danger {
+    background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.2);
+    color: var(--critical, #ef4444);
+  }
+  .wg-btn-danger:hover { background: rgba(239,68,68,0.15); }
+  .wg-btn-view { font-size: 15px; padding: 5px 10px; line-height: 1; }
+
+  /* ── Auto-save badge ───────────────────────────────────────────── */
+  .wg-save-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: 12px;
+    font-size: 10px; font-weight: 700;
+    background: rgba(16,185,129,0.12); color: var(--success, #10b981);
+    opacity: 0; transform: translateY(4px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    pointer-events: none;
+  }
+  .wg-save-badge.show {
+    opacity: 1; transform: translateY(0);
+  }
+
+  /* ── Category chips ────────────────────────────────────────────── */
+  .wg-categories { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .wg-cat-chip {
+    padding: 6px 14px; border-radius: 20px; font-size: 11px; font-weight: 600; font-family: inherit;
+    cursor: pointer; border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8);
+    transition: all 0.15s;
+  }
+  .wg-cat-chip:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); }
+  .wg-cat-chip.wg-cat-active {
+    background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.4);
+    color: #67e8f9;
+  }
+  .wg-cat-count { font-size: 10px; color: var(--text-tertiary, #64748b); margin-left: 3px; }
+
+  /* ── Grid view ─────────────────────────────────────────────────── */
+  .wg-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  }
+  @media (max-width: 900px) { .wg-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .wg-grid { grid-template-columns: 1fr; } }
+
+  .wg-card {
+    background: var(--glass, rgba(15,23,42,0.55));
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    border-radius: var(--radius, 12px); padding: 14px; position: relative;
+    transition: all 0.2s; overflow: hidden;
+  }
+  .wg-card:hover {
+    border-color: var(--border-strong, rgba(255,255,255,0.12));
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-hover, 0 4px 20px rgba(0,0,0,0.2));
+  }
+  .wg-card-head {
+    display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px;
+  }
+  .wg-card-icon {
+    width: 40px; height: 40px; border-radius: var(--radius-sm, 8px);
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+    flex-shrink: 0;
+  }
+  .wg-card-info { flex: 1; min-width: 0; }
+  .wg-card-name { font-size: 12px; color: var(--text-primary, #f8fafc); line-height: 1.3; }
+  .wg-card-desc { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 3px; line-height: 1.4; }
+  .wg-card-toggle {
+    position: relative; width: 36px; height: 20px; border-radius: 10px;
+    background: rgba(255,255,255,0.08); cursor: pointer; flex-shrink: 0;
+    border: none; outline: none; transition: background 0.2s;
+  }
+  .wg-card-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+  .wg-card-toggle.on { background: var(--success, #10b981); }
+  .wg-card-toggle-dot {
+    position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--text-tertiary, #64748b); transition: all 0.2s;
+  }
+  .wg-card-toggle.on .wg-card-toggle-dot { left: 18px; background: #fff; }
+
+  /* Type badge */
+  .wg-type-badge {
+    font-size: 9px; padding: 1px 6px; border-radius: 4px; font-weight: 700;
+    display: inline-block; vertical-align: middle; margin-left: 4px;
+    letter-spacing: 0.3px;
+  }
+  .wg-type-grid    { background: rgba(167,139,250,0.15); color: var(--accent-purple, #a78bfa); }
+  .wg-type-floating { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); }
+
+  /* ── Trip-state selector ───────────────────────────────────────── */
+  .wg-placement {
+    display: flex; gap: 3px; margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.04);
+  }
+  .wg-place-opt {
+    flex: 1; padding: 5px 2px; border-radius: 6px; text-align: center;
+    font-size: 9px; font-weight: 600; cursor: pointer; font-family: inherit;
+    border: 1px solid transparent;
+    background: rgba(255,255,255,0.02); color: var(--text-tertiary, #64748b);
+    transition: all 0.15s; white-space: nowrap; line-height: 1.2;
+  }
+  .wg-place-opt:hover { background: rgba(255,255,255,0.05); color: var(--text-secondary, #94a3b8); }
+  .wg-place-opt.wg-place-active {
+    background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.3);
+    color: #67e8f9;
+  }
+
+  /* ── Table view ────────────────────────────────────────────────── */
+  .wg-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .wg-table th {
+    text-align: left; padding: 8px 12px; font-size: 10px; font-weight: 700;
+    color: var(--text-tertiary, #64748b); text-transform: uppercase; letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    cursor: default; white-space: nowrap;
+  }
+  .wg-table th.wg-sortable {
+    cursor: pointer; user-select: none; transition: color 0.15s;
+  }
+  .wg-table th.wg-sortable:hover { color: var(--accent, #06b6d4); }
+  .wg-table th .wg-sort-arrow {
+    margin-left: 4px; font-size: 9px; opacity: 0.4;
+    display: inline-block; transition: opacity 0.15s;
+  }
+  .wg-table th.wg-sorted .wg-sort-arrow { opacity: 1; color: var(--accent, #06b6d4); }
+  .wg-table td {
+    padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.03);
+    color: var(--text-secondary, #94a3b8); vertical-align: middle;
+  }
+  .wg-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .wg-table .wg-td-name { color: var(--text-primary, #f8fafc); }
+  .wg-table .wg-td-icon { font-size: 18px; width: 36px; text-align: center; }
+  .wg-table .wg-td-cat {
+    font-size: 10px; padding: 3px 8px; border-radius: 10px;
+    background: rgba(255,255,255,0.04); display: inline-block; font-weight: 600;
+  }
+  .wg-table .wg-card-toggle { width: 32px; height: 18px; }
+  .wg-table .wg-card-toggle-dot { width: 14px; height: 14px; }
+  .wg-table .wg-card-toggle.on .wg-card-toggle-dot { left: 16px; }
+
+  /* Table group headers */
+  .wg-group-head td {
+    padding: 14px 12px 6px; border-bottom: none;
+    font-family: 'Outfit', sans-serif; font-weight: 800;
+    font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase;
+    color: var(--text-primary, #f8fafc);
+    cursor: pointer; user-select: none; transition: opacity 0.15s;
+  }
+  .wg-group-head td:hover { opacity: 0.85; }
+  .wg-group-head .wg-group-ico { font-size: 14px; margin-right: 6px; }
+  .wg-group-head .wg-group-cnt {
+    font-size: 10px; color: var(--text-tertiary, #64748b);
+    font-weight: 600; margin-left: 6px; letter-spacing: 0;
+  }
+  .wg-group-head .wg-group-chevron {
+    float: right; font-size: 11px; transition: transform 0.2s; opacity: 0.5;
+  }
+  .wg-group-head.collapsed .wg-group-chevron { transform: rotate(-90deg); }
+  .wg-group-row.hidden { display: none; }
+
+  /* ── Footer ────────────────────────────────────────────────────── */
+  .wg-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0 0; margin-top: 14px;
+    border-top: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  }
+  .wg-count { font-size: 11px; color: var(--text-tertiary, #64748b); }
+
+  /* ── Empty state ────────────────────────────────────────────────── */
+  .wg-empty {
+    padding: 56px 24px; text-align: center;
+    background: linear-gradient(135deg, rgba(6,182,212,0.04) 0%, rgba(167,139,250,0.04) 100%);
+    border: 1px dashed rgba(255,255,255,0.08); border-radius: var(--radius-lg, 16px);
+    margin: 8px 0;
+  }
+  .wg-empty-icon {
+    font-size: 40px; margin-bottom: 12px; opacity: 0.6;
+    display: inline-block; animation: wg-float 3s ease-in-out infinite;
+  }
+  @keyframes wg-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .wg-empty-icon { animation: none; }
+  }
+  .wg-empty-title {
+    font-family: 'Outfit', sans-serif; font-weight: 800;
+    font-size: 14px; color: var(--text-primary, #f8fafc); margin-bottom: 6px;
+  }
+  .wg-empty-sub {
+    font-size: 12px; color: var(--text-secondary, #94a3b8); line-height: 1.6;
+    max-width: 320px; margin: 0 auto;
+  }
+  .wg-empty-action {
+    display: inline-flex; align-items: center; gap: 5px;
+    margin-top: 14px; padding: 8px 16px; border-radius: var(--radius-sm, 8px);
+    font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+    border: 1px solid var(--accent, #06b6d4);
+    background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4);
+    transition: all 0.15s;
+  }
+  .wg-empty-action:hover { background: rgba(6,182,212,0.18); }
+
+  /* ── Animations ─────────────────────────────────────────────────── */
+  .wg-card-enter { opacity: 0; transform: translateY(8px); }
+</style>
 
 <script>
   (function () {
     'use strict';
 
-    var STORAGE_KEY = 'td_widget_visibility';
-    var SAVE_KEY = 'td_widget_visibility_saved_default';
-    var DEFAULT_VISIBLE = [
-      'floating-dashboard-trip-summary-card',
-      'floating-status-checklist-widget',
-      'floating-gear-checklist-widget',
-      'floating-weather-widget',
-      'floating-lunar-phase-widget',
-      'floating-recent-locations-widget',
-      'floating-favourite-locations-widget',
-      'floating-recent-activities-widget',
-      'floating-nearest-astro-widget',
-      'floating-lifetime-metrics',
-      'floating-quick-actions',
-      'floating-mission-tips',
-      'floating-gear-closet-prompt',
-      'floating-inspiration',
-      'floating-suggestions',
-      'sponsor-slideshow-widget'
+    var VIS_KEY = 'td_widget_visibility';
+    var PLACE_KEY = 'td_widget_placement';
+
+    // ── Unified widget catalogue ─────────────────────────────────────
+    // NOTE: Some dashboard widgets have multiple data-widget-cat values
+    // (e.g. slot-tips = "gear activity cond"). The gallery assigns a
+    // single PRIMARY category per widget for the filter chips. Widgets
+    // with multiple cats will only appear under their primary category
+    // in the gallery filter — not under all of them. This is a known
+    // simplification; the dashboard grid's filter-pill logic handles
+    // multi-cat matching at the grid level.
+    var WIDGETS = [
+      // ── Dashboard grid widgets ──
+      { id: 'slot-conditions',      label: 'Conditions',        icon: '🌡️', accent: '#3b82f6', category: 'cond',    type: 'grid',     desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
+      { id: 'slot-last-adventure',  label: 'Last Adventure',    icon: '🏔️', accent: '#10b981', category: 'activity', type: 'grid',     desc: 'Summary card of your most recent completed trip.' },
+      { id: 'slot-stats',           label: 'Lifetime Stats',    icon: '📊', accent: '#a78bfa', category: 'gear',     type: 'grid',     desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
+      { id: 'slot-inspiration',     label: 'Inspiration Card',  icon: '✨', accent: '#f59e0b', category: 'activity', type: 'grid',     desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
+      { id: 'slot-tips',            label: 'Travel Tips',       icon: '💡', accent: '#14b8a6', category: 'activity', type: 'grid',     desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
+      { id: 'slot-history',         label: 'Trip History',      icon: '📜', accent: '#64748b', category: 'activity', type: 'grid',     desc: 'Recent coordinates search history and archived trip logs.' },
+      { id: 'slot-trip-prep',       label: 'Trip Prep',         icon: '🗺️', accent: '#6366f1', category: 'activity', type: 'grid',     desc: 'Pre-trip checklist, packing summary, and route overview.', hideDefault: true },
+      { id: 'slot-trip-quick',      label: 'Trip Quick',        icon: '⚡', accent: '#059669', category: 'activity', type: 'grid',     desc: 'One-tap actions: plan, navigate, log — always at hand.', hideDefault: true },
+      { id: 'slot-favourites-rotor',label: 'Favourites Rotor',  icon: '⭐', accent: '#06b6d4', category: 'activity', type: 'grid',     desc: 'Rotating showcase of your starred locations, sorted by distance.' },
+      { id: 'slot-discovery-rotor',  label: 'Discovery Rotor',  icon: '🧭', accent: '#f59e0b', category: 'activity', type: 'grid',     desc: 'Nearest-first rotating showcase of saved locations with rich previews.' },
+      { id: 'slot-sponsor',         label: 'Sponsored Gear',   icon: '💎', accent: '#f43f5e', category: 'activity', type: 'grid',     desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
+
+      // ── Floating widgets ──
+      { id: 'floating-dashboard-trip-summary-card', label: 'Current Trip Summary', icon: '📊', accent: '#06b6d4', category: 'trip',    type: 'floating', desc: 'Trip distance, elevation, duration, and gear weight at a glance.' },
+      { id: 'floating-status-checklist-widget',     label: 'Status Checklist',     icon: '📍', accent: '#10b981', category: 'trip',    type: 'floating', desc: 'Trailhead registration, gear config, water plan — one timeline.' },
+      { id: 'floating-gear-checklist-widget',       label: 'Gear Checklist',       icon: '🎒', accent: '#06b6d4', category: 'gear',    type: 'floating', desc: 'Packed / ready progress for every gear item.' },
+      { id: 'floating-weather-widget',              label: 'Weather Outlook',      icon: '☀️', accent: '#3b82f6', category: 'cond',    type: 'floating', desc: 'Live local forecast with sunrise, sunset, and conditions.' },
+      { id: 'floating-lunar-phase-widget',          label: 'Today\'s Moon',        icon: '🌙', accent: '#a78bfa', category: 'cond',    type: 'floating', desc: 'Current moon phase, illumination %, and rise/set times.' },
+      { id: 'floating-recent-locations-widget',     label: 'Recent Locations',     icon: '📍', accent: '#3b82f6', category: 'trip',    type: 'floating', desc: 'Quick-access chips for recently used locations.' },
+      { id: 'floating-favourite-locations-widget',  label: 'Favourite Locations',  icon: '⭐', accent: '#f59e0b', category: 'trip',    type: 'floating', desc: 'Starred places with one-tap plan-trip actions.' },
+      { id: 'floating-recent-activities-widget',    label: 'Recent Activities',    icon: '⏱️', accent: '#f59e0b', category: 'trip',    type: 'floating', desc: 'Timeline of active trips, past logs, and completions.' },
+      { id: 'floating-nearest-astro-widget',        label: 'Nearest Astro Event',  icon: '🔭', accent: '#a78bfa', category: 'cond',    type: 'floating', desc: 'Next pass, ISS, Iridium flares, and dark-sky windows.' },
+      { id: 'floating-lifetime-metrics',            label: 'Lifetime Metrics',     icon: '🏆', accent: '#3b82f6', category: 'trip',    type: 'floating', desc: 'Total trips, distance, and elevation across all time.' },
+      { id: 'floating-quick-actions',               label: 'Quick Actions',        icon: '⚡', accent: '#06b6d4', category: 'system',  type: 'floating', desc: 'One-tap shortcuts for common trip workflows.' },
+      { id: 'floating-mission-tips',                label: 'Mission Tips',         icon: '💡', accent: '#f59e0b', category: 'system',  type: 'floating', desc: 'Contextual advice based on current conditions and gear.' },
+      { id: 'floating-gear-closet-prompt',          label: 'Gear Closet Prompt',   icon: '🧥', accent: '#a78bfa', category: 'gear',    type: 'floating', desc: 'Progressive gear-closet onboarding and completion hints.' },
+      { id: 'floating-inspiration',                 label: 'Adventure Inspiration',icon: '🌄', accent: '#10b981', category: 'trip',    type: 'floating', desc: 'Curated routes, destinations, and seasonal ideas.' },
+      { id: 'floating-suggestions',                 label: 'Suggestions',          icon: '💬', accent: '#94a3b8', category: 'system',  type: 'floating', desc: 'Smart suggestions derived from trip history and preferences.' },
+      { id: 'sponsor-slideshow-widget',             label: 'Sponsored Gear',       icon: '💎', accent: '#ec4899', category: 'gear',    type: 'floating', desc: 'Curated sponsor gear carousel with shop links.' },
     ];
 
-    var CATEGORIES = [
-      { id: 'all', label: 'All' },
-      { id: 'trip', label: 'Trip' },
-      { id: 'gear', label: 'Gear' },
-      { id: 'nature', label: 'Nature' },
-      { id: 'system', label: 'System' }
-    ];
+    var CAT_LABELS = { all: 'All', cond: 'Conditions', gear: 'Gear', activity: 'Activity', trip: 'Trip', system: 'System' };
+    var CAT_ICONS  = { all: '▦', cond: '🌡️', gear: '🎒', activity: '🏔️', trip: '🧭', system: '⚙️' };
 
-    var WIDGET_DEFS = [
-      { id: 'floating-dashboard-trip-summary-card', label: 'Current Trip Summary', icon: '📊', accent: '#06b6d4', category: 'trip', desc: 'Trip distance, elevation, duration, and gear weight at a glance.' },
-      { id: 'floating-status-checklist-widget', label: 'Status Checklist', icon: '📍', accent: '#10b981', category: 'trip', desc: 'Trailhead registration, gear config, water plan — one timeline.' },
-      { id: 'floating-gear-checklist-widget', label: 'Gear Checklist', icon: '🎒', accent: '#06b6d4', category: 'gear', desc: 'Packed / ready progress for every gear item.' },
-      { id: 'floating-weather-widget', label: 'Weather Outlook', icon: '☀️', accent: '#3498db', category: 'nature', desc: 'Live local forecast with sunrise, sunset, and conditions.' },
-      { id: 'floating-lunar-phase-widget', label: "Today's Moon", icon: '🌙', accent: '#a29bfe', category: 'nature', desc: 'Current moon phase, illumination %, and rise/set times.' },
-      { id: 'floating-recent-locations-widget', label: 'Recent Locations', icon: '📍', accent: '#3498db', category: 'trip', desc: 'Quick-access chips for recently used locations.' },
-      { id: 'floating-favourite-locations-widget', label: 'Favourite Locations', icon: '⭐', accent: '#f59e0b', category: 'trip', desc: 'Starred places with one-tap plan-trip actions.' },
-      { id: 'floating-recent-activities-widget', label: 'Recent Activities', icon: '⏱️', accent: '#f59e0b', category: 'trip', desc: 'Timeline of active trips, past logs, and completions.' },
-      { id: 'floating-nearest-astro-widget', label: 'Nearest Astro Event', icon: '🔭', accent: '#8b5cf6', category: 'nature', desc: 'Next pass, ISS, Iridium flares, and dark-sky windows.' },
-      { id: 'floating-lifetime-metrics', label: 'Lifetime Metrics', icon: '🏆', accent: '#3b82f6', category: 'trip', desc: 'Total trips, distance, and elevation across all time.' },
-      { id: 'floating-quick-actions', label: 'Quick Actions', icon: '⚡', accent: '#06b6d4', category: 'system', desc: 'One-tap shortcuts for common trip workflows.' },
-      { id: 'floating-mission-tips', label: 'Mission Tips', icon: '💡', accent: '#f59e0b', category: 'system', desc: 'Contextual advice based on current conditions and gear.' },
-      { id: 'floating-gear-closet-prompt', label: 'Gear Closet Prompt', icon: '🧥', accent: '#8b5cf6', category: 'gear', desc: 'Progressive gear-closet onboarding and completion hints.' },
-      { id: 'floating-inspiration', label: 'Adventure Inspiration', icon: '🌄', accent: '#10b981', category: 'trip', desc: 'Curated routes, destinations, and seasonal ideas.' },
-      { id: 'floating-suggestions', label: 'Suggestions', icon: '💬', accent: '#94a3b8', category: 'system', desc: 'Smart suggestions derived from trip history and preferences.' },
-      { id: 'sponsor-slideshow-widget', label: 'Sponsored Gear', icon: '💎', accent: '#ec4899', category: 'gear', desc: 'Curated sponsor gear carousel with shop links.' }
-    ];
+    // ── Module-level state (fixes closure staleness in bulk actions) ──
 
-    var activePreviewId = null;
-    var previewTimeout = null;
-
-    function announce(msg) {
-      var el = document.getElementById('wp-announcer');
-      if (!el) return;
-      el.textContent = '';
-      setTimeout(function () { el.textContent = msg; }, 30);
+    /** Load visibility from localStorage with widget defaults. */
+    function _loadVis() {
+      var state = {};
+      try { var raw = localStorage.getItem(VIS_KEY); if (raw) state = JSON.parse(raw); } catch (_) {}
+      WIDGETS.forEach(function (w) {
+        if (!(w.id in state)) state[w.id] = !w.hideDefault;
+      });
+      return state;
     }
 
-    function loadVisibility() {
+    /** Load placement from localStorage with widget defaults. */
+    function _loadPlace() {
+      var state = {};
+      try { var raw = localStorage.getItem(PLACE_KEY); if (raw) state = JSON.parse(raw); } catch (_) {}
+      WIDGETS.forEach(function (w) {
+        if (!(w.id in state)) state[w.id] = 'always';
+      });
+      return state;
+    }
+
+    function _saveVis(state) {
+      try { localStorage.setItem(VIS_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+    function _savePlace(state) {
+      try { localStorage.setItem(PLACE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    // ── Soft-refresh helpers (DOM-only updates, no full re-render) ──
+
+    /** Toggle a single widget on/off — DOM mutation + save + dashboard sync. */
+    function _softToggle(container, widgetId) {
+      var vis = _loadVis();
+      vis[widgetId] = !vis[widgetId];
+      _saveVis(vis);
+
+      // Update all toggle buttons for this widget (grid + table may coexist in stale DOM)
+      var btns = container.querySelectorAll('[data-toggle="' + widgetId + '"]');
+      for (var i = 0; i < btns.length; i++) {
+        var btn = btns[i];
+        var on = !!vis[widgetId];
+        if (on) { btn.classList.add('on'); btn.setAttribute('aria-checked', 'true'); }
+        else     { btn.classList.remove('on'); btn.setAttribute('aria-checked', 'false'); }
+      }
+
+      _showSavedBadge(container);
+      _updateCounts(container);
+      _applyFloatingVis(vis);
+      // Sync dashboard grid without remount — hides/shows the slot in-place.
+      _syncDashboard();
+    }
+
+    /** Call globalArrangeDashboardWidgets if available (cross-module bridge). */
+    function _syncDashboard() {
       try {
-        var raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) { /* fall through */ }
-      var defaults = {};
-      DEFAULT_VISIBLE.forEach(function (id) { defaults[id] = true; });
-      return defaults;
-    }
-
-    function saveVisibility(state) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* best-effort */ }
-    }
-
-    function loadSavedDefault() {
-      try {
-        var raw = localStorage.getItem(SAVE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) { /* fall through */ }
-      return null;
-    }
-
-    function saveAsDefault(state) {
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* best-effort */ }
-    }
-
-    function applyVisibility(state, options) {
-      options = options || {};
-      var skipTransition = !!options.skipTransition;
-      WIDGET_DEFS.forEach(function (def) {
-        var el = document.getElementById(def.id);
-        if (!el) return;
-        var visible = !!state[def.id];
-        if (skipTransition) {
-          el.style.transition = 'none';
-        } else {
-          el.style.transition = '';
+        if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
+          window.globalArrangeDashboardWidgets();
         }
+      } catch (_) { /* best-effort */ }
+    }
+
+    /** Change placement for one widget — DOM mutation + save only. */
+    function _softPlace(container, widgetId, value) {
+      var place = _loadPlace();
+      place[widgetId] = value;
+      _savePlace(place);
+
+      // Update all placement groups for this widget
+      var groups = container.querySelectorAll('[data-placement-group="' + widgetId + '"]');
+      for (var g = 0; g < groups.length; g++) {
+        var opts = groups[g].querySelectorAll('[data-place]');
+        for (var o = 0; o < opts.length; o++) {
+          var opt = opts[o];
+          if (opt.getAttribute('data-place') === value) {
+            opt.classList.add('wg-place-active');
+          } else {
+            opt.classList.remove('wg-place-active');
+          }
+        }
+      }
+
+      _showSavedBadge(container);
+    }
+
+    /** Show a "✓ Saved" badge that auto-fades after 1.5s. */
+    function _showSavedBadge(container) {
+      var badge = container.querySelector('#wg-save-badge');
+      if (!badge) return;
+      badge.classList.add('show');
+      // Clear any existing timeout
+      if (badge._timeout) clearTimeout(badge._timeout);
+      badge._timeout = setTimeout(function () {
+        badge.classList.remove('show');
+      }, 1500);
+    }
+
+    /** Update the visible-count footer text. */
+    function _updateCounts(container) {
+      var vis = _loadVis();
+      var count = WIDGETS.filter(function (w) { return !!vis[w.id]; }).length;
+      var cntEl = container.querySelector('#wg-count');
+      if (cntEl) cntEl.textContent = count + ' / ' + WIDGETS.length + ' visible';
+    }
+
+    /** Apply floating-widget visibility to live DOM. */
+    function _applyFloatingVis(vis) {
+      WIDGETS.forEach(function (w) {
+        if (w.type !== 'floating') return;
+        var el = document.getElementById(w.id);
+        if (!el) return;
+        var visible = !!vis[w.id];
         el.classList.toggle('fw-visible', visible);
         el.classList.toggle('hidden', !visible);
-        if (skipTransition) {
-          setTimeout(function () { el.style.transition = ''; }, 20);
-        }
       });
     }
 
-    function dimOtherWidgets(exceptId, dim) {
-      WIDGET_DEFS.forEach(function (def) {
-        if (def.id === exceptId) return;
-        var el = document.getElementById(def.id);
-        if (!el) return;
-        if (dim) {
-          el.classList.add('wp-dimmed');
+    /** Build dynamic category list from WIDGETS. */
+    function _buildCategories() {
+      var seen = {};
+      var cats = [{ id: 'all', label: 'All', count: WIDGETS.length }];
+      WIDGETS.forEach(function (w) {
+        if (!seen[w.category]) {
+          seen[w.category] = true;
+          cats.push({ id: w.category, label: CAT_LABELS[w.category] || w.category, count: 0 });
+        }
+      });
+      WIDGETS.forEach(function (w) {
+        var cat = cats.find(function (c) { return c.id === w.category; });
+        if (cat) cat.count++;
+      });
+      return cats;
+    }
+
+    // ── Sorting ─────────────────────────────────────────────────────
+
+    var _sortField = 'name';
+    var _sortDir   = 'asc';
+
+    function _sortWidgets(list, field, dir) {
+      return list.slice().sort(function (a, b) {
+        var va, vb;
+        if (field === 'category') {
+          va = (CAT_LABELS[a.category] || a.category).toLowerCase();
+          vb = (CAT_LABELS[b.category] || b.category).toLowerCase();
         } else {
-          el.classList.remove('wp-dimmed');
+          va = a.label.toLowerCase();
+          vb = b.label.toLowerCase();
         }
+        if (va < vb) return dir === 'asc' ? -1 : 1;
+        if (va > vb) return dir === 'asc' ? 1 : -1;
+        return 0;
       });
     }
 
-    function openPreview(def) {
-      closePreview();
-      activePreviewId = def.id;
-      var el = document.getElementById(def.id);
-      if (!el) return;
+    // ── Render ───────────────────────────────────────────────────────
 
-      var state = loadVisibility();
-      var wasVisible = !!state[def.id];
-
-      el.classList.add('fw-visible');
-      el.classList.remove('hidden');
-      dimOtherWidgets(def.id, true);
-
-      var overlay = document.createElement('div');
-      overlay.id = 'wp-preview-overlay';
-      overlay.innerHTML =
-        '<div class="wp-preview-card">' +
-          '<div class="wp-preview-header">' +
-            '<span class="wp-preview-icon" style="color:' + def.accent + '">' + def.icon + '</span>' +
-            '<div class="wp-preview-meta">' +
-              '<div class="wp-preview-title">' + def.label + '</div>' +
-              '<div class="wp-preview-desc">' + (def.desc || '') + '</div>' +
-            '</div>' +
-            '<button type="button" class="wp-preview-close" aria-label="Close preview">×</button>' +
-          '</div>' +
-          '<div class="wp-preview-body">' +
-            '<div class="wp-preview-badge">Live preview on dashboard</div>' +
-            '<div class="wp-preview-hint">This widget is now visible on the dashboard behind this panel. Click outside or close to dismiss.</div>' +
-          '</div>' +
-        '</div>';
-      document.body.appendChild(overlay);
-
-      var closeBtn = overlay.querySelector('.wp-preview-close');
-      var dismiss = function () {
-        if (!wasVisible) {
-          el.classList.remove('fw-visible');
-          el.classList.add('hidden');
-        }
-        dimOtherWidgets(def.id, false);
-        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-        activePreviewId = null;
-        announce('Preview closed');
-      };
-      closeBtn.addEventListener('click', dismiss);
-      overlay.addEventListener('click', function (e) {
-        if (e.target === overlay) dismiss();
-      });
-      document.addEventListener('keydown', function onEsc(e) {
-        if (e.key === 'Escape') {
-          dismiss();
-          document.removeEventListener('keydown', onEsc);
-        }
-      });
-      announce('Previewing ' + def.label + '. Press Escape or click outside to close.');
-    }
-
-    function closePreview() {
-      if (!activePreviewId) return;
-      var def = WIDGET_DEFS.find(function (d) { return d.id === activePreviewId; });
-      if (def) {
-        var el = document.getElementById(def.id);
-        if (el) {
-          var state = loadVisibility();
-          var visible = !!state[def.id];
-          if (!visible) {
-            el.classList.remove('fw-visible');
-            el.classList.add('hidden');
-          }
-          dimOtherWidgets(def.id, false);
-        }
-      }
-      var overlay = document.getElementById('wp-preview-overlay');
-      if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-      activePreviewId = null;
-    }
-
-    function renderPanel() {
-      var container = document.getElementById('widgets-inline-container');
+    /**
+     * Render the full widget gallery into a container element.
+     * Full re-render is used for: initial mount, search, category change,
+     * view toggle, bulk actions. Soft-refresh is used for individual toggle/place clicks.
+     */
+    function _render(container, opts) {
+      opts = opts || {};
       if (!container) return;
 
-      var state = loadVisibility();
-      var filter = (container.dataset.filter || '').toLowerCase();
-      var view = container.dataset.view || 'grid';
-      var category = container.dataset.category || 'all';
+      var visState = _loadVis();
+      var placeState = _loadPlace();
+      var filter = (opts.filter || '').toLowerCase();
+      var view = opts.view || 'grid';
+      var activeCat = opts.category || 'all';
+      var categories = _buildCategories();
 
-      var filtered = WIDGET_DEFS.filter(function (def) {
-        var matchesFilter = !filter || def.label.toLowerCase().indexOf(filter) >= 0 || def.id.toLowerCase().indexOf(filter) >= 0;
-        var matchesCategory = category === 'all' || def.category === category;
-        return matchesFilter && matchesCategory;
+      // Filter
+      var filtered = WIDGETS.filter(function (w) {
+        var matchSearch = !filter || w.label.toLowerCase().indexOf(filter) >= 0 || w.id.toLowerCase().indexOf(filter) >= 0;
+        var matchCat = activeCat === 'all' || w.category === activeCat;
+        return matchSearch && matchCat;
       });
 
-      var itemsHtml = filtered.map(function (def) {
-        var visible = !!state[def.id];
-        var statusChip = visible
-          ? '<span class="wp-status wp-status-on">Visible</span>'
-          : '<span class="wp-status wp-status-off">Hidden</span>';
-        if (view === 'grid') {
-          return (
-            '<div class="wp-item wp-item-grid" data-widget-id="' + def.id + '">' +
-              '<label class="wp-item-label wp-item-label-grid">' +
-                '<input type="checkbox" class="wp-check" data-id="' + def.id + '" ' + (visible ? 'checked' : '') + ' />' +
-                '<span class="wp-icon" style="color:' + def.accent + '">' + def.icon + '</span>' +
-                '<span class="wp-name">' + def.label + '</span>' +
-                statusChip +
-              '</label>' +
-              '<p class="wp-desc">' + (def.desc || '') + '</p>' +
-              '<div class="wp-item-actions">' +
-                '<button type="button" class="wp-btn wp-btn-xs wp-btn-preview" data-preview-id="' + def.id + '" title="Preview">👁️ Preview</button>' +
-              '</div>' +
-            '</div>'
-          );
-        }
-        return (
-          '<div class="wp-item wp-item-list" data-widget-id="' + def.id + '">' +
-            '<label class="wp-item-label wp-item-label-list">' +
-              '<input type="checkbox" class="wp-check" data-id="' + def.id + '" ' + (visible ? 'checked' : '') + ' />' +
-              '<span class="wp-icon" style="color:' + def.accent + '">' + def.icon + '</span>' +
-              '<span class="wp-name">' + def.label + '</span>' +
-            '</label>' +
-            '<span class="wp-desc">' + (def.desc || '') + '</span>' +
-            '<span class="wp-category">' + def.category + '</span>' +
-            statusChip +
-            '<div class="wp-item-actions">' +
-              '<button type="button" class="wp-btn wp-btn-xs wp-btn-preview" data-preview-id="' + def.id + '" title="Preview">👁️</button>' +
-            '</div>' +
-          '</div>'
-        );
+      // Sort for table view
+      if (view === 'table') {
+        filtered = _sortWidgets(filtered, _sortField, _sortDir);
+      }
+
+      // ── Category chips ──
+      var catChipsHtml = categories.map(function (cat) {
+        var active = cat.id === activeCat ? ' wg-cat-active' : '';
+        return '<button type="button" class="wg-cat-chip' + active + '" data-cat="' + cat.id + '">'
+          + '<span style="font-size:13px;vertical-align:-1px">' + (CAT_ICONS[cat.id] || '▦') + '</span> '
+          + cat.label + '<span class="wg-cat-count">' + cat.count + '</span></button>';
       }).join('');
 
-      var categoriesHtml = CATEGORIES.map(function (cat) {
-        var active = category === cat.id ? ' wp-cat-active' : '';
-        return '<button type="button" class="wp-cat-chip' + active + '" data-cat="' + cat.id + '">' + cat.label + '</button>';
-      }).join('');
+      // ── Items ──
+      var itemsHtml = '';
+      if (filtered.length === 0) {
+        itemsHtml = _buildEmptyState(activeCat, filter);
+      } else if (view === 'table') {
+        itemsHtml = _buildTableView(filtered, visState, placeState, activeCat);
+      } else {
+        itemsHtml = _buildGridView(filtered, visState, placeState);
+      }
+
+      var visibleCount = WIDGETS.filter(function (w) { return !!visState[w.id]; }).length;
 
       container.innerHTML =
-        '<div class="wp-panel">' +
-          '<div class="wp-toolbar">' +
-            '<div style="position:relative;flex:1;min-width:200px;">' +
-              '<input type="text" id="wp-search" class="wp-search" placeholder="Filter widgets…" value="' + (container.dataset.filter || '') + '" autocomplete="off" />' +
-            '</div>' +
-            '<div class="wp-actions">' +
-              '<button type="button" class="wp-btn wp-btn-primary" id="wp-show-all">Show All</button>' +
-              '<button type="button" class="wp-btn wp-btn-danger" id="wp-hide-all">Hide All</button>' +
-              '<button type="button" class="wp-btn wp-btn-ghost" id="wp-reset-defaults">Reset Default</button>' +
-              '<button type="button" class="wp-btn wp-btn-save" id="wp-save-default">Save as Default</button>' +
-              '<button type="button" class="wp-btn wp-btn-ghost wp-btn-view" id="wp-view-toggle" title="Toggle view">' + (view === 'grid' ? '☰' : '⊞') + '</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="wp-categories" id="wp-categories">' + categoriesHtml + '</div>' +
-          '<div class="wp-list wp-list-' + view + '" id="wp-list">' + itemsHtml + '</div>' +
-          '<div class="wp-footer">' +
-            '<span class="wp-count" id="wp-count">' + Object.keys(state).filter(function (k) { return state[k]; }).length + ' / ' + WIDGET_DEFS.length + ' visible</span>' +
-          '</div>' +
-        '</div>';
+        '<div class="wg-gallery">'
+        // ── Toolbar ──
+        + '<div class="wg-toolbar">'
+        +   '<div class="wg-search-wrap">'
+        +     '<span class="wg-search-icon">🔍</span>'
+        +     '<input type="text" class="wg-search" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
+        +   '</div>'
+        +   '<div class="wg-actions">'
+        +     '<button type="button" class="wg-btn wg-btn-primary" id="wg-show-all" title="Show all widgets">👁 Show All</button>'
+        +     '<button type="button" class="wg-btn wg-btn-danger" id="wg-hide-all" title="Hide all widgets">🙈 Hide All</button>'
+        +     '<button type="button" class="wg-btn" id="wg-reset" title="Reset to defaults">↩ Reset</button>'
+        +     '<button type="button" class="wg-btn wg-btn-view" id="wg-view-toggle" title="' + (view === 'grid' ? 'Switch to table view' : 'Switch to grid view') + '">' + (view === 'grid' ? '☰' : '⊞') + '</button>'
+        +   '</div>'
+        + '</div>'
+        // ── Categories ──
+        + '<div class="wg-categories" id="wg-categories">' + catChipsHtml + '</div>'
+        // ── Body ──
+        + (view === 'table' ? itemsHtml : '<div class="wg-grid" id="wg-grid">' + itemsHtml + '</div>')
+        // ── Footer ──
+        + '<div class="wg-footer">'
+        +   '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + WIDGETS.length + ' visible</span>'
+        +   '<span class="wg-save-badge" id="wg-save-badge">✓ Saved</span>'
+        + '</div>'
+        + '</div>';
 
-      bindPanelEvents(container);
-
-      // Staggered entrance animation for items
-      var items = container.querySelectorAll('.wp-item');
-      items.forEach(function (item, i) {
-        item.style.opacity = '0';
-        item.style.transform = 'translateY(8px)';
-        item.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-        setTimeout(function () {
-          item.style.opacity = '1';
-          item.style.transform = 'translateY(0)';
-        }, 40 * i);
-      });
+      _bindEvents(container, opts);
+      _animateCards(container);
     }
 
-    function bindPanelEvents(container) {
-      var searchInput = container.querySelector('#wp-search');
-      var listEl = container.querySelector('#wp-list');
-      var countEl = container.querySelector('#wp-count');
-      var state = loadVisibility();
+    // ── Grid view builder ─────────────────────────────────────────
 
-      if (searchInput) {
-        searchInput.addEventListener('input', function () {
-          container.dataset.filter = searchInput.value;
-          renderPanel();
+    function _buildGridView(widgets, visState, placeState) {
+      return widgets.map(function (w, i) {
+        var on = !!visState[w.id];
+        var place = placeState[w.id] || 'always';
+        var typeCls = w.type === 'grid' ? 'wg-type-grid' : 'wg-type-floating';
+        var typeLabel = w.type === 'grid' ? 'grid' : 'float';
+
+        return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="animation-delay:' + (i * 40) + 'ms">'
+          + '<div class="wg-card-head">'
+          +   '<div class="wg-card-icon" style="background:' + w.accent + '15;color:' + w.accent + '">' + w.icon + '</div>'
+          +   '<div class="wg-card-info">'
+          +     '<div class="wg-card-name">' + w.label + '<span class="wg-type-badge ' + typeCls + '">' + typeLabel + '</span></div>'
+          +     '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
+          +   '</div>'
+          +   '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + ' ' + w.label + '" role="switch" aria-checked="' + on + '">'
+          +     '<span class="wg-card-toggle-dot"></span>'
+          +   '</button>'
+          + '</div>'
+          + '<div class="wg-placement" data-placement-group="' + w.id + '">'
+          +   _buildPlaceOpts(w.id, place)
+          + '</div>'
+          + '</div>';
+      }).join('');
+    }
+
+    // ── Table view builder (grouped by category, sortable) ────────
+
+    function _buildTableView(widgets, visState, placeState, activeCat) {
+      var nameArrow = '', catArrow = '';
+      if (_sortField === 'name')     nameArrow = _sortDir === 'asc' ? ' ▲' : ' ▼';
+      if (_sortField === 'category') catArrow = _sortDir === 'asc' ? ' ▲' : ' ▼';
+
+      // When a specific category is active, don't group (already filtered to one cat)
+      if (activeCat !== 'all') {
+        return '<table class="wg-table"><thead><tr>'
+          + '<th style="width:36px"></th>'
+          + '<th class="wg-sortable' + (_sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
+          + '<th class="wg-sortable' + (_sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">Category<span class="wg-sort-arrow">' + catArrow + '</span></th>'
+          + '<th>Show when</th><th style="width:50px">On</th>'
+          + '</tr></thead><tbody>' + _buildTableRows(widgets, visState, placeState) + '</tbody></table>';
+      }
+
+      // Group by category
+      var groups = [];
+      var groupMap = {};
+      widgets.forEach(function (w) {
+        var cat = w.category;
+        if (!groupMap[cat]) {
+          groupMap[cat] = { cat: cat, label: CAT_LABELS[cat] || cat, icon: CAT_ICONS[cat] || '▦', widgets: [] };
+          groups.push(groupMap[cat]);
+        }
+        groupMap[cat].widgets.push(w);
+      });
+
+      var html = '<table class="wg-table"><thead><tr>'
+        + '<th style="width:36px"></th>'
+        + '<th class="wg-sortable' + (_sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
+        + '<th class="wg-sortable' + (_sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">Category<span class="wg-sort-arrow">' + catArrow + '</span></th>'
+        + '<th>Show when</th><th style="width:50px">On</th>'
+        + '</tr></thead><tbody>';
+
+      groups.forEach(function (grp) {
+        html += '<tr class="wg-group-head" data-group="' + grp.cat + '">'
+          + '<td colspan="5">'
+          +   '<span class="wg-group-ico">' + grp.icon + '</span>'
+          +   '<span class="wg-group-label">' + grp.label + '</span>'
+          +   '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
+          +   '<span class="wg-group-chevron">▾</span>'
+          + '</td></tr>';
+        html += _buildTableRows(grp.widgets, visState, placeState, ' wg-group-row', grp.cat);
+      });
+
+      html += '</tbody></table>';
+      return html;
+    }
+
+    function _buildTableRows(widgets, visState, placeState, rowCls, groupCat) {
+      return widgets.map(function (w) {
+        var on = !!visState[w.id];
+        var place = placeState[w.id] || 'always';
+        return '<tr data-widget-id="' + w.id + '"' + (rowCls ? ' class="' + rowCls.trim() + '"' : '') + (groupCat ? ' data-group="' + groupCat + '"' : '') + '>'
+          + '<td class="wg-td-icon" style="color:' + w.accent + '">' + w.icon + '</td>'
+          + '<td class="wg-td-name">' + w.label + '</td>'
+          + '<td><span class="wg-td-cat">' + (CAT_LABELS[w.category] || w.category) + '</span></td>'
+          + '<td><div class="wg-placement" data-placement-group="' + w.id + '" style="margin:0;padding:0;border:0;gap:2px">' + _buildPlaceOpts(w.id, place) + '</div></td>'
+          + '<td>'
+          +   '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + '" role="switch" aria-checked="' + on + '">'
+          +     '<span class="wg-card-toggle-dot"></span></button>'
+          + '</td></tr>';
+      }).join('');
+    }
+
+    // ── Empty state ─────────────────────────────────────────────────
+
+    function _buildEmptyState(activeCat, filter) {
+      var icon, title, sub, actionLabel;
+      if (filter) {
+        icon = '🔍'; title = 'No widgets found'; sub = 'No widgets match \"' + _escHtml(filter) + '\". Try a different search term or category.';
+        actionLabel = '✕ Clear search';
+      } else if (activeCat !== 'all') {
+        icon = '📭'; title = 'No ' + (CAT_LABELS[activeCat] || activeCat) + ' widgets';
+        sub = 'This category is empty. Switch to \"All\" to see the full catalogue.';
+        actionLabel = '▦ Show all';
+      } else {
+        icon = '🧩'; title = 'No widgets available';
+        sub = 'Your widget catalogue is empty. This shouldn\'t happen — try refreshing the page.';
+        actionLabel = '';
+      }
+
+      var actionHtml = '';
+      if (actionLabel) {
+        actionHtml = '<button type="button" class="wg-empty-action" id="wg-empty-action">' + actionLabel + '</button>';
+      }
+
+      return '<div class="wg-empty">'
+        + '<div class="wg-empty-icon">' + icon + '</div>'
+        + '<div class="wg-empty-title">' + title + '</div>'
+        + '<div class="wg-empty-sub">' + sub + '</div>'
+        + actionHtml
+        + '</div>';
+    }
+
+    // ── Placement options ───────────────────────────────────────────
+
+    function _buildPlaceOpts(widgetId, current) {
+      var opts = [
+        { val: 'always',    label: 'Always',    title: 'Always visible on dashboard' },
+        { val: 'trip',       label: 'Trip',      title: 'Only when a trip is active' },
+        { val: 'no-trip',    label: 'No Trip',   title: 'Only when no trip is running' },
+        { val: 'workspace',  label: 'Workspace', title: 'Only on the active trip workspace' },
+      ];
+      return opts.map(function (o) {
+        var active = o.val === current ? ' wg-place-active' : '';
+        return '<button type="button" class="wg-place-opt' + active + '" data-place="' + o.val + '" data-widget="' + widgetId + '" title="' + o.title + '">' + o.label + '</button>';
+      }).join('');
+    }
+
+    // ── Event binding ───────────────────────────────────────────────
+
+    function _bindEvents(container, opts) {
+      // Search
+      var searchEl = container.querySelector('#wg-search');
+      if (searchEl) {
+        searchEl.addEventListener('input', function () {
+          opts.filter = searchEl.value;
+          _render(container, opts);
         });
       }
 
-      var catChips = container.querySelectorAll('.wp-cat-chip');
-      catChips.forEach(function (chip) {
+      // Category chips
+      container.querySelectorAll('.wg-cat-chip').forEach(function (chip) {
         chip.addEventListener('click', function () {
-          container.dataset.category = chip.getAttribute('data-cat');
-          renderPanel();
+          opts.category = chip.getAttribute('data-cat');
+          _render(container, opts);
         });
       });
 
-      if (listEl) {
-        listEl.addEventListener('change', function (e) {
-          var cb = e.target.closest('.wp-check');
-          if (!cb) return;
-          var id = cb.getAttribute('data-id');
-          state[id] = cb.checked;
-          saveVisibility(state);
-          applyVisibility(state);
-          updateCount();
-          announce((state[id] ? 'Showing' : 'Hiding') + ' ' + (WIDGET_DEFS.find(function (d) { return d.id === id; }) || {}).label || 'widget');
+      // Toggle switches — SOFT REFRESH (no full re-render)
+      container.querySelectorAll('[data-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-toggle');
+          _softToggle(container, id);
         });
-      }
+      });
 
-      var showAllBtn = container.querySelector('#wp-show-all');
+      // Placement options — SOFT REFRESH
+      container.querySelectorAll('[data-place]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var widgetId = btn.getAttribute('data-widget');
+          var placeVal = btn.getAttribute('data-place');
+          _softPlace(container, widgetId, placeVal);
+        });
+      });
+
+      // ── Bulk actions ──────────────────────────────────────────
+
+      var showAllBtn = container.querySelector('#wg-show-all');
       if (showAllBtn) {
         showAllBtn.addEventListener('click', function () {
-          WIDGET_DEFS.forEach(function (def) { state[def.id] = true; });
-          saveVisibility(state);
-          applyVisibility(state);
-          renderPanel();
-          announce('All widgets visible');
+          var vis = _loadVis();
+          WIDGETS.forEach(function (w) { vis[w.id] = true; });
+          _saveVis(vis);
+          _applyFloatingVis(vis);
+          _syncDashboard();
+          _render(container, opts);
         });
       }
 
-      var hideAllBtn = container.querySelector('#wp-hide-all');
+      var hideAllBtn = container.querySelector('#wg-hide-all');
       if (hideAllBtn) {
         hideAllBtn.addEventListener('click', function () {
-          WIDGET_DEFS.forEach(function (def) { state[def.id] = false; });
-          saveVisibility(state);
-          applyVisibility(state);
-          renderPanel();
-          announce('All widgets hidden');
+          var vis = _loadVis();
+          WIDGETS.forEach(function (w) { vis[w.id] = false; });
+          _saveVis(vis);
+          _applyFloatingVis(vis);
+          _syncDashboard();
+          _render(container, opts);
         });
       }
 
-      var resetBtn = container.querySelector('#wp-reset-defaults');
+      var resetBtn = container.querySelector('#wg-reset');
       if (resetBtn) {
         resetBtn.addEventListener('click', function () {
-          var saved = loadSavedDefault();
-          if (saved) {
-            state = saved;
-          } else {
-            state = {};
-            DEFAULT_VISIBLE.forEach(function (id) { state[id] = true; });
-          }
-          saveVisibility(state);
-          applyVisibility(state);
-          renderPanel();
-          announce('Reset to default widget set');
+          var vis = {};
+          WIDGETS.forEach(function (w) { vis[w.id] = !w.hideDefault; });
+          _saveVis(vis);
+          var place = {};
+          WIDGETS.forEach(function (w) { place[w.id] = 'always'; });
+          _savePlace(place);
+          _applyFloatingVis(vis);
+          _syncDashboard();
+          _render(container, opts);
         });
       }
 
-      var saveBtn = container.querySelector('#wp-save-default');
-      if (saveBtn) {
-        saveBtn.addEventListener('click', function () {
-          saveAsDefault(state);
-          announce('Current widget set saved as default');
-          saveBtn.textContent = 'Saved!';
-          saveBtn.classList.add('saved');
-          setTimeout(function () {
-            saveBtn.textContent = 'Save as Default';
-            saveBtn.classList.remove('saved');
-          }, 1200);
-        });
-      }
-
-      var viewToggle = container.querySelector('#wp-view-toggle');
+      // Grid/table toggle
+      var viewToggle = container.querySelector('#wg-view-toggle');
       if (viewToggle) {
         viewToggle.addEventListener('click', function () {
-          container.dataset.view = container.dataset.view === 'grid' ? 'list' : 'grid';
-          renderPanel();
+          opts.view = opts.view === 'grid' ? 'table' : 'grid';
+          _render(container, opts);
         });
       }
 
-      listEl.addEventListener('click', function (e) {
-        var previewBtn = e.target.closest('.wp-btn-preview');
-        if (!previewBtn) return;
-        var id = previewBtn.getAttribute('data-preview-id');
-        var def = WIDGET_DEFS.find(function (d) { return d.id === id; });
-        if (def) openPreview(def);
+      // Empty state action button
+      var emptyAction = container.querySelector('#wg-empty-action');
+      if (emptyAction) {
+        emptyAction.addEventListener('click', function () {
+          opts.filter = '';
+          opts.category = 'all';
+          _render(container, opts);
+        });
+      }
+
+      // ── Group collapse/expand (table mode) ────────────────────
+
+      container.querySelectorAll('.wg-group-head').forEach(function (head) {
+        head.addEventListener('click', function () {
+          var groupCat = head.getAttribute('data-group');
+          head.classList.toggle('collapsed');
+          var rows = container.querySelectorAll('[data-group="' + groupCat + '"]');
+          rows.forEach(function (row) {
+            row.classList.toggle('hidden');
+          });
+        });
       });
 
-      function updateCount() {
-        if (!countEl) return;
-        var visibleCount = WIDGET_DEFS.filter(function (def) { return !!state[def.id]; }).length;
-        countEl.textContent = visibleCount + ' / ' + WIDGET_DEFS.length + ' visible';
-      }
+      // ── Sortable column headers (table mode) ──────────────────
+
+      container.querySelectorAll('.wg-sortable').forEach(function (th) {
+        th.addEventListener('click', function () {
+          var field = th.getAttribute('data-sort');
+          if (_sortField === field) {
+            _sortDir = _sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            _sortField = field;
+            _sortDir = 'asc';
+          }
+          _render(container, opts);
+        });
+      });
     }
 
-    function init() {
-      if (!document.getElementById('widgets-inline-container')) return;
+    // ── Animations ──────────────────────────────────────────────────
 
-      var state = loadVisibility();
-      applyVisibility(state);
+    function _animateCards(container) {
+      var cards = container.querySelectorAll('.wg-card-enter');
+      cards.forEach(function (card, i) {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(8px)';
+        card.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        setTimeout(function () {
+          card.style.opacity = '1';
+          card.style.transform = 'translateY(0)';
+        }, 30 * i);
+      });
+    }
 
-      var announcer = document.createElement('div');
-      announcer.id = 'wp-announcer';
-      announcer.setAttribute('aria-live', 'polite');
-      announcer.className = 'wp-sr-only';
-      document.body.appendChild(announcer);
+    // ── HTML escaping ───────────────────────────────────────────────
 
-      renderPanel();
+    function _escHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function _escAttr(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // ── Public API ──────────────────────────────────────────────────
+
+    window.globalRenderWidgetGallery = function (container, opts) {
+      if (!container) return;
+      _render(container, opts || {});
+    };
+
+    // ── Legacy compat ───────────────────────────────────────────────
+
+    function _initLegacy() {
+      var container = document.getElementById('widgets-inline-container');
+      if (!container) return;
+      window.globalRenderWidgetGallery(container, { view: container.dataset.view || 'grid', category: container.dataset.category || 'all' });
     }
 
     window.globalOpenWidgetsPanelInline = function () {
-      closePreview();
-      if (typeof window.globalChangeStep === 'function') {
-        try { window.globalChangeStep('widgets'); } catch (e) { console.error('[widgets-panel]', e); }
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('widgets'); return; } catch (_) {}
       }
-      if (typeof window.globalResetInnerPanelScroll === 'function') {
-        requestAnimationFrame(function () { try { window.globalResetInnerPanelScroll(); } catch (_) {} });
-      }
-      var container = document.getElementById('widgets-inline-container');
-      if (container) {
-        container.dataset.filter = '';
-        container.dataset.view = container.dataset.view || 'grid';
-        container.dataset.category = container.dataset.category || 'all';
-        init();
-      }
+      _initLegacy();
     };
 
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', init);
+      document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(_initLegacy, 0);
+      });
     } else {
-      init();
+      setTimeout(_initLegacy, 0);
     }
   })();
 </script>

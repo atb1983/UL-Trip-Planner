@@ -1,9 +1,8 @@
 // =============================================================================
-// plugin-surfaces.json5 — Single source of truth for plugin → surface mapping.
+// plugin-surfaces.json5 — Single source of truth for plugin configuration.
 // =============================================================================
 //
-// Every plugin in src/components/PluginsManager.html maps to zero or more
-// surfaces across the 4 shell surfaces:
+// Every plugin maps to zero or more surfaces across the 6 shell surfaces:
 //
 //   1. SIDEBAR   — Left-rail tab (dashboard / designing / deployed mode).
 //                   Defined in src/shell/chrome/RailMounts.mjs.
@@ -20,22 +19,33 @@
 //                   src/onboarding/Client_Onboarding.html.
 //
 // WHO CONSUMES THIS
-//   - Currently: documentation / audit scripts.
+//   - Build pipeline: scripts/build-plugin-catalog.mjs reads this file and
+//     generates src/components/PluginCatalog.generated.html, which is included
+//     by PluginsManager.html via <?!= include('PluginCatalog.generated') ?>.
+//     This replaces the hand-maintained inline pluginList array.
+//   - Audit scripts: scripts/audit-plugin-surfaces.mjs (TBD).
 //   - Future: DashboardView.mjs auto-mount (hide slots when plugin disabled),
 //     RailMounts.mjs tab-visibility sync, Preferences panel "linked surfaces"
 //     tooltip, plugin-to-widget linker.
 //
 // HOW TO UPDATE
-//   1. Add/remove surfaces below.
-//   2. Keep in sync with PluginsManager.html pluginList.
-//   3. Run `npm run build` — the fixture is read at runtime (future) or
-//      at audit time (scripts/audit-plugin-surfaces.mjs, TBD).
+//   1. Edit this file — it's the single source of truth.
+//   2. Run `npm run build:plugins` to regenerate the catalog.
+//   3. Run `npm run build` for the full build pipeline.
 //
 // SCHEMA
 //   Each plugin entry:
-//     id         — matches pluginList[].id (canonical localStorage plugin_<id>)
+//     id         — matches localStorage plugin_<id> (canonical key)
 //     tier       — 'system' | 'basic' | 'pro'
-//     category   — group label
+//     category   — group label (Astronomy / Meteorology / etc.)
+//     label      — full display name (used in Preferences hub cards)
+//     icon       — emoji icon (used everywhere this plugin surfaces)
+//     desc       — short description for the Preferences hub
+//     isCard     — bool — whether this plugin needs a full pref-card tile
+//     shortLabel — string (optional) — compact label for inline badges
+//                  (Trip Designer Phase 119 PR-N). Falls back to `label`.
+//     location   — 'plugin' | 'settings' | 'system' — where to render
+//                  in Preferences + how to categorize
 //     surfaces:
 //       sidebar      — array of { mode: 'dashboard'|'designing'|'deployed', tab: string, label: string }
 //       widget       — array of { slot: string, span: number, tint: string }
@@ -60,6 +70,8 @@
     label: 'System Core',
     icon: '⚙️',
     desc: 'Core application features — always active.',
+    isCard: false,
+    location: 'system',
     surfaces: {
       sidebar: [],
       widget: [
@@ -87,6 +99,8 @@
     label: 'Status Bar',
     icon: '📶',
     desc: 'System status indicators for location, connection, and network quality.',
+    isCard: false,
+    location: 'system',
     // statusBar gates ALL topbar badges via globalApplyPlugins:
     //   statusBadges.style.display = statusBar ? '' : 'none';
     // Individual badges are owned by their respective plugins (geolocation, network).
@@ -109,6 +123,8 @@
     label: 'Ultralight Loadout Toggle',
     icon: '🪶',
     desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.',
+    isCard: false,
+    location: 'system',
     surfaces: {
       sidebar: [],
       widget: [],
@@ -128,8 +144,11 @@
     tier: 'basic',
     category: 'Meteorology',
     label: 'Detailed Forecast',
+    shortLabel: 'Weather',
     icon: '🌤️',
     desc: 'Hourly atmospheric conditions, solar data, and wind tracking.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'deployed', tab: 'weather', label: 'Weather Detail' },
@@ -153,6 +172,8 @@
     label: 'Weather Trends',
     icon: '📈',
     desc: 'Interactive graphs detailing meteorological variations.',
+    isCard: true,
+    location: 'plugin',
     // No surfaces yet — trends data feeds into the weather briefing card
     // (AT_CARD_TRENDS in the briefing grid) and future climate widgets.
     surfaces: {
@@ -176,6 +197,8 @@
     label: 'Celestial Outlook',
     icon: '🔭',
     desc: 'Scan future celestial events and lunar tracking details.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'dashboard', tab: 'celestial',  label: 'Celestial Outlook' },
@@ -200,6 +223,8 @@
     label: 'Lunar Forecast',
     icon: '🌙',
     desc: 'Access moon phases, orbital data, and night-hike advisories.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'dashboard', tab: 'lunar', label: 'Lunar Forecast' },
@@ -221,6 +246,8 @@
     label: 'Sky Map',
     icon: '🌌',
     desc: 'Interactive night-sky timelines, star transits, and stargazing guides.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'dashboard', tab: 'skytime', label: 'Skytime' },
@@ -246,6 +273,8 @@
     label: 'IP Geolocation',
     icon: '📍',
     desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [],
       widget: [],
@@ -267,6 +296,8 @@
     label: 'Favourite Locations',
     icon: '🌟',
     desc: 'Manage your Favourite Locations database and explore nearby coordinates.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'dashboard',  tab: 'favourites', label: 'Favourites' },
@@ -292,8 +323,11 @@
     tier: 'pro',
     category: 'Location Services',
     label: 'In-App Map',
+    shortLabel: 'Map',
     icon: '🗺️',
-    desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes.',
+    desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'dashboard', tab: 'map', label: 'Map' },
@@ -322,6 +356,8 @@
     label: 'Gear Inventory',
     icon: '📦',
     desc: 'Manage your master gear library, categories, and inventory preferences.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'dashboard',  tab: 'gear',           label: 'Gear' },
@@ -348,6 +384,8 @@
     label: 'Pack Optimiser',
     icon: '⚙️',
     desc: 'Access clothing recommendation logic and tuner rules.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'dashboard', tab: 'gear-optimizer', label: 'Pack Optimizer' },
@@ -367,8 +405,11 @@
     tier: 'pro',
     category: 'Planning Utilities',
     label: 'Scenario Mocking',
+    shortLabel: 'Mock',
     icon: '🧪',
     desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.',
+    isCard: false,
+    location: 'plugin',
     // No user-facing surfaces — dev-only feature that gates the mock forecast
     // option in the forecast-source selector.
     surfaces: {
@@ -392,6 +433,8 @@
     label: 'Trip Insights',
     icon: '🛡️',
     desc: 'Tactical warnings, gear logic advice, and safety highlights.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'deployed', tab: 'insights', label: 'Smart Insights' },
@@ -413,6 +456,8 @@
     label: 'Inspiration Card',
     icon: '🚀',
     desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [],
       widget: [
@@ -434,6 +479,8 @@
     label: 'Travel Tips',
     icon: '💡',
     desc: 'Safety checklists, tactical warnings, and travel preparation advice.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [],
       widget: [
@@ -453,6 +500,8 @@
     label: 'Pitch Guide',
     icon: '🏕️',
     desc: 'Sunset temperature charts and structural setup assistance.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [],
       widget: [],
@@ -472,6 +521,8 @@
     label: 'Adventure Team',
     icon: '👥',
     desc: 'Manage crew members, companion weights, and active team rosters.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'dashboard', tab: 'crew', label: 'Crew' },
@@ -494,6 +545,8 @@
     label: 'Activities Customisation',
     icon: '🏃‍♂️',
     desc: 'Configure active sports, customise visible activities, and toggle individual selection options.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [],
       widget: [],
@@ -513,6 +566,8 @@
     label: 'Nutrition & Hydration',
     icon: '🍎',
     desc: 'Monitor energy requirements, calorie logic, and water targets.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'deployed', tab: 'hydration', label: 'Hydration' },
@@ -538,6 +593,8 @@
     label: 'Lifetime Metrics',
     icon: '📈',
     desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [
         { mode: 'dashboard', tab: 'stats', label: 'Stats' },
@@ -561,6 +618,8 @@
     label: 'Last Adventure',
     icon: '🏔️',
     desc: 'Display a summary card of your most recent completed trip on the dashboard.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [],
       widget: [
@@ -580,6 +639,8 @@
     label: 'Trip & Search History',
     icon: '📜',
     desc: 'Track recent coordinates search history and archived trip logs.',
+    isCard: false,
+    location: 'settings',
     surfaces: {
       sidebar: [
         { mode: 'dashboard', tab: 'trip-history', label: 'Trip History' },
@@ -608,6 +669,8 @@
     label: 'Network Control',
     icon: '📡',
     desc: 'Gate data fetches to WiFi only and review live bandwidth usage.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [],
       widget: [],
@@ -630,6 +693,8 @@
     label: 'Notifications',
     icon: '🔔',
     desc: 'Celestial event alerts, weather advisories, and trip-day reminders.',
+    isCard: false,
+    location: 'plugin',
     surfaces: {
       sidebar: [],
       widget: [],
@@ -649,6 +714,8 @@
     label: 'Sponsor Slideshow',
     icon: '💎',
     desc: 'Display a floating slideshow of sponsored gear recommendations.',
+    isCard: true,
+    location: 'plugin',
     surfaces: {
       sidebar: [],
       widget: [

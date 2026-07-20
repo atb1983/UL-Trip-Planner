@@ -1,0 +1,166 @@
+/**
+ * build-plugin-catalog.mjs
+ * ========================
+ *
+ * Reads fixtures/plugin-surfaces.json5 (the single source of truth for
+ * plugin configuration) and generates the runtime JS fragment consumed
+ * by src/components/PluginsManager.html via:
+ *
+ *   <?!= include('PluginCatalog.generated') ?>
+ *
+ * The generated file defines:
+ *   - pluginList          — full catalog array (id, label, icon, desc,
+ *                           isCard, shortLabel?, tier, location, category)
+ *   - BASIC_PLUGIN_IDS    — plugin-tier basic IDs (location === 'plugin')
+ *   - PRO_PLUGIN_IDS      — plugin-tier pro IDs   (location === 'plugin')
+ *   - SETTINGS_PLUGIN_IDS — settings-tier IDs     (location === 'settings')
+ *   - ALL_PLUGIN_IDS      — plugin + settings IDs
+ *
+ * The surfaces map (sidebar/widget/active/designer/inspector/badge) is
+ * intentionally OMITTED from the generated output — those fields are
+ * consumed by future surface-aware visibility controllers (RailMounts,
+ * DashboardView, etc.) that will read the JSON5 directly via an inlined
+ * global (window.PLUGIN_SURFACES), not via pluginList.
+ *
+ * Usage:
+ *   node scripts/build-plugin-catalog.mjs
+ *
+ * Wired as an npm script: `npm run build:plugins`
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+const __dirname = import.meta.dirname;
+const PROJECT_ROOT = path.join(__dirname, '..');
+
+const JSON5_PATH = path.join(PROJECT_ROOT, 'fixtures', 'plugin-surfaces.json5');
+const OUTPUT_PATH = path.join(PROJECT_ROOT, 'src', 'components', 'PluginCatalog.generated.html');
+
+/**
+ * Parse the plugin-surfaces.json5 array.
+ * Strips JSON5 comments + trailing commas, then evaluates the array literal.
+ * @returns {Array<object>}
+ */
+function loadPluginSurfaces() {
+  let raw = fs.readFileSync(JSON5_PATH, 'utf8');
+
+  // Strip JSON5-only syntax that JS evaluation would reject.
+  raw = raw.replace(/\/\*[\s\S]*?\*\//g, '');       // /* block comments */
+  raw = raw.replace(/^\s*\/\/.*$/gm, '');           // // line comments
+  raw = raw.replace(/,(\s*[}\]])/g, '$1');          // trailing commas
+
+  const bracketStart = raw.indexOf('[');
+  const bracketEnd = raw.lastIndexOf(']');
+  if (bracketStart < 0 || bracketEnd < 0) {
+    throw new Error('plugin-surfaces.json5: no top-level [ … ] array found');
+  }
+  const arrayLiteral = raw.slice(bracketStart, bracketEnd + 1);
+
+  let parsed;
+  try {
+    parsed = new Function('return (' + arrayLiteral + ');')();
+  } catch (e) {
+    throw new Error(`plugin-surfaces.json5: parse failed: ${e.message}`);
+  }
+
+  if (!Array.isArray(parsed)) {
+    throw new Error('plugin-surfaces.json5: top-level value is not an array');
+  }
+
+  return parsed;
+}
+
+/**
+ * Build a single pluginList entry from a JSON5 plugin object.
+ * Strips the `surfaces` field (not needed at runtime for the catalog).
+ * Omits `shortLabel` if falsy so consumers use `p.shortLabel || p.label`.
+ */
+function buildCatalogEntry(p) {
+  const entry = {
+    id: p.id,
+    label: p.label,
+    icon: p.icon,
+    desc: p.desc,
+    isCard: p.isCard,
+    tier: p.tier,
+    location: p.location,
+    category: p.category,
+  };
+  if (p.shortLabel) {
+    entry.shortLabel = p.shortLabel;
+  }
+  return entry;
+}
+
+/**
+ * Generate the JS fragment that defines pluginList + derived ID arrays.
+ */
+function generateCatalog() {
+  const surfaces = loadPluginSurfaces();
+  const catalog = surfaces.map(buildCatalogEntry);
+
+  // Verify required fields on every entry.
+  for (const entry of catalog) {
+    if (!entry.id) throw new Error(`plugin-surfaces.json5: entry missing 'id': ${JSON.stringify(entry)}`);
+    if (!entry.tier) throw new Error(`plugin-surfaces.json5: entry '${entry.id}' missing 'tier'`);
+    if (!entry.location) throw new Error(`plugin-surfaces.json5: entry '${entry.id}' missing 'location'`);
+  }
+
+  const basicIds = catalog.filter(p => p.location === 'plugin' && p.tier === 'basic').map(p => p.id);
+  const proIds = catalog.filter(p => p.location === 'plugin' && p.tier === 'pro').map(p => p.id);
+  const settingsIds = catalog.filter(p => p.location === 'settings').map(p => p.id);
+  const allPluginIds = catalog.filter(p => p.location === 'plugin' || p.location === 'settings').map(p => p.id);
+
+  // Pretty-print the array — 2-space indent, one entry per line for diffability.
+  const entriesJson = catalog.map(e => {
+    const fields = [
+      `id: ${JSON.stringify(e.id)}`,
+      `label: ${JSON.stringify(e.label)}`,
+      `icon: ${JSON.stringify(e.icon)}`,
+      `desc: ${JSON.stringify(e.desc)}`,
+      `isCard: ${e.isCard}`,
+      `tier: ${JSON.stringify(e.tier)}`,
+      `location: ${JSON.stringify(e.location)}`,
+      `category: ${JSON.stringify(e.category)}`,
+    ];
+    if (e.shortLabel) {
+      // Insert shortLabel after label.
+      fields.splice(2, 0, `shortLabel: ${JSON.stringify(e.shortLabel)}`);
+    }
+    return '    { ' + fields.join(', ') + ' }';
+  }).join(',\n');
+
+  const lines = [
+    '/*',
+    ' * AUTO-GENERATED from fixtures/plugin-surfaces.json5 — DO NOT EDIT.',
+    ' * Run `npm run build:plugins` to regenerate.',
+    ' *',
+    ' * Included by src/components/PluginsManager.html via:',
+    ' *   <?!= include(\'PluginCatalog.generated\') ?>',
+    ' */',
+    'const pluginList = [',
+    entriesJson,
+    '];',
+    '',
+    `const BASIC_PLUGIN_IDS = ${JSON.stringify(basicIds)};`,
+    `const PRO_PLUGIN_IDS = ${JSON.stringify(proIds)};`,
+    `const SETTINGS_PLUGIN_IDS = ${JSON.stringify(settingsIds)};`,
+    `const ALL_PLUGIN_IDS = ${JSON.stringify(allPluginIds)};`,
+    '',
+  ];
+
+  return lines.join('\n') + '\n';
+}
+
+// ── Main ────────────────────────────────────────────────────────────────────
+
+try {
+  const output = generateCatalog();
+  fs.writeFileSync(OUTPUT_PATH, output, 'utf8');
+  const sizeKb = (Buffer.byteLength(output, 'utf8') / 1024).toFixed(1);
+  console.log(`✓ Generated ${path.relative(PROJECT_ROOT, OUTPUT_PATH)} (${sizeKb} KB, ${output.split('\n').length} lines)`);
+} catch (err) {
+  console.error(`❌ ${err.message}`);
+  process.exit(1);
+}

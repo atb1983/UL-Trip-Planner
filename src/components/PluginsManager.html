@@ -1,22 +1,28 @@
 <script>
   /**
    * src/components/PluginsManager.html
-   * Catalog source-of-truth for the extension registry. The legacy standalone
-   * extension modal that used to live here has been retired now that the
-   * Preferences hub (src/components/Preferences.html) hosts extensions directly:
+   *
+   * Plugin runtime — the catalog source-of-truth now lives in:
+   *   fixtures/plugin-surfaces.json5
+   * (Edit that file for plugin metadata; run `npm run build:plugins`
+   * to regenerate src/components/PluginCatalog.generated.html, which is
+   * included below via <?!= include('PluginCatalog.generated') ?>.)
+   *
+   * What remains in this file:
+   *   - pluginKeysMap — API key config (not part of the catalog, on purpose)
+   *   - globalGetUserTier / globalSetUserTierPersist — tier state
+   *   - globalSyncUserPreferences — pulls plugin_* flags from the server
+   *   - globalApplyPlugins — visibility toggle for every UI element driven
+   *     by plugin_* flags
+   *   - globalGetPluginCatalog / globalGetAllPlugins / globalGetPluginKeysMap
+   *     — catalog exposure for Preferences.html + Onboarding_Welcome
+   *
+   * The legacy standalone extension modal that used to live here has been
+   * retired — the Preferences hub (src/components/Preferences.html) hosts
+   * extensions directly:
    *   - Toggle behaviour lives in renderPluginsPanel / wirePreferenceHandlers.
    *   - Tier enforcement lives in renderPluginCard (isUserPro guard).
    *   - API key entry lives in renderApiKeyCard (Inputs + validation).
-   *
-   * What remains in this file:
-   *   - `pluginList` + `pluginKeysMap` — shown via window.globalGetPluginCatalog()
-   *     and window.globalGetPluginKeysMap() so the Preferences hub doesn't
-   *     duplicate the source-of-truth.
-   *   - *_PLUGIN_IDS constants — used by globalApplyPlugins.
-   *   - globalGetUserTier / globalSetUserTierPersist — tier state.
-   *   - globalSyncUserPreferences — pulls plugin_* flags from the server.
-   *   - globalApplyPlugins — visibility toggle for every UI element driven
-   *     by plugin_* flags. Still called from many places (boot, save).
    */
 
   const pluginKeysMap = {
@@ -58,66 +64,28 @@
   };
 
   /**
-   * Single source of truth for the plugin catalog.
-   * `location` controls where each plugin surfaces in the Preferences hub:
-   *   - 'plugin' → falls under Basic or Pro subsection (default-on / default-on-for-pro)
-   *   - 'settings' → rendered in the Preferences section (Ultralight / History)
+   * Plugin catalog — generated from the single source of truth:
+   *   fixtures/plugin-surfaces.json5
    *
-   * Schema fields (every entry must have these):
+   * The <?!= include('PluginCatalog.generated') ?> directive below pulls in
+   * the auto-generated JS fragment that defines pluginList, BASIC_PLUGIN_IDS,
+   * PRO_PLUGIN_IDS, SETTINGS_PLUGIN_IDS, and ALL_PLUGIN_IDS.
+   *
+   * To add/edit/remove a plugin: edit fixtures/plugin-surfaces.json5,
+   * then run `npm run build:plugins` to regenerate.
+   *
+   * Schema (see fixtures/plugin-surfaces.json5 for full surfaces map):
    *   - id          string  LocalStorage key suffix (canonical plugin_<id>)
    *   - label       string  Full display name (used in Preferences hub cards)
    *   - icon        string  Emoji icon (used everywhere this plugin surfaces)
    *   - desc        string  Short description for the Preferences hub
    *   - isCard      bool    Whether this plugin needs a full pref-card tile
-   *   - tier        string  'basic' | 'pro' — gates visibility for basic users
-   *   - location    string  'plugin' | 'settings' — where to render in Preferences
+   *   - tier        string  'basic' | 'pro' | 'system' — gates visibility
+   *   - location    string  'plugin' | 'settings' | 'system' — render target
    *   - category    string  Group label (Astronomy / Meteorology / etc.)
-   *
-   * Optional compact-display fields:
-   *   - shortLabel  string  Shorter version of `label` for inline badges in
-   *                         the Trip Designer (Phase 119 PR-N). Falls back
-   *                         to `label` if missing. Only set on plugins that
-   *                         need a compact 9px badge view (the long form
-   *                         wouldn't fit on one line in the wizard).
+   *   - shortLabel  string  (optional) Compact label for inline badges
    */
-  const pluginList = [
-    // System plugin — always enabled, never shown in Preferences.
-    // Houses core app surfaces: Trip Prep/Quick widgets, Timer, Debrief,
-    // Today's Plan, Score detail, and the Trip Designer inspector.
-    { id: 'system', label: 'System Core', icon: '⚙️', desc: 'Core application features — always active.', isCard: false, tier: 'system', location: 'system', category: 'System' },
-    { id: 'celestial', label: 'Celestial Outlook', icon: '🔭', desc: 'Scan future celestial events and lunar tracking details.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
-    { id: 'lunar', label: 'Lunar Forecast', icon: '🌙', desc: 'Access moon phases, orbital data, and night-hike advisories.', isCard: false, tier: 'pro', location: 'plugin', category: 'Astronomy' },
-    { id: 'sky', label: 'Sky Map', icon: '🌌', desc: 'Interactive night-sky timelines, star transits, and stargazing guides.', isCard: true, tier: 'pro', location: 'plugin', category: 'Astronomy' },
-    { id: 'weather', label: 'Detailed Forecast', shortLabel: 'Weather', icon: '🌤️', desc: 'Hourly atmospheric conditions, solar data, and wind tracking.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
-    { id: 'trends', label: 'Weather Trends', icon: '📈', desc: 'Interactive graphs detailing meteorological variations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Meteorology' },
-    { id: 'geolocation', label: 'IP Geolocation', icon: '📍', desc: 'Use IP Geolocation API to auto-detect coordinates and timezone.', isCard: false, tier: 'basic', location: 'plugin', category: 'Location Services' },
-    { id: 'locations', label: 'Favourite Locations', icon: '🌟', desc: 'Manage your Favourite Locations database and explore nearby coordinates.', isCard: true, tier: 'basic', location: 'plugin', category: 'Location Services' },
-    { id: 'map', label: 'In-App Map', shortLabel: 'Map', icon: '🗺️', desc: 'Explore your location with overlays + OpenRouteService foot-hiking routes. Free ORS key required.', isCard: true, tier: 'pro', location: 'plugin', category: 'Location Services' },
-    { id: 'logicManager', label: 'Pack Optimiser ', icon: '⚙️', desc: 'Access clothing recommendation logic and tuner rules.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'gearInventory', label: 'Gear Inventory', icon: '📦', desc: 'Manage your master gear library, categories, and inventory preferences.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'inspiration', label: 'Inspiration Card', icon: '🚀', desc: 'Discover suggested hikes, nearby landmarks, and trip ideas.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'mock', label: 'Scenario Mocking', shortLabel: 'Mock', icon: '🧪', desc: 'Enable sandbox environment mocking and weather scenario simulation triggers.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'insights', label: 'Trip Insights', icon: '🛡️', desc: 'Tactical warnings, gear logic advice, and safety highlights.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'pitch', label: 'Pitch Guide', icon: '🏕️', desc: 'Sunset temperature charts and structural setup assistance.', isCard: true, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'tips', label: 'Travel Tips', icon: '💡', desc: 'Safety checklists, tactical warnings, and travel preparation advice.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'adventureTeam', label: 'Adventure Team', icon: '👥', desc: 'Manage crew members, companion weights, and active team rosters.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'activities', label: 'Activities Customisation', icon: '🏃‍♂️', desc: 'Configure active sports, customise visible activities, and toggle individual selection options.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'nutrition', label: 'Nutrition & Hydration', icon: '🍎', desc: 'Monitor energy requirements, calorie logic, and water targets.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'lifetime', label: 'Lifetime Metrics', icon: '📈', desc: 'Show cumulative trip stats: total distance, number of trips, and adventure summary.', isCard: false, tier: 'pro', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'lastAdventure', label: 'Last Adventure', icon: '🏔️', desc: 'Display a summary card of your most recent completed trip on the dashboard.', isCard: false, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'sponsorslideshow', label: 'Sponsor Slideshow', icon: '💎', desc: 'Display a floating slideshow of sponsored gear recommendations.', isCard: true, tier: 'basic', location: 'plugin', category: 'Planning Utilities' },
-    { id: 'statusBar', label: 'Status Bar', icon: '📶', desc: 'System status indicators for location, connection, and network quality.', isCard: false, tier: 'system', location: 'system', category: 'System' },
-    { id: 'notifications', label: 'Notifications', icon: '🔔', desc: 'Celestial event alerts, weather advisories, and trip-day reminders.', isCard: false, tier: 'pro', location: 'plugin', category: 'Settings' },
-    { id: 'network', label: 'Network Control', icon: '📡', desc: 'Gate data fetches to WiFi only and review live bandwidth usage.', isCard: false, tier: 'pro', location: 'plugin', category: 'Settings' },
-
-    { id: 'ultralight', label: 'Ultralight Loadout Toggle', icon: '🪶', desc: 'Show the Comfort / Ultralight loadout toggle on the Gear tab.', isCard: false, tier: 'system', location: 'system', category: 'System' },
-    { id: 'history', label: 'Trip & Search History', icon: '📜', desc: 'Track recent coordinates search history and archived trip logs.', isCard: false, tier: 'basic', location: 'settings', category: 'Settings' }
-  ];
-
-  const BASIC_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' && p.tier === 'basic').map(p => p.id);
-  const PRO_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' && p.tier === 'pro').map(p => p.id);
-  const SETTINGS_PLUGIN_IDS = pluginList.filter(p => p.location === 'settings').map(p => p.id);
-  const ALL_PLUGIN_IDS = pluginList.filter(p => p.location === 'plugin' || p.location === 'settings').map(p => p.id);
+  <?!= include('src/components/PluginCatalog.generated'); ?>
 
   /** Reads the user tier from localStorage. Defaults to 'basic'. */
   window.globalGetUserTier = function () {
