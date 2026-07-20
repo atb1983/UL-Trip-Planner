@@ -33,17 +33,22 @@ var PREFERENCES_PANEL_ID = 'preferences';
  * @returns {string} HTML markup
  */
 function _preferencesPanelBuildBodyHtml(props) {
-  // The global getMarkup() function (defined in Preferences.html)
-  // returns the full HTML string for the Preferences hub.
+  // The Preferences hub uses the shell's condensed/full sheet pattern:
+  //   - .sheet-condensed → drawer digest via window.getCondensedMarkup()
+  //     (compact plan + quick-jump chips + API-key summary).
+  //   - .sheet-full-only → the complete hub via window.getMarkup()
+  //     (side-nav + tabs + every section). The .pref-root--fullscreen
+  //     class is stamped on so its heights fill the fullscreen sheet.
+  // Both functions are defined in src/components/Preferences.html and are
+  // global-scope after the GAS include pipeline inlines them.
   var markup = '';
-  var markupErr = null;
+  var condensed = '';
   if (typeof window !== 'undefined' && typeof window.getMarkup === 'function') {
     try {
-      markup = window.getMarkup();
+      markup = window.getMarkup((props && props.section) || undefined);
     } catch (err) {
       // Surface the real cause — silently swallowing it here is what made
       // the "Preferences markup unavailable" fallback undiagnosable.
-      markupErr = err;
       markup = '';
       if (typeof console !== 'undefined' && console.error) {
         console.error('[PreferencesPanel] window.getMarkup() threw:', err);
@@ -53,6 +58,18 @@ function _preferencesPanelBuildBodyHtml(props) {
     console.warn('[PreferencesPanel] window.getMarkup is not a function — '
       + 'is src/components/Preferences.html included before PreferencesPanel.mjs?');
   }
+
+  if (typeof window !== 'undefined' && typeof window.getCondensedMarkup === 'function') {
+    try {
+      condensed = window.getCondensedMarkup(props);
+    } catch (err) {
+      condensed = '';
+      if (typeof console !== 'undefined' && console.error) {
+        console.error('[PreferencesPanel] window.getCondensedMarkup() threw:', err);
+      }
+    }
+  }
+
   if (!markup) {
     // A.4 — fallback when getMarkup() is unavailable.
     return '<div class="sheet-condensed">'
@@ -71,18 +88,19 @@ function _preferencesPanelBuildBodyHtml(props) {
       + '<p>Preferences markup currently unavailable. The settings panel requires the application bundle to fully load.</p>'
       + '</div></div>';
   }
-  // Wrap the full getMarkup() output in .sheet-condensed (it already
-  // contains the complete Preferences UI) and add an expanded-view header.
-  return '<div class="sheet-condensed">' + markup + '</div>'
-    + '<div class="sheet-full-only">'
-    + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">⚙️</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Preferences</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full settings panel — expanded mode</div></div>'
-    + '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
-    + '<p>The Preferences panel manages API keys, plugin tiers, locale, and theme settings. '
-    + 'Switch back to the condensed view for a quick overview, or use the full Preferences modal '
-    + 'for the complete settings interface.</p>'
-    + '</div></div>';
+
+  // Condensed digest for the drawer; fall back to the full panel if the
+  // digest helper is unavailable (older bundle) so the drawer still works.
+  var condensedBody = condensed || markup;
+
+  // Stamp .pref-root--fullscreen onto the full panel's root so its CSS
+  // switches to height:100% (fills the fullscreen sheet instead of the
+  // fixed min-height used inside a modal).
+  var fullMarkup = markup.replace('class="pref-root ', 'class="pref-root pref-root--fullscreen ')
+    .replace('class="pref-root"', 'class="pref-root pref-root--fullscreen"');
+
+  return '<div class="sheet-condensed">' + condensedBody + '</div>'
+    + '<div class="sheet-full-only">' + fullMarkup + '</div>';
 }
 
 /**
@@ -97,15 +115,68 @@ function preferencesPanelMount(slotEl, props) {
 
   // Wire event handlers — the global wirePreferenceHandlers(root, initialSection)
   // function is defined in Preferences.html and handles all toggle/save/CTA logic.
-  var initialSection = (props && props.section) || 'preferences';
-  if (typeof window !== 'undefined' && typeof window.wirePreferenceHandlers === 'function') {
-    try { window.wirePreferenceHandlers(slotEl, initialSection); } catch (_) { /* best-effort */ }
+  var initialSection = (props && props.section) || 'sec-preferences';
+
+  // The full panel (.sheet-full-only .pref-root) renders with a "Loading
+  // extension configurations…" placeholder inside [data-pref-content]. The
+  // modal open path fills it via its internal loadContent(); the panel
+  // adapter must call the exported loader to fetch tiers + API keys and
+  // render the real sections (otherwise it hangs on the spinner).
+  var fullRoot = slotEl.querySelector('.sheet-full-only [data-pref-root]')
+    || slotEl.querySelector('[data-pref-root]');
+  if (typeof window !== 'undefined' && typeof window.globalLoadPreferencesContent === 'function') {
+    try { window.globalLoadPreferencesContent(fullRoot, initialSection); } catch (_) { /* best-effort */ }
+  } else if (typeof window !== 'undefined' && typeof window.wirePreferenceHandlers === 'function') {
+    // Fallback (older bundle without the exported loader): at least wire
+    // the static handlers so toggles/tabs respond.
+    try { window.wirePreferenceHandlers(fullRoot || slotEl, initialSection); } catch (_) { /* best-effort */ }
   }
 
   // Initialize the Pro upsell delegated listener (Phase 141).
   if (typeof window !== 'undefined' && typeof window.__phase141UpsellInit === 'function') {
     try { window.__phase141UpsellInit(); } catch (_) { /* best-effort */ }
   }
+
+  // Condensed drawer quick-jump chips: the target sections only exist in
+  // the .sheet-full-only panel, so a chip click enters fullscreen and then
+  // jumps the full panel to the matching section/tab.
+  _preferencesPanelWireCondensedChips(slotEl);
+}
+
+/**
+ * Wire the .sheet-condensed quick-jump chips. Clicking a chip flips the
+ * enclosing rail-sheet wrapper to fullscreen (revealing the full panel)
+ * and drives the full panel to the chip's section via getMarkup()'s tab +
+ * scroll logic (re-wired through wirePreferenceHandlers).
+ * @param {HTMLElement} slotEl
+ */
+function _preferencesPanelWireCondensedChips(slotEl) {
+  if (!slotEl) return;
+  var condensed = slotEl.querySelector('.sheet-condensed');
+  if (!condensed) return;
+  condensed.addEventListener('click', function (e) {
+    var chip = e.target && e.target.closest ? e.target.closest('.pref-chip[data-pref-chip]') : null;
+    if (!chip) return;
+    if (chip.classList.contains('is-pro-locked')) return;
+    e.preventDefault();
+    var section = chip.getAttribute('data-pref-chip') || 'sec-preferences';
+
+    // Enter fullscreen so .sheet-full-only becomes visible.
+    var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+    if (!wrapper) {
+      var c = document.getElementById('shell-inspector');
+      wrapper = c ? c.querySelector('.rail-sheet-wrapper') : null;
+    }
+    if (wrapper) wrapper.classList.add('fullscreen');
+
+    // Drive the full panel to the requested section. Re-wiring the full
+    // pref-root with the target section replays getMarkup()'s tab-activate
+    // + scrollIntoView. Content is already loaded at mount time.
+    var fullRoot = slotEl.querySelector('.sheet-full-only [data-pref-root]');
+    if (fullRoot && typeof window !== 'undefined' && typeof window.wirePreferenceHandlers === 'function') {
+      try { window.wirePreferenceHandlers(fullRoot, section); } catch (_) { /* best-effort */ }
+    }
+  });
 }
 
 /**
