@@ -69,6 +69,7 @@ const getFavoritePlaces = z.tuple([
 const deleteFavoritePlace = z.tuple([stringKey]);
 const deleteRecentLocation = z.tuple([stringKey]);
 const updateFavoriteNote = z.tuple([stringKey, z.string()]);
+const updateFavoritePlace = z.tuple([stringKey, looseObj]);
 const addFavoritePlaceEnriched = z.tuple([looseObj]);
 const saveMultipleFavoritePlaces = z.tuple([z.array(looseObj)]);
 const getEnrichedRecentLocations = z.tuple([]);
@@ -170,6 +171,7 @@ const rpcSchemas = {
   deleteFavoritePlace,
   deleteRecentLocation,
   updateFavoriteNote,
+  updateFavoritePlace,
   addFavoritePlaceEnriched,
   saveMultipleFavoritePlaces,
   getEnrichedRecentLocations,

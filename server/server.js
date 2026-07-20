@@ -2106,6 +2106,23 @@ try {
       globalThis.deleteFavoritePlace = deleteFavoritePlace;
     }
 
+    if (typeof context.updateFavoritePlace !== 'function') {
+      const updateFavoritePlace = async (name, updates) => {
+        try {
+          if (context.FavoritePlacesRepositoryInstance && typeof context.FavoritePlacesRepositoryInstance.updateByName === 'function') {
+            return await context.FavoritePlacesRepositoryInstance.updateByName(name, updates);
+          }
+          console.warn('[Phase 39] updateFavoritePlace: no repo, returning false.');
+          return false;
+        } catch (e) {
+          console.warn('[Phase 39] updateFavoritePlace error:', e.message);
+          return false;
+        }
+      };
+      context.updateFavoritePlace = updateFavoritePlace;
+      globalThis.updateFavoritePlace = updateFavoritePlace;
+    }
+
     if (typeof context.saveMultipleFavoritePlaces !== 'function') {
       const saveMultipleFavoritePlaces = async (rows) => {
         try {
