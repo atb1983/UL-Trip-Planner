@@ -324,7 +324,7 @@ export class InspectorSlot {
    * @returns {HTMLElement|null} the overlay element, or null on failure
    */
   openSubPanel(panelId, opts) {
-    opts = opts || {};
+    if (!opts) opts = {};
     const panel = this.getPanel(panelId);
     const c = this.container;
     if (!panel || !c) return null;
@@ -353,7 +353,7 @@ export class InspectorSlot {
     c.appendChild(overlay);
 
     const bodyEl = overlay.querySelector('.insp-subpanel-body');
-    try { if (typeof panel.mount === 'function') panel.mount(bodyEl, opts.props || {}); } catch (_) { /* best-effort */ }
+    try { if (typeof panel.mount === 'function') panel.mount(bodyEl, opts.props ? opts.props : {}); } catch (_) { /* best-effort */ }
 
     const close = () => {
       if (!overlay.parentNode) return;

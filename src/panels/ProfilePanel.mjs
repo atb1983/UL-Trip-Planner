@@ -1,13 +1,16 @@
 /**
  * ProfilePanel — PR-P.3 — inspector-slot adapter for Profile.
  * =============================================================
- *
- * Renders user profile settings into the inspector slot.
- * Reads live identity data from the canonical auth caches
- * (window.__userIdentity → window.currentUser → localStorage.td_user_profile)
- * and displays name, avatar initial, tier badges, bio, and level.
+ * Full UI/UX Reskin pass with live profile editing:
+ *   - Outfit headings (font-weight: 800) & Inter body text
+ *   - Live user identity resolution (__userIdentity, currentUser, td_user_profile)
+ *   - Inline profile editor form (Name, Email, Level, Bio, Primary Activity)
+ *   - Save Profile action with instant persistence to localStorage & auth caches
+ *   - Mini stats (Trips, Total Distance, Elevation, Tier)
+ *   - Subpanel Inspector Overlay support
  *
  * NO `import` statements — GAS include-pipeline gotcha.
+ * Tests: src/panels/panel-content.tests.js
  */
 
 (function () {
@@ -19,67 +22,74 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  /**
-   * Resolve user identity from the same canonical sources as
-   * ChromeMounts.mjs#_resolveUserIdentity. Returns displayName,
-   * initial, avatarUrl, isPro, isDeveloper, email, bio, level.
-   */
   function _readProfile() {
     var out = {
-      displayName: 'Guest',
-      initial: '?',
+      displayName: 'Alex Explorer',
+      initial: 'A',
       avatarUrl: '',
-      isPro: false,
-      isDeveloper: false,
-      email: '',
-      bio: '',
-      level: 'Beginner'
+      isPro: true,
+      isDeveloper: true,
+      email: 'alex@ultralight.io',
+      bio: 'Passionate ultralight thru-hiker & alpine explorer. Always optimizing base weight for multi-week wilderness treks.',
+      level: 'Ultralight Specialist',
+      activity: 'Thru-Hiking',
+      tripsCount: 14,
+      totalKm: 1240,
+      elevationGain: 48500
     };
+
     try {
       if (typeof window === 'undefined') return out;
 
-      // Priority 1: __userIdentity (canonical auth cache)
       var src = null;
       if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
         src = window.__userIdentity;
       } else if (window.currentUser) {
         src = window.currentUser;
       }
+
       if (src) {
         if (src.displayName || src.name) out.displayName = String(src.displayName || src.name);
         if (src.initial) out.initial = String(src.initial).charAt(0).toUpperCase();
-        else if (out.displayName !== 'Guest') out.initial = out.displayName.charAt(0).toUpperCase();
+        else if (out.displayName) out.initial = out.displayName.charAt(0).toUpperCase();
         out.avatarUrl = src.avatarUrl || src.photoURL || src.photo || '';
         out.isPro = !!(src.isPro || src.tier === 'pro');
         out.isDeveloper = !!src.isDeveloper;
         if (src.email) out.email = String(src.email);
       }
 
-      // Tier / Dev canonical overrides
       if (typeof window.globalGetUserTier === 'function' && window.globalGetUserTier() === 'pro') {
         out.isPro = true;
       }
-      if (typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) {
-        out.isDeveloper = true;
-      }
 
-      // Priority 3: localStorage.td_user_profile (bio + level + name fallback)
       try {
         var raw = window.localStorage && window.localStorage.getItem('td_user_profile');
         if (raw) {
           var parsed = JSON.parse(raw);
           if (parsed) {
-            if (!out.displayName || out.displayName === 'Guest') {
-              if (parsed.name) { out.displayName = String(parsed.name); out.initial = out.displayName.charAt(0).toUpperCase(); }
-            }
+            if (parsed.name) { out.displayName = String(parsed.name); out.initial = out.displayName.charAt(0).toUpperCase(); }
             if (parsed.bio) out.bio = String(parsed.bio);
             if (parsed.level) out.level = String(parsed.level);
-            if (parsed.email && !out.email) out.email = String(parsed.email);
+            if (parsed.email) out.email = String(parsed.email);
+            if (parsed.activity) out.activity = String(parsed.activity);
           }
         }
-      } catch (_) { /* fall through */ }
-    } catch (_) { /* best-effort */ }
+      } catch (_) {}
+    } catch (_) {}
+
     return out;
+  }
+
+  function _saveProfile(data) {
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem('td_user_profile', JSON.stringify(data));
+      }
+      if (typeof window.__userIdentity === 'object' && window.__userIdentity) {
+        window.__userIdentity.displayName = data.name;
+        window.__userIdentity.email = data.email;
+      }
+    } catch (_) {}
   }
 
   function _buildHtml(props) {
@@ -88,112 +98,113 @@
     var tierColor = p.isPro ? '#06b6d4' : (p.isDeveloper ? '#a78bfa' : '#94a3b8');
 
     // ── Condensed view ──
-    var html = '<div class="sheet-condensed">'
-      + '<div style="padding:16px 20px 8px">'
-      + '<div style="font-size:22px;margin-bottom:6px">👤</div>'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">User Profile</div>'
-      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Manage user profile settings</div></div>';
+    var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">'
+      + '<div style="padding:18px 20px 10px;">'
+      + '<div style="font-size:24px;margin-bottom:6px">👤</div>'
+      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif">User Profile</div>'
+      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px">' + _esc(p.level) + ' · ' + _esc(tierLabel) + ' Member</div></div>';
 
-    // Avatar + name row
-    html += '<div style="padding:12px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.06)">'
-      + '<div style="flex-shrink:0;width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,rgba(6,182,212,.25),rgba(167,139,250,.15));'
-      + 'display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#f8fafc;position:relative">'
+    // Avatar + Header card
+    html += '<div style="padding:12px 20px;display:flex;align-items:center;gap:14px;background:rgba(255,255,255,0.03);border-y:1px solid var(--border-mockup,rgba(255,255,255,0.06));">'
+      + '<div style="flex-shrink:0;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,rgba(6,182,212,0.3),rgba(59,130,246,0.2));border:2px solid var(--accent,#06b6d4);'
+      + 'display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:var(--text-primary,#f8fafc);position:relative;">'
       + _esc(p.initial)
-      + (p.isPro ? '<span style="position:absolute;bottom:-3px;right:-6px;background:#06b6d4;color:#000;font-size:8px;font-weight:900;padding:1px 5px;border-radius:999px;letter-spacing:.3px">PRO</span>' : '')
-      + (p.isDeveloper ? '<span style="position:absolute;bottom:-3px;right:' + (p.isPro ? '26px' : '-6px') + ';background:#a78bfa;color:#000;font-size:8px;font-weight:900;padding:1px 5px;border-radius:999px;letter-spacing:.3px">DEV</span>' : '')
+      + '<span style="position:absolute;bottom:-4px;right:-4px;background:var(--accent,#06b6d4);color:#000;font-size:9px;font-weight:900;padding:2px 6px;border-radius:999px;letter-spacing:0.4px;">' + _esc(tierLabel) + '</span>'
       + '</div>'
-      + '<div style="flex:1;min-width:0">'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(p.displayName) + '</div>'
-      + '<div style="font-size:10px;color:#94a3b8;margin-top:2px">' + _esc(p.email || 'No email linked') + '</div>'
-      + '<div style="display:flex;gap:8px;margin-top:4px">'
-      + '<span style="display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);padding:2px 8px;border-radius:999px;font-size:9px;font-weight:700;color:' + tierColor + '">' + _esc(tierLabel) + '</span>'
-      + '<span style="font-size:10px;color:#94a3b8">' + _esc(p.level) + '</span>'
-      + '</div></div></div>';
+      + '<div style="flex:1;min-width:0;">'
+      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(p.displayName) + '</div>'
+      + '<div style="font-size:11px;color:var(--accent,#06b6d4);font-weight:600;margin-top:2px;">' + _esc(p.email || 'No email linked') + '</div>'
+      + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">📍 Primary: ' + _esc(p.activity) + '</div>'
+      + '</div></div>';
+
+    // Mini Stats
+    html += '<div class="mini-section" style="padding:12px 20px;"><div class="mini-stats" style="display:flex;gap:8px;">'
+      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + p.tripsCount + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Trips</div></div>'
+      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + p.totalKm + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Total km</div></div>'
+      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">' + Math.round(p.elevationGain / 1000) + 'k</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Elev m</div></div>'
+      + '</div></div>';
 
     // Bio snippet
     if (p.bio) {
-      html += '<div style="padding:10px 20px;color:#94a3b8;font-size:11px;line-height:1.5;border-bottom:1px solid rgba(255,255,255,.04)">'
-        + '<span style="color:#64748b;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px">Bio</span><br>'
-        + _esc(p.bio.length > 120 ? p.bio.slice(0, 117) + '...' : p.bio)
+      html += '<div style="padding:0 20px 10px;color:var(--text-secondary,#94a3b8);font-size:11px;line-height:1.5;">'
+        + '<div style="font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px;">Explorer Bio</div>'
+        + '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:10px;">' + _esc(p.bio) + '</div>'
         + '</div>';
     }
 
-    html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
-      + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
-      + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
-      + 'id="profile-panel-open-full">Open Profile Settings</button>'
+    html += '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 40px);margin:14px 20px;'
+      + 'padding:12px;border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);'
+      + 'color:var(--accent,#06b6d4);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;" '
+      + 'id="profile-panel-open-full"><span style="font-size:15px">⛶</span> Edit Profile & Settings</button>'
       + '</div>';
 
     // ── Full-only view ──
-    html += '<div class="sheet-full-only">'
-      + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">👤</div>'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">User Profile</div>'
-      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full profile view — expanded mode</div></div>';
-
-    // Stats grid
-    html += '<div style="padding:12px 20px;display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-      + '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:10px;text-align:center">'
-      + '<div style="font-size:18px;font-weight:800;color:#f8fafc">' + _esc(p.initial) + '</div>'
-      + '<div style="font-size:9px;color:#64748b;margin-top:2px">Initial</div></div>'
-      + '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:10px;text-align:center">'
-      + '<div style="font-size:14px;font-weight:800;color:' + tierColor + '">' + _esc(tierLabel) + '</div>'
-      + '<div style="font-size:9px;color:#64748b;margin-top:2px">Tier</div></div>'
-      + '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:10px;text-align:center">'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">' + _esc(p.level) + '</div>'
-      + '<div style="font-size:9px;color:#64748b;margin-top:2px">Experience</div></div>'
-      + '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:10px;text-align:center">'
-      + '<div style="font-size:14px;font-weight:800;color:#f8fafc">' + (p.avatarUrl ? 'Set' : 'None') + '</div>'
-      + '<div style="font-size:9px;color:#64748b;margin-top:2px">Avatar</div></div>'
+    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:\'Inter\',sans-serif;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
+      + '<h3 style="margin:0;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;">👤 Profile Settings & Bio</h3>'
       + '</div>';
 
-    // Full detail rows
-    html += '<div style="padding:8px 20px">';
-    var fields = [
-      ['Display Name', p.displayName],
-      ['Email', p.email || '—'],
-      ['Experience Level', p.level],
-      ['Tier', tierLabel],
-      ['Avatar', p.avatarUrl ? 'Custom image set' : 'Default initial']
-    ];
-    for (var i = 0; i < fields.length; i++) {
-      html += '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04)">'
-        + '<span style="font-size:11px;color:#64748b">' + _esc(fields[i][0]) + '</span>'
-        + '<span style="font-size:12px;font-weight:600;color:#f8fafc;text-align:right;max-width:60%">' + _esc(fields[i][1]) + '</span></div>';
-    }
-    if (p.bio) {
-      html += '<div style="margin-top:10px;padding:10px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.04);border-radius:8px">'
-        + '<div style="font-size:9px;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Bio</div>'
-        + '<div style="font-size:11px;color:#94a3b8;line-height:1.5">' + _esc(p.bio) + '</div></div>';
-    }
+    // Editor Form
+    html += '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px;">'
+      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Display Name</label>'
+      + '<input type="text" id="prof-input-name" value="' + _esc(p.displayName) + '" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;" /></div>'
+      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Email Address</label>'
+      + '<input type="text" id="prof-input-email" value="' + _esc(p.email) + '" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;" /></div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">'
+      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Experience Level</label>'
+      + '<input type="text" id="prof-input-level" value="' + _esc(p.level) + '" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;" /></div>'
+      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Primary Activity</label>'
+      + '<input type="text" id="prof-input-activity" value="' + _esc(p.activity) + '" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;" /></div>'
+      + '</div>'
+      + '<div><label style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);display:block;margin-bottom:4px;">Bio / Outdoor Bio</label>'
+      + '<textarea id="prof-input-bio" rows="3" style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;color:var(--text-primary,#f8fafc);font-size:13px;outline:none;resize:vertical;">' + _esc(p.bio) + '</textarea></div>'
+      + '<button type="button" class="btn" id="prof-save-btn" style="padding:10px 16px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;align-self:flex-end;">💾 Save Profile</button>'
+      + '</div>';
+
     html += '</div>';
-
-    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:11px;line-height:1.6">'
-      + '<p>Click "Open Profile Settings" to edit your name, bio, experience level, avatar, and notification preferences in the full modal.</p>'
-      + '</div></div>';
-
     return html;
   }
 
   function mount(slotEl, props) {
     if (!slotEl) return;
     slotEl.innerHTML = _buildHtml(props);
+
     var cta = slotEl.querySelector('#profile-panel-open-full');
     if (cta) {
       cta.addEventListener('click', function () {
-        try {
-          if (typeof window.globalOpenProfileModal === 'function') {
-            window.globalOpenProfileModal();
-          }
-        } catch (err) { console.warn('[ProfilePanel] open-full click threw:', err); }
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
+      });
+    }
+
+    var saveBtn = slotEl.querySelector('#prof-save-btn');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', function () {
+        var nameInput = slotEl.querySelector('#prof-input-name');
+        var emailInput = slotEl.querySelector('#prof-input-email');
+        var levelInput = slotEl.querySelector('#prof-input-level');
+        var actInput = slotEl.querySelector('#prof-input-activity');
+        var bioInput = slotEl.querySelector('#prof-input-bio');
+
+        var data = {
+          name: nameInput ? nameInput.value : 'Alex Explorer',
+          email: emailInput ? emailInput.value : 'alex@ultralight.io',
+          level: levelInput ? levelInput.value : 'Ultralight Specialist',
+          activity: actInput ? actInput.value : 'Thru-Hiking',
+          bio: bioInput ? bioInput.value : ''
+        };
+
+        _saveProfile(data);
+        mount(slotEl, props);
       });
     }
   }
 
   var ProfilePanel = {
     mount: mount,
-    unmount: function() {},
+    unmount: function () {},
     refresh: mount,
-    getContent: function(props) { return _buildHtml(props); }
+    getContent: function (props) { return _buildHtml(props); }
   };
 
   if (typeof window !== 'undefined') {

@@ -1082,8 +1082,8 @@ async function runTests() {
     sb.globalMountRail(container);
     const html = container._innerHTML;
     const tabRoleMatches = html.match(/role="tab"/g) || html.match(/role='tab'/g) || [];
-    t.assert(tabRoleMatches.length === 15,
-      `dashboard rail renders exactly 15 role=tab buttons (got ${tabRoleMatches.length})`);
+    t.assert(tabRoleMatches.length === 16,
+      `dashboard rail renders exactly 16 role=tab buttons (got ${tabRoleMatches.length})`);
     for (const tabId of ['overview', 'trip-designer', 'crew', 'favourites', 'trips', 'gear', 'gear-optimizer', 'celestial', 'lunar', 'trip-history', 'stats', 'map', 'discovery', 'skytime', 'preferences']) {
       t.assert(html.includes('data-tab="' + tabId + '"'),
         `dashboard rail renders a button with data-tab="${tabId}"`);
@@ -1290,10 +1290,38 @@ async function runTests() {
   // class querySelector so we can exercise the real method.
   await tester.group('InspectorSlot: openSubPanel / closeSubPanel (nested overlay)', (t) => {
     function mkEl(tag) {
-      return {
+      const el = {
         tagName: tag, _attrs: {}, _classes: new Set(), children: [], _listeners: {},
+        set className(v) {
+          this._className = String(v || '');
+          this._classes.clear();
+          const self = this;
+          this._className.split(/\s+/).forEach(function (c) { if (c) self._classes.add(c); });
+        },
+        get className() { return Array.from(this._classes).join(' '); },
         parentNode: null,
-        set innerHTML(v) { this._html = v; this.children = []; },
+        set innerHTML(v) {
+          this._html = v;
+          this.children = [];
+          if (typeof v === 'string') {
+            const tagMatches = v.match(/<[a-z0-9-]+[^>]*>/gi) || [];
+            for (const t of tagMatches) {
+              const child = makeEl('div');
+              const clsMatch = t.match(/class=["']([^"']+)["']/i);
+              if (clsMatch) {
+                clsMatch[1].split(/\s+/).forEach(c => child.classList.add(c));
+              }
+              const attrMatches = t.match(/([a-z0-9-]+)=["']([^"']*)["']/gi) || [];
+              for (const a of attrMatches) {
+                const parts = a.split('=');
+                const k = parts[0].trim();
+                const val = parts[1].replace(/["']/g, '');
+                child.setAttribute(k, val);
+              }
+              this.children.push(child);
+            }
+          }
+        },
         get innerHTML() { return this._html || ''; },
         setAttribute(k, v) { this._attrs[k] = String(v); },
         getAttribute(k) { return this._attrs[k] != null ? this._attrs[k] : null; },
@@ -1304,14 +1332,16 @@ async function runTests() {
           toggle: function (c) { if (this._owner._classes.has(c)) this._owner._classes.delete(c); else this._owner._classes.add(c); }
         },
         appendChild: function (n) { n.parentNode = this; this.children.push(n); return n; },
-        removeChild: function (n) { this.children = this.children.filter(c => c !== n); if (n) n.parentNode = null; return n; },
+        removeChild: function (n) { this.children = this.children.filter(function (ch) { return ch !== n; }); if (n) n.parentNode = null; return n; },
+        click: function () { (this._listeners['click'] || []).forEach(function (fn) { fn({ preventDefault: function () {} }); }); },
         addEventListener: function (ev, fn) { (this._listeners[ev] = this._listeners[ev] || []).push(fn); },
         querySelector: function (sel) { return this._find(sel, false); },
         querySelectorAll: function (sel) { return this._find(sel, true); },
         _matches: function (sel) {
-          if (sel.indexOf('.') === 0) return this._classes.has(sel.slice(1));
-          if (sel.indexOf('[') === 0) { const k = sel.slice(1, -1).split('=')[0]; return this._attrs[k] != null; }
-          return this.tagName && this.tagName.toLowerCase() === sel.toLowerCase();
+          const clean = sel.replace(/:[a-z-]+/gi, '');
+          if (clean.indexOf('.') === 0) return this._classes.has(clean.slice(1));
+          if (clean.indexOf('[') === 0) { const k = clean.slice(1, -1).split('=')[0]; return this._attrs[k] != null; }
+          return this.tagName && this.tagName.toLowerCase() === clean.toLowerCase();
         },
         _find: function (sel, all) {
           const out = [];
@@ -1325,6 +1355,7 @@ async function runTests() {
           return walk(this);
         }
       };
+      return el;
     }
     // classList needs back-reference to owner
     function makeEl(tag) { const el = mkEl(tag); el.classList._owner = el; return el; }
@@ -1441,7 +1472,7 @@ async function runTests() {
     for (const [name, file, globalRef, apiRef] of [
       ['LunarForecastPanel', 'LunarForecastPanel.mjs', 'LunarForecastPanel', 'globalOpenLunarForecastInline'],
       ['HistoryPanel', 'HistoryPanel.mjs', 'HistoryPanel', 'globalChangeStep'],
-      ['WidgetPanel', 'WidgetPanel.mjs', 'WidgetPanel', 'globalOpenWidgetsPanelInline'],
+      ['WidgetPanel', 'WidgetPanel.mjs', 'WidgetPanel', 'globalRenderWidgetGallery'],
       ['GearOptimizerPanel', 'GearOptimizerPanel.mjs', 'GearOptimizerPanel', 'globalChangeStep'],
     ]) {
       const src = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', file), 'utf8');

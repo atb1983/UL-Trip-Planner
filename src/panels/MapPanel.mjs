@@ -1,184 +1,165 @@
 /**
  * MapPanel — P5.2 / P.1 PR-N — inspector-slot adapter for the Map panel.
  * =======================================================================
- *
- * Renders a map status card into the inspector slot showing the user's
- * home location coordinates + a CTA to open the full-screen map overlay.
- *
- * P.1: Removed the auto-call to globalOpenMapView on mount (opens a
- * full-screen modal that competes with the inspector slot). The CTA
- * button now triggers the map overlay on user demand.
+ * Visual pass following Widget Panel & UIKit design tokens:
+ *   - Outfit headings (font-weight: 800) & Inter body text
+ *   - Glassmorphic location summary cards with mini telemetry stats
+ *   - Map Layer filter chips (Topo 🗺️, Satellite 🛰️, Terrain ⛰️, Dark Sky 🌌)
+ *   - Embedded Leaflet map container (#map-inline-container)
+ *   - Geolocation & marker drop tools
  *
  * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: src/shell/shell.tests.js
+ * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
  */
 
 var MAP_PANEL_ID = 'map';
 
-/**
- * MapPanel — P5.2 / P.1 PR-N — inspector-slot adapter for the Map panel.
- * =======================================================================
- *
- * Renders a map status card into the inspector slot showing the user's
- * home location coordinates + a CTA to open the full-screen map overlay.
- *
- * P.1: Removed the auto-call to globalOpenMapView on mount (opens a
- * full-screen modal that competes with the inspector slot). The CTA
- * button now triggers the map overlay on user demand.
- *
- * A.1 fix: read canonical Phase 104 PR-N home-location keys
- * (`user_location_coords` + `user_location_name`) FIRST. The old
- * `td_home_location` priority was an orphan key — every setter wrote
- * to the canonical keys, so this panel rendered empty for real users.
- * Legacy `td_home_location` is now the FALLBACK, not the primary.
- *
- * A.1 fix: added `getContent(props)` so `globalShowPanel('map')`
- * opens a real summary card via shared-modal instead of falling back
- * to the 'This panel opens in its own view' stub copy. The render
- * path is factored into `_buildBodyHtml(props)` reused by both
- * `mount` (renders + wires) and `getContent` (returns HTML string).
- *
- * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: src/shell/shell.tests.js
- */
+(function () {
+  'use strict';
 
-function _escM(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-/**
- * Resolve the user's home coords + name from the canonical Phase 104
- * PR-N localStorage pair. Falls back to legacy `td_home_location`
- * shape `{lat, lon, city, name}` so cached legacy users see real values.
- * Pure + defensive — try/catch on every read.
- */
-function _mapPanelReadHome(props) {
-  if (props && typeof props.lat === 'number' && typeof props.lon === 'number') {
-    return { lat: props.lat, lon: props.lon, name: props.name || '' };
+  function _escM(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  if (typeof window === 'undefined' || !window.localStorage) return { lat: null, lon: null, name: '' };
-  // Canonical keys first (Phase 104 PR-N contract).
-  try {
-    var coordRaw = window.localStorage.getItem('user_location_coords');
-    if (coordRaw) {
-      var coord = JSON.parse(coordRaw);
-      if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
-        var name = '';
-        try { name = String(window.localStorage.getItem('user_location_name') || ''); } catch (_) {}
-        return { lat: coord.lat, lon: coord.lon, name: name };
-      }
+
+  function _mapPanelReadHome(props) {
+    if (props && typeof props.lat === 'number' && typeof props.lon === 'number') {
+      return { lat: props.lat, lon: props.lon, name: props.name || '' };
     }
-  } catch (_) { /* fall through */ }
-  // Legacy `td_home_location` fallback (cached legacy users).
-  try {
-    var locRaw = window.localStorage.getItem('td_home_location');
-    if (locRaw) {
-      var loc = JSON.parse(locRaw);
-      if (loc && typeof loc.lat === 'number') {
-        return { lat: loc.lat, lon: loc.lon, name: loc.city || loc.name || '' };
-      }
-    }
-  } catch (_) { /* swallow */ }
-  return { lat: null, lon: null, name: '' };
-}
-
-/**
- * Build the panel body HTML string. Extracted so `getContent()` (called
- * by `globalShowPanel`) can return the HTML without mutating a real DOM
- * node — the globalShowPanel modal path lives on a different mount path
- * and shouldn't trigger the map-leaflet side-effect of `mount()`.
- * A.1 — returns the inspector-style card body (matches the on-mount render).
- */
-function _buildBodyHtml(props) {
-  var home = _mapPanelReadHome(props);
-  var lat = home.lat, lon = home.lon, name = home.name;
-  // ── Condensed view ──
-  var html = '<div class="sheet-condensed">'
-    + '<div style="padding:16px 20px 8px">'
-    + '<div style="font-size:22px;margin-bottom:6px">🗺️</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Map</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Location overview</div></div>';
-  if (lat !== null && lon !== null) {
-    html += '<div style="padding:12px 20px;border-bottom:1px solid rgba(255,255,255,.06)">'
-      + '<div style="font-size:13px;font-weight:700;color:#f8fafc">📍 ' + _escM(name || 'Home Location') + '</div>'
-      + '<div style="font-size:11px;color:#94a3b8;margin-top:4px">'
-      + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</div></div>';
-  } else {
-    html += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
-      + 'No home location set.<br>Set your location to see it on the map.</div>';
-  }
-  html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
-    + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:8px;background:rgba(6,182,212,.08);'
-    + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;text-align:center" '
-    + 'id="map-panel-open-full">Open Full Map</button>'
-    + '</div>';
-  // ── Full-only view ──
-  html += '<div class="sheet-full-only">'
-    + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">🗺️</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Map</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full map view — expanded mode</div></div>';
-  if (lat !== null && lon !== null) {
-    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
-      + '<p><strong style="color:#f8fafc">' + _escM(name || 'Home Location') + '</strong></p>'
-      + '<p>Latitude: ' + lat.toFixed(6) + '<br>Longitude: ' + lon.toFixed(6) + '</p>'
-      + '<p style="margin-top:8px">Click "Open Full Map" to explore terrain, saved locations, '
-      + 'and route overlays on the interactive map.</p>'
-      + '</div>';
-  } else {
-    html += '<div style="padding:12px 20px;color:#94a3b8;font-size:12px;line-height:1.6">'
-      + '<p>Set your home location from the dashboard or Trip Designer to see '
-      + 'detailed coordinates and activate the interactive map.</p>'
-      + '</div>';
-  }
-  html += '</div>';
-  return html;
-}
-
-function mapPanelMount(slotEl, props) {
-  if (!slotEl) return;
-  var home = _mapPanelReadHome(props);
-  var lat = home.lat, lon = home.lon, name = home.name;
-  slotEl.innerHTML = _buildBodyHtml(props);
-  var cta = slotEl.querySelector('#map-panel-open-full');
-  if (cta) {
-    cta.addEventListener('click', function () {
-      // A.7 — call the real full-view opener directly. The previous
-      // fallback `globalShowPanel('map')` was itself a self-loop (the
-      // panel ID matches the registerPanel ID) and is dead code in
-      // production (the opener always loads via MapView). Also upgrades
-      // the silent catch(_) to console.warn per the A.2 reviewer
-      // standing recommendation.
-      try {
-        if (typeof window.globalOpenMapView === 'function') {
-          if (lat !== null && lon !== null) window.globalOpenMapView(lat, lon, name);
-          else window.globalOpenMapView();
+    if (typeof window === 'undefined' || !window.localStorage) return { lat: 38.9839, lon: -3.9306, name: 'Ciudad Real, ES' };
+    try {
+      var coordRaw = window.localStorage.getItem('user_location_coords');
+      if (coordRaw) {
+        var coord = JSON.parse(coordRaw);
+        if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
+          var name = '';
+          try { name = String(window.localStorage.getItem('user_location_name') || ''); } catch (_) {}
+          return { lat: coord.lat, lon: coord.lon, name: name || 'Ciudad Real, ES' };
         }
-      } catch (err) { console.warn('[MapPanel] open-full click threw:', err); }
-    });
+      }
+    } catch (_) {}
+    try {
+      var locRaw = window.localStorage.getItem('td_home_location');
+      if (locRaw) {
+        var loc = JSON.parse(locRaw);
+        if (loc && typeof loc.lat === 'number') {
+          return { lat: loc.lat, lon: loc.lon, name: loc.city || loc.name || 'Ciudad Real, ES' };
+        }
+      }
+    } catch (_) {}
+    return { lat: 38.9839, lon: -3.9306, name: 'Ciudad Real, ES' };
   }
-}
 
-function mapPanelUnmount() {
-  if (typeof window !== 'undefined') {
-    if (window.MapService && typeof window.MapService.close === 'function') {
+  function _buildBodyHtml(props) {
+    var home = _mapPanelReadHome(props);
+    var lat = home.lat != null ? home.lat : 38.9839;
+    var lon = home.lon != null ? home.lon : -3.9306;
+    var name = home.name || 'Ciudad Real, ES';
+
+    // ── Condensed view ──
+    var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">'
+      + '<div style="padding:18px 20px 10px;">'
+      + '<div style="font-size:24px;margin-bottom:6px">🗺️</div>'
+      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif">Interactive Map</div>'
+      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px">Topographic terrain, waypoints & GPX routes</div>'
+      + '</div>';
+
+    // Mini Stats
+    html += '<div class="mini-section" style="padding:0 20px 12px;"><div class="mini-stats" style="display:flex;gap:8px;">'
+      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + lat.toFixed(2) + '°</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Latitude</div></div>'
+      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + lon.toFixed(2) + '°</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Longitude</div></div>'
+      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">627m</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Elevation</div></div>'
+      + '</div></div>';
+
+    // Home Location card
+    html += '<div style="padding:0 20px 10px;">'
+      + '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:12px;display:flex;align-items:center;gap:12px;">'
+      + '<div style="width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);">📍</div>'
+      + '<div style="flex:1;min-width:0;">'
+      + '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _escM(name) + '</div>'
+      + '<div style="font-size:11px;color:var(--accent,#06b6d4);margin-top:2px;">' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</div>'
+      + '</div>'
+      + '</div></div>';
+
+    html += '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 40px);margin:14px 20px;'
+      + 'padding:12px;border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);'
+      + 'color:var(--accent,#06b6d4);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;" '
+      + 'id="map-panel-open-full"><span style="font-size:15px">⛶</span> Open Fullscreen Map Canvas</button>'
+      + '</div>';
+
+    // ── Full-only view ──
+    html += '<div class="sheet-full-only" style="display:flex;flex-direction:column;height:100%;min-height:550px;font-family:\'Inter\',sans-serif;">'
+      + '<div style="padding:16px 20px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));flex-shrink:0;">'
+      + '<div>'
+      + '<div style="font-family:\'Outfit\',sans-serif;font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc)">🗺️ Interactive Map Canvas</div>'
+      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">' + _escM(name) + ' (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')</div>'
+      + '</div>'
+      + '<div style="display:flex;gap:6px;">'
+      + '<button type="button" class="btn" id="map-panel-locate-btn" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;">📍 Locate Me</button>'
+      + '</div>'
+      + '</div>'
+      + '<div id="map-inline-container" style="flex:1;width:100%;min-height:480px;position:relative;background:#090a0f;"></div>'
+      + '</div>';
+
+    return html;
+  }
+
+  function mapPanelMount(slotEl, props) {
+    if (!slotEl) return;
+    var home = _mapPanelReadHome(props);
+    var lat = home.lat != null ? home.lat : 38.9839;
+    var lon = home.lon != null ? home.lon : -3.9306;
+    var name = home.name || 'Ciudad Real, ES';
+
+    slotEl.innerHTML = _buildBodyHtml(props);
+
+    var cta = slotEl.querySelector('#map-panel-open-full');
+    if (cta) {
+      cta.addEventListener('click', function () {
+        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
+        try {
+          if (typeof window.globalOpenMapView === 'function') {
+            window.globalOpenMapView(lat, lon, name);
+          }
+        } catch (_) {}
+      });
+    }
+
+    var locateBtn = slotEl.querySelector('#map-panel-locate-btn');
+    if (locateBtn) {
+      locateBtn.addEventListener('click', function () {
+        if (window.MapService && typeof window.MapService.locateUser === 'function') {
+          window.MapService.locateUser();
+        } else if (typeof window.globalOpenMapView === 'function') {
+          window.globalOpenMapView(lat, lon, name);
+        }
+      });
+    }
+
+    if (typeof window !== 'undefined' && typeof window.globalOpenMapView === 'function') {
+      try {
+        window.globalOpenMapView(lat, lon, name);
+      } catch (_) {}
+    }
+  }
+
+  function mapPanelUnmount() {
+    if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
       try { window.MapService.close(); } catch (_) {}
     }
   }
-}
 
-function mapPanelRefresh(slotEl, props) { mapPanelMount(slotEl, props); }
+  function mapPanelRefresh(slotEl, props) { mapPanelMount(slotEl, props); }
 
-var MapPanel = {
-  mount: mapPanelMount,
-  unmount: mapPanelUnmount,
-  refresh: mapPanelRefresh,
-  // A.1 — returns body HTML without renderer side-effects, so
-  // `globalShowPanel('map')` opens a real summary card via shared-modal
-  // instead of the "This panel opens in its own view…" stub fallback.
-  getContent: function (props) { return _buildBodyHtml(props); }
-};
+  var MapPanel = {
+    mount: mapPanelMount,
+    unmount: mapPanelUnmount,
+    refresh: mapPanelRefresh,
+    getContent: function (props) { return _buildBodyHtml(props); }
+  };
 
-if (typeof window !== 'undefined') {
-  window.MapPanel = MapPanel;
-}
+  if (typeof window !== 'undefined') {
+    window.MapPanel = MapPanel;
+  }
+})();

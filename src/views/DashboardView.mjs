@@ -257,6 +257,7 @@ var WIDGET_GRID_TEMPLATE = `
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
       <div id="slot-conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
+      <div id="slot-skyline" class="grid-span-1" data-widget-cat="cond" data-widget-tint="amber"></div>
       <div id="slot-last-adventure" class="grid-span-1" data-widget-cat="activity" data-widget-tint="green"></div>
       <div id="slot-stats" class="grid-span-1" data-widget-cat="gear activity" data-widget-tint="purple"></div>
       <div id="slot-inspiration" class="grid-span-2 widget featured" data-widget-cat="activity" data-widget-tint="amber"></div>
@@ -283,7 +284,7 @@ var WIDGET_GRID_TEMPLATE = `
 `;
 
 // Canonical widget slot IDs in display priority order.
-var DW_ALL_SLOTS = ['slot-conditions', 'slot-last-adventure', 'slot-stats',
+var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips', 'slot-history',
   'slot-trip-prep', 'slot-trip-quick',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor'];
@@ -1161,6 +1162,18 @@ function globalMountDashboardView(canvasEl, props) {
       }
     }
   }
+  if (typeof window.mountSkylineWidget === 'function') {
+    try {
+      window.mountSkylineWidget(
+        canvasEl.querySelector('#slot-skyline'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] SkylineWidget mount failed:', e && e.message);
+      }
+    }
+  }
   if (typeof window.mountLastAdventureWidget === 'function') {
     try {
       window.mountLastAdventureWidget(
@@ -1405,6 +1418,9 @@ function globalUnmountDashboardView(canvasEl) {
   // unmount gives widgets a chance to clean up timers / listeners).
   if (typeof window.unmountConditionsWidget === 'function') {
     try { window.unmountConditionsWidget(canvasEl.querySelector('#slot-conditions')); } catch (_) {}
+  }
+  if (typeof window.unmountSkylineWidget === 'function') {
+    try { window.unmountSkylineWidget(canvasEl.querySelector('#slot-skyline')); } catch (_) {}
   }
   if (typeof window.unmountLastAdventureWidget === 'function') {
     try { window.unmountLastAdventureWidget(canvasEl.querySelector('#slot-last-adventure')); } catch (_) {}
