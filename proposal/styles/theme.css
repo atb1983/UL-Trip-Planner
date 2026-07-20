@@ -2,7 +2,7 @@
  * theme.css — AUTO-GENERATED. DO NOT EDIT.
  * Source of truth: src/utils/Theme.mjs
  * Generator: scripts/build-theme-css.mjs
- * Generated: 2026-07-20T19:43:06.295Z
+ * Generated: 2026-07-20T20:10:57.047Z
  *
  * To change a token: edit src/utils/Theme.mjs, then run
  *   npm run build:theme
@@ -10,9 +10,6 @@
  */
 
 :root {
-  --font-heading: 'Sora', sans-serif;
-  --font-body: 'Inter', system-ui, sans-serif;
-
 
   /* PALETTE — base color map (brand + ingredient colors) */
   --palette-white: #ffffff;
@@ -22,7 +19,7 @@
   --palette-gray-dim: #777;
   --palette-black-deep: #050505;
   --palette-black-night: #0b1021;
-  --palette-black-glass: rgba(0, 0, 0, 0.25);
+  --palette-black-glass: rgba(0,0,0,0.25);
   --palette-gold: #f1c40f;
   --palette-orange: #e67e22;
   --palette-red: #e74c3c;
@@ -42,11 +39,11 @@
 
   /* SEMANTIC — functional color mapping (text/borders/status/nav) */
   --semantic-text-main: #ffffff;
-  --semantic-text-dim: rgba(255, 255, 255, 0.4);
+  --semantic-text-dim: rgba(255,255,255,0.4);
   --semantic-text-mute: #777;
   --semantic-text-soft: #bdc3c7;
-  --semantic-border-light: rgba(255, 255, 255, 0.05);
-  --semantic-bg-glass: rgba(0, 0, 0, 0.25);
+  --semantic-border-light: rgba(255,255,255,0.05);
+  --semantic-bg-glass: rgba(0,0,0,0.25);
   --semantic-success: #2ecc71;
   --semantic-caution: #f1c40f;
   --semantic-warning: #e67e22;
@@ -133,7 +130,7 @@
     --palette-gray-dim: #777;
     --palette-black-deep: #050505;
     --palette-black-night: #0b1021;
-    --palette-black-glass: rgba(0, 0, 0, 0.25);
+    --palette-black-glass: rgba(0,0,0,0.25);
     --palette-gold: #f1c40f;
     --palette-orange: #e67e22;
     --palette-red: #e74c3c;
@@ -153,11 +150,11 @@
 
     /* SEMANTIC — dark UA preference */
     --semantic-text-main: #ffffff;
-    --semantic-text-dim: rgba(255, 255, 255, 0.4);
+    --semantic-text-dim: rgba(255,255,255,0.4);
     --semantic-text-mute: #777;
     --semantic-text-soft: #bdc3c7;
-    --semantic-border-light: rgba(255, 255, 255, 0.05);
-    --semantic-bg-glass: rgba(0, 0, 0, 0.25);
+    --semantic-border-light: rgba(255,255,255,0.05);
+    --semantic-bg-glass: rgba(0,0,0,0.25);
     --semantic-success: #2ecc71;
     --semantic-caution: #f1c40f;
     --semantic-warning: #e67e22;
@@ -180,7 +177,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   *,
   *::before,
   *::after {
