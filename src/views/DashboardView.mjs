@@ -480,50 +480,28 @@ function globalMountDashboardView(canvasEl, props) {
     window.globalShellMode.set('dashboard');
   }
 
+  // Clear the shell header slot so the header row collapses to 0 height,
+  // making the shell rail span from topbar to footer (consistent with
+  // TripDesignerView behavior — see TripDesignerView.mjs mount()).
+  try { window.globalClearShellHeader(); } catch (_) { /* best-effort */ }
+
   const time = resolveTimeOfDay(props.dateHour);
   const stats = props.stats || globalGetDashboardHeroStats();
   const locale = props.locale || detectLocale();
 
-  // --- P2.12: Hero-to-header slot probe ---
-  // When the shell's #shell-header slot is present, the canvas template
-  // is split (hero goes to header, canvas head + widgets stay in canvas).
-  // Header-less envs (test sandbox, pre-shell legacy) keep the original
-  // concatenated DASHBOARD_TEMPLATE so all selectors still resolve
-  // inside the canvas element exactly as before.
-  const hasShellHeaderSlot = !!document.getElementById('shell-header');
-  const template = hasShellHeaderSlot ? DASHBOARD_CANVAS_TEMPLATE : DASHBOARD_TEMPLATE;
+  // Use the concatenated DASHBOARD_TEMPLATE (hero + canvas head + widgets)
+  // so all content lives inside the canvas. The header slot stays empty,
+  // collapsing the header grid row to 0 — the rail fills topbar-to-footer.
+  const template = DASHBOARD_TEMPLATE;
 
   // Apply i18n first so the final innerHTML is locale-correct.
   const localized = applyI18n(template, locale);
 
-  // --- P2.12: Hero-to-header split — write the hero into #shell-header ---
-  // The shell's #shell-header slot's grid-area ("header") spans all 3
-  // columns above the rail/canvas/inspector row, so the rendered hero
-  // sits ABOVE the inspector in pure CSS — the inspector no longer
-  // extends upward into the hero's vertical extent. Cleared first to
-  // avoid stacking a stale banner from a prior dashboard mount (e.g.
-  // mode flip + re-mount without full page reload).
-  const headerEl = document.getElementById('shell-header');
-  if (headerEl) {
-    try {
-      headerEl.innerHTML = applyI18n(DASHBOARD_HEADER_TEMPLATE, locale);
-    } catch (_) {
-      try { headerEl.innerHTML = DASHBOARD_HEADER_TEMPLATE; } catch (_) { /* best-effort */ }
-    }
-    try {
-      headerEl.querySelectorAll('.dashboard-active-trip-banner').forEach(function (n) {
-        if (n && n.parentNode) n.parentNode.removeChild(n);
-      });
-    } catch (_) { /* non-blocking */ }
-  }
-
   // Insert into the canvas.
   canvasEl.innerHTML = localized;
 
-  // Post-render hero query root: scope hero-scope lookups to wherever
-  // the hero actually lives. With shell header slot → headerEl;
-  // fallback / no-shell envs → canvasEl (hero still inline there).
-  const heroRoot = headerEl || canvasEl;
+  // Hero elements are now inline in the canvas — scope all lookups here.
+  const heroRoot = canvasEl;
 
   // Mutate the post-render DOM:
   // - Add the time-of-day gradient class to the h1.
@@ -1019,11 +997,9 @@ function globalMountDashboardView(canvasEl, props) {
     });
   }
 
-  // PR-S.2 — General [data-sheet] trigger wiring for elements in the canvas and header
+  // PR-S.2 — General [data-sheet] trigger wiring for elements in the canvas
   try {
     const targets = [canvasEl];
-    const headerEl = document.getElementById('shell-header');
-    if (headerEl) targets.push(headerEl);
 
     targets.forEach(function (rootEl) {
       if (!rootEl) return;
