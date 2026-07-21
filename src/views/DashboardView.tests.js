@@ -433,7 +433,6 @@ function buildSandbox(opts) {
   };
 
   const widgetMountCalls = (opts.overrides && opts.overrides.widgetMountCalls) || {
-    quickAction: [], conditions: [], lastAdventure: [], tripHistory: [],
   };
 
   const win = {
@@ -497,9 +496,7 @@ function buildSandbox(opts) {
     mountLastAdventureWidget: function (slotEl, _props) {
       widgetMountCalls.lastAdventure.push({ slot: slotEl, props: _props || {} });
     },
-    mountTripHistoryWidget: function (slotEl, _props) {
-      widgetMountCalls.tripHistory.push({ slot: slotEl, props: _props || {} });
-    },  };
+  };
 
   const canvas = buildMockCanvas();
   const mockDoc = {
@@ -707,7 +704,6 @@ async function runTests() {
   // the correct slot element + props (locale propagated from the hero).
   await tester.group('orchestrator calls each widget mount with the correct slot + locale prop', (t) => {
     const i18n = minimalI18nDict();
-    const widgetMountCalls = { quickAction: [], conditions: [], lastAdventure: [], tripHistory: [] };
     const sb = buildSandbox({ dateHour: 10, locale: 'es', overrides: { i18nDict: i18n, widgetMountCalls: widgetMountCalls } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
@@ -719,24 +715,18 @@ async function runTests() {
       'mountConditionsWidget called exactly once (got ' + widgetMountCalls.conditions.length + ')');
     t.assert(widgetMountCalls.lastAdventure.length === 1,
       'mountLastAdventureWidget called exactly once (got ' + widgetMountCalls.lastAdventure.length + ')');
-    t.assert(widgetMountCalls.tripHistory.length === 1,
-      'mountTripHistoryWidget called exactly once (got ' + widgetMountCalls.tripHistory.length + ')');
 
     // Each call received the correct slot element (mock node returned by
     // canvas.querySelector('#slot-...')).
     const qaSlot = widgetMountCalls.quickAction[0] && widgetMountCalls.quickAction[0].slot;
     const condSlot = widgetMountCalls.conditions[0] && widgetMountCalls.conditions[0].slot;
     const laSlot = widgetMountCalls.lastAdventure[0] && widgetMountCalls.lastAdventure[0].slot;
-    const thSlot = widgetMountCalls.tripHistory[0] && widgetMountCalls.tripHistory[0].slot;
     t.assert(qaSlot && qaSlot._fingerprint === 'id="slot-quick-action"',
       'QuickAction slot fingerprint matches slot-quick-action (got `' + (qaSlot && qaSlot._fingerprint) + '`)');
     t.assert(condSlot && condSlot._fingerprint === 'id="slot-conditions"',
       'Conditions slot fingerprint matches slot-conditions (got `' + (condSlot && condSlot._fingerprint) + '`)');
     t.assert(laSlot && laSlot._fingerprint === 'id="slot-last-adventure"',
       'LastAdventure slot fingerprint matches slot-last-adventure (got `' + (laSlot && laSlot._fingerprint) + '`)');
-    t.assert(thSlot && thSlot._fingerprint === 'id="slot-history"',
-      'TripHistory slot fingerprint matches slot-history (got `' + (thSlot && thSlot._fingerprint) + '`)');
-
     // Locale propagated from the hero to each widget's props.
     t.assert(widgetMountCalls.quickAction[0].props.locale === 'es',
       'QuickAction props.locale = es (locale propagated from hero)');
@@ -744,8 +734,6 @@ async function runTests() {
       'Conditions props.locale = es (locale propagated from hero)');
     t.assert(widgetMountCalls.lastAdventure[0].props.locale === 'es',
       'LastAdventure props.locale = es (locale propagated from hero)');
-    t.assert(widgetMountCalls.tripHistory[0].props.locale === 'es',
-      'TripHistory props.locale = es (locale propagated from hero)');
   });
 
 

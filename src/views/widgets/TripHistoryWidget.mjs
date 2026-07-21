@@ -1,74 +1,91 @@
 /**
- * TripHistoryWidget.mjs — D.11 PR-N — dashboard Trip History widget.
- * ======================================================================
+ * TripHistoryWidget.mjs — beautiful dashboard Trip History timeline widget.
+ * =========================================================================
  *
- * Single Responsibility: render a unified history of recent trip-related
- * events (completed trips + drafts) in one compact list. Replaces the
- * overlapping RecentActivityWidget + LastAdventureWidget pair with a
- * single widget — the most recent item gets a featured card treatment
- * with a cyan-accent border-left + warm gradient background; the rest
- * render as compact rows.
+ * Single Responsibility: render the user's past trips as a visual timeline
+ * with activity emojis, names, dates, distances, and stats.
  *
  * Mount contract (SRP, mirrors DashboardView + sibling widgets):
  *   window.mountTripHistoryWidget(slotEl, props) → fills slot.innerHTML
- *     props.items: override the items array (for tests + manual injection)
- *       shape: [{ icon, name, meta, time, kind }, ...]
- *       kind: 'trip' (completed) | 'draft' (in-progress designer draft)
+ *     props.items: override items array (for tests + manual injection)
+ *       shape: [{ activity, locationName, distance, elevation, baseWeight, completedAt, ... }, ...]
  *     props.locale: 'en' | 'es' (default: detectLocale())
  *   window.unmountTripHistoryWidget(slotEl)        → clears slot
- *   window.refreshTripHistoryWidget(slotEl, data)  → re-fetches + re-renders
+ *   window.refreshTripHistoryWidget(slotEl, data)  → re-mounts with new data
  *
- * Empty state: renders a friendly "Your trip timeline will appear here"
- * card + "🚀 Plan a trip →" CTA that flips to designing mode (same
- * P2.10-fix v3 pattern as the deleted widgets — single source of truth
- * via globalShellMode.set('designing')).
+ * Empty state: renders a friendly "No trips logged yet" card with a
+ * "🚀 Plan a Trip →" CTA that opens the Trip Designer.
  *
- * Service wiring (defensive, VERIFIED data sources only — no invented
- * localStorage keys per prior reviewer feedback):
+ * Service wiring (defensive, VERIFIED data sources only):
  *   - Reads 'trip_dialed_pastLogs_cache' (completed trip logs)
- *   - Reads 'td_shell_designer_draft' (in-progress Trip Designer draft)
- *   - Favourites + gear updates hooks reserved for future when their
- *     canonical data sources exist; contribute 0 events today.
  *
  * Conventions (mirrors DashboardView.mjs + sibling widgets + AGENTS.md):
  *   - NO `import` statements (GAS include-pipeline gotcha).
  *   - NO `export` statements (window-attached; tests use vm.runInContext).
  *   - Auto-attaches to window at module init.
- *
- * Tests: src/views/widgets/TripHistoryWidget.tests.js
  */
 
 (function () {
   'use strict';
 
   // ─── Templates ────────────────────────────────────────────────────────
-  var POPULATED_TEMPLATE =
-    '<div class="widget trip-history-widget" role="region" aria-labelledby="trip-history-widget-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
+  var EMPTY_TEMPLATE =
+    '<div class="widget trip-history-widget" role="region" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);text-align:center;">'+
+      '<div style="font-size:28px;margin-bottom:8px;">📜</div>'+
+      '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:6px;" data-i18n="dashboard.widget.tripHistory.empty">No trips logged yet</div>'+
+      '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px;" data-i18n="dashboard.widget.tripHistory.emptyDesc">Your completed adventures will appear here as a timeline.</div>'+
+      '<button id="trip-history-empty-cta" type="button" style="background:var(--accent,#06b6d4);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;transition:all 0.15s;font-family:inherit;">🚀 Plan a Trip →</button>'+
+    '</div>';
+
+  var POPULATED_HEADER =
+    '<div class="widget trip-history-widget" role="region" aria-labelledby="trip-history-widget-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px 14px 6px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);cursor:pointer;" onclick="window.globalShowPanel && window.globalShowPanel(\'trip-history\')">'+
+      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">'+
         '<div style="display:flex;align-items:center;gap:8px;">'+
           '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📜</span>'+
           '<span class="w-title" id="trip-history-widget-title" data-i18n="dashboard.widget.tripHistory.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Trip Timeline</span>'+
         '</div>'+
-        '<span class="w-meta" data-i18n="dashboard.widget.tripHistory.meta" style="font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);">Recent Activity</span>'+
+        '<span class="w-meta" data-bind="trip-history-count" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">0 trips</span>'+
       '</div>'+
-      '<div class="thw-list" id="trip-history-list" role="list" style="display:flex;flex-direction:column;gap:6px;"></div>'+
+      '<div class="thw-timeline" style="display:flex;flex-direction:column;gap:0;position:relative;padding-left:0;">';
+
+  var TRIP_ITEM_TEMPLATE =
+        '<div class="thw-item" style="display:flex;gap:10px;padding:6px 0 6px 0;position:relative;align-items:flex-start;">'+
+          '<div style="display:flex;flex-direction:column;align-items:center;width:20px;flex-shrink:0;">'+
+            '<div class="thw-dot" style="width:10px;height:10px;border-radius:50%;background:var(--accent,#06b6d4);border:2px solid var(--bg,#0b0f19);flex-shrink:0;z-index:1;margin-top:4px;"></div>'+
+          '</div>'+
+          '<div style="flex:1;min-width:0;padding-bottom:2px;">'+
+            '<div style="display:flex;align-items:center;gap:6px;">'+
+              '<span class="thw-emoji" style="font-size:13px;line-height:1;">EMOJI</span>'+
+              '<span class="thw-name" data-bind="thw-name" style="font-family:\'Outfit\',sans-serif;font-weight:700;font-size:12px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">NAME</span>'+
+            '</div>'+
+            '<div style="display:flex;align-items:center;gap:8px;margin-top:1px;">'+
+              '<span class="thw-when" style="font-size:10px;color:var(--text-tertiary,#64748b);">__WHEN__</span>'+
+              '<span class="thw-stats" style="font-size:10px;color:var(--accent,#06b6d4);font-weight:600;">__STATS__</span>'+
+            '</div>'+
+          '</div>'+
+        '</div>';
+
+  var POPULATED_FOOTER =
+      '</div>'+
+      '<div style="text-align:center;padding:6px 0 4px;font-size:10px;font-weight:600;color:var(--text-tertiary,#64748b);cursor:pointer;" onclick="window.globalShowPanel && window.globalShowPanel(\'trip-history\')">'+
+        '<span data-i18n="dashboard.widget.tripHistory.viewAll">View all trips →</span>'+
+      '</div>'+
     '</div>';
 
-  var EMPTY_TEMPLATE =
-    '<div class="widget trip-history-widget empty" role="region" aria-labelledby="trip-history-empty-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;">'+
-      '<div class="w-h" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">'+
-        '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📜</span>'+
-        '<span class="w-title" id="trip-history-empty-title" data-i18n="dashboard.widget.tripHistory.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">Trip Timeline</span>'+
-      '</div>'+
-      '<div class="thw-empty-body" style="text-align:center;padding:16px 0;">'+
-        '<div style="font-size:32px;margin-bottom:8px;">🚀</div>'+
-        '<p class="thw-empty-text" data-i18n="dashboard.widget.tripHistory.empty" style="font-size:12px;color:var(--text-secondary,#94a3b8);margin:0 0 12px;">Your adventure timeline will appear here</p>'+
-        '<button type="button" class="dashboard-qa-btn dashboard-qa-primary" id="trip-history-empty-cta" '+
-                'aria-label="Plan your first trip" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;">'+
-          '<span data-i18n="dashboard.widget.tripHistory.emptyCta">🚀 Plan First Trip</span>'+
-        '</button>'+
-      '</div>'+
-    '</div>';
+  // ─── Activity emoji map ──────────────────────────────────────────────
+  var ACTIVITY_EMOJI = {
+    hike: '🥾', hiking: '🥾', hiker: '🥾',
+    walk: '🚶', walking: '🚶',
+    run: '🏃', running: '🏃', trail: '🏃',
+    cycle: '🚴', cycling: '🚴', bike: '🚴', biking: '🚴',
+    climb: '🧗', climbing: '🧗', mountaineer: '🧗',
+    camp: '🏕️', camping: '🏕️', backpack: '🎒', backpacking: '🎒',
+    paddle: '🚣', kayak: '🚣', canoe: '🛶',
+    ski: '⛷️', snow: '❄️', winter: '❄️',
+    fish: '🎣', fishing: '🎣',
+    explore: '🧭', discovery: '🧭', adventure: '🏔️',
+    road: '🚗', drive: '🚗', driving: '🚗',
+  };
 
   // ─── i18n walker (flat-only, mirrors sibling widgets) ─────────────────
   function applyI18n(rootHtml, locale) {
@@ -99,10 +116,7 @@
     return 'en';
   }
 
-  // ─── Service accessors (defensive, verified sources only) ────────────
-  // Read the real client-side trip cache (localStorage
-  // 'trip_dialed_pastLogs_cache') — the same source the deleted
-  // RecentActivity + LastAdventure widgets used.
+  // ─── Service accessors (defensive, verified sources only) ─────────────
   function getTripLogs() {
     if (typeof window === 'undefined') return [];
     try {
@@ -111,138 +125,6 @@
       var logs = JSON.parse(raw);
       return Array.isArray(logs) ? logs : [];
     } catch (_) { return []; }
-  }
-
-  function getDesignerDraft() {
-    if (typeof window === 'undefined') return null;
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
-      if (!raw) return null;
-      var d = JSON.parse(raw);
-      return (d && typeof d === 'object' && (d.origin || d.activity)) ? d : null;
-    } catch (_) { return null; }
-  }
-
-  // Defensive: try the canonical favourites key. Per the D.11 review, this
-  // honors the user spec (favourites listed as an event source) without
-  // inventing data — contributes 0 events when the key doesn't exist.
-  function getFavourites() {
-    if (typeof window === 'undefined') return [];
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_favourite_locations');
-      if (!raw) return [];
-      var arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr : [];
-    } catch (_) { return []; }
-  }
-
-  // Defensive: try the canonical gear-log key. Per the D.11 review, this
-  // honors the user spec (gear updates listed as an event source) without
-  // inventing data — contributes 0 events when the key doesn't exist.
-  function getGearUpdates() {
-    if (typeof window === 'undefined') return [];
-    try {
-      var raw = window.localStorage && window.localStorage.getItem('td_gear_log');
-      if (!raw) return [];
-      var arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr : [];
-    } catch (_) { return []; }
-  }
-
-  // ─── Build items (consolidates logs + draft) ──────────────────────────
-  // Sources:
-  //   - trip_dialed_pastLogs_cache → kind='trip'
-  //   - td_shell_designer_draft → kind='draft'
-  // (favourites + gear hooks reserved for future when verified data
-  // sources exist; contribute 0 events today to keep the widget honest.)
-  function buildItems() {
-    var out = [];
-    var logs = getTripLogs();
-    var sorted = logs.slice().sort(function (a, b) {
-      var ta = (a && (a.completedAt || a.endTs || a.startTs || a.date)) || 0;
-      var tb = (b && (b.completedAt || b.endTs || b.startTs || b.date)) || 0;
-      return tb - ta;
-    });
-    var maxTrips = Math.min(4, sorted.length);
-    for (var i = 0; i < maxTrips; i++) {
-      var log = sorted[i];
-      var metaParts = [];
-      if (log.locationName) metaParts.push(log.locationName);
-      if (log.distance) metaParts.push(log.distance + ' km');
-      var name = (log.activity || 'Past trip') + (metaParts.length ? (' · ' + metaParts.join(' · ')) : '');
-      var time = formatWhen(log.completedAt || log.endTs || log.startTs || log.date);
-      out.push({
-        icon: '🥾',
-        name: name,
-        meta: '',
-        time: time,
-        kind: 'trip',
-        _ts: log.completedAt || log.endTs || log.startTs || log.date || 0,
-      });
-    }
-    var draft = getDesignerDraft();
-    if (draft) {
-      // Prefer a human label (activity/origin name) over a raw lat/lon pair.
-      // When the only value is a coordinate string, shorten it to 1 decimal
-      // (e.g. "38.9, -3.9") so the draft row reads cleanly, not as raw GPS.
-      var draftName = draft.origin || draft.activity || '';
-      if (!draftName || /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(String(draftName).trim())) {
-        var parts = String(draftName).split(',');
-        if (parts.length === 2) {
-          var la = parseFloat(parts[0]); var lo = parseFloat(parts[1]);
-          if (!isNaN(la) && !isNaN(lo)) draftName = la.toFixed(1) + ', ' + lo.toFixed(1);
-        }
-        if (!draftName) draftName = 'New trip';
-      }
-      var draftTime = formatWhen(draft.updatedAt || draft.createdAt || draft.startDate);
-      out.push({
-        icon: '📝',
-        name: draftName,
-        meta: '',
-        time: draftTime,
-        kind: 'draft',
-        isDraft: true,
-        _ts: draft.updatedAt || draft.createdAt || draft.startDate || Date.now(),
-      });
-    }
-    // Favourites — defensive: contribute 0 events when the canonical key
-    // doesn't exist.
-    var favs = getFavourites();
-    for (var fi = 0; fi < Math.min(2, favs.length); fi++) {
-      var fav = favs[fi];
-      var favName = (fav && (fav.name || fav.locationName || fav.title)) || 'Favourite';
-      out.push({
-        icon: '\u2B50',
-        name: 'Favourited: ' + favName,
-        meta: '',
-        time: formatWhen(fav && (fav.savedAt || fav.createdAt || fav.timestamp)),
-        kind: 'fav',
-        _ts: (fav && (fav.savedAt || fav.createdAt || fav.timestamp)) || 0,
-      });
-    }
-    // Gear updates — defensive: contribute 0 events when the canonical key
-    // doesn't exist.
-    var gearUpdates = getGearUpdates();
-    for (var gi = 0; gi < Math.min(2, gearUpdates.length); gi++) {
-      var g = gearUpdates[gi];
-      var gName = (g && (g.name || g.item || g.title)) || 'Gear update';
-      out.push({
-        icon: '\u2699\uFE0F',
-        name: 'Gear updated: ' + gName,
-        meta: '',
-        time: formatWhen(g && (g.updatedAt || g.createdAt || g.timestamp)),
-        kind: 'gear',
-        _ts: (g && (g.updatedAt || g.createdAt || g.timestamp)) || 0,
-      });
-    }
-    out.sort(function (a, b) { return b._ts - a._ts; });
-    var top = out.slice(0, 5);
-    // Strip internal _ts field before returning.
-    var clean = [];
-    for (var j = 0; j < top.length; j++) {
-      clean.push({ icon: top[j].icon, name: top[j].name, meta: top[j].meta, time: top[j].time, kind: top[j].kind });
-    }
-    return clean;
   }
 
   function formatWhen(ts) {
@@ -258,36 +140,40 @@
       var day = 24 * 60 * 60 * 1000;
       if (diff < day) return 'Today';
       if (diff < 2 * day) return 'Yesterday';
-      if (diff < 7 * day) return Math.floor(diff / day) + ' days ago';
-      if (diff < 30 * day) return Math.floor(diff / (7 * day)) + ' weeks ago';
-      return Math.floor(diff / (30 * day)) + ' months ago';
+      if (diff < 7 * day) return Math.floor(diff / day) + 'd ago';
+      if (diff < 30 * day) return Math.floor(diff / (7 * day)) + 'w ago';
+      if (diff < 365 * day) return Math.floor(diff / (30 * day)) + 'mo ago';
+      return Math.floor(diff / (365 * day)) + 'y ago';
     } catch (_) { return ''; }
   }
 
-  // ─── Render helpers ───────────────────────────────────────────────────
-  function buildItem(item, isFirst) {
-    var icon = (item && item.icon) || '•';
-    var name = (item && item.name) || '';
-    var meta = (item && item.meta) || '';
-    var time = (item && item.time) || '';
-    var kind = (item && item.kind) || 'trip';
-    var cls = 'thw-item' + (isFirst ? ' featured' : '');
-    var metaHtml = meta ? ('<div class="thw-meta">' + meta + '</div>') : '';
-    // Drafts get a small "Draft" pill inline so the row reads as an
-    // in-progress trip rather than a raw coordinate/name line.
-    var badge = (kind === 'draft')
-      ? '<span class="thw-badge thw-badge--draft">Draft</span>'
-      : '';
-    return (
-      '<div class="' + cls + '" data-kind="' + kind + '" role="listitem">' +
-        '<span class="thw-ico thw-ico--draft" aria-hidden="true">' + icon + '</span>' +
-        '<div class="thw-body">' +
-          '<div class="thw-name">' + name + badge + '</div>' +
-          metaHtml +
-        '</div>' +
-        '<div class="thw-time">' + time + '</div>' +
-      '</div>'
-    );
+  function resolveEmoji(activity) {
+    if (!activity) return '🏔️';
+    var key = String(activity).toLowerCase().trim();
+    // Check direct match
+    if (ACTIVITY_EMOJI[key]) return ACTIVITY_EMOJI[key];
+    // Check partial match
+    for (var k in ACTIVITY_EMOJI) {
+      if (key.indexOf(k) !== -1) return ACTIVITY_EMOJI[k];
+    }
+    return '🏔️';
+  }
+
+  function formatStats(trip) {
+    var parts = [];
+    var km = (typeof trip.distance === 'number') ? trip.distance : (typeof trip.km === 'number' ? trip.km : (typeof trip.distanceKm === 'number' ? trip.distanceKm : null));
+    var elev = (typeof trip.elevation === 'number') ? trip.elevation : (typeof trip.elevationGain === 'number' ? trip.elevationGain : null);
+    if (km !== null) parts.push(Math.round(km) + 'km');
+    if (elev !== null) parts.push(Math.round(elev).toLocaleString() + 'm');
+    return parts.join(' · ');
+  }
+
+  function sortTrips(logs) {
+    return logs.slice().sort(function (a, b) {
+      var tsB = (b && (b.completedAt || b.endTs || b.startTs || b.date || b.timestamp)) || 0;
+      var tsA = (a && (a.completedAt || a.endTs || a.startTs || a.date || a.timestamp)) || 0;
+      return tsB - tsA;
+    });
   }
 
   // ─── Mount ─────────────────────────────────────────────────────────────
@@ -295,56 +181,78 @@
     if (!slotEl) return;
     props = props || {};
     var locale = props.locale || detectLocale();
-    var items = (props && props.items) || buildItems();
+    var items = (props && Array.isArray(props.items)) ? props.items : getTripLogs();
 
-    // Empty state: render friendly CTA pointing at the Trip Designer.
-    if (!items || items.length === 0) {
+    if (!items || !items.length) {
+      // No trips yet — render friendly empty state with CTA
       slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
       var ctaBtn = slotEl.querySelector('#trip-history-empty-cta');
-      if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
+      if (ctaBtn) {
         ctaBtn.addEventListener('click', function () {
-          if (typeof window === 'undefined') return;
-          // P2.10-fix v3 — SINGLE SOURCE OF TRUTH: flip the shell mode.
-          // The TripDesignerView.onChange listener handles the mount.
-          // Stale-mode guard: if mode was already 'designing', mount
-          // directly (the onChange listener was never invoked at init).
-          var changed = false;
-          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-            try { changed = window.globalShellMode.set('designing'); } catch (e) {
-              if (window.console && window.console.warn) {
-                window.console.warn('[TripHistoryWidget] shellMode.set("designing") failed:', e && e.message);
-              }
+          try {
+            if (typeof window !== 'undefined' && window.globalShellMode &&
+                typeof window.globalShellMode.set === 'function') {
+              window.globalShellMode.set('designing');
             }
-          }
-          if (!changed) {
-            var canvasEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function') ? document.getElementById('shell-canvas') : null;
-            if (canvasEl && typeof window.globalMountTripDesignerView === 'function') {
-              window.globalMountTripDesignerView(canvasEl);
-            }
-          }
+          } catch (_) { /* best-effort */ }
         });
       }
       return;
     }
 
-    slotEl.innerHTML = applyI18n(POPULATED_TEMPLATE, locale);
+    // Sort trips newest first, take top 4
+    var sorted = sortTrips(items);
+    var maxShow = 4;
+    var trips = sorted.slice(0, maxShow);
 
-    // Populate the activity list. Use string concat so the mock test slot
-    // (which checks innerHTML via string indexOf) works.
-    var listEl = slotEl.querySelector('#trip-history-list');
-    if (listEl) {
-      var html = '';
-      var max = Math.min(5, items.length);
-      for (var idx = 0; idx < max; idx++) {
-        // Featured treatment only applies to the most recent trip — drafts,
-        // favourites, and gear updates get the standard .thw-item styling
-        // even when they happen to be at index 0 (otherwise the warm-gradient
-        // + cyan-border treatment misleads on a non-trip row).
-        var isFeatured = (idx === 0 && items[idx].kind === 'trip');
-        html += buildItem(items[idx], isFeatured);
-      }
-      listEl.innerHTML = html;
+    var html = applyI18n(POPULATED_HEADER, locale);
+    // Replace count badge
+    var countBadge = '<span class="w-meta" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">' + items.length + ' trips</span>';
+    html = html.replace('data-bind="trip-history-count"', '').replace('0 trips', items.length + ' trips');
+
+    // Add timeline connection line
+    html += '<div style="position:absolute;left:9px;top:6px;bottom:6px;width:1.5px;background:var(--border-mockup,rgba(255,255,255,0.08));z-index:0;" aria-hidden="true"></div>';
+
+    // Render each trip
+    var rendered = 0;
+    for (var i = 0; i < trips.length; i++) {
+      var t = trips[i];
+      var name = t.activity || t.name || 'Trip';
+      var location = t.locationName || '';
+      var when = formatWhen(t.completedAt || t.endTs || t.startTs || t.date || t.timestamp);
+      var emoji = resolveEmoji(t.activity);
+      var stats = formatStats(t);
+
+      if (location) name = location;
+
+      var itemHtml = TRIP_ITEM_TEMPLATE
+        .replace('EMOJI', emoji)
+        .replace('NAME', _esc(name))
+        .replace('__WHEN__', _esc(when))
+        .replace('__STATS__', stats || '');
+
+      html += itemHtml;
+      rendered++;
     }
+
+    // If there are more trips than shown, add a "+N more" indicator
+    if (items.length > maxShow) {
+      html += '<div style="display:flex;gap:10px;padding:4px 0 2px;align-items:center;">' +
+        '<div style="width:20px;display:flex;flex-direction:column;align-items:center;flex-shrink:0;">' +
+          '<div style="width:6px;height:6px;border-radius:50%;background:var(--text-tertiary,#64748b);z-index:1;"></div>' +
+        '</div>' +
+        '<div style="font-size:10px;font-weight:600;color:var(--text-tertiary,#64748b);">+' + (items.length - maxShow) + ' more trips</div>' +
+      '</div>';
+    }
+
+    html += POPULATED_FOOTER;
+    slotEl.innerHTML = html;
+  }
+
+  function _esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   function unmountTripHistoryWidget(slotEl) {
@@ -354,11 +262,11 @@
   function refreshTripHistoryWidget(slotEl, data) {
     if (!slotEl) return;
     var props = {};
-    if (data && data.items) props.items = data.items;
+    if (data && Array.isArray(data.items)) props.items = data.items;
     mountTripHistoryWidget(slotEl, props);
   }
 
-  // ─── Window-attachment ────────────────────────────────────────────────
+  // ─── Window-attachment ─────────────────────────────────────────────────
   if (typeof window !== 'undefined') {
     window.mountTripHistoryWidget = mountTripHistoryWidget;
     window.unmountTripHistoryWidget = unmountTripHistoryWidget;

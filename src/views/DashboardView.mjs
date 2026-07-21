@@ -262,11 +262,11 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-stats" class="grid-span-1" data-widget-cat="gear activity" data-widget-tint="purple"></div>
       <div id="slot-inspiration" class="grid-span-2 widget featured" data-widget-cat="activity" data-widget-tint="amber"></div>
       <div id="slot-tips" class="grid-span-1" data-widget-cat="gear activity cond" data-widget-tint="teal"></div>
-      <div id="slot-history" class="grid-span-1" data-widget-cat="cond activity" data-widget-tint="slate"></div>
       <div id="slot-trip-prep" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="indigo"></div>
       <div id="slot-trip-quick" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="emerald"></div>
-      <div id="slot-favourites-rotor" class="grid-span-2 widget featured" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
-      <div id="slot-discovery-rotor" class="grid-span-3 widget featured" data-widget-cat="activity cond" data-widget-tint="amber"></div>
+      <div id="slot-history" class="grid-span-1" data-widget-cat="activity" data-widget-tint="slate"></div>
+      <div id="slot-favourites-rotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
+      <div id="slot-discovery-rotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
       <div id="slot-sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
     </div>
   </div>
@@ -285,7 +285,8 @@ var WIDGET_GRID_TEMPLATE = `
 
 // Canonical widget slot IDs in display priority order.
 var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
-  'slot-inspiration', 'slot-tips', 'slot-history',
+  'slot-inspiration', 'slot-tips',
+  'slot-history',
   'slot-trip-prep', 'slot-trip-quick',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor'];
 
@@ -294,10 +295,9 @@ var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 's
 function dwFocusIDs(atActive) {
   if (atActive) {
     return ['slot-conditions', 'slot-trip-prep', 'slot-trip-quick'];
-  }
-  return ['slot-conditions', 'slot-last-adventure', 'slot-stats',
+  }    return ['slot-conditions', 'slot-last-adventure', 'slot-stats',
     'slot-inspiration', 'slot-tips', 'slot-history'];
-}
+  }
 
 // ── Dashboard section collapse persistence ─────────────────────────────
 // Shares the WidgetsPanel pattern: localStorage-backed, idempotent on
@@ -822,6 +822,11 @@ function globalMountDashboardView(canvasEl, props) {
   if (canvasRoot && canvasRoot.classList && typeof canvasRoot.classList.toggle === 'function') {
     canvasRoot.classList.toggle('dashboard-active-trip', atActive);
   }
+  // Toggle active-mode visual on the hero card itself.
+  var activeHeroCard = heroRoot.querySelector('.dashboard-hero-card');
+  if (activeHeroCard && activeHeroCard.classList && typeof activeHeroCard.classList.toggle === 'function') {
+    activeHeroCard.classList.toggle('dashboard-hero-active', atActive);
+  }
   // Hero trip-chip + CTA swap.
   const isEl = function (n) {
     return n && typeof n.querySelector === 'function' && typeof n.setAttribute === 'function';
@@ -1186,18 +1191,7 @@ function globalMountDashboardView(canvasEl, props) {
       }
     }
   }
-  if (typeof window.mountTripHistoryWidget === 'function') {
-    try {
-      window.mountTripHistoryWidget(
-        canvasEl.querySelector('#slot-history'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] TripHistoryWidget mount failed:', e && e.message);
-      }
-    }
-  }
+
   // ── P2.2 closeout — 3 more widgets (Inspiration, Stats, Activity) ───
   if (typeof window.mountInspirationWidget === 'function') {
     try {
@@ -1239,6 +1233,18 @@ function globalMountDashboardView(canvasEl, props) {
 
   // ── Sponsor widget (the "Enjoying Trip Dialed?" card, lives in the grid
   //    now that the right inspector drawer is retired) ────────────────
+  if (typeof window.mountTripHistoryWidget === 'function') {
+    try {
+      window.mountTripHistoryWidget(
+        canvasEl.querySelector('#slot-history'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] TripHistoryWidget mount failed:', e && e.message);
+      }
+    }
+  }
   if (typeof window.mountSponsorWidget === 'function') {
     try {
       window.mountSponsorWidget(
@@ -1425,9 +1431,7 @@ function globalUnmountDashboardView(canvasEl) {
   if (typeof window.unmountLastAdventureWidget === 'function') {
     try { window.unmountLastAdventureWidget(canvasEl.querySelector('#slot-last-adventure')); } catch (_) {}
   }
-  if (typeof window.unmountTripHistoryWidget === 'function') {
-    try { window.unmountTripHistoryWidget(canvasEl.querySelector('#slot-history')); } catch (_) {}
-  }
+
   if (typeof window.unmountInspirationWidget === 'function') {
     try { window.unmountInspirationWidget(canvasEl.querySelector('#slot-inspiration')); } catch (_) {}
   }
@@ -1436,6 +1440,9 @@ function globalUnmountDashboardView(canvasEl) {
   }
   if (typeof window.unmountTipsWidget === 'function') {
     try { window.unmountTipsWidget(canvasEl.querySelector('#slot-tips')); } catch (_) {}
+  }
+  if (typeof window.unmountTripHistoryWidget === 'function') {
+    try { window.unmountTripHistoryWidget(canvasEl.querySelector('#slot-history')); } catch (_) {}
   }
   if (typeof window.unmountSponsorWidget === 'function') {
     try { window.unmountSponsorWidget(canvasEl.querySelector('#slot-sponsor')); } catch (_) {}

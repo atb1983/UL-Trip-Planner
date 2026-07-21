@@ -31,6 +31,14 @@
   'use strict';
 
   // ─── Templates ────────────────────────────────────────────────────────
+  var EMPTY_TEMPLATE =
+    '<div class="widget last-adventure-widget empty" role="region" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);text-align:center;">'+
+      '<div style="font-size:28px;margin-bottom:8px;">🏔️</div>'+
+      '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:6px;" data-i18n="dashboard.widget.lastAdventure.empty">Your first adventure awaits.</div>'+
+      '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px;" data-i18n="dashboard.widget.lastAdventure.emptyDesc">Plan your first trip and start exploring the outdoors.</div>'+
+      '<button id="last-adventure-empty-cta" type="button" style="background:var(--accent,#06b6d4);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;transition:all 0.15s;font-family:inherit;">🚀 Plan Trip →</button>'+
+    '</div>';
+
   var POPULATED_TEMPLATE =
     '<div class="widget last-adventure-widget" role="region" aria-labelledby="last-adventure-widget-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);cursor:pointer;" onclick="window.globalShowPanel && window.globalShowPanel(\'journal\')">'+
       '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
@@ -128,11 +136,21 @@
     var trip = (props && props.items && props.items.length) ? props.items[0] : getMostRecentTrip();
 
     if (!trip) {
-      // No trips yet — hide the widget entirely (leave the slot empty) so
-      // the grid doesn't show a placeholder card. The hero's
-      // "PLAN YOUR FIRST TRIP" CTA + TripHistory's empty state already
-      // cover the new-user entry point.
-      slotEl.innerHTML = '';
+      // No trips yet — render a friendly empty-state card with a CTA to
+      // plan the user's first trip. Keeps the grid visually balanced
+      // instead of leaving an empty slot.
+      slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
+      var ctaBtn = slotEl.querySelector('#last-adventure-empty-cta');
+      if (ctaBtn) {
+        ctaBtn.addEventListener('click', function () {
+          try {
+            if (typeof window !== 'undefined' && window.globalShellMode &&
+                typeof window.globalShellMode.set === 'function') {
+              window.globalShellMode.set('designing');
+            }
+          } catch (_) { /* best-effort */ }
+        });
+      }
       return;
     }
 
