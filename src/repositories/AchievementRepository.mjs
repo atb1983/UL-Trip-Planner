@@ -1,10 +1,10 @@
 /**
- * AchievementRepository.mjs — P2.7 PR-N — compute 12 badge earned-states from trip logs.
+ * AchievementRepository.mjs — P2.7 PR-N — compute 18 badge earned-states from trip logs.
  * =====================================================================================
  *
  * Replaces the hardcoded ACHIEVEMENTS const in DashboardView.mjs. Reads
  * TripLogsRepository (MongoDB) + localStorage fallbacks to evaluate each
- * of the 12 badges against the user's trip history.
+ * of the 18 badges against the user's trip history.
  *
  * Public API:
  *   AchievementRepository.getAll()         → sync (cached) array of badge objects
@@ -17,19 +17,25 @@
  *     ...
  *   ]
  *
- * Badge rules (12 total, ordered by id per the i18n dict):
- *   1.  first_trip      — any trip logged
- *   2.  ten_trips       — ≥ 10 trips
- *   3.  hundred_km      — sum km ≥ 100
- *   4.  ul_pioneer      — any trip with baseWeight ≤ 4.5 kg
- *   5.  pathfinder      — ≥ 5 trips
- *   6.  multi_day       — any trip with durationDays ≥ 2 (or overnight flag)
- *   7.  storm_watcher   — any trip with weatherAlertCount ≥ 1
- *   8.  pioneer         — ≥ 25 trips
- *   9.  five_hundred_km — sum km ≥ 500
- *   10. summit_master   — any trip with elevationGain ≥ 1000 m
- *   11. year_round      — trips in ≥ 4 distinct calendar months
- *   12. legend          — all other badges earned
+ * Badge rules (18 total, ordered by id):
+ *   1.  century_single   — any single trip ≥ 100 km
+ *   2.  first_trip        — any trip logged
+ *   3.  elevation_beast   — any single trip elevation ≥ 2,000 m
+ *   4.  five_hundred_km   — sum km ≥ 500
+ *   5.  gear_minimalist   — any trip with baseWeight ≤ 3.0 kg
+ *   6.  hundred_km        — sum km ≥ 100
+ *   7.  multi_day         — any trip with durationDays ≥ 2 (or overnight flag)
+ *   8.  night_owl         — any trip with explicit overnight flag
+ *   9.  pathfinder        — ≥ 5 trips
+ *   10. pioneer           — ≥ 25 trips
+ *   11. social_butterfly  — any trip with crew size ≥ 4
+ *   12. storm_watcher     — any trip with weatherAlertCount ≥ 1
+ *   13. summit_master     — any trip with elevationGain ≥ 1,000 m
+ *   14. ten_trips         — ≥ 10 trips
+ *   15. ul_pioneer        — any trip with baseWeight ≤ 4.5 kg
+ *   16. weather_warrior   — any trip with weatherAlertCount ≥ 3
+ *   17. year_round        — trips in ≥ 4 distinct calendar months
+ *   18. legend            — all other badges earned
  *
  * Storage: caches result in localStorage key 'td_achievements'.
  *
@@ -57,9 +63,28 @@
    *    stats.tripsCount, stats.totalKm, stats.totalElevation,
    *    stats.months (Set of calendar months), stats.anyBaseWeightULEq45,
    *    stats.anyElevationGainGte1000, stats.anyDurationGte2,
-   *    stats.anyWeatherAlert
+   *    stats.anyWeatherAlert, stats.anyOvernight,
+   *    stats.anyBaseWeightULEq30, stats.anySingleTripGte100km,
+   *    stats.anyWeatherAlertGte3, stats.anyElevationGainGte2000,
+   *    stats.anyCrewSizeGte4
    */
   var BADGE_RULES = [
+    {
+      id: 'century_single',
+      emoji: '\uD83C\uDFD4\uFE0F',
+      titleKey: 'dashboard.inspector.achievements.badges.century_single',
+      test: function (_logs, stats) {
+        return stats.anySingleTripGte100km;
+      },
+    },
+    {
+      id: 'elevation_beast',
+      emoji: '\u26F0\uFE0F',
+      titleKey: 'dashboard.inspector.achievements.badges.elevation_beast',
+      test: function (_logs, stats) {
+        return stats.anyElevationGainGte2000;
+      },
+    },
     {
       id: 'first_trip',
       emoji: '\uD83E\uDD7E',
@@ -69,11 +94,19 @@
       },
     },
     {
-      id: 'ten_trips',
-      emoji: '\uD83D\uDD1F',
-      titleKey: 'dashboard.inspector.achievements.badges.ten_trips',
+      id: 'five_hundred_km',
+      emoji: '\uD83D\uDC51',
+      titleKey: 'dashboard.inspector.achievements.badges.five_hundred_km',
       test: function (_logs, stats) {
-        return stats.tripsCount >= 10;
+        return stats.totalKm >= 500;
+      },
+    },
+    {
+      id: 'gear_minimalist',
+      emoji: '\uD83E\uDDF8',
+      titleKey: 'dashboard.inspector.achievements.badges.gear_minimalist',
+      test: function (_logs, stats) {
+        return stats.anyBaseWeightULEq30;
       },
     },
     {
@@ -85,11 +118,19 @@
       },
     },
     {
-      id: 'ul_pioneer',
-      emoji: '\u26A1',
-      titleKey: 'dashboard.inspector.achievements.badges.ul_pioneer',
+      id: 'multi_day',
+      emoji: '\uD83C\uDF19',
+      titleKey: 'dashboard.inspector.achievements.badges.multi_day',
       test: function (_logs, stats) {
-        return stats.anyBaseWeightULEq45;
+        return stats.anyDurationGte2;
+      },
+    },
+    {
+      id: 'night_owl',
+      emoji: '\uD83E\uDD86',
+      titleKey: 'dashboard.inspector.achievements.badges.night_owl',
+      test: function (_logs, stats) {
+        return stats.anyOvernight;
       },
     },
     {
@@ -101,11 +142,19 @@
       },
     },
     {
-      id: 'multi_day',
-      emoji: '\uD83C\uDF19',
-      titleKey: 'dashboard.inspector.achievements.badges.multi_day',
+      id: 'pioneer',
+      emoji: '\uD83C\uDFC6',
+      titleKey: 'dashboard.inspector.achievements.badges.pioneer',
       test: function (_logs, stats) {
-        return stats.anyDurationGte2;
+        return stats.tripsCount >= 25;
+      },
+    },
+    {
+      id: 'social_butterfly',
+      emoji: '\uD83D\uDC65',
+      titleKey: 'dashboard.inspector.achievements.badges.social_butterfly',
+      test: function (_logs, stats) {
+        return stats.anyCrewSizeGte4;
       },
     },
     {
@@ -117,32 +166,40 @@
       },
     },
     {
-      id: 'pioneer',
-      emoji: '\uD83D\uDD12',
-      titleKey: 'dashboard.inspector.achievements.badges.pioneer',
-      test: function (_logs, stats) {
-        return stats.tripsCount >= 25;
-      },
-    },
-    {
-      id: 'five_hundred_km',
-      emoji: '\uD83D\uDD12',
-      titleKey: 'dashboard.inspector.achievements.badges.five_hundred_km',
-      test: function (_logs, stats) {
-        return stats.totalKm >= 500;
-      },
-    },
-    {
       id: 'summit_master',
-      emoji: '\uD83D\uDD12',
+      emoji: '\u26F0\uFE0F',
       titleKey: 'dashboard.inspector.achievements.badges.summit_master',
       test: function (_logs, stats) {
         return stats.anyElevationGainGte1000;
       },
     },
     {
+      id: 'ten_trips',
+      emoji: '\uD83D\uDD1F',
+      titleKey: 'dashboard.inspector.achievements.badges.ten_trips',
+      test: function (_logs, stats) {
+        return stats.tripsCount >= 10;
+      },
+    },
+    {
+      id: 'ul_pioneer',
+      emoji: '\u26A1',
+      titleKey: 'dashboard.inspector.achievements.badges.ul_pioneer',
+      test: function (_logs, stats) {
+        return stats.anyBaseWeightULEq45;
+      },
+    },
+    {
+      id: 'weather_warrior',
+      emoji: '\uD83C\uDF2A\uFE0F',
+      titleKey: 'dashboard.inspector.achievements.badges.weather_warrior',
+      test: function (_logs, stats) {
+        return stats.anyWeatherAlertGte3;
+      },
+    },
+    {
       id: 'year_round',
-      emoji: '\uD83D\uDD12',
+      emoji: '\uD83D\uDCC5',
       titleKey: 'dashboard.inspector.achievements.badges.year_round',
       test: function (_logs, stats) {
         return (typeof stats.months === 'number' && stats.months >= 4) || false;
@@ -150,7 +207,7 @@
     },
     {
       id: 'legend',
-      emoji: '\uD83D\uDD12',
+      emoji: '\uD83D\uDC51',
       titleKey: 'dashboard.inspector.achievements.badges.legend',
       // Evaluated AFTER all other badges. See computeFromLogs() below.
       test: function () { return false; }, // placeholder — overridden in the pipeline
@@ -203,6 +260,18 @@
     return _safeNum(log.weatherAlertCount || log.weatherAlerts || (log.missionParams && log.missionParams.weatherAlertCount) || 0);
   }
 
+  function _extractCrewSize(log) {
+    if (!log) return 0;
+    return _safeNum(log.crewSize || log.companionCount || log.partySize || log.numPeople || (log.missionParams && log.missionParams.crewSize) || 0);
+  }
+
+  function _extractOvernight(log) {
+    if (!log) return false;
+    if (log.isOvernight || log.overnight) return true;
+    if (log.missionParams && (log.missionParams.isOvernight || log.missionParams.overnight)) return true;
+    return false;
+  }
+
   /** Find the earliest trip matching a predicate, return its timestamp (or null). */
   function _findEarliest(logs, predicate) {
     var earliest = null;
@@ -229,22 +298,39 @@
     var totalKm = 0;
     var totalElevation = 0;
     var anyBaseWeightULEq45 = false;
+    var anyBaseWeightULEq30 = false;
     var anyElevationGainGte1000 = false;
+    var anyElevationGainGte2000 = false;
     var anyDurationGte2 = false;
     var anyWeatherAlert = false;
+    var anyWeatherAlertGte3 = false;
+    var anyOvernight = false;
+    var anySingleTripGte100km = false;
+    var anyCrewSizeGte4 = false;
     var months = {};
 
     for (var i = 0; i < logs.length; i++) {
       var log = logs[i];
-      totalKm += _extractKm(log);
-      totalElevation += _extractElevation(log);
+      var km = _extractKm(log);
+      var elev = _extractElevation(log);
+      totalKm += km;
+      totalElevation += elev;
 
       var bw = _extractBaseWeight(log);
       if (bw > 0 && bw <= 4.5) anyBaseWeightULEq45 = true;
+      if (bw > 0 && bw <= 3.0) anyBaseWeightULEq30 = true;
 
-      if (_extractElevation(log) >= 1000) anyElevationGainGte1000 = true;
+      if (elev >= 1000) anyElevationGainGte1000 = true;
+      if (elev >= 2000) anyElevationGainGte2000 = true;
       if (_extractDurationDays(log) >= 2) anyDurationGte2 = true;
-      if (_extractWeatherAlerts(log) >= 1) anyWeatherAlert = true;
+      if (km >= 100) anySingleTripGte100km = true;
+
+      var alerts = _extractWeatherAlerts(log);
+      if (alerts >= 1) anyWeatherAlert = true;
+      if (alerts >= 3) anyWeatherAlertGte3 = true;
+
+      if (_extractOvernight(log)) anyOvernight = true;
+      if (_extractCrewSize(log) >= 4) anyCrewSizeGte4 = true;
 
       var m = _extractMonth(log);
       if (m >= 0) months[m] = true;
@@ -255,10 +341,16 @@
       totalKm: Math.round(totalKm),
       totalElevation: Math.round(totalElevation),
       anyBaseWeightULEq45: anyBaseWeightULEq45,
+      anyBaseWeightULEq30: anyBaseWeightULEq30,
       anyElevationGainGte1000: anyElevationGainGte1000,
+      anyElevationGainGte2000: anyElevationGainGte2000,
       anyDurationGte2: anyDurationGte2,
       anyWeatherAlert: anyWeatherAlert,
-      months: Object.keys(months).length, // count of distinct months
+      anyWeatherAlertGte3: anyWeatherAlertGte3,
+      anyOvernight: anyOvernight,
+      anySingleTripGte100km: anySingleTripGte100km,
+      anyCrewSizeGte4: anyCrewSizeGte4,
+      months: Object.keys(months).length,
       monthsSet: months,
     };
   }
@@ -266,9 +358,8 @@
   // ─── Pure computation ──────────────────────────────────────────────────
 
   /**
-   * computeFromLogs(logs) — pure function that evaluates all 12 badges
-   * against the given trip logs. Returns the same shape as the hardcoded
-   * ACHIEVEMENTS const (frozen array ordered by BADGE_RULES).
+   * computeFromLogs(logs) — pure function that evaluates all 18 badges
+   * against the given trip logs. Returns a frozen array ordered by BADGE_RULES.
    *
    * @param {Array<object>} logs
    * @returns {Array<object>}
@@ -299,9 +390,9 @@
       results.push({ id: rule.id, emoji: rule.emoji, titleKey: rule.titleKey, earned: earned, earnedAt: earnedAt });
     }
 
-    // legend: earned when all other 11 badges are earned.
+    // legend: earned when all other 17 badges are earned.
     var legendRule = BADGE_RULES[BADGE_RULES.length - 1]; // last rule
-    var legendEarned = earnedCount >= 11;
+    var legendEarned = earnedCount >= 17;
     results.push({
       id: 'legend',
       emoji: legendRule.emoji,
@@ -316,33 +407,47 @@
   /** Resolve the earnedAt timestamp for a badge from the logs. */
   function _resolveEarnedAt(badgeId, logs, stats) {
     switch (badgeId) {
+      case 'century_single':
+        return _findEarliest(logs, function (log) { return _extractKm(log) >= 100; });
+      case 'elevation_beast':
+        return _findEarliest(logs, function (log) { return _extractElevation(log) >= 2000; });
       case 'first_trip':
         return _findEarliest(logs, function () { return true; });
-      case 'ten_trips':
-        return _nthTripTimestamp(logs, 10);
+      case 'five_hundred_km':
+        return _thresholdTimestamp(logs, function (acc) { return acc.km >= 500; });
+      case 'gear_minimalist':
+        return _findEarliest(logs, function (log) {
+          var bw = _extractBaseWeight(log);
+          return bw > 0 && bw <= 3.0;
+        });
       case 'hundred_km':
         return _thresholdTimestamp(logs, function (acc) { return acc.km >= 100; });
+      case 'multi_day':
+        return _findEarliest(logs, function (log) { return _extractDurationDays(log) >= 2; });
+      case 'night_owl':
+        return _findEarliest(logs, function (log) { return _extractOvernight(log); });
+      case 'pathfinder':
+        return _nthTripTimestamp(logs, 5);
+      case 'pioneer':
+        return _nthTripTimestamp(logs, 25);
+      case 'social_butterfly':
+        return _findEarliest(logs, function (log) { return _extractCrewSize(log) >= 4; });
+      case 'storm_watcher':
+        return _findEarliest(logs, function (log) { return _extractWeatherAlerts(log) >= 1; });
+      case 'summit_master':
+        return _findEarliest(logs, function (log) { return _extractElevation(log) >= 1000; });
+      case 'ten_trips':
+        return _nthTripTimestamp(logs, 10);
       case 'ul_pioneer':
         return _findEarliest(logs, function (log) {
           var bw = _extractBaseWeight(log);
           return bw > 0 && bw <= 4.5;
         });
-      case 'pathfinder':
-        return _nthTripTimestamp(logs, 5);
-      case 'multi_day':
-        return _findEarliest(logs, function (log) { return _extractDurationDays(log) >= 2; });
-      case 'storm_watcher':
-        return _findEarliest(logs, function (log) { return _extractWeatherAlerts(log) >= 1; });
-      case 'pioneer':
-        return _nthTripTimestamp(logs, 25);
-      case 'five_hundred_km':
-        return _thresholdTimestamp(logs, function (acc) { return acc.km >= 500; });
-      case 'summit_master':
-        return _findEarliest(logs, function (log) { return _extractElevation(log) >= 1000; });
+      case 'weather_warrior':
+        return _findEarliest(logs, function (log) { return _extractWeatherAlerts(log) >= 3; });
       case 'year_round':
         return _monthThresholdTimestamp(logs, 4);
       case 'legend':
-        // earnedAt = the date the LAST other badge was earned (latest among them).
         return _latestBadgeEarnedAt(logs, stats);
       default:
         return null;
@@ -392,9 +497,10 @@
     // Resolve earnedAt for each non-legend badge and return the latest.
     // Must NOT call computeFromLogs() here (would recurse via legend→resolveEarnedAt).
     var latest = null;
-    var badgeIds = ['first_trip','ten_trips','hundred_km','ul_pioneer','pathfinder',
-                    'multi_day','storm_watcher','pioneer','five_hundred_km',
-                    'summit_master','year_round'];
+    var badgeIds = ['century_single','elevation_beast','first_trip','five_hundred_km',
+                    'gear_minimalist','hundred_km','multi_day','night_owl',
+                    'pathfinder','pioneer','social_butterfly','storm_watcher',
+                    'summit_master','ten_trips','ul_pioneer','weather_warrior','year_round'];
     for (var i = 0; i < badgeIds.length; i++) {
       var at = _resolveEarnedAt(badgeIds[i], logs, stats);
       if (at && (!latest || at > latest)) latest = at;
@@ -478,16 +584,22 @@
 
     // Badge name/emoji map for the notification payload
     var badgeNames = {
-      'first_trip':       { name: 'First Steps',       emoji: '🥾' },
-      'ten_trips':        { name: 'Ten Trips',          emoji: '🔟' },
-      'hundred_km':       { name: 'Century Club',       emoji: '💯' },
-      'ul_pioneer':       { name: 'UL Pioneer',         emoji: '⚡' },
-      'pathfinder':       { name: 'Pathfinder',         emoji: '🧭' },
-      'multi_day':        { name: 'Multi-Day',          emoji: '🌙' },
-      'storm_watcher':    { name: 'Storm Watcher',      emoji: '⛈️' },
-      'pioneer':          { name: 'Pioneer',            emoji: '🏆' },
+      'century_single':   { name: 'Century Single',     emoji: '🏔️' },
+      'elevation_beast':  { name: 'Elevation Beast',    emoji: '⛰️' },
+      'first_trip':       { name: 'First Steps',        emoji: '🥾' },
       'five_hundred_km':  { name: '500km Thru-Hiker',   emoji: '👑' },
+      'gear_minimalist':  { name: 'Gear Minimalist',    emoji: '🧘' },
+      'hundred_km':       { name: 'Century Club',       emoji: '💯' },
+      'multi_day':        { name: 'Multi-Day',          emoji: '🌙' },
+      'night_owl':        { name: 'Night Owl',          emoji: '🦉' },
+      'pathfinder':       { name: 'Pathfinder',         emoji: '🧭' },
+      'pioneer':          { name: 'Pioneer',            emoji: '🏆' },
+      'social_butterfly': { name: 'Social Butterfly',   emoji: '👥' },
+      'storm_watcher':    { name: 'Storm Watcher',      emoji: '⛈️' },
       'summit_master':    { name: 'Summit Master',      emoji: '⛰️' },
+      'ten_trips':        { name: 'Ten Trips',          emoji: '🔟' },
+      'ul_pioneer':       { name: 'UL Pioneer',         emoji: '⚡' },
+      'weather_warrior':  { name: 'Weather Warrior',    emoji: '🌪️' },
       'year_round':       { name: 'Year-Round Hiker',   emoji: '📅' },
       'legend':           { name: 'Legend',             emoji: '👑' }
     };

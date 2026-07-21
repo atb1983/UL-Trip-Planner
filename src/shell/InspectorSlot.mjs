@@ -343,10 +343,10 @@ export class InspectorSlot {
     overlay.setAttribute('role', 'presentation');
     overlay.innerHTML = ''
       + '<div class="insp-subpanel-backdrop" data-subpanel-close="true"></div>'
-      + '<div class="insp-subpanel-panel" role="dialog" aria-modal="true" aria-label="' + _escAttr(title) + '">'
+      + '<div class="insp-subpanel-panel" role="dialog" aria-modal="true" aria-label="' + _inspEscAttr(title) + '">'
       +   '<div class="insp-subpanel-head">'
       +     '<div class="h"><span class="insp-subpanel-icon">' + icon + '</span>'
-      +       '<span class="insp-subpanel-title">' + _escHtml(title) + '</span></div>'
+      +       '<span class="insp-subpanel-title">' + _inspEscHtml(title) + '</span></div>'
       +     '<button type="button" class="insp-subpanel-close" data-subpanel-close="true" aria-label="Close">✕</button>'
       +   '</div>'
       +   '<div class="insp-subpanel-body"></div>'
@@ -389,12 +389,12 @@ export class InspectorSlot {
 }
 
 /** Minimal HTML/attr escaper for sub-panel header strings. */
-function _escHtml(s) {
+function _inspEscHtml(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
   });
 }
-function _escAttr(s) { return _escHtml(s); }
+function _inspEscAttr(s) { return _inspEscHtml(s); }
 
 /**
  * Default singleton for the 420px right-side inspector panel defined
