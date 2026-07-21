@@ -1,0 +1,615 @@
+/**
+ * gearClosetData.mjs — Shared export/import/CSV functions for the Gear Closet.
+ *
+ * Extracted from src/components/AllGearManager.html to reduce god-file size
+ * (was 4,038 lines, 39 globals). These functions handle file selection, CSV
+ * parsing, PackWizard sync, default-gear import, and gear library CSV export.
+ *
+ * Included in:
+ *   - src/components/AllGearManager.html (fragment build)
+ *
+ * stripEsmKeywords strips `export` at build time; the bridge at the bottom
+ * sets each function on `window` for onclick-handler access.
+ */
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 1. globalClickSelectFile — trigger the file selection dialog
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalClickSelectFile() {
+  const openFn = window.globalOpenOnboardingImportDialog ||
+    (window.parent && window.parent.globalOpenOnboardingImportDialog) ||
+    (window.top && window.top.globalOpenOnboardingImportDialog);
+  if (typeof openFn === 'function') {
+    openFn({
+      expectedType: 'gear',
+      onComplete: () => {
+        if (typeof window.loadAllGearManager === 'function') {
+          window.loadAllGearManager();
+        } else {
+          location.reload();
+        }
+      }
+    });
+  } else {
+    const doc = window.globalGetActiveDocument();
+    const fileInput = doc.getElementById('settings-pw-file');
+    if (fileInput) {
+      fileInput.click();
+    } else {
+      console.error("> [AGM] File input element not found");
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 2. globalImportDefaultGear — fetch and import the sample gear library
+// ═══════════════════════════════════════════════════════════════════════════
+export async function globalImportDefaultGear() {
+  try {
+    if (typeof globalShowToast === 'function') globalShowToast("Fetching sample gear library...", "info");
+    const res = await fetch("/fixtures/atb1983%27s%20Pack.csv");
+    if (!res.ok) throw new Error("Failed to fetch sample gear CSV file.");
+    const masterCsvText = await res.text();
+
+    const masterData = window.GearDataImporter.parseCSV(masterCsvText);
+    const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
+
+    if (typeof globalShowToast === 'function') globalShowToast("Importing gear items to server...", "info");
+    await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
+
+    if (typeof globalShowToast === 'function') globalShowToast("Caching gear items locally...", "info");
+    await window.GearDataImporter.cacheData('Master Gear', masterData);
+
+    if (typeof globalShowToast === 'function') globalShowToast("Gear library successfully imported!", "success");
+
+    if (typeof window.loadAllGearManager === 'function') {
+      window.loadAllGearManager();
+    } else if (window.parent && typeof window.parent.loadAllGearManager === 'function') {
+      window.parent.loadAllGearManager();
+    } else if (typeof window.globalSoftRefreshAllGearManager === 'function') {
+      window.globalSoftRefreshAllGearManager();
+    } else if (typeof window.invalidateAllGearCache === 'function') {
+      window.invalidateAllGearCache();
+    }
+  } catch (err) {
+    console.error(err);
+    if (typeof globalShowToast === 'function') globalShowToast("Failed to import default gear: " + err.message, "error");
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 3. globalParseCSV — RFC 4180 compliant CSV parser
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalParseCSV(text) {
+  const lines = [];
+  let row = [""];
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    const next = text[i + 1];
+    if (c === '"') {
+      if (inQuotes && next === '"') {
+        row[row.length - 1] += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (c === ',' && !inQuotes) {
+      row.push('');
+    } else if ((c === '\r' || c === '\n') && !inQuotes) {
+      if (c === '\r' && next === '\n') {
+        i++;
+      }
+      lines.push(row);
+      row = [''];
+    } else {
+      row[row.length - 1] += c;
+    }
+  }
+  if (row.length > 1 || row[0] !== '') {
+    lines.push(row);
+  }
+  return lines;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 4. globalHandlePackWizardFile — validate and parse a PackWizard file
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalHandlePackWizardFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  window._pwFileName = file.name;
+  const doc = window.globalGetActiveDocument();
+  const status = doc.getElementById('settings-pw-status');
+  const syncBtn = doc.getElementById('settings-pw-sync-btn');
+
+  const isJSON = file.name.endsWith('.json');
+  const isCSV = file.name.endsWith('.csv');
+
+  if (!isJSON && !isCSV) {
+    alert("Error: Only CSV and JSON files are supported.");
+    input.value = '';
+    if (status) status.innerText = "No file selected";
+    if (syncBtn) syncBtn.disabled = true;
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const text = e.target.result;
+    if (isCSV) {
+      try {
+        const parsed = window.globalParseCSV(text);
+        if (parsed.length === 0 || parsed[0].length === 0) {
+          throw new Error("The selected CSV file is empty.");
+        }
+
+        const headers = parsed[0].map(h => h.trim().toLowerCase());
+        const required = [
+          'brand', 'category', 'description', 'imageurl', 'item',
+          'listsubtitle', 'listtitle', 'markedasweighttype', 'price',
+          'quantity', 'unit', 'url', 'weight'
+        ];
+
+        const missing = required.filter(r => !headers.includes(r));
+        if (missing.length > 0) {
+          throw new Error("Invalid CSV format. Missing columns: " + missing.join(", "));
+        }
+
+        const rawRows = parsed.slice(1);
+        const nameIdx = headers.indexOf('item');
+        const existingNames = new Set(
+          Array.from(doc.querySelectorAll('.agm-gear-row'))
+            .map(r => (r.getAttribute('data-name') || '').trim().toLowerCase())
+        );
+
+        const uniqueRows = [];
+        let dbDupCount = 0;
+        let fileDupCount = 0;
+        const seenInFile = new Set();
+
+        rawRows.forEach(row => {
+          const name = (row[nameIdx] || '').trim().toLowerCase();
+          if (!name) return; // Skip empty names
+          if (existingNames.has(name)) {
+            dbDupCount++;
+          } else if (seenInFile.has(name)) {
+            fileDupCount++;
+          } else {
+            seenInFile.add(name);
+            uniqueRows.push(row);
+          }
+        });
+
+        window._parsedCSVRows = uniqueRows;
+        window._dbDupCount = dbDupCount;
+        window._fileDupCount = fileDupCount;
+        window._csvHeaders = headers;
+        window._isCSVMode = true;
+
+        if (status) {
+          status.innerHTML = '<div style="margin-top: 10px; border: 1px dashed rgba(46,204,113,0.3); border-radius: 8px; padding: 10px; background: rgba(46,204,113,0.05); text-align: left; box-sizing: border-box; white-space: normal;">' +
+            '<div style="font-weight: 600; color: #2ecc71; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; font-size: 11px;">' +
+            '<span>📄</span> <span style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap; flex: 1;">' + file.name + '</span>' +
+            '</div>' +
+            '<div style="font-size: 10px; color: #ccc; margin-bottom: 6px;">' +
+            '✅ Valid entries found: <b>' + uniqueRows.length + '</b>' +
+            '</div>' +
+            ((dbDupCount > 0 || fileDupCount > 0) ?
+              '<div style="font-size: 10px; color: #ff9f43; margin-bottom: 6px;">' +
+              '⚠️ Duplicates skipped: <b>' + (dbDupCount + fileDupCount) + '</b>' +
+              '</div>' : '') +
+            '<div style="font-size: 9px; color: #aaa; line-height: 1.3;">' +
+            'Ready to import! Click <b>Sync Gear Library</b> below to write to the database.' +
+            '</div>' +
+            '</div>';
+        }
+        if (syncBtn) syncBtn.disabled = false;
+
+        // Open the Import Dialog immediately with duplicate count information
+        window.globalShowImportDialog(file.name, uniqueRows.length, true, dbDupCount, fileDupCount);
+      } catch (err) {
+        alert("Verification failed: " + err.message);
+        input.value = '';
+        if (status) status.innerText = "No file selected";
+        if (syncBtn) syncBtn.disabled = true;
+        window._parsedCSVRows = null;
+        window._isCSVMode = false;
+      }
+    } else {
+      window._packWizardFileData = text;
+      window._isCSVMode = false;
+
+      let count = 0;
+      try {
+        const parsedJson = JSON.parse(text);
+        count = Array.isArray(parsedJson) ? parsedJson.length : 1;
+      } catch (err) {
+        count = 1;
+      }
+
+      if (status) {
+        status.innerHTML = '<div style="margin-top: 10px; border: 1px dashed rgba(46,204,113,0.3); border-radius: 8px; padding: 10px; background: rgba(46,204,113,0.05); text-align: left; box-sizing: border-box; white-space: normal;">' +
+          '<div style="font-weight: 600; color: #2ecc71; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; font-size: 11px;">' +
+          '<span>📄</span> <span style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap; flex: 1;">' + file.name + '</span>' +
+          '</div>' +
+          '<div style="font-size: 10px; color: #ccc; margin-bottom: 6px;">' +
+          '✅ Valid entries found: <b>' + count + '</b>' +
+          '</div>' +
+          '<div style="font-size: 9px; color: #aaa; line-height: 1.3;">' +
+          'Ready to import! Click <b>Sync Gear Library</b> below to write to the database.' +
+          '</div>' +
+          '</div>';
+      }
+      if (syncBtn) syncBtn.disabled = false;
+
+      // Open the Import Dialog immediately
+      window.globalShowImportDialog(file.name, count, false);
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 5. globalRunPackWizardSync — manually trigger the import dialog
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalRunPackWizardSync() {
+  if (window._isCSVMode) {
+    const rows = window._parsedCSVRows;
+    if (!rows || rows.length === 0) return alert("Please select a valid CSV file first.");
+    window.globalShowImportDialog(window._pwFileName, rows.length, true, window._dbDupCount || 0, window._fileDupCount || 0);
+  } else {
+    const inputData = (window._packWizardFileData || '').trim();
+    if (!inputData) return alert("Please select a file first.");
+    let count = 0;
+    try {
+      const parsedJson = JSON.parse(inputData);
+      count = Array.isArray(parsedJson) ? parsedJson.length : 1;
+    } catch (err) {
+      count = 1;
+    }
+    window.globalShowImportDialog(window._pwFileName, count, false);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 6. globalExportGearLibraryToCsv — export the gear library as CSV download
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalExportGearLibraryToCsv() {
+  const doc = window.globalGetActiveDocument();
+  const spinner = doc.getElementById('agm-loading-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+
+  window.API.rpc('getGearLibraryFull')
+    .then(items => {
+      if (spinner) spinner.classList.add('hidden');
+      if (!items || items.length === 0) {
+        alert('No gear items found to export.');
+        return;
+      }
+
+      const headers = ['Item', 'Brand', 'Category', 'Weight', 'Price', 'Description', 'Image URL', 'URL', 'Best For Temp', 'Best For Activity', 'markedAsWeightType', 'tags'];
+      const csvRows = [headers.join(',')];
+
+      items.forEach(item => {
+        const tagsStr = Array.isArray(item.tags) ? item.tags.join(';') : '';
+        const values = [
+          item.name || '',
+          item.brand || '',
+          item.category || '',
+          item.weight !== undefined ? item.weight : '',
+          item.price !== undefined ? item.price : '',
+          item.desc || '',
+          item.imgUrl || '',
+          item.url || '',
+          item.bestForTemp || '',
+          item.bestForActivity || '',
+          item.markedAsWeightType !== undefined ? item.markedAsWeightType : '',
+          tagsStr
+        ];
+
+        const escapedValues = values.map(val => {
+          let str = val.toString();
+          if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+            str = '"' + str.replace(/"/g, '""') + '"';
+          }
+          return str;
+        });
+
+        csvRows.push(escapedValues.join(','));
+      });
+
+      const csvContent = csvRows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', 'master_gear_library.csv');
+      link.style.visibility = 'hidden';
+      doc.body.appendChild(link);
+      link.click();
+      doc.body.removeChild(link);
+    })
+    .catch(function (err) {
+      if (spinner) spinner.classList.add('hidden');
+      alert('Failed to retrieve gear library: ' + ((err && err.message) || err));
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 7. globalSetGearWeightType — update a gear item's weight type via RPC
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalSetGearWeightType(itemName, weightType, btnEl, event) {
+  if (event) event.stopPropagation();
+  const controlEl = btnEl.closest('.agm-segment-control');
+  const originalVal = parseInt(controlEl ? (controlEl.getAttribute('data-original-val') || '0') : '0', 10);
+
+  if (controlEl) {
+    controlEl.querySelectorAll('.agm-segment-btn').forEach(function (btn) { btn.classList.remove('active'); });
+    btnEl.classList.add('active');
+  }
+
+  window.API.rpc('setGearWeightTypeServer', itemName, weightType)
+    .then(function () {
+      console.log('Weight type updated for ' + itemName + ' to ' + weightType);
+      if (controlEl) {
+        controlEl.setAttribute('data-original-val', weightType);
+        const row = controlEl.closest('.agm-gear-row');
+        if (row) {
+          row.setAttribute('data-weight-type', weightType);
+          const selectEl = row.querySelector('.agm-weight-type-select-inline');
+          if (selectEl) {
+            selectEl.value = weightType;
+            selectEl.setAttribute('data-original-val', weightType);
+          }
+        }
+      }
+      window.invalidateAllGearCache();
+    })
+    .catch(function (err) {
+      console.error('Failed to update weight type for ' + itemName + ': ' + ((err && err.message) || err));
+      if (controlEl) {
+        controlEl.querySelectorAll('.agm-segment-btn').forEach(function (btn) { btn.classList.remove('active'); });
+        const originalBtn = controlEl.querySelectorAll('.agm-segment-btn')[originalVal];
+        if (originalBtn) originalBtn.classList.add('active');
+      }
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 8. globalSetGearWeightTypeInline — update weight type from inline select
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalSetGearWeightTypeInline(itemName, selectEl, event) {
+  if (event) event.stopPropagation();
+  const weightType = parseInt(selectEl.value, 10);
+  const originalVal = parseInt(selectEl.getAttribute('data-original-val') || '0', 10);
+
+  window.API.rpc('setGearWeightTypeServer', itemName, weightType)
+    .then(function () {
+      console.log('Weight type updated for ' + itemName + ' to ' + weightType);
+      selectEl.setAttribute('data-original-val', weightType);
+      const row = selectEl.closest('.agm-gear-row');
+      if (row) {
+        row.setAttribute('data-weight-type', weightType);
+        const inlineControl = row.querySelector('.inline-segment-control');
+        if (inlineControl) {
+          inlineControl.setAttribute('data-original-val', weightType);
+          inlineControl.querySelectorAll('.agm-segment-btn').forEach(function (btn, idx) {
+            btn.classList.toggle('active', idx === weightType);
+          });
+        }
+      }
+      window.invalidateAllGearCache();
+    })
+    .catch(function (err) {
+      console.error('Failed to update weight type for ' + itemName + ': ' + ((err && err.message) || err));
+      selectEl.value = originalVal;
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 9. globalBulkWeightTypeAction — bulk-update weight type for selected items
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalBulkWeightTypeAction(weightType) {
+  const doc = window.globalGetActiveDocument();
+  const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(function (cb) { return cb.checked; });
+  if (checkboxes.length === 0) return;
+
+  const itemNames = checkboxes.map(function (cb) { return cb.getAttribute('data-name'); });
+  const spinner = doc.getElementById('agm-loading-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+
+  if (typeof FloatingBulkActionsBar !== 'undefined') {
+    FloatingBulkActionsBar.setDisabled(true, 'agm-bulk-actions-bar');
+  }
+
+  window.API.rpc('bulkModifyGearLibraryCsvServer', itemNames, 'setWeightType:' + weightType)
+    .then(function () {
+      if (spinner) spinner.classList.add('hidden');
+      if (typeof FloatingBulkActionsBar !== 'undefined') {
+        FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
+      }
+      window.invalidateAllGearCache();
+      window.globalSoftRefreshAllGearManager();
+    })
+    .catch(function (err) {
+      if (spinner) spinner.classList.add('hidden');
+      if (typeof FloatingBulkActionsBar !== 'undefined') {
+        FloatingBulkActionsBar.setDisabled(false, 'agm-bulk-actions-bar');
+      }
+      alert('Bulk action failed: ' + ((err && err.message) || err));
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 10. globalSelectModalSegment — toggle segment control button state
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalSelectModalSegment(val, btnEl) {
+  const parent = btnEl.closest('.agm-segment-control');
+  if (!parent) return;
+  parent.setAttribute('data-val', val);
+  parent.querySelectorAll('.agm-segment-btn').forEach(function (btn) { btn.classList.remove('active'); });
+  btnEl.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 11. globalSelectModalWeightType — update modal weight type selector
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalSelectModalWeightType(val, btnEl) {
+  const parent = btnEl.closest('.edit-segment-control-wrapper');
+  if (!parent) return;
+  const hiddenIn = parent.querySelector('#edit-gear-weight-type');
+  if (hiddenIn) hiddenIn.value = val;
+
+  parent.querySelectorAll('.opt-logic-btn').forEach(function (btn) {
+    btn.classList.remove('active');
+    btn.style.background = 'rgba(255,255,255,0.02)';
+    btn.style.borderColor = 'rgba(255,255,255,0.08)';
+  });
+
+  btnEl.classList.add('active');
+  if (val === 0) {
+    btnEl.style.background = 'rgba(52, 152, 219, 0.15)';
+    btnEl.style.borderColor = '#3498db';
+  } else if (val === 1) {
+    btnEl.style.background = 'rgba(46, 204, 113, 0.15)';
+    btnEl.style.borderColor = '#2ecc71';
+  } else if (val === 2) {
+    btnEl.style.background = 'rgba(230, 126, 34, 0.15)';
+    btnEl.style.borderColor = '#e67e22';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 12. globalSetWeightUnit — switch between g/oz/lb/kg and update all displays
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalSetWeightUnit(unit) {
+  window.currentWeightUnit = unit;
+  Storage?.agm?.setWeightUnit?.(unit);
+
+  const doc = window.globalGetActiveDocument();
+  const btnG = doc.getElementById('agm-unit-g');
+  const btnOz = doc.getElementById('agm-unit-oz');
+  if (btnG) btnG.classList.toggle('active-unit', unit === 'g');
+  if (btnOz) btnOz.classList.toggle('active-unit', unit === 'oz');
+
+  const sBtnG = doc.getElementById('agm-settings-unit-g');
+  const sBtnOz = doc.getElementById('agm-settings-unit-oz');
+  if (sBtnG) sBtnG.classList.toggle('active-unit', unit === 'g');
+  if (sBtnOz) sBtnOz.classList.toggle('active-unit', unit === 'oz');
+
+  const rows = doc.querySelectorAll('.agm-gear-row');
+  rows.forEach(function (row) {
+    const weightG = parseFloat(row.getAttribute('data-weight')) || 0;
+    const badge = row.querySelector('.badge-weight');
+    if (badge) {
+      if (unit === 'oz') {
+        const weightOz = (weightG * 0.035274).toFixed(1);
+        badge.textContent = weightOz + ' oz';
+      } else {
+        badge.textContent = weightG + ' g';
+      }
+    }
+
+    const weightInput = row.querySelector('.agm-input-weight');
+    const unitLabel = row.querySelector('.agm-weight-unit-label');
+    if (weightInput) {
+      if (unit === 'oz') {
+        weightInput.value = (weightG * 0.035274).toFixed(2);
+      } else {
+        weightInput.value = weightG;
+      }
+    }
+    if (unitLabel) {
+      unitLabel.textContent = unit;
+    }
+  });
+
+  var newBaseWt = 0;
+  var newWornWt = 0;
+  var newConsumableWt = 0;
+  var newBaseCount = 0;
+  var newWornCount = 0;
+  var newConsumableCount = 0;
+
+  rows.forEach(function (row) {
+    if (row.style.display === 'none') return;
+    const weightG = parseFloat(row.getAttribute('data-weight')) || 0;
+    const type = parseInt(row.getAttribute('data-weight-type')) || 0;
+    if (type === 1) {
+      newWornWt += weightG;
+      newWornCount++;
+    } else if (type === 2) {
+      newConsumableWt += weightG;
+      newConsumableCount++;
+    } else {
+      newBaseWt += weightG;
+      newBaseCount++;
+    }
+  });
+
+  var newTotalWt = newBaseWt + newWornWt + newConsumableWt;
+  var newTotalCount = newBaseCount + newWornCount + newConsumableCount;
+
+  function formatWeightJS(wG) {
+    if (unit === 'oz') {
+      var totalOz = wG * 0.035274;
+      if (totalOz >= 16) {
+        return (totalOz / 16).toFixed(2) + ' lb';
+      }
+      return totalOz.toFixed(1) + ' oz';
+    } else {
+      if (wG >= 1000) {
+        return (wG / 1000).toFixed(2) + ' kg';
+      }
+      return wG + ' g';
+    }
+  }
+
+  var baseValEl = doc.getElementById('gc-sum-base-val');
+  var wornValEl = doc.getElementById('gc-sum-worn-val');
+  var consumableValEl = doc.getElementById('gc-sum-consumable-val');
+  var totalValEl = doc.getElementById('gc-sum-total-val');
+
+  var baseCountEl = doc.getElementById('gc-sum-base-count');
+  var wornCountEl = doc.getElementById('gc-sum-worn-count');
+  var consumableCountEl = doc.getElementById('gc-sum-consumable-count');
+  var totalCountEl = doc.getElementById('gc-sum-total-count');
+
+  if (baseValEl) baseValEl.textContent = formatWeightJS(newBaseWt);
+  if (wornValEl) wornValEl.textContent = formatWeightJS(newWornWt);
+  if (consumableValEl) consumableValEl.textContent = formatWeightJS(newConsumableWt);
+  if (totalValEl) totalValEl.textContent = formatWeightJS(newTotalWt);
+
+  if (baseCountEl) baseCountEl.textContent = newBaseCount + ' items';
+  if (wornCountEl) wornCountEl.textContent = newWornCount + ' items';
+  if (consumableCountEl) consumableCountEl.textContent = newConsumableCount + ' items';
+  if (totalCountEl) totalCountEl.textContent = newTotalCount + ' items';
+
+  var headBaseEl = doc.getElementById('gc-head-base-wt');
+  var headTotalEl = doc.getElementById('gc-head-total-wt');
+  var headCountEl = doc.getElementById('gc-head-total-count');
+  if (headBaseEl) headBaseEl.textContent = formatWeightJS(newBaseWt) + ' base';
+  if (headTotalEl) headTotalEl.textContent = formatWeightJS(newTotalWt) + ' total';
+  if (headCountEl) headCountEl.textContent = newTotalCount;
+
+  window.invalidateAllGearCache();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Bridge: set on window for onclick handlers + || guard for re-execution
+// ═══════════════════════════════════════════════════════════════════════════
+if (typeof window !== 'undefined') {
+  window.globalClickSelectFile = window.globalClickSelectFile || globalClickSelectFile;
+  window.globalImportDefaultGear = window.globalImportDefaultGear || globalImportDefaultGear;
+  window.globalParseCSV = window.globalParseCSV || globalParseCSV;
+  window.globalHandlePackWizardFile = window.globalHandlePackWizardFile || globalHandlePackWizardFile;
+  window.globalRunPackWizardSync = globalRunPackWizardSync;
+  window.globalExportGearLibraryToCsv = globalExportGearLibraryToCsv;
+  window.globalSetGearWeightType = window.globalSetGearWeightType || globalSetGearWeightType;
+  window.globalSetGearWeightTypeInline = window.globalSetGearWeightTypeInline || globalSetGearWeightTypeInline;
+  window.globalBulkWeightTypeAction = window.globalBulkWeightTypeAction || globalBulkWeightTypeAction;
+  window.globalSelectModalSegment = window.globalSelectModalSegment || globalSelectModalSegment;
+  window.globalSelectModalWeightType = window.globalSelectModalWeightType || globalSelectModalWeightType;
+  window.globalSetWeightUnit = window.globalSetWeightUnit || globalSetWeightUnit;
+}

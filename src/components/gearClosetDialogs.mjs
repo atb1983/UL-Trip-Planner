@@ -1,0 +1,444 @@
+/**
+ * gearClosetDialogs.mjs — Shared dialog functions for gear closet (AllGearManager).
+ *
+ * Extracted from src/components/AllGearManager.html to decouple import, delete,
+ * and drawer dialogs from the 4,425-line gear manager.  The only closure
+ * dependency was `currentWeightUnit` (a `var` at script scope, = window.currentWeightUnit).
+ *
+ * Included in:
+ *   - src/components/AllGearManager.html  (classic script block)
+ *   - src/views/index-shell.html          (module block)
+ *
+ * stripEsmKeywords strips `export` at build time; the bridge at the bottom
+ * sets each function on `window` for onclick-handler access.
+ */
+
+// Resolve currentWeightUnit: in module context, access via window.
+// In classic script context (AllGearManager.html inline), the var is already
+// on window AND in local scope; window.currentWeightUnit works in both.
+function _getCurrentWeightUnit() {
+  return (typeof window !== 'undefined' && window.currentWeightUnit) ||
+         (typeof currentWeightUnit !== 'undefined' ? currentWeightUnit : 'g');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 1. globalShowImportDialog — show the gear library import modal
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalShowImportDialog(fileName, count, isCSVMode, dbDupCount, fileDupCount) {
+  if (dbDupCount === undefined) dbDupCount = 0;
+  if (fileDupCount === undefined) fileDupCount = 0;
+  var topDoc = (window.parent && window.parent.document) || document;
+  var overlay = topDoc.getElementById('gear-import-modal-overlay');
+  if (overlay) overlay.remove();
+
+  overlay = topDoc.createElement('div');
+  overlay.id = 'gear-import-modal-overlay';
+  overlay.style.position = 'fixed';
+  overlay.style.top = '0';
+  overlay.style.left = '0';
+  overlay.style.width = '100vw';
+  overlay.style.height = '100vh';
+  overlay.style.backgroundColor = 'rgba(8, 12, 24, 0.75)';
+  overlay.style.zIndex = '99999';
+  overlay.style.display = 'flex';
+  overlay.style.alignItems = 'center';
+  overlay.style.justifyContent = 'center';
+  overlay.style.backdropFilter = 'blur(20px)';
+  overlay.style.transition = 'opacity 0.3s ease';
+  overlay.style.opacity = '0';
+  overlay.style.pointerEvents = 'none';
+  overlay.style.fontFamily = "'Inter', sans-serif";
+
+  var dupBlock = '';
+  if (isCSVMode && (dbDupCount > 0 || fileDupCount > 0)) {
+    dupBlock = '<div style=\"font-size: 11px; color: #ff9f43; margin-bottom: 8px; padding: 6px 10px; border-radius: 6px; background: rgba(230,126,34,0.1); border: 1px solid rgba(230,126,34,0.2); line-height: 1.4;\">' +
+      '\u26a0\ufe0f <b>Duplicates detected and skipped: ' + (dbDupCount + fileDupCount) + '</b><br>' +
+      '<span style=\"font-size: 10px; opacity: 0.85; display: block; margin-top: 4px;\">' +
+      '\u2022 ' + dbDupCount + ' already exist in the database.<br>' +
+      '\u2022 ' + fileDupCount + ' duplicate items within the CSV file.' +
+      '</span></div>';
+  }
+
+  overlay.innerHTML = '' +
+    '<div class=\"import-modal-card\" style=\"background: rgba(15, 20, 35, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); width: 440px; max-width: 95%; border-radius: 16px; padding: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.65); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; gap: 16px;\">' +
+    '  <div style=\"display: flex; justify-content: space-between; align-items: center;\">' +
+    '    <h3 style=\"margin: 0; font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;\">\ud83d\udd04 Import Gear Library</h3>' +
+    '    <span style=\"font-size: 24px; cursor: pointer; color: #888; transition: color 0.2s;\" onmouseover=\"this.style.color=\\'#fff\\'\" onmouseout=\"this.style.color=\\'#888\\'\" onclick=\"window.globalCloseImportDialog()\" aria-label=\"Close import dialog\">&times;</span>' +
+    '  </div>' +
+    '  <div id=\"agm-import-ready-state\" style=\"display: flex; flex-direction: column; gap: 12px;\">' +
+    '    <div style=\"border: 1px dashed rgba(46,204,113,0.3); border-radius: 8px; padding: 12px; background: rgba(46,204,113,0.05); text-align: left; box-sizing: border-box;\">' +
+    '      <div style=\"font-weight: 600; color: var(--success,#10b981); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; font-size: 13px;\">' +
+    '        <span>\ud83d\udcc4</span> <span style=\"text-overflow: ellipsis; overflow: hidden; white-space: nowrap; flex: 1;\">' + fileName + '</span>' +
+    '      </div>' +
+    '      <div style=\"font-size: 12px; color: #ccc; margin-bottom: 8px;\">' +
+    '        \u2705 Valid entries found: <b>' + count + '</b>' +
+    '      </div>' +
+    '      ' + dupBlock +
+    '      <div style=\"font-size: 11px; color: #aaa; line-height: 1.4;\">' +
+    '        Ready to import! Click <b>Sync Gear Library</b> below to write to the database.' +
+    '      </div>' +
+    '    </div>' +
+    '    <div style=\"display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px;\">' +
+    '      <button type=\"button\" style=\"background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background=\\'rgba(255,255,255,0.08)\\'; this.style.color=\\'#fff\\';\" onmouseout=\"this.style.background=\\'rgba(255,255,255,0.05)\\'; this.style.color=\\'#ccc\\';\" onclick=\"window.globalCloseImportDialog()\">Cancel</button>' +
+    '      <button type=\"button\" style=\"background: var(--accent-blue,#3b82f6); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background=\\'#2980b9\\'; this.style.transform=\\'translateY(-1px)\\';\" onmouseout=\"this.style.background=\\'#3498db\\'; this.style.transform=\\'none\\';\" onclick=\"window.globalTriggerSyncFromModal()\">Sync Gear Library</button>' +
+    '    </div>' +
+    '  </div>' +
+    '  <div id=\"agm-import-syncing-state\" style=\"display: none; flex-direction: column; gap: 14px; text-align: center; padding: 10px 0;\">' +
+    '    <div id=\"agm-import-progress-status\" role=\"status\" aria-live=\"polite\" style=\"font-size: 13px; color: #fff; font-weight: 500;\">Starting import...</div>' +
+    '    <div style=\"width: 100%; height: 10px; background: rgba(255,255,255,0.08); border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);\">' +
+    '      <div id=\"agm-import-progress-bar\" style=\"width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent-blue,#3b82f6), var(--success,#10b981)); border-radius: 10px; transition: width 0.3s ease; box-shadow: 0 0 8px rgba(70,130,180,0.5);\"></div>' +
+    '    </div>' +
+    '    <div style=\"font-size: 12px; color: #94a3b8; font-weight: 600;\" id=\"agm-import-progress-percent\">0%</div>' +
+    '  </div>' +
+    '  <div id=\"agm-import-success-state\" style=\"display: none; flex-direction: column; gap: 14px; text-align: center; padding: 10px 0;\">' +
+    '    <div style=\"font-size: 40px;\">\ud83c\udf89</div>' +
+    '    <div style=\"font-size: 14px; font-weight: 600; color: var(--success,#10b981);\" id=\"agm-import-success-message\">Successfully imported items!</div>' +
+    '    <div style=\"font-size: 12px; color: #aaa;\">Your Gear Inventory has been updated.</div>' +
+    '    <div style=\"display: flex; justify-content: center; margin-top: 8px;\">' +
+    '      <button type=\"button\" style=\"background: var(--success,#10b981); border: none; color: #fff; padding: 8px 24px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background=\\'#27ae60\\'; this.style.transform=\\'translateY(-1px)\\';\" onmouseout=\"this.style.background=\\'#2ecc71\\'; this.style.transform=\\'none\\';\" onclick=\"window.globalCloseImportDialogAndReload()\">Done</button>' +
+    '    </div>' +
+    '  </div>' +
+    '</div>';
+
+  topDoc.body.appendChild(overlay);
+
+  // Trigger transitions
+  setTimeout(function() {
+    overlay.style.opacity = '1';
+    overlay.style.pointerEvents = 'auto';
+    var card = overlay.querySelector('.import-modal-card');
+    if (card) card.style.transform = 'scale(1)';
+  }, 20);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 2. globalCloseImportDialog
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalCloseImportDialog() {
+  var topDoc = (window.parent && window.parent.document) || document;
+  var overlay = topDoc.getElementById('gear-import-modal-overlay');
+  if (overlay) {
+    overlay.style.opacity = '0';
+    setTimeout(function() { overlay.remove(); }, 300);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 3. globalCloseImportDialogAndReload
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalCloseImportDialogAndReload() {
+  globalCloseImportDialog();
+  if (typeof window.invalidateAllGearCache === 'function') window.invalidateAllGearCache();
+  if (typeof window.loadAllGearManager === 'function') window.loadAllGearManager();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 4. globalTriggerSyncFromModal — execute the import sync
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalTriggerSyncFromModal() {
+  var topDoc = (window.parent && window.parent.document) || document;
+  var readyState = topDoc.getElementById('agm-import-ready-state');
+  var syncingState = topDoc.getElementById('agm-import-syncing-state');
+  var successState = topDoc.getElementById('agm-import-success-state');
+  var progressBar = topDoc.getElementById('agm-import-progress-bar');
+  var progressPercent = topDoc.getElementById('agm-import-progress-percent');
+  var progressStatus = topDoc.getElementById('agm-import-progress-status');
+  var successMsg = topDoc.getElementById('agm-import-success-message');
+
+  if (readyState) readyState.style.display = 'none';
+  if (syncingState) syncingState.style.display = 'flex';
+
+  if (window._isCSVMode) {
+    var rows = window._parsedCSVRows;
+    if (!rows || rows.length === 0) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Please select a valid CSV file first.', 'error');
+      globalCloseImportDialog();
+      return;
+    }
+
+    var headers = window._csvHeaders;
+    var targetHeaders = [
+      'brand', 'category', 'description', 'imageUrl', 'item',
+      'listSubtitle', 'listTitle', 'markedAsWeightType', 'price',
+      'quantity', 'unit', 'url', 'weight'
+    ];
+    var colMap = targetHeaders.map(function(h) { return headers.indexOf(h.toLowerCase()); });
+
+    var mappedRows = rows.map(function(r) {
+      return colMap.map(function(idx, colIdx) {
+        if (targetHeaders[colIdx] === 'listSubtitle' || targetHeaders[colIdx] === 'listTitle') {
+          return '';
+        }
+        var val = r[idx];
+        return val === undefined ? '' : val.trim();
+      });
+    });
+
+    var batchSize = 50;
+    var currentIdx = 0;
+    var totalRows = mappedRows.length;
+
+    function uploadNextBatch() {
+      if (currentIdx >= totalRows) {
+        if (progressBar) progressBar.style.width = '100%';
+        if (progressPercent) progressPercent.innerText = '100%';
+        if (progressStatus) progressStatus.innerText = 'Done!';
+
+        setTimeout(function() {
+          if (syncingState) syncingState.style.display = 'none';
+          if (successState) successState.style.display = 'flex';
+          if (successMsg) successMsg.innerText = 'Successfully imported ' + totalRows + ' items!';
+
+          // Clear settings file selection state
+          window._parsedCSVRows = null;
+          window._isCSVMode = false;
+          var settingsStatus = document.getElementById('settings-pw-status');
+          var settingsSyncBtn = document.getElementById('settings-pw-sync-btn');
+          var fileInput = document.getElementById('settings-pw-file');
+          if (settingsStatus) settingsStatus.innerText = "No file selected";
+          if (settingsSyncBtn) settingsSyncBtn.disabled = true;
+          if (fileInput) fileInput.value = '';
+        }, 300);
+        return;
+      }
+
+      var batch = mappedRows.slice(currentIdx, currentIdx + batchSize);
+      var isFirst = (currentIdx === 0);
+      var percent = Math.min(100, Math.round((currentIdx / totalRows) * 100));
+
+      if (progressBar) progressBar.style.width = percent + '%';
+      if (progressPercent) progressPercent.innerText = percent + '%';
+      if (progressStatus) {
+        progressStatus.innerText = 'Uploaded ' + currentIdx + ' of ' + totalRows + ' items...';
+      }
+
+      window.API.rpc('importGearBatch', targetHeaders, batch, isFirst)
+        .then(function() {
+          currentIdx += batchSize;
+          uploadNextBatch();
+        })
+        .catch(function(err) {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast('Import failed at item ' + currentIdx + ': ' + ((err && err.message) || err), 'error');
+          globalCloseImportDialog();
+        });
+    }
+
+    uploadNextBatch();
+  } else {
+    var inputData = (window._packWizardFileData || '').trim();
+    if (!inputData) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Please select a file first.', 'error');
+      globalCloseImportDialog();
+      return;
+    }
+
+    if (progressBar) progressBar.style.width = '50%';
+    if (progressPercent) progressPercent.innerText = '50%';
+    if (progressStatus) {
+      progressStatus.innerText = 'Syncing JSON data...';
+    }
+
+    var handleSuccess = function(msg) {
+      if (progressBar) progressBar.style.width = '100%';
+      if (progressPercent) progressPercent.innerText = '100%';
+
+      setTimeout(function() {
+        if (syncingState) syncingState.style.display = 'none';
+        if (successState) successState.style.display = 'flex';
+        if (successMsg) successMsg.innerText = msg;
+
+        window._packWizardFileData = '';
+        var settingsStatus = document.getElementById('settings-pw-status');
+        var settingsSyncBtn = document.getElementById('settings-pw-sync-btn');
+        var fileInput = document.getElementById('settings-pw-file');
+        if (settingsStatus) settingsStatus.innerText = "No file selected";
+        if (settingsSyncBtn) settingsSyncBtn.disabled = true;
+        if (fileInput) fileInput.value = '';
+      }, 300);
+    };
+
+    var handleFailure = function(err) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast('Sync failed: ' + err.message, 'error');
+      globalCloseImportDialog();
+    };
+
+    window.API.rpc('importFullPackWizardLibrary', inputData)
+      .then(handleSuccess)
+      .catch(handleFailure);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 5. globalDeleteGearItem — delete a gear item from the library
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalDeleteGearItem(itemName, btnEl, event) {
+  if (event) event.stopPropagation();
+
+  var runDelete = function() {
+    var row = btnEl.closest('.agm-gear-row');
+    if (row) {
+      row.style.opacity = '0.4';
+      row.style.pointerEvents = 'none';
+    }
+
+    // Show modal loading overlay for consistency with the Pack List Optimizer
+    if (typeof window.globalShowActionOverlay === 'function') {
+      window.globalShowActionOverlay('\uD83D\uDDD1\uFE0F Deleting "' + itemName + '"...', 'agm-delete-loading-overlay');
+    }
+
+    window.API.rpc('deleteGearItemServer', itemName)
+      .then(function() {
+        if (typeof window.globalHideActionOverlay === 'function') {
+          window.globalHideActionOverlay('agm-delete-loading-overlay');
+        }
+        var groupWrapper = null;
+        if (row) {
+          groupWrapper = row.closest('.agm-category-group-wrapper');
+          row.remove();
+        }
+        console.log("Deleted " + itemName);
+        window.invalidateAllGearCache();
+
+        if (groupWrapper) {
+          var remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
+          if (remainingRows.length === 0) {
+            groupWrapper.style.display = 'none';
+          } else {
+            var countSpan = groupWrapper.querySelector('h3 span');
+            if (countSpan) {
+              countSpan.textContent = remainingRows.length;
+            }
+          }
+        }
+
+        window.globalFilterGearTable();
+        window.globalUpdateBulkBarState();
+      })
+      .catch(function(err) {
+        if (typeof window.globalHideActionOverlay === 'function') {
+          window.globalHideActionOverlay('agm-delete-loading-overlay');
+        }
+        console.error("Failed to delete " + itemName + ": " + ((err && err.message) || err));
+        if (row) {
+          row.style.opacity = '1';
+          row.style.pointerEvents = 'auto';
+        }
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Failed to delete item: ' + ((err && err.message) || err), 'error');
+      });
+  };
+
+  if (typeof window.globalShowDeleteConfirmModal === 'function') {
+    window.globalShowDeleteConfirmModal({
+      title: 'Delete this item?',
+      message: '"' + itemName + '" will be removed from your gear library. This action cannot be undone.',
+      items: [{ name: itemName, emoji: '\uD83D\uDCE6' }],
+      confirmLabel: 'Delete',
+      onConfirm: runDelete
+    });
+  } else if (confirm('Are you sure you want to delete "' + itemName + '" from the gear library?')) {
+    runDelete();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 6. globalOpenGcDrawer — open the gear closet detail drawer
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalOpenGcDrawer(rowEl) {
+  var doc = window.globalGetActiveDocument();
+  var drawer = doc.getElementById('gc-drawer');
+  if (!drawer) return;
+
+  var name = rowEl.getAttribute('data-name');
+  var brand = rowEl.getAttribute('data-brand');
+  var category = rowEl.getAttribute('data-category');
+  var weight = parseFloat(rowEl.getAttribute('data-weight')) || 0;
+  var desc = rowEl.getAttribute('data-desc');
+  var imgUrl = rowEl.getAttribute('data-img');
+  var price = rowEl.getAttribute('data-price') || '';
+  var weightType = parseInt(rowEl.getAttribute('data-weight-type')) || 0;
+  var itemId = rowEl.getAttribute('data-id') || '';
+
+  var gcdName = drawer.querySelector('#gcd-name');
+  var gcdBrand = drawer.querySelector('#gcd-brand');
+  var gcdWeight = drawer.querySelector('#gcd-weight');
+  var gcdCat = drawer.querySelector('#gcd-cat');
+  var gcdType = drawer.querySelector('#gcd-type');
+  var gcdPrice = drawer.querySelector('#gcd-price');
+  var gcdDesc = drawer.querySelector('#gcd-desc');
+  var gcdImg = drawer.querySelector('#gcd-img');
+
+  var weightUnit = _getCurrentWeightUnit();
+
+  if (gcdName) gcdName.textContent = name;
+  if (gcdBrand) gcdBrand.textContent = brand || 'No Brand';
+  if (gcdWeight) {
+    if (weightUnit === 'oz') {
+      gcdWeight.textContent = (weight * 0.035274).toFixed(1) + ' oz';
+    } else {
+      gcdWeight.textContent = weight + ' g';
+    }
+  }
+  if (gcdCat) gcdCat.textContent = category || 'Other';
+  if (gcdType) {
+    var typeLabel = weightType === 1 ? 'Worn \uD83D\uDC55' : weightType === 2 ? 'Consumable \uD83C\uDF76' : 'Pack \uD83C\uDF92';
+    gcdType.textContent = typeLabel;
+  }
+  if (gcdPrice) gcdPrice.textContent = price ? '$' + parseFloat(price).toFixed(2) : '--';
+  if (gcdDesc) gcdDesc.textContent = desc || 'No description available.';
+  if (gcdImg) {
+    if (imgUrl) {
+      gcdImg.innerHTML = '<img src=\"' + imgUrl + '\" style=\"max-width:100%; max-height:100%; border-radius:8px;\">';
+    } else {
+      gcdImg.innerHTML = '\uD83D\uDCE6';
+    }
+  }
+
+  var editBtn = drawer.querySelector('#gcd-edit');
+  var deleteBtn = drawer.querySelector('#gcd-delete');
+
+  if (editBtn) {
+    editBtn.onclick = function() {
+      window.globalCloseGcDrawer();
+      window.globalShowEditGearModal(itemId);
+    };
+  }
+  if (deleteBtn) {
+    deleteBtn.onclick = function() {
+      if (confirm('Delete this item?')) {
+        window.globalCloseGcDrawer();
+        window.globalDeleteGearItem(itemId);
+      }
+    };
+  }
+
+  drawer.style.display = 'flex';
+  drawer.setAttribute('aria-hidden', 'false');
+  rowEl.setAttribute('aria-expanded', 'true');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 7. globalCloseGcDrawer
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalCloseGcDrawer() {
+  var doc = window.globalGetActiveDocument();
+  var drawer = doc.getElementById('gc-drawer');
+  if (drawer) {
+    drawer.style.display = 'none';
+    drawer.setAttribute('aria-hidden', 'true');
+    var expandedRow = doc.querySelector('.agm-gear-row[aria-expanded="true"]');
+    if (expandedRow) expandedRow.setAttribute('aria-expanded', 'false');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Bridge: set on window for onclick handlers
+// ═══════════════════════════════════════════════════════════════════════════
+if (typeof window !== 'undefined') {
+  window.globalShowImportDialog = globalShowImportDialog;
+  window.globalCloseImportDialog = globalCloseImportDialog;
+  window.globalCloseImportDialogAndReload = globalCloseImportDialogAndReload;
+  window.globalTriggerSyncFromModal = globalTriggerSyncFromModal;
+  window.globalDeleteGearItem = globalDeleteGearItem;
+  window.globalOpenGcDrawer = globalOpenGcDrawer;
+  window.globalCloseGcDrawer = globalCloseGcDrawer;
+}

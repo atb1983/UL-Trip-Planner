@@ -480,7 +480,13 @@ function stripEsmKeywords(content) {
       if (line[j] === '}') closeBraces++;
     }
     // Close before open so `} else {` doesn't underflow depth.
-    depth = Math.max(0, depth - closeBraces);
+    // Track excess close braces that exceed current depth — these
+    // get applied AFTER openBraces so balanced lines (e.g. template
+    // literals with `${...}`) produce net-zero depth change even
+    // when current depth < closeBraces on that line.
+    const effectiveClose = Math.min(closeBraces, depth);
+    depth -= effectiveClose;
+    const excessClose = closeBraces - effectiveClose;
 
     // Only strip import/export at top level (depth === 0)
     if (depth === 0) {
@@ -500,6 +506,7 @@ function stripEsmKeywords(content) {
     }
 
     depth += openBraces;
+    depth = Math.max(0, depth - excessClose);
     out.push(line);
   }
   return out.join('\n');

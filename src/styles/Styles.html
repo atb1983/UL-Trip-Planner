@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-21T10:10:15.864Z
+  Generated: 2026-07-21T13:21:48.373Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -3413,126 +3413,1068 @@ whether `.mission-card-compact` is on or off. The matching
   * identically. Keep this block in sync with proposal/dashboard_mockup.html. */
 
 /* ==========================================================================
-   WIDGETS & OVERVIEW WIDGETS RESKIN (Modern Glassmorphic Visual Upgrade)
+   GEAR CLOSET -- Weight Summary Strip (mockup Panel 4)
+   ========================================================================== */
+.gc-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.gc-sum-cell {
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--border-mockup);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.gc-sum-cell.total {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.08), rgba(16, 185, 129, 0.05));
+  border-color: rgba(6, 182, 212, 0.25);
+}
+
+.gc-sum-k {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gc-sum-v {
+  font-family: 'Sora', 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.gc-sum-n {
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+.gc-wt-badge {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.4px;
+}
+
+.gc-wt-badge.pack {
+  background: rgba(6, 182, 212, 0.12);
+  color: var(--accent);
+}
+
+.gc-wt-badge.worn {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--success);
+}
+
+.gc-wt-badge.consumable {
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--warning);
+}
+
+.gc-empty-state,
+.sheet-empty-state {
+  padding: 60px 20px;
+  text-align: center;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.015);
+  border-radius: 14px;
+  border: 2px dashed rgba(255, 255, 255, 0.06);
+  margin: 20px;
+}
+
+.gc-empty-state h3,
+.sheet-empty-state h3 {
+  font-family: 'Sora', 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 18px;
+  color: var(--text-primary);
+  margin: 12px 0 8px;
+}
+
+.gc-empty-state p,
+.sheet-empty-state p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 0 0 16px;
+  max-width: 400px;
+  line-height: 1.5;
+}
+</style>
+
+<!-- ── gear-reskin ──────────────────────────────────── -->
+<style>
+/* ==========================================================================
+   GEAR OPTIMIZER & GEAR CLOSET RESKIN (Modern Glassmorphic Visual Upgrade)
+   --------------------------------------------------------------------------
+   Applies the dashboard mockup's glassmorphic design language to the
+   gear optimizer rules table, gear closet inventory, swap dialog,
+   import dialog, and all gear-related subviews/dialogs.
+
+   Reference: proposal/dashboard_mockup.html - Panel 4 (Gear Closet) +
+   Panel 5 (Gear Optimizer).  Uses var(--accent) / var(--glass) /
+   var(--border-mockup) design tokens already defined in _tokens.css.
    ========================================================================== */
 
-[data-widget],
-.ov-card {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.78) 0%, rgba(10, 15, 28, 0.88) 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+/* -- Shared glass surface ------------------------------------------------- */
+#all-gear-manager-root,
+#logic-manager-root,
+.rail-sheet-body,
+#gear-optimizer-rules-container {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.55) 0%, rgba(7, 10, 19, 0.75) 100%) !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.04) !important;
+}
+
+/* ==========================================================================
+   GEAR OPTIMIZER -- Rules Table
+   ========================================================================== */
+
+/* -- Optimizer tab bar ---------------------------------------------------- */
+.glm-tab-bar {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.20);
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  margin-bottom: 14px;
+}
+
+.glm-tab-btn {
+  padding: 6px 14px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  background: transparent;
+  border: none;
+}
+
+.glm-tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.glm-tab-btn.active {
+  background: rgba(6, 182, 212, 0.18);
+  color: var(--accent);
+  box-shadow: 0 2px 8px rgba(6, 182, 212, 0.15);
+}
+
+.glm-tab-btn:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+/* -- Hint banner ---------------------------------------------------------- */
+.go-hint,
+.glm-info-banner {
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: rgba(6, 182, 212, 0.06);
+  border: 1px solid rgba(6, 182, 212, 0.18);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+
+.go-hint b,
+.glm-info-banner b {
+  color: var(--text-primary);
+}
+
+/* -- Rules table container ------------------------------------------------ */
+.logic-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+}
+
+.logic-table thead th {
+  text-align: left;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  padding: 11px 12px;
+  background: rgba(0, 0, 0, 0.30);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.logic-table thead th:first-child {
+  border-top-left-radius: 12px;
+}
+
+.logic-table thead th:last-child {
+  border-top-right-radius: 12px;
+}
+
+.logic-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  transition: background 0.12s ease;
+}
+
+.logic-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.logic-row:hover {
+  background: rgba(6, 182, 212, 0.06) !important;
+}
+
+.logic-row td {
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+
+/* -- Activity badges ------------------------------------------------------ */
+.badge-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.3px;
+}
+
+/* -- Temperature badges --------------------------------------------------- */
+.badge-temp {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 11px;
+}
+
+/* -- Rule gear cells (tuneable-gear-item) --------------------------------- */
+.tuneable-gear-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 92px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+  transition: border-color 0.12s, background 0.12s, transform 0.12s;
+  text-decoration: none !important;
+}
+
+.tuneable-gear-item:hover {
+  border-color: rgba(6, 182, 212, 0.6);
+  background: rgba(6, 182, 212, 0.12);
+  transform: translateY(-1px);
+}
+
+.tuneable-gear-item:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+.tuneable-gear-item .gear-action-icons {
+  opacity: 0;
+  transition: opacity 0.12s;
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.tuneable-gear-item:hover .gear-action-icons {
+  opacity: 1;
+}
+
+.tuneable-gear-item .gear-delete-btn {
+  color: var(--critical);
+  font-weight: 800;
+  margin-left: 4px;
+}
+
+.tuneable-gear-item .gear-add-item-btn {
+  color: var(--success);
+  font-weight: 800;
+}
+
+/* -- Select row checkboxes ------------------------------------------------ */
+.glm-select-all-checkbox,
+.glm-row-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* -- Loadout badge -------------------------------------------------------- */
+.badge-loadout {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 11px;
+}
+
+/* -- Filter selects in table headers -------------------------------------- */
+.logic-table thead th select {
+  background: rgba(0, 0, 0, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 8px;
+  padding: 4px 8px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  width: auto;
+  margin-top: 2px;
+}
+
+.logic-table thead th select:focus {
+  border-color: var(--accent);
+}
+
+/* -- Stats bar (results counter) ------------------------------------------ */
+.glm-stats-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(0, 0, 0, 0.20);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.glm-stats-bar .glm-count {
+  font-family: 'Sora', 'Outfit', sans-serif;
+  font-weight: 850;
+  color: var(--accent);
+}
+
+/* -- Bulk actions bar ----------------------------------------------------- */
+.glm-bulk-bar,
+#glm-bulk-actions-bar,
+.agm-bulk-bar,
+#agm-bulk-actions-bar {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(6, 182, 212, 0.08);
+  border: 1px solid rgba(6, 182, 212, 0.22);
+  border-radius: 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.glm-bulk-bar.open,
+.agm-bulk-bar.open {
+  display: flex;
+}
+
+.glm-bulk-count,
+.agm-bulk-count {
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.glm-bulk-actions,
+.agm-bulk-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* -- Onboarding / empty state --------------------------------------------- */
+.glm-onboarding-overlay {
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.6) 0%, rgba(7, 10, 19, 0.85) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5) !important;
+}
+
+.glm-onboarding-overlay button {
+  font-family: 'Inter', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 10px 20px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  width: auto;
+}
+
+/* ==========================================================================
+   GEAR CLOSET -- Master Inventory
+   ========================================================================== */
+
+/* -- Gear closet table rows ----------------------------------------------- */
+.agm-gear-row {
+  cursor: pointer;
+  transition: background 0.12s ease;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.agm-gear-row:hover td {
+  background: rgba(6, 182, 212, 0.05) !important;
+}
+
+.agm-gear-row:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+.agm-gear-row td {
+  padding: 10px 12px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+/* -- Category group wrapper ----------------------------------------------- */
+.agm-category-group-wrapper {
+  background: rgba(255, 255, 255, 0.015);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.agm-category-group-wrapper h3 {
+  font-family: 'Sora', 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 13px;
+  padding: 10px 14px;
+  color: var(--text-primary);
+  background: rgba(0, 0, 0, 0.20);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.5px;
+}
+
+.agm-category-group-wrapper h3 .agm-cat-count {
+  font-size: 10px;
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+/* -- Category tag badges -------------------------------------------------- */
+.agm-cat-tag {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+/* -- Weight type badges --------------------------------------------------- */
+.agm-wt-badge {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.4px;
+}
+
+.agm-wt-badge.pack,
+.agm-wt-badge[data-weight-type="0"] {
+  background: rgba(6, 182, 212, 0.12);
+  color: var(--accent);
+}
+
+.agm-wt-badge.worn,
+.agm-wt-badge[data-weight-type="1"] {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--success);
+}
+
+.agm-wt-badge.consumable,
+.agm-wt-badge[data-weight-type="2"] {
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--warning);
+}
+
+/* -- Unit toggle buttons -------------------------------------------------- */
+.agm-unit-btn {
+  padding: 5px 10px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.agm-unit-btn.active-unit {
+  background: rgba(6, 182, 212, 0.15);
+  border-color: rgba(6, 182, 212, 0.3);
+  color: var(--accent);
+}
+
+/* -- Settings panel ------------------------------------------------------- */
+#agm-settings-column {
+  background: rgba(7, 10, 19, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.agm-settings-hidden {
+  display: none;
+}
+
+/* -- Drawer --------------------------------------------------------------- */
+#gc-drawer {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 16px !important;
   backdrop-filter: blur(20px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
-  box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08) !important;
-  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease, border-color 0.25s ease !important;
-  position: relative !important;
-  overflow: hidden !important;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5), 0 0 24px rgba(6, 182, 212, 0.08) !important;
 }
 
-[data-widget]::before,
-.ov-card::before {
-  content: '' !important;
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  height: 3px !important;
-  background: linear-gradient(90deg, var(--card-accent, #06b6d4) 0%, rgba(255, 255, 255, 0.25) 50%, transparent 100%) !important;
-  border-radius: 16px 16px 0 0 !important;
-  opacity: 0.85 !important;
-  transition: opacity 0.25s ease, height 0.25s ease !important;
+#gc-drawer h3,
+#gc-drawer #gcd-name {
+  font-family: 'Sora', 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 16px;
+  color: var(--text-primary);
 }
 
-[data-widget]:hover,
-.ov-card:hover {
-  transform: translateY(-3px) scale(1.005) !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
-  box-shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.55), 0 0 24px -4px var(--card-accent, rgba(6, 182, 212, 0.35)), inset 0 1px 1px rgba(255, 255, 255, 0.15) !important;
+#gc-drawer #gcd-weight {
+  font-family: 'Sora', monospace;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--accent);
 }
 
-[data-widget]:hover::before,
-.ov-card:hover::before {
-  opacity: 1 !important;
-  height: 3.5px !important;
+#gc-drawer #gcd-cat {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
 }
 
-/* Headings and Titles */
-.ov-card-title,
-[data-widget] h3,
-[data-widget] .widget-header-title {
-  font-family: 'Sora', 'Outfit', sans-serif !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.8px !important;
-  text-transform: uppercase !important;
-  color: #f8fafc !important;
+/* ==========================================================================
+   LOGIC TUNER MODAL (Swap / Add Item / New Rule)
+   ========================================================================== */
+
+/* -- Panel ---------------------------------------------------------------- */
+.ltm-panel,
+#smc-logic-tuner .ltm-panel {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.96) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 16px !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;
+  overflow: hidden;
 }
 
-/* Overview Card Action buttons */
-.ov-card .ov-open-link,
-[data-widget] .ov-open-link,
-[data-widget] .btn-widget-action {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+/* -- Header --------------------------------------------------------------- */
+.ltm-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ltm-title {
+  font-family: 'Sora', 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.ltm-subtitle {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.ltm-layer-pill {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: rgba(6, 182, 212, 0.15);
+  color: var(--accent);
+  letter-spacing: 0.5px;
+}
+
+/* -- Close / fullscreen buttons ------------------------------------------- */
+.ltm-close-btn,
+.ltm-fullscreen-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.12s ease;
+}
+
+.ltm-close-btn:focus-visible,
+.ltm-fullscreen-btn:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+.ltm-close-btn:hover,
+.ltm-fullscreen-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* -- Body ----------------------------------------------------------------- */
+.ltm-body {
+  padding: 16px 20px;
+}
+
+/* -- Compare blocks (Current vs New) -------------------------------------- */
+.ltm-compare-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ltm-compare-block {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+  min-height: 80px;
+}
+
+.ltm-compare-current {
+  border-color: rgba(255, 255, 255, 0.06);
+  opacity: 0.85;
+}
+
+.ltm-compare-new {
+  border-color: rgba(6, 182, 212, 0.25);
+  background: rgba(6, 182, 212, 0.06);
+}
+
+.ltm-compare-label {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-tertiary);
+  margin-bottom: 6px;
+}
+
+.ltm-compare-value {
+  font-family: 'Sora', 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.ltm-compare-value-new {
+  color: var(--accent);
+}
+
+.ltm-compare-arrow {
+  font-size: 20px;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+/* -- Search wrap ---------------------------------------------------------- */
+.ltm-search-wrap {
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.ltm-search-input {
+  width: 100%;
+  padding: 10px 36px 10px 36px !important;
+  background: rgba(0, 0, 0, 0.30) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 10px !important;
-  color: var(--accent, #06b6d4) !important;
-  font-family: 'Sora', sans-serif !important;
-  font-weight: 700 !important;
+  color: var(--text-primary) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  outline: none !important;
+  margin-top: 0 !important;
+}
+
+.ltm-search-input:focus {
+  border-color: var(--accent) !important;
+  background: rgba(6, 182, 212, 0.06) !important;
+}
+
+.ltm-search-input:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+.ltm-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.ltm-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px;
+}
+
+/* -- Magic / best button -------------------------------------------------- */
+.ltm-magic-btn {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(59, 130, 246, 0.15)) !important;
+  border: 1px solid rgba(6, 182, 212, 0.35) !important;
+  color: var(--accent) !important;
+  font-weight: 800 !important;
   font-size: 11px !important;
   padding: 8px 14px !important;
-  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+  border-radius: 10px !important;
   cursor: pointer !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 6px !important;
+  transition: all 0.12s ease !important;
+  width: auto !important;
+  margin-top: 0 !important;
 }
 
-.ov-card .ov-open-link:hover,
-[data-widget] .ov-open-link:hover,
-[data-widget] .btn-widget-action:hover {
-  background: linear-gradient(135deg, var(--card-accent, rgba(6, 182, 212, 0.22)), rgba(59, 130, 246, 0.18)) !important;
-  border-color: var(--accent, #06b6d4) !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 14px var(--card-accent, rgba(6, 182, 212, 0.3)) !important;
+.ltm-magic-btn:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+.ltm-magic-btn:hover {
+  background: rgba(6, 182, 212, 0.28) !important;
+  border-color: rgba(6, 182, 212, 0.5) !important;
+  box-shadow: 0 4px 16px rgba(6, 182, 212, 0.25) !important;
   transform: translateY(-1px) !important;
 }
 
-/* Badges & Chips */
-.ov-badge,
-[data-widget] .badge {
-  border-radius: 99px !important;
-  font-family: 'Sora', sans-serif !important;
-  font-weight: 800 !important;
-  font-size: 9.5px !important;
-  letter-spacing: 0.6px !important;
-  padding: 3px 9px !important;
-  text-transform: uppercase !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+/* -- Alternatives list ---------------------------------------------------- */
+.ltm-list-wrap {
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.15);
 }
 
-/* Score Dial Reskin */
-.ov-score-dial {
-  background: radial-gradient(circle at center, rgba(6, 182, 212, 0.18) 0%, transparent 70%) !important;
-  border-radius: 50% !important;
-  box-shadow: 0 0 20px rgba(6, 182, 212, 0.25) !important;
+.ltm-list {
+  display: flex;
+  flex-direction: column;
 }
 
-/* WAM trigger ⋯ button styling upgrade */
-.wam-trigger {
-  background: rgba(15, 23, 42, 0.75) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 8px !important;
-  color: #94a3b8 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
-  transition: all 0.2s ease !important;
+.ltm-list-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+  font-size: 12px;
+  color: var(--text-primary);
 }
 
-.wam-trigger:hover,
-.wam-open .wam-trigger {
-  background: var(--accent, #06b6d4) !important;
-  color: #090d16 !important;
-  border-color: #38bdf8 !important;
-  box-shadow: 0 0 14px rgba(6, 182, 212, 0.5) !important;
+.ltm-list-item:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+.ltm-list-item:hover {
+  background: rgba(6, 182, 212, 0.08);
+}
+
+.ltm-list-item .ltm-item-weight {
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-left: auto;
+}
+
+/* -- Footer --------------------------------------------------------------- */
+.ltm-footer {
+  padding: 12px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ltm-btn {
+  padding: 8px 18px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  border: none;
+  font-family: inherit;
+  width: auto;
+  margin-top: 0;
+}
+
+.ltm-btn-save {
+  background: linear-gradient(135deg, #06b6d4, #0891b2);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(6, 182, 212, 0.3);
+}
+
+.ltm-btn-save:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(6, 182, 212, 0.4);
+}
+
+.ltm-btn-cancel {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary);
+}
+
+.ltm-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+/* ==========================================================================
+   IMPORT DIALOG (Gear Library Import Modal)
+   ========================================================================== */
+#import-modal-overlay,
+#gear-import-modal-overlay {
+  background: rgba(5, 7, 16, 0.85) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+.import-modal-card,
+#import-modal-card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 16px !important;
+  padding: 24px !important;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65) !important;
+  color: var(--text-primary) !important;
+}
+
+.import-modal-card h3 {
+  font-family: 'Sora', 'Outfit', sans-serif;
+  font-weight: 850;
+  font-size: 16px;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.import-modal-card button {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  width: auto;
+  margin-top: 0;
+}
+
+/* ==========================================================================
+   DELETE CONFIRM DIALOG
+   ========================================================================== */
+.delete-confirm-overlay,
+[data-delete-confirm-overlay] {
+  background: rgba(5, 7, 16, 0.85) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+.delete-confirm-card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important;
+  border: 1px solid rgba(239, 68, 68, 0.15) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65), 0 0 24px rgba(239, 68, 68, 0.08) !important;
+}
+
+/* ==========================================================================
+   SEARCH INPUTS (shared across gear views)
+   ========================================================================== */
+#logic-search,
+.agm-search,
+.gc-search {
+  background: rgba(0, 0, 0, 0.30) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 10px !important;
+  padding: 9px 14px !important;
+  color: var(--text-primary) !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  outline: none !important;
+}
+
+#logic-search:focus,
+.agm-search:focus,
+.gc-search:focus {
+  border-color: var(--accent) !important;
+  background: rgba(6, 182, 212, 0.06) !important;
+}
+
+#logic-search:focus-visible,
+.gc-search:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   LOADING SPINNERS
+   ========================================================================== */
+#logic-manager-root .spinner-ring,
+#all-gear-manager-root .spinner-ring,
+#glm-loading-spinner,
+#agm-loading-spinner {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+#glm-loading-spinner:not(.hidden) .spinner-ring,
+#agm-loading-spinner:not(.hidden) .spinner-ring,
+.spinner-ring:not(.hidden) {
+  border-top-color: var(--accent);
+}
+
+/* ==========================================================================
+   GENERAL BUTTON RESETS (within gear views)
+   ========================================================================== */
+#all-gear-manager-root button,
+#logic-manager-root button,
+.ltm-panel button {
+  font-family: 'Inter', sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+#all-gear-manager-root button.primary,
+#logic-manager-root button.primary,
+.ltm-panel button.primary {
+  background: linear-gradient(135deg, #06b6d4, #0891b2);
+  color: #fff;
+  border: none;
+  box-shadow: 0 4px 14px rgba(6, 182, 212, 0.25);
+}
+
+#all-gear-manager-root button.primary:hover,
+#logic-manager-root button.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(6, 182, 212, 0.35);
+}
+
+#all-gear-manager-root button.danger,
+#logic-manager-root button.danger {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: var(--critical);
+}
+
+#all-gear-manager-root button.danger:hover,
+#logic-manager-root button.danger:hover {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+/* ==========================================================================
+   SUB-DIALOGS & OVERLAYS (CSV progress, bulk loading, gear preview)
+   ========================================================================== */
+#glm-csv-progress-overlay,
+#glm-bulk-loading-overlay,
+.glm-action-overlay,
+#agm-delete-loading-overlay,
+#glm-add-rule-loading-overlay {
+  background: rgba(5, 7, 16, 0.85) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+#glm-csv-progress-overlay > div,
+#glm-bulk-loading-overlay > div,
+.glm-action-overlay > div,
+#agm-delete-loading-overlay > div,
+#glm-add-rule-loading-overlay > div {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 28, 0.95) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logic-row,
+  .agm-gear-row,
+  .tuneable-gear-item,
+  .ltm-list-item,
+  .glm-tab-btn,
+  .agm-unit-btn,
+  #all-gear-manager-root button,
+  #logic-manager-root button,
+  .ltm-magic-btn,
+  .ltm-btn {
+    transition: none !important;
+  }
 }
 </style>
 
