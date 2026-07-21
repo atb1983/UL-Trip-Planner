@@ -151,5 +151,6 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       get overlayLayerCache() { return overlayLayerCache; },
       get overlayState() { return overlayState; },
     };
+    window.ensureLeaflet = ensureLeaflet;
   })();
 }

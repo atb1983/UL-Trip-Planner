@@ -48,7 +48,7 @@ function _escG(s) {
 function _gearOptimizerPanelBuildBodyHtml(props) {
   var backBar = '';
   if (props && props.designingContext === true) {
-    backBar = '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 0 8px 0;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="gear-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
+    backBar = '<div data-td-designing-context="1" style="background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.35);padding:10px 14px;margin-bottom:12px;border-radius:10px;display:flex;align-items:center;gap:8px;"><button type="button" id="gear-panel-back-to-td" style="background:transparent;border:none;color:#c084fc;cursor:pointer;font-size:12px;font-weight:800;padding:0;font-family:\'Outfit\',sans-serif;">← Back to Trip Designer</button></div>';
   }
 
   // 1. Build stats data
@@ -72,58 +72,82 @@ function _gearOptimizerPanelBuildBodyHtml(props) {
     }
   } catch (_) {}
 
+  var catKeys = Object.keys(categories);
   var statsHtml = '';
+
   if (totalItems > 0) {
-    // Mockup-parity: mini-stats headline (Items / Weight / Categories).
-    var catKeys = Object.keys(categories);
-    statsHtml += '<div class="mini-section"><div class="mini-stats">'
-      + '<div class="mini-stat"><div class="v">' + totalItems + '</div><div class="l">Items</div></div>'
-      + '<div class="mini-stat"><div class="v">' + (totalWeight / 1000).toFixed(1) + '<span style="font-size:10px;color:var(--text-tertiary);">kg</span></div><div class="l">Total weight</div></div>'
-      + '<div class="mini-stat"><div class="v">' + catKeys.length + '</div><div class="l">Categories</div></div>'
-      + '</div></div>';
-    // Category breakdown as bar-rows (share of closet), like the mockup's
-    // "Rule match rate" section.
+    statsHtml += '<div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:14px;">'
+      + '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">'
+      + '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + totalItems + '</div>'
+      + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Items</div>'
+      + '</div>'
+      + '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">'
+      + '<div style="font-size:16px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + (totalWeight / 1000).toFixed(1) + ' <span style="font-size:10px;color:var(--text-secondary,#94a3b8);">kg</span></div>'
+      + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Total Weight</div>'
+      + '</div>'
+      + '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">'
+      + '<div style="font-size:16px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">' + catKeys.length + '</div>'
+      + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Categories</div>'
+      + '</div>'
+      + '</div>';
+
     if (catKeys.length) {
-      // Sort categories by count desc for a meaningful ranking.
       catKeys.sort(function (a, b) { return categories[b] - categories[a]; });
-      statsHtml += '<div class="mini-section"><div class="mini-h"><span>Closet by category</span></div>';
+      statsHtml += '<div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:12px;padding:14px;margin-bottom:14px;">'
+        + '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;">Closet Breakdown</div>';
       var maxCat = categories[catKeys[0]] || 1;
-      for (var j = 0; j < Math.min(catKeys.length, 6); j++) {
+      for (var j = 0; j < Math.min(catKeys.length, 5); j++) {
         var c = catKeys[j];
         var pct = Math.round((categories[c] / maxCat) * 100);
-        statsHtml += '<div class="bar-row"><span class="bl">' + _escG(c) + '</span>'
-          + '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;"></div></div>'
-          + '<span class="bv">' + categories[c] + '</span></div>';
+        statsHtml += '<div style="margin-bottom:8px;">'
+          + '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary,#94a3b8);margin-bottom:3px;"><span style="font-weight:600;">' + _escG(c) + '</span><span style="font-weight:700;color:var(--text-primary,#f8fafc);">' + categories[c] + '</span></div>'
+          + '<div style="height:5px;border-radius:3px;background:rgba(255,255,255,0.06);overflow:hidden;"><div style="height:100%;width:' + pct + '%;border-radius:3px;background:linear-gradient(90deg,#06b6d4,#3b82f6);transition:width 0.3s;"></div></div>'
+          + '</div>';
       }
       statsHtml += '</div>';
     }
   } else {
-    statsHtml += '<div style="padding:32px 20px;text-align:center;color:#94a3b8;font-size:12px">'
-      + 'No gear in your closet yet.<br>Import gear or add items manually.</div>';
+    statsHtml += '<div style="padding:24px 16px;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;background:rgba(255,255,255,0.02);border-radius:12px;border:1px solid rgba(255,255,255,0.05);margin-bottom:14px;">'
+      + '<div style="font-size:24px;margin-bottom:6px;">🎒</div>'
+      + '<div style="font-weight:700;color:var(--text-primary,#f8fafc);">No gear in your closet yet</div>'
+      + '<div style="font-size:11px;margin-top:2px;">Import gear items or add custom packing rules below.</div></div>';
   }
 
-  // 2. Condensed wrapper
-  var condensed = '<div class="sheet-condensed">'
+  // 2. Condensed wrapper (Right Inspector Panel)
+  var condensed = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;padding:12px;">'
     + backBar
-    + '<div style="padding:16px 20px 8px">'
-    + '<div style="font-size:22px;margin-bottom:6px">⚖️</div>'
-    + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Gear Optimizer</div>'
-    + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Pack weight analysis · Enter full screen to view rules table</div></div>'
+    + '<div style="padding:14px 16px;background:linear-gradient(135deg, rgba(6,182,212,0.12) 0%, rgba(168,85,247,0.08) 100%);border:1px solid rgba(6,182,212,0.25);border-radius:14px;margin-bottom:14px;">'
+    + '<div style="display:flex;align-items:center;gap:10px;">'
+    + '<div style="width:38px;height:38px;border-radius:10px;background:rgba(6,182,212,0.2);border:1px solid rgba(6,182,212,0.35);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">⚖️</div>'
+    + '<div>'
+    + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">Gear Optimizer</div>'
+    + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Pack weight rules & auto-item swaps</div>'
+    + '</div>'
+    + '</div>'
+    + '</div>'
     + statsHtml
+    + '<div style="display:flex;flex-direction:column;gap:8px;">'
+    + '<button type="button" id="gear-optimizer-open-full" style="width:100%;padding:10px;border:1px solid rgba(6,182,212,0.4);border-radius:10px;background:linear-gradient(135deg, rgba(6,182,212,0.15), rgba(59,130,246,0.1));color:var(--accent,#06b6d4);font-size:12px;font-weight:800;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;">Open Full Rules Engine ⛶</button>'
+    + '<button type="button" onclick="window.globalAddNewLogicRulePrompt && window.globalAddNewLogicRulePrompt(\'clothing\')" style="width:100%;padding:8px;border:1px solid rgba(255,255,255,0.08);border-radius:10px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:700;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;">➕ Add Custom Packing Rule</button>'
+    + '</div>'
     + '</div>';
 
   // 3. Fullscreen wrapper
-  var fullScreen = '<div class="sheet-full-only" style="padding: 20px; height: 100%; display: flex; flex-direction: column;">'
-    + '<div style="margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">'
+  var fullScreen = '<div class="sheet-full-only" style="padding:20px;height:100%;display:flex;flex-direction:column;font-family:\'Inter\',sans-serif;">'
+    + '<div style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(15,23,42,0.8);padding:14px 18px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);">'
     + '  <div>'
-    + '    <h3 style="font-family: \'Outfit\'; font-weight: 850; font-size: 18px; margin: 0; color: #fff;">⚙️ Rules Engine Table</h3>'
-    + '    <span style="font-size: 11px; color: #94a3b8;">Interactive rules logic, thresholds, and manual swap overrides.</span>'
+    + '    <h3 style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:18px;margin:0;color:#fff;display:flex;align-items:center;gap:8px;">⚙️ Gear Logic & Rules Engine Table</h3>'
+    + '    <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Interactive rules logic, temperature thresholds, and item swap overrides.</div>'
+    + '  </div>'
+    + '  <div style="display:flex;gap:8px;">'
+    + '    <button type="button" onclick="window.globalAddNewLogicRulePrompt && window.globalAddNewLogicRulePrompt(\'clothing\')" style="background:var(--accent,#06b6d4);color:#0b0f19;border:none;padding:8px 16px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;font-family:\'Outfit\',sans-serif;">➕ New Rule</button>'
+    + '    <button type="button" onclick="window.globalImportDefaultRules && window.globalImportDefaultRules(\'all\')" style="background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.12);padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;font-family:\'Outfit\',sans-serif;">📥 Reset Defaults</button>'
     + '  </div>'
     + '</div>'
-    + '<div id="gear-optimizer-rules-container" style="flex: 1; overflow: auto; border: 1px solid var(--border-soft, rgba(255,255,255,0.08)); border-radius: 12px; background: rgba(0,0,0,0.15);">'
-    + '  <div style="padding: 40px; text-align: center; color: #94a3b8; font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 12px;">'
-    + '    <div class="spinner" style="border: 2px solid rgba(255,255,255,0.1); border-top-color: #3498db; width: 24px; height: 24px; border-radius: 50%; animation: spin 1s linear infinite;"></div>'
-    + '    <span>Fetching rules configuration from server...</span>'
+    + '<div id="gear-optimizer-rules-container" style="flex:1;overflow:auto;border:1px solid var(--border-soft,rgba(255,255,255,0.08));border-radius:12px;background:rgba(0,0,0,0.2);">'
+    + '  <div style="padding:40px;text-align:center;color:#94a3b8;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:12px;">'
+    + '    <div class="spinner" style="border:2px solid rgba(255,255,255,0.1);border-top-color:#06b6d4;width:24px;height:24px;border-radius:50%;animation:spin 1s linear infinite;"></div>'
+    + '    <span>Loading rules configuration...</span>'
     + '  </div>'
     + '</div>'
     + '</div>';
@@ -152,27 +176,51 @@ function gearOptimizerPanelMount(slotEl, props) {
         }
       } catch (err) { console.warn('[GearOptimizerPanel] back-to-td click threw:', err); }
     });
+  var openFullBtn = slotEl.querySelector('#gear-optimizer-open-full');
+  if (openFullBtn) {
+    openFullBtn.addEventListener('click', function () {
+      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+      if (wrapper) wrapper.classList.add('fullscreen');
+    });
   }
 
-  // Asynchronously load the rules list/table from server
+  // Asynchronously load the rules list/table from server with client fallback
   var rulesContainer = slotEl.querySelector('#gear-optimizer-rules-container');
   if (rulesContainer) {
     var currentActivity = (window.lastApiResult && window.lastApiResult.activity) ? window.lastApiResult.activity : 'hiking';
     var dogComing = !!(window.lastApiResult && window.lastApiResult.dogComing);
     var clientOverrides = (window.lastApiResult && window.lastApiResult.clientOverrides) ? window.lastApiResult.clientOverrides : null;
-    
-    window.API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
-      .then(function (html) {
-        if (html) {
-          rulesContainer.innerHTML = html;
-        } else {
-          rulesContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:12px;">Failed to load rules logic view.</div>';
-        }
-      })
-      .catch(function (err) {
-        console.error('[GearOptimizerPanel] getGearLogicHtml failed:', err);
-        rulesContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:12px;">Error fetching rules engine table.</div>';
-      });
+
+    function _renderRulesClientFallback() {
+      if (window.GearLogicManagerComponent && typeof window.GearLogicManagerComponent.render === 'function') {
+        try {
+          var rules = (window.GearRepository && typeof window.GearRepository.getRules === 'function') ? window.GearRepository.getRules() : [];
+          var sleepRules = (window.GearRepository && typeof window.GearRepository.getSleepRules === 'function') ? window.GearRepository.getSleepRules() : [];
+          rulesContainer.innerHTML = window.GearLogicManagerComponent.render(rules, sleepRules, dogComing);
+          return true;
+        } catch (_) {}
+      }
+      return false;
+    }
+
+    if (window.API && typeof window.API.rpc === 'function') {
+      window.API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
+        .then(function (html) {
+          if (html) {
+            rulesContainer.innerHTML = html;
+          } else if (!_renderRulesClientFallback()) {
+            rulesContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:12px;">Failed to load rules logic view.</div>';
+          }
+        })
+        .catch(function (err) {
+          console.warn('[GearOptimizerPanel] RPC getGearLogicHtml unavailable, rendering client fallback:', err);
+          if (!_renderRulesClientFallback()) {
+            rulesContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:12px;">Error fetching rules engine table.</div>';
+          }
+        });
+    } else {
+      _renderRulesClientFallback();
+    }
   }
 }
 

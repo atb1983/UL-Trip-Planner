@@ -202,6 +202,15 @@
         } catch (err) { console.warn('[GearClosetPanel] open-full click threw:', err); }
       });
     }
+
+    var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+    if (wrapper && wrapper.classList.contains('fullscreen')) {
+      try {
+        if (typeof window.globalOpenGearClosetInline === 'function') {
+          window.globalOpenGearClosetInline();
+        }
+      } catch (_) {}
+    }
   }
 
   var GearClosetPanel = {

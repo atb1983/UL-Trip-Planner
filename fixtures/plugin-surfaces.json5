@@ -382,7 +382,9 @@
         { mode: 'dashboard', tab: 'map', label: 'Map' },
         { mode: 'deployed',  tab: 'map', label: 'Route Map' },
       ],
-      widget: [],
+      widget: [
+        { slot: 'slot-map', span: 2, tint: 'cyan', label: 'Map Preview', focus: ['first-time', 'returning', 'active'] },
+      ],
       active: [
         { panel: 'map', atRef: 'AT-20', dataPanelName: 'map' },
       ],
@@ -414,7 +416,10 @@
         { mode: 'designing',  tab: 'gear-optimizer', label: 'Gear Closet' },
         { mode: 'deployed',   tab: 'gear',           label: 'Gear Checklist' },
       ],
-      widget: [],
+      widget: [
+        { slot: 'slot-gear-checklist', span: 1, tint: 'emerald', label: 'Gear Checklist', focus: ['active'] },
+        { slot: 'slot-gear-closet',    span: 1, tint: 'purple',  label: 'Gear Closet',    focus: ['returning', 'active'] },
+      ],
       active: [
         { panel: 'gear', atRef: 'AT-20', dataPanelName: 'gear' },
       ],
@@ -548,7 +553,8 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-tips', span: 1, tint: 'teal', label: 'Tips', focus: ['first-time'] },
+        { slot: 'slot-tips',         span: 1, tint: 'teal',  label: 'Tips',         focus: ['first-time'] },
+        { slot: 'slot-mission-tips', span: 1, tint: 'amber', label: 'Mission Tips', focus: ['first-time', 'returning'] },
       ],
       active: [],
       designer: [],

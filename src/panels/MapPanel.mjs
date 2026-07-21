@@ -56,49 +56,41 @@ var MAP_PANEL_ID = 'map';
     var lon = home.lon != null ? home.lon : -3.9306;
     var name = home.name || 'Ciudad Real, ES';
 
-    // ── Condensed view ──
-    var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">'
-      + '<div style="padding:18px 20px 10px;">'
-      + '<div style="font-size:24px;margin-bottom:6px">🗺️</div>'
-      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif">Interactive Map</div>'
-      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px">Topographic terrain, waypoints & GPX routes</div>'
-      + '</div>';
-
-    // Mini Stats
-    html += '<div class="mini-section" style="padding:0 20px 12px;"><div class="mini-stats" style="display:flex;gap:8px;">'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + lat.toFixed(2) + '°</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Latitude</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + lon.toFixed(2) + '°</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Longitude</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">627m</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Elevation</div></div>'
-      + '</div></div>';
-
-    // Home Location card
-    html += '<div style="padding:0 20px 10px;">'
-      + '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:12px;display:flex;align-items:center;gap:12px;">'
-      + '<div style="width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);">📍</div>'
+    // ── Condensed view (Right Inspector Panel) ──
+    var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;padding:12px;">'
+      + '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px;">'
+      + '<div style="width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0;">📍</div>'
       + '<div style="flex:1;min-width:0;">'
-      + '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _escM(name) + '</div>'
-      + '<div style="font-size:11px;color:var(--accent,#06b6d4);margin-top:2px;">' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</div>'
+      + '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escM(name) + '</div>'
+      + '<div style="font-size:11px;color:var(--accent,#06b6d4);margin-top:2px;font-weight:600;">' + lat.toFixed(4) + '°, ' + lon.toFixed(4) + '° · 627m</div>'
       + '</div>'
-      + '</div></div>';
+      + '</div>'
 
-    html += '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 40px);margin:14px 20px;'
-      + 'padding:12px;border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);'
-      + 'color:var(--accent,#06b6d4);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;" '
-      + 'id="map-panel-open-full"><span style="font-size:15px">⛶</span> Open Fullscreen Map Canvas</button>'
-      + '</div>';
+      // Layer Filter Chips
+      + '<div style="margin-bottom:12px;">'
+      + '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;">'
+      + '<span class="map-chip on" style="font-size:10.5px;font-weight:700;padding:5px 10px;border-radius:20px;background:rgba(6,182,212,0.2);color:var(--accent,#06b6d4);border:1px solid rgba(6,182,212,0.35);cursor:pointer;white-space:nowrap;">🗺️ Topo</span>'
+      + '<span class="map-chip" style="font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:20px;background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);border:1px solid rgba(255,255,255,0.08);cursor:pointer;white-space:nowrap;">🛰️ Satellite</span>'
+      + '<span class="map-chip" style="font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:20px;background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);border:1px solid rgba(255,255,255,0.08);cursor:pointer;white-space:nowrap;">⛰️ Terrain</span>'
+      + '</div>'
+      + '</div>'
 
-    // ── Full-only view ──
-    html += '<div class="sheet-full-only" style="display:flex;flex-direction:column;height:100%;min-height:550px;font-family:\'Inter\',sans-serif;">'
-      + '<div style="padding:16px 20px 10px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));flex-shrink:0;">'
-      + '<div>'
-      + '<div style="font-family:\'Outfit\',sans-serif;font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc)">🗺️ Interactive Map Canvas</div>'
-      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">' + _escM(name) + ' (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')</div>'
+      + '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;'
+      + 'padding:11px;border:1px solid rgba(6,182,212,0.4);border-radius:10px;background:linear-gradient(135deg, rgba(6,182,212,0.15), rgba(59,130,246,0.1));'
+      + 'color:var(--accent,#06b6d4);font-size:12px;font-weight:800;cursor:pointer;transition:all 0.15s;font-family:\'Outfit\',sans-serif;" '
+      + 'id="map-panel-open-full">Open Full Canvas ⛶</button>'
       + '</div>'
-      + '<div style="display:flex;gap:6px;">'
-      + '<button type="button" class="btn" id="map-panel-locate-btn" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;">📍 Locate Me</button>'
+
+      // ── Full-only view ──
+      + '<div class="sheet-full-only" style="display:flex;flex-direction:column;height:100%;min-height:500px;font-family:\'Inter\',sans-serif;">'
+      + '<div style="padding:12px 18px;display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,0.85);border-bottom:1px solid rgba(255,255,255,0.08);flex-shrink:0;">'
+      + '<div style="display:flex;align-items:center;gap:10px;min-width:0;">'
+      + '<span style="font-size:16px;">📍</span>'
+      + '<div style="font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escM(name) + ' (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')</div>'
       + '</div>'
+      + '<button type="button" class="btn" id="map-panel-locate-btn" style="padding:6px 12px;border-radius:8px;font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;font-family:\'Outfit\',sans-serif;">📍 Locate Me</button>'
       + '</div>'
-      + '<div id="map-inline-container" style="flex:1;width:100%;min-height:480px;position:relative;background:#090a0f;"></div>'
+      + '<div id="map-inline-container" style="flex:1;width:100%;min-height:450px;position:relative;background:#090a0f;"></div>'
       + '</div>';
 
     return html;
@@ -137,10 +129,14 @@ var MAP_PANEL_ID = 'map';
       });
     }
 
-    if (typeof window !== 'undefined' && typeof window.globalOpenMapView === 'function') {
-      try {
-        window.globalOpenMapView(lat, lon, name);
-      } catch (_) {}
+    // Only auto-initialize map if the inspector is already in fullscreen mode
+    var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+    if (wrapper && wrapper.classList.contains('fullscreen')) {
+      if (typeof window !== 'undefined' && typeof window.globalOpenMapView === 'function') {
+        try {
+          window.globalOpenMapView(lat, lon, name);
+        } catch (_) {}
+      }
     }
   }
 
