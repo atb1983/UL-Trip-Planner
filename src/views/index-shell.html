@@ -107,6 +107,42 @@
       padding: 0;
       min-height: 100%;
     }
+
+    /* ── Font size scale ──────────────────────────────────────── */
+    html[data-font-scale="small"] body { font-size: 85%; }
+    html[data-font-scale="default"] body { font-size: 100%; }
+    html[data-font-scale="large"] body { font-size: 115%; }
+    html[data-font-scale="xlarge"] body { font-size: 130%; }
+    html[data-font-scale="xxlarge"] body { font-size: 150%; }
+
+    /* ── Color tints ──────────────────────────────────────────── */
+    html[data-color-tint="default"] { --bg: #0b0f19; }
+    html[data-color-tint="forest"] { --bg: #0d1b0f; --card: #111f14; }
+    html[data-color-tint="ocean"]  { --bg: #08101a; --card: #0e1824; }
+    html[data-color-tint="teal"]   { --bg: #0a1418; --card: #0e1c22; }
+    html[data-color-tint="slate"]  { --bg: #0f1215; --card: #16191e; }
+    html[data-color-tint="warm"]   { --bg: #141210; --card: #1c1a16; }
+    html[data-color-tint="moss"]   { --bg: #0a140d; --card: #0f1a12; }
+    html[data-color-tint="violet"] { --bg: #0f0a1a; --card: #15102a; }
+    html[data-color-tint="midnight"]{ --bg: #0d0a1a; --card: #14102a; }
+    html[data-color-tint="rose"]   { --bg: #1a0e14; --card: #22141e; }
+    html[data-color-tint="blush"]  { --bg: #1a1012; --card: #22181c; }
+    html[data-color-tint="golden"] { --bg: #1a1408; --card: #221c10; }
+    html[data-color-tint="ember"]  { --bg: #1a0e08; --card: #221410; }
+    html[data-color-tint="sunset"] { --bg: #1a0e0a; --card: #221410; }
+    /* ── New tint additions (purple, pink, yellow-ish, lighter) ── */
+    html[data-color-tint="plum"]     { --bg: #140a1e; --card: #1a1028; }
+    html[data-color-tint="lavender"] { --bg: #0e0e1e; --card: #14142a; }
+    html[data-color-tint="amethyst"] { --bg: #100e1e; --card: #16142a; }
+    html[data-color-tint="magenta"]  { --bg: #1a0818; --card: #221022; }
+    html[data-color-tint="peony"]    { --bg: #1a0e15; --card: #22141e; }
+    html[data-color-tint="coral"]    { --bg: #1a0c0e; --card: #221214; }
+    html[data-color-tint="honey"]    { --bg: #1a1608; --card: #221e10; }
+    html[data-color-tint="saffron"]  { --bg: #1a1208; --card: #221a10; }
+    html[data-color-tint="terra"]    { --bg: #14100c; --card: #1c1814; }
+    html[data-color-tint="pearl"]    { --bg: #13141a; --card: #1a1c24; }
+    html[data-color-tint="fog"]      { --bg: #141418; --card: #1c1c22; }
+    html[data-color-tint="cream"]    { --bg: #1a1814; --card: #22201c; }
   </style>
   <!-- Phase 46 9.3.D: minimal loader CSS inlined at top of <head> so the first
      paint shows the spinner without a 200-400ms FOUC window while src/styles/Styles.html
@@ -226,15 +262,9 @@
     </button>
   </div>
 
-  <!-- Phase 92: include the time-of-day backdrop OUTSIDE the dashboard
-       (and outside src/onboarding/Onboarding_Shell) so the dashboard's CSS
-       transform during step-transition animations (tabFadeIn) doesn't
-       clip the backdrop via the position:fixed / stacking-context
-       pitfall. Mounted as a sibling of Onboarding_Shell inside the
-       same #setup-view wrapper so its lifecycle is gated by the
-       dashboard's setup-view visibility. -->
+  <?!= include('src/components/TimeOfDayBackdrop'); ?>
+
   <div id="setup-view" data-region="mission-dashboard" class="hidden">
-    <?!= include('src/components/TimeOfDayBackdrop'); ?>
     <?!= include('src/onboarding/Onboarding_Shell'); ?>
   </div>
 
@@ -400,6 +430,30 @@
       // Boot stages: Booting Trip Planner (10%) → Loading workspace (20%).
       // Stage 30 ("Checking identity") is set by src/onboarding/Onboarding_Handler just before
       // its server RPC, so we don't double-update here.
+      // Restore saved font scale and color tint from localStorage
+      (function () {
+        try {
+          var savedFontScale = localStorage.getItem('pref_font_scale');
+          if (savedFontScale) document.documentElement.setAttribute('data-font-scale', savedFontScale);
+          var savedColorTint = localStorage.getItem('pref_color_tint');
+          if (savedColorTint) {
+            if (savedColorTint === 'tod') {
+              // Time of Day mode: no static tint, show the backdrop when dashboard loads
+              document.documentElement.removeAttribute('data-color-tint');
+            } else if (savedColorTint === 'unsplash') {
+              // Unsplash mode: restore the saved photo as body background
+              document.documentElement.removeAttribute('data-color-tint');
+              var savedUrl = localStorage.getItem('pref_unsplash_url') || '';
+              if (savedUrl) {
+                document.body.style.background = 'linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url(' + savedUrl + ') center/cover no-repeat fixed';
+              }
+            } else {
+              document.documentElement.setAttribute('data-color-tint', savedColorTint);
+            }
+          }
+        } catch (_) {}
+      })();
+
       document.addEventListener('DOMContentLoaded', () => {
         if (typeof globalUpdateLoader === 'function') {
           globalUpdateLoader(10, 'Booting Trip Planner', 'Loading interface…', true);
@@ -1075,6 +1129,9 @@
   <?!= include('src/panels/ActivitiesConfigPanel.mjs'); ?>
   <?!= include('src/panels/NotificationsConfigPanel.mjs'); ?>
   <?!= include('src/panels/NetworkConfigPanel.mjs'); ?>
+  <?!= include('src/panels/FontSizePanel.mjs'); ?>
+  <?!= include('src/panels/LanguagePanel.mjs'); ?>
+  <?!= include('src/panels/ColorTintPanel.mjs'); ?>
 
   /* P5.1–P5.4: register all panels with globalRightInspector. Rail clicks
      mountPanel(panelId). Must run AFTER InspectorSlot.mjs and BEFORE
@@ -1100,6 +1157,9 @@
         if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
         if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
         if (window.NetworkConfigPanel) window.globalRightInspector.registerPanel('network-config', window.NetworkConfigPanel);
+        if (window.FontSizePanel) window.globalRightInspector.registerPanel('font-size', window.FontSizePanel);
+        if (window.LanguagePanel) window.globalRightInspector.registerPanel('language', window.LanguagePanel);
+        if (window.ColorTintPanel) window.globalRightInspector.registerPanel('color-tint', window.ColorTintPanel);
       } catch (_) { /* best-effort */ }
     }
 

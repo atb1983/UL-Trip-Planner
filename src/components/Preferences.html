@@ -652,8 +652,6 @@
       } catch (e) { return 'en'; }
     })();
     const localeLabel = currentLocale === 'es' ? 'Español' : 'English';
-    const localeTargetLabel = currentLocale === 'es' ? 'English' : 'Español';
-    const localeEmoji = currentLocale === 'es' ? '🇪🇸' : '🇬🇧';
 
     return `
       <div class="pref-section pref-section--preferences" id="sec-preferences" data-section="preferences">
@@ -682,14 +680,22 @@
               </div>`
     })}
           ${renderPrefTile({
-      icon: localeEmoji,
+      icon: '🔤',
+      title: '<span data-i18n="preferences.fontSize">Font Size</span>',
+      desc: '<span data-i18n="preferences.fontSize.desc">Adjust the app text size from Small to XX-Large.</span>',
+      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="font-size" style="margin-top: 8px;"><span data-i18n="preferences.fontSize.open">⚙️ Open Font Size settings</span></button>'
+    })}
+          ${renderPrefTile({
+      icon: '🌐',
       title: '<span data-i18n="preferences.language">Language</span>',
-      desc: '<span data-i18n="preferences.language.desc">Switch the interface language. Currently: <b>' + localeLabel + '</b>. Changes apply immediately across every page.</span>',
-      extra: `<div class="pref-tile-segmented" style="margin-top: 6px;">
-              <button type="button" id="pref-locale-en" data-locale-toggle="en" class="pref-seg-btn ${currentLocale === 'en' ? 'active' : ''}" style="font-size: 11px;"><span data-i18n="preferences.language.english">🇬🇧 English</span></button>
-              <button type="button" id="pref-locale-es" data-locale-toggle="es" class="pref-seg-btn ${currentLocale === 'es' ? 'active' : ''}" style="font-size: 11px;"><span data-i18n="preferences.language.spanish">🇪🇸 Español</span></button>
-            </div>`,
-      wrapAttrs: 'data-locale-tile'
+      desc: '<span data-i18n="preferences.language.desc">Switch the interface language. Currently: <b>' + localeLabel + '</b>.</span>',
+      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="language" style="margin-top: 8px;"><span data-i18n="preferences.language.open">🌐 Change Language</span></button>'
+    })}
+          ${renderPrefTile({
+      icon: '🎨',
+      title: '<span data-i18n="preferences.colorTint">Color Tint</span>',
+      desc: '<span data-i18n="preferences.colorTint.desc">Choose a background color tint for the app.</span>',
+      extra: '<button type="button" class="pref-tile-open-btn" data-open-inspector="color-tint" style="margin-top: 8px;"><span data-i18n="preferences.colorTint.open">🎨 Choose Color Tint</span></button>'
     })}
         </div>
       </div>
@@ -1331,6 +1337,16 @@
             card.classList.add('pref-tile-saved-glow');
             setTimeout(() => card.classList.remove('pref-tile-saved-glow'), 1500);
           });
+        }
+      });
+    });
+
+    // Open-inspector buttons — open the right panel for Font Size, Language, Color Tint, etc.
+    root.querySelectorAll('[data-open-inspector]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var panelId = btn.getAttribute('data-open-inspector');
+        if (panelId && typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel(panelId);
         }
       });
     });
@@ -2686,6 +2702,9 @@
         .pref-seg-btn { background: transparent; border: none; color: var(--text-secondary, #94a3b8); padding: 8px 16px; font-size: 12px; font-weight: 700; cursor: pointer; border-radius: 6px; transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
         .pref-seg-btn:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); }
         .pref-seg-btn.active { background: rgba(6,182,212,0.16); color: #67e8f9; box-shadow: inset 0 0 0 1px rgba(6,182,212,0.45); }
+        .pref-tile-open-btn { display: inline-flex; align-items: center; gap: 6px; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.25); color: #67e8f9; padding: 7px 14px; border-radius: var(--radius-sm, 8px); font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.2s ease; white-space: nowrap; font-family: inherit; }
+        .pref-tile-open-btn:hover { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.45); transform: translateY(-1px); }
+        .pref-tile-open-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-tier-seg-btn { transition: background 0.15s ease, color 0.15s ease, filter 0.15s ease; }
         .pref-tier-seg-btn:hover { filter: brightness(1.12); }
         /* BASIC | PRO user-mode switcher — same segmented control language

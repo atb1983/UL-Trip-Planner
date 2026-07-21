@@ -254,6 +254,7 @@ export class InspectorSlot {
         widgets: '🧩', 'gear-optimizer': '⚖️',
         'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
         profile: '👤', 'set-location': '📍',
+        'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
       };
 
       if (iconEl) iconEl.textContent = ICONS[panelId] || '📋';
@@ -469,6 +470,7 @@ if (typeof window !== 'undefined') {
       widgets: '🧩', 'gear-optimizer': '⚖️',
       'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
       profile: '👤', 'set-location': '📍',
+      'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
     };
     var ICON = ICONS[panelId] || '📋';
     if (typeof window.globalShowSharedModal !== 'function') {
