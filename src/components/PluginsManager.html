@@ -438,9 +438,10 @@
       statusBadges.style.display = statusBar ? '' : 'none';
     }
 
-    // Sync sidebar plugin item visibility with their toggles.
-    if (typeof window.globalUpdateSidebarPluginVisibility === 'function') {
-      window.globalUpdateSidebarPluginVisibility();
+    // Refresh the shell rail so enabled/disabled plugins appear or disappear
+    // from the dashboard sidebar immediately (content-driven sidebar).
+    if (typeof window.globalRefreshSidebar === 'function') {
+      window.globalRefreshSidebar();
     }
 
     // Update the notification bell counter badge after every plugin-apply.

@@ -33,39 +33,76 @@
 
 // Tab catalogues — one per shell mode.
 //
-// Dashboard: high-level app nav (overview, crew, favourites, trips, gear,
-//            trip-designer, celestial, lunar, trip-history).
+// Dashboard: pinned top (Dashboard) + plugin-driven dynamic tabs +
+//            pinned bottom (Preferences). Dynamic section is assembled
+//            from the plugin catalog (window.globalGetAllPlugins) so the
+//            sidebar reflects the user's enabled plugins. Falls back to
+//            a static list when the catalog is unavailable (early boot,
+//            test envs without PluginsManager loaded).
 // Designing (trip planner): 4 form-section jump anchors.
 // Deployed (active trip):  the original 4 trip-level tabs.
-const DASHBOARD_TABS = [
-  { id: 'overview',       icon: '📊', label: 'Dashboard'       },
-  { id: 'trip-designer',  icon: '🗺️', label: 'Trip Designer'   },
+const PINNED_TOP = [
+  { id: 'overview', icon: '📊', label: 'Dashboard' },
+];
+const PINNED_BOTTOM = [
+  { id: 'preferences', icon: '⚙️', label: 'Preferences', separator: true },
+];
+const FALLBACK_DASHBOARD_TABS = [
+  { id: 'trip-designer', icon: '🗺️', label: 'Trip Designer'   },
   { id: 'crew',           icon: '👥', label: 'Crew'            },
   { id: 'favourites',     icon: '⭐', label: 'Favourites'      },
   { id: 'trips',          icon: '📋', label: 'Trips'           },
   { id: 'gear',           icon: '🎒', label: 'Gear'            },
-  // 'gear-optimizer' id matches the panel id registered with
-  // globalRightInspector (src/panels/GearOptimizerPanel.mjs) — label
-  // uses the user-facing term "Pack Optimizer" to match the legacy
-  // Onboarding_Home.html sidebar (#sidebar-pack-optimizer).
   { id: 'gear-optimizer', icon: '⚖️', label: 'Pack Optimizer'  },
   { id: 'celestial',      icon: '🌌', label: 'Celestial Outlook' },
   { id: 'lunar',          icon: '🌙', label: 'Lunar Forecast'  },
   { id: 'trip-history',   icon: '📜', label: 'Trip History'    },
   { id: 'stats',          icon: '🏆', label: 'Stats'           },
   { id: 'map',            icon: '🗺️', label: 'Map'             },
-  // 'discovery' + 'skytime' ids match their registered panels
-  // (src/panels/DiscoveryPanel.mjs / SkytimePanel.mjs). Both are in
-  // PANEL_TABS, so the dashboard-mode click handler dispatches them via
-  // globalRightInspector.mountPanel(tab.id) — no dedicated opener needed.
   { id: 'discovery',      icon: '🧭', label: 'Discovery'       },
   { id: 'skytime',        icon: '🌇', label: 'Skytime'         },
   { id: 'widgets',        icon: '🧩', label: 'Widgets'         },
-  // separator:true renders a visual <li class="rail-separator"> divider
-  // before this tab, separating "content navigation" (overview–map) from
-  // the settings tab. Preferences is always last.
-  { id: 'preferences',    icon: '⚙️', label: 'Preferences', separator: true },
 ];
+
+/**
+ * Assemble the dashboard rail tab list from the enabled plugin catalog.
+ * Falls back to FALLBACK_DASHBOARD_TABS only when the catalog is unavailable
+ * (early boot, test envs without PluginsManager loaded). When the catalog
+ * is present but all plugins are disabled, the dynamic section is empty
+ * and only PINNED_TOP + PINNED_BOTTOM remain.
+ */
+function buildDashboardTabs() {
+  const allPlugins = (typeof window.globalGetAllPlugins === 'function')
+    ? window.globalGetAllPlugins() : null;
+
+  if (!allPlugins) {
+    return [...PINNED_TOP, ...FALLBACK_DASHBOARD_TABS, ...PINNED_BOTTOM];
+  }
+
+  const tier = (typeof window.globalGetUserTier === 'function')
+    ? window.globalGetUserTier() : 'basic';
+  const userIsPro = tier === 'pro';
+  const ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+  const seen = new Set();
+  const dynamic = [];
+  for (const plugin of allPlugins) {
+    if (!plugin.surfaces || !plugin.surfaces.sidebar) continue;
+    const enabled = ls ? ls.getItem('plugin_' + plugin.id) !== 'false' : true;
+    if (!enabled) continue;
+    if (plugin.tier === 'pro' && !userIsPro) continue;
+    for (const entry of plugin.surfaces.sidebar) {
+      if (entry.mode !== 'dashboard') continue;
+      if (seen.has(entry.tab)) continue;
+      seen.add(entry.tab);
+      dynamic.push({
+        id: entry.tab,
+        icon: plugin.icon || '📌',
+        label: entry.label || plugin.label || entry.tab,
+      });
+    }
+  }
+  return [...PINNED_TOP, ...dynamic, ...PINNED_BOTTOM];
+}
 
 // T.15 — designing-mode rail shows the mockup spec's context tabs
 // (Favourites · Gear Closet · Crew) + an explicit "Back to Dashboard"
@@ -230,14 +267,14 @@ function globalMountRail(container) {
 
   /** Return the tab list for the given mode. */
   function tabsForMode(mode) {
-    if (mode === 'dashboard') return DASHBOARD_TABS;
+    if (mode === 'dashboard') return buildDashboardTabs();
     if (mode === 'designing') return DESIGNING_TABS;
     if (mode === 'deployed') return DEPLOYED_TABS;
-    return DASHBOARD_TABS; // fallback
+    return buildDashboardTabs(); // fallback
   }
 
   /** Render the rail with the given tab list. Clearing it hides the rail. */
-  function renderRail(tabList) {
+  function renderRail(tabList, mode) {
     if (!tabList || tabList.length === 0) {
       container.innerHTML = '';
       container.style.display = 'none';
@@ -245,8 +282,8 @@ function globalMountRail(container) {
     }
     container.style.display = '';
 
-    const isDashboard = tabList === DASHBOARD_TABS;
-    const isDeployed = tabList === DEPLOYED_TABS;
+    const isDashboard = mode === 'dashboard';
+    const isDeployed = mode === 'deployed';
     const defaultTab = isDeployed ? DEFAULT_ACTIVE_TAB : tabList[0].id;
 
     const tabsHtml = tabList.map((tab) => {
@@ -276,7 +313,7 @@ function globalMountRail(container) {
 
     container.innerHTML = `
     <div class="rail-inner">
-      <ul class="rail-tablist" role="tablist" aria-label="${isDashboard ? 'Dashboard sections (Dashboard · Trip Designer · Crew · Favourites · Trips · Gear · Celestial · Lunar · Trip History)' : isDeployed ? 'Trip workspace (Journal · Weather · Insights · Today · Score · Celestial · Timer · Hydration · Gear · Map · Summary)' : 'Trip planner sections (Where · What · When · Conditions)'}">
+      <ul class="rail-tablist" role="tablist" aria-label="${isDashboard ? 'Dashboard sections (' + tabList.map(t => t.label).join(' · ') + ')' : isDeployed ? 'Trip workspace (' + tabList.map(t => t.label).join(' · ') + ')' : 'Trip planner sections (' + tabList.map(t => t.label).join(' · ') + ')'}">
         ${tabsHtml}
       </ul>
     </div>
@@ -423,17 +460,24 @@ function globalMountRail(container) {
 
   // Initial render.
   const mode = railMode();
-  renderRail(tabsForMode(mode));
+  renderRail(tabsForMode(mode), mode);
 
   // Subscribe to mode changes so the rail re-renders on mode flip.
   if (typeof window !== 'undefined' && window.globalShellMode &&
       typeof window.globalShellMode.onChange === 'function') {
     try {
       window.globalShellMode.onChange(function (newMode) {
-        renderRail(tabsForMode(newMode));
+        renderRail(tabsForMode(newMode), newMode);
       });
     } catch (_) { /* best-effort */ }
   }
+
+  // Expose a refresh hook so PluginsManager can re-render the rail when
+  // plugin toggles change the enabled-set.
+  window.globalRefreshSidebar = function () {
+    const currentMode = railMode();
+    renderRail(tabsForMode(currentMode), currentMode);
+  };
 }
 
 /** Keyboard navigation for deployed tabs (roving tabindex + arrows). */

@@ -1,0 +1,131 @@
+/**
+ * OverviewHydrationWidget.mjs — active trip Hydration overview card.
+ * ==================================================================
+ *
+ * Shows daily water target (L/day), active rate, electrolytes, and
+ * water sources. Reads draft from localStorage. Simple heuristic
+ * for water target based on intensity + activity.
+ *
+ * Mount contract:
+ *   window.mountOverviewHydrationWidget(slotEl, props) → fills slot.innerHTML
+ *     props.locale: 'en' | 'es'
+ *   window.unmountOverviewHydrationWidget(slotEl) → clears slot
+ *
+ * Conventions:
+ *   - NO `import` / `export` statements
+ *   - Window-attached; tests use vm.runInContext
+ */
+
+(function () {
+  'use strict';
+
+  var TEMPLATE =
+    '<div class="ov-card" id="ov-hydration-card">' +
+      '<div class="ov-card-head">' +
+        '<div class="ov-card-title"><span aria-hidden="true">💧</span> Hydration</div>' +
+        '<span class="ov-badge accent" id="ov-hydro-badge" data-bind="ov-hydro-badge">--</span>' +
+      '</div>' +
+      '<div class="ov-hydro-hero">' +
+        '<div class="ov-hydro-gauge" aria-hidden="true"><span class="ic">💧</span></div>' +
+        '<div style="flex:1;min-width:0">' +
+          '<div class="amt"><span id="ov-hydro-amt" data-bind="ov-hydro-amt">--</span><span class="u">L/day</span></div>' +
+          '<div class="sub" id="ov-hydro-sub" data-bind="ov-hydro-sub">Heat-scaled target</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ov-hydro-meta">' +
+        '<div class="ov-hydro-cell"><div class="k">Rate</div><div class="v" id="ov-hydro-rate" data-bind="ov-hydro-rate">--</div></div>' +
+        '<div class="ov-hydro-cell"><div class="k">Electrolytes</div><div class="v" id="ov-hydro-lytes" data-bind="ov-hydro-lytes">--</div></div>' +
+        '<div class="ov-hydro-cell"><div class="k">Sources</div><div class="v" id="ov-hydro-src" data-bind="ov-hydro-src">--</div></div>' +
+      '</div>' +
+      '<button type="button" class="ov-open-link" id="ov-hydration-expand">' +
+        'Open hydration plan <span class="arw" aria-hidden="true">→</span>' +
+      '</button>' +
+    '</div>';
+
+  function setBind(slotEl, key, value) {
+    if (value == null) return;
+    var el = slotEl.querySelector('[data-bind="' + key + '"]');
+    if (el) el.textContent = value;
+  }
+
+  function detectLocale() {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      var s = window.localStorage && window.localStorage.getItem('td_locale');
+      if (s === 'en' || s === 'es') return s;
+    } catch (_) {}
+    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+      var l = String(navigator.language).slice(0, 2).toLowerCase();
+      if (l === 'en' || l === 'es') return l;
+    }
+    return 'en';
+  }
+
+  function readTripDraft() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return null;
+  }
+
+  function getHydrationData(draft) {
+    draft = draft || {};
+    var intensity = draft.intensity || 'mod';
+    var activity = draft.activity || 'Hiking';
+    var crew = draft.crew || 'Solo';
+    var tempFactor = 1.0;
+    // Estimate base water from intensity + activity
+    var baseWater;
+    if (intensity === 'low') baseWater = 2.5;
+    else if (intensity === 'high') baseWater = 5.5;
+    else baseWater = 3.5;
+    if (activity === 'Hiking' || activity === 'hike') baseWater += 0.5;
+    if (crew === 'Solo' || crew === 'solo') baseWater *= 0.85;
+    var water = Math.round(baseWater * 10) / 10;
+    var rate = (water / 12).toFixed(2);
+    var lytes = intensity === 'high' ? 10 : (intensity === 'mod' ? 7 : 4);
+    var sources = 'Streams, lakes';
+    return { water: water, rate: rate, lytes: lytes, sources: sources, label: intensity === 'high' ? 'High exertion' : (intensity === 'low' ? 'Mild activity' : 'Moderate activity') };
+  }
+
+  function mountOverviewHydrationWidget(slotEl, props) {
+    props = props || {};
+    if (!slotEl) return;
+    var locale = props.locale || detectLocale();
+    slotEl.innerHTML = TEMPLATE;
+
+    var draft = props.draft || readTripDraft() || {};
+    var hData = getHydrationData(draft);
+
+    setBind(slotEl, 'ov-hydro-amt', hData.water);
+    setBind(slotEl, 'ov-hydro-sub', hData.label);
+    setBind(slotEl, 'ov-hydro-badge', hData.label);
+    setBind(slotEl, 'ov-hydro-rate', hData.rate + ' L/hr');
+    setBind(slotEl, 'ov-hydro-lytes', hData.lytes + ' tabs');
+    setBind(slotEl, 'ov-hydro-src', hData.sources);
+
+    var card = slotEl.querySelector('#ov-hydration-card');
+    if (card && card.style) card.style.borderLeft = '4px solid #3b82f6';
+
+    // ── Wire: Open hydration plan button ────────────────────────────
+    var expandBtn = slotEl.querySelector('#ov-hydration-expand');
+    if (expandBtn && typeof expandBtn.getAttribute === 'function' && expandBtn.getAttribute('data-wired-hydro') === null) {
+      expandBtn.setAttribute('data-wired-hydro', '');
+      expandBtn.addEventListener('click', function () {
+        try {
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('hydration');
+        } catch (_) {}
+      });
+    }
+  }
+
+  function unmountOverviewHydrationWidget(slotEl) {
+    if (slotEl) slotEl.innerHTML = '';
+  }
+
+  if (typeof window !== 'undefined') {
+    window.mountOverviewHydrationWidget = mountOverviewHydrationWidget;
+    window.unmountOverviewHydrationWidget = unmountOverviewHydrationWidget;
+  }
+})();

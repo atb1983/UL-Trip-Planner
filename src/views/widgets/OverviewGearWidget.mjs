@@ -1,0 +1,190 @@
+/**
+ * OverviewGearWidget.mjs — active trip Gear Progress overview card.
+ * ===================================================================
+ *
+ * Shows packing progress ring, total weight, category bars, and
+ * a "Mark remaining as packed" button. Reads gear data from
+ * window.appDataStore and trip draft from localStorage.
+ *
+ * Mount contract:
+ *   window.mountOverviewGearWidget(slotEl, props) → fills slot.innerHTML
+ *     props.locale: 'en' | 'es' (default: detectLocale())
+ *   window.unmountOverviewGearWidget(slotEl) → clears slot
+ *
+ * Conventions:
+ *   - NO `import` / `export` statements
+ *   - Window-attached; tests use vm.runInContext
+ */
+
+(function () {
+  'use strict';
+
+  var TEMPLATE =
+    '<div class="ov-card" id="ov-gear-card">' +
+      '<div class="ov-card-head">' +
+        '<div class="ov-card-title"><span aria-hidden="true">🎒</span> Gear Progress</div>' +
+        '<span class="ov-badge warning" id="ov-gear-badge" data-bind="ov-gear-badge">--</span>' +
+      '</div>' +
+      '<div class="ov-gear-top">' +
+        '<div class="ov-gear-ring" id="ov-gear-ring">' +
+          '<span class="gv"><b><span id="ov-gear-packed" data-bind="ov-gear-packed">--</span>/<span id="ov-gear-total" data-bind="ov-gear-total">--</span></b><span class="gu">packed</span></span>' +
+        '</div>' +
+        '<div class="ov-gear-info">' +
+          '<div class="ov-gear-weight" style="font-family:\'Outfit\';font-weight:850;font-size:18px;color:var(--text-primary);"><span id="ov-gear-weight" data-bind="ov-gear-weight">--</span><span class="u" style="font-size:11px;color:var(--text-tertiary);"> kg</span></div>' +
+          '<div class="ov-progress" style="margin-top:8px;"><div class="fill warning" id="ov-gear-fill" style="width:0%;"></div></div>' +
+          '<div class="ov-progress-cap" id="ov-gear-cap" data-bind="ov-gear-cap">--</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ov-catbars" id="ov-catbars">' +
+        '<div class="ov-catbar"><span class="cat-name">⛺ Shelter</span><div class="cat-track"><div class="cat-fill full" id="ov-cat-shelter-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-shelter-count" data-bind="ov-cat-shelter-count">--</span></div>' +
+        '<div class="ov-catbar"><span class="cat-name">🛌 Sleep</span><div class="cat-track"><div class="cat-fill" id="ov-cat-sleep-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-sleep-count" data-bind="ov-cat-sleep-count">--</span></div>' +
+        '<div class="ov-catbar"><span class="cat-name">🍳 Kitchen</span><div class="cat-track"><div class="cat-fill" id="ov-cat-kitchen-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-kitchen-count" data-bind="ov-cat-kitchen-count">--</span></div>' +
+        '<div class="ov-catbar"><span class="cat-name">🧥 Clothing</span><div class="cat-track"><div class="cat-fill" id="ov-cat-clothing-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-clothing-count" data-bind="ov-cat-clothing-count">--</span></div>' +
+      '</div>' +
+      '<button type="button" id="ov-finish-packing" class="ov-finish-btn" data-bind="ov-finish-packing">✓ Mark remaining as packed</button>' +
+      '<button type="button" class="ov-open-link" id="ov-gear-expand">Open gear list <span class="arw" aria-hidden="true">→</span></button>' +
+    '</div>';
+
+  function setBind(slotEl, key, value) {
+    if (value == null) return;
+    var el = slotEl.querySelector('[data-bind="' + key + '"]');
+    if (el) el.textContent = value;
+  }
+
+  function detectLocale() {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      var s = window.localStorage && window.localStorage.getItem('td_locale');
+      if (s === 'en' || s === 'es') return s;
+    } catch (_) {}
+    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+      var l = String(navigator.language).slice(0, 2).toLowerCase();
+      if (l === 'en' || l === 'es') return l;
+    }
+    return 'en';
+  }
+
+  function readTripDraft() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return null;
+  }
+
+  function mountOverviewGearWidget(slotEl, props) {
+    props = props || {};
+    if (!slotEl) return;
+    var locale = props.locale || detectLocale();
+    slotEl.innerHTML = TEMPLATE;
+
+    var draft = props.draft || readTripDraft() || {};
+    locale = locale || 'en'; // ensure locale is set
+
+    // Read gear data from appDataStore
+    var gearTotal = 14;
+    var gearPacked = 0;
+    var gearWeight = 0;
+    var categories = [
+      { id: 'shelter', label: 'Shelter', packed: 0, total: 0 },
+      { id: 'sleep', label: 'Sleep', packed: 0, total: 0 },
+      { id: 'kitchen', label: 'Kitchen', packed: 0, total: 0 },
+      { id: 'clothing', label: 'Clothing', packed: 0, total: 0 }
+    ];
+
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getGearList === 'function') {
+        var gearList = window.appDataStore.getGearList();
+        if (Array.isArray(gearList) && gearList.length > 0) {
+          gearTotal = gearList.length;
+          for (var g = 0; g < gearList.length; g++) {
+            var item = gearList[g];
+            if (item.packed) gearPacked++;
+            if (typeof item.weight === 'number') gearWeight += item.weight;
+            var cat = (item.category || '').toLowerCase();
+            for (var c = 0; c < categories.length; c++) {
+              if (categories[c].id === cat || cat.indexOf(categories[c].id) !== -1) {
+                categories[c].total++;
+                if (item.packed) categories[c].packed++;
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    var leftCount = gearTotal - gearPacked;
+    var pct = gearTotal > 0 ? Math.round((gearPacked / gearTotal) * 100) : 0;
+
+    // Ring + badge
+    setBind(slotEl, 'ov-gear-packed', gearPacked);
+    setBind(slotEl, 'ov-gear-total', gearTotal);
+    setBind(slotEl, 'ov-gear-badge', leftCount > 0 ? leftCount + ' left' : 'Done');
+    var ring = slotEl.querySelector('#ov-gear-ring');
+    if (ring && ring.style) {
+      ring.style.setProperty('--gp', pct);
+      ring.style.setProperty('--gc', pct >= 100 ? '#10b981' : '#f59e0b');
+    }
+
+    // Weight
+    setBind(slotEl, 'ov-gear-weight', gearWeight > 0 ? gearWeight.toFixed(1) : '--');
+
+    // Progress bar
+    var fillEl = slotEl.querySelector('#ov-gear-fill');
+    if (fillEl && fillEl.style) fillEl.style.width = pct + '%';
+
+    // Cap text
+    setBind(slotEl, 'ov-gear-cap', leftCount > 0 ? leftCount + ' items remaining' : 'All gear packed');
+
+    // Category bars
+    for (var c2 = 0; c2 < categories.length; c2++) {
+      var cat = categories[c2];
+      var catPct = cat.total > 0 ? Math.round((cat.packed / cat.total) * 100) : 0;
+      setBind(slotEl, 'ov-cat-' + cat.id + '-count', cat.packed + '/' + cat.total);
+      var catFill = slotEl.querySelector('#ov-cat-' + cat.id + '-fill');
+      if (catFill && catFill.style) catFill.style.width = catPct + '%';
+      if (catFill && catFill.classList && catPct >= 100) catFill.classList.add('full');
+    }
+
+    // Finish button visibility
+    var finishBtn = slotEl.querySelector('#ov-finish-packing');
+    if (finishBtn && finishBtn.style) {
+      finishBtn.style.display = leftCount > 0 ? '' : 'none';
+    }
+
+    // Border accent
+    var card = slotEl.querySelector('#ov-gear-card');
+    if (card && card.style) card.style.borderLeft = '4px solid #f59e0b';
+
+    // ── Wire: Finish packing button ─────────────────────────────────
+    if (finishBtn && typeof finishBtn.getAttribute === 'function' && finishBtn.getAttribute('data-wired-gear-finish') === null) {
+      finishBtn.setAttribute('data-wired-gear-finish', '');
+      finishBtn.addEventListener('click', function () {
+        if (typeof window.globalMarkAllPacked === 'function') {
+          try { window.globalMarkAllPacked(); } catch (_) {}
+        }
+      });
+    }
+
+    // ── Wire: Open gear list button ─────────────────────────────────
+    var expandBtn = slotEl.querySelector('#ov-gear-expand');
+    if (expandBtn && typeof expandBtn.getAttribute === 'function' && expandBtn.getAttribute('data-wired-gear-detail') === null) {
+      expandBtn.setAttribute('data-wired-gear-detail', '');
+      expandBtn.addEventListener('click', function () {
+        try {
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear');
+        } catch (_) {}
+      });
+    }
+  }
+
+  function unmountOverviewGearWidget(slotEl) {
+    if (slotEl) slotEl.innerHTML = '';
+  }
+
+  if (typeof window !== 'undefined') {
+    window.mountOverviewGearWidget = mountOverviewGearWidget;
+    window.unmountOverviewGearWidget = unmountOverviewGearWidget;
+  }
+})();
