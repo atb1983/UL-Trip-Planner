@@ -193,14 +193,9 @@ function gearOptimizerPanelMount(slotEl, props) {
     var clientOverrides = (window.lastApiResult && window.lastApiResult.clientOverrides) ? window.lastApiResult.clientOverrides : null;
 
     function _renderRulesClientFallback() {
-      if (window.GearLogicManagerComponent && typeof window.GearLogicManagerComponent.render === 'function') {
-        try {
-          var rules = (window.GearRepository && typeof window.GearRepository.getRules === 'function') ? window.GearRepository.getRules() : [];
-          var sleepRules = (window.GearRepository && typeof window.GearRepository.getSleepRules === 'function') ? window.GearRepository.getSleepRules() : [];
-          rulesContainer.innerHTML = window.GearLogicManagerComponent.render(rules, sleepRules, dogComing);
-          return true;
-        } catch (_) { }
-      }
+      // GLM.render() removed during god-file decomposition. The server-side
+      // gearLogicRenderer handles all HTML generation. If the RPC fails,
+      // show the error state — no client-side fallback renderer exists.
       return false;
     }
 

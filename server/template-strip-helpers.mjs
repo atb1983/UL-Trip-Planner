@@ -49,37 +49,126 @@
  * Walk `content` linearly with a small state machine. Copy chars verbatim
  * except when inside a comment region: replace `<` with `&lt;` so the
  * include / force-print / auto-escape regexes can't form a fake marker.
+ *
+ * Phase 134 PR-N — string-literal & template-literal awareness.
+ * The walker now tracks single-quote, double-quote, and backtick-delimited
+ * strings so that `//` and `/*` appearing inside URLs or path-like strings
+ * (e.g. `https://example.com`, a block-comment-looking string in a template literal)
+ * are NOT mistaken for comment openers.  Backtick template literals also
+ * track dollar-brace depth so nested template literals don't prematurely exit
+ * the outer string.
  */
 export function escapeIncludeDirectivesInComments(content) {
   let out = '';
   let i = 0;
   // mode ∈ { 'normal', 'html' (<!-- ... -->), 'jsBlock' (/* ... */),
-  //          'jsLine' (// ... up to \n) }
+  //          'jsLine' (// ... up to \n),
+  //          'singleQuote' ('...'), 'doubleQuote' ("..."), 'template' (`...`) }
   let mode = 'normal';
+  // templateExprDepth: tracks `${…}` nesting inside template literals so
+  // a backtick inside a nested template literal doesn't exit the outer one.
+  let templateExprDepth = 0;
   const len = content.length;
 
   while (i < len) {
+    // ── string / template modes: just copy until the closer ──────────
+    if (mode === 'singleQuote') {
+      if (content[i] === '\\' && i + 1 < len) {
+        out += content[i] + content[i + 1];
+        i += 2;
+        continue;
+      }
+      if (content[i] === "'") {
+        mode = 'normal';
+      }
+      out += content[i];
+      i += 1;
+      continue;
+    }
+
+    if (mode === 'doubleQuote') {
+      if (content[i] === '\\' && i + 1 < len) {
+        out += content[i] + content[i + 1];
+        i += 2;
+        continue;
+      }
+      if (content[i] === '"') {
+        mode = 'normal';
+      }
+      out += content[i];
+      i += 1;
+      continue;
+    }
+
+    if (mode === 'template') {
+      if (content[i] === '\\' && i + 1 < len) {
+        out += content[i] + content[i + 1];
+        i += 2;
+        continue;
+      }
+      // Track `${…}` depth so a backtick inside a nested expression
+      // doesn't close the outer template literal.
+      if (content.startsWith('${', i)) {
+        templateExprDepth++;
+        out += '${';
+        i += 2;
+        continue;
+      }
+      if (content[i] === '}' && templateExprDepth > 0) {
+        templateExprDepth--;
+        out += '}';
+        i += 1;
+        continue;
+      }
+      if (content[i] === '`' && templateExprDepth === 0) {
+        mode = 'normal';
+      }
+      out += content[i];
+      i += 1;
+      continue;
+    }
+
+    // ── normal mode: check for comment / string openers ───────────────
     if (mode === 'normal') {
-      // Try comment openers in priority order. HTML opener checked first
-      // (longer signature) so `<!--` doesn't accidentally trip over the
-      // JS line opener `//` if some future template has `<!--` adjacent
-      // to a `//`-prefixed JS block (none today).
+      // HTML comment
       if (content.startsWith('<!--', i)) {
         mode = 'html';
         out += '<!--';
         i += 4;
         continue;
       }
+      // JS block comment — skip if inside a string context (handled above)
       if (content.startsWith('/*', i)) {
         mode = 'jsBlock';
         out += '/*';
         i += 2;
         continue;
       }
+      // JS line comment
       if (content.startsWith('//', i)) {
         mode = 'jsLine';
         out += '//';
         i += 2;
+        continue;
+      }
+      // String / template literal openers
+      if (content[i] === "'") {
+        mode = 'singleQuote';
+        out += "'";
+        i += 1;
+        continue;
+      }
+      if (content[i] === '"') {
+        mode = 'doubleQuote';
+        out += '"';
+        i += 1;
+        continue;
+      }
+      if (content[i] === '`') {
+        mode = 'template';
+        templateExprDepth = 0;
+        out += '`';
+        i += 1;
         continue;
       }
       out += content[i];
@@ -87,6 +176,7 @@ export function escapeIncludeDirectivesInComments(content) {
       continue;
     }
 
+    // ── comment modes ─────────────────────────────────────────────────
     if (mode === 'html') {
       if (content.startsWith('-->', i)) {
         mode = 'normal';

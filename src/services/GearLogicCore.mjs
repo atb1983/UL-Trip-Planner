@@ -1,0 +1,192 @@
+/**
+ * GearLogicCore.mjs — Pure business-logic module for the Gear Logic Manager.
+ *
+ * Contains ONLY data-processing helpers: temperature label normalisation,
+ * temp-range lookups, rule sorting, and unique-item extraction.
+ *
+ * NO UI HTML generation, NO CSS color/style maps, NO window.global* calls,
+ * NO template literals. This is a data layer — the UI panel calls these
+ * functions and handles its own rendering.
+ *
+ * Exposed on globalThis so both the Node server (via MIGRATED_FILES import)
+ * and browser scripts (via <?!= include() ?>) can reach the same functions.
+ *
+ * Located in:
+ *   - src/services/GearLogicCore.mjs
+ * Included in:
+ *   - src/views/index-shell.html
+ */
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 1. Temperature label normalisation
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Normalize a temperature label string to a comparable key.
+ * "15–18°C" → "15_18c", ">18º" → ">18", "<0°C" → "<0c"
+ */
+function normalizeTempLabel(lbl) {
+  if (!lbl) return '';
+  return lbl.toString()
+    .toLowerCase()
+    .replace(/°c|°|º|c/g, '')
+    .replace(/–|-/g, '_')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 2. Temperature ranges (lazy-init from globalThis or defaults)
+// ═══════════════════════════════════════════════════════════════════════════
+
+var _tempRanges = null;
+
+function _initTempRanges() {
+  _tempRanges = (typeof globalThis !== 'undefined' && globalThis.UNIFIED_TEMP_RANGES) || [
+    { val: 'any',        label: 'ANY TEMP (default)', i: '🌡️' },
+    { val: 'gt18',       label: '>18º',               i: '🔥' },
+    { val: 'range15_18', label: '15–18°C',             i: '☀️' },
+    { val: 'range12_15', label: '12–15°C',             i: '🍃' },
+    { val: 'range8_12',  label: '8–12°C',              i: '🌤️' },
+    { val: 'range5_8',   label: '5–8°C',               i: '🥶' },
+    { val: 'range2_5',   label: '2–5°C',               i: '❄️' },
+    { val: 'range0_2',   label: '0–2°C',               i: '🧊' },
+    { val: 'lt0',        label: '<0°C',                i: '🏔️' }
+  ];
+}
+
+/**
+ * Resolve a temperature label to its canonical value key.
+ * "5–8°C" → "range5_8", ">18º" → "gt18", "<0°C" → "lt0"
+ */
+function getTempValueFromLabel(label) {
+  if (!_tempRanges) _initTempRanges();
+  const normLabel = normalizeTempLabel(label);
+  const match = _tempRanges.find(function (tr) {
+    if (normLabel.includes('any')) return tr.val === 'any';
+    if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
+    if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
+    return normalizeTempLabel(tr.label) === normLabel;
+  });
+  return match ? match.val : 'any';
+}
+
+/**
+ * Resolve a temperature label to its icon emoji.
+ * "5–8°C" → "🥶", ">18º" → "🔥"
+ */
+function getTempIconFromLabel(label) {
+  if (!_tempRanges) _initTempRanges();
+  const normLabel = normalizeTempLabel(label);
+  const match = _tempRanges.find(function (tr) {
+    if (normLabel.includes('any')) return tr.val === 'any';
+    if (normLabel.includes('>18') || normLabel.includes('gt18')) return tr.val === 'gt18';
+    if (normLabel.includes('<0') || normLabel.includes('lt0')) return tr.val === 'lt0';
+    return normalizeTempLabel(tr.label) === normLabel;
+  });
+  return match ? match.i : '🌡️';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 3. Data extraction
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Extract unique item names from a column across a set of rules.
+ * Splits on " + ", ", ", and " or " delimiters.
+ *
+ * @param {string} key - Column key (e.g. 'active', 'pad', 'shell')
+ * @param {string} [overrideKey] - Override key (defaults to key)
+ * @param {Array<Object>} rulesList - Array of rule objects
+ * @returns {Array<string>} Sorted array of unique item names
+ */
+function getUniqueItemsForCol(key, overrideKey, rulesList) {
+  if (!overrideKey) overrideKey = key;
+  if (!rulesList) return [];
+  var items = new Set();
+  rulesList.forEach(function (r) {
+    var val = r[key] || '';
+    var overriddenVal = r.override && r.override[overrideKey] ? r.override[overrideKey] : null;
+    var activeVal = (overriddenVal || val).replace(/<[^>]*>?/gm, '').trim();
+    if (activeVal && activeVal !== "-") {
+      activeVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).forEach(function (token) {
+        var trimmed = token.trim();
+        if (trimmed) items.add(trimmed);
+      });
+    }
+  });
+  return Array.from(items).sort();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 4. Sort functions
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Sort clothing rules: descending by temperature, then by activity name.
+ * Returns a new sorted array (does not mutate input).
+ *
+ * @param {Array<Object>} rules - Clothing rules array
+ * @returns {Array<Object>} Sorted copy
+ */
+function sortRules(rules) {
+  return rules.slice().sort(function (a, b) {
+    var tempValA = parseFloat(getTempValueFromLabel(a.temp));
+    var tempValB = parseFloat(getTempValueFromLabel(b.temp));
+    if (a.temp === '<0º') tempValA = -1;
+    if (b.temp === '<0º') tempValB = -1;
+    var tA = isNaN(tempValA) ? -999 : tempValA;
+    var tB = isNaN(tempValB) ? -999 : tempValB;
+    if (tA !== tB) return tB - tA; // Descending (highest temp first)
+    var actA = (a.activity || '').toLowerCase();
+    var actB = (b.activity || '').toLowerCase();
+    return actA.localeCompare(actB);
+  });
+}
+
+/**
+ * Sort sleep rules: by mode (ultralight vs comfort), then by temperature ascending.
+ * Returns a new sorted array (does not mutate input).
+ *
+ * @param {Array<Object>} sleepRules - Sleep rules array
+ * @returns {Array<Object>} Sorted copy
+ */
+function sortSleepRules(sleepRules) {
+  return sleepRules.slice().sort(function (a, b) {
+    var modeA = (a.loadout || '').toLowerCase();
+    var modeB = (b.loadout || '').toLowerCase();
+    if (modeA !== modeB) return modeA.localeCompare(modeB);
+    var tempValA = parseFloat(getTempValueFromLabel(a.temp));
+    var tempValB = parseFloat(getTempValueFromLabel(b.temp));
+    if (a.temp === '<0º') tempValA = -1;
+    if (b.temp === '<0º') tempValB = -1;
+    var tA = isNaN(tempValA) ? -999 : tempValA;
+    var tB = isNaN(tempValB) ? -999 : tempValB;
+    return tA - tB; // Ascending (coldest first)
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 5. Public API — GearLogicCore object
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const GearLogicCore = {
+  // Temperature
+  normalizeTempLabel: normalizeTempLabel,
+  getTempValueFromLabel: getTempValueFromLabel,
+  getTempIconFromLabel: getTempIconFromLabel,
+
+  // Data extraction
+  getUniqueItemsForCol: getUniqueItemsForCol,
+
+  // Sort
+  sortRules: sortRules,
+  sortSleepRules: sortSleepRules,
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Expose on globalThis for cross-context access (browser window + Node global)
+// ═══════════════════════════════════════════════════════════════════════════
+if (typeof globalThis !== 'undefined') {
+  globalThis.GearLogicCore = GearLogicCore;
+}

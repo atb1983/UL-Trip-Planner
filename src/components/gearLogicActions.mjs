@@ -482,61 +482,23 @@ export function globalResetCellFromRule(key, layerKey, event) {
 //     (iframe-aware: resolves GearLogicManagerComponent + tables across frames)
 // ═══════════════════════════════════════════════════════════════════════════
 export function globalSoftInsertRuleRow(rule, isSleep) {
-  var component = (typeof GearLogicManagerComponent !== 'undefined' && GearLogicManagerComponent)
-    || (window.parent && typeof window.parent.GearLogicManagerComponent !== 'undefined' && window.parent.GearLogicManagerComponent);
-  if (!component) {
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn('[LOGIC TUNER] GearLogicManagerComponent not available; cannot soft-insert row.');
-    }
+  // GLM removed during god-file decomposition. Soft-insert is deferred;
+  // always falls through to full reload (loadGearLogicManager).
+  if (typeof console !== 'undefined' && console.warn) {
+    console.warn('[LOGIC TUNER] Soft-insert deferred — GLM removed. Falling back to full reload.');
+  }
     return;
   }
 
-  if (!component._renderSingleRowBound) {
-    component.render([], [], false);
+  // Soft-insert deferred — always requires full reload.
+  // The module-level renderSingleRow was removed; re-architected during reskin.
+  if (typeof console !== 'undefined' && console.warn) {
+    console.warn('[LOGIC TUNER] renderSingleRow not available; falling back to full reload.');
   }
-  if (!component._renderSingleRowBound) {
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn('[LOGIC TUNER] GearLogicManagerComponent.renderSingleRow not available; soft-insert aborted. (resolved=' + (!!component._renderSingleRowBound) + ')');
-    }
-    return;
+  if (typeof window !== 'undefined' && typeof window.loadGearLogicManager === 'function') {
+    window.loadGearLogicManager();
   }
-
-  var html = component._renderSingleRowBound(rule, 0, isSleep, false);
-  if (!html) return;
-
-  var doc = document;
-  var iframe = document.querySelector('#modal-body iframe');
-  if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
-
-  var temp = doc.createElement('div');
-  temp.innerHTML = html.trim();
-  var newNode = temp.firstChild;
-  if (!newNode) return;
-
-  // Append to all matching tables (clothing + sleep sections)
-  var tables = doc.querySelectorAll('table.logic-table');
-  tables.forEach(function (table) {
-    var tbody = table.querySelector('tbody');
-    if (tbody) {
-      var clone = newNode.cloneNode(true);
-      tbody.appendChild(clone);
-    }
-  });
-
-  // Append to activity-specific sections
-  if (rule.activity) {
-    var activityTables = doc.querySelectorAll('table.logic-table[data-activity="' + rule.activity + '"]');
-    activityTables.forEach(function (table) {
-      var tbody = table.querySelector('tbody');
-      if (tbody && !tbody.querySelector('[data-key="' + rule.key + '"]')) {
-        var clone = newNode.cloneNode(true);
-        tbody.appendChild(clone);
-      }
-    });
-  }
-
-  if (typeof window.globalSortLogicTableByDefault === 'function') window.globalSortLogicTableByDefault();
-  if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+  return;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

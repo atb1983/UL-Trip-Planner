@@ -63,7 +63,7 @@ export function globalShowImportDialog(fileName, count, isCSVMode, dbDupCount, f
     '<div class=\"import-modal-card\" style=\"background: rgba(15, 20, 35, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); width: 440px; max-width: 95%; border-radius: 16px; padding: 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.65); color: #fff; box-sizing: border-box; transform: scale(0.92); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; gap: 16px;\">' +
     '  <div style=\"display: flex; justify-content: space-between; align-items: center;\">' +
     '    <h3 style=\"margin: 0; font-size: 16px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;\">\ud83d\udd04 Import Gear Library</h3>' +
-    '    <span style=\"font-size: 24px; cursor: pointer; color: #888; transition: color 0.2s;\" onmouseover=\"this.style.color=\\'#fff\\'\" onmouseout=\"this.style.color=\\'#888\\'\" onclick=\"window.globalCloseImportDialog()\" aria-label=\"Close import dialog\">&times;</span>' +
+    "    <span style=\"font-size: 24px; cursor: pointer; color: #888; transition: color 0.2s;\" onmouseover=\"this.style.color='#fff'\" onmouseout=\"this.style.color='#888'\" onclick=\"window.globalCloseImportDialog()\" aria-label=\"Close import dialog\">&times;</span>" +
     '  </div>' +
     '  <div id=\"agm-import-ready-state\" style=\"display: flex; flex-direction: column; gap: 12px;\">' +
     '    <div style=\"border: 1px dashed rgba(46,204,113,0.3); border-radius: 8px; padding: 12px; background: rgba(46,204,113,0.05); text-align: left; box-sizing: border-box;\">' +
@@ -79,8 +79,8 @@ export function globalShowImportDialog(fileName, count, isCSVMode, dbDupCount, f
     '      </div>' +
     '    </div>' +
     '    <div style=\"display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px;\">' +
-    '      <button type=\"button\" style=\"background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background=\\'rgba(255,255,255,0.08)\\'; this.style.color=\\'#fff\\';\" onmouseout=\"this.style.background=\\'rgba(255,255,255,0.05)\\'; this.style.color=\\'#ccc\\';\" onclick=\"window.globalCloseImportDialog()\">Cancel</button>' +
-    '      <button type=\"button\" style=\"background: var(--accent-blue,#3b82f6); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background=\\'#2980b9\\'; this.style.transform=\\'translateY(-1px)\\';\" onmouseout=\"this.style.background=\\'#3498db\\'; this.style.transform=\\'none\\';\" onclick=\"window.globalTriggerSyncFromModal()\">Sync Gear Library</button>' +
+    "      <button type=\"button\" style=\"background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #ccc; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';\" onmouseout=\"this.style.background='rgba(255,255,255,0.05)'; this.style.color='#ccc';\" onclick=\"window.globalCloseImportDialog()\">Cancel</button>" +
+    "      <button type=\"button\" style=\"background: var(--accent-blue,#3b82f6); border: none; color: #fff; padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='#2980b9'; this.style.transform='translateY(-1px)';\" onmouseout=\"this.style.background='#3498db'; this.style.transform='none';\" onclick=\"window.globalTriggerSyncFromModal()\">Sync Gear Library</button>" +
     '    </div>' +
     '  </div>' +
     '  <div id=\"agm-import-syncing-state\" style=\"display: none; flex-direction: column; gap: 14px; text-align: center; padding: 10px 0;\">' +
@@ -95,7 +95,7 @@ export function globalShowImportDialog(fileName, count, isCSVMode, dbDupCount, f
     '    <div style=\"font-size: 14px; font-weight: 600; color: var(--success,#10b981);\" id=\"agm-import-success-message\">Successfully imported items!</div>' +
     '    <div style=\"font-size: 12px; color: #aaa;\">Your Gear Inventory has been updated.</div>' +
     '    <div style=\"display: flex; justify-content: center; margin-top: 8px;\">' +
-    '      <button type=\"button\" style=\"background: var(--success,#10b981); border: none; color: #fff; padding: 8px 24px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background=\\'#27ae60\\'; this.style.transform=\\'translateY(-1px)\\';\" onmouseout=\"this.style.background=\\'#2ecc71\\'; this.style.transform=\\'none\\';\" onclick=\"window.globalCloseImportDialogAndReload()\">Done</button>' +
+    "      <button type=\"button\" style=\"background: var(--success,#10b981); border: none; color: #fff; padding: 8px 24px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s; outline: 2px solid transparent;\" onmouseover=\"this.style.background='#27ae60'; this.style.transform='translateY(-1px)';\" onmouseout=\"this.style.background='#2ecc71'; this.style.transform='none';\" onclick=\"window.globalCloseImportDialogAndReload()\">Done</button>" +
     '    </div>' +
     '  </div>' +
     '</div>';
@@ -431,6 +431,203 @@ export function globalCloseGcDrawer() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 8. globalBulkAction — bulk actions (delete, worn, consumable, quickEdit, edit)
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalBulkAction(action) {
+  const doc = window.globalGetActiveDocument();
+  const checkboxes = Array.from(doc.querySelectorAll('.agm-row-select')).filter(cb => cb.checked);
+  if (checkboxes.length === 0) return;
+
+  if (action === 'quickEdit') {
+    if (checkboxes.length !== 1) return; // Single-row only.
+    const row = checkboxes[0].closest('.agm-gear-row');
+    if (row) {
+      const name = row.getAttribute('data-name');
+      window.globalShowQuickEditGearModalFromRow(name);
+    }
+    return;
+  }
+  if (action === 'edit') {
+    if (checkboxes.length !== 1) return; // Single-row only.
+    const row = checkboxes[0].closest('.agm-gear-row');
+    if (row) {
+      const name = row.getAttribute('data-name');
+      window.globalShowEditGearModalFromRow(name);
+    }
+    return;
+  }
+
+  const itemNames = checkboxes.map(cb => cb.getAttribute('data-name'));
+
+  const runBackendAction = () => {
+    const spinner = doc.getElementById('agm-loading-spinner');
+    if (spinner) spinner.classList.add('hidden');
+
+    // Disable floating bar buttons during bulk action
+    if (typeof FloatingBulkActionsBar !== 'undefined') {
+      FloatingBulkActionsBar.setDisabled(true);
+    }
+
+    // Show modal loading overlay for consistency with the GLM bulk-delete UX.
+    // Use a delete-specific message + overlay id so concurrent overlays (if any)
+    // do not collide.
+    if (typeof window.globalShowActionOverlay === 'function') {
+      var __bulkMsg = action === 'delete'
+        ? '\uD83D\uDDD1\uFE0F Deleting ' + itemNames.length + ' item(s)...'
+        : '\u2699\uFE0F Updating ' + itemNames.length + ' item(s)...';
+      window.globalShowActionOverlay(__bulkMsg, 'agm-bulk-action-loading-overlay');
+    }
+
+    window.API.rpc('bulkModifyGearLibraryCsvServer', itemNames, action)
+      .then(() => {
+        if (typeof window.globalHideActionOverlay === 'function') {
+          window.globalHideActionOverlay('agm-bulk-action-loading-overlay');
+        }
+        if (spinner) spinner.classList.add('hidden');
+        if (typeof FloatingBulkActionsBar !== 'undefined') {
+          FloatingBulkActionsBar.setDisabled(false);
+        }
+
+        window.invalidateAllGearCache();
+
+        if (action === 'delete') {
+          const affectedGroupWrappers = new Set();
+          checkboxes.forEach(cb => {
+            const row = cb.closest('.agm-gear-row');
+            if (row) {
+              const groupWrapper = row.closest('.agm-category-group-wrapper');
+              if (groupWrapper) affectedGroupWrappers.add(groupWrapper);
+              row.remove();
+            }
+          });
+
+          affectedGroupWrappers.forEach(groupWrapper => {
+            const remainingRows = groupWrapper.querySelectorAll('tbody tr.agm-gear-row');
+            if (remainingRows.length === 0) {
+              groupWrapper.style.display = 'none';
+            } else {
+              const countSpan = groupWrapper.querySelector('h3 span');
+              if (countSpan) {
+                countSpan.textContent = remainingRows.length;
+              }
+            }
+          });
+        } else {
+          window.loadAllGearManager();
+          return;
+        }
+
+        const selectAll = doc.getElementById('agm-select-all');
+        if (selectAll) selectAll.checked = false;
+        window.globalClearBulkGearSelection();
+        window.globalFilterGearTable();
+      })
+      .catch(err => {
+        if (typeof window.globalHideActionOverlay === 'function') {
+          window.globalHideActionOverlay('agm-bulk-action-loading-overlay');
+        }
+        if (spinner) spinner.classList.add('hidden');
+        if (typeof FloatingBulkActionsBar !== 'undefined') {
+          FloatingBulkActionsBar.setDisabled(false);
+        }
+        alert('Bulk action failed: ' + ((err && err.message) || err));
+      });
+  };
+
+  if (action === 'delete') {
+    if (typeof window.globalShowDeleteConfirmModal === 'function') {
+      var __bulkItemsPreview = [];
+      // Pull up to 5 selected items from the DOM to show in the modal.
+      try {
+        var __checkedBoxes = document.querySelectorAll('.agm-row-select:checked');
+        for (var __bi = 0; __bi < Math.min(5, __checkedBoxes.length); __bi++) {
+          var __bn = __checkedBoxes[__bi].getAttribute('data-name') || ('Item ' + (__bi + 1));
+          __bulkItemsPreview.push({ name: __bn, emoji: '📦' });
+        }
+      } catch (__e) { /* ignore preview build failure */ }
+      window.globalShowDeleteConfirmModal({
+        title: 'Delete ' + itemNames.length + ' item(s)?',
+        message: 'These items will be removed from your gear library. This action cannot be undone.',
+        items: __bulkItemsPreview,
+        confirmLabel: 'Delete ' + itemNames.length + ' item(s)',
+        onConfirm: function () {
+          runBackendAction();
+        }
+      });
+    } else {
+      if (confirm('Are you sure you want to delete ' + itemNames.length + ' item(s) from the gear library?')) {
+        runBackendAction();
+      }
+    }
+  } else {
+    runBackendAction();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 9. globalShowImagePreview — fullscreen image viewer overlay
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalShowImagePreview(url, name, event) {
+  if (event) event.stopPropagation();
+
+  const topDoc = window.parent?.document || document;
+  let overlay = topDoc.getElementById('gear-image-preview-overlay');
+
+  if (!overlay) {
+    overlay = topDoc.createElement('div');
+    overlay.id = 'gear-image-preview-overlay';
+    overlay.style.position = 'fixed';
+    overlay.style.top = '0';
+    overlay.style.left = '0';
+    overlay.style.width = '100vw';
+    overlay.style.height = '100vh';
+    overlay.style.backgroundColor = 'rgba(10, 15, 30, 0.95)';
+    overlay.style.zIndex = '99999';
+    overlay.style.display = 'flex';
+    overlay.style.flexDirection = 'column';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    overlay.style.backdropFilter = 'blur(12px)';
+    overlay.style.transition = 'all 0.3s ease';
+    overlay.style.opacity = '0';
+    overlay.style.pointerEvents = 'none';
+
+    overlay.innerHTML = `<div style="position: absolute; top: 20px; right: 25px; color: #fff; font-size: 32px; cursor: pointer; font-family: sans-serif; user-select: none;" onclick="this.parentNode.style.opacity='0'; this.parentNode.style.pointerEvents='none';">&times;</div>
+        <div class="preview-img-wrapper" style="max-width: 85%; max-height: 80%; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); transform: scale(0.9); transition: transform 0.3s ease;">
+          <img id="preview-img-src" src="" alt="" style="max-width: 100%; max-height: 70vh; display: block; object-fit: contain;">
+        </div>
+        <div id="preview-img-title" style="color: #fff; margin-top: 20px; font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,0.5); text-align: center; padding: 0 20px;"></div>`;
+
+    topDoc.body.appendChild(overlay);
+  }
+
+  const imgEl = overlay.querySelector('#preview-img-src');
+  const titleEl = overlay.querySelector('#preview-img-title');
+  const wrapper = overlay.querySelector('.preview-img-wrapper');
+
+  if (imgEl && titleEl) {
+    imgEl.src = url;
+    titleEl.innerText = name;
+    overlay.style.opacity = '1';
+    overlay.style.pointerEvents = 'auto';
+    if (wrapper) {
+      wrapper.style.transform = 'scale(1)';
+    }
+  }
+
+  // Dismiss overlay on background click
+  overlay.onclick = function (e) {
+    if (e.target === overlay) {
+      overlay.style.opacity = '0';
+      overlay.style.pointerEvents = 'none';
+      if (wrapper) {
+        wrapper.style.transform = 'scale(0.9)';
+      }
+    }
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Bridge: set on window for onclick handlers
 // ═══════════════════════════════════════════════════════════════════════════
 if (typeof window !== 'undefined') {
@@ -441,4 +638,6 @@ if (typeof window !== 'undefined') {
   window.globalDeleteGearItem = globalDeleteGearItem;
   window.globalOpenGcDrawer = globalOpenGcDrawer;
   window.globalCloseGcDrawer = globalCloseGcDrawer;
+  window.globalBulkAction = globalBulkAction;
+  window.globalShowImagePreview = globalShowImagePreview;
 }
