@@ -485,10 +485,7 @@
 .dashboard-dropdown-item[hidden] { display: none; }
 
 /* ════════════════════════════════════════════════════════════════════════════════
-   Dashboard — D.11 PR-N (Trip History widget, replaces RecentActivity + LastAdventure)
    ════════════════════════════════════════════════════════════════════════════════ */
-.trip-history-widget .w-title { color: var(--palette-warning, #f59e0b); }
-.trip-history-widget .thw-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
