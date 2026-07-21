@@ -32,13 +32,14 @@
   ];
 
   var TEMPLATE =
-    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
-        '<div style="display:flex;align-items:center;gap:8px;">'+
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">💡</span>'+
-          '<span class="w-title" data-i18n="dashboard.widget.missionTips.title" style="">Trail Tips</span>'+
-        '</div>'+
-        '<button type="button" class="mt-next-btn" id="mt-next-btn" style="background:none;border:none;color:var(--accent,#06b6d4);font-size:16px;cursor:pointer;padding:2px 6px;border-radius:4px;" aria-label="Next tip">\u2192</button>'+
+    '<div class="widget" role="region" aria-labelledby="mt-widget-title">'+
+      '<div class="w-h">'+
+        '<span class="w-emoji" aria-hidden="true">💡</span>'+
+        '<span class="w-title" id="mt-widget-title" data-i18n="dashboard.widget.missionTips.title">Trail Tips</span>'+
+        '<span class="w-meta" data-bind="mt-counter">1 / 10</span>'+
+        '<span class="widget-actions">'+
+          '<button type="button" class="widget-action-btn" id="mt-next-btn" aria-label="Next tip" title="Next tip">\u2192</button>'+
+        '</span>'+
       '</div>'+
       '<div class="mt-body" data-bind="mt-body" style="display:flex;gap:10px;align-items:flex-start;min-height:60px;">'+
         '<span class="mt-emoji" data-bind="mt-emoji" style="font-size:28px;flex-shrink:0;line-height:1.2;">🎒</span>'+
@@ -101,6 +102,7 @@
     var titleEl = slotEl.querySelector('[data-bind="mt-title"]');
     var bodyEl = slotEl.querySelector('[data-bind="mt-body-text"]');
     var dotsEl = slotEl.querySelector('[data-bind="mt-dots"]');
+    var counterEl = slotEl.querySelector('[data-bind="mt-counter"]');
     var container = slotEl.querySelector('.mt-body');
 
     function showTip(idx) {
@@ -110,6 +112,8 @@
       if (emojiEl) emojiEl.textContent = tip.emoji;
       if (titleEl) titleEl.textContent = tip.title;
       if (bodyEl) bodyEl.innerHTML = tip.body;
+      // Update the w-meta counter badge (standardized header pattern)
+      if (counterEl) counterEl.textContent = (idx + 1) + ' / ' + tips.length;
       // Update dots
       if (dotsEl) {
         var dotsHtml = '';

@@ -86,6 +86,15 @@
       + totalItems + ' item' + (totalItems !== 1 ? 's' : '') + ' · ' + _fmtWeight(totalWeight)
       + '</div></div>';
 
+    // Quick Action Bar
+    var actionBar = '<div style="padding:0 20px 12px;display:flex;gap:6px;flex-wrap:wrap;">'
+      + '<button type="button" class="gc-btn-import-csv" style="flex:1;min-width:90px;padding:7px 10px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);border-radius:8px;color:#06b6d4;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:all 0.15s ease;">📥 Import CSV</button>'
+      + '<button type="button" class="gc-btn-add-item" style="flex:1;min-width:90px;padding:7px 10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.3);border-radius:8px;color:#10b981;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:all 0.15s ease;">➕ Add Item</button>'
+      + '<button type="button" class="gc-btn-load-default" style="flex:1;min-width:90px;padding:7px 10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:8px;color:#f59e0b;font-size:11px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:all 0.15s ease;">✨ Defaults</button>'
+      + '</div>';
+
+    html += actionBar;
+
     if (totalItems > 0) {
       // ── Donut + legend (mockup .donut-wrap) ──
       html += '<div class="mini-section" style="display:flex;align-items:center;gap:16px;padding:8px 20px 12px;">'
@@ -131,7 +140,7 @@
       html += '<div style="padding:24px 20px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6">'
         + '<span style="font-size:30px;display:block;margin-bottom:8px;opacity:0.5">📦</span>'
         + '<strong style="color:#f8fafc;font-size:13px;font-weight:800;display:block;margin-bottom:4px">Gear closet is empty</strong>'
-        + 'Import gear from a CSV file or add items manually to start building your inventory.</div>';
+        + 'Import gear from a CSV file, add items manually, or load default sample gear to start building your inventory.</div>';
     }
 
     // CTA — always visible in condensed
@@ -145,7 +154,8 @@
     html += '<div class="sheet-full-only">'
       + '<div style="padding:24px 20px 8px"><div style="font-size:22px;margin-bottom:6px">📦</div>'
       + '<div style="font-size:14px;font-weight:800;color:#f8fafc">Gear Closet</div>'
-      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full inventory breakdown — expanded mode</div></div>';
+      + '<div style="font-size:11px;color:#94a3b8;margin-top:2px">Full inventory breakdown — expanded mode</div></div>'
+      + actionBar;
 
     if (totalItems > 0) {
       // Weight summary in fullscreen
@@ -177,8 +187,8 @@
         + '</div>';
     } else {
       html += '<div style="padding:24px 20px;text-align:center;color:#94a3b8;font-size:12px;line-height:1.6">'
-        + '<p>Your gear closet is empty. Import gear from a CSV file or add items manually '
-        + 'to start building your inventory for weight analysis and trip planning.</p>'
+        + '<p>Your gear closet is empty. Import gear from a CSV file, add items manually, '
+        + 'or load default sample gear to start building your inventory for weight analysis and trip planning.</p>'
         + '</div>';
     }
 
@@ -190,18 +200,60 @@
   function mount(slotEl, props) {
     if (!slotEl) return;
     slotEl.innerHTML = _buildHtml(props);
-    var cta = slotEl.querySelector('#gear-closet-panel-open-full');
-    if (cta) {
-      cta.addEventListener('click', function () {
-        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-        if (wrapper) wrapper.classList.add('fullscreen');
-        try {
-          if (typeof window.globalOpenGearClosetInline === 'function') {
-            window.globalOpenGearClosetInline();
-          }
-        } catch (err) { console.warn('[GearClosetPanel] open-full click threw:', err); }
+    var openFull = function (e) {
+      if (e) e.preventDefault();
+      var wrapper = slotEl.closest ? (slotEl.closest('.rail-sheet-wrapper') || slotEl.closest('#shell-inspector') || slotEl.closest('.inspector-slot') || slotEl.closest('.rail-sheet') || slotEl.parentElement) : null;
+      if (wrapper) wrapper.classList.add('fullscreen');
+      try {
+        if (typeof window.globalOpenGearClosetInline === 'function') {
+          window.globalOpenGearClosetInline();
+        }
+        if (typeof window.loadAllGearManager === 'function') {
+          window.loadAllGearManager();
+        } else if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('gear-closet');
+        }
+      } catch (err) { console.warn('[GearClosetPanel] open-full click threw:', err); }
+    };
+
+    var ctas = slotEl.querySelectorAll('#gear-closet-panel-open-full, .gc-open-full-btn');
+    ctas.forEach(function(cta) {
+      cta.addEventListener('click', openFull);
+    });
+
+    // Attach Action Bar Handlers
+    var importBtns = slotEl.querySelectorAll('.gc-btn-import-csv');
+    importBtns.forEach(function(b) {
+      b.addEventListener('click', function() {
+        if (typeof window.globalOpenOnboardingImportDialog === 'function') {
+          window.globalOpenOnboardingImportDialog({ expectedType: 'gear' });
+        } else if (typeof window.globalShowImportDialog === 'function') {
+          window.globalShowImportDialog();
+        } else if (typeof window.globalClickSelectFile === 'function') {
+          window.globalClickSelectFile();
+        }
       });
-    }
+    });
+
+    var addItemBtns = slotEl.querySelectorAll('.gc-btn-add-item');
+    addItemBtns.forEach(function(b) {
+      b.addEventListener('click', function() {
+        if (typeof window.globalOpenGearClosetInline === 'function') {
+          window.globalOpenGearClosetInline();
+        }
+      });
+    });
+
+    var loadDefaultBtns = slotEl.querySelectorAll('.gc-btn-load-default');
+    loadDefaultBtns.forEach(function(b) {
+      b.addEventListener('click', function() {
+        if (typeof window.globalImportDefaultGear === 'function') {
+          window.globalImportDefaultGear().then(function() {
+            mount(slotEl, props);
+          });
+        }
+      });
+    });
 
     var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
     if (wrapper && wrapper.classList.contains('fullscreen')) {

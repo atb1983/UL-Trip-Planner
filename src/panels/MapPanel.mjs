@@ -96,8 +96,15 @@ var MAP_PANEL_ID = 'map';
     return html;
   }
 
+  var _locationUnsub = function() {};
   function mapPanelMount(slotEl, props) {
     if (!slotEl) return;
+    _locationUnsub();
+    if (typeof window !== 'undefined' && window.globalLocationStore) {
+      _locationUnsub = window.globalLocationStore.onChange(function() {
+        if (slotEl && slotEl.parentNode) mapPanelMount(slotEl, props);
+      });
+    }
     var home = _mapPanelReadHome(props);
     var lat = home.lat != null ? home.lat : 38.9839;
     var lon = home.lon != null ? home.lon : -3.9306;
@@ -141,6 +148,7 @@ var MAP_PANEL_ID = 'map';
   }
 
   function mapPanelUnmount() {
+    _locationUnsub();
     if (typeof window !== 'undefined' && window.MapService && typeof window.MapService.close === 'function') {
       try { window.MapService.close(); } catch (_) {}
     }

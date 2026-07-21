@@ -435,13 +435,21 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
-  if (showNoLocation) {
+  // Auto-clear dismiss flags when the underlying condition has resolved,
+  // so a banner reappears if the condition later re-occurs (e.g. user
+  // dismisses the no-key nudge, then later removes their key). The
+  // welcome banner is exempt — once dismissed it stays dismissed (it's a
+  // one-time greeting, not a recurring condition nudge).
+  if (!showNoLocation) _clearSetupBannerDismissed('no-location');
+  if (!showApiKey) _clearSetupBannerDismissed('no-api-key');
+
+  if (showNoLocation && !_isSetupBannerDismissed('no-location')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--loc';
     banner.id = 'no-location-banner';
     banner.setAttribute('role', 'status');
 
-    banner.innerHTML = '<div class="setup-banner-icon">' + window.UL_ICONS.pin + '</div>' +
+    banner.innerHTML = '<div class="setup-banner-icon" aria-hidden="true">' + window.UL_ICONS.pin + '</div>' +
       '<div class="setup-banner-body"><div class="setup-banner-title">Set your home base to unlock local forecasts</div>' +
       '<div class="setup-banner-sub">We use it for sunrise/sunset, nearby trailheads, and weather on this dashboard.</div>' +
       (function () {
@@ -454,8 +462,10 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
       })() +
       '</div>' +
       '<div class="setup-banner-actions">' +
-      '<button type="button" class="setup-banner-btn">' + window.UL_ICONS.pin + ' Set Location</button>' +
-      '<button type="button" class="setup-banner-dismiss">' + window.UL_ICONS.close + '</button></div>';
+      '<button type="button" class="setup-banner-btn"><span aria-hidden="true">' + window.UL_ICONS.pin + '</span>Set Location</button>' +
+      // TODO(i18n): route dismiss aria-labels through t() with new i18nDict keys
+      // (matches the existing hardcoded-English pattern in this function).
+      '<button type="button" class="setup-banner-dismiss" aria-label="Dismiss location reminder"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
@@ -467,23 +477,23 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     }
     const dismissBtn = banner.querySelector('.setup-banner-dismiss');
     if (dismissBtn) {
-      dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
+      dismissBtn.addEventListener('click', function () { _dismissSetupBanner(banner, 'no-location'); });
     }
     heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
-  if (showApiKey) {
+  if (showApiKey && !_isSetupBannerDismissed('no-api-key')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--key';
     banner.id = 'apikey-banner';
     banner.setAttribute('role', 'status');
 
-    banner.innerHTML = '<div class="setup-banner-icon">' + window.UL_ICONS.key + '</div>' +
+    banner.innerHTML = '<div class="setup-banner-icon" aria-hidden="true">' + window.UL_ICONS.key + '</div>' +
       '<div class="setup-banner-body"><div class="setup-banner-title">Weather Forecast plugin needs an OpenWeather API key</div>' +
       '<div class="setup-banner-sub">Add a key in Preferences → Integrations to unlock live temperatures and condition updates.</div></div>' +
       '<div class="setup-banner-actions">' +
-      '<button type="button" class="setup-banner-btn">' + window.UL_ICONS.key + ' Add API key</button>' +
-      '<button type="button" class="setup-banner-dismiss">' + window.UL_ICONS.close + '</button></div>';
+      '<button type="button" class="setup-banner-btn"><span aria-hidden="true">' + window.UL_ICONS.key + '</span>Add API key</button>' +
+      '<button type="button" class="setup-banner-dismiss" aria-label="Dismiss API key reminder"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
 
     const ctaBtn = banner.querySelector('.setup-banner-btn');
     if (ctaBtn) {
@@ -495,27 +505,70 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     }
     const dismissBtn = banner.querySelector('.setup-banner-dismiss');
     if (dismissBtn) {
-      dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
+      dismissBtn.addEventListener('click', function () { _dismissSetupBanner(banner, 'no-api-key'); });
     }
     heroCard.parentNode.insertBefore(banner, heroCard);
   }
 
-  if (showNewUser && viewType === 'dashboard') {
+  if (showNewUser && viewType === 'dashboard' && !_isSetupBannerDismissed('new-user')) {
     const banner = document.createElement('div');
     banner.className = 'setup-banner setup-banner--new';
     banner.id = 'new-user-banner';
     banner.setAttribute('role', 'status');
 
-    banner.innerHTML = '<div class="setup-banner-icon">' + window.UL_ICONS.wave + '</div>' +
+    // Three actionable CTAs — each wires to a real entry point so the
+    // banner's subtext ("customizing your gear closet, adding your
+    // adventure partners, or creating a trip") maps 1:1 to clickable
+    // buttons. Plan a Trip is the primary (gradient) CTA; the other two
+    // are ghost-styled secondaries so the visual hierarchy stays clear.
+    banner.innerHTML = '<div class="setup-banner-icon" aria-hidden="true">' + window.UL_ICONS.wave + '</div>' +
       '<div class="setup-banner-body"><div class="setup-banner-title">Welcome to Trip Dialed!</div>' +
       '<div class="setup-banner-sub">Get started by customizing your gear closet, adding your adventure partners, or creating a trip.</div></div>' +
       '<div class="setup-banner-actions">' +
-      '<button type="button" class="setup-banner-btn">' + window.UL_ICONS.map + ' Plan a Trip</button>' +
-      '<button type="button" class="setup-banner-dismiss">' + window.UL_ICONS.close + '</button></div>';
+      '<button type="button" class="setup-banner-btn setup-banner-btn--ghost" data-welcome-cta="gear"><span aria-hidden="true">' + window.UL_ICONS.camp + '</span>Gear Closet</button>' +
+      '<button type="button" class="setup-banner-btn setup-banner-btn--ghost" data-welcome-cta="crew"><span aria-hidden="true">' + window.UL_ICONS.group + '</span>Add Partners</button>' +
+      '<button type="button" class="setup-banner-btn" data-welcome-cta="plan"><span aria-hidden="true">' + window.UL_ICONS.map + '</span>Plan a Trip</button>' +
+      '<button type="button" class="setup-banner-dismiss" aria-label="Dismiss welcome banner"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
 
-    const ctaBtn = banner.querySelector('.setup-banner-btn');
-    if (ctaBtn) {
-      ctaBtn.addEventListener('click', function () {
+    // Gear Closet → opens the gear-closet inspector panel (or legacy
+    // globalOpenGearClosetInline as a fallback for non-shell contexts).
+    const gearBtn = banner.querySelector('[data-welcome-cta="gear"]');
+    if (gearBtn) {
+      gearBtn.addEventListener('click', function () {
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('gear-closet');
+            return;
+          }
+        } catch (_) { /* fall through */ }
+        try {
+          if (typeof window.globalOpenGearClosetInline === 'function') {
+            window.globalOpenGearClosetInline();
+          }
+        } catch (_) { /* best-effort */ }
+      });
+    }
+    // Add Partners → opens the crew panel (or legacy CrewQuickEditor).
+    const crewBtn = banner.querySelector('[data-welcome-cta="crew"]');
+    if (crewBtn) {
+      crewBtn.addEventListener('click', function () {
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('crew');
+            return;
+          }
+        } catch (_) { /* fall through */ }
+        try {
+          if (typeof window.globalOpenCrewQuickEditor === 'function') {
+            window.globalOpenCrewQuickEditor();
+          }
+        } catch (_) { /* best-effort */ }
+      });
+    }
+    // Plan a Trip → flips shell mode to 'designing' (primary CTA).
+    const planBtn = banner.querySelector('[data-welcome-cta="plan"]');
+    if (planBtn) {
+      planBtn.addEventListener('click', function () {
         if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
           window.globalShellMode.set('designing');
         }
@@ -523,11 +576,70 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     }
     const dismissBtn = banner.querySelector('.setup-banner-dismiss');
     if (dismissBtn) {
-      dismissBtn.addEventListener('click', function () { banner.style.display = 'none'; });
+      dismissBtn.addEventListener('click', function () { _dismissSetupBanner(banner, 'new-user'); });
     }
     heroCard.parentNode.insertBefore(banner, heroCard);
   }
 };
+
+/**
+ * Persistent-dismissal helpers for setup banners (hoisted to module scope
+ * so they're defined once, not re-closed on every globalRenderScenarioBanners
+ * call). Stores a per-condition flag in localStorage so a dismissed banner
+ * doesn't resurface on the next page load.
+ *
+ * AUTO-CLEAR contract: when the underlying condition resolves (e.g. the
+ * user adds an API key, or sets a home location), the corresponding flag
+ * is cleared here so the banner reappears if the condition later
+ * re-occurs (e.g. the key is removed). This keeps the dismiss action
+ * scoped to "I've seen this nudge for THIS occurrence" rather than a
+ * permanent silence.
+ */
+const SETUP_BANNER_DISMISS_KEY = 'td_setup_banner_dismissed';
+function _isSetupBannerDismissed(flag) {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    var raw = window.localStorage.getItem(SETUP_BANNER_DISMISS_KEY);
+    if (!raw) return false;
+    var map = JSON.parse(raw);
+    return !!(map && map[flag]);
+  } catch (_) { return false; }
+}
+function _setSetupBannerDismissed(flag) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    var raw = window.localStorage.getItem(SETUP_BANNER_DISMISS_KEY);
+    var map = raw ? JSON.parse(raw) : {};
+    if (!map || typeof map !== 'object') map = {};
+    map[flag] = Date.now();
+    window.localStorage.setItem(SETUP_BANNER_DISMISS_KEY, JSON.stringify(map));
+  } catch (_) { /* best-effort */ }
+}
+function _clearSetupBannerDismissed(flag) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    var raw = window.localStorage.getItem(SETUP_BANNER_DISMISS_KEY);
+    if (!raw) return;
+    var map = JSON.parse(raw);
+    if (map && typeof map === 'object' && map[flag]) {
+      delete map[flag];
+      window.localStorage.setItem(SETUP_BANNER_DISMISS_KEY, JSON.stringify(map));
+    }
+  } catch (_) { /* best-effort */ }
+}
+// Animate-out + remove. The CSS `.dismissing` class fades opacity → 0
+// and slides up; the timeout then removes the node so the layout gap
+// collapses without a hard jump.
+function _dismissSetupBanner(banner, flag) {
+  if (!banner || !banner.isConnected) return;
+  _setSetupBannerDismissed(flag);
+  banner.classList.add('dismissing');
+  setTimeout(function () {
+    try {
+      if (banner.parentNode) banner.parentNode.removeChild(banner);
+    } catch (_) { /* best-effort */ }
+  }, 300);
+}
 
 /**
  * Topbar mount: brand on the left, mode badge in the center, status
@@ -626,6 +738,59 @@ function globalMountTopbar(container) {
       }
     }
   } catch (_) { /* swallow */ }
+
+  // Generic location-change subscription: refresh the topbar location chip
+  // + sunrise/sunset chips when any writer calls globalLocationStore.setHomeLocation
+  // or when another tab writes the canonical localStorage keys.
+  try {
+    var _topbarLocUnsub = function() {};
+    if (typeof window !== 'undefined' && window.globalLocationStore) {
+      _topbarLocUnsub = window.globalLocationStore.onChange(function(payload) {
+        if (!container || !container.parentNode) { _topbarLocUnsub(); return; }
+        var home = payload && payload.coords ? payload : _resolveHomeCoords();
+        var lat = (home && typeof home.lat === 'number') ? home.lat : null;
+        var lon = (home && typeof home.lon === 'number') ? home.lon : null;
+        if (lat != null && lon != null) {
+          try {
+            var times = _computeSunTimes(lat, lon);
+            var sunEl = container.querySelector('#topbar-sunrise');
+            var setEl = container.querySelector('#topbar-sunset');
+            if (sunEl && times.sunrise) { var s = sunEl.querySelector('span:last-child'); if (s) s.textContent = times.sunrise; sunEl.style.display = ''; }
+            if (setEl && times.sunset) { var s2 = setEl.querySelector('span:last-child'); if (s2) s2.textContent = times.sunset; setEl.style.display = ''; }
+          } catch (_) {}
+        }
+        var locEl = container.querySelector('#topbar-location');
+        if (locEl) {
+          locEl.style.display = '';
+          var span = locEl.querySelector('span:last-child');
+          let loc = '';
+          let hasRealName = false;
+          try {
+            var homedLoc = typeof home === 'object' && home ? home : _resolveHomeCoords();
+            if (homedLoc && homedLoc.name) { loc = homedLoc.name; hasRealName = true; }
+            else if (homedLoc && typeof homedLoc.lat === 'number' && typeof homedLoc.lon === 'number') {
+              loc = homedLoc.lat.toFixed(1) + ', ' + homedLoc.lon.toFixed(1);
+            }
+          } catch (_) {}
+          if (loc) {
+            locEl.setAttribute('data-td-loc-set', 'true');
+            locEl.setAttribute('data-td-loc-name', loc);
+            locEl.classList.remove('loc-unset');
+            if (span) span.textContent = loc;
+            locEl.setAttribute('title', 'Home base: ' + loc + '. Change home base');
+            locEl.setAttribute('aria-label', 'Home base: ' + loc + '. Change home base');
+          } else {
+            locEl.setAttribute('data-td-loc-set', 'false');
+            locEl.removeAttribute('data-td-loc-name');
+            locEl.classList.add('loc-unset');
+            if (span) span.textContent = 'Set home base';
+            locEl.setAttribute('title', 'No home base set. Set your location');
+            locEl.setAttribute('aria-label', 'No home base set. Set your location');
+          }
+        }
+      });
+    }
+  } catch (_) { /* best-effort */ }
   try {
     // Location badge — clickable topbar chip that opens the set-location
     // panel. Shows the resolved home base name (or coordinates), plus the

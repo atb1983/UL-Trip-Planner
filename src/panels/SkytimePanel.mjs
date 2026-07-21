@@ -279,8 +279,15 @@
     return html;
   }
 
+  var _locationUnsub = function() {};
   function mount(slotEl, props) {
     if (!slotEl) return;
+    _locationUnsub();
+    if (typeof window !== 'undefined' && window.globalLocationStore) {
+      _locationUnsub = window.globalLocationStore.onChange(function() {
+        if (slotEl && slotEl.parentNode) mount(slotEl, props);
+      });
+    }
     slotEl.innerHTML = _buildHtml(props);
 
     var cta = slotEl.querySelector('#skytime-panel-open-full');
@@ -306,7 +313,7 @@
 
   var SkytimePanel = {
     mount: mount,
-    unmount: function () {},
+    unmount: function () { _locationUnsub(); },
     refresh: mount,
     getContent: function (props) { return _buildHtml(props); }
   };
