@@ -56,6 +56,16 @@
 //
 // Fields default to [] (empty = no surface) unless explicitly set to null
 // (explicitly no surface — vs not-yet-wired which is [] with a comment).
+//
+//   7. NOTIFICATIONS — Per-plugin notification types that users can enable/disable.
+//     notifications — array of { type, label, icon, desc, tier, defaultOn, dedupMs }
+//       type      — used as localStorage key `notif_<type>` and `_send(type, ...)`
+//       label     — display name for the toggle in the config panel
+//       icon      — emoji icon for the toggle
+//       desc      — description for the toggle
+//       tier      — 'basic' | 'pro' — which tier this notification requires
+//       defaultOn — boolean — whether this notification is ON by default
+//       dedupMs   — ms — how long before the same notification can re-fire
 // =============================================================================
 
 [
@@ -90,6 +100,11 @@
       inspector: [],
       badge: [],
     },
+    // Core system notifications — always available, no toggle needed.
+    notifications: [
+      { type: 'tripReady',       label: 'Trip ready',              icon: '🎒', desc: 'When a trip is locked and deployed.', tier: 'pro', defaultOn: true, dedupMs: 86400000 },
+      { type: 'missionComplete', label: 'Mission complete',        icon: '🏁', desc: 'When a trip is marked complete.',      tier: 'pro', defaultOn: true, dedupMs: 604800000 },
+    ],
   },
 
   {
@@ -133,6 +148,7 @@
       inspector: [],
       badge: [],
     },
+    notifications: [],
   },
 
   // ══════════════════════════════════════════════════════════════════════
@@ -163,6 +179,14 @@
       inspector: [],
       badge: [],
     },
+    // Weather notifications — safety-critical, most ON by default.
+    notifications: [
+      { type: 'severeWeather',   label: 'Severe weather alerts',  icon: '⛈️', desc: 'High wind, heavy rain, or storm warnings during your trip.',     tier: 'basic', defaultOn: true, dedupMs: 43200000 },
+      { type: 'tempExtreme',     label: 'Temperature extremes',   icon: '🌡️', desc: 'Feels-like temps below freezing or above heat thresholds.',     tier: 'basic', defaultOn: true, dedupMs: 43200000 },
+      { type: 'freezeWatch',     label: 'Freeze warnings',        icon: '🥶',  desc: 'Overnight low below freezing during your trip.',               tier: 'pro',   defaultOn: true, dedupMs: 43200000 },
+      { type: 'precipitation',   label: 'Rain/snow likelihood',   icon: '🌧️', desc: 'Precipitation probability > 70% during active mission hours.', tier: 'basic', defaultOn: true, dedupMs: 21600000 },
+      { type: 'lightningRisk',   label: 'Lightning risk',         icon: '⚡',  desc: 'Thunderstorm probability > 40% near exposed terrain.',         tier: 'pro',   defaultOn: false, dedupMs: 21600000 },
+    ],
   },
 
   {
@@ -184,6 +208,7 @@
       inspector: [],
       badge: [],
     },
+    notifications: [],
   },
 
   // ══════════════════════════════════════════════════════════════════════
@@ -214,6 +239,13 @@
       ],
       badge: [],
     },
+    // Celestial notifications — all OFF by default (fun/niche, not safety-critical).
+    notifications: [
+      { type: 'neoApproach',      label: 'NEO approaches',          icon: '☄️', desc: 'Near-Earth objects passing within 10 lunar distances.',          tier: 'pro',  defaultOn: false, dedupMs: 86400000 },
+      { type: 'meteorShower',     label: 'Meteor shower peaks',     icon: '🌠', desc: 'Peak meteor shower activity during your trip window.',           tier: 'pro',  defaultOn: false, dedupMs: 86400000 },
+      { type: 'eclipseEvent',     label: 'Solar/lunar eclipses',    icon: '🌑', desc: 'Solar or lunar eclipses visible from your saved locations.',       tier: 'pro',  defaultOn: false, dedupMs: 604800000 },
+      { type: 'planetAlignment',  label: 'Planetary alignments',    icon: '🪐', desc: 'Jupiter, Saturn, Mars at opposition or conjunction.',               tier: 'pro',  defaultOn: false, dedupMs: 86400000 },
+    ],
   },
 
   {
@@ -239,6 +271,12 @@
       ],
       badge: [],
     },
+    // Lunar notifications — all OFF by default (niche).
+    notifications: [
+      { type: 'newMoon',   label: 'New moon (dark skies)',  icon: '🌑', desc: 'New moon during trip — best stargazing conditions.',         tier: 'pro', defaultOn: false, dedupMs: 86400000 },
+      { type: 'fullMoon',  label: 'Full moon (night hikes)', icon: '🌕', desc: 'Full moon during trip — night navigation without headlamp.', tier: 'pro', defaultOn: false, dedupMs: 86400000 },
+      { type: 'superMoon', label: 'Supermoon alert',         icon: '🌝', desc: 'Perigee full moon — 14% larger than average.',               tier: 'pro', defaultOn: false, dedupMs: 604800000 },
+    ],
   },
 
   {
@@ -264,6 +302,7 @@
       ],
       badge: [],
     },
+    notifications: [],
   },
 
   // ══════════════════════════════════════════════════════════════════════
@@ -291,6 +330,7 @@
         { id: 'status-badge-location', label: 'Location' },
       ],
     },
+    notifications: [],
   },
 
   {
@@ -320,7 +360,12 @@
       ],
       badge: [],
     },
+    notifications: [],
   },
+
+  // ══════════════════════════════════════════════════════════════════════
+  // 🎒 GEAR & PACKING
+  // ══════════════════════════════════════════════════════════════════════
 
   {
     id: 'map',
@@ -347,11 +392,12 @@
       ],
       badge: [],
     },
+    // Map notifications — trail/route advisories.
+    notifications: [
+      { type: 'trailClosure',  label: 'Trail closures',       icon: '🚧', desc: 'Trail/area closures near your planned route.',           tier: 'pro', defaultOn: true, dedupMs: 86400000 },
+      { type: 'riverCrossing', label: 'River crossing risks',  icon: '🌊', desc: 'High water levels near river crossings on your route.',   tier: 'pro', defaultOn: false, dedupMs: 43200000 },
+    ],
   },
-
-  // ══════════════════════════════════════════════════════════════════════
-  // 🎒 GEAR & PACKING
-  // ══════════════════════════════════════════════════════════════════════
 
   {
     id: 'gearInventory',
@@ -379,6 +425,13 @@
       ],
       badge: [],
     },
+    // Gear notifications — practical trip-prep alerts.
+    notifications: [
+      { type: 'gearMissingEssential', label: 'Missing essential gear', icon: '🎒', desc: 'Trip requires essential item not in your packing list.',   tier: 'pro', defaultOn: true, dedupMs: 43200000 },
+      { type: 'gearWeightHigh',       label: 'Pack weight over target',icon: '⚖️', desc: 'Total pack weight exceeds your target by >15%.',             tier: 'pro', defaultOn: false, dedupMs: 43200000 },
+      { type: 'gearMaintenance',      label: 'Gear maintenance due',   icon: '🔧', desc: 'Gear item hasn\'t been serviced in >6 months.',               tier: 'pro', defaultOn: false, dedupMs: 604800000 },
+      { type: 'batteryLow',          label: 'Battery capacity low',   icon: '🔋', desc: 'Power bank insufficient for trip duration without recharge.',  tier: 'pro', defaultOn: false, dedupMs: 43200000 },
+    ],
   },
 
   {
@@ -402,6 +455,7 @@
       ],
       badge: [],
     },
+    notifications: [],
   },
 
   {
@@ -451,6 +505,11 @@
       inspector: [],
       badge: [],
     },
+    // Insights notifications — safety-critical advice from WarningService.
+    notifications: [
+      { type: 'tacticAdvice',  label: 'Safety insights',     icon: '💡', desc: 'Critical safety or tactical advice from the WarningService.', tier: 'basic', defaultOn: true, dedupMs: 43200000 },
+      { type: 'crewMismatch',  label: 'Crew/route mismatch',  icon: '👥', desc: 'Crew skill level vs route difficulty mismatch detected.',        tier: 'basic', defaultOn: false, dedupMs: 43200000 },
+    ],
   },
 
   {
@@ -474,6 +533,7 @@
       ],
       badge: [],
     },
+    notifications: [],
   },
 
   {
@@ -495,6 +555,7 @@
       inspector: [],
       badge: [],
     },
+    notifications: [],
   },
 
   {
@@ -518,6 +579,11 @@
       inspector: [],
       badge: [],
     },
+    // Pitch notifications — camp comfort alerts.
+    notifications: [
+      { type: 'pitchWind', label: 'Windy camp alerts',    icon: '💨', desc: 'Wind speeds >25 km/h at camp time at your campsite elevation.', tier: 'pro', defaultOn: true, dedupMs: 21600000 },
+      { type: 'pitchCold', label: 'Cold camp warnings',   icon: '🥶', desc: 'Sunset temperature below your sleep system comfort rating.',    tier: 'pro', defaultOn: true, dedupMs: 21600000 },
+    ],
   },
 
   {
@@ -542,6 +608,7 @@
       ],
       badge: [],
     },
+    notifications: [],
   },
 
   {
@@ -586,6 +653,12 @@
       inspector: [],
       badge: [],
     },
+    // Nutrition notifications — health and safety.
+    notifications: [
+      { type: 'calorieDeficit',  label: 'Calorie deficit risk',  icon: '🍫', desc: 'Packed calories <80% of estimated burn for trip duration.',          tier: 'basic', defaultOn: true, dedupMs: 43200000 },
+      { type: 'hydrationShort',  label: 'Water shortage risk',   icon: '💧', desc: 'Insufficient water sources confirmed for planned itinerary.',        tier: 'basic', defaultOn: true, dedupMs: 43200000 },
+      { type: 'electrolyteRisk', label: 'Electrolyte depletion', icon: '🧂', desc: 'High temp + high exertion without electrolyte plan.',                 tier: 'basic', defaultOn: false, dedupMs: 21600000 },
+    ],
   },
 
   // ══════════════════════════════════════════════════════════════════════
@@ -607,6 +680,7 @@
       ],
       widget: [
         { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats', focus: ['returning'] },
+        { slot: 'slot-achievements', span: 1, tint: 'amber', label: 'Achievements', focus: ['returning'] },
       ],
       active: [],
       designer: [],
@@ -615,6 +689,11 @@
       ],
       badge: [],
     },
+    // Lifetime notifications — engagement milestones.
+    notifications: [
+      { type: 'milestone',   label: 'Trip milestones',     icon: '🏆', desc: 'Cross a milestone (10 trips, 500 km, 50 nights, etc.).',    tier: 'pro', defaultOn: true, dedupMs: 604800000 },
+      { type: 'streakAlert', label: 'Inactivity reminder',  icon: '📅', desc: 'Hasn\'t logged a trip in >3 months.',                          tier: 'pro', defaultOn: false, dedupMs: 2592000000 },
+    ],
   },
 
   {
@@ -636,6 +715,7 @@
       inspector: [],
       badge: [],
     },
+    notifications: [],
   },
 
   {
@@ -662,6 +742,7 @@
       ],
       badge: [],
     },
+    notifications: [],
   },
 
   // ══════════════════════════════════════════════════════════════════════
@@ -690,6 +771,11 @@
         { id: 'status-badge-connection', label: 'Connection status' },
       ],
     },
+    // Network notifications — data/offline alerts.
+    notifications: [
+      { type: 'offlineMapReady', label: 'Offline maps ready',  icon: '📶', desc: 'Map tiles for your trip area cached and ready for offline.',  tier: 'pro', defaultOn: false, dedupMs: 43200000 },
+      { type: 'dataWarning',    label: 'Data usage warning',  icon: '📱', desc: 'Cellular data approaching cap or roaming charges.',         tier: 'pro', defaultOn: false, dedupMs: 43200000 },
+    ],
   },
 
   {
@@ -714,6 +800,11 @@
         { id: 'status-badge-notifications', label: 'Notification alerts' },
       ],
     },
+    // Notifications plugin owns the trip-day reminder + achievement unlock types.
+    notifications: [
+      { type: 'tripDay',           label: 'Trip-day reminders',     icon: '📅', desc: '24h reminder before any archived trip date.',      tier: 'pro', defaultOn: true, dedupMs: 0 },
+      { type: 'achievementUnlock', label: 'Achievement unlocked',   icon: '🏅', desc: 'When a new achievement badge is earned.',            tier: 'pro', defaultOn: true, dedupMs: 604800000 },
+    ],
   },
 
   {
@@ -735,5 +826,6 @@
       inspector: [],
       badge: [],
     },
+    notifications: [],
   },
 ]

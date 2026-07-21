@@ -447,6 +447,65 @@
     return null;
   }
 
+  // ─── Detect newly earned badges for notification ────────────────────
+  // Compares a fresh `badges` array against the previous cached state.
+  // For each badge that transitioned from `earned: false` → `earned: true`,
+  // fires a `NotificationCenter._send('achievementUnlock', ...)` so the
+  // user sees a browser notification + in-app feed entry.
+  function _fireNewUnlockNotifications(badges) {
+    if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') return;
+    // Read old cache
+    var oldBadges = null;
+    try {
+      var raw = window.localStorage.getItem(CACHE_KEY);
+      if (raw) oldBadges = JSON.parse(raw);
+    } catch (_) { /* best-effort */ }
+    if (!Array.isArray(oldBadges)) return; // no previous state to compare
+
+    // Map old badges by id for quick lookup
+    var oldMap = {};
+    for (var oi = 0; oi < oldBadges.length; oi++) {
+      oldMap[oldBadges[oi].id] = oldBadges[oi];
+    }
+
+    var nc = null;
+    try {
+      if (typeof window !== 'undefined' && window.NotificationCenter) {
+        nc = window.NotificationCenter;
+      }
+    } catch (_) {}
+    if (!nc || typeof nc._send !== 'function') return;
+
+    // Badge name/emoji map for the notification payload
+    var badgeNames = {
+      'first_trip':       { name: 'First Steps',       emoji: '🥾' },
+      'ten_trips':        { name: 'Ten Trips',          emoji: '🔟' },
+      'hundred_km':       { name: 'Century Club',       emoji: '💯' },
+      'ul_pioneer':       { name: 'UL Pioneer',         emoji: '⚡' },
+      'pathfinder':       { name: 'Pathfinder',         emoji: '🧭' },
+      'multi_day':        { name: 'Multi-Day',          emoji: '🌙' },
+      'storm_watcher':    { name: 'Storm Watcher',      emoji: '⛈️' },
+      'pioneer':          { name: 'Pioneer',            emoji: '🏆' },
+      'five_hundred_km':  { name: '500km Thru-Hiker',   emoji: '👑' },
+      'summit_master':    { name: 'Summit Master',      emoji: '⛰️' },
+      'year_round':       { name: 'Year-Round Hiker',   emoji: '📅' },
+      'legend':           { name: 'Legend',             emoji: '👑' }
+    };
+
+    for (var ni = 0; ni < badges.length; ni++) {
+      var badge = badges[ni];
+      var old = oldMap[badge.id];
+      // Newly earned: was not earned before, is now earned
+      if (badge.earned && (!old || !old.earned)) {
+        var meta = badgeNames[badge.id] || { name: badge.id, emoji: '🏅' };
+        var unlockId = badge.id + '_' + (badge.earnedAt || Date.now());
+        try {
+          nc._send('achievementUnlock', unlockId, '🏅 ' + meta.name + ' Unlocked!', meta.emoji + ' ' + (badge.desc || 'Achievement earned through trip activity.'));
+        } catch (_) { /* per-notification errors are isolated */ }
+      }
+    }
+  }
+
   // ─── Async refresh (from MongoDB) ────────────────────────────────────
 
   async function refresh() {
@@ -461,12 +520,18 @@
       if (!repo || typeof repo.getAll !== 'function') {
         var fromArrays = _aggregateFromArrays();
         var result = fromArrays || _zeroBadges();
+        // Diff BEFORE caching — _fireNewUnlockNotifications reads the old
+        // cache to compare. Caching first would overwrite the old state
+        // and the diff would silently detect zero changes.
+        _fireNewUnlockNotifications(result);
         _cache(result);
         return result;
       }
 
       var logs = await repo.getAll();
       var badges = computeFromLogs(logs);
+      // Diff BEFORE caching (see note above).
+      _fireNewUnlockNotifications(badges);
       _cache(badges);
       return badges;
     } catch (e) {

@@ -616,6 +616,52 @@ async function runTests() {
     }
   });
 
+  // Group 4.5 — Weather emoji overrides time-of-day when lastApiResult.weather.current is available.
+  await tester.group('weather emoji: uses lastApiResult.weather.current when available, falls back to time-of-day otherwise', (t) => {
+    const i18n = minimalI18nDict();
+
+    function mountWithWeather(opts) {
+      const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: i18n } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      if (opts.lastApiResult) {
+        sb.sandbox.window.lastApiResult = opts.lastApiResult;
+      }
+      sb.sandbox.window.globalIsNight = function () { return !!opts.isNight; };
+      sb.sandbox.window.globalGetWeatherEmoji = function (condition, isNight, temp) {
+        if (condition === 'Rain') return '\ud83c\udf27\ufe0f';
+        if (condition === 'Clear') return isNight ? '\ud83c\udf19' : '\u2600\ufe0f';
+        if (condition === 'Snow') return '\u2744\ufe0f';
+        return isNight ? '\ud83c\udf19' : '\ud83c\udf24\ufe0f';
+      };
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { dateHour: 10 });
+      return sb;
+    }
+
+    // No lastApiResult → falls back to time-of-day (afternoon = 🌤️).
+    let sb = mountWithWeather({});
+    let emoji = sb.canvas.querySelector('[data-bind="hero-emoji"]');
+    t.assert(emoji && emoji._text === '\ud83c\udf24\ufe0f',
+      'no lastApiResult: falls back to time-of-day emoji (afternoon)');
+
+    // lastApiResult with weather.current → uses weather emoji.
+    sb = mountWithWeather({
+      lastApiResult: { weather: { current: { condition: 'Rain', temp: 12 } } },
+      isNight: false,
+    });
+    emoji = sb.canvas.querySelector('[data-bind="hero-emoji"]');
+    t.assert(emoji && emoji._text === '\ud83c\udf27\ufe0f',
+      'lastApiResult.weather.current.condition=Rain: weather emoji used');
+
+    // Night weather overrides time-of-day.
+    sb = mountWithWeather({
+      lastApiResult: { weather: { current: { condition: 'Clear', temp: 18 } } },
+      isNight: true,
+    });
+    emoji = sb.canvas.querySelector('[data-bind="hero-emoji"]');
+    t.assert(emoji && emoji._text === '\ud83c\udf19',
+      'lastApiResult.weather.current.condition=Clear + isNight: moon emoji used');
+  });
+
   // Group 5 — Locale folding.
   await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
     const i18n = minimalI18nDict();

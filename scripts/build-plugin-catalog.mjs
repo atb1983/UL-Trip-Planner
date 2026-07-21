@@ -127,6 +127,30 @@ function generateCatalog() {
   }
   var WIDGET_FOCUS_MAP_KEYS = Object.keys(widgetFocusMap).sort();
 
+  // Build NOTIFICATION_TYPE_MAP — maps notification type → owning plugin + metadata.
+  // Build NOTIFICATION_PLUGIN_MAP — maps plugin ID → array of notification types.
+  var notificationTypeMap = {};
+  var notificationPluginMap = {};
+  for (const plugin of surfaces) {
+    const notifs = plugin.notifications || [];
+    if (notifs.length > 0) {
+      notificationPluginMap[plugin.id] = notifs.map(n => n.type);
+      for (const n of notifs) {
+        notificationTypeMap[n.type] = {
+          pluginId: plugin.id,
+          type: n.type,
+          label: n.label,
+          icon: n.icon,
+          desc: n.desc,
+          tier: n.tier || 'pro',
+          defaultOn: n.defaultOn !== false,
+          dedupMs: n.dedupMs || 43200000
+        };
+      }
+    }
+  }
+  var NOTIF_TYPE_KEYS = Object.keys(notificationTypeMap).sort();
+
   // Pretty-print the array — 2-space indent, one entry per line for diffability.
   // Includes the `surfaces` field so runtime consumers (RailMounts, DashboardView,
   // ActiveTripView) can read surfaces data directly from catalog entries.
@@ -154,6 +178,14 @@ function generateCatalog() {
     '  ' + JSON.stringify(k) + ': ' + JSON.stringify(widgetFocusMap[k])
   ).join(',\n');
 
+  // Pretty-print NOTIFICATION_TYPE_MAP — one type per line, sorted.
+  let notifTypeMapLines = '';
+  if (NOTIF_TYPE_KEYS.length > 0) {
+    notifTypeMapLines = NOTIF_TYPE_KEYS.map(k =>
+      '  ' + JSON.stringify(k) + ': ' + JSON.stringify(notificationTypeMap[k])
+    ).join(',\n');
+  }
+
   const lines = [
     '/*',
     ' * AUTO-GENERATED from fixtures/plugin-surfaces.json5 — DO NOT EDIT.',
@@ -176,6 +208,15 @@ function generateCatalog() {
     'const WIDGET_FOCUS_MAP = {',
     focusMapLines,
     '};',
+    '',
+    '// NOTIFICATION_TYPE_MAP — maps notification type → { pluginId, type, label, icon, desc, tier, defaultOn, dedupMs }',
+    '// Generated from each plugin\'s `notifications` array in plugin-surfaces.json5.',
+    'const NOTIFICATION_TYPE_MAP = {',
+    notifTypeMapLines,
+    '};',
+    '',
+    '// NOTIFICATION_TYPE_KEYS — sorted list of all known notification types.',
+    `const NOTIFICATION_TYPE_KEYS = ${JSON.stringify(NOTIF_TYPE_KEYS)};`,
     '',
   ];
 

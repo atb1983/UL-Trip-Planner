@@ -44,6 +44,7 @@
         '<div class="tp-cell" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;"><div class="k" data-i18n="dashboard.widget.tripPrep.gearCheck" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Gear Status</div><div class="v" data-bind="tp-gearcheck" style="font-size:12px;font-weight:700;color:#10b981;">Ready</div></div>' +
       '</div>' +
       '<button type="button" class="widget-cta" id="tp-gearcheck-btn" data-i18n="dashboard.widget.tripPrep.reviewCta" style="width:100%;padding:10px;border-radius:8px;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.14);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;">Review Packing Checklist</button>' +
+      '<button type="button" id="tp-discard-btn" style="width:100%;margin-top:4px;padding:5px;border:none;background:none;color:var(--critical,#ef4444);font-size:10.5px;font-weight:700;cursor:pointer;opacity:0.55;transition:opacity 0.15s;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.55">✕ Discard active trip</button>' +
     '</div>';
 
   function applyI18n(rootHtml, locale) {
@@ -153,6 +154,17 @@
         if (typeof window !== 'undefined' && window.globalShellMode &&
             typeof window.globalShellMode.set === 'function') {
           try { window.globalShellMode.set('deployed'); } catch (_) {}
+        }
+      });
+    }
+
+    // Discard trip button — reuses the existing globalDeleteActiveTrip dialog + cleanup.
+    var discardBtn = slotEl.querySelector('#tp-discard-btn');
+    if (discardBtn && typeof discardBtn.addEventListener === 'function') {
+      discardBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (typeof window !== 'undefined' && typeof window.globalDeleteActiveTrip === 'function') {
+          try { window.globalDeleteActiveTrip(ev); } catch (_) {}
         }
       });
     }

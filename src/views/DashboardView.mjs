@@ -79,6 +79,10 @@ function buildActiveTripHero(draft, locale) {
   var out = { greeting: 'ACTIVE TRIP', sub: '' };
   if (!draft || typeof draft !== 'object') return out;
   var name = (draft.origin || draft.destination || draft.activity || (locale === 'es' ? 'Tu viaje' : 'Your trip'));
+  var homeName = _resolveHomeLocationName();
+  if (homeName && /^[^A-Za-z\u00C0-\u024F]*$/.test(String(name))) {
+    name = homeName;
+  }
   var startRaw = draft.startDate;
   var startMs = NaN;
   try { if (startRaw) { var d = new Date(startRaw); if (!isNaN(d.getTime())) startMs = d.getTime(); } } catch (_) {}
@@ -152,6 +156,26 @@ function _readHomeCoords() {
   return null;
 }
 
+// Resolve the human-readable home location name from localStorage,
+// mirroring the topbar-loc-badge pattern. Falls back to coordinates
+// formatted as "lat, lon" when no name is stored.
+function _resolveHomeLocationName() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return '';
+    var name = String(window.localStorage.getItem('user_location_name') || '').trim();
+    if (name) return name;
+    var locRaw = window.localStorage.getItem('td_home_location');
+    if (locRaw) {
+      var loc = JSON.parse(locRaw);
+      if (loc) name = String(loc.city || loc.name || '').trim();
+      if (name) return name;
+    }
+    var coords = _readHomeCoords();
+    if (coords) return coords.lat.toFixed(1) + ', ' + coords.lon.toFixed(1);
+  } catch (_) {}
+  return '';
+}
+
 // NOAA solar declination → sunrise/sunset minutes for `now`, then derive a
 // daylight summary. Returns { phase, daylightLeft, until } or null on failure.
 // phase: 'day' | 'pre-dawn' | 'night'. Times are human "Xh Ym" strings.
@@ -193,8 +217,10 @@ var HERO_TEMPLATE = `
 <section class="dashboard-hero" aria-labelledby="dashboard-hero-heading">
   <div class="dashboard-hero-card">
     <div class="dashboard-hero-greeting">
-      <div class="dashboard-hero-emoji" data-bind="hero-emoji">☀️</div>
-      <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder">GOOD DAY, SCOUT</h1>
+      <div class="dashboard-hero-header-row">
+        <div class="dashboard-hero-emoji" data-bind="hero-emoji">☀️</div>
+        <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder">GOOD DAY, SCOUT</h1>
+      </div>
       <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard"></p>
         <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
           <span class="dashboard-chip dashboard-dist-chip">
@@ -273,6 +299,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
       <div data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
       <div data-widget="Sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
+      <div data-widget="Achievements" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
     </div>
   </div>
   <!-- 📂 Everything else section -->
@@ -295,7 +322,8 @@ var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 's
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-mission-tips',
   'slot-trip-prep', 'slot-trip-quick',
   'slot-pitch',
-  'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor'];
+  'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor',
+  'slot-achievements'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
 // hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
@@ -311,6 +339,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-favourites-rotor': 'locations',
   'slot-discovery-rotor': 'locations',
   'slot-sponsor': 'sponsorslideshow',
+  'slot-achievements': 'lifetime',
 };
 
 // Widget name (data-widget attribute) → plugin ID for Settings action.
@@ -328,6 +357,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Sponsor': 'sponsorslideshow',
   'LunarPhase': 'lunar',
   'Pitch': 'pitch',
+  'Achievements': 'lifetime',
 };
 
 // Widget name (data-widget attribute) → slot ID for hide persistence.
@@ -351,6 +381,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'FavouritesRotor': 'slot-favourites-rotor',
   'DiscoveryRotor': 'slot-discovery-rotor',
   'Sponsor': 'slot-sponsor',
+  'Achievements': 'slot-achievements',
 };
 
 // Fallback focus map for widgets not registered in the plugin catalog
@@ -360,6 +391,7 @@ var FALLBACK_FOCUS_MAP = {
   'slot-gear-checklist': ['active'],
   'slot-gear-closet': ['returning', 'active'],
   'slot-mission-tips': ['first-time', 'returning'],
+  'slot-achievements': ['returning'],
 };
 
 // Focus IDs by context — determines which widgets go in the 🎯 Focus section.
@@ -374,6 +406,13 @@ function _determineContextState() {
 }
 
 function dwFocusIDs(contextState) {
+  // When a trip is active, ONLY active-trip widgets (Prep + Quick) go to
+  // 🎯 Focus. Everything else moves to 📂 Everything Else so the user can
+  // focus on trip actions without distraction.
+  if (contextState === 'active') {
+    return ['slot-trip-prep', 'slot-trip-quick'];
+  }
+
   // Merge catalog map + fallback map.
   var catalogMap = (typeof window !== 'undefined' && window.WIDGET_FOCUS_MAP) || {};
   var focusMap = {};
@@ -925,7 +964,25 @@ function globalMountDashboardView(canvasEl, props) {
     } catch (_) { /* fallback — leave the rendered text as-is */ }
   }
   const emojiEl = heroRoot.querySelector('[data-bind="hero-emoji"]');
-  if (emojiEl) emojiEl.textContent = time.emoji;
+  if (emojiEl) {
+    let weatherEmoji = null;
+    try {
+      const wCurrent = (window.lastApiResult && window.lastApiResult.weather && window.lastApiResult.weather.current)
+        ? window.lastApiResult.weather.current
+        : null;
+      if (wCurrent && wCurrent.condition) {
+        let isNight = false;
+        if (typeof window.globalIsNight === 'function') {
+          isNight = window.globalIsNight(window.lastApiResult.weather);
+        }
+        const temp = (typeof wCurrent.temp === 'number') ? wCurrent.temp : null;
+        if (typeof window.globalGetWeatherEmoji === 'function') {
+          weatherEmoji = window.globalGetWeatherEmoji(wCurrent.condition, isNight, temp);
+        }
+      }
+    } catch (_) { /* fallback */ }
+    emojiEl.textContent = weatherEmoji || time.emoji;
+  }
   const kmEl = heroRoot.querySelector('[data-bind="total-km"]');
   if (kmEl) kmEl.textContent = String(stats.totalKm);
 
@@ -968,7 +1025,11 @@ function globalMountDashboardView(canvasEl, props) {
     if (isEl(tripChip)) {
       tripChip.hidden = false;
       const chipText = tripChip.querySelector('[data-bind="active-trip-chip"]');
-      const label = atDraft ? (atDraft.origin || atDraft.activity || 'Active trip') : 'Active trip';
+      let label = atDraft ? (atDraft.origin || atDraft.activity || 'Active trip') : 'Active trip';
+      const homeName = _resolveHomeLocationName();
+      if (homeName && /^[^A-Za-z\u00C0-\u024F]*$/.test(String(label))) {
+        label = homeName;
+      }
       if (chipText && typeof chipText.textContent !== 'undefined') chipText.textContent = 'Active: ' + label;
     }
     // Replace the generic greeting with trip-aware hero.
