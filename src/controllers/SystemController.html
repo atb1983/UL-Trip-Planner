@@ -25,6 +25,10 @@
   window.globalClearCache = globalClearCache;
 
   function globalHandleGlobalError(err) {
+    // Guard: don't stack a second error overlay if one is already visible.
+    // Mirrors GlobalCore.html's _isErrorOverlayOpen() live-DOM-check pattern.
+    var _existingError = document.getElementById('smc-server-error');
+    if (_existingError && !_existingError.classList.contains('hidden')) return;
     isProcessing = false;
     // Use the granular fast-hide path on RPC failures so the message surfaces
     // immediately, not after the loader's anti-flash minimum delay.
@@ -34,7 +38,14 @@
       const loader = document.getElementById('loader');
       if (loader) loader.classList.add('hidden');
     }
-    globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+    globalShowErrorOverlay({
+      error: err.error || err.message || "Communication Failure",
+      fileName: err.fileName || '',
+      lineNumber: err.lineNumber || '',
+      colNumber: err.colNumber || '',
+      stack: err.stack || (err.message || err),
+      snippet: err.snippet || ''
+    });
   }
   window.globalHandleGlobalError = globalHandleGlobalError;
 
@@ -88,7 +99,7 @@
     // surface is available for whoever's on the other end.
     const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
     const errMsg = r.error || "Unknown Error";
-    const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+    const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}${r.colNumber ? ', col ' + r.colNumber : ''}`;
     const snippetTxt = r.snippet || "// No code snippet available.";
     const stackTxt = r.stack || "No stack trace available.";
 
