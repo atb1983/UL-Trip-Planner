@@ -1,16 +1,18 @@
 /**
- * gearLogicActions.mjs — Shared gear logic UI actions (selection, settings, overlay).
+ * gearLogicActions.mjs — Shared gear logic UI actions (selection, settings, overlay, rule CRUD).
  *
  * Extracted from:
  *   - src/components/GearLogicManagerComponent.mjs (lines 2644–2783)
  *   - src/components/logicTuner/logicTuner.html (scattered locations)
  *
- * These 5 functions were duplicated identically or near-identically between
- * both god files.  The bulk-delete, bulk-copy, and rule-row operations were
- * intentionally LEFT in the source files because their implementations differ
- * between the main-page context (GearLogicManagerComponent.mjs, which uses
- * local glmRpc/glmTriggerRefresh helpers) and the iframe context
- * (logicTuner.html, which uses direct window.API.rpc + loadGearLogicManager).
+ * Contains 14 functions:
+ *   5 selection/settings/overlay helpers (originally duplicated between GLM + LT)
+ *   9 rule CRUD functions (edit, copy, delete, insert, clone, bulk-delete, reset, import)
+ *
+ * The rule CRUD functions use iframe-aware document resolution (resolves doc
+ * from #modal-body iframe when present), so they work in both the main-page
+ * context (GearLogicManagerComponent.mjs) and the iframe context
+ * (logicTuner.html).
  *
  * Included in:
  *   - src/components/GearLogicManagerComponent.mjs
@@ -167,6 +169,451 @@ export function globalToggleLogicTunerSettingsPanel() {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 6. globalEditLogicRule — open the row preview for a logic rule
+//    (iframe-aware: resolves isSleep from active tab in iframe when present)
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalEditLogicRule(key, layerKey, event) {
+  let doc = document;
+  const iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+  const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
+  const isSleep = activeTabBtn ? (activeTabBtn.getAttribute('data-tab') === 'sleep') : false;
+  window.globalShowRowPreview(key, isSleep, event, true);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 7. globalCopyLogicRule — copy a rule's layer details to clipboard
+//    (iframe-aware: resolves row from iframe when not found in main doc)
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalCopyLogicRule(key) {
+  let row = document.getElementById('logic-row-' + key);
+  if (!row) {
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      row = iframe.contentDocument.getElementById('logic-row-' + key);
+    }
+  }
+  let copyText = key;
+  if (row) {
+    const active = (row.querySelector('.col-active span:last-child') || {}).innerText || '-';
+    const staticVal = (row.querySelector('.col-static span:last-child') || {}).innerText || '-';
+    const shell = (row.querySelector('.col-shell span:last-child') || {}).innerText || '-';
+    const bottom = (row.querySelector('.col-bottom span:last-child') || {}).innerText || '-';
+    const socks = (row.querySelector('.col-socks span:last-child') || {}).innerText || '-';
+    const shoes = (row.querySelector('.col-shoes span:last-child') || {}).innerText || '-';
+    const gloves = (row.querySelector('.col-gloves span:last-child') || {}).innerText || '-';
+    const acc = (row.querySelector('.col-acc span:last-child') || {}).innerText || '-';
+    const dog = (row.querySelector('.col-dog span:last-child') || {}).innerText || '-';
+    copyText = 'Rule context: ' + key.toUpperCase() + '\n------------------------\n\uD83C\uDFC3 Active Layer: ' + active + '\n\u26FA Carry Layer:  ' + staticVal + '\n\uD83D\uDEE1\uFE0F Shell:        ' + shell + '\n\uD83D\uDC56 Bottoms:      ' + bottom + '\n\uD83E\uDDE6 Socks:        ' + socks + '\n\uD83D\uDC5F Shoes:        ' + shoes + '\n\uD83E\uDDE4 Gloves:       ' + gloves + '\n\uD83C\uDF92 Accessories:  ' + acc + '\n\uD83D\uDC15 Dog Gear:     ' + dog;
+  }
+
+  const copyFn = window.globalCopyToClipboard || (window.parent && window.parent.globalCopyToClipboard);
+  if (copyFn) {
+    copyFn(copyText, '\uD83D\uDCCB Rule details copied to clipboard!');
+  } else {
+    const textArea = document.createElement('textarea');
+    textArea.value = copyText;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textArea);
+    if (window.globalShowToast) window.globalShowToast('\uD83D\uDCCB Rule details copied to clipboard!');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 8. globalDeleteLogicRuleRow — delete a logic rule row
+//    (iframe-aware LT version: uses globalShowDeleteConfirmModal, API.rpc,
+//     DOM cleanup, tombstoning via PreferenceManager, soft-update refresh)
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalDeleteLogicRuleRow(section, key) {
+  if (typeof window.globalShowDeleteConfirmModal === 'function') {
+    window.globalShowDeleteConfirmModal({
+      title: 'Delete Recommendation Rule',
+      message: 'Are you sure you want to delete this rule? This cannot be undone.',
+      confirmLabel: 'Delete Rule',
+      onConfirm: function () {
+        _executeDelete();
+      }
+    });
+  } else {
+    if (confirm('Are you sure you want to delete this rule?')) {
+      _executeDelete();
+    }
+  }
+
+  function _executeDelete() {
+    let doc = document;
+    const iframe = document.querySelector('#modal-body iframe');
+    if (iframe && iframe.contentDocument) {
+      doc = iframe.contentDocument;
+    }
+    const spinner = doc.getElementById('glm-loading-spinner');
+    if (spinner) spinner.classList.remove('hidden');
+
+    window.API.rpc('deleteLogicRule', section, key)
+      .then(function () {
+        if (spinner) spinner.classList.add('hidden');
+        // Soft update: remove the row from DOM immediately
+        var rows = doc.querySelectorAll('[data-key="' + key + '"]');
+        rows.forEach(function (r) { if (r.parentNode) r.parentNode.removeChild(r); });
+        // Tombstone in localStorage to prevent re-import
+        try {
+          var pm = (typeof window.globalPreferenceManager !== 'undefined' && window.globalPreferenceManager)
+                || (window.parent && typeof window.parent.globalPreferenceManager !== 'undefined' && window.parent.globalPreferenceManager);
+          if (pm && pm.get && pm.set && pm.KEYS && pm.KEYS.LOGIC_OVERRIDES) {
+            var overrides = pm.get(pm.KEYS.LOGIC_OVERRIDES) || {};
+            overrides[key] = { __deleted: true, __deletedAt: 'PHASE38' };
+            pm.set(pm.KEYS.LOGIC_OVERRIDES, overrides);
+          } else {
+            var raw = localStorage.getItem('gear_logic_overrides');
+            var obj = raw ? JSON.parse(raw) : {};
+            obj[key] = { __deleted: true, __deletedAt: 'PHASE38' };
+            localStorage.setItem('gear_logic_overrides', JSON.stringify(obj));
+          }
+        } catch (e) { /* non-critical */ }
+        if (typeof globalShowToast === 'function') globalShowToast('Rule deleted successfully.');
+        var softUpdate = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+        if (softUpdate) {
+          softUpdate();
+        } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+          var activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+          window.parent.globalProcessMission(activeTab, true);
+        }
+        if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
+        window.cachedLogicHtml = null;
+      })
+      .catch(function (err) {
+        if (spinner) spinner.classList.add('hidden');
+        alert('Failed to delete rule: ' + ((err && err.message) || err));
+      });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 9. globalCopyLogicRuleRow — duplicate a logic rule row via RPC
+//    (iframe-aware LT version: uses confirm(), API.rpc('copyLogicRule'),
+//     soft-update + stats/filter refresh)
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalCopyLogicRuleRow(section, key) {
+  if (!confirm('Are you sure you want to duplicate this recommendation rule?')) {
+    return;
+  }
+  const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+  const spinner = doc.getElementById('glm-loading-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+
+  window.API.rpc('copyLogicRule', section, key)
+    .then(function () {
+      if (spinner) spinner.classList.add('hidden');
+      cachedLogicHtml = null;
+      if (typeof loadGearLogicManager === 'function') {
+        loadGearLogicManager();
+      }
+      if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
+        window.globalUpdateGlmStatsAndFilters();
+      }
+      if (typeof globalShowToast === 'function') globalShowToast('Rule duplicated successfully.');
+      var softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
+      if (softUpdateFn) {
+        softUpdateFn();
+      } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+        var activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+        window.parent.globalProcessMission(activeTab, true);
+      }
+    })
+    .catch(function (err) {
+      if (spinner) spinner.classList.add('hidden');
+      alert('Failed to duplicate rule: ' + ((err && err.message) || err));
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 10. globalImportDefaultRules — import default rules for a section
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalImportDefaultRules(section) {
+  const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
+  const spinner = doc.getElementById('glm-loading-spinner');
+  if (spinner) spinner.classList.remove('hidden');
+
+  window.API.rpc('importDefaultRules', section)
+    .then(function () {
+      if (spinner) spinner.classList.add('hidden');
+      cachedLogicHtml = null;
+      if (typeof loadGearLogicManager === 'function') {
+        loadGearLogicManager();
+      }
+      if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
+        window.globalUpdateGlmStatsAndFilters();
+      }
+      if (typeof globalShowToast === 'function') globalShowToast('Default rules imported successfully.');
+      if (window.parent && typeof window.parent.globalProcessMission === 'function') {
+        var activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
+        window.parent.globalProcessMission(activeTab, true);
+      }
+    })
+    .catch(function (err) {
+      if (spinner) spinner.classList.add('hidden');
+      alert('Failed to import default rules: ' + ((err && err.message) || err));
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 11. globalResetCellFromRule — reset a layer cell in a rule row to its default value.
+//    (iframe-aware: full cell reconstruction with gear icons + action buttons,
+//     data-modified tracking. Extracted faithfully from LT at lines 1598-1718.)
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalResetCellFromRule(key, layerKey, event) {
+  if (event) event.stopPropagation();
+  if (!confirm('Reset this layer to default?')) return;
+
+  var doc = document;
+  var iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) {
+    doc = iframe.contentDocument;
+  }
+
+  var row = doc.getElementById('logic-row-' + key);
+  var isSleep = false;
+  if (!row) {
+    row = doc.getElementById('sleep-logic-row-' + key);
+    if (row) isSleep = true;
+  }
+  if (!row) {
+    if (typeof globalShowToast === 'function') globalShowToast('Rule row not found.');
+    return;
+  }
+
+  var overrideKeyToColClass = isSleep ? {
+    pad: 'pad', tent: 'tent', bag: 'bag', base: 'base',
+    accessories: 'sleep-acc', dog: 'sleep-dog'
+  } : {
+    active: 'active', static: 'static', shell: 'shell', bottom: 'bottom',
+    socks: 'socks', shoes: 'shoes', gloves: 'gloves',
+    accessories: 'acc', dogActive: 'dog'
+  };
+
+  var colClass = overrideKeyToColClass[layerKey];
+  if (!colClass) {
+    if (typeof globalShowToast === 'function') globalShowToast('Unknown layer: ' + layerKey);
+    return;
+  }
+
+  var cell = row.querySelector('.col-' + colClass);
+  if (!cell) {
+    if (typeof globalShowToast === 'function') globalShowToast('Layer cell not found.');
+    return;
+  }
+
+  // ── local helpers ─────────────────────────────────────────────────
+  function getGearIcon(val, catKey) {
+    return typeof window.globalGetGearIcon === 'function'
+      ? window.globalGetGearIcon(val, catKey) : '';
+  }
+
+  function getItemText(el) {
+    var clone = el.cloneNode(true);
+    var actionIcons = clone.querySelector('.gear-action-icons');
+    if (actionIcons) actionIcons.remove();
+    var text = clone.innerText.trim();
+    text = text.replace(/^([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])\s*/g, '').trim();
+    return text;
+  }
+
+  function getCellValueFromDOM(cEl) {
+    var items = Array.from(cEl.querySelectorAll('.tuneable-gear-item')).map(getItemText);
+    return items.length > 0 ? items.join(' + ') : '-';
+  }
+
+  function getCellDefaultValueFromDOM(cEl) {
+    var defaultSpan = cEl.querySelector('span[style*="line-through"]');
+    if (defaultSpan) {
+      return defaultSpan.innerText.trim();
+    }
+    return getCellValueFromDOM(cEl);
+  }
+  // ───────────────────────────────────────────────────────────────────
+
+  var defaultVal = getCellDefaultValueFromDOM(cell);
+  var tokens = defaultVal.split(/(?:\s*\+\s*|\s*,\s*|\s+or\s+)/).filter(Boolean);
+
+  var parts;
+  if (tokens.length === 0 || defaultVal === '-') {
+    parts = '<span class="tuneable-gear-item" onclick="window.globalEditLogicRule(\'' + key + '\', \'' + layerKey + '\')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">-</span>';
+  } else {
+    parts = tokens.map(function (t) {
+      var icon = getGearIcon(t, layerKey);
+      var name = t.trim();
+      return '<span class="tuneable-gear-item" onclick="window.globalEditLogicRule(\'' + key + '\', \'' + layerKey + '\')" style="text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); text-decoration-style:dashed; cursor:pointer; display:inline-block;" title="Click to tune layer">'
+        + icon + ' ' + name
+        + '<span class="gear-action-icons">'
+        + '<span class="gear-edit-indicator" title="Tune layer">\u2699\uFE0F</span>'
+        + '<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule(\'' + key + '\', \'' + layerKey + '\', \'' + name.replace(/'/g, "\\'") + '\', event)" title="Remove item">&times;</span>'
+        + '</span>'
+        + '</span>';
+    }).join('<br>');
+  }
+
+  cell.innerHTML = '<div class="cell-gear-wrap">'
+    + '<span style="opacity:0.7; font-weight:500; font-size:var(--table-font-size, 11px);">' + parts + '</span>'
+    + '</div>';
+
+  // Update data-modified attribute
+  var rowIsModified = false;
+  var colKeys = Object.keys(overrideKeyToColClass);
+  colKeys.forEach(function (k) {
+    var cClass = overrideKeyToColClass[k];
+    var cEl = row.querySelector('.col-' + cClass);
+    if (cEl) {
+      var hasLineThrough = !!cEl.querySelector('span[style*="line-through"]');
+      if (hasLineThrough) {
+        rowIsModified = true;
+      }
+    }
+  });
+  row.setAttribute('data-modified', rowIsModified ? 'true' : 'false');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 12. globalSoftInsertRuleRow — dynamically insert a rule row into the table
+//     (iframe-aware: resolves GearLogicManagerComponent + tables across frames)
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalSoftInsertRuleRow(rule, isSleep) {
+  var component = (typeof GearLogicManagerComponent !== 'undefined' && GearLogicManagerComponent)
+    || (window.parent && typeof window.parent.GearLogicManagerComponent !== 'undefined' && window.parent.GearLogicManagerComponent);
+  if (!component) {
+    if (typeof console !== 'undefined' && console.warn) {
+      console.warn('[LOGIC TUNER] GearLogicManagerComponent not available; cannot soft-insert row.');
+    }
+    return;
+  }
+
+  if (!component._renderSingleRowBound) {
+    component.render([], [], false);
+  }
+  if (!component._renderSingleRowBound) {
+    if (typeof console !== 'undefined' && console.warn) {
+      console.warn('[LOGIC TUNER] GearLogicManagerComponent.renderSingleRow not available; soft-insert aborted. (resolved=' + (!!component._renderSingleRowBound) + ')');
+    }
+    return;
+  }
+
+  var html = component._renderSingleRowBound(rule, 0, isSleep, false);
+  if (!html) return;
+
+  var doc = document;
+  var iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+
+  var temp = doc.createElement('div');
+  temp.innerHTML = html.trim();
+  var newNode = temp.firstChild;
+  if (!newNode) return;
+
+  // Append to all matching tables (clothing + sleep sections)
+  var tables = doc.querySelectorAll('table.logic-table');
+  tables.forEach(function (table) {
+    var tbody = table.querySelector('tbody');
+    if (tbody) {
+      var clone = newNode.cloneNode(true);
+      tbody.appendChild(clone);
+    }
+  });
+
+  // Append to activity-specific sections
+  if (rule.activity) {
+    var activityTables = doc.querySelectorAll('table.logic-table[data-activity="' + rule.activity + '"]');
+    activityTables.forEach(function (table) {
+      var tbody = table.querySelector('tbody');
+      if (tbody && !tbody.querySelector('[data-key="' + rule.key + '"]')) {
+        var clone = newNode.cloneNode(true);
+        tbody.appendChild(clone);
+      }
+    });
+  }
+
+  if (typeof window.globalSortLogicTableByDefault === 'function') window.globalSortLogicTableByDefault();
+  if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 13. globalSoftCloneRuleRow — clone a rule row with a new target key
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalSoftCloneRuleRow(sourceKey, targetKey) {
+  var doc = document;
+  var iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+
+  var sourceRow = doc.getElementById('logic-row-' + sourceKey) || doc.getElementById('sleep-logic-row-' + sourceKey);
+  if (!sourceRow) return;
+
+  var clone = sourceRow.cloneNode(true);
+  clone.setAttribute('data-key', targetKey);
+  clone.id = 'logic-row-' + targetKey;
+  sourceRow.parentNode.insertBefore(clone, sourceRow.nextSibling);
+
+  if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 14. globalSoftDeleteBulk — bulk-delete rule rows from DOM + override storage
+// ═══════════════════════════════════════════════════════════════════════════
+export function globalSoftDeleteBulk(selectedCbs, activeSection) {
+  var doc = document;
+  var iframe = document.querySelector('#modal-body iframe');
+  if (iframe && iframe.contentDocument) doc = iframe.contentDocument;
+
+  var keysToDelete = [];
+  selectedCbs.forEach(function (cb) {
+    var row = cb.closest('tr');
+    if (row) {
+      var key = row.getAttribute('data-key');
+      if (key) keysToDelete.push(key);
+    }
+  });
+
+  // Remove rows from DOM
+  keysToDelete.forEach(function (key) {
+    var rows = doc.querySelectorAll('[data-key="' + key + '"]');
+    rows.forEach(function (r) { if (r.parentNode) r.parentNode.removeChild(r); });
+  });
+
+  // Remove from preference overrides
+  try {
+    var pm = (typeof window.globalPreferenceManager !== 'undefined' && window.globalPreferenceManager)
+          || (window.parent && typeof window.parent.globalPreferenceManager !== 'undefined' && window.parent.globalPreferenceManager);
+    if (pm && pm.get && pm.set && pm.KEYS && pm.KEYS.LOGIC_OVERRIDES) {
+      var overrides = pm.get(pm.KEYS.LOGIC_OVERRIDES) || {};
+      keysToDelete.forEach(function (k) { delete overrides[k]; });
+      pm.set(pm.KEYS.LOGIC_OVERRIDES, overrides);
+    } else {
+      var raw = localStorage.getItem('gear_logic_overrides');
+      var obj = raw ? JSON.parse(raw) : {};
+      keysToDelete.forEach(function (k) { delete obj[k]; });
+      localStorage.setItem('gear_logic_overrides', JSON.stringify(obj));
+    }
+  } catch (e) { /* non-critical */ }
+
+  // Remove from cached rules arrays
+  if (window.cachedLogicRules && Array.isArray(window.cachedLogicRules)) {
+    window.cachedLogicRules = window.cachedLogicRules.filter(function (r) {
+      return keysToDelete.indexOf(r.key) === -1;
+    });
+  }
+  if (window.cachedSleepRules && Array.isArray(window.cachedSleepRules)) {
+    window.cachedSleepRules = window.cachedSleepRules.filter(function (r) {
+      return keysToDelete.indexOf(r.key) === -1;
+    });
+  }
+
+  if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
+  if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Bridge: set on window for onclick handlers + || guard for re-execution
 // ═══════════════════════════════════════════════════════════════════════════
 if (typeof window !== 'undefined') {
@@ -175,4 +622,14 @@ if (typeof window !== 'undefined') {
   window.globalUpdateSelectAllState = window.globalUpdateSelectAllState || globalUpdateSelectAllState;
   window.globalClearBulkSelection = window.globalClearBulkSelection || globalClearBulkSelection;
   window.globalToggleLogicTunerSettingsPanel = window.globalToggleLogicTunerSettingsPanel || globalToggleLogicTunerSettingsPanel;
+  // Rule CRUD (Phase 134 PR-N)
+  window.globalEditLogicRule = window.globalEditLogicRule || globalEditLogicRule;
+  window.globalCopyLogicRule = window.globalCopyLogicRule || globalCopyLogicRule;
+  window.globalDeleteLogicRuleRow = window.globalDeleteLogicRuleRow || globalDeleteLogicRuleRow;
+  window.globalCopyLogicRuleRow = window.globalCopyLogicRuleRow || globalCopyLogicRuleRow;
+  window.globalImportDefaultRules = window.globalImportDefaultRules || globalImportDefaultRules;
+  window.globalResetCellFromRule = window.globalResetCellFromRule || globalResetCellFromRule;
+  window.globalSoftInsertRuleRow = window.globalSoftInsertRuleRow || globalSoftInsertRuleRow;
+  window.globalSoftCloneRuleRow = window.globalSoftCloneRuleRow || globalSoftCloneRuleRow;
+  window.globalSoftDeleteBulk = window.globalSoftDeleteBulk || globalSoftDeleteBulk;
 }
