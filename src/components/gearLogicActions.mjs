@@ -487,18 +487,9 @@ export function globalSoftInsertRuleRow(rule, isSleep) {
   if (typeof console !== 'undefined' && console.warn) {
     console.warn('[LOGIC TUNER] Soft-insert deferred — GLM removed. Falling back to full reload.');
   }
-    return;
-  }
-
-  // Soft-insert deferred — always requires full reload.
-  // The module-level renderSingleRow was removed; re-architected during reskin.
-  if (typeof console !== 'undefined' && console.warn) {
-    console.warn('[LOGIC TUNER] renderSingleRow not available; falling back to full reload.');
-  }
   if (typeof window !== 'undefined' && typeof window.loadGearLogicManager === 'function') {
     window.loadGearLogicManager();
   }
-  return;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

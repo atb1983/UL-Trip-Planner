@@ -1388,7 +1388,6 @@ async function startServer() {
       'FavoritePlacesRepository':  'src/repositories/FavoritePlacesRepository.mjs',
       'TripLogsRepository':        'src/repositories/TripLogsRepository.mjs',
       // src/components/
-      'gearLogicRenderer':        'server/gearLogicRenderer.mjs',
       // src/views/
       'SituationReportView':       'src/views/SituationReportView.mjs',
       'SkyTimelineUI':             'src/views/SkyTimelineUI.mjs',
@@ -2484,7 +2483,10 @@ try {
           // `#dsm-rules-data[data-sleep-rules]` divs INSIDE the rendered
           // HTML so the consumer's loadGearLogicManager() can later
           // `JSON.parse(dataEl.getAttribute('data-logic-rules'))`.
-          return context.gearLogicRenderer.gearLogicRender(clothingRules, sleepRules, dog);
+          // GearLogicManagerComponent.render() was removed during god-file
+          // decomposition (July 2026). The old interactive rules table is
+          // being redesigned — return a static placeholder for now.
+          return '<div style="padding:40px;text-align:center;color:#94a3b8;font-family:sans-serif;"><div style="font-size:48px;margin-bottom:12px;">🔧</div><div style="font-size:15px;font-weight:700;color:#f8fafc;margin-bottom:6px;">Rules Engine Under Reconstruction</div><div style="font-size:12px;">The interactive rules table is being rebuilt. Check back soon.</div></div>';
         } catch (e) {
           console.warn('[Phase 17] getGearLogicHtml render failed:', e.message);
           // Generic message — internal errors can leak file paths /

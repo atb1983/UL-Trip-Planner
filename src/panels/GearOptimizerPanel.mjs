@@ -132,22 +132,30 @@ function _gearOptimizerPanelBuildBodyHtml(props) {
     + '</div>'
     + '</div>';
 
-  // 3. Fullscreen wrapper
+  // 3. Fullscreen wrapper — placeholder pending new GearLogicManagerPanel redesign.
+  // The server-side gearLogicRenderer still handles getGearLogicHtml RPC,
+  // but the old interactive table (swap dialogs, inline filters, bulk bar)
+  // is being replaced with a new glassmorphic panel built on GearLogicCore.
   var fullScreen = '<div class="sheet-full-only" style="padding:20px;height:100%;display:flex;flex-direction:column;font-family:\'Inter\',sans-serif;">'
     + '<div style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(15,23,42,0.8);padding:14px 18px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);">'
     + '  <div>'
-    + '    <h3 style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:18px;margin:0;color:#fff;display:flex;align-items:center;gap:8px;">⚙️ Gear Logic & Rules Engine Table</h3>'
-    + '    <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Interactive rules logic, temperature thresholds, and item swap overrides.</div>'
+    + '    <h3 style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:18px;margin:0;color:#fff;display:flex;align-items:center;gap:8px;">⚙️ Gear Logic & Rules Engine</h3>'
+    + '    <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Temperature-based clothing & sleep system recommendation rules.</div>'
     + '  </div>'
     + '  <div style="display:flex;gap:8px;">'
     + '    <button type="button" onclick="window.globalAddNewLogicRulePrompt && window.globalAddNewLogicRulePrompt(\'clothing\')" style="background:var(--accent,#06b6d4);color:#0b0f19;border:none;padding:8px 16px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;font-family:\'Outfit\',sans-serif;">➕ New Rule</button>'
-    + '    <button type="button" onclick="window.globalImportDefaultRules && window.globalImportDefaultRules(\'all\')" style="background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.12);padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;font-family:\'Outfit\',sans-serif;">📥 Reset Defaults</button>'
+    + '    <button type="button" onclick="window.globalImportDefaultRules && window.globalImportDefaultRules(\'all\')" style="background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.12);padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;font-family:\'Outfit\',sans-serif;">📥 Import Defaults</button>'
     + '  </div>'
     + '</div>'
-    + '<div id="gear-optimizer-rules-container" style="flex:1;overflow:auto;border:1px solid var(--border-soft,rgba(255,255,255,0.08));border-radius:12px;background:rgba(0,0,0,0.2);">'
-    + '  <div style="padding:40px;text-align:center;color:#94a3b8;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:12px;">'
-    + '    <div class="spinner" style="border:2px solid rgba(255,255,255,0.1);border-top-color:#06b6d4;width:24px;height:24px;border-radius:50%;animation:spin 1s linear infinite;"></div>'
-    + '    <span>Loading rules configuration...</span>'
+    + '<div id="gear-optimizer-rules-container" style="flex:1;overflow:auto;border:1px solid var(--border-soft,rgba(255,255,255,0.08));border-radius:12px;background:rgba(0,0,0,0.2);display:flex;align-items:center;justify-content:center;">'
+    + '  <div style="text-align:center;padding:60px 30px;max-width:420px;">'
+    + '    <div style="font-size:48px;margin-bottom:16px;opacity:0.5;">🔧</div>'
+    + '    <div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;color:#f8fafc;margin-bottom:8px;">Rules Engine Under Reconstruction</div>'
+    + '    <div style="font-size:12px;color:#94a3b8;line-height:1.6;margin-bottom:20px;">The interactive rules table is being rebuilt with a new glassmorphic design powered by GearLogicCore. Rule editing, swap dialogs, and bulk operations will return in the next update.</div>'
+    + '    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">'
+    + '      <button type="button" onclick="window.globalShowPanel && window.globalShowPanel(\'gear-closet\')" style="background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.3);color:#a78bfa;padding:8px 14px;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer;font-family:\'Outfit\',sans-serif;">📦 Open Gear Closet</button>'
+    + '      <button type="button" onclick="window.globalAddNewLogicRulePrompt && window.globalAddNewLogicRulePrompt(\'clothing\')" style="background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:#06b6d4;padding:8px 14px;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer;font-family:\'Outfit\',sans-serif;">➕ Add Rule Manually</button>'
+    + '    </div>'
     + '  </div>'
     + '</div>'
     + '</div>';
