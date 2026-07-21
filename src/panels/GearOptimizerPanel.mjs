@@ -48,7 +48,7 @@ function _escG(s) {
 function _gearOptimizerPanelBuildBodyHtml(props) {
   var backBar = '';
   if (props && props.designingContext === true) {
-    backBar = '<div data-td-designing-context="1" style="background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.35);padding:10px 14px;margin-bottom:12px;border-radius:10px;display:flex;align-items:center;gap:8px;"><button type="button" id="gear-panel-back-to-td" style="background:transparent;border:none;color:#c084fc;cursor:pointer;font-size:12px;font-weight:800;padding:0;font-family:\'Outfit\',sans-serif;">← Back to Trip Designer</button></div>';
+    backBar = '<div data-td-designing-context="1" style="background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.35);padding:10px 14px;margin-bottom:12px;border-radius:10px;display:flex;align-items:center;gap:8px;"><button type="button" id="gear-panel-back-to-td" style="background:transparent;border:none;color:var(--accent-purple,#a78bfa);cursor:pointer;font-size:12px;font-weight:800;padding:0;font-family:\'Outfit\',sans-serif;">← Back to Trip Designer</button></div>';
   }
 
   // 1. Build stats data
@@ -86,7 +86,7 @@ function _gearOptimizerPanelBuildBodyHtml(props) {
       + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Total Weight</div>'
       + '</div>'
       + '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">'
-      + '<div style="font-size:16px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">' + catKeys.length + '</div>'
+      + '<div style="font-size:16px;font-weight:800;color:var(--success,#10b981);font-family:\'Outfit\',sans-serif;">' + catKeys.length + '</div>'
       + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Categories</div>'
       + '</div>'
       + '</div>';

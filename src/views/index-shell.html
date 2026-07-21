@@ -165,7 +165,7 @@
       }
     }
   </style>
-  <?!= include('src/styles/Styles'); ?>
+  <?!= include('src/styles/Styles.html'); ?>
   <!-- P1.2 PR-N: shell chrome styles (topbar + footer). The structural
        divs (with id="shell-topbar" + id="shell-footer") live in
        src/shell/chrome/Shell.html. The styles here define the visual
@@ -190,6 +190,7 @@
        `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
   <script type="module">
   <?!= include('ApiKeyManager.mjs'); ?>
+  <?!= include('src/components/gearLogicActions.mjs'); ?>
   <?!= include('src/components/GearLogicManagerComponent.mjs'); ?>
   </script>
   <script>
@@ -1120,6 +1121,8 @@
   <?!= include('src/panels/GearOptimizerPanel.mjs'); ?>
   <?!= include('src/panels/StatsPanel.mjs'); ?>
   <?!= include('src/panels/GearClosetPanel.mjs'); ?>
+  <?!= include('src/components/gearDialogs.mjs'); ?>
+  <?!= include('src/components/gearClosetDialogs.mjs'); ?>
   <?!= include('src/panels/DiscoveryPanel.mjs'); ?>
   <?!= include('src/panels/SkytimePanel.mjs'); ?>
   <?!= include('src/panels/ProfilePanel.mjs'); ?>

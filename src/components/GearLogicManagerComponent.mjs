@@ -78,10 +78,10 @@ function normalizeTempLabel(lbl) {
 /** Map an activity keyword to its visual style (bg, border, text, icon). */
 function getActivityStyles(activity) {
   const a = activity.toLowerCase();
-  if (a.includes('walk')) return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🚶' };
-  if (a.includes('hik')) return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71', icon: '🥾' };
+  if (a.includes('walk')) return { bg: 'rgba(59, 130, 246, 0.15)', border: 'rgba(59, 130, 246, 0.4)', text: 'var(--accent,#06b6d4)', icon: '🚶' };
+  if (a.includes('hik')) return { bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.4)', text: 'var(--success,#10b981)', icon: '🥾' };
   if (a.includes('run')) return { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 0.4)', text: '#ff7675', icon: '🏃' };
-  if (a.includes('bike') || a.includes('cycl')) return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f', icon: '🚴' };
+  if (a.includes('bike') || a.includes('cycl')) return { bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.4)', text: 'var(--warning,#f59e0b)', icon: '🚴' };
   if (a.includes('trek')) return { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6', icon: '🏔️' };
   if (a.includes('camp')) return { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⛺' };
   if (a.includes('climb')) return { bg: 'rgba(127, 140, 141, 0.15)', border: 'rgba(127, 140, 141, 0.4)', text: '#bdc3c7', icon: '🧗' };
@@ -179,7 +179,7 @@ export const GearLogicManagerComponent = {
           ondragleave="this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)';"
           ondrop="event.preventDefault(); this.style.borderColor='rgba(255,255,255,0.06)'; this.style.background='radial-gradient(circle, rgba(30,37,62,0.6) 0%, rgba(15,18,30,0.8) 100%)'; if (event.dataTransfer.files[0]) { window.globalProcessOnboardingFile(event.dataTransfer.files[0], 'clothing'); }">
 
-          <div style="font-size: 56px; margin-bottom: 24px; filter: drop-shadow(0 0 10px rgba(52, 152, 219, 0.4)); animation: float 3s ease-in-out infinite;">🤖</div>
+          <div style="font-size: 56px; margin-bottom: 24px; filter: drop-shadow(0 0 10px rgba(59, 130, 246, 0.4)); animation: float 3s ease-in-out infinite;">🤖</div>
           <h2 style="font-size: 20px; font-weight: 700; color: #fff; margin: 0 0 12px 0; letter-spacing: 0.5px;">Item Pack Optimiser </h2>
           <p style="font-size: 13px; color: rgba(255,255,255,0.6); max-width: 420px; line-height: 1.6; margin: 0 0 30px 0;">
             Drag and drop your CSV rules file here, or choose one of the options below to configure recommendation rules.
@@ -188,7 +188,7 @@ export const GearLogicManagerComponent = {
             <button onclick="window.globalImportDefaultRules('all')" style="background: #2ecc71; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(46,204,113,0.3); transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
               📥 Import Default Rules
             </button>
-            <button onclick="const inp=document.createElement('input'); inp.type='file'; inp.accept='.csv'; inp.onchange=(e)=>{const f=e.target.files[0]; if(f) window.globalProcessOnboardingFile(f,'clothing');}; inp.click();" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+            <button onclick="const inp=document.createElement('input'); inp.type='file'; inp.accept='.csv'; inp.onchange=(e)=>{const f=e.target.files[0]; if(f) window.globalProcessOnboardingFile(f,'clothing');}; inp.click();" style="background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(52,152,219,0.3); color: #5dade2; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
               📁 Import from CSV
             </button>
             <button onclick="window.globalAddNewLogicRulePrompt('clothing')" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff; padding: 10px 24px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
@@ -213,12 +213,12 @@ export const GearLogicManagerComponent = {
 
     const selectHeaderClothing = `
                 <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
-                  <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" onchange="window.globalToggleSelectAllRows('clothing', this.checked)">
+                  <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" aria-label="Select all clothing rows" onchange="window.globalToggleSelectAllRows('clothing', this.checked)">
                 </th>
     `;
     const selectHeaderSleep = `
                 <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
-                  <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" onchange="window.globalToggleSelectAllRows('sleep', this.checked)">
+                  <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" aria-label="Select all sleep rows" onchange="window.globalToggleSelectAllRows('sleep', this.checked)">
                 </th>
     `;
 
@@ -253,13 +253,13 @@ export const GearLogicManagerComponent = {
         case 'gt18':
           return { bg: 'rgba(230, 126, 34, 0.12)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22' };
         case 'range15_18':
-          return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f' };
+          return { bg: 'rgba(245, 158, 11, 0.12)', border: 'rgba(245, 158, 11, 0.4)', text: 'var(--warning,#f59e0b)' };
         case 'range12_15':
-          return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71' };
+          return { bg: 'rgba(16, 185, 129, 0.15)', border: 'rgba(16, 185, 129, 0.4)', text: 'var(--success,#10b981)' };
         case 'range8_12':
           return { bg: 'rgba(26, 188, 156, 0.15)', border: 'rgba(26, 188, 156, 0.4)', text: '#1abc9c' };
         case 'range5_8':
-          return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2' };
+          return { bg: 'rgba(59, 130, 246, 0.15)', border: 'rgba(59, 130, 246, 0.4)', text: 'var(--accent,#06b6d4)' };
         case 'range2_5':
           return { bg: 'rgba(139, 92, 246, 0.15)', border: 'rgba(139, 92, 246, 0.4)', text: '#a29bfe' };
         case 'range0_2':
@@ -392,7 +392,7 @@ export const GearLogicManagerComponent = {
         const icon = getGearIcon(t, catKey);
         const name = t.trim();
         if (name === '-') return '';
-        return `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">` +
+        return `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:var(--accent,#06b6d4); cursor:pointer; display:inline-block;" title="Click to swap item">` +
           `${icon} ${name}` +
           `<span class="gear-action-icons">` +
           `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${r.key}', '${overrideKey}', '${name.replace(/'/g, "\\'")}', event)" title="Remove item">&times;</span>` +
@@ -401,10 +401,10 @@ export const GearLogicManagerComponent = {
       }).filter(Boolean).join('<br>');
 
       if (!parts) {
-        parts = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '-', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:#3498db; cursor:pointer; display:inline-block;" title="Click to swap item">-</span>`;
+        parts = `<span class="tuneable-gear-item" onclick="window.globalOpenSwapDialog('${r.key}', '${overrideKey}', '-', ${JSON.stringify(r).replace(/"/g, '&quot;')}, '${isSleep ? 'sleep' : 'clothing'}', event)" style="text-decoration:underline; text-decoration-color:var(--accent,#06b6d4); cursor:pointer; display:inline-block;" title="Click to swap item">-</span>`;
       }
 
-      const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${r.key}', '${overrideKey}', ${isSleep}, ${JSON.stringify(r).replace(/"/g, '&quot;')}, event)" title="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
+      const plusBtn = `<span class="gear-add-item-btn" onclick="window.globalAddGearItemToCellPrompt('${r.key}', '${overrideKey}', ${isSleep}, ${JSON.stringify(r).replace(/"/g, '&quot;')}, event)" title="Add item to this cell" aria-label="Add item to this cell" style="cursor:pointer; color:#2ecc71; font-weight:bold; flex-shrink:0;">➕</span>`;
 
       return `<div class="cell-gear-wrap" data-default-val="${defaultVal.replace(/"/g, '&quot;')}" style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">` +
         `<span style="opacity:0.7; font-weight:${TYPOGRAPHY.FONT_WEIGHTS.MEDIUM}; font-size:var(--table-font-size, 13px);">${parts}</span>` +
@@ -469,7 +469,7 @@ export const GearLogicManagerComponent = {
         const cleanLoadout = r.loadout.toUpperCase();
         const loadoutStyles = r.loadout === 'ultralight'
           ? { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⚡' }
-          : { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🛋️' };
+          : { bg: 'rgba(59, 130, 246, 0.15)', border: 'rgba(59, 130, 246, 0.4)', text: 'var(--accent,#06b6d4)', icon: '🛋️' };
 
         return `
           <tr class="logic-row ${isGroupEnd ? 'group-end' : ''}"
@@ -483,7 +483,7 @@ export const GearLogicManagerComponent = {
               onclick="if (!event.target.closest('button, input, span.tuneable-gear-item, span.gear-add-item-btn, span.gear-reset-btn, span.gear-delete-btn')) { const cb = this.querySelector('.glm-row-checkbox'); if (cb) { cb.checked = !cb.checked; window.globalUpdateSelectAllState(); } }">
             ${selectCell}
             <td class="col-preview" style="text-align: center; vertical-align: middle;">
-              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
+              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', true, event)" aria-label="Preview sleep system" title="Preview sleep system" style="background: rgba(155, 89, 182, 0.15); border: 1px solid rgba(155, 89, 182, 0.4); color: #d284f6; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
             </td>
             <td class="col-sleep-mode">
               <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
@@ -519,7 +519,7 @@ export const GearLogicManagerComponent = {
               onclick="if (!event.target.closest('button, input, span.tuneable-gear-item, span.gear-add-item-btn, span.gear-reset-btn, span.gear-delete-btn')) { const cb = this.querySelector('.glm-row-checkbox'); if (cb) { cb.checked = !cb.checked; window.globalUpdateSelectAllState(); } }">
             ${selectCell}
             <td class="col-preview" style="text-align: center; vertical-align: middle;">
-              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" title="Preview clothing layout" style="background: rgba(52, 152, 219, 0.15); border: 1px solid rgba(52, 152, 219, 0.4); color: #5dade2; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
+              <button class="btn-preview-row" onclick="window.globalShowRowPreview('${r.key}', false, event)" aria-label="Preview clothing layout" title="Preview clothing layout" style="background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #5dade2; padding: 0px; border-radius: 50%; cursor: pointer; font-size: 11px; font-weight: 700; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;">👁️</button>
             </td>
             <td class="col-activity">
               <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
@@ -556,7 +556,7 @@ export const GearLogicManagerComponent = {
 
       return `
         <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
-          <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
+          <input type="checkbox" class="glm-select-all-checkbox" data-section="clothing" aria-label="Select all rows in group" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
         </th>
         <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
         <th class="col-activity" onclick="window.globalSortLogicTable('col-activity', event)" style="cursor: pointer;">
@@ -674,7 +674,7 @@ export const GearLogicManagerComponent = {
 
       return `
         <th class="col-select" style="width: 30px; text-align: center; vertical-align: middle;">
-          <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
+          <input type="checkbox" class="glm-select-all-checkbox" data-section="sleep" aria-label="Select all rows in group" onchange="window.globalToggleSelectGroupRows(this, this.checked)">
         </th>
         <th class="col-preview" style="text-align: center; width: 45px;">👁️</th>
         <th class="col-sleep-mode" onclick="window.globalSortLogicTable('col-sleep-mode', event)" style="cursor: pointer;">
@@ -807,14 +807,14 @@ export const GearLogicManagerComponent = {
               <tfoot>
                 <tr>
                   <td colspan="13" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-                    <button onclick="window.globalAddNewLogicRulePrompt('clothing', '${act.replace(/'/g, "\\'")}')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${act}</button>
+                    <button onclick="window.globalAddNewLogicRulePrompt('clothing', '${act.replace(/'/g, "\\'")}')" style="background: rgba(16, 185, 129, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${act}</button>
                   </td>
                 </tr>
               </tfoot>
       ` : '';
       return `
         <div class="grouped-activity-section" style="margin-top: 25px; margin-bottom: 20px;">
-          <h3 style="background: rgba(52, 152, 219, 0.08); border: 1px solid rgba(52, 152, 219, 0.15); border-radius: 8px; padding: 10px 14px; color:#3498db; font-size:14px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; box-sizing:border-box;">
+          <h3 style="background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.15); border-radius: 8px; padding: 10px 14px; color:var(--accent-blue,#3b82f6); font-size:14px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; box-sizing:border-box;">
             <span>${act}</span>
             <span class="glm-stat-badge total-badge" style="margin:0; font-size:10px; padding:2px 6px;">${actRules.length} rules</span>
           </h3>
@@ -842,7 +842,7 @@ export const GearLogicManagerComponent = {
               <tfoot>
                 <tr>
                   <td colspan="10" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-                    <button onclick="window.globalAddNewLogicRulePrompt('sleep', '${mode.replace(/'/g, "\\'")}')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${mode.toUpperCase()}</button>
+                    <button onclick="window.globalAddNewLogicRulePrompt('sleep', '${mode.replace(/'/g, "\\'")}')" style="background: rgba(16, 185, 129, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule for ${mode.toUpperCase()}</button>
                   </td>
                 </tr>
               </tfoot>
@@ -1016,7 +1016,7 @@ export const GearLogicManagerComponent = {
             <tfoot>
               <tr>
                 <td colspan="13" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-                  <button onclick="window.globalAddNewLogicRulePrompt('clothing')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule</button>
+                  <button onclick="window.globalAddNewLogicRulePrompt('clothing')" style="background: rgba(16, 185, 129, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule</button>
                 </td>
               </tr>
             </tfoot>
@@ -1048,7 +1048,7 @@ export const GearLogicManagerComponent = {
             <tfoot>
               <tr>
                 <td colspan="10" style="text-align: left; padding: 8px 12px; background: rgba(255,255,255,0.02);">
-                  <button onclick="window.globalAddNewLogicRulePrompt('sleep')" style="background: rgba(46, 204, 113, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule</button>
+                  <button onclick="window.globalAddNewLogicRulePrompt('sleep')" style="background: rgba(16, 185, 129, 0.2); border: 1px dashed #2ecc71; color: #2ecc71; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">➕ Add Rule</button>
                 </td>
               </tr>
             </tfoot>
@@ -1104,7 +1104,7 @@ export const GearLogicManagerComponent = {
           <div class="settings-group" style="border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px; display: flex; flex-direction: column; gap: 8px;">
             <div class="settings-group-title" style="font-weight: bold; color: #fff; margin-bottom: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 4px;">📥 CSV Operations</div>
             <div class="settings-group-content" style="display: flex; flex-direction: column; gap: 6px;">
-              <button onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #3498db; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 30px;">📥 Import CSV</button>
+              <button onclick="window.globalTriggerCSVRuleImport(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: var(--accent-blue,#3b82f6); color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 30px;">📥 Import CSV</button>
               <button onclick="window.globalExportCSV(document.querySelector('.glm-tab-btn.active').dataset.tab)" style="background: #2ecc71; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; height: 30px;">📤 Export CSV</button>
             </div>
           </div>
@@ -1541,7 +1541,7 @@ export const GearLogicManagerComponent = {
         }
         .glm-layout-btn.active {
           opacity: 1;
-          background: #3498db !important;
+          background: var(--accent-blue,#3b82f6) !important;
           color: #fff !important;
         }
 
@@ -1609,7 +1609,7 @@ export const GearLogicManagerComponent = {
           align-items: center !important;
           justify-content: center !important;
           gap: 8px !important;
-          outline: none !important;
+          outline: 2px solid transparent !important;
         }
         .glm-tab-btn:hover {
           color: #fff !important;
@@ -1618,10 +1618,10 @@ export const GearLogicManagerComponent = {
           transform: translateY(-1px) !important;
         }
         .glm-tab-btn.active[data-tab="clothing"] {
-          color: #3498db !important;
-          background: linear-gradient(135deg, rgba(52, 152, 219, 0.18), rgba(52, 152, 219, 0.06)) !important;
-          border: 1px solid rgba(52, 152, 219, 0.45) !important;
-          box-shadow: 0 4px 15px rgba(52, 152, 219, 0.25) !important;
+          color: var(--accent-blue,#3b82f6) !important;
+          background: linear-gradient(135deg, rgba(59, 130, 246, 0.18), rgba(59, 130, 246, 0.06)) !important;
+          border: 1px solid rgba(59, 130, 246, 0.45) !important;
+          box-shadow: 0 4px 15px rgba(59, 130, 246, 0.25) !important;
         }
         .glm-tab-btn.active[data-tab="sleep"] {
           color: #9b59b6 !important;
@@ -1718,7 +1718,7 @@ export const GearLogicManagerComponent = {
           border-radius: 8px !important;
           font-size: 13px !important;
           font-family: var(--font-family) !important;
-          outline: none !important;
+          outline: 2px solid transparent !important;
           line-height: 34px !important;
           vertical-align: middle !important;
           transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
@@ -1782,17 +1782,17 @@ export const GearLogicManagerComponent = {
 
         /* glm-toggle-settings-btn active (panel shown) — bold green w/ glow ring */
         .glm-settings-toggle-btn.active {
-          background: rgba(46, 204, 113, 0.30) !important;
-          border: 2px solid rgba(46, 204, 113, 0.95) !important;
+          background: rgba(16, 185, 129, 0.30) !important;
+          border: 2px solid rgba(16, 185, 129, 0.95) !important;
           color: #2ecc71 !important;
           font-weight: 800 !important;
-          box-shadow: 0 0 14px rgba(46, 204, 113, 0.65), inset 0 0 6px rgba(46, 204, 113, 0.35) !important;
-          text-shadow: 0 0 4px rgba(46, 204, 113, 0.55);
+          box-shadow: 0 0 14px rgba(16, 185, 129, 0.65), inset 0 0 6px rgba(16, 185, 129, 0.35) !important;
+          text-shadow: 0 0 4px rgba(16, 185, 129, 0.55);
         }
         /* aria-pressed mirrors the visual state so screenreaders announce it */
         .glm-settings-toggle-btn[aria-pressed="true"] {
-          background: rgba(46, 204, 113, 0.30) !important;
-          border: 2px solid rgba(46, 204, 113, 0.95) !important;
+          background: rgba(16, 185, 129, 0.30) !important;
+          border: 2px solid rgba(16, 185, 129, 0.95) !important;
           color: #2ecc71 !important;
         }
           display: inline-flex !important;
@@ -1840,7 +1840,7 @@ export const GearLogicManagerComponent = {
   padding: 0 30px 0 12px !important;
   border-radius: 8px;
   font-size: 12px;
-  outline: none;
+  outline: 2px solid transparent;
   cursor: pointer;
   font-weight: 600;
   transition: all 0.2s;
@@ -1881,7 +1881,7 @@ export const GearLogicManagerComponent = {
   justify-content: center !important;
   gap: 6px;
   transition: all 0.2s;
-  outline: none;
+  outline: 2px solid transparent;
   font-family: var(--font-family);
 }
         .glm-filter-btn:hover {
@@ -1945,8 +1945,8 @@ export const GearLogicManagerComponent = {
 
         /* Search-match pill (#6) — readable replacement for the yellow text-shadow. */
         .glm-search-pill {
-          background: rgba(241, 196, 15, 0.18) !important;
-          border: 1px solid rgba(241, 196, 15, 0.4) !important;
+          background: rgba(245, 158, 11, 0.18) !important;
+          border: 1px solid rgba(245, 158, 11, 0.4) !important;
           border-radius: 4px !important;
           padding: 0 4px !important;
           color: #f5d76e !important;
@@ -1955,7 +1955,7 @@ export const GearLogicManagerComponent = {
 
         /* Modified row glow stack (#5) — augments .row-modified::after rail with a soft tint. */
         .logic-row.row-modified td:first-child { box-shadow: inset 2px 0 0 ${logisticsColor} !important; }
-        .logic-row.row-modified { box-shadow: inset 0 0 0 1px rgba(241, 196, 15, 0.10) !important; }
+        .logic-row.row-modified { box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.10) !important; }
 
         /* Sticky-bar with Safari prefix (#7, #rev6). Two layers because the
            toolbar and tabs need to stick together but not overlap each other;
@@ -1992,7 +1992,7 @@ export const GearLogicManagerComponent = {
           font-size: 12px !important;
           font-weight: 700 !important;
           max-width: 260px !important;
-          box-shadow: 0 6px 20px rgba(46, 204, 113, 0.4) !important;
+          box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4) !important;
           pointer-events: auto !important;
         }
         .glm-onboard-tour.is-active .glm-onboard-step { display: block !important; }
@@ -2065,7 +2065,7 @@ export const GearLogicManagerComponent = {
           text-transform: uppercase !important;
           letter-spacing: inherit !important;
           cursor: pointer !important;
-          outline: none !important;
+          outline: 2px solid transparent !important;
           width: auto !important;
           max-width: 150px !important;
           padding: 0 16px 0 0 !important;
@@ -2138,13 +2138,13 @@ export const GearLogicManagerComponent = {
           background-color: rgba(230, 126, 34, 0.055) !important;
         }
         td.col-active, td.col-static, td.col-shell {
-          background-color: rgba(52, 152, 219, 0.055) !important;
+          background-color: rgba(59, 130, 246, 0.055) !important;
         }
         td.col-bottom, td.col-socks, td.col-shoes {
           background-color: rgba(155, 89, 182, 0.055) !important;
         }
         td.col-gloves, td.col-acc, td.col-dog {
-          background-color: rgba(46, 204, 113, 0.05) !important;
+          background-color: rgba(16, 185, 129, 0.05) !important;
         }
 
         /* Column widths */
@@ -2207,8 +2207,8 @@ export const GearLogicManagerComponent = {
         .badge-temp { display:inline-block; padding:2px 6px; border-radius:5px; font-weight:800; font-family:monospace; font-size:calc(var(--table-font-size, 13px) - 1px) !important; white-space:nowrap; }
         .badge-customized {
           display: inline-block;
-          background: rgba(241, 196, 15, 0.15) !important;
-          border: 1px solid rgba(241, 196, 15, 0.4) !important;
+          background: rgba(245, 158, 11, 0.15) !important;
+          border: 1px solid rgba(245, 158, 11, 0.4) !important;
           color: #f1c40f !important;
           font-size: 8px !important;
           font-weight: 800 !important;
@@ -2221,8 +2221,8 @@ export const GearLogicManagerComponent = {
           margin-top: 2px;
         }
         @keyframes pulse-glow {
-          0% { box-shadow: 0 0 2px rgba(241, 196, 15, 0.2); border-color: rgba(241, 196, 15, 0.4); }
-          100% { box-shadow: 0 0 6px rgba(241, 196, 15, 0.5); border-color: rgba(241, 196, 15, 0.8); }
+          0% { box-shadow: 0 0 2px rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.4); }
+          100% { box-shadow: 0 0 6px rgba(245, 158, 11, 0.5); border-color: rgba(245, 158, 11, 0.8); }
         }
 
         .tuneable-gear-item {
@@ -2280,11 +2280,11 @@ export const GearLogicManagerComponent = {
           width: 14px !important;
           height: 14px !important;
           border-radius: 50% !important;
-          background: rgba(241, 196, 15, 0.15) !important;
+          background: rgba(245, 158, 11, 0.15) !important;
           transition: background 0.2s !important;
         }
         .gear-reset-btn:hover {
-          background: rgba(241, 196, 15, 0.3) !important;
+          background: rgba(245, 158, 11, 0.3) !important;
           color: #f39c12 !important;
         }
 
@@ -2332,18 +2332,18 @@ export const GearLogicManagerComponent = {
           font-weight: 900 !important;
           background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'><polygon points='0,2 8,2 4,6' fill='%23f1c40f'/></svg>") no-repeat right center !important;
           background-position: calc(100% - 4px) center !important;
-          border-bottom: 1.5px solid rgba(241, 196, 15, 0.6) !important;
+          border-bottom: 1.5px solid rgba(245, 158, 11, 0.6) !important;
           padding-bottom: 2px !important;
-          text-shadow: 0 0 4px rgba(241, 196, 15, 0.3) !important;
+          text-shadow: 0 0 4px rgba(245, 158, 11, 0.3) !important;
         }
 
         /* ── Search Highlight ── */
         .search-match {
-          background: rgba(241, 196, 15, 0.3) !important;
+          background: rgba(245, 158, 11, 0.3) !important;
           color: #fff !important;
           border-radius: 2px !important;
           padding: 0 2px !important;
-          box-shadow: 0 0 4px rgba(241, 196, 15, 0.6) !important;
+          box-shadow: 0 0 4px rgba(245, 158, 11, 0.6) !important;
           text-shadow: none !important;
         }
 
@@ -2452,10 +2452,10 @@ export const GearLogicManagerComponent = {
           to   { background-position: 24px 0; }
         }
         .logic-row.row-modified td:first-of-type {
-          box-shadow: inset 4px 0 0 0 rgba(241, 196, 15, 0.85) !important;
+          box-shadow: inset 4px 0 0 0 rgba(245, 158, 11, 0.85) !important;
         }
         .logic-row.row-modified {
-          background-image: repeating-linear-gradient(135deg, transparent 0 10px, rgba(241, 196, 15, 0.05) 10px 14px) !important;
+          background-image: repeating-linear-gradient(135deg, transparent 0 10px, rgba(245, 158, 11, 0.05) 10px 14px) !important;
           animation: glm-stripes 6s linear infinite;
         }
 
@@ -2464,8 +2464,8 @@ export const GearLogicManagerComponent = {
           display: none;
           align-items: center;
           gap: 6px;
-          background: rgba(241, 196, 15, 0.14);
-          border: 1px solid rgba(241, 196, 15, 0.4);
+          background: rgba(245, 158, 11, 0.14);
+          border: 1px solid rgba(245, 158, 11, 0.4);
           color: #f1c40f;
           font-size: 11px;
           font-weight: 800;
@@ -2480,7 +2480,7 @@ export const GearLogicManagerComponent = {
         #glm-modified-count-chip .dot {
           width: 6px; height: 6px; border-radius: 50%;
           background: #f1c40f; flex-shrink: 0;
-          box-shadow: 0 0 6px rgba(241, 196, 15, 0.6);
+          box-shadow: 0 0 6px rgba(245, 158, 11, 0.6);
         }
 
         /* Unsaved pill (#8). Animates a shimmer while the RPC is
@@ -2489,8 +2489,8 @@ export const GearLogicManagerComponent = {
           display: none;
           align-items: center;
           gap: 6px;
-          background: rgba(52, 152, 219, 0.18);
-          border: 1px solid rgba(52, 152, 219, 0.45);
+          background: rgba(59, 130, 246, 0.18);
+          border: 1px solid rgba(59, 130, 246, 0.45);
           color: #5dade2;
           font-size: 10px;
           font-weight: 800;
@@ -2520,9 +2520,9 @@ export const GearLogicManagerComponent = {
         /* Search-match pill (#6): softer + border + padding so it
            reads on dark glass without relying on text-shadow blur. */
         .search-match {
-          background: rgba(241, 196, 15, 0.22) !important;
+          background: rgba(245, 158, 11, 0.22) !important;
           color: #fff8e1 !important;
-          border: 1px solid rgba(241, 196, 15, 0.5);
+          border: 1px solid rgba(245, 158, 11, 0.5);
           border-radius: 4px;
           padding: 0 3px;
           text-shadow: none !important;
@@ -2561,7 +2561,7 @@ export const GearLogicManagerComponent = {
         }
         .glm-tab-btn:hover .glm-tab-count { background: rgba(255,255,255,0.15); color: #fff; }
         .glm-tab-btn.active[data-tab="clothing"] .glm-tab-count {
-          background: rgba(52, 152, 219, 0.25); color: #5dade2;
+          background: rgba(59, 130, 246, 0.25); color: #5dade2;
         }
         .glm-tab-btn.active[data-tab="sleep"] .glm-tab-count {
           background: rgba(155, 89, 182, 0.25); color: #d284f6;
@@ -2573,14 +2573,14 @@ export const GearLogicManagerComponent = {
         /* Sleep-mode tinting (#25). The inline colors are preserved
            but we reinforce with subtle glow on UL mode. */
         .badge-activity[data-mode="ultralight"] {
-          background: rgba(241, 196, 15, 0.18) !important;
-          border-color: rgba(241, 196, 15, 0.55) !important;
+          background: rgba(245, 158, 11, 0.18) !important;
+          border-color: rgba(245, 158, 11, 0.55) !important;
           color: #f39c12 !important;
-          box-shadow: 0 0 8px rgba(241, 196, 15, 0.18);
+          box-shadow: 0 0 8px rgba(245, 158, 11, 0.18);
         }
         .badge-activity[data-mode="comfort"] {
-          background: rgba(52, 152, 219, 0.15) !important;
-          border-color: rgba(52, 152, 219, 0.4) !important;
+          background: rgba(59, 130, 246, 0.15) !important;
+          border-color: rgba(59, 130, 246, 0.4) !important;
           color: #5dade2 !important;
         }
 
@@ -2600,7 +2600,7 @@ export const GearLogicManagerComponent = {
            wire focus to make this safe. */
         [role="button"]:focus-visible,
         .btn-preview-row:focus-visible {
-          outline: 2px solid rgba(52, 152, 219, 0.65);
+          outline: 2px solid rgba(59, 130, 246, 0.65);
           outline-offset: 2px;
           border-radius: 50%;
         }
@@ -2625,7 +2625,7 @@ export const GearLogicManagerComponent = {
       ov = document.createElement('div');
       ov.id = 'glm-op-overlay';
       ov.style.cssText = 'position:fixed;inset:0;z-index:19999;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);';
-      ov.innerHTML = '<div style="background:rgba(15,18,30,0.97);border:1px solid rgba(52,152,219,0.3);border-radius:14px;padding:30px 40px;text-align:center;color:#fff;font-family:var(--font-family);"><div class="spinner-ring" style="width:32px;height:32px;border-width:3px;border-top-color:#3498db;margin:0 auto 14px;"></div><div id="glm-op-overlay-msg" style="font-size:13px;font-weight:700;color:#5dade2;">' + msg + '</div></div>';
+      ov.innerHTML = '<div style="background:rgba(15,18,30,0.97);border:1px solid rgba(52,152,219,0.3);border-radius:14px;padding:30px 40px;text-align:center;color:#fff;font-family:var(--font-family);"><div class="spinner-ring" style="width:32px;height:32px;border-width:3px;border-top-color:var(--accent-blue,#3b82f6);margin:0 auto 14px;"></div><div id="glm-op-overlay-msg" style="font-size:13px;font-weight:700;color:var(--accent,#06b6d4);">' + msg + '</div></div>';
       document.body.appendChild(ov);
     } else {
       ov.style.display = 'flex';
@@ -2637,15 +2637,7 @@ export const GearLogicManagerComponent = {
   // ── Loading overlay hide helper ───────────────────────────────────────
   // Defining the missing function referenced by the window export below.
   // The Logic Tuner calls window.glmHideLoadingOverlay() once the
-  // getGearLogicHtml RPC resolves; previously this fired a ReferenceError
-  // because the function declaration was missing. Function declarations
-  // are hoisted, so the assignment that immediately follows resolves
-  // correctly despite the forward reference syntactically.
-  function glmHideLoadingOverlay() {
-    const ov = document.getElementById('glm-op-overlay');
-    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
-  }
-  window.glmHideLoadingOverlay = glmHideLoadingOverlay;
+  // ── Selection / settings helpers → gearLogicActions.mjs ──────────────────
 
   // ── RPC helper ────────────────────────────────────────────────────────────
   async function glmRpc(method) {
@@ -2732,50 +2724,7 @@ export const GearLogicManagerComponent = {
     glmTriggerRefresh();
   };
 
-  // ── Selection helpers ──────────────────────────────────────────────────────
-  window.globalToggleSelectAllRows = function(section, checked) {
-    var boxes = document.querySelectorAll('.glm-row-checkbox[data-section="' + section + '"]');
-    for (var i = 0; i < boxes.length; i++) boxes[i].checked = checked;
-    window.globalUpdateSelectAllState();
-  };
-
-  window.globalUpdateSelectAllState = function() {
-    var all = document.querySelectorAll('.glm-row-checkbox');
-    var checked = [];
-    for (var i = 0; i < all.length; i++) { if (all[i].checked) checked.push(all[i]); }
-    var bulkBar = document.getElementById('glm-bulk-bar');
-    var countEl = document.getElementById('glm-bulk-count');
-    if (bulkBar) bulkBar.style.display = checked.length > 0 ? 'flex' : 'none';
-    if (countEl) countEl.textContent = checked.length + ' selected';
-    // Floating bar (#bulk-bar-show): resolve across frames because
-    // src/components/BulkActionsBar.html loads in the parent/top window, not the
-    // row iframe. Without this fallback the bar stays hidden whenever a
-    // row checkbox inside the dialog iframe fires globalUpdateSelectAllState.
-    var barApi = (typeof FloatingBulkActionsBar !== 'undefined' && FloatingBulkActionsBar)
-               || (window.parent && typeof window.parent.FloatingBulkActionsBar === 'function' && window.parent.FloatingBulkActionsBar)
-               || (window.top && typeof window.top.FloatingBulkActionsBar === 'function' && window.top.FloatingBulkActionsBar);
-    if (barApi) {
-      if (checked.length > 0) barApi.show(checked.length, 'glm-bulk-actions-bar');
-      else barApi.hide('glm-bulk-actions-bar');
-    }
-  };
-
-  window.globalClearSelection = function() {
-    var boxes = document.querySelectorAll('.glm-row-checkbox, .glm-select-all-checkbox');
-    for (var i = 0; i < boxes.length; i++) boxes[i].checked = false;
-    window.globalUpdateSelectAllState();
-  };
-
-
-  // ── Settings panel toggle ──────────────────────────────────────────────────
-  window.globalToggleLogicTunerSettingsPanel = function() {
-    const panel = document.getElementById('glm-settings-column');
-    if (panel) {
-      const isHidden = panel.classList.toggle('glm-settings-hidden');
-      // Phase 6a §10.5 — defensive write (see Storage.mjs).
-      Storage?.glm?.setSettingsPanelOpen?.(isHidden ? 'false' : 'true');
-    }
-  };
+  // ── Selection helpers ──────────────────────────────────────────────────────  // ── Settings panel toggle → gearLogicActions.mjs ─────────────────────────
 
   window.globalToggleStickyHeader = function(sticky) {
     try {
@@ -2792,27 +2741,7 @@ export const GearLogicManagerComponent = {
   };
 
   // ── Swap dialog ───────────────────────────────────────────────────────────
-  window.globalOpenSwapDialog = function(logicKey, logicType, currentItem, fullRuleObject, logicSection, event) {
-    if (event) event.stopPropagation();
-    // Phase 18.3 — safer iframe-aware openLogicTunerModal lookup. See src/components/GearPreviewOverlay.html for the full rationale.
-    // Phase 18.3 iframe-aware lookup widened to top window so the
-    // modal-opener surfaces even when called from a doubly-nested
-    // iframe where the immediate parent's tuner is undefined.
-    let tunerFn = (window !== window.parent && window.parent.openLogicTunerModal)
-      ? window.parent.openLogicTunerModal
-      : window.openLogicTunerModal;
-    if (!tunerFn) { try { if (window.top && typeof window.top.openLogicTunerModal === 'function') tunerFn = window.top.openLogicTunerModal; } catch (_) {} }
-    if (tunerFn) {
-      const range = fullRuleObject.temp || fullRuleObject.minTemp || "";
-      tunerFn(logicKey, logicType, currentItem, fullRuleObject, range, logicSection);
-    } else {
-      if (window.globalShowToast) {
-        window.globalShowToast("Logic Tuner unavailable in this view — open it from the gear grid instead.", "error");
-      }
-      // Phase 18.3 — downgraded to debug (toast above already informs user; was flooding dev consoles)
-      console.debug("[Phase 18.3] openLogicTunerModal not found — modal not loaded in current context");
-    }
-  };
+  // Now defined in src/components/gearDialogs.mjs (shared module).
 
   // Show loading spinner during initial render (will be hidden later by code)
   const spinner = document.getElementById('glm-loading-spinner');
