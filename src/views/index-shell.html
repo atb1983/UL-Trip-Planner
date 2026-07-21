@@ -1130,6 +1130,7 @@
   <?!= include('src/panels/FontSizePanel.mjs'); ?>
   <?!= include('src/panels/LanguagePanel.mjs'); ?>
   <?!= include('src/panels/ColorTintPanel.mjs'); ?>
+  <?!= include('src/panels/NotificationFeedPanel.mjs'); ?>
 
   /* P5.1–P5.4: register all panels with globalRightInspector. Rail clicks
      mountPanel(panelId). Must run AFTER InspectorSlot.mjs and BEFORE
@@ -1158,6 +1159,7 @@
         if (window.FontSizePanel) window.globalRightInspector.registerPanel('font-size', window.FontSizePanel);
         if (window.LanguagePanel) window.globalRightInspector.registerPanel('language', window.LanguagePanel);
         if (window.ColorTintPanel) window.globalRightInspector.registerPanel('color-tint', window.ColorTintPanel);
+        if (window.NotificationFeedPanel) window.globalRightInspector.registerPanel('notification-feed', window.NotificationFeedPanel);
       } catch (_) { /* best-effort */ }
     }
 

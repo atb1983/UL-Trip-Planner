@@ -34,18 +34,24 @@
 
   // ─── Badge metadata (human-readable names/descs) ──────────────────────
   var BADGE_META = {
-    'first_trip':      { name: 'First Steps',     emoji: '🥾', desc: 'Completed your first logged ultralight trip' },
-    'ten_trips':       { name: 'Ten Trips',       emoji: '🔟', desc: 'Completed 10 or more backpacking trips' },
-    'hundred_km':      { name: 'Century Club',    emoji: '💯', desc: 'Covered 100+ km of total trail distance' },
-    'ul_pioneer':      { name: 'UL Pioneer',      emoji: '⚡', desc: 'Achieved a base weight under 4.5 kg' },
-    'pathfinder':      { name: 'Pathfinder',      emoji: '🧭', desc: 'Completed 5 or more backpacking trips' },
-    'multi_day':       { name: 'Multi-Day',       emoji: '🌙', desc: 'Completed an overnight or multi-day trip' },
-    'storm_watcher':   { name: 'Storm Watcher',   emoji: '⛈️', desc: 'Hiked through adverse weather conditions' },
-    'pioneer':         { name: 'Pioneer',         emoji: '🏆', desc: 'Completed 25 or more backpacking trips' },
-    'five_hundred_km': { name: '500km Thru-Hiker',emoji: '👑', desc: 'Covered 500+ km of total trail distance' },
-    'summit_master':   { name: 'Summit Master',   emoji: '⛰️', desc: 'Gained over 1,000m elevation on a single trip' },
-    'year_round':      { name: 'Year-Round Hiker',emoji: '📅', desc: 'Hiked in 4 or more distinct months of the year' },
-    'legend':          { name: 'Legend',          emoji: '👑', desc: 'Earned all other achievements' }
+    'century_single':   { name: 'Century Single',     emoji: '🏔️', desc: 'Covered 100+ km in a single trip' },
+    'elevation_beast':  { name: 'Elevation Beast',    emoji: '⛰️', desc: 'Gained over 2,000m elevation on a single trip' },
+    'first_trip':       { name: 'First Steps',        emoji: '🥾', desc: 'Completed your first logged ultralight trip' },
+    'five_hundred_km':  { name: '500km Thru-Hiker',   emoji: '👑', desc: 'Covered 500+ km of total trail distance' },
+    'gear_minimalist':  { name: 'Gear Minimalist',    emoji: '🧘', desc: 'Achieved a base weight under 3.0 kg' },
+    'hundred_km':       { name: 'Century Club',        emoji: '💯', desc: 'Covered 100+ km of total trail distance' },
+    'multi_day':        { name: 'Multi-Day',           emoji: '🌙', desc: 'Completed an overnight or multi-day trip' },
+    'night_owl':        { name: 'Night Owl',           emoji: '🦉', desc: 'Completed an overnight trip under the stars' },
+    'pathfinder':       { name: 'Pathfinder',          emoji: '🧭', desc: 'Completed 5 or more backpacking trips' },
+    'pioneer':          { name: 'Pioneer',             emoji: '🏆', desc: 'Completed 25 or more backpacking trips' },
+    'social_butterfly': { name: 'Social Butterfly',    emoji: '👥', desc: 'Completed a trip with a crew of 4 or more' },
+    'storm_watcher':    { name: 'Storm Watcher',       emoji: '⛈️', desc: 'Hiked through adverse weather conditions' },
+    'summit_master':    { name: 'Summit Master',       emoji: '⛰️', desc: 'Gained over 1,000m elevation on a single trip' },
+    'ten_trips':        { name: 'Ten Trips',           emoji: '🔟', desc: 'Completed 10 or more backpacking trips' },
+    'ul_pioneer':       { name: 'UL Pioneer',          emoji: '⚡', desc: 'Achieved a base weight under 4.5 kg' },
+    'weather_warrior':  { name: 'Weather Warrior',     emoji: '🌪️', desc: 'Hiked through severe weather conditions' },
+    'year_round':       { name: 'Year-Round Hiker',    emoji: '📅', desc: 'Hiked in 4 or more distinct months of the year' },
+    'legend':           { name: 'Legend',              emoji: '👑', desc: 'Earned all other achievements' }
   };
 
   // ─── Thresholds for nearest-unlock computation ──────────────────────
@@ -106,7 +112,7 @@
     }
     // Fallback: empty badges from BADGE_RULES or static list
     var rules = (typeof window !== 'undefined' && window.AchievementRepository && window.AchievementRepository.BADGE_RULES) ? window.AchievementRepository.BADGE_RULES : null;
-    var defaultIds = ['first_trip','ten_trips','hundred_km','ul_pioneer','pathfinder','multi_day','storm_watcher','pioneer','five_hundred_km','summit_master','year_round','legend'];
+    var defaultIds = ['century_single','elevation_beast','first_trip','five_hundred_km','gear_minimalist','hundred_km','multi_day','night_owl','pathfinder','pioneer','social_butterfly','storm_watcher','summit_master','ten_trips','ul_pioneer','weather_warrior','year_round','legend'];
     var ids = rules ? rules.map(function (r) { return r.id; }) : defaultIds;
     return ids.map(function (id) {
       var meta = BADGE_META[id] || {};

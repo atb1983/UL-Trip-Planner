@@ -300,7 +300,7 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
   let showActiveTrip = !!_getDesignerDraft();
   let showNoLocation = (mockScenario === 'no-location') || (mockScenario === 'none' && !_resolveHomeCoordsName());
   let showApiKey = (mockScenario === 'missing-key') || (mockScenario === 'none' && window.localStorage && !window.localStorage.getItem('pref_apikey_openweather'));
-  let showNewUser = (mockScenario === 'new-user') || (mockScenario === 'none' && tripsCount === 0);
+  let showNewUser = (mockScenario === 'new-user') || (mockScenario === 'none' && tripsCount === 0 && !_getDesignerDraft());
 
   if (mockScenario !== 'none') {
     showActiveTrip = (mockScenario === 'active-trip') && !!_getDesignerDraft();

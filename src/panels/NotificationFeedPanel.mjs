@@ -220,8 +220,8 @@ function _buildBodyHtml() {
         + '<div class="notif-feed-item" data-notif-id="' + e.id + '" data-notif-read="' + (e.read ? 'true' : 'false') + '">'
         +   '<div class="notif-feed-item-icon">' + (e.icon || _TYPE_ICONS[e.type] || '🔔') + '</div>'
         +   '<div class="notif-feed-item-body">'
-        +     '<div class="notif-feed-item-title">' + _escHtml(e.title || _TYPE_LABELS[e.type] || 'Notification') + '</div>'
-        +     '<div class="notif-feed-item-text">' + _escHtml(e.body || '') + '</div>'
+        +     '<div class="notif-feed-item-title">' + _nfEscHtml(e.title || _TYPE_LABELS[e.type] || 'Notification') + '</div>'
+        +     '<div class="notif-feed-item-text">' + _nfEscHtml(e.body || '') + '</div>'
         +     '<div class="notif-feed-item-meta">'
         +       '<span class="notif-feed-item-type">' + (e.source === 'browser' ? '🌐 Browser' : '📱 In-app') + '</span>'
         +       '<span class="notif-feed-item-time">' + _relTime(e.timestamp) + '</span>'
@@ -244,7 +244,7 @@ function _buildBodyHtml() {
 
     // Header
     +     '.notif-feed-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); }'
-    +     '.notif-feed-title { font-family: \\'Outfit\\', sans-serif; font-size: 13px; font-weight: 800; }'
+    +     '.notif-feed-title { font-family: \'Outfit\', sans-serif; font-size: 13px; font-weight: 800; }'
     +     '.notif-feed-header-actions { display: flex; align-items: center; gap: 6px; }'
     +     '.notif-feed-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 1; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); cursor: pointer; transition: all 0.15s ease; font-family: inherit; }'
     +     '.notif-feed-btn:hover { background: rgba(255,255,255,0.1); color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.18); }'
@@ -258,7 +258,7 @@ function _buildBodyHtml() {
     // Empty state
     +     '.notif-feed-empty { text-align: center; padding: 40px 16px; }'
     +     '.notif-feed-empty-icon { font-size: 32px; margin-bottom: 10px; opacity: 0.6; }'
-    +     '.notif-feed-empty-title { font-family: \\'Outfit\\', sans-serif; font-size: 14px; font-weight: 800; color: var(--text-primary, #f8fafc); margin-bottom: 6px; }'
+    +     '.notif-feed-empty-title { font-family: \'Outfit\', sans-serif; font-size: 14px; font-weight: 800; color: var(--text-primary, #f8fafc); margin-bottom: 6px; }'
     +     '.notif-feed-empty-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.5; max-width: 240px; margin: 0 auto; }'
 
     // Item
@@ -267,7 +267,7 @@ function _buildBodyHtml() {
     +     '.notif-feed-item[data-notif-read="false"] { background: rgba(6,182,212,0.04); }'
     +     '.notif-feed-item-icon { font-size: 16px; line-height: 1.4; flex-shrink: 0; margin-top: 1px; }'
     +     '.notif-feed-item-body { flex: 1; min-width: 0; }'
-    +     '.notif-feed-item-title { font-family: \\'Outfit\\', sans-serif; font-size: 11.5px; font-weight: 800; color: var(--text-primary, #f8fafc); line-height: 1.3; }'
+    +     '.notif-feed-item-title { font-family: \'Outfit\', sans-serif; font-size: 11.5px; font-weight: 800; color: var(--text-primary, #f8fafc); line-height: 1.3; }'
     +     '.notif-feed-item-text { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.4; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }'
     +     '.notif-feed-item-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 600; }'
     +     '.notif-feed-item-type { opacity: 0.7; }'
@@ -282,7 +282,7 @@ function _buildBodyHtml() {
     + '</div>';
 }
 
-function _escHtml(s) {
+function _nfEscHtml(s) {
   if (typeof s !== 'string') return '';
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

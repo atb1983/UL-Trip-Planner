@@ -406,11 +406,12 @@ function _determineContextState() {
 }
 
 function dwFocusIDs(contextState) {
-  // When a trip is active, ONLY active-trip widgets (Prep + Quick) go to
-  // 🎯 Focus. Everything else moves to 📂 Everything Else so the user can
-  // focus on trip actions without distraction.
+  // When a trip is active, only Active Trip (Prep + Quick), Trip Workspace
+  // (Quick), and Weather (Conditions + Skyline) widgets go to 🎯 Focus.
+  // Everything else moves to 📂 Everything Else so the user can focus on
+  // trip actions without distraction.
   if (contextState === 'active') {
-    return ['slot-trip-prep', 'slot-trip-quick'];
+    return ['slot-trip-prep', 'slot-trip-quick', 'slot-conditions', 'slot-skyline'];
   }
 
   // Merge catalog map + fallback map.
@@ -1050,8 +1051,8 @@ function globalMountDashboardView(canvasEl, props) {
   }
 
   // ── Scenario-specific chip visibility ─────────────────────────────
-  // last-trip-chip: shown in has-history / non-active default scenarios.
-  // newuser-chip: shown in new-user scenario.
+  // last-trip-chip: shown when user has trip history and no active trip.
+  // newuser-chip: shown when 0 trips are saved AND no active trip.
   // First CTA: shown in new-user scenario.
   const lastTripChip = heroRoot.querySelector('.dashboard-last-trip-chip');
   const newuserChip = heroRoot.querySelector('.dashboard-newuser-chip');
@@ -1061,8 +1062,8 @@ function globalMountDashboardView(canvasEl, props) {
     const stats = globalGetDashboardHeroStats();
     tripsCount = stats.tripsCount || 0;
   } catch (_) { /* best-effort */ }
-  const isNewUser = (atScenario === 'new-user') || (tripsCount === 0 && atScenario === 'none' && !atActive);
-  const hasHistory = (atScenario === 'has-history') || (tripsCount > 0 && atScenario === 'none' && !atActive);
+  const isNewUser = (tripsCount === 0 && !atActive);
+  const hasHistory = (tripsCount > 0 && !atActive);
 
   if (isNewUser) {
     if (newuserChip) newuserChip.hidden = false;
