@@ -48,7 +48,7 @@ const PINNED_BOTTOM = [
   { id: 'preferences', icon: '⚙️', label: 'Preferences', separator: true },
 ];
 const FALLBACK_DASHBOARD_TABS = [
-  { id: 'trip-designer', icon: '🗺️', label: 'Trip Designer'   },
+  { id: 'trip-designer', icon: '✏️', label: 'Trip Designer'   },
   { id: 'crew',           icon: '👥', label: 'Crew'            },
   { id: 'favourites',     icon: '⭐', label: 'Favourites'      },
   { id: 'trips',          icon: '📋', label: 'Trips'           },
@@ -96,13 +96,30 @@ function buildDashboardTabs() {
       seen.add(entry.tab);
       dynamic.push({
         id: entry.tab,
-        icon: plugin.icon || '📌',
+        icon: plugin.icon || _ICON_FOR_TAB[entry.tab] || '📌',
         label: entry.label || plugin.label || entry.tab,
       });
     }
   }
   return [...PINNED_TOP, ...dynamic, ...PINNED_BOTTOM];
 }
+
+const _ICON_FOR_TAB = {
+  'favourites': '⭐',
+  'discovery': '🧭',
+  'gear': '🎒',
+  'gear-optimizer': '⚖️',
+  'celestial': '🌌',
+  'lunar': '🌙',
+  'map': '🗺️',
+  'trip-history': '📜',
+  'stats': '🏆',
+  'skytime': '🌇',
+  'crew': '👥',
+  'weather': '🌤️',
+  'hydration': '💧',
+  'insights': '🛡️',
+};
 
 // T.15 — designing-mode rail shows the mockup spec's context tabs
 // (Favourites · Gear Closet · Crew) + an explicit "Back to Dashboard"
