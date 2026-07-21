@@ -1,73 +1,14 @@
 /**
- * Phase 133 PR-N4: canonical fallback wrapper for the Gear Logic
- * Tuner's `globalSoftUpdate` consumer pattern. The 5 consumer sites
- * in src/components/logicTuner/logicTuner.html (+ 1 in its modal)
- * call `window.parent.globalSoftUpdate || window.globalSoftUpdate`
- * after every rule edit/add/delete/copy/import; the lookup path
- * always resolved to `null` because the symbol was never defined,
- * which surfaced as the runtime console message
- *   [LOGIC TUNER] softUpdateFn not found
- * every time a user saved a new rule (the globalDeleteLogicRuleRow
- * path had a `else if (...globalProcessMission...)` fallback so
- * deletions + copies stayed silent — adds/imports relied on this
- * wrapper existing and broke).
+ * gearLogicRenderer.mjs — Server-side gear logic table HTML renderer.
  *
- * Semantic: a "soft update" re-processes the currently-active tab
- * from the cached briefing + rules (no full RPC roundtrip). The
- * closest existing canonical helper is `globalProcessMission(tab,
- * true)` whose second positional `soft` flag does exactly that.
+ * Extracted from GearLogicManagerComponent.mjs during god-file decomposition.
+ * Contains ONLY the render() template literal + its 3 module-level helpers
+ * (normalizeTempLabel, getActivityStyles, getGearIcon). Used exclusively
+ * by the getGearLogicHtml RPC handler in server.js.
  *
- * Mount site: this file is `await import()`-ed early in the server
- * boot (server.js MIGRATED_FILES loop) AND included globally in
- * Dialog.html, so by the time any user clicks a gear tab the
- * wrapper is on `window` (which is also what consumers reach via
- * `window.parent.globalSoftUpdate` when they sit inside an iframe).
- *
- * Cross-runtime: the module-level mount uses `globalThis` (NOT
- * `window`) because the server's `await import()` during boot runs
- * under Node, where no `window` global exists — referencing
- * `window` at module-evaluation time throws ReferenceError and
- * crashes server startup. `globalThis` resolves to `window` in the
- * browser and to Node's `global` in Node, so the same line works
- * for both mount sites (server-side the assignment is a harmless
- * no-op since no client reads it; browser-side it lands on `window`
- * exactly as the consumers expect).
- *
- * Defensive: if `globalProcessMission` is undefined (e.g. a
- * stripped-down legacy test bench), falls through to a no-op + warn
- * rather than throwing — matches the Phase 31/32 server.js stub
- * convention.
+ * NOT included client-side — the browser gets the rendered HTML via RPC.
  */
-globalThis.globalSoftUpdate = function globalSoftUpdate() {
-  try {
-    const activeTab = (typeof localStorage !== 'undefined' && localStorage.getItem('last_active_tab')) || 'gear';
-    if (typeof window.globalProcessMission === 'function') {
-      window.globalProcessMission(activeTab, true);
-    } else {
-      // Phase 133 PR-N4 warn-level log: per AGENTS.md §17.6, this is
-      // a known-only-when-stripped path; the readable note makes the
-      // diagnostic grep-traceable without polluting the user's
-      // console at warn level.
-      if (typeof console !== 'undefined' && console.warn) {
-        console.warn('[LOGIC TUNER] globalSoftUpdate: globalProcessMission missing, no-op.');
-      }
-    }
-  } catch (e) {
-    // Defensive — never let a soft-update throw escape into the
-    // caller's post-save flow (the addLogicRule/copyLogicRule/import
-    // chains all continue executing after this fires).
-    if (typeof console !== 'undefined' && console.warn) {
-      console.warn('[LOGIC TUNER] globalSoftUpdate error:', e && e.message);
-    }
-  }
-};
 
-// ── Module-scope pure helpers (extracted from render() — defined once, not per-call) ──
-
-/** Normalize a temperature label string to a comparable key. */
-function normalizeTempLabel(lbl) {
-  if (!lbl) return '';
-  return lbl.toString()
     .toLowerCase()
     .replace(/°c|°|º|c/g, '')
     .replace(/–|-/g, '_')
@@ -141,21 +82,14 @@ function getGearIcon(val, catKey) {
 }
 
 /**
- * GearLogicManagerComponent: Encapsulates the UI logic for rendering the Gear Logic Manager table.
- */
-export const GearLogicManagerComponent = {
-  renderSingleRow(r, idx, isSleep, isGroupEnd = false) {
-    if (!this._renderSingleRowBound) {
-      this.render([], [], false);
-    }
-    return this._renderSingleRowBound ? this._renderSingleRowBound(r, idx, isSleep, isGroupEnd) : '';
-  },
-  /**
-   * Renders the Gear Logic Manager table for the Settings UI.
-   * @param {Array<Object>} rules - An array of gear logic rules.
-   * @returns {string} HTML string for the gear logic manager.
-   */
-  render(rules, sleepRules = [], dogComing = false) {
+
+// ── Render function ──────────────────────────────────────────────────────
+
+function gearLogicRender(rules, sleepRules, dogComing) {
+  if (!Array.isArray(rules)) rules = [];
+  if (!Array.isArray(sleepRules)) sleepRules = [];
+  if (dogComing === undefined) dogComing = false;
+
     const escapeForTemplateLiteral = (str) => {
       return str.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\${/g, '\\${');
     };
@@ -379,11 +313,6 @@ export const GearLogicManagerComponent = {
       if (!overrideKey) overrideKey = catKey;
       const defaultVal = (r[catKey] || "-").replace(/<[^>]*>?/gm, '').trim();
       const overriddenVal = r.override && r.override[overrideKey] ? r.override[overrideKey].replace(/<[^>]*>?/gm, '').trim() : null;
-      // Phase 14 — isModified removed from renderCell. The data path is
-      // unchanged (activeVal still reads from r.override then r[catKey])
-      // but the cell renders uniformly — no opacity shift, no yellow
-      // text colour. Changes are applied directly; there's no version
-      // to flag as "different from default".
       const activeVal = overriddenVal || defaultVal;
       const displayVal = activeVal || "-";
 
@@ -874,11 +803,6 @@ export const GearLogicManagerComponent = {
     // Expose renderSingleRow (and the local helpers it closes over — getStylesForTemp,
     // renderCell, getActivityStyles, logisticsColor, etc.) on the component object
     // so the soft-insert / soft-delete utilities in Component_LogicTuner.html can
-    // build fresh rows without rebuilding the entire modal. The closure keeps all
-    // local state alive even after render() returns.
-    GearLogicManagerComponent._renderSingleRowBound = renderSingleRow;
-    GearLogicManagerComponent.renderSingleRow = renderSingleRow;
-
     return `
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
       <!-- Item Pack Optimiser Rules banner removed in Phase 19 — content migrated to the onboarding Tour step ('Pack Optimiser Rules' in wireOnboardTour.steps). The legacy #glm-info-banner markup + localStorage 'hide_glm_info_banner' flag is also removed; existing users who previously dismissed the banner see the new Tour tip exactly once on first open, consistent with all other Tour tips. -->
@@ -1114,7 +1038,7 @@ export const GearLogicManagerComponent = {
       <div id="glm-rules-data" style="display:none;"
            data-logic-rules="${escapedRulesJson.replace(/"/g, '&quot;')}"
            data-sleep-rules="${escapedSleepRulesJson.replace(/"/g, '&quot;')}"></div>
-      <script>
+      \x3Cscript>
   // ── Initialize floating bulk actions bar for Item Pack Optimiser ──────────
   (function initGlmBulkBar() {
     if (typeof FloatingBulkActionsBar === 'undefined') {
@@ -1127,15 +1051,15 @@ export const GearLogicManagerComponent = {
       doc: topDoc,
       actions: [
         { label: '👁️ Preview', styleClass: 'bulk-preview', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkPreviewRules?.()" },
-        // Edit Overlay (#16): fattens a multi-row selection into a
+        // Edit Overlay (#16): multi-row selection → single edit overlay
         { label: '🗑️ Delete', styleClass: 'bulk-delete', onClick: "(document.querySelector('#modal-body iframe')?.contentWindow || window).globalBulkDeleteRules?.()" }
       ],
       cancelLabel: 'Cancel',
       onCancel: "(document.querySelector('#modal-body iframe')?.contentWindow || window).FloatingBulkActionsBar?.hide('glm-bulk-actions-bar'); (document.querySelector('#modal-body iframe')?.contentWindow || window).globalClearBulkSelection?.()"
     });
   })();
-  </script>
-      <script>
+  \x3C/script>
+      \x3Cscript>
   // ── PACK LIST OPTIMIZER — UX helpers (UX v1) ──────────────────────────────
   // Wrapped in a one-shot IIFE so each reload re-runs. All bindings
   // are idempotent (re-attach safely on table re-render).
@@ -1457,7 +1381,7 @@ export const GearLogicManagerComponent = {
       window.globalUpdateGlmVisualMetrics();
     }, 50);
   })();
-      </script>
+      \x3C/script>
       <style>
         ${!dogComing ? `
         .col-dog, .col-sleep-dog, th.col-dog, th.col-sleep-dog, td.col-dog, td.col-sleep-dog {
@@ -2605,7 +2529,7 @@ export const GearLogicManagerComponent = {
           border-radius: 50%;
         }
       </style>
-      <script>
+      \x3Cscript>
   // ── Toast utility ──────────────────────────────────────────────────────────
   function showToast(message, color, duration) {
     if (!color) color = '#2ecc71';
@@ -2703,7 +2627,7 @@ export const GearLogicManagerComponent = {
   // localStorage flag are unaffected because nothing reads that flag anymore;
   // the new Tour tip uses the canonical 'glm_tour_v2' dismiss contract, so
   // every onboarding hint shares the same one-shot state.
-</script>
+\x3C/script>
     `;
   }
 };
@@ -2804,13 +2728,5 @@ export const GearLogicManagerComponent = {
 
 // Phase 39 PR-N: bridge ESM / classic-script export to window for legacy callers.
 // Component_LogicTuner.html's globalSoftInsertRuleRow / globalSoftCloneRuleRow
-// check `window.GearLogicManagerComponent.renderSingleRow`; without this bridge
-// the soft-insert path falls back to a full reload (degraded UX). Idempotent
-// + non-throwing in non-DOM contexts (e.g. SSR where `window` is undefined).
-try {
-  if (typeof GearLogicManagerComponent !== 'undefined'
-    && (typeof window === 'undefined' || !window.GearLogicManagerComponent)) {
-    window.GearLogicManagerComponent = GearLogicManagerComponent;
-  }
-} catch (_) { /* ignore — non-DOM context is fine. */ }
 
+export { gearLogicRender };

@@ -1388,7 +1388,7 @@ async function startServer() {
       'FavoritePlacesRepository':  'src/repositories/FavoritePlacesRepository.mjs',
       'TripLogsRepository':        'src/repositories/TripLogsRepository.mjs',
       // src/components/
-      'GearLogicManagerComponent': 'src/components/GearLogicManagerComponent.mjs',
+      'gearLogicRenderer':        'server/gearLogicRenderer.mjs',
       // src/views/
       'SituationReportView':       'src/views/SituationReportView.mjs',
       'SkyTimelineUI':             'src/views/SkyTimelineUI.mjs',
@@ -2484,7 +2484,7 @@ try {
           // `#dsm-rules-data[data-sleep-rules]` divs INSIDE the rendered
           // HTML so the consumer's loadGearLogicManager() can later
           // `JSON.parse(dataEl.getAttribute('data-logic-rules'))`.
-          return context.GearLogicManagerComponent.render(clothingRules, sleepRules, dog);
+          return context.gearLogicRenderer.gearLogicRender(clothingRules, sleepRules, dog);
         } catch (e) {
           console.warn('[Phase 17] getGearLogicHtml render failed:', e.message);
           // Generic message — internal errors can leak file paths /
