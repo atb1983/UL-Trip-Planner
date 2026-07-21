@@ -149,8 +149,9 @@ async function runTests() {
     const slot = buildMockSlot();
     const mockData = { phase: 'new moon', illumination: 2, nextPhase: 'waxing crescent', nextDate: 'Waxing crescent · Feb 2' };
     sb.sandbox.window.mountLunarPhaseWidget(slot, { data: mockData });
-    t.assert(slot._innerHTML.includes('New Moon'),
-      'new moon phase rendered');
+    var phaseNode = slot.querySelector('[data-bind="lunar-phase"]');
+    t.assert(phaseNode && phaseNode.textContent === 'New Moon',
+      'new moon phase rendered via textContent');
   });
 
   await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
