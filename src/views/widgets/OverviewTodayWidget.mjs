@@ -1,0 +1,143 @@
+/**
+ * OverviewTodayWidget.mjs — active trip Today's Plan overview card.
+ * ==================================================================
+ *
+ * Shows day badge, segment name, note, stats grid (distance, ascent,
+ * time, camp), and elevation sparkline. Reads draft from localStorage.
+ *
+ * Mount contract:
+ *   window.mountOverviewTodayWidget(slotEl, props) → fills slot.innerHTML
+ *     props.locale: 'en' | 'es'
+ *   window.unmountOverviewTodayWidget(slotEl) → clears slot
+ *
+ * Conventions:
+ *   - NO `import` / `export` statements
+ *   - Window-attached; tests use vm.runInContext
+ */
+
+(function () {
+  'use strict';
+
+  var TEMPLATE =
+    '<div class="ov-card" id="ov-today-card">' +
+      '<div class="ov-card-head">' +
+        '<div class="ov-card-title"><span aria-hidden="true">📋</span> Today\'s Plan</div>' +
+        '<span class="ov-badge accent" id="ov-today-badge" data-bind="ov-today-badge">--</span>' +
+      '</div>' +
+      '<div class="ov-today-hero">' +
+        '<div class="ov-today-daybadge">' +
+          '<span class="dn" id="ov-today-daynum" data-bind="ov-today-daynum">--</span>' +
+          '<span class="dl" id="ov-today-dayof" data-bind="ov-today-dayof">--</span>' +
+        '</div>' +
+        '<div class="ov-today-lead">' +
+          '<div class="ov-today-seg" id="ov-today-seg" data-bind="ov-today-seg">--</div>' +
+          '<div class="ov-today-note" id="ov-today-note" data-bind="ov-today-note">--</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ov-today-elev" id="ov-today-elev" aria-hidden="true">' +
+        '<svg viewBox="0 0 200 40" preserveAspectRatio="none">' +
+          '<defs>' +
+            '<linearGradient id="at-today-grad" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="#a78bfa" stop-opacity="0.25"/>' +
+              '<stop offset="100%" stop-color="#a78bfa" stop-opacity="0.05"/>' +
+            '</linearGradient>' +
+          '</defs>' +
+          '<polyline id="ov-today-spark" fill="url(#at-today-grad)" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points=""/>' +
+        '</svg>' +
+      '</div>' +
+      '<div class="ov-today-stats" id="ov-today-stats">' +
+        '<div class="ov-today-stat"><div class="k">Distance</div><div class="v" id="ov-today-dist" data-bind="ov-today-dist">--</div></div>' +
+        '<div class="ov-today-stat"><div class="k">Ascent</div><div class="v" id="ov-today-ascent" data-bind="ov-today-ascent">--</div></div>' +
+        '<div class="ov-today-stat"><div class="k">Est. time</div><div class="v" id="ov-today-time" data-bind="ov-today-time">--</div></div>' +
+        '<div class="ov-today-stat"><div class="k">Camp</div><div class="v" id="ov-today-camp" data-bind="ov-today-camp">--</div></div>' +
+      '</div>' +
+      '<button type="button" class="ov-open-link" id="ov-today-expand">' +
+        'Open today\'s plan <span class="arw" aria-hidden="true">→</span>' +
+      '</button>' +
+    '</div>';
+
+  function setBind(slotEl, key, value) {
+    if (value == null) return;
+    var el = slotEl.querySelector('[data-bind="' + key + '"]');
+    if (el) el.textContent = value;
+  }
+
+  function detectLocale() {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      var s = window.localStorage && window.localStorage.getItem('td_locale');
+      if (s === 'en' || s === 'es') return s;
+    } catch (_) {}
+    if (typeof navigator !== 'undefined' && navigator && navigator.language) {
+      var l = String(navigator.language).slice(0, 2).toLowerCase();
+      if (l === 'en' || l === 'es') return l;
+    }
+    return 'en';
+  }
+
+  function readTripDraft() {
+    try {
+      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return null;
+  }
+
+  function mountOverviewTodayWidget(slotEl, props) {
+    props = props || {};
+    if (!slotEl) return;
+    var locale = props.locale || detectLocale();
+    slotEl.innerHTML = TEMPLATE;
+
+    var draft = props.draft || readTripDraft() || {};
+
+    // Day badge
+    var dayNum = draft.todayDay != null ? draft.todayDay : 1;
+    var totalDays = draft.duration || draft.totalDays || '?';
+    setBind(slotEl, 'ov-today-daynum', dayNum);
+    setBind(slotEl, 'ov-today-dayof', 'of ' + totalDays);
+    setBind(slotEl, 'ov-today-badge', 'Day ' + dayNum);
+
+    // Segment + note
+    var seg = draft.todaySegment || (draft.origin || '') + (draft.destination ? ' → ' + draft.destination : '');
+    setBind(slotEl, 'ov-today-seg', seg || 'Plan your first segment');
+    setBind(slotEl, 'ov-today-note', draft.todayNote || 'No route notes yet');
+
+    // Stats grid
+    setBind(slotEl, 'ov-today-dist', draft.todayDist || (draft.distance || '--'));
+    setBind(slotEl, 'ov-today-ascent', draft.todayAscent || (draft.ascent || '--'));
+    setBind(slotEl, 'ov-today-time', draft.todayTime || (draft.estTime || '--'));
+    setBind(slotEl, 'ov-today-camp', draft.todayCamp || (draft.campElev || '--'));
+
+    // Elevation sparkline
+    var spark = slotEl.querySelector('#ov-today-spark');
+    if (spark && typeof spark.setAttribute === 'function') {
+      var pts = draft.elevationPoints || '0,35 50,20 100,10 150,25 200,15';
+      spark.setAttribute('points', pts);
+    }
+
+    // Border-left accent
+    var card = slotEl.querySelector('#ov-today-card');
+    if (card && card.style) card.style.borderLeft = '4px solid #a78bfa';
+
+    // ── Wire: Open today's plan button ──────────────────────────────
+    var expandBtn = slotEl.querySelector('#ov-today-expand');
+    if (expandBtn && typeof expandBtn.getAttribute === 'function' && expandBtn.getAttribute('data-wired-today') === null) {
+      expandBtn.setAttribute('data-wired-today', '');
+      expandBtn.addEventListener('click', function () {
+        try {
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('today');
+        } catch (_) {}
+      });
+    }
+  }
+
+  function unmountOverviewTodayWidget(slotEl) {
+    if (slotEl) slotEl.innerHTML = '';
+  }
+
+  if (typeof window !== 'undefined') {
+    window.mountOverviewTodayWidget = mountOverviewTodayWidget;
+    window.unmountOverviewTodayWidget = unmountOverviewTodayWidget;
+  }
+})();

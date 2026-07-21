@@ -770,7 +770,7 @@ var AT_OVERVIEW_TEMPLATE = `
 
 // ── AT-9: Focus card grid + section head ───────────────────────────
 // Mirrors mockup :1927–1933 — .ov-section-head "Focus" label with
-// count badge + .ov-grid 2-col container. Cards populated by AT-10+.
+// count badge + .ov-grid 2-col container. Cards populated by widget mounts.
 var AT_FOCUS_GRID_TEMPLATE = `
   <div class="ov-section-head" id="ov-focus-head">
     <span class="lbl"><span class="ic" aria-hidden="true">🎯</span>Focus</span>
@@ -778,96 +778,20 @@ var AT_FOCUS_GRID_TEMPLATE = `
     <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">—</span>
   </div>
   <div class="ov-grid" id="ov-focus-grid">
-    <!-- Cards populated here; re-distributed by globalArrangeOverviewSections -->
-    <div class="ov-card span-2" id="ov-insights-card">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">🛡️</span> Trip Insights &amp; Warnings</div>
-        <span class="ov-badge accent">Live analysis</span>
-      </div>
-      <div class="ov-insight-summary" id="ov-insight-summary">
-        <div class="big" aria-hidden="true">⚠️</div>
-        <div style="flex:1">
-          <div class="ov-insight-count" id="ov-insight-count">
-            <span class="high" id="ov-insight-high" data-bind="ov-insight-high">--</span>
-            &nbsp;·&nbsp;
-            <span class="med" id="ov-insight-med" data-bind="ov-insight-med">--</span>
-          </div>
-          <div class="ov-insight-sub" id="ov-insight-sub" data-bind="ov-insight-sub">Loading advisories…</div>
-        </div>
-      </div>
-      <div class="ov-advice-list" id="ov-advice-list">
-        <!-- Populated by atHydrateInsightsCard -->
-      </div>
-      <button type="button" class="ov-open-link" id="ov-insights-expand">
-        Full report <span class="arw" aria-hidden="true">→</span>
-      </button>
-    </div>
-    <div class="ov-card" id="ov-score-card">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">🛡️</span> Trip Score</div>
-        <span class="ov-badge warning" id="ov-scorecard-badge" data-bind="ov-scorecard-badge">--</span>
-      </div>
-      <div class="ov-scorecard-top">
-        <div class="ov-score-dial" id="ov-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">
-          <div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">--</b><div class="den">/ 100</div></div>
-        </div>
-        <div class="ov-scorecard-lead">
-          <div class="ov-scorecard-advice" id="ov-scorecard-advice" data-bind="ov-scorecard-advice">Loading score…</div>
-          <div class="ov-scorecard-sub" id="ov-scorecard-sub" data-bind="ov-scorecard-sub">--</div>
-        </div>
-      </div>
-      <div class="ov-score-breakdown" id="ov-score-breakdown">
-        <!-- Populated by atHydrateScoreCard -->
-      </div>
-      <div class="ov-score-base" id="ov-score-base">
-        <span>Base score <b>100</b></span>
-        <span>Deductions <b id="ov-score-ded-total" data-bind="ov-score-ded-total" style="color:#ff7675;">--</b></span>
-      </div>
-      <div class="ov-score-window" id="ov-score-window" data-bind="ov-score-window">--</div>
-      <button type="button" class="ov-open-link" id="ov-score-expand">
-        Open trip score <span class="arw" aria-hidden="true">→</span>
-      </button>
-    </div>
-    <div class="ov-card" id="ov-today-card">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">📋</span> Today&apos;s Plan</div>
-        <span class="ov-badge accent" id="ov-today-badge" data-bind="ov-today-badge">--</span>
-      </div>
-      <div class="ov-today-hero">
-        <div class="ov-today-daybadge">
-          <span class="dn" id="ov-today-daynum" data-bind="ov-today-daynum">--</span>
-          <span class="dl" id="ov-today-dayof" data-bind="ov-today-dayof">--</span>
-        </div>
-        <div class="ov-today-lead">
-          <div class="ov-today-seg" id="ov-today-seg" data-bind="ov-today-seg">--</div>
-          <div class="ov-today-note" id="ov-today-note" data-bind="ov-today-note">--</div>
-        </div>
-      </div>
-      <div class="ov-today-elev" id="ov-today-elev" aria-hidden="true">
-        <svg viewBox="0 0 200 40" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="at-today-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.25"/>
-              <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.05"/>
-            </linearGradient>
-          </defs>
-          <polyline id="ov-today-spark" fill="url(#at-today-grad)" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" points=""/>
-        </svg>
-      </div>
-      <div class="ov-today-stats" id="ov-today-stats">
-        <div class="ov-today-stat"><div class="k">Distance</div><div class="v" id="ov-today-dist" data-bind="ov-today-dist">--</div></div>
-        <div class="ov-today-stat"><div class="k">Ascent</div><div class="v" id="ov-today-ascent" data-bind="ov-today-ascent">--</div></div>
-        <div class="ov-today-stat"><div class="k">Est. time</div><div class="v" id="ov-today-time" data-bind="ov-today-time">--</div></div>
-        <div class="ov-today-stat"><div class="k">Camp</div><div class="v" id="ov-today-camp" data-bind="ov-today-camp">--</div></div>
-      </div>
-      <button type="button" class="ov-open-link" id="ov-today-expand">
-        Open today&apos;s plan <span class="arw" aria-hidden="true">→</span>
-      </button>
-    </div>
-    <div class="ov-card span-2" id="ov-timer-card">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">⏱️</span> Trip Timer</div>
-        <span class="ov-badge accent" id="ov-day-badge" data-bind="ov-day-badge">--</span>
+    <!-- Cards populated by mountOverview*Widget → slot-ov-* elements -->
+    <div id="slot-ov-insights"></div>
+    <div id="slot-ov-score"></div>
+    <div id="slot-ov-today"></div>
+    <div id="slot-ov-timer"></div>
+    <div id="slot-ov-weather"></div>
+    <div id="slot-ov-gear"></div>
+    <div id="slot-ov-hydration"></div>
+    <div id="slot-ov-map"></div>
+    <div id="slot-ov-celestial"></div>
+    <div id="slot-ov-debrief"></div>
+  </div>
+`;var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_FOCUS_GRID_TEMPLATE + AT_BRIEFING_TEMPLATE;
+--</span>
       </div>
       <div class="ov-timer-row">
         <div class="ov-timer-icon" aria-hidden="true">🕒</div>
