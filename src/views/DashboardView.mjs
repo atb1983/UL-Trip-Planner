@@ -1269,6 +1269,13 @@ function globalMountDashboardView(canvasEl, props) {
     });
   }
 
+  const planFirst = heroRoot.querySelector('#dashboard-btn-plan-first');
+  if (planFirst && typeof planFirst.addEventListener === 'function') {
+    planFirst.addEventListener('click', function () {
+      startNewTrip();
+    });
+  }
+
   // Resume Trip → jump straight back into the active trip (deployed mode).
   const resumeCta2 = heroRoot.querySelector('#dashboard-btn-resume-trip');
   if (resumeCta2 && typeof resumeCta2.addEventListener === 'function') {

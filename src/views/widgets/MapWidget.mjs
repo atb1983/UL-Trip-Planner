@@ -42,18 +42,14 @@
     var lon = home.lon;
     var name = home.name;
 
-    return '<div class="widget map-widget" role="region" aria-labelledby="map-widget-title" '
-      + 'style="background:var(--glass, rgba(15,23,42,0.65));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));'
-      + 'border-radius:16px;padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);box-shadow:0 8px 32px rgba(0,0,0,0.3);">'
-      
-      // Header
-      + '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px;">'
-      +   '<div style="display:flex;align-items:center;gap:8px;min-width:0;">'
-      +     '<span class="w-emoji" aria-hidden="true" style="font-size:20px;flex-shrink:0;">🗺️</span>'
-      +     '<span class="w-title" id="map-widget-title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Interactive Map Canvas</span>'
-      +   '</div>'
-      +   '<span class="w-meta" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);padding:3px 9px;border-radius:999px;flex-shrink:0;">'
-      +     _esc(lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°') + '</span>'
+    return '<div class="widget map-widget" role="region" aria-labelledby="map-widget-title">'
+
+      // Header (standardized .w-h / .w-emoji / .w-title / .w-meta pattern —
+      // CSS lives in DashboardView.html so no inline styles needed here)
+      + '<div class="w-h">'
+      +   '<span class="w-emoji" aria-hidden="true">🗺️</span>'
+      +   '<span class="w-title" id="map-widget-title">Interactive Map Canvas</span>'
+      +   '<span class="w-meta" data-bind="map-coords">' + _esc(lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°') + '</span>'
       + '</div>'
 
       // Location preview banner
