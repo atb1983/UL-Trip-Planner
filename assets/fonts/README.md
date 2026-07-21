@@ -1,23 +1,23 @@
 # Self-hosted fonts (Phase 25 PR-E)
 
-This directory holds the Inter + Outfit Variable woff2 files bundled
+This directory holds the Inter + Sora Variable woff2 files bundled
 into the deploy so we no longer fetch `fonts.googleapis.com` /
 `fonts.gstatic.com` at runtime.
 
 ## Files
 
 - `Inter-Variable.woff2` — Inter Variable font (OFL).
-- `Outfit-Variable.woff2` — Outfit Variable font (OFL).
+- `Sora-Variable.woff2` — Sora Variable font (OFL).
 
 ## License
 
-Both Inter and Outfit are licensed under the SIL Open Font License
+Both Inter and Sora are licensed under the SIL Open Font License
 (OFL) — permissive redistribution.
 
 Source attributions:
 
 - Inter: https://github.com/rsms/inter (Rasmus Andersson, et al.).
-- Outfit: https://github.com/googlefonts/outfit (Sanket Mehta, et al.
+- Sora: https://fonts.google.com/specimen/Sora (Cara M. DiGiovanni, et al.
   for the Google Fonts project).
 
 The full SIL OFL text is reproduced below for legal completeness.
@@ -111,5 +111,5 @@ Computed via `sha256sum assets/fonts/*.woff2` immediately after download. Re-run
 
 ```
   assets/fonts/Inter-Variable.woff2  sha256:693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3  (352240 bytes)
-  assets/fonts/Outfit-Variable.woff2  sha256:9e38b3f1575daba3435ef09d33a202585ed5bd204bd0a8c744955c750c2b9091  (14760 bytes)
+  assets/fonts/Sora-Variable.woff2  sha256:191f7c301b97b39a299401fc14f07282dc6ddf7d3511a3e145b7ca3e9e0c114e  (42236 bytes)
 ```
