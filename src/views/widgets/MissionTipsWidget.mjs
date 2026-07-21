@@ -19,29 +19,29 @@
   'use strict';
 
   var TIPS = [
-    { emoji: "\U0001f392", title: "Pack Light", body: "Every gram counts. Aim for a base weight under 4.5 kg (10 lbs)." },
-    { emoji: "\U0001f4a7", title: "Hydrate Smart", body: "Drink before you feel thirsty. Carry at least 1L per 5 km of hiking." },
-    { emoji: "\U0001f97e", title: "Break In Boots", body: "Never hike a new route in untested footwear. 50 km of break-in minimum." },
-    { emoji: "\U0001f321", title: "Layer Up", body: "Merino base + fleece mid + wind shell covers 90% of three-season conditions." },
-    { emoji: "\U0001f36b", title: "Calorie Density", body: "Aim for 125–150 cal/oz. Nuts, nut butters, and olive oil are your friends." },
-    { emoji: "\U0001f50b", title: "Power Management", body: "Keep devices in airplane mode. A 10,000 mAh pack lasts 5–7 days for GPS + phone." },
-    { emoji: "\U0001f9ed", title: "Know Your Route", body: "Download offline maps before you leave. Cell service is unreliable in the backcountry." },
-    { emoji: "\U0001f319", title: "Sleep Warm", body: "A pad with R-value over 4.0 and a quilt rated 10F below expected temps." },
-    { emoji: "\U0001f489", title: "First Aid Basics", body: "Carry blister care, ibuprofen, antihistamines, and an emergency blanket." },
-    { emoji: "\U0001f304", title: "Start Early", body: "Dawn is the best time to hike — cooler temps, better light, fewer bugs." },
+    { emoji: '🎒', title: 'Pack Light', body: 'Every gram counts. Aim for a base weight under 4.5 kg (10 lbs).' },
+    { emoji: '💧', title: 'Hydrate Smart', body: 'Drink before you feel thirsty. Carry at least 1L per 5 km of hiking.' },
+    { emoji: '🥾', title: 'Break In Boots', body: 'Never hike a new route in untested footwear. 50 km of break-in minimum.' },
+    { emoji: '🌡️', title: 'Layer Up', body: 'Merino base + fleece mid + wind shell covers 90% of three-season conditions.' },
+    { emoji: '🍫', title: 'Calorie Density', body: 'Aim for 125\u2013150 cal/oz. Nuts, nut butters, and olive oil are your friends.' },
+    { emoji: '🔋', title: 'Power Management', body: 'Keep devices in airplane mode. A 10,000 mAh pack lasts 5\u20137 days for GPS + phone.' },
+    { emoji: '🧭', title: 'Know Your Route', body: 'Download offline maps before you leave. Cell service is unreliable in the backcountry.' },
+    { emoji: '🌙', title: 'Sleep Warm', body: 'A pad with R-value over 4.0 and a quilt rated 10F below expected temps.' },
+    { emoji: '💉', title: 'First Aid Basics', body: 'Carry blister care, ibuprofen, antihistamines, and an emergency blanket.' },
+    { emoji: '🌄', title: 'Start Early', body: 'Dawn is the best time to hike \u2014 cooler temps, better light, fewer bugs.' },
   ];
 
   var TEMPLATE =
     '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
       '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
         '<div style="display:flex;align-items:center;gap:8px;">'+
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">\U0001f4a1</span>'+
+          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">💡</span>'+
           '<span class="w-title" data-i18n="dashboard.widget.missionTips.title" style="">Trail Tips</span>'+
         '</div>'+
         '<button type="button" class="mt-next-btn" id="mt-next-btn" style="background:none;border:none;color:var(--accent,#06b6d4);font-size:16px;cursor:pointer;padding:2px 6px;border-radius:4px;" aria-label="Next tip">\u2192</button>'+
       '</div>'+
       '<div class="mt-body" data-bind="mt-body" style="display:flex;gap:10px;align-items:flex-start;min-height:60px;">'+
-        '<span class="mt-emoji" data-bind="mt-emoji" style="font-size:28px;flex-shrink:0;line-height:1.2;">\U0001f392</span>'+
+        '<span class="mt-emoji" data-bind="mt-emoji" style="font-size:28px;flex-shrink:0;line-height:1.2;">🎒</span>'+
         '<div style="flex:1;min-width:0;">'+
           '<div class="mt-title" data-bind="mt-title" style="font-family:\'Outfit\',sans-serif;font-weight:700;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">Pack Light</div>'+
           '<div class="mt-body-text" data-bind="mt-body-text" style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;">Every gram counts. Aim for a base weight under 4.5 kg.</div>'+

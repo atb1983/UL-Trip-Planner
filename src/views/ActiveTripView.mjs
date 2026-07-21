@@ -3468,8 +3468,8 @@ function globalActiveTripOnModeChange(mode) {
     // Define state-based widget profiles (runs once — duplicate calls are no-ops).
     var wr = window.WidgetRegistry;
     if (typeof wr.setProfile === 'function') {
-      wr.setProfile('at-pre-deploy', ['OverviewInsights', 'OverviewScore', 'OverviewWeather']);
-      wr.setProfile('at-active', ['OverviewToday', 'OverviewTimer', 'OverviewMap', 'OverviewHydration']);
+      wr.setProfile('at-pre-deploy', ['OverviewInsights', 'OverviewScore', 'OverviewWeather', 'Pitch']);
+      wr.setProfile('at-active', ['OverviewToday', 'OverviewTimer', 'OverviewMap', 'OverviewHydration', 'Pitch']);
       wr.setProfile('at-complete', ['OverviewDebrief', 'OverviewInsights', 'OverviewScore']);
     }
     // Mount all widgets; the profile system handles visibility.
@@ -3484,6 +3484,7 @@ function globalActiveTripOnModeChange(mode) {
     try { canvas.querySelector('[data-widget="OverviewWeather"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="OverviewGear"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="OverviewHydration"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="Pitch"]').innerHTML = '…'; } catch (_) {}
   }
   // AT-31/32: Sync all UI from confirm state.
   globalUpdateTripUI(canvas);

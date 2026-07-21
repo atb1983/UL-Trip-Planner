@@ -1184,27 +1184,28 @@
        #slot-conditions, #slot-last-adventure). Per-widget test surface:
        src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. */
   <?!= include('src/views/DashboardView.mjs'); ?>
-  /* P2.1 closeout: 5 widget .mjs files (SRP + OCP per roadmap line
-        223-228). DashboardView.mjs orchestrator calls each widget's
-        mount(slotEl, props) into a stable slot id (#slot-quick-action,
-        #slot-conditions, #slot-last-adventure). Per-widget test surface:
-        src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. */   <?!= include('src/views/widgets/QuickActionWidget.mjs'); ?>
+  /* P2.1 closeout: widget .mjs files — registered via WidgetRegistry at
+        load time. DashboardView.mjs dispatches mount() calls into each
+        [data-widget] slot via WidgetRegistry.mountSlots(). Order matters:
+        WidgetRegistry.mjs must load FIRST so widget register() calls find
+        window.WidgetRegistry. */   <?!= include('src/views/widgets/WidgetRegistry.mjs'); ?>
     <?!= include('src/views/widgets/ConditionsWidget.mjs'); ?>
+    <?!= include('src/views/widgets/SkylineWidget.mjs'); ?>
     <?!= include('src/views/widgets/LastAdventureWidget.mjs'); ?>
     <?!= include('src/views/widgets/InspirationWidget.mjs'); ?>
     <?!= include('src/views/widgets/LifetimeStatsWidget.mjs'); ?>
-    <?!= include('src/views/widgets/SkylineWidget.mjs'); ?>
+    <?!= include('src/views/widgets/TipsWidget.mjs'); ?>
+    <?!= include('src/views/widgets/TripPrepWidget.mjs'); ?>
+    <?!= include('src/views/widgets/TripQuickWidget.mjs'); ?>
     <?!= include('src/views/widgets/TripHistoryWidget.mjs'); ?>
     <?!= include('src/views/widgets/LunarPhaseWidget.mjs'); ?>
     <?!= include('src/views/widgets/GearChecklistWidget.mjs'); ?>
     <?!= include('src/views/widgets/GearClosetWidget.mjs'); ?>
     <?!= include('src/views/widgets/MissionTipsWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TripPrepWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TripQuickWidget.mjs'); ?>
-    <?!= include('src/views/widgets/SponsorWidget.mjs'); ?>
+    <?!= include('src/views/widgets/PitchWidget.mjs'); ?>
     <?!= include('src/views/widgets/FavouritesRotorWidget.mjs'); ?>
     <?!= include('src/views/widgets/DiscoveryRotorWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TipsWidget.mjs'); ?>
+    <?!= include('src/views/widgets/SponsorWidget.mjs'); ?>
    /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
         (single-slot: unregisters DashboardView's canvas mount first). Sets
         window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP

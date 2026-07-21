@@ -31,7 +31,11 @@
           '<div class="sponsor-title" data-i18n="dashboard.widget.sponsor.title" style="font-weight:700;font-size:13px;color:var(--text-primary,#f8fafc);">Enjoying Trip Dialed?</div>'+
           '<p class="sponsor-sub" data-i18n="dashboard.widget.sponsor.body" style="font-size:11px;color:var(--text-secondary,#94a3b8);margin:2px 0 8px;">Help us keep building the best ultralight trip planner.</p>'+
           '<a class="sponsor-cta" id="dash-sponsor-link" data-i18n="dashboard.widget.sponsor.cta" '+
-            'href="https://www.buymeacoffee.com/tripdialed" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:6px 14px;border-radius:8px;border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);color:#f59e0b;font-size:12px;font-weight:700;text-decoration:none;">☕ Buy a Coffee</a>'+
+            'target="_blank" rel="noopener noreferrer" '+
+            'style="display:inline-block;padding:6px 14px;border-radius:8px;'+
+            'border:1px solid rgba(245,158,11,0.4);background:rgba(245,158,11,0.12);'+
+            'color:#f59e0b;font-size:12px;font-weight:700;text-decoration:none;" '+
+            'href="https://www.buymeacoffee.com/tripdialed">☕ Buy a Coffee</a>'+
         '</div>'+
       '</div>'+
     '</div>';
