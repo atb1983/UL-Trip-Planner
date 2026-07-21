@@ -65,5 +65,11 @@
     window.mountSkylineWidget = mountSkylineWidget;
     window.unmountSkylineWidget = unmountSkylineWidget;
     window.refreshSkylineWidget = refreshSkylineWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('Skyline', {
+        mount: mountSkylineWidget,
+        unmount: unmountSkylineWidget
+      });
+    }
   }
 })();

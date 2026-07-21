@@ -192,5 +192,11 @@
     window.mountLifetimeStatsWidget = mountLifetimeStatsWidget;
     window.unmountLifetimeStatsWidget = unmountLifetimeStatsWidget;
     window.refreshLifetimeStatsWidget = refreshLifetimeStatsWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('LifetimeStats', {
+        mount: mountLifetimeStatsWidget,
+        unmount: unmountLifetimeStatsWidget
+      });
+    }
   }
 })();

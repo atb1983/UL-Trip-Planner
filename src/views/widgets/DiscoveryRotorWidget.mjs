@@ -274,5 +274,11 @@
   if (typeof window !== 'undefined') {
     window.mountDiscoveryRotorWidget = mountDiscoveryRotorWidget;
     window.unmountDiscoveryRotorWidget = unmountDiscoveryRotorWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('DiscoveryRotor', {
+        mount: mountDiscoveryRotorWidget,
+        unmount: unmountDiscoveryRotorWidget
+      });
+    }
   }
 })();

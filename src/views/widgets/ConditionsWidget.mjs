@@ -323,5 +323,11 @@
     window.mountConditionsWidget = mountConditionsWidget;
     window.unmountConditionsWidget = unmountConditionsWidget;
     window.refreshConditionsWidget = refreshConditionsWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('Conditions', {
+        mount: mountConditionsWidget,
+        unmount: unmountConditionsWidget
+      });
+    }
   }
 })();

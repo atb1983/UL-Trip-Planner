@@ -98,5 +98,11 @@
   if (typeof window !== 'undefined') {
     window.mountTipsWidget = mountTipsWidget;
     window.unmountTipsWidget = unmountTipsWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('Tips', {
+        mount: mountTipsWidget,
+        unmount: unmountTipsWidget
+      });
+    }
   }
 })();

@@ -199,5 +199,11 @@
     window.mountLastAdventureWidget = mountLastAdventureWidget;
     window.unmountLastAdventureWidget = unmountLastAdventureWidget;
     window.refreshLastAdventureWidget = refreshLastAdventureWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('LastAdventure', {
+        mount: mountLastAdventureWidget,
+        unmount: unmountLastAdventureWidget
+      });
+    }
   }
 })();

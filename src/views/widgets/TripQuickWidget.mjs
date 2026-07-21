@@ -119,5 +119,11 @@
   if (typeof window !== 'undefined') {
     window.mountTripQuickWidget = mountTripQuickWidget;
     window.unmountTripQuickWidget = unmountTripQuickWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('TripQuick', {
+        mount: mountTripQuickWidget,
+        unmount: unmountTripQuickWidget
+      });
+    }
   }
 })();

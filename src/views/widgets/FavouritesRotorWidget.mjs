@@ -386,5 +386,11 @@
   if (typeof window !== 'undefined') {
     window.mountFavouritesRotorWidget = mountFavouritesRotorWidget;
     window.unmountFavouritesRotorWidget = unmountFavouritesRotorWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('FavouritesRotor', {
+        mount: mountFavouritesRotorWidget,
+        unmount: unmountFavouritesRotorWidget
+      });
+    }
   }
 })();

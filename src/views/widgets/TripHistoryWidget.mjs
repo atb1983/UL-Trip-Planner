@@ -271,5 +271,11 @@
     window.mountTripHistoryWidget = mountTripHistoryWidget;
     window.unmountTripHistoryWidget = unmountTripHistoryWidget;
     window.refreshTripHistoryWidget = refreshTripHistoryWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('TripHistory', {
+        mount: mountTripHistoryWidget,
+        unmount: unmountTripHistoryWidget
+      });
+    }
   }
 })();
