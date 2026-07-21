@@ -52,37 +52,43 @@
       +   '<span class="w-meta" data-bind="map-coords">' + _esc(lat.toFixed(2) + '°, ' + lon.toFixed(2) + '°') + '</span>'
       + '</div>'
 
-      // Location preview banner
-      + '<div style="background:linear-gradient(135deg, rgba(6,182,212,0.12) 0%, rgba(59,130,246,0.08) 100%);border:1px solid rgba(6,182,212,0.2);border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;">'
-      +   '<div style="min-width:0;flex:1;">'
-      +     '<div style="font-size:11px;font-weight:700;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:2px;">Active Location</div>'
-      +     '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(name) + '</div>'
+      // Location preview banner — uses .map-location-* classes from
+      // DashboardView.html. The CTA button stays fixed-width so it
+      // never wraps; the name truncates with ellipsis.
+      + '<div class="map-location-banner">'
+      +   '<div class="map-location-body">'
+      +     '<div class="map-location-label">Active Location</div>'
+      +     '<div class="map-location-name">' + _esc(name) + '</div>'
       +   '</div>'
-      +   '<button type="button" id="map-widget-open-btn" style="background:var(--accent,#06b6d4);color:#0b0f19;border:none;padding:7px 14px;border-radius:8px;font-weight:800;font-size:11px;cursor:pointer;transition:all 0.15s;font-family:\'Outfit\',sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(6,182,212,0.3);">'
-      +     'Explore Map ⛶</button>'
+      +   '<button type="button" id="map-widget-open-btn" class="map-location-cta">Explore Map ⛶</button>'
       + '</div>'
 
-      // Layer Filter Chips
-      + '<div style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px;">'
-      +   '<span class="map-chip on" style="font-size:10.5px;font-weight:700;padding:4px 10px;border-radius:20px;background:rgba(6,182,212,0.2);color:var(--accent,#06b6d4);border:1px solid rgba(6,182,212,0.3);cursor:pointer;">🗺️ Topo</span>'
-      +   '<span class="map-chip" style="font-size:10.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);border:1px solid rgba(255,255,255,0.06);cursor:pointer;">🛰️ Satellite</span>'
-      +   '<span class="map-chip" style="font-size:10.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);border:1px solid rgba(255,255,255,0.06);cursor:pointer;">⛰️ Terrain</span>'
-      +   '<span class="map-chip" style="font-size:10.5px;font-weight:600;padding:4px 10px;border-radius:20px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);border:1px solid rgba(255,255,255,0.06);cursor:pointer;">🌌 Dark Sky</span>'
+      // Layer Filter Chips — .map-chip-row + .map-chip classes.
+      // Each chip is flex-shrink:0 so they scroll horizontally
+      // on narrow cards rather than wrapping.
+      + '<div class="map-chip-row">'
+      +   '<span class="map-chip on">🗺️ Topo</span>'
+      +   '<span class="map-chip">🛰️ Satellite</span>'
+      +   '<span class="map-chip">⛰️ Terrain</span>'
+      +   '<span class="map-chip">🌌 Dark Sky</span>'
       + '</div>'
 
-      // Mini Telemetry Stats
-      + '<div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;">'
-      +   '<div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:8px;padding:8px;text-align:center;">'
-      +     '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:2px;">Lat</div>'
-      +     '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + lat.toFixed(2) + '°</div>'
+      // Mini Telemetry Stats — .map-telemetry-grid + .map-telemetry-cell
+      // for a clean 3-column stats card. The Elevation value uses
+      // .map-tel-v with a custom green tint via inline style (unique to
+      // elevation, not worth a dedicated class).
+      + '<div class="map-telemetry-grid">'
+      +   '<div class="map-telemetry-cell">'
+      +     '<div class="map-tel-k">Lat</div>'
+      +     '<div class="map-tel-v">' + lat.toFixed(2) + '°</div>'
       +   '</div>'
-      +   '<div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:8px;padding:8px;text-align:center;">'
-      +     '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:2px;">Lon</div>'
-      +     '<div style="font-size:12px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + lon.toFixed(2) + '°</div>'
+      +   '<div class="map-telemetry-cell">'
+      +     '<div class="map-tel-k">Lon</div>'
+      +     '<div class="map-tel-v" style="color:var(--accent,#06b6d4);">' + lon.toFixed(2) + '°</div>'
       +   '</div>'
-      +   '<div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:8px;padding:8px;text-align:center;">'
-      +     '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:2px;">Elevation</div>'
-      +     '<div style="font-size:12px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">627m</div>'
+      +   '<div class="map-telemetry-cell">'
+      +     '<div class="map-tel-k">Elevation</div>'
+      +     '<div class="map-tel-v" style="color:#10b981;">627m</div>'
       +   '</div>'
       + '</div>'
 

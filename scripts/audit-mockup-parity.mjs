@@ -102,7 +102,6 @@ const MOCKUP_MAP = {
       '.summary-row': '.td-summary-row',
       '.summary-list': '.td-summary-list',
       '.location-input': '.td-location-input',
-      '.rail-step': '.td-rail-step',
       '.map-preview': '.td-map-preview',
       '.map-pin': '.td-map-pin',
       '.map-overlay': '.td-map-overlay',

@@ -40,55 +40,42 @@
 
   // ─── Templates ────────────────────────────────────────────────────────
   // Two states: populated (with weather data) and empty (no home location).
+  // Both use the shared .widget / .w-h classes from DashboardView.html.
+  // The populated template relies on existing .cond-* CSS (cond-cell, .k, .v)
+  // and is deliberately compact — no sparkline SVG, tighter padding.
   const POPULATED_TEMPLATE =
-    '<div class="widget" role="region" aria-labelledby="conditions-widget-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
-        '<div style="display:flex;align-items:center;gap:8px;">' +
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🌡️</span>' +
-          '<span class="w-title" id="conditions-widget-title" data-i18n="dashboard.widget.conditions.title" style="">Today\'s Conditions</span>' +
-        '</div>' +
-        '<span class="w-meta" data-bind="conditions-location" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.1);padding:2px 7px;border-radius:999px;">📍 —</span>' +
+    '<div class="widget" role="region" aria-labelledby="conditions-widget-title">' +
+      '<div class="w-h">' +
+        '<span class="w-emoji" aria-hidden="true">🌡️</span>' +
+        '<span class="w-title" id="conditions-widget-title" data-i18n="dashboard.widget.conditions.title">Today\'s Conditions</span>' +
+        '<span class="w-meta" data-bind="conditions-location">📍 —</span>' +
       '</div>' +
-      '<div class="conditions-temp-row" style="display:flex;align-items:baseline;gap:10px;margin:6px 0 4px;">' +
-        '<span class="cond-temp" style="font-family:\'Outfit\',sans-serif;font-size:32px;font-weight:800;color:var(--text-primary,#f8fafc);"><span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span><span data-bind="conditions-temp">—</span></span>' +
-        '<span class="conditions-feels" style="font-size:12px;color:var(--text-secondary,#94a3b8);" data-bind="conditions-feels">Feels like —</span>' +
+      '<div class="conditions-temp-row">' +
+        '<span class="cond-temp"><span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span><span data-bind="conditions-temp">—</span></span>' +
+        '<span class="conditions-feels" data-bind="conditions-feels">Feels like —</span>' +
       '</div>' +
-      '<div class="cond-spark" aria-hidden="true" style="margin:6px 0;">' +
-        '<svg viewBox="0 0 100 44" preserveAspectRatio="none" style="width:100%;height:36px;display:block;">' +
-          '<defs>' +
-            '<linearGradient id="dbWxFill" x1="0" y1="0" x2="0" y2="1">' +
-              '<stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/>' +
-              '<stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>' +
-            '</linearGradient>' +
-          '</defs>' +
-          '<path d="M6,30 L37,22 L68,16 L99,8 L99,44 L6,44 Z" fill="url(#dbWxFill)"/>' +
-          '<polyline stroke="#06b6d4" stroke-width="2" fill="none" points="6,30 37,22 68,16 99,8" />' +
-          '<circle fill="#06b6d4" cx="99" cy="8" r="2.4" />' +
-        '</svg>' +
-      '</div>' +
-      '<div class="cond-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;">' +
-        '<div class="cond-cell" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px;"><div class="k" data-i18n="dashboard.widget.conditions.cell.wind" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Wind</div>' +
-          '<div class="v" data-bind="conditions-wind" style="font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);">12 km/h SW</div></div>' +
-        '<div class="cond-cell" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px;"><div class="k" data-i18n="dashboard.widget.conditions.cell.rain" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Rain</div>' +
-          '<div class="v" data-bind="conditions-rain" style="font-size:12px;font-weight:700;color:#60a5fa;">0%</div></div>' +
-        '<div class="cond-cell" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px;"><div class="k" data-i18n="dashboard.widget.conditions.cell.uv" style="font-size:10px;color:var(--text-secondary,#94a3b8);">UV Index</div>' +
-          '<div class="v" data-bind="conditions-uv" style="font-size:12px;font-weight:700;color:#f59e0b;">8 High</div></div>' +
-        '<div class="cond-cell" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px;"><div class="k" data-i18n="dashboard.widget.conditions.cell.sun" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Sunset</div>' +
-          '<div class="v mono" data-bind="conditions-sun" style="font-size:12px;font-weight:700;color:#f97316;">9:32 PM</div></div>' +
+      '<div class="cond-grid">' +
+        '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.wind">Wind</div>' +
+          '<div class="v" data-bind="conditions-wind">12 km/h SW</div></div>' +
+        '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.rain">Rain</div>' +
+          '<div class="v" data-bind="conditions-rain" style="color:#60a5fa;">0%</div></div>' +
+        '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.uv">UV Index</div>' +
+          '<div class="v" data-bind="conditions-uv" style="color:#f59e0b;">8 High</div></div>' +
+        '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.sun">Sunset</div>' +
+          '<div class="v" data-bind="conditions-sun" style="color:#f97316;">9:32 PM</div></div>' +
       '</div>' +
     '</div>';
 
   const EMPTY_TEMPLATE =
-    '<div class="widget conditions-empty" role="region" aria-labelledby="conditions-empty-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;">' +
-      '<div class="w-h" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">' +
-        '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📍</span>' +
-        '<span class="w-title" id="conditions-empty-title" data-i18n="dashboard.widget.conditions.title" style="color:var(--text-primary,#f8fafc);">Today\'s Conditions</span>' +
+    '<div class="widget" role="region" aria-labelledby="conditions-empty-title">' +
+      '<div class="w-h">' +
+        '<span class="w-emoji" aria-hidden="true">📍</span>' +
+        '<span class="w-title" id="conditions-empty-title" data-i18n="dashboard.widget.conditions.title">Today\'s Conditions</span>' +
       '</div>' +
-      '<div class="conditions-empty-body" style="text-align:center;padding:16px 0;">' +
-        '<div style="font-size:32px;margin-bottom:8px;">🌍</div>' +
-        '<p class="conditions-empty-text" data-i18n="dashboard.widget.conditions.empty" style="font-size:12px;color:var(--text-secondary,#94a3b8);margin:0 0 12px;">Set your home location to see live weather</p>' +
+      '<div class="conditions-empty-body">' +
+        '<p class="conditions-empty-text" data-i18n="dashboard.widget.conditions.empty">Set your home location to see live weather</p>' +
         '<button type="button" class="dashboard-qa-btn" id="conditions-set-location-btn" ' +
-                'aria-label="Set home location to enable weather conditions" style="padding:8px 16px;border-radius:8px;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;">' +
+                'aria-label="Set home location to enable weather conditions">' +
           '<span data-i18n="dashboard.widget.conditions.emptyCta">📍 Set Location</span>' +
         '</button>' +
       '</div>' +

@@ -69,9 +69,9 @@ var MAP_PANEL_ID = 'map';
       // Layer Filter Chips
       + '<div style="margin-bottom:12px;">'
       + '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;">'
-      + '<span class="map-chip on" style="font-size:10.5px;font-weight:700;padding:5px 10px;border-radius:20px;background:rgba(6,182,212,0.2);color:var(--accent,#06b6d4);border:1px solid rgba(6,182,212,0.35);cursor:pointer;white-space:nowrap;">🗺️ Topo</span>'
-      + '<span class="map-chip" style="font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:20px;background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);border:1px solid rgba(255,255,255,0.08);cursor:pointer;white-space:nowrap;">🛰️ Satellite</span>'
-      + '<span class="map-chip" style="font-size:10.5px;font-weight:600;padding:5px 10px;border-radius:20px;background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);border:1px solid rgba(255,255,255,0.08);cursor:pointer;white-space:nowrap;">⛰️ Terrain</span>'
+      + '<span class="map-chip on">🗺️ Topo</span>'
+      + '<span class="map-chip">🛰️ Satellite</span>'
+      + '<span class="map-chip">⛰️ Terrain</span>'
       + '</div>'
       + '</div>'
 
