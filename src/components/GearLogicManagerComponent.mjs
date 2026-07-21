@@ -2671,58 +2671,8 @@ export const GearLogicManagerComponent = {
   }
 
   // ── Single rule operations ─────────────────────────────────────────────────
-  window.globalCopyLogicRuleRow = async function(section, key) {
-    var spinner = document.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
-    try {
-      await glmRpc('duplicateLogicRule', section, key);
-      showToast('Rule duplicated!', '#2ecc71');
-      glmTriggerRefresh();
-    } catch(e) {
-      var storeKey = 'glm_overrides_' + section;
-      var overrides = JSON.parse(localStorage.getItem(storeKey) || '{}');
-      if (overrides[key]) {
-        var newKey = key + '_' + Date.now();
-        overrides[newKey] = Object.assign({}, overrides[key]);
-        localStorage.setItem(storeKey, JSON.stringify(overrides));
-        showToast('Rule duplicated locally', '#2ecc71');
-        glmTriggerRefresh();
-      } else {
-        showToast('Could not duplicate rule', '#e74c3c');
-      }
-    } finally {
-      if (spinner) spinner.classList.add('hidden');
-    }
-  };
-
-  window.globalDeleteLogicRuleRow = async function(section, key) {
-    if (!confirm('Delete this rule permanently?')) return;
-    glmShowLoadingOverlay('Deleting rule\u2026');
-    try {
-      await glmRpc('deleteLogicRule', section, key);
-    } catch(e) {
-      console.warn('[GLM] deleteLogicRule error:', e);
-    }
-    // Clean up override in localStorage
-    if (window.globalPreferenceManager) {
-      const logicOverrides = window.globalPreferenceManager.get(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-      delete logicOverrides[key];
-      window.globalPreferenceManager.set(window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
-    } else if (window.parent && window.parent.globalPreferenceManager) {
-      const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
-      delete logicOverrides[key];
-      window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
-    } else {
-      try {
-        const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
-        delete current[key];
-        localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
-      } catch (e) {
-        console.error("Failed to delete from localStorage:", e);
-      }
-    }
-    glmTriggerRefresh();
-  };
+  // globalCopyLogicRuleRow → gearLogicActions.mjs
+  // globalDeleteLogicRuleRow → gearLogicActions.mjs
 
   // ── Selection helpers ──────────────────────────────────────────────────────  // ── Settings panel toggle → gearLogicActions.mjs ─────────────────────────
 

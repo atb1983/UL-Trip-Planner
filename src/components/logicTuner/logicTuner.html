@@ -557,16 +557,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
   });
 
 
-  window.globalEditLogicRule = function (key, layerKey, event) {
-    let doc = document;
-    const iframe = document.querySelector('#modal-body iframe');
-    if (iframe && iframe.contentDocument) {
-      doc = iframe.contentDocument;
-    }
-    const activeTabBtn = doc.querySelector('.glm-tab-btn.active');
-    const isSleep = activeTabBtn ? (activeTabBtn.getAttribute('data-tab') === 'sleep') : false;
-    window.globalShowRowPreview(key, isSleep, event, true);
-  };
+  // globalEditLogicRule → gearLogicActions.mjs
 
 
   // Phase 14 — window.globalResetLogicRule removed. There's no version
@@ -952,75 +943,9 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
     );
   };
 
-  window.globalCopyLogicRuleRow = function (section, key) {
-    if (!confirm("Are you sure you want to duplicate this recommendation rule?")) {
-      return;
-    }
-    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
+  // globalCopyLogicRuleRow → gearLogicActions.mjs
 
-    window.API.rpc('copyLogicRule', section, key)
-      .then(() => {
-        if (spinner) spinner.classList.add('hidden');
-        cachedLogicHtml = null;
-
-        // Soft update: reload logic manager to show duplicated row
-        if (typeof loadGearLogicManager === 'function') {
-          loadGearLogicManager();
-        }
-        // Defensive: in case loadGearLogicManager is a no-op or fails silently,
-        // force a stats + filter refresh so the total-badge and the filter
-        // <select> dropdowns pick up the duplicated rule's activity/temp.
-        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
-          window.globalUpdateGlmStatsAndFilters();
-        }
-        if (typeof globalShowToast === 'function') globalShowToast("Rule duplicated successfully.");
-        // Soft refresh parent calculations
-        const softUpdateFn = (window.parent && typeof window.parent.globalSoftUpdate === 'function') ? window.parent.globalSoftUpdate : (typeof window.globalSoftUpdate === 'function' ? window.globalSoftUpdate : null);
-        if (softUpdateFn) {
-          softUpdateFn();
-        } else if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-          const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-          window.parent.globalProcessMission(activeTab, true);
-        }
-      })
-      .catch(err => {
-        if (spinner) spinner.classList.add('hidden');
-        alert("Failed to duplicate rule: " + ((err && err.message) || err));
-      });
-  };
-
-  window.globalImportDefaultRules = function (section) {
-    const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
-    const spinner = doc.getElementById('glm-loading-spinner');
-    if (spinner) spinner.classList.remove('hidden');
-
-    window.API.rpc('importDefaultRules', section)
-      .then(() => {
-        if (spinner) spinner.classList.add('hidden');
-        cachedLogicHtml = null;
-        if (typeof loadGearLogicManager === 'function') {
-          loadGearLogicManager();
-        }
-        // Defensive: even after a full reload, force the stats + filter
-        // refresh so the total-badge + filter <select> dropdowns reflect
-        // the freshly-imported rules' activity/temp set.
-        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
-          window.globalUpdateGlmStatsAndFilters();
-        }
-        if (typeof globalShowToast === 'function') globalShowToast("Default rules imported successfully.");
-        // Soft refresh parent calculations
-        if (window.parent && typeof window.parent.globalProcessMission === 'function') {
-          const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';
-          window.parent.globalProcessMission(activeTab, true);
-        }
-      })
-      .catch(err => {
-        if (spinner) spinner.classList.add('hidden');
-        alert("Failed to import default rules: " + ((err && err.message) || err));
-      });
-  };
+  // globalImportDefaultRules → gearLogicActions.mjs
 
 
 
