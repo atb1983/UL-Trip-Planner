@@ -113,7 +113,7 @@ test('AGENTS.md §5 row 2: Inter + Outfit variable fonts preloaded as font/woff2
   const links = getFontPreloadLinks(html);
   assert.ok(links.length >= 2, `expected ≥2 font preloads (Inter + Outfit), found ${links.length}`);
   // Both fonts must be preloaded — the file uses these exact paths.
-  for (const path of ['/assets/fonts/Inter-Variable.woff2', '/assets/fonts/Outfit-Variable.woff2']) {
+  for (const path of ['/assets/fonts/Inter-Variable.woff2', '/assets/fonts/Sora-Variable.woff2']) {
     assert.ok(
       links.some((t) => t.includes(path)),
       `missing preload for ${path}`,

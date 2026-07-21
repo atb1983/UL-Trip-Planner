@@ -30,7 +30,7 @@ const STYLES_DIR = path.join(ROOT, 'src', 'styles', 'styles');
 // then @font-face, tokens, base body rules, components, then overrides.
 const IMPORT_ORDER = [
   '_preamble.css',     // universal reset * { box-sizing: border-box }
-  '_fonts.css',        // @font-face declarations (Inter + Outfit)
+  '_fonts.css',        // @font-face declarations (Inter + Sora)
   '_tokens.css',       // :root CSS custom properties
   '_base.css',         // body / typography base rules
   '_tooltips.css',     // .custom-tooltip, .score-tooltip, .floating-tooltip
