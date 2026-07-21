@@ -27,7 +27,7 @@
       '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">'+
         '<div style="display:flex;align-items:center;gap:8px;">'+
           '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🧭</span>'+
-          '<span class="w-title" id="tq-title" data-i18n="dashboard.widget.tripQuick.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Quick Access</span>'+
+          '<span class="w-title" id="tq-title" data-i18n="dashboard.widget.tripQuick.title" style="">Quick Access</span>'+
         '</div>'+
         '<span class="w-meta" data-i18n="dashboard.widget.tripPrep.departs" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.1);padding:2px 7px;border-radius:999px;">Active Trip</span>'+
       '</div>'+

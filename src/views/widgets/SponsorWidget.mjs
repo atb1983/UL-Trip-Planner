@@ -23,7 +23,7 @@
     '<div class="widget support-widget" role="region" aria-labelledby="sup-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
       '<div class="w-h" style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">'+
         '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">☕</span>'+
-        '<span class="w-title" id="sup-title" data-i18n="dashboard.widget.sponsor.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Support the App</span>'+
+        '<span class="w-title" id="sup-title" data-i18n="dashboard.widget.sponsor.title" style="">Support the App</span>'+
       '</div>'+
       '<div class="sponsor-row" style="display:flex;align-items:center;gap:12px;">'+
         '<div class="sponsor-emoji" aria-hidden="true" style="width:42px;height:42px;flex-shrink:0;background:linear-gradient(135deg,rgba(245,158,11,0.2),rgba(251,191,36,0.1));border:1px solid rgba(245,158,11,0.3);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;">☕</div>'+

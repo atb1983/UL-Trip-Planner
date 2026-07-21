@@ -40,7 +40,7 @@
       '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
         '<div style="display:flex;align-items:center;gap:8px;">' +
           '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📊</span>' +
-          '<span class="w-title" id="lifetime-stats-widget-title" data-i18n="dashboard.widget.stats.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">Lifetime Telemetry</span>' +
+          '<span class="w-title" id="lifetime-stats-widget-title" data-i18n="dashboard.widget.stats.title" style="color:var(--text-primary,#f8fafc);">Lifetime Telemetry</span>' +
         '</div>' +
         '<span class="w-meta" data-bind="lifetime-stats-level" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">Scout</span>' +
       '</div>' +

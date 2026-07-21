@@ -18,11 +18,11 @@
 
   function mountSkylineWidget(slotEl, props) {
     if (!slotEl) return;
-    var html = '<div class="dw-card widget-skyline" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);cursor:pointer;transition:all 0.2s;" id="dw-skyline-card">'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">'
+    var html = '<div class="dw-card widget widget-skyline" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);cursor:pointer;transition:all 0.2s;" id="dw-skyline-card">'
+      + '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">'
       + '<div style="display:flex;align-items:center;gap:8px;">'
-      + '<span style="font-size:18px;">🌇</span>'
-      + '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">Skyline & Sun Curve</div>'
+      + '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🌇</span>'
+      + '<span class="w-title" style="color:var(--text-primary,#f8fafc);">Skyline & Sun Curve</span>'
       + '</div>'
       + '<span style="font-size:10px;font-weight:700;color:#f59e0b;background:rgba(245,158,11,0.12);padding:2px 7px;border-radius:999px;">☀️ 14h 18m Daylight</span>'
       + '</div>'

@@ -25,7 +25,7 @@
       '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
         '<div style="display:flex;align-items:center;gap:8px;">'+
           '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">💡</span>'+
-          '<span class="w-title" id="tips-widget-title" data-i18n="dashboard.widget.tips.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Today\'s Tips</span>'+
+          '<span class="w-title" id="tips-widget-title" data-i18n="dashboard.widget.tips.title" style="">Today\'s Tips</span>'+
         '</div>'+
         '<span class="w-meta" data-bind="tips-meta" style="font-size:10px;font-weight:700;color:#f59e0b;background:rgba(245,158,11,0.1);padding:2px 7px;border-radius:999px;">3 Tips</span>'+
       '</div>'+
