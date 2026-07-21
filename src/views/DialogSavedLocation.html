@@ -1809,9 +1809,10 @@
                 targetCoords = { lat: res.lat, lon: res.lon };
                 this.state.resolvedLocations[refInput] = targetCoords;
 
-                // Update dashboard context to match this search origin
-                localStorage.setItem('user_location_coords', JSON.stringify(targetCoords));
-                localStorage.setItem('user_location_name', res.name);
+                 // Update dashboard context to match this search origin
+                 if (window.globalLocationStore && typeof window.globalLocationStore.setHomeLocation === 'function') {
+                   window.globalLocationStore.setHomeLocation(targetCoords, res.name);
+                 }
 
                 this.globalBackgroundLandmarks(radiusVal, targetCoords, category);
               } else {

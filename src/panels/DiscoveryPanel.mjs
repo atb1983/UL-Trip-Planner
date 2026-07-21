@@ -55,10 +55,12 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
   function _readHomeLocation() {
     var home = { name: 'Ciudad Real, ES', lat: 38.9839, lon: -3.9306 };
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_home_location');
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (parsed && parsed.lat != null) home = parsed;
+      if (window.globalLocationStore && typeof window.globalLocationStore.getHomeLocation === 'function') {
+        var loc = window.globalLocationStore.getHomeLocation();
+        if (loc) {
+          home.name = loc.name || home.name;
+          if (loc.coords) { home.lat = loc.coords.lat; home.lon = loc.coords.lon; }
+        }
       }
     } catch (_) {}
     return home;

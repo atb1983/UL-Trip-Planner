@@ -2611,8 +2611,12 @@
     function globalStartDemoTrip(event) {
       if (event) event.preventDefault();
       try {
-        localStorage.setItem('user_location_name', 'Yosemite Valley');
-        localStorage.setItem('user_location_coords', JSON.stringify({ lat: 37.7456, lon: -119.5936 }));
+        if (window.globalLocationStore && typeof window.globalLocationStore.setHomeLocation === 'function') {
+          window.globalLocationStore.setHomeLocation({ lat: 37.7456, lon: -119.5936 }, 'Yosemite Valley');
+        } else {
+          localStorage.setItem('user_location_name', 'Yosemite Valley');
+          localStorage.setItem('user_location_coords', JSON.stringify({ lat: 37.7456, lon: -119.5936 }));
+        }
         localStorage.setItem('last_mission_params', JSON.stringify({
           activity: 'Hiking \ud83e\uddd4',
           cityInput: 'Yosemite Valley',

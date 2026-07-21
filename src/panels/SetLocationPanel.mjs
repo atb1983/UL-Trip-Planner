@@ -165,8 +165,15 @@
       + '</div>';
   }
 
+  var _locationUnsub = function() {};
   function mount(slotEl, props) {
     if (!slotEl) return;
+    _locationUnsub();
+    if (typeof window !== 'undefined' && window.globalLocationStore) {
+      _locationUnsub = window.globalLocationStore.onChange(function() {
+        if (slotEl && slotEl.parentNode) mount(slotEl, props);
+      });
+    }
     var isFull = slotEl.classList.contains('sheet-full-only') ||
                  (slotEl.parentNode && slotEl.parentNode.classList.contains('sheet-full-only'));
     slotEl.innerHTML = isFull ? _fullHtml(props) : _condensedHtml(props);
@@ -189,7 +196,7 @@
 
   var SetLocationPanel = {
     mount: mount,
-    unmount: function() {},
+    unmount: function() { _locationUnsub(); },
     refresh: mount,
     getContent: function(props) { return _readHome().lat !== null ? _fullHtml(props) : _fullHtml(props); }
   };

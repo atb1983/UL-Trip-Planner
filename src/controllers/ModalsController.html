@@ -1597,14 +1597,10 @@
           var name = tr ? tr.getAttribute('data-fav-name') : '';
           if (isNaN(lat) || isNaN(lon) || !name) return;
           try {
-            localStorage.setItem('user_location_coords', JSON.stringify({ lat: lat, lon: lon }));
-            localStorage.setItem('user_location_name', name);
+            if (window.globalLocationStore && typeof window.globalLocationStore.setHomeLocation === 'function') {
+              window.globalLocationStore.setHomeLocation({ lat: lat, lon: lon }, name);
+            }
           } catch (_) {}
-          if (typeof window.globalUpdateCurrentLocationSidebarLabel === 'function') {
-            try { window.globalUpdateCurrentLocationSidebarLabel(); } catch (_) {}
-          }
-          // Refresh the read-state card + V2 input so the panel reflects
-          // the new home location immediately (same-panel visual sync).
           if (typeof window.globalRestoreLocationFromStorageV2 === 'function') {
             try { window.globalRestoreLocationFromStorageV2('home-v2'); } catch (_) {}
           }

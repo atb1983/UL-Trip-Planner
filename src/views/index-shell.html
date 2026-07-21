@@ -800,7 +800,9 @@
 
       // Store coordinates if provided
       if (lat && lon) {
-        localStorage.setItem('user_location_coords', JSON.stringify({ lat, lon }));
+        if (window.globalLocationStore && typeof window.globalLocationStore.setHomeLocation === 'function') {
+          window.globalLocationStore.setHomeLocation({ lat, lon }, name || '');
+        }
       }
       if (name) {
         localStorage.setItem('user_location_name', name);
@@ -1106,6 +1108,8 @@
 
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
+  <?!= include('src/shell/AppEventBus.mjs'); ?>
+  <?!= include('src/utils/GlobalLocationStore.mjs'); ?>
   <?!= include('src/shell/shellMode.mjs'); ?>
   <?!= include('src/shell/InspectorSlot.mjs'); ?>
   <?!= include('src/shell/chrome/ChromeMounts.mjs'); ?>

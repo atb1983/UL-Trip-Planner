@@ -1798,7 +1798,7 @@ window.globalRequestHomeLocation = function() {
       // Persist coords first so the badge update lands even if reverse
       // geocoding fails. The badge check looks at user_location_coords
       // only, so saving coords alone flips the badge to blue.
-      localStorage.setItem('user_location_coords', JSON.stringify({ lat: lat, lon: lon }));
+      window.globalLocationStore.setHomeLocation({ lat: lat, lon: lon });
 
       // finishSave: shared post-save UI refresh (badge + greeting + toast)
       // so the RPC success and failure paths both trigger the same UI
@@ -1808,7 +1808,7 @@ window.globalRequestHomeLocation = function() {
       // previously-saved nice city name, avoids showing raw coords in
       // the dashboard greeting).
       const finishSave = function(name) {
-        if (name) localStorage.setItem('user_location_name', name);
+        if (name) window.globalLocationStore.setHomeLocation({ lat: lat, lon: lon }, name);
         if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
         if (typeof globalUpdateDashboardDynamicGreeting === 'function') globalUpdateDashboardDynamicGreeting();
         if (typeof globalShowToast === 'function') {
