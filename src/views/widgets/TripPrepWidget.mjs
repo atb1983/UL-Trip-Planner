@@ -29,7 +29,7 @@
       '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
         '<div style="display:flex;align-items:center;gap:8px;">' +
           '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🚀</span>' +
-          '<span class="w-title" id="tp-title" data-i18n="dashboard.widget.tripPrep.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">Trip Preparation</span>' +
+          '<span class="w-title" id="tp-title" data-i18n="dashboard.widget.tripPrep.title" style="color:var(--text-primary,#f8fafc);">Trip Preparation</span>' +
         '</div>' +
         '<span class="w-meta" data-bind="tp-day" style="font-size:10px;font-weight:700;color:#10b981;background:rgba(16,185,129,0.12);padding:2px 7px;border-radius:999px;">T-3 Days</span>' +
       '</div>' +

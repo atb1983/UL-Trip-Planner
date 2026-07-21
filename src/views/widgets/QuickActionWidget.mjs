@@ -43,10 +43,10 @@
   // CSS for the .qa-widget / .qa-widget-cta / .qa-widget-stats classes lives
   // in src/views/DashboardView.html (the widget-grid CSS block).
   const QUICK_ACTION_TEMPLATE =
-    '<div class="qa-widget" role="region" aria-labelledby="qa-widget-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
+    '<div class="widget" role="region" aria-labelledby="qa-widget-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
       '<div class="w-h" style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">'+
         '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🚀</span>'+
-        '<span class="w-title" id="qa-widget-title" data-i18n="dashboard.widget.quickAction.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Plan New Trip</span>'+
+        '<span class="w-title" id="qa-widget-title" data-i18n="dashboard.widget.quickAction.title" style="">Plan New Trip</span>'+
       '</div>'+
       '<div class="qa-widget-body">'+
         '<button type="button" class="qa-widget-cta" id="qa-widget-cta-start" '+
