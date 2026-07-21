@@ -1044,15 +1044,6 @@ function tdWireHeader(canvasEl) {
   }
 }
 
-// ─── PR-TD.3: Rail step navigation helpers ─────────────────────────
-// tdWireRailSteps: click + keyboard handlers for the 5 rail-step
-// buttons. Each step has data-jump-to pointing to a section ID;
-// clicking smooth-scrolls to that section. Keyboard: Enter/Space.
-    }
-    }
-  }
-}
-
 // ─── Section 1: Where ───────────────────────────────────────────────────────
 
 function tdWireWhere(canvasEl) {
@@ -1939,7 +1930,6 @@ function tdScheduleInspectorRefresh(canvasEl) {
   if (_tdInspectorTimer) clearTimeout(_tdInspectorTimer);
   _tdInspectorTimer = setTimeout(function () {
     _tdInspectorTimer = null;
-    tdRefreshRailSteps(canvasEl);
     // Canvas-side mirror — fires alongside the inspector refresh so users
     // see the trip summary update on the canvas-side card regardless of
     // whether the shell-inspector slot is mounted.
