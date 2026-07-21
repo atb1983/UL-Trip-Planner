@@ -31,7 +31,7 @@
   };
 
   var POPULATED_TEMPLATE =
-    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\\'Inter\\',sans-serif;color:var(--text-primary,#f8fafc);">'+
+    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
       '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
         '<div style="display:flex;align-items:center;gap:8px;">'+
           '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🌙</span>'+
@@ -42,14 +42,14 @@
       '<div style="display:flex;align-items:center;gap:14px;padding:2px 0 6px;">'+
         '<span class="lunar-emoji" data-bind="lunar-emoji" style="font-size:44px;line-height:1;">🌕</span>'+
         '<div style="flex:1;min-width:0;">'+
-          '<div class="lunar-phase-name" data-bind="lunar-phase" style="font-family:\\'Outfit\\',sans-serif;font-weight:800;font-size:18px;color:var(--text-primary,#f8fafc);">Full Moon</div>'+
+          '<div class="lunar-phase-name" data-bind="lunar-phase" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:18px;color:var(--text-primary,#f8fafc);">Full Moon</div>'+
           '<div class="lunar-next" data-bind="lunar-next" style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Next: —</div>'+
         '</div>'+
       '</div>'+
     '</div>';
 
   var EMPTY_TEMPLATE =
-    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\\'Inter\\',sans-serif;color:var(--text-primary,#f8fafc);text-align:center;">'+
+    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);text-align:center;">'+
       '<div class="w-h" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;">'+
         '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🌙</span>'+
         '<span class="w-title" data-i18n="dashboard.widget.lunar.title" style="">Lunar Phase</span>'+
