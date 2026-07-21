@@ -265,6 +265,10 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-trip-prep" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="indigo"></div>
       <div id="slot-trip-quick" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="emerald"></div>
       <div id="slot-history" class="grid-span-1" data-widget-cat="activity" data-widget-tint="slate"></div>
+      <div id="slot-lunar-phase" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
+      <div id="slot-gear-checklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
+      <div id="slot-gear-closet" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <div id="slot-mission-tips" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
       <div id="slot-favourites-rotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
       <div id="slot-discovery-rotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
       <div id="slot-sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
@@ -287,6 +291,7 @@ var WIDGET_GRID_TEMPLATE = `
 var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history',
+  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-mission-tips',
   'slot-trip-prep', 'slot-trip-quick',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor'];
 
@@ -1446,6 +1451,30 @@ function globalUnmountDashboardView(canvasEl) {
   }
   if (typeof window.unmountSponsorWidget === 'function') {
     try { window.unmountSponsorWidget(canvasEl.querySelector('#slot-sponsor')); } catch (_) {}
+  }
+  if (typeof window.unmountLunarPhaseWidget === 'function') {
+    try { window.unmountLunarPhaseWidget(canvasEl.querySelector('#slot-lunar-phase')); } catch (_) {}
+  }
+  if (typeof window.unmountGearChecklistWidget === 'function') {
+    try { window.unmountGearChecklistWidget(canvasEl.querySelector('#slot-gear-checklist')); } catch (_) {}
+  }
+  if (typeof window.unmountGearClosetWidget === 'function') {
+    try { window.unmountGearClosetWidget(canvasEl.querySelector('#slot-gear-closet')); } catch (_) {}
+  }
+  if (typeof window.unmountMissionTipsWidget === 'function') {
+    try { window.unmountMissionTipsWidget(canvasEl.querySelector('#slot-mission-tips')); } catch (_) {}
+  }
+  if (typeof window.unmountLunarPhaseWidget === 'function') {
+    try { window.unmountLunarPhaseWidget(canvasEl.querySelector('#slot-lunar-phase')); } catch (_) {}
+  }
+  if (typeof window.unmountGearChecklistWidget === 'function') {
+    try { window.unmountGearChecklistWidget(canvasEl.querySelector('#slot-gear-checklist')); } catch (_) {}
+  }
+  if (typeof window.unmountGearClosetWidget === 'function') {
+    try { window.unmountGearClosetWidget(canvasEl.querySelector('#slot-gear-closet')); } catch (_) {}
+  }
+  if (typeof window.unmountMissionTipsWidget === 'function') {
+    try { window.unmountMissionTipsWidget(canvasEl.querySelector('#slot-mission-tips')); } catch (_) {}
   }
   if (typeof window.unmountFavouritesRotorWidget === 'function') {
     try { window.unmountFavouritesRotorWidget(canvasEl.querySelector('#slot-favourites-rotor')); } catch (_) {}
