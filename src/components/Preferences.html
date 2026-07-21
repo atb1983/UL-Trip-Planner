@@ -1343,13 +1343,19 @@
 
     // Open-inspector buttons — open the right panel for Font Size, Language, Color Tint, etc.
     root.querySelectorAll('[data-open-inspector]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var panelId = btn.getAttribute('data-open-inspector');
-        if (panelId && typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel(panelId);
-        }
+        btn.addEventListener('click', function () {
+          var panelId = btn.getAttribute('data-open-inspector');
+          if (panelId) {
+            if (typeof window.globalRightInspector !== 'undefined' && typeof window.globalRightInspector.openSubPanel === 'function') {
+              var icon = SUBPANEL_ICONS[panelId] || '⚙️';
+              window.globalRightInspector.openSubPanel(panelId, { icon: icon });
+            } else if (typeof window.globalShowToast === 'function') {
+              var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+              window.globalShowToast(t('preferences.inspector.unavailable', 'Inspector panel not available'), 'warn');
+            }
+          }
+        });
       });
-    });
 
     // Language Switcher — toggles localStorage.td_locale and re-walks the
     // entire document so every data-i18n element reflects the new locale.
@@ -1924,7 +1930,8 @@
     // reveals Preferences beneath — both stay mounted at once.
     const SUBPANEL_ICONS = {
       'inspiration-config': '💡', 'activities-config': '🥾',
-      'notifications-config': '🔔', 'network-config': '📡'
+      'notifications-config': '🔔', 'network-config': '📡',
+      'font-size': '🔤', 'language': '🌐', 'color-tint': '🎨'
     };
     root.querySelectorAll('[data-plugin-configure]').forEach(btn => {
       btn.addEventListener('click', (ev) => {

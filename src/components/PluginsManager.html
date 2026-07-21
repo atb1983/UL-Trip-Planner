@@ -97,6 +97,21 @@
     const safe = tier === 'pro' ? 'pro' : 'basic';
     localStorage.setItem('user_tier', safe);
     window.currentUserTier = safe;
+    // When switching to Basic, automatically disable all Pro-tier plugins so
+    // stale localStorage flags from a previous Pro session don't leave them
+    // operationally active. Only writes 'false' for plugins that are currently
+    // 'true' to avoid unnecessary localStorage churn.
+    if (safe === 'basic') {
+      try {
+        var _cat = (typeof window.globalGetPluginCatalog === 'function')
+          ? window.globalGetPluginCatalog() : [];
+        _cat.forEach(function (p) {
+          if ((p.tier === 'pro') && localStorage.getItem('plugin_' + p.id) === 'true') {
+            localStorage.setItem('plugin_' + p.id, 'false');
+          }
+        });
+      } catch (_) { /* catalog may not be available yet */ }
+    }
     if (typeof window.globalApplyTierClasses === 'function') {
       try { window.globalApplyTierClasses(); } catch (_) {}
     }

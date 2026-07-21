@@ -38,6 +38,14 @@ function _unsplashApply(url) {
   }
 }
 
+/** Map of removed tint IDs → nearest alternative for migration. */
+var TINT_MIGRATIONS = {
+  plum: 'violet', lavender: 'midnight', amethyst: 'violet',
+  blush: 'rose', peony: 'rose',
+  honey: 'golden', saffron: 'golden',
+  pearl: 'fog', cream: 'warm'
+};
+
 var COLOR_TINTS = [
   { id: 'tod',      label: 'Time of Day',   color: 'linear-gradient(135deg, #ffd700, #ff4500, #4faafb, #0b1021)', desc: 'Auto-changes with the hour', icon: '🌤️', isToD: true },
   { id: 'unsplash', label: 'Unsplash Adventures', color: 'url(https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=200&q=60)', desc: 'Curated outdoor photography — no API key needed', icon: '📷', isUnsplash: true },
@@ -49,24 +57,15 @@ var COLOR_TINTS = [
   { id: 'warm',     label: 'Warm',          color: '#141210', desc: 'Lighter warm gray',                icon: '☀️' },
   { id: 'moss',     label: 'Moss',          color: '#0a140d', desc: 'Deep forest floor',                icon: '🍃' },
   { id: 'violet',   label: 'Violet',        color: '#0f0a1a', desc: 'Deep purple-violet ambient',       icon: '💜' },
-  { id: 'plum',     label: 'Plum',          color: '#140a1e', desc: 'Rich warm plum purple',            icon: '🟣' },
-  { id: 'lavender', label: 'Lavender',      color: '#0e0e1e', desc: 'Soft blue-purple twilight',        icon: '💐' },
-  { id: 'amethyst', label: 'Amethyst',      color: '#100e1e', desc: 'Gemstone violet-purple',           icon: '🔮' },
   { id: 'magenta',  label: 'Magenta',       color: '#1a0818', desc: 'Bold pink-purple statement',       icon: '🟪' },
   { id: 'midnight', label: 'Midnight',      color: '#0d0a1a', desc: 'Purple-blue night sky',            icon: '🌌' },
   { id: 'rose',     label: 'Rose',          color: '#1a0e14', desc: 'Warm pink-rose tint',              icon: '🌸' },
-  { id: 'blush',    label: 'Blush',         color: '#1a1012', desc: 'Light rose-pink',                  icon: '🌷' },
-  { id: 'peony',    label: 'Peony',         color: '#1a0e15', desc: 'Soft romantic pink',               icon: '🌺' },
   { id: 'coral',    label: 'Coral',         color: '#1a0c0e', desc: 'Warm pink-red coral reef',          icon: '🪸' },
   { id: 'golden',   label: 'Golden',        color: '#1a1408', desc: 'Warm golden-yellow',               icon: '🌟' },
-  { id: 'honey',    label: 'Honey',         color: '#1a1608', desc: 'Rich golden amber',                 icon: '🍯' },
-  { id: 'saffron',  label: 'Saffron',       color: '#1a1208', desc: 'Warm yellow-orange spice',          icon: '🪙' },
   { id: 'ember',    label: 'Ember',         color: '#1a0e08', desc: 'Warm firelight glow',              icon: '🔥' },
   { id: 'sunset',   label: 'Sunset Orange', color: '#1a0e0a', desc: 'Warm sunset gradient',             icon: '🌅' },
   { id: 'terra',    label: 'Terra',         color: '#14100c', desc: 'Earthy brown terrain',             icon: '🏔️' },
-  { id: 'pearl',    label: 'Pearl',         color: '#13141a', desc: 'Light silver-blue pearl',          icon: '🤍' },
-  { id: 'fog',      label: 'Fog',           color: '#141418', desc: 'Light neutral mist',               icon: '🌫️' },
-  { id: 'cream',    label: 'Cream',         color: '#1a1814', desc: 'Very light warm off-white',        icon: '🍦' }
+  { id: 'fog',      label: 'Fog',           color: '#141418', desc: 'Light neutral mist',               icon: '🌫️' }
 ];
 
 /** Mini gradient previews for the ToD bucket times. */
@@ -79,7 +78,15 @@ var TOD_BUCKET_PREVIEWS = [
 ];
 
 function _tintGetCurrent() {
-  try { return localStorage.getItem('pref_color_tint') || 'default'; } catch (e) { return 'default'; }
+  try {
+    var saved = localStorage.getItem('pref_color_tint') || 'default';
+    // Redirect removed tints to their nearest alternative (migration path)
+    if (TINT_MIGRATIONS[saved]) {
+      saved = TINT_MIGRATIONS[saved];
+      try { localStorage.setItem('pref_color_tint', saved); } catch (_) {}
+    }
+    return saved;
+  } catch (e) { return 'default'; }
 }
 
 function _unsplashShuffle() {
