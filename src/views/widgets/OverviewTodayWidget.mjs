@@ -139,5 +139,11 @@
   if (typeof window !== 'undefined') {
     window.mountOverviewTodayWidget = mountOverviewTodayWidget;
     window.unmountOverviewTodayWidget = unmountOverviewTodayWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('OverviewToday', {
+        mount: mountOverviewTodayWidget,
+        unmount: unmountOverviewTodayWidget
+      });
+    }
   }
 })();

@@ -186,5 +186,11 @@
   if (typeof window !== 'undefined') {
     window.mountOverviewGearWidget = mountOverviewGearWidget;
     window.unmountOverviewGearWidget = unmountOverviewGearWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('OverviewGear', {
+        mount: mountOverviewGearWidget,
+        unmount: unmountOverviewGearWidget
+      });
+    }
   }
 })();

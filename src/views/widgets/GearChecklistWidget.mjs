@@ -142,5 +142,11 @@
   if (typeof window !== 'undefined') {
     window.mountGearChecklistWidget = mountGearChecklistWidget;
     window.unmountGearChecklistWidget = unmountGearChecklistWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('GearChecklist', {
+        mount: mountGearChecklistWidget,
+        unmount: unmountGearChecklistWidget
+      });
+    }
   }
 })();

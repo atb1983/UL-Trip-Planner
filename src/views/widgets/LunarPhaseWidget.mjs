@@ -155,5 +155,11 @@
   if (typeof window !== 'undefined') {
     window.mountLunarPhaseWidget = mountLunarPhaseWidget;
     window.unmountLunarPhaseWidget = unmountLunarPhaseWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('LunarPhase', {
+        mount: mountLunarPhaseWidget,
+        unmount: unmountLunarPhaseWidget
+      });
+    }
   }
 })();

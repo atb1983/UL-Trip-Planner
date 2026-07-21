@@ -1,0 +1,428 @@
+/**
+ * WidgetRegistry.mjs — declarative slot-dispatcher for dashboard & overview widgets.
+ * ===================================================================================
+ *
+ * Replaces the hardcoded 80+ lines of if(typeof ... === 'function') mount/unmount
+ * blocks in DashboardView.mjs and ActiveTripView.mjs with a single `mountSlots()`
+ * call that scans `[data-widget]` in a DOM subtree and dispatches to registered
+ * (or convention-resolved) widget mount functions.
+ *
+ * Mount contract:
+ *   WidgetRegistry.register(widgetName, { mount, unmount })
+ *     — explicit registration (widget files call this in their IIFE)
+ *
+ *   WidgetRegistry.mountSlots(parentEl, props)
+ *     — scans parentEl.querySelectorAll('[data-widget]'), resolves each widget
+ *       by name, calls mount(slotEl, mergedProps), stores unmount for later
+ *
+ *   WidgetRegistry.unmountSlots(parentEl)
+ *     — scans same data-widget attributes, calls stored unmount functions
+ *
+ * Convention fallback (migration path):
+ *   If a widget name is NOT explicitly registered, mountSlots falls back to
+ *   window['mount' + name + 'Widget'] / window['unmount' + name + 'Widget'].
+ *   This lets the orchestrator switch to mountSlots() BEFORE every widget file
+ *   is migrated to explicit WidgetRegistry.register().
+ *
+ * Profile system:
+ *   WidgetRegistry.setProfile(name, widgetNameArray) — defines a named profile
+ *   WidgetRegistry.mountProfile(parentEl, profileName, props) — mounts only
+ *     widgets in the named profile, skipping any [data-widget] not in the set.
+ *     (Used by ActiveTripView to show different widgets per trip state.)
+ *
+ * Conventions:
+ *   - NO `import` / `export` statements (GAS include-pipeline).
+ *   - Window-attached; tests use vm.runInContext.
+ *   - Mirrors src/shell/registry.mjs in pattern + naming but adapted for
+ *     widget-specific lifecycle (mount + unmount) + DOM discovery.
+ *
+ * Tests: src/views/widgets/WidgetRegistry.tests.js
+ */
+
+(function () {
+  'use strict';
+
+  /**
+   * @constructor
+   */
+  function WidgetRegistry() {
+    /** @type {Object<string, {mount: Function, unmount: Function}>} */
+    this._widgets = {};
+    /** @type {Object<string, string[]>} */
+    this._profiles = {};
+  }
+
+  /**
+   * Register a widget by name.
+   * @param {string} name — matches the value of `data-widget="..."` in HTML
+   * @param {Object} lifecycle
+   * @param {Function} lifecycle.mount — mount(slotEl, props) => void
+   * @param {Function} [lifecycle.unmount] — unmount(slotEl) => void (optional)
+   */
+  WidgetRegistry.prototype.register = function (name, lifecycle) {
+    if (typeof name !== 'string' || !name) {
+      throw new Error('WidgetRegistry.register: name must be a non-empty string');
+    }
+    if (!lifecycle || typeof lifecycle.mount !== 'function') {
+      throw new Error(
+        'WidgetRegistry.register("' + name + '"): lifecycle.mount must be a function, got ' + typeof (lifecycle && lifecycle.mount)
+      );
+    }
+    if (this._widgets[name]) {
+      throw new Error(
+        'WidgetRegistry.register("' + name + '"): widget already registered (call unregister first)'
+      );
+    }
+    this._widgets[name] = {
+      mount: lifecycle.mount,
+      unmount: typeof lifecycle.unmount === 'function' ? lifecycle.unmount : null
+    };
+  };
+
+  /**
+   * Unregister a widget by name.
+   * @param {string} name
+   * @returns {boolean} — true if existed and was removed
+   */
+  WidgetRegistry.prototype.unregister = function (name) {
+    if (this._widgets[name]) {
+      delete this._widgets[name];
+      return true;
+    }
+    return false;
+  };
+
+  /**
+   * Check if a widget is registered.
+   * @param {string} name
+   * @returns {boolean}
+   */
+  WidgetRegistry.prototype.has = function (name) {
+    return !!this._widgets[name];
+  };
+
+  /**
+   * Get a widget's lifecycle object.
+   * @param {string} name
+   * @returns {{mount: Function, unmount: Function}|undefined}
+   */
+  WidgetRegistry.prototype.get = function (name) {
+    return this._widgets[name] || undefined;
+  };
+
+  /**
+   * List all registered widget names.
+   * @returns {string[]}
+   */
+  WidgetRegistry.prototype.list = function () {
+    return Object.keys(this._widgets);
+  };
+
+  // ── Convention fallback helpers ─────────────────────────────
+
+  /**
+   * Resolve a widget's mount function by name, checking:
+   *   1. explicit registration first, then
+   *   2. window['mount' + name + 'Widget'] convention fallback
+   *   3. window['globalMount' + name + 'Widget'] secondary fallback
+   *      (for widgets following the globalMount*Widget naming pattern
+   *       e.g. TripPrep, TripQuick)
+   * @param {string} name
+   * @returns {Function|undefined}
+   */
+  WidgetRegistry.prototype._resolveMount = function (name) {
+    var w = this._widgets[name];
+    if (w) return w.mount;
+    if (typeof window !== 'undefined') {
+      var fn = window['mount' + name + 'Widget'];
+      if (typeof fn === 'function') return fn;
+      var fn2 = window['globalMount' + name + 'Widget'];
+      if (typeof fn2 === 'function') return fn2;
+    }
+    return undefined;
+  };
+
+  /**
+   * Resolve a widget's unmount function by name, checking:
+   *   1. explicit registration first, then
+   *   2. window['unmount' + name + 'Widget'] convention fallback
+   *   3. window['globalUnmount' + name + 'Widget'] secondary fallback
+   * @param {string} name
+   * @returns {Function|undefined}
+   */
+  WidgetRegistry.prototype._resolveUnmount = function (name) {
+    var w = this._widgets[name];
+    if (w && w.unmount) return w.unmount;
+    if (typeof window !== 'undefined') {
+      var fn = window['unmount' + name + 'Widget'];
+      if (typeof fn === 'function') return fn;
+      var fn2 = window['globalUnmount' + name + 'Widget'];
+      if (typeof fn2 === 'function') return fn2;
+    }
+    return undefined;
+  };
+
+  // ── Slot discovery & dispatch ──────────────────────────────
+
+  /**
+   * Mount all widget slots found within parentEl's subtree.
+   * Uses data-widget attribute values to resolve mount functions.
+   *
+   * @param {HTMLElement} parentEl — container to scan for [data-widget]
+   * @param {Object} [props] — shared props passed to every widget mount
+   * @returns {{mounted: string[], missing: string[], errored: {name: string, err: *}[]}}
+   */
+  WidgetRegistry.prototype.mountSlots = function (parentEl, props) {
+    var mounted = [];
+    var missing = [];
+    var errored = [];
+
+    if (!parentEl || typeof parentEl.querySelectorAll !== 'function') {
+      return { mounted: mounted, missing: missing, errored: errored };
+    }
+
+    props = props || {};
+    var slots = parentEl.querySelectorAll('[data-widget]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      var name = slot.getAttribute('data-widget');
+      if (!name) continue;
+
+      var mountFn = this._resolveMount(name);
+      if (typeof mountFn !== 'function') {
+        missing.push(name);
+        continue;
+      }
+
+      // Merge per-slot props from data-widget-props JSON attribute
+      var slotProps = props;
+      var rawSlotProps = slot.getAttribute('data-widget-props');
+      if (rawSlotProps) {
+        try {
+          var parsed = JSON.parse(rawSlotProps);
+          if (parsed && typeof parsed === 'object') {
+            // Shallow merge: per-slot props override global props
+            slotProps = {};
+            for (var k in props) {
+              if (props.hasOwnProperty(k)) slotProps[k] = props[k];
+            }
+            for (var pk in parsed) {
+              if (parsed.hasOwnProperty(pk)) slotProps[pk] = parsed[pk];
+            }
+          }
+        } catch (_) {
+          // Invalid JSON — use global props
+        }
+      }
+
+      try {
+        mountFn(slot, slotProps);
+        mounted.push(name);
+      } catch (err) {
+        errored.push({ name: name, err: err });
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[WidgetRegistry] mount "' + name + '" threw:', err && err.message);
+        }
+      }
+    }
+
+    return { mounted: mounted, missing: missing, errored: errored };
+  };
+
+  /**
+   * Unmount all widget slots found within parentEl's subtree.
+   * Clears slot innerHTML regardless of unmount function existence,
+   * but gives widgets a chance to clean up timers/listeners first.
+   *
+   * @param {HTMLElement} parentEl
+   * @returns {{unmounted: string[], skipped: string[]}}
+   */
+  WidgetRegistry.prototype.unmountSlots = function (parentEl) {
+    var unmounted = [];
+    var skipped = [];
+
+    if (!parentEl || typeof parentEl.querySelectorAll !== 'function') {
+      return { unmounted: unmounted, skipped: skipped };
+    }
+
+    var slots = parentEl.querySelectorAll('[data-widget]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      var name = slot.getAttribute('data-widget');
+      if (!name) continue;
+
+      var unmountFn = this._resolveUnmount(name);
+      if (typeof unmountFn === 'function') {
+        try {
+          unmountFn(slot);
+          unmounted.push(name);
+        } catch (_) {
+          // Don't let one bad unmount block the whole teardown
+        }
+      } else {
+        skipped.push(name);
+      }
+    }
+
+    // Also clear innerHTML for all slots (belt + suspenders)
+    for (var j = 0; j < slots.length; j++) {
+      var s = slots[j];
+      if (s && typeof s.innerHTML !== 'undefined') {
+        try { s.innerHTML = ''; } catch (_) {}
+      }
+    }
+
+    return { unmounted: unmounted, skipped: skipped };
+  };
+
+  // ── Profile system ─────────────────────────────────────────
+
+  /**
+   * Define or overwrite a widget profile.
+   * A profile is a named set of widget names that should be mounted
+   * for a particular application state (e.g., 'pre-deploy', 'active', 'complete').
+   *
+   * @param {string} profileName
+   * @param {string[]} widgetNames — ordered list of widget names
+   */
+  WidgetRegistry.prototype.setProfile = function (profileName, widgetNames) {
+    if (typeof profileName !== 'string' || !profileName) {
+      throw new Error('WidgetRegistry.setProfile: profileName must be a non-empty string');
+    }
+    if (!Array.isArray(widgetNames)) {
+      throw new Error(
+        'WidgetRegistry.setProfile("' + profileName + '"): widgetNames must be an array, got ' + typeof widgetNames
+      );
+    }
+    this._profiles[profileName] = widgetNames.slice(); // defensive copy
+  };
+
+  /**
+   * Get a profile's widget list (defensive copy).
+   * @param {string} profileName
+   * @returns {string[]|undefined}
+   */
+  WidgetRegistry.prototype.getProfile = function (profileName) {
+    var list = this._profiles[profileName];
+    return list ? list.slice() : undefined;
+  };
+
+  /**
+   * List all profile names.
+   * @returns {string[]}
+   */
+  WidgetRegistry.prototype.listProfiles = function () {
+    return Object.keys(this._profiles);
+  };
+
+  /**
+   * Mount only the widgets defined in the named profile.
+   * Any [data-widget] slots not in the profile's list are skipped.
+   *
+   * @param {HTMLElement} parentEl
+   * @param {string} profileName
+   * @param {Object} [props]
+   * @returns {{mounted: string[], missing: string[], errored: {name: string, err: *}[], skipped: string[]}}
+   */
+  WidgetRegistry.prototype.mountProfile = function (parentEl, profileName, props) {
+    var profile = this._profiles[profileName];
+    if (!profile) {
+      var result = { mounted: [], missing: [], errored: [], skipped: [] };
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('[WidgetRegistry] mountProfile: unknown profile "' + profileName + '"');
+      }
+      return result;
+    }
+
+    var profileSet = {};
+    for (var p = 0; p < profile.length; p++) {
+      profileSet[profile[p]] = true;
+    }
+
+    props = props || {};
+    var mounted = [];
+    var missing = [];
+    var errored = [];
+    var skipped = [];
+
+    if (!parentEl || typeof parentEl.querySelectorAll !== 'function') {
+      return { mounted: mounted, missing: missing, errored: errored, skipped: skipped };
+    }
+
+    var slots = parentEl.querySelectorAll('[data-widget]');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      var name = slot.getAttribute('data-widget');
+      if (!name) continue;
+      if (!profileSet[name]) {
+        // Widget exists in DOM but is not in this profile — skip it.
+        // Call unmount first (if available) to clean up timers/listeners,
+        // then clear the slot so stale content doesn't show.
+        var skipUnmount = this._resolveUnmount(name);
+        if (typeof skipUnmount === 'function') {
+          try { skipUnmount(slot); } catch (_) {}
+        }
+        try { slot.innerHTML = ''; } catch (_) {}
+        skipped.push(name);
+        continue;
+      }
+
+      var mountFn = this._resolveMount(name);
+      if (typeof mountFn !== 'function') {
+        missing.push(name);
+        continue;
+      }
+
+      // Merge per-slot props (same logic as mountSlots)
+      var slotProps = props;
+      var rawSlotProps = slot.getAttribute('data-widget-props');
+      if (rawSlotProps) {
+        try {
+          var parsed = JSON.parse(rawSlotProps);
+          if (parsed && typeof parsed === 'object') {
+            slotProps = {};
+            for (var k in props) {
+              if (props.hasOwnProperty(k)) slotProps[k] = props[k];
+            }
+            for (var pk in parsed) {
+              if (parsed.hasOwnProperty(pk)) slotProps[pk] = parsed[pk];
+            }
+          }
+        } catch (_) {}
+      }
+
+      try {
+        mountFn(slot, slotProps);
+        mounted.push(name);
+      } catch (err) {
+        errored.push({ name: name, err: err });
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[WidgetRegistry] mountProfile "' + profileName + '" widget "' + name + '" threw:', err && err.message);
+        }
+      }
+    }
+
+    return { mounted: mounted, missing: missing, errored: errored, skipped: skipped };
+  };
+
+  /**
+   * Unmount all widget slots found within parentEl's subtree,
+   * then clear them. (Same as unmountSlots — suitable for profile teardown.)
+   * @param {HTMLElement} parentEl
+   * @returns {{unmounted: string[], skipped: string[]}}
+   */
+  WidgetRegistry.prototype.unmountProfile = function (parentEl) {
+    return this.unmountSlots(parentEl);
+  };
+
+  // ── Singleton + constructor on window (for tests) ───────────
+
+  var globalWidgetRegistry = new WidgetRegistry();
+
+  if (typeof window !== 'undefined') {
+    window.WidgetRegistry = globalWidgetRegistry;
+    // Also expose constructor for test isolation (new instance per group).
+    window.WidgetRegistryConstructor = WidgetRegistry;
+  }
+
+})();

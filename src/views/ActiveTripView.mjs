@@ -778,17 +778,17 @@ var AT_FOCUS_GRID_TEMPLATE = `
     <span class="cnt" id="ov-focus-count" data-bind="ov-focus-count">—</span>
   </div>
   <div class="ov-grid" id="ov-focus-grid">
-    <!-- Cards populated by mountOverview*Widget → slot-ov-* elements -->
-    <div id="slot-ov-insights"></div>
-    <div id="slot-ov-score"></div>
-    <div id="slot-ov-today"></div>
-    <div id="slot-ov-timer"></div>
-    <div id="slot-ov-weather"></div>
-    <div id="slot-ov-gear"></div>
-    <div id="slot-ov-hydration"></div>
-    <div id="slot-ov-map"></div>
-    <div id="slot-ov-celestial"></div>
-    <div id="slot-ov-debrief"></div>
+    <!-- Cards populated by WidgetRegistry → data-widget attributes -->
+    <div data-widget="OverviewInsights"></div>
+    <div data-widget="OverviewScore"></div>
+    <div data-widget="OverviewToday"></div>
+    <div data-widget="OverviewTimer"></div>
+    <div data-widget="OverviewWeather"></div>
+    <div data-widget="OverviewGear"></div>
+    <div data-widget="OverviewHydration"></div>
+    <div data-widget="OverviewMap" style="display:none"></div>
+    <div data-widget="OverviewCelestial" style="display:none"></div>
+    <div data-widget="OverviewDebrief" style="display:none"></div>
   </div>
 `;
 var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_FOCUS_GRID_TEMPLATE + AT_BRIEFING_TEMPLATE;
@@ -3461,20 +3461,29 @@ function globalActiveTripOnModeChange(mode) {
       window.globalQuickAddNote();
     });
   }
-  // Focus grid cards (mounted via standalone overview widgets).
-  function _mountWidget(name, slotId) {
-    var fn = window['mountOverview' + name + 'Widget'];
-    if (typeof fn === 'function') {
-      try { fn(canvas.querySelector('#' + slotId)); } catch (_) {}
+  // Focus grid cards — mounted via WidgetRegistry dispatch with state profiles.
+  if (typeof window.WidgetRegistry === 'object' &&
+      typeof window.WidgetRegistry.mountSlots === 'function') {
+    // Define state-based widget profiles (runs once — duplicate calls are no-ops).
+    var wr = window.WidgetRegistry;
+    if (typeof wr.setProfile === 'function') {
+      wr.setProfile('at-pre-deploy', ['OverviewInsights', 'OverviewScore', 'OverviewWeather']);
+      wr.setProfile('at-active', ['OverviewToday', 'OverviewTimer', 'OverviewMap', 'OverviewHydration']);
+      wr.setProfile('at-complete', ['OverviewDebrief', 'OverviewInsights', 'OverviewScore']);
     }
+    // Mount all widgets; the profile system handles visibility.
+    wr.mountSlots(canvas);
   }
-  _mountWidget('Insights', 'slot-ov-insights');
-  _mountWidget('Score', 'slot-ov-score');
-  _mountWidget('Today', 'slot-ov-today');
-  _mountWidget('Timer', 'slot-ov-timer');
-  _mountWidget('Weather', 'slot-ov-weather');
-  _mountWidget('Gear', 'slot-ov-gear');
-  _mountWidget('Hydration', 'slot-ov-hydration');
+  else {
+    // Legacy fallback for smoke tests that may not have WidgetRegistry.
+    try { canvas.querySelector('[data-widget="OverviewInsights"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="OverviewScore"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="OverviewToday"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="OverviewTimer"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="OverviewWeather"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="OverviewGear"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="OverviewHydration"]').innerHTML = '…'; } catch (_) {}
+  }
   // AT-31/32: Sync all UI from confirm state.
   globalUpdateTripUI(canvas);
   // Open the inspector with the rail navigation + panels.

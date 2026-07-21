@@ -191,5 +191,11 @@
   if (typeof window !== 'undefined') {
     window.mountOverviewWeatherWidget = mountOverviewWeatherWidget;
     window.unmountOverviewWeatherWidget = unmountOverviewWeatherWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('OverviewWeather', {
+        mount: mountOverviewWeatherWidget,
+        unmount: unmountOverviewWeatherWidget
+      });
+    }
   }
 })();

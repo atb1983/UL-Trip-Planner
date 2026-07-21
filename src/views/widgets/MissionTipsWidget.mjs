@@ -163,5 +163,11 @@
   if (typeof window !== 'undefined') {
     window.mountMissionTipsWidget = mountMissionTipsWidget;
     window.unmountMissionTipsWidget = unmountMissionTipsWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('MissionTips', {
+        mount: mountMissionTipsWidget,
+        unmount: unmountMissionTipsWidget
+      });
+    }
   }
 })();
