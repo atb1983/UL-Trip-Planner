@@ -25,7 +25,7 @@
  *  - setContent with invalid type throws (loud-failure contract)
  */
 
-export class InspectorSlot {
+var InspectorSlot = class InspectorSlot {
   /**
    * @param {string} [slotId='shell-inspector'] — DOM id of the slot container
    */
@@ -401,7 +401,7 @@ function _inspEscAttr(s) { return _inspEscHtml(s); }
  * in src/shell/chrome/Shell.html. Window-attached for legacy-script
  * callers + inline-handler compatibility.
  */
-export const globalRightInspector = new InspectorSlot('shell-inspector');
+var globalRightInspector = new InspectorSlot('shell-inspector');
 
 if (typeof window !== 'undefined') {
   window.globalRightInspector = globalRightInspector;

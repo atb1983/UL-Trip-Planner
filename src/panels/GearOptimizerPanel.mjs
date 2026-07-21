@@ -70,7 +70,7 @@ function _gearOptimizerPanelBuildBodyHtml(props) {
         }
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   var catKeys = Object.keys(categories);
   var statsHtml = '';
@@ -176,6 +176,7 @@ function gearOptimizerPanelMount(slotEl, props) {
         }
       } catch (err) { console.warn('[GearOptimizerPanel] back-to-td click threw:', err); }
     });
+  }
   var openFullBtn = slotEl.querySelector('#gear-optimizer-open-full');
   if (openFullBtn) {
     openFullBtn.addEventListener('click', function () {
@@ -198,7 +199,7 @@ function gearOptimizerPanelMount(slotEl, props) {
           var sleepRules = (window.GearRepository && typeof window.GearRepository.getSleepRules === 'function') ? window.GearRepository.getSleepRules() : [];
           rulesContainer.innerHTML = window.GearLogicManagerComponent.render(rules, sleepRules, dogComing);
           return true;
-        } catch (_) {}
+        } catch (_) { }
       }
       return false;
     }

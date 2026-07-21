@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-21T08:01:25.763Z
+  Generated: 2026-07-21T10:10:15.864Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -3411,6 +3411,129 @@ whether `.mission-card-compact` is on or off. The matching
   * scope in DashboardView.html, which drifted from the mockup. They now live
   * here so any component using globalBadge()/globalIconSpan() renders
   * identically. Keep this block in sync with proposal/dashboard_mockup.html. */
+
+/* ==========================================================================
+   WIDGETS & OVERVIEW WIDGETS RESKIN (Modern Glassmorphic Visual Upgrade)
+   ========================================================================== */
+
+[data-widget],
+.ov-card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.78) 0%, rgba(10, 15, 28, 0.88) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  border-radius: 16px !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  box-shadow: 0 8px 32px -4px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.08) !important;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease, border-color 0.25s ease !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+[data-widget]::before,
+.ov-card::before {
+  content: '' !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 3px !important;
+  background: linear-gradient(90deg, var(--card-accent, #06b6d4) 0%, rgba(255, 255, 255, 0.25) 50%, transparent 100%) !important;
+  border-radius: 16px 16px 0 0 !important;
+  opacity: 0.85 !important;
+  transition: opacity 0.25s ease, height 0.25s ease !important;
+}
+
+[data-widget]:hover,
+.ov-card:hover {
+  transform: translateY(-3px) scale(1.005) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.55), 0 0 24px -4px var(--card-accent, rgba(6, 182, 212, 0.35)), inset 0 1px 1px rgba(255, 255, 255, 0.15) !important;
+}
+
+[data-widget]:hover::before,
+.ov-card:hover::before {
+  opacity: 1 !important;
+  height: 3.5px !important;
+}
+
+/* Headings and Titles */
+.ov-card-title,
+[data-widget] h3,
+[data-widget] .widget-header-title {
+  font-family: 'Sora', 'Outfit', sans-serif !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.8px !important;
+  text-transform: uppercase !important;
+  color: #f8fafc !important;
+}
+
+/* Overview Card Action buttons */
+.ov-card .ov-open-link,
+[data-widget] .ov-open-link,
+[data-widget] .btn-widget-action {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px !important;
+  color: var(--accent, #06b6d4) !important;
+  font-family: 'Sora', sans-serif !important;
+  font-weight: 700 !important;
+  font-size: 11px !important;
+  padding: 8px 14px !important;
+  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+}
+
+.ov-card .ov-open-link:hover,
+[data-widget] .ov-open-link:hover,
+[data-widget] .btn-widget-action:hover {
+  background: linear-gradient(135deg, var(--card-accent, rgba(6, 182, 212, 0.22)), rgba(59, 130, 246, 0.18)) !important;
+  border-color: var(--accent, #06b6d4) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px var(--card-accent, rgba(6, 182, 212, 0.3)) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Badges & Chips */
+.ov-badge,
+[data-widget] .badge {
+  border-radius: 99px !important;
+  font-family: 'Sora', sans-serif !important;
+  font-weight: 800 !important;
+  font-size: 9.5px !important;
+  letter-spacing: 0.6px !important;
+  padding: 3px 9px !important;
+  text-transform: uppercase !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Score Dial Reskin */
+.ov-score-dial {
+  background: radial-gradient(circle at center, rgba(6, 182, 212, 0.18) 0%, transparent 70%) !important;
+  border-radius: 50% !important;
+  box-shadow: 0 0 20px rgba(6, 182, 212, 0.25) !important;
+}
+
+/* WAM trigger ⋯ button styling upgrade */
+.wam-trigger {
+  background: rgba(15, 23, 42, 0.75) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+  color: #94a3b8 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
+  transition: all 0.2s ease !important;
+}
+
+.wam-trigger:hover,
+.wam-open .wam-trigger {
+  background: var(--accent, #06b6d4) !important;
+  color: #090d16 !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 14px rgba(6, 182, 212, 0.5) !important;
+}
 </style>
 
 <!-- ── overrides ──────────────────────────────────── -->
