@@ -75,8 +75,8 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-trip-prep',  span: 1, tint: 'indigo',  label: 'Trip Prep' },
-        { slot: 'slot-trip-quick', span: 1, tint: 'emerald', label: 'Trip Quick' },
+        { slot: 'slot-trip-prep',  span: 1, tint: 'indigo',  label: 'Trip Prep',  focus: ['active'] },
+        { slot: 'slot-trip-quick', span: 1, tint: 'emerald', label: 'Trip Quick', focus: ['active'] },
       ],
       active: [
         { panel: 'timer',    atRef: 'AT-28', dataPanelName: 'timer' },
@@ -154,7 +154,7 @@
         { mode: 'deployed', tab: 'weather', label: 'Weather Detail' },
       ],
       widget: [
-        { slot: 'slot-conditions', span: 1, tint: 'blue', label: 'Conditions' },
+        { slot: 'slot-conditions', span: 1, tint: 'blue', label: 'Conditions', focus: ['first-time', 'returning', 'active'] },
       ],
       active: [
         { panel: 'weather', atRef: 'AT-23', dataPanelName: 'weather' },
@@ -229,7 +229,9 @@
       sidebar: [
         { mode: 'dashboard', tab: 'lunar', label: 'Lunar Forecast' },
       ],
-      widget: [],
+      widget: [
+        { slot: 'slot-lunar-phase', span: 1, tint: 'blue', label: 'Lunar Phase' },
+      ],
       active: [],
       designer: [],
       inspector: [
@@ -252,7 +254,9 @@
       sidebar: [
         { mode: 'dashboard', tab: 'skytime', label: 'Skytime' },
       ],
-      widget: [],
+      widget: [
+        { slot: 'slot-skyline', span: 1, tint: 'amber', label: 'Skyline' },
+      ],
       active: [],
       designer: [],
       inspector: [
@@ -461,7 +465,7 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-inspiration', span: 2, tint: 'amber', label: 'Inspiration' },
+        { slot: 'slot-inspiration', span: 2, tint: 'amber', label: 'Inspiration', focus: ['first-time'] },
       ],
       active: [],
       designer: [],
@@ -484,7 +488,7 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-tips', span: 1, tint: 'teal', label: 'Tips' },
+        { slot: 'slot-tips', span: 1, tint: 'teal', label: 'Tips', focus: ['first-time'] },
       ],
       active: [],
       designer: [],
@@ -504,7 +508,9 @@
     location: 'plugin',
     surfaces: {
       sidebar: [],
-      widget: [],
+      widget: [
+        { slot: 'slot-pitch', span: 1, tint: 'teal', label: 'Pitch Guide', focus: ['active'] },
+      ],
       active: [
         { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
       ],
@@ -600,7 +606,7 @@
         { mode: 'dashboard', tab: 'stats', label: 'Stats' },
       ],
       widget: [
-        { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats' },
+        { slot: 'slot-stats', span: 1, tint: 'purple', label: 'Stats', focus: ['returning'] },
       ],
       active: [],
       designer: [],
@@ -623,7 +629,7 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-last-adventure', span: 1, tint: 'green', label: 'Last Adventure' },
+        { slot: 'slot-last-adventure', span: 1, tint: 'green', label: 'Last Adventure', focus: ['returning'] },
       ],
       active: [],
       designer: [],
@@ -646,7 +652,7 @@
         { mode: 'dashboard', tab: 'trip-history', label: 'Trip History' },
       ],
       widget: [
-        { slot: 'slot-history', span: 1, tint: 'slate', label: 'History' },
+        { slot: 'slot-history', span: 1, tint: 'slate', label: 'History', focus: ['returning'] },
       ],
       active: [],
       designer: [],

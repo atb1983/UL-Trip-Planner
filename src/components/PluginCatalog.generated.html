@@ -40,3 +40,17 @@ const PRO_PLUGIN_IDS = ["celestial","lunar","sky","map","gearInventory","logicMa
 const SETTINGS_PLUGIN_IDS = ["history"];
 const ALL_PLUGIN_IDS = ["weather","trends","celestial","lunar","sky","geolocation","locations","map","gearInventory","logicManager","mock","insights","inspiration","tips","pitch","adventureTeam","activities","nutrition","lifetime","lastAdventure","history","network","notifications","sponsorslideshow"];
 
+// WIDGET_FOCUS_MAP — maps widget slot ID to focus-context list.
+// Widgets NOT listed here default to secondary (no focus in any context).
+const WIDGET_FOCUS_MAP = {
+  "slot-conditions": ["first-time","returning","active"],
+  "slot-history": ["returning"],
+  "slot-inspiration": ["first-time"],
+  "slot-last-adventure": ["returning"],
+  "slot-pitch": ["active"],
+  "slot-stats": ["returning"],
+  "slot-tips": ["first-time"],
+  "slot-trip-prep": ["active"],
+  "slot-trip-quick": ["active"]
+};
+

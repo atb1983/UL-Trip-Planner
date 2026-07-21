@@ -112,6 +112,19 @@ function generateCatalog() {
   const settingsIds = catalog.filter(p => p.location === 'settings').map(p => p.id);
   const allPluginIds = catalog.filter(p => p.location === 'plugin' || p.location === 'settings').map(p => p.id);
 
+  // Build WIDGET_FOCUS_MAP from surfaces.widget entries that have a focus field.
+  var widgetFocusMap = {};
+  for (const plugin of surfaces) {
+    if (plugin.surfaces && plugin.surfaces.widget) {
+      for (const w of plugin.surfaces.widget) {
+        if (w.slot && w.focus && Array.isArray(w.focus) && w.focus.length > 0) {
+          widgetFocusMap[w.slot] = w.focus;
+        }
+      }
+    }
+  }
+  var WIDGET_FOCUS_MAP_KEYS = Object.keys(widgetFocusMap).sort();
+
   // Pretty-print the array — 2-space indent, one entry per line for diffability.
   const entriesJson = catalog.map(e => {
     const fields = [
@@ -131,6 +144,11 @@ function generateCatalog() {
     return '    { ' + fields.join(', ') + ' }';
   }).join(',\n');
 
+  // Pretty-print WIDGET_FOCUS_MAP — one slot per line, sorted.
+  const focusMapLines = WIDGET_FOCUS_MAP_KEYS.map(k =>
+    '  ' + JSON.stringify(k) + ': ' + JSON.stringify(widgetFocusMap[k])
+  ).join(',\n');
+
   const lines = [
     '/*',
     ' * AUTO-GENERATED from fixtures/plugin-surfaces.json5 — DO NOT EDIT.',
@@ -147,6 +165,12 @@ function generateCatalog() {
     `const PRO_PLUGIN_IDS = ${JSON.stringify(proIds)};`,
     `const SETTINGS_PLUGIN_IDS = ${JSON.stringify(settingsIds)};`,
     `const ALL_PLUGIN_IDS = ${JSON.stringify(allPluginIds)};`,
+    '',
+    '// WIDGET_FOCUS_MAP — maps widget slot ID to focus-context list.',
+    '// Widgets NOT listed here default to secondary (no focus in any context).',
+    'const WIDGET_FOCUS_MAP = {',
+    focusMapLines,
+    '};',
     '',
   ];
 
