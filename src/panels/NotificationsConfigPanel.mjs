@@ -48,6 +48,7 @@ function _notificationsConfigBuildBodyHtml() {
   return ''
     + '<div class="notif-cfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
+    +   '<button type="button" class="notif-cfg-feed-link" id="notif-cfg-feed-link">📋 View Notification Feed</button>'
     +   '<div class="notif-cfg-intro">Choose which alerts reach you. The master switch turns every notification off at once.</div>'
     +   '<div class="notif-cfg-row notif-cfg-master">'
     +     '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '"></button>'
@@ -70,6 +71,9 @@ function _notificationsConfigBuildBodyHtml() {
     +     '.notif-cfg-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin-top: 2px; }'
     +     '.notif-cfg-sub { opacity: 1; transition: opacity 0.2s; }'
     +     '.notif-cfg-sub.is-disabled { opacity: 0.4; pointer-events: none; }'
+    +     '.notif-cfg-feed-link { display: block; width: 100%; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; font-size: 11px; font-weight: 700; text-align: center; background: rgba(6,182,212,0.08); border: 1px solid rgba(6,182,212,0.25); color: #67e8f9; cursor: pointer; transition: all 0.18s ease; font-family: inherit; box-sizing: border-box; }'
+    +     '.notif-cfg-feed-link:hover { background: rgba(6,182,212,0.15); border-color: rgba(6,182,212,0.4); color: #a5f3fc; }'
+    +     '.notif-cfg-feed-link:focus-visible { outline: 2px solid rgba(6,182,212,0.55); outline-offset: 2px; }'
     +     '.pref-switch { position: relative; display: inline-block; width: 44px; height: 24px; border-radius: 999px; padding: 0; margin: 0; flex-shrink: 0; background: rgba(255,255,255,0.06); border: 1px solid var(--border-strong, rgba(255,255,255,0.12)); cursor: pointer; outline: none; vertical-align: middle; transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s; margin-top: 2px; }'
     +     '.pref-switch:hover { border-color: rgba(255,255,255,0.22); }'
     +     '.pref-switch::after { content: \'\'; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #94a3b8; transition: transform 0.25s cubic-bezier(0.4,0,0.2,1), background-color 0.25s, box-shadow 0.25s; pointer-events: none; }'
@@ -95,6 +99,18 @@ function notificationsConfigPanelMount(slotEl) {
     });
   }
   syncSubDisabled((typeof window.globalGetNotificationPrefs === 'function' ? window.globalGetNotificationPrefs().notificationsEnabled : true) !== false);
+
+  // Wire the "View Notification Feed" button
+  var feedLink = slotEl.querySelector('#notif-cfg-feed-link');
+  if (feedLink) {
+    feedLink.addEventListener('click', function () {
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('notification-feed');
+        }
+      } catch (_) {}
+    });
+  }
 
   slotEl.querySelectorAll('.notif-cfg-switch').forEach(function (cb) {
     cb.addEventListener('click', function () {

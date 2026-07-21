@@ -158,6 +158,45 @@ function globalRefreshTopbarData(cfg) {
 }
 
 /**
+ * E.1+ PR-N — Update the notification badge counter on the topbar bell.
+ * Call with a positive number to show a badge, 0 to hide it.
+ * When count increases (new notification), triggers bell shake + badge
+ * pulse animations via CSS classes.
+ */
+function globalUpdateNotificationBadge(count, optPrevCount) {
+  if (typeof document === 'undefined') return;
+  try {
+    var counter = document.getElementById('topbar-notif-counter');
+    var bell = document.getElementById('topbar-notifications');
+    if (!counter) return;
+    var n = (typeof count === 'number' && isFinite(count)) ? Math.max(0, Math.round(count)) : 0;
+    if (n > 0) {
+      var wasZero = (typeof optPrevCount === 'number' ? (optPrevCount <= 0) : (counter.style.display === 'none' || counter.textContent === '0' || counter.textContent === ''));
+      counter.textContent = n > 99 ? '99+' : String(n);
+      counter.style.display = '';
+      counter.style.opacity = '1';
+      // Trigger bell shake + badge pulse on new notification
+      if (wasZero && bell) {
+        bell.classList.remove('notif-bell-shake', 'notif-badge-pulse');
+        // Force reflow so the animation re-triggers
+        void bell.offsetWidth;
+        bell.classList.add('notif-bell-shake', 'notif-badge-pulse');
+        // Remove classes after animation ends so they can re-trigger next time
+        setTimeout(function () {
+          try {
+            bell.classList.remove('notif-bell-shake', 'notif-badge-pulse');
+          } catch (_) {}
+        }, 800);
+      }
+    } else {
+      counter.textContent = '0';
+      counter.style.display = 'none';
+      counter.style.opacity = '0';
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+/**
  * Apply the tier CSS classes (mode-pro/mode-basic) to body and shell elements
  * based on mock scenario override or stored user tier settings.
  */
@@ -526,6 +565,10 @@ function globalMountTopbar(container) {
         <button type="button" class="topbar-loc-badge" id="topbar-location" title="Set home base" aria-label="Set home base" style="display:none">
           <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
         </button>
+        <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="Notifications" aria-label="Notifications">
+          <span class="topbar-notif-bell" aria-hidden="true">🔔</span>
+          <span class="topbar-notif-counter" id="topbar-notif-counter" aria-hidden="true">0</span>
+        </button>
         <span class="topbar-sync" id="topbar-sync" title="Last sync" style="display:none">
           <span data-i18n="shell.topbar.synced">synced</span> <span data-i18n="shell.topbar.justNow">just now</span>
         </span>
@@ -745,6 +788,36 @@ function globalMountTopbar(container) {
       } catch (_) { /* best-effort: don't break mount if DOM odd */ }
     }
   } catch (_) { /* swallow */ }
+  // ── E.1+ PR-N — Notification bell click handler ────────────────────
+  // Opens the notification feed panel in the right inspector.
+  // Also resets the badge counter (acknowledgement).
+  try {
+    var notifEl = container.querySelector('#topbar-notifications');
+    if (notifEl && notifEl.getAttribute('data-td-notif-wired') !== 'true') {
+      var _openNotifPanel = function () {
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('notification-feed');
+          }
+        } catch (_) { /* fall through */ }
+        // Reset badge counter via NotificationCenter (keeps _pendingCount in sync)
+        try {
+          if (window.NotificationCenter && typeof window.NotificationCenter.dismissAll === 'function') {
+            window.NotificationCenter.dismissAll();
+          } else if (typeof window.globalUpdateNotificationBadge === 'function') {
+            window.globalUpdateNotificationBadge(0);
+          }
+        } catch (_) { /* best-effort */ }
+      };
+      notifEl.addEventListener('click', _openNotifPanel);
+      notifEl.addEventListener('keydown', function (ev) {
+        if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        ev.preventDefault();
+        _openNotifPanel();
+      });
+      notifEl.setAttribute('data-td-notif-wired', 'true');
+    }
+  } catch (_) { /* best-effort */ }
 }
 
 /**
@@ -1047,5 +1120,6 @@ if (typeof window !== 'undefined') {
   window.globalMountTopbar = globalMountTopbar;
   window.globalMountFooter = globalMountFooter;
   window.globalRefreshTopbarData = globalRefreshTopbarData;
+  window.globalUpdateNotificationBadge = globalUpdateNotificationBadge;
   window._computeSunTimes = _computeSunTimes;  // NOAA solar calculator for runtime use
 }

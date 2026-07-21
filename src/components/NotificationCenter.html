@@ -69,6 +69,71 @@
   const REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
   const REMINDER_DEFAULT_CHECK_INTERVAL_MS = 30 * 60 * 1000; // 30 min
 
+  // ── Pending badge counter ──────────────────────────────────────────
+  // Tracks how many notifications have been sent since the user last
+  // acknowledged them (via the topbar bell click). Incremented on every
+  // successful _send(). Reset by dismissAll() or bell click.
+  var _pendingCount = 0;
+
+  // _syncBadge — push the pending count to the topbar bell badge.
+  // Safe to call even before the topbar is mounted (querySelector
+  // returns null, try/catch swallows it).
+  function _syncBadge() {
+    try {
+      if (typeof window.globalUpdateNotificationBadge === 'function') {
+        window.globalUpdateNotificationBadge(_pendingCount);
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  // ── In-app feed logging ────────────────────────────────────────────
+  // Logs every notification to the in-app feed panel (regardless of
+  // whether the browser Notification API succeeded).
+  function _logToFeed(type, id, title, body, source) {
+    try {
+      if (window.NotificationFeed && typeof window.NotificationFeed.log === 'function') {
+        window.NotificationFeed.log(type, title, body, null, source || 'in-app');
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  // ── Chime sound (Web Audio API) ────────────────────────────────────
+  // Plays a short pleasant chime when a notification arrives. No external
+  // files needed — uses the AudioContext oscillator.
+  function _playChime() {
+    try {
+      if (typeof window === 'undefined') return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = new AC();
+      // Two-tone ascending chime (C5 → E5)
+      var now = ctx.currentTime;
+      var gain = ctx.createGain();
+      gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+      var osc1 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.value = 523.25; // C5
+      osc1.connect(gain);
+      osc1.start(now);
+      osc1.stop(now + 0.15);
+
+      var osc2 = ctx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.value = 659.25; // E5
+      osc2.connect(gain);
+      osc2.start(now + 0.12);
+      osc2.stop(now + 0.4);
+
+      // Cleanup after 1s
+      setTimeout(function () {
+        try { ctx.close(); } catch (_) {}
+      }, 1000);
+    } catch (_) { /* AudioContext may not be available */ }
+  }
+
   // Notification-type definitions. Keeping these in one place makes it
   // trivial to add a new type without touching the shared dispatch path.
   // Each entry maps to:
@@ -222,6 +287,10 @@
   // was actually displayed, false otherwise. Optional `force` bypasses
   // dedup (the prefs UI uses this on first opt-in to immediately request
   // permission).
+  //
+  // In-app fallback: when browser Notification permission is denied or
+  // unavailable, we log the notification to the in-app feed + show a
+  // toast so the user doesn't miss critical information.
   function _send(type, id, title, body, opts) {
     opts = opts || {};
     const def = NOTIFICATION_TYPES[type];
@@ -233,15 +302,41 @@
     if (!_isPrefEnabled(type)) return false;
     if (!opts.force && id && _wasNotified(type, id, def.dedupTtlMs)) return false;
     if (typeof window.globalSendBrowserNotification !== 'function') return false;
-    if (!('Notification' in window)) return false;
-    if (Notification.permission === 'denied') return false;
+
+    // ── Play chime sound (always, even for in-app fallback) ───
+    _playChime();
+
+    // ── In-app fallback helper ─────────────────────────────────
+    function _doInAppFallback() {
+      _pendingCount++;
+      _syncBadge();
+      _logToFeed(type, id, title, body, 'in-app');
+      try {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('🔔 ' + title, 'info', 5000);
+        }
+      } catch (_) {}
+    }
+
+    if (!('Notification' in window)) {
+      _doInAppFallback();
+      return false;
+    }
+    if (Notification.permission === 'denied') {
+      _doInAppFallback();
+      return false;
+    }
     if (Notification.permission === 'granted') {
       try {
         new Notification(title, { body: body });
         if (id) _markNotified(type, id);
+        _pendingCount++;
+        _syncBadge();
+        _logToFeed(type, id, title, body, 'browser');
         return true;
       } catch (e) {
         console.warn('[NotificationCenter] send failed:', e);
+        _doInAppFallback();
         return false;
       }
     }
@@ -254,9 +349,21 @@
           try {
             new Notification(title, { body: body });
             if (id) _markNotified(type, id);
+            _pendingCount++;
+            _syncBadge();
+            _logToFeed(type, id, title, body, 'browser');
           } catch (e) {
             console.warn('[NotificationCenter] send after grant failed:', e);
+            _logToFeed(type, id, title, body, 'in-app');
           }
+        } else {
+          // User denied the permission request — fall back to in-app
+          _logToFeed(type, id, title, body, 'in-app');
+          try {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('🔔 ' + title, 'info', 5000);
+            }
+          } catch (_) {}
         }
       });
       // Don't mark notified here — if they denied, we want the next
@@ -531,6 +638,28 @@
     try {
       return Notification.requestPermission().then(p => p || 'default');
     } catch (e) { return Promise.resolve('default'); }
+  };
+
+  /**
+   * NotificationCenter.dismissAll()
+   *
+   * Reset the pending notification counter and update the topbar badge.
+   * Called when the user clicks the bell icon or opens the notifications
+   * config panel.
+   */
+  NotificationCenter.dismissAll = function () {
+    _pendingCount = 0;
+    _syncBadge();
+  };
+
+  /**
+   * NotificationCenter.getPendingCount()
+   *
+   * Returns the number of unacknowledged notifications sent since the
+   * last dismissAll() call.
+   */
+  NotificationCenter.getPendingCount = function () {
+    return _pendingCount;
   };
 
   // Expose for tests / inspection
