@@ -20,12 +20,51 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // ─── Badge name/emoji fallback map (for rendering when titleKey isn't resolved) ──
+  var _BADGE_META = {
+    'first_trip':       { name: 'First Steps',       emoji: '🥾', desc: 'Completed your first logged ultralight trip' },
+    'ten_trips':        { name: 'Ten Trips',          emoji: '🔟', desc: 'Completed 10 or more backpacking trips' },
+    'hundred_km':       { name: 'Century Club',       emoji: '💯', desc: 'Covered 100+ km of total trail distance' },
+    'ul_pioneer':       { name: 'UL Pioneer',         emoji: '⚡', desc: 'Achieved a base weight under 4.5 kg' },
+    'pathfinder':       { name: 'Pathfinder',         emoji: '🧭', desc: 'Completed 5 or more backpacking trips' },
+    'multi_day':        { name: 'Multi-Day',          emoji: '🌙', desc: 'Completed an overnight or multi-day trip' },
+    'storm_watcher':    { name: 'Storm Watcher',      emoji: '⛈️', desc: 'Hiked through adverse weather conditions' },
+    'pioneer':          { name: 'Pioneer',            emoji: '🏆', desc: 'Completed 25 or more backpacking trips' },
+    'five_hundred_km':  { name: '500km Thru-Hiker',   emoji: '👑', desc: 'Covered 500+ km of total trail distance' },
+    'summit_master':    { name: 'Summit Master',      emoji: '⛰️', desc: 'Gained over 1,000m elevation on a single trip' },
+    'year_round':       { name: 'Year-Round Hiker',   emoji: '📅', desc: 'Hiked in 4 or more distinct months of the year' },
+    'legend':           { name: 'Legend',             emoji: '👑', desc: 'Earned all other achievements' }
+  };
+
+  /** Build empty-state badges (all earned: false) from AchievementRepository.BADGE_RULES */
+  function _emptyBadges() {
+    var rules = null;
+    try {
+      if (typeof window !== 'undefined' && window.AchievementRepository && window.AchievementRepository.BADGE_RULES) {
+        rules = window.AchievementRepository.BADGE_RULES;
+      }
+    } catch (_) {}
+    if (Array.isArray(rules) && rules.length > 0) {
+      return rules.map(function (r) {
+        var meta = _BADGE_META[r.id] || {};
+        return { id: r.id, name: meta.name || r.id, emoji: meta.emoji || r.emoji || '🔒', desc: meta.desc || '', earned: false, earnedAt: null };
+      });
+    }
+    // Ultra-fallback if repository not available
+    var defaultIds = ['first_trip','ten_trips','hundred_km','ul_pioneer','pathfinder','multi_day','storm_watcher','pioneer','five_hundred_km','summit_master','year_round','legend'];
+    return defaultIds.map(function (id) {
+      var meta = _BADGE_META[id] || {};
+      return { id: id, name: meta.name || id, emoji: meta.emoji || '🔒', desc: meta.desc || '', earned: false, earnedAt: null };
+    });
+  }
+
   function _readStats() {
     var tripsCount = 0, totalDistance = 0, totalElevation = 0, longestTrip = 0, avgBaseWeight = 4.2;
     var activeSince = null, level = 'Trailblazer';
 
     var monthlyDist = [0, 0, 0, 0, 0, 0, 0];
     var monthlyElev = [0, 0, 0, 0, 0, 0, 0];
+    var hasData = false;
 
     // Read real lifetime stats from UserStatsRepository
     if (typeof window !== 'undefined' && window.UserStatsRepository) {
@@ -39,6 +78,7 @@
           if (data.avgBaseWeight) avgBaseWeight = data.avgBaseWeight;
           if (data.level) level = data.level;
           if (data.activeSince) activeSince = data.activeSince;
+          if (tripsCount > 0) hasData = true;
         }
       } catch (_) {}
     }
@@ -48,12 +88,13 @@
       try {
         var logs = window.TripLogsRepository.getAll();
         if (Array.isArray(logs) && logs.length > 0) {
+          hasData = true;
           if (!tripsCount) tripsCount = logs.length;
           var calcKm = 0, calcElev = 0;
           for (var i = 0; i < logs.length; i++) {
             var lg = logs[i];
             var km = (typeof lg.km === 'number') ? lg.km : (typeof lg.distanceKm === 'number' ? lg.distanceKm : 0);
-            var elev = (typeof lg.elevationGain === 'number') ? lg.elevationGain : (typeof lg.elevation === 'number' ? lg.elevation : 0);
+            var elev = (typeof lg.elevationGain === 'number') ? lg.elevationGain : (typeof lg.elev === 'number' ? lg.elev : (typeof lg.elevation === 'number' ? lg.elevation : 0));
             calcKm += km;
             calcElev += elev;
             if (km > longestTrip) longestTrip = km;
@@ -71,15 +112,8 @@
       } catch (_) {}
     }
 
-    // Default sample fallback if no trips logged yet
-    var hasMonthlyData = monthlyDist.some(function (v) { return v > 0; });
-    if (!hasMonthlyData) {
-      monthlyDist = [18, 34, 42, 68, 85, 92, 45];
-      monthlyElev = [240, 480, 620, 950, 1100, 1260, 500];
-      if (!totalDistance) totalDistance = 384;
-      if (!totalElevation) totalElevation = 4650;
-      if (!tripsCount) tripsCount = 12;
-    }
+    // No fake sample data fallback — when hasData is false, charts render
+    // an empty state. The numbers here are real or zero.
 
     return {
       tripsCount: tripsCount,
@@ -90,7 +124,8 @@
       activeSince: activeSince || '2024-01-01',
       level: level,
       monthlyDistance: monthlyDist,
-      monthlyElevation: monthlyElev
+      monthlyElevation: monthlyElev,
+      hasData: hasData
     };
   }
 
@@ -98,19 +133,18 @@
     if (typeof window !== 'undefined' && window.AchievementRepository) {
       try {
         var badges = window.AchievementRepository.getAll();
-        if (Array.isArray(badges) && badges.length > 0) return badges;
+        if (Array.isArray(badges) && badges.length > 0) {
+          // Map repo badges (which have titleKey) to include name + desc for rendering
+          return badges.map(function (b) {
+            if (b.name) return b; // already has display fields
+            var meta = _BADGE_META[b.id] || {};
+            return { id: b.id, name: meta.name || b.id, emoji: meta.emoji || b.emoji || '🔒', desc: meta.desc || '', earned: b.earned, earnedAt: b.earnedAt, date: b.earnedAt };
+          });
+        }
       } catch (_) {}
     }
-    return [
-      { id: 'first_step', name: 'First Steps', emoji: '🥾', desc: 'Completed your first logged ultralight trip', earned: true, date: '2024-02-10' },
-      { id: 'sub_5kg', name: 'Sub-5kg Master', emoji: '🪶', desc: 'Achieved a base weight under 5.0 kg', earned: true, date: '2024-03-15' },
-      { id: 'century', name: 'Century Club', emoji: '🏔️', desc: 'Covered 100+ km of total trail distance', earned: true, date: '2024-04-20' },
-      { id: 'skywalker', name: 'Sky Walker', emoji: '🌌', desc: 'Completed a trip during a New Moon dark sky window', earned: true, date: '2024-05-12' },
-      { id: 'summit_pusher', name: 'Summit Pusher', emoji: '⛰️', desc: 'Gained over 3,000m total elevation gain', earned: true, date: '2024-06-01' },
-      { id: 'weather_proof', name: 'Weather Proof', emoji: '⛈️', desc: 'Hiked through adverse weather forecast conditions', earned: true, date: '2024-06-18' },
-      { id: 'legend_500', name: '500km Thru-Hiker', emoji: '👑', desc: 'Cover 500 total kilometers on trail', earned: false, progress: 76 },
-      { id: 'alpine_goat', name: 'Alpine Goat', emoji: '🐐', desc: 'Reach 10,000m accumulated elevation gain', earned: false, progress: 46 }
-    ];
+    // Empty fallback — all badges locked, no fake earned data
+    return _emptyBadges();
   }
 
   /** Render SVG Distance Trend Line Chart */
@@ -189,12 +223,63 @@
     return svg;
   }
 
+  /** Find the nearest unlockable badge — unearned badge closest to its threshold. */
+  function _findNearestUnlock(badges, stats) {
+    if (!badges || !stats) return null;
+    var best = null, bestProgress = -1;
+    // Threshold map: for each badge, how many trips / km needed?
+    var thresholds = {
+      'first_trip':      { type: 'trips', target: 1,    label: 'first trip' },
+      'pathfinder':      { type: 'trips', target: 5,    label: '5 trips' },
+      'ten_trips':       { type: 'trips', target: 10,   label: '10 trips' },
+      'pioneer':         { type: 'trips', target: 25,   label: '25 trips' },
+      'hundred_km':      { type: 'km',    target: 100,  label: '100 km' },
+      'five_hundred_km': { type: 'km',    target: 500,  label: '500 km' }
+    };
+    for (var i = 0; i < badges.length; i++) {
+      var b = badges[i];
+      if (b.earned) continue;
+      var t = thresholds[b.id];
+      if (!t) continue;
+      var progress = 0;
+      if (t.type === 'trips' && stats.tripsCount < t.target) {
+        progress = stats.tripsCount / t.target;
+      } else if (t.type === 'km' && stats.totalDistance < t.target) {
+        progress = stats.totalDistance / t.target;
+      }
+      if (progress > bestProgress) {
+        bestProgress = progress;
+        best = { badge: b, progress: progress, threshold: t };
+      }
+    }
+    return best;
+  }
+
+  /** Build a human-readable "nearest unlock" string */
+  function _nearestUnlockHtml(nearest) {
+    if (!nearest) return '';
+    var b = nearest.badge;
+    var t = nearest.threshold;
+    var remaining = 0;
+    if (t.type === 'trips') remaining = Math.max(0, t.target - (nearest._statsTrips || 0));
+    else remaining = Math.max(0, t.target - (nearest._statsDist || 0));
+    var label = remaining + ' ' + (t.type === 'trips' ? 'more trip' + (remaining !== 1 ? 's' : '') : 'more km') + ' to unlock ' + (b.name || b.id);
+    var pct = Math.min(99, Math.round(nearest.progress * 100));
+    return '<div style="background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:10px 14px;margin:0 20px 14px;">'
+      + '<div style="font-size:10px;font-weight:700;color:#67e8f9;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;">🔜 Next Achievement</div>'
+      + '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(label) + '</div>'
+      + '<div style="margin-top:6px;height:4px;border-radius:2px;background:rgba(255,255,255,0.08);overflow:hidden;">'
+      +   '<div style="height:100%;width:' + pct + '%;border-radius:2px;background:linear-gradient(90deg,#06b6d4,#67e8f9);transition:width 0.4s;"></div>'
+      + '</div>'
+      + '</div>';
+  }
+
   /** Open detail subpanel for an achievement badge */
   function _openBadgeDetailSubpanel(badgeObj) {
     if (!badgeObj) return;
     var title = badgeObj.name || badgeObj.id;
     var emoji = badgeObj.emoji || '🏅';
-    var statusText = badgeObj.earned ? ('Unlocked on ' + (badgeObj.date || '2024')) : ('In Progress (' + (badgeObj.progress || 0) + '%)');
+    var statusText = badgeObj.earned ? ('Unlocked on ' + (badgeObj.date || badgeObj.earnedAt || '—')) : ('Not yet unlocked');
 
     var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
       + '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
@@ -228,16 +313,16 @@
     for (var i = 0; i < badges.length; i++) {
       if (badges[i].earned) earnedCount++;
     }
-    var totalCount = badges.length || 8;
-    var percent = Math.round((earnedCount / totalCount) * 100);
+    var totalCount = badges.length || 12;
+    var percent = Math.round(totalCount > 0 ? (earnedCount / totalCount) * 100 : 0);
     var level = stats.level || 'Trailblazer';
 
-    // Milestone Targets
-    var nextTripsTarget = stats.tripsCount >= 25 ? 50 : (stats.tripsCount >= 10 ? 25 : 10);
-    var tripsPct = Math.min(100, Math.round((stats.tripsCount / nextTripsTarget) * 100));
-
-    var distTarget = stats.totalDistance >= 500 ? 1000 : 500;
-    var distPct = Math.min(100, Math.round((stats.totalDistance / distTarget) * 100));
+    // Compute nearest unlock for condensed view
+    var nearestUnlock = _findNearestUnlock(badges, stats);
+    if (nearestUnlock) {
+      nearestUnlock._statsTrips = stats.tripsCount;
+      nearestUnlock._statsDist = stats.totalDistance;
+    }
 
     // ── Condensed view ──
     var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">';
@@ -253,6 +338,17 @@
       + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + stats.totalDistance + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Distance km</div></div>'
       + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#f59e0b;font-family:\'Outfit\',sans-serif;">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Avg Base kg</div></div>'
       + '</div></div>';
+
+    // Nearest unlock progress (only if not all badges earned)
+    if (nearestUnlock && earnedCount < totalCount) {
+      html += _nearestUnlockHtml(nearestUnlock);
+    } else if (earnedCount === 0 && !stats.hasData) {
+      html += '<div style="padding:0 20px 14px;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;line-height:1.5;">'
+        +   '<div style="font-size:28px;margin-bottom:6px;">🗺️</div>'
+        +   '<div style="font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:2px;">No trips logged yet</div>'
+        +   '<div>Log your first trip to unlock achievements and see lifetime stats.</div>'
+        + '</div>';
+    }
 
     // Achievement Conic Donut Row
     html += '<div style="padding:0 20px 14px;display:flex;align-items:center;gap:14px;">'

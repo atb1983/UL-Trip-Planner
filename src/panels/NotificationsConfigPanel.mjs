@@ -10,10 +10,16 @@
  * right-side config panel opened from the Notifications tile's "Configure"
  * button.
  *
+ * Reads from the catalogs's NOTIFICATION_TYPE_MAP (compiled from
+ * plugin-surfaces.json5) so new notification types added to any plugin
+ * entry automatically appear here without code changes. Types are grouped
+ * by their owning plugin, showing the plugin's icon + label as a section
+ * header.
+ *
  * Writes the SAME localStorage contract the rest of the app reads via
  * window.globalGetNotificationPrefs() / globalSetNotificationPref() — so no
  * callers elsewhere need to change. The master switch (notificationsEnabled)
- * gates the three sub-toggles, mirroring the legacy footer behaviour.
+ * gates all sub-toggles, mirroring the legacy footer behaviour.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js
@@ -21,35 +27,163 @@
 
 var NOTIFICATIONS_CONFIG_PANEL_ID = 'notifications-config';
 
-var _NOTIFICATIONS_SOURCES = [
-  { key: 'celestialNearby', icon: '🔭', title: 'Celestial events', desc: 'Highlight when a notable event lines up with a Favourite Location within ±7 days.' },
-  { key: 'weatherAdvisory', icon: '⛈️', title: 'Weather advisories', desc: "Critical advisories for the locations you're actively planning to." },
-  { key: 'savedDayWindow',  icon: '📅', title: 'Trip-day reminders', desc: 'Send a 24h reminder before any archived trip date.' }
-];
+// ── Fallback type map if the catalog hasn't loaded yet ────────────────
+var _FALLBACK_NOTIF_MAP = {
+  'severeWeather':  { type: 'severeWeather',  label: 'Severe weather alerts',       icon: '⛈️', desc: 'High wind, heavy rain, or storm warnings during your trip.', tier: 'basic', defaultOn: true },
+  'tempExtreme':    { type: 'tempExtreme',    label: 'Temperature extremes',        icon: '🌡️', desc: 'Feels-like temps below freezing or above heat thresholds.', tier: 'basic', defaultOn: true },
+  'freezeWatch':    { type: 'freezeWatch',    label: 'Freeze warnings',             icon: '🥶',  desc: 'Overnight low below freezing during your trip.', tier: 'pro', defaultOn: true },
+  'precipitation':  { type: 'precipitation',  label: 'Rain/snow likelihood',        icon: '🌧️', desc: 'Precipitation probability > 70% during active mission hours.', tier: 'basic', defaultOn: true },
+  'lightningRisk':  { type: 'lightningRisk',  label: 'Lightning risk',              icon: '⚡', desc: 'Thunderstorm probability > 40% near exposed terrain.', tier: 'pro', defaultOn: false },
+  'calorieDeficit': { type: 'calorieDeficit', label: 'Calorie deficit risk',        icon: '🍫', desc: 'Packed calories < 80% of estimated burn for trip duration.', tier: 'basic', defaultOn: true },
+  'hydrationShort': { type: 'hydrationShort', label: 'Water shortage risk',         icon: '💧', desc: 'Insufficient water sources confirmed for planned itinerary.', tier: 'basic', defaultOn: true },
+  'tripDay':        { type: 'tripDay',        label: 'Trip-day reminders',          icon: '📅', desc: '24h reminder before any archived trip date.', tier: 'pro', defaultOn: true },
+  'tripReady':      { type: 'tripReady',      label: 'Trip ready',                  icon: '🎒', desc: 'When a trip is locked and deployed.', tier: 'pro', defaultOn: true },
+  'missionComplete':{ type: 'missionComplete',label: 'Mission complete',            icon: '🏁', desc: 'When a trip is marked complete.', tier: 'pro', defaultOn: true },
+  'neoApproach':    { type: 'neoApproach',    label: 'NEO approaches',              icon: '☄️', desc: 'Near-Earth objects passing within 10 lunar distances.', tier: 'pro', defaultOn: false },
+  'meteorShower':   { type: 'meteorShower',   label: 'Meteor shower peaks',         icon: '🌠', desc: 'Peak meteor shower activity during your trip window.', tier: 'pro', defaultOn: false },
+  'tacticAdvice':   { type: 'tacticAdvice',   label: 'Safety insights',             icon: '💡', desc: 'Critical safety or tactical advice from the WarningService.', tier: 'basic', defaultOn: true },
+  'gearMissingEssential': { type: 'gearMissingEssential', label: 'Missing essential gear', icon: '🎒', desc: 'Trip requires essential item not in your packing list.', tier: 'pro', defaultOn: true },
+  'milestone':      { type: 'milestone',      label: 'Trip milestones',             icon: '🏆', desc: 'Cross a milestone (10 trips, 500 km, 50 nights, etc.).', tier: 'pro', defaultOn: true },
+  'pitchWind':      { type: 'pitchWind',      label: 'Windy camp alerts',           icon: '💨', desc: 'Wind speeds > 25 km/h at camp time at your campsite elevation.', tier: 'pro', defaultOn: true },
+  'pitchCold':      { type: 'pitchCold',      label: 'Cold camp warnings',          icon: '🥶', desc: 'Sunset temperature below your sleep system comfort rating.', tier: 'pro', defaultOn: true },
+  'trailClosure':   { type: 'trailClosure',   label: 'Trail closures',              icon: '🚧', desc: 'Trail/area closures near your planned route.', tier: 'pro', defaultOn: true }
+};
+
+// ── Grouped plugin order for rendering ───────────────────────────────
+var _PLUGIN_RENDER_ORDER = {
+  'system':     0,
+  'weather':    1,
+  'celestial':  2,
+  'lunar':      3,
+  'map':        4,
+  'gearInventory': 5,
+  'insights':   6,
+  'pitch':      7,
+  'nutrition':  8,
+  'lifetime':   9,
+  'network':    10,
+  'notifications': 11
+};
+
+// ── Resolve the notification type map (catalog → fallback) ───────────
+function _getNotifMap() {
+  if (typeof window.NOTIFICATION_TYPE_MAP === 'object' && window.NOTIFICATION_TYPE_MAP !== null) {
+    return window.NOTIFICATION_TYPE_MAP;
+  }
+  return _FALLBACK_NOTIF_MAP;
+}
+
+// ── Resolve the plugin list (catalog → built-in fallback) ────────────
+function _getPluginMap() {
+  if (typeof window.pluginList === 'object' && window.pluginList !== null && typeof window.pluginList.forEach === 'function') {
+    var map = {};
+    window.pluginList.forEach(function (p) { map[p.id] = p; });
+    return map;
+  }
+  // Minimal fallback for the known plugin IDs
+  return {
+    'system':        { id: 'system',        label: 'System Core',           icon: '🔧' },
+    'weather':       { id: 'weather',       label: 'Detailed Forecast',     icon: '🌤️' },
+    'celestial':     { id: 'celestial',     label: 'Celestial Outlook',     icon: '🔭' },
+    'lunar':         { id: 'lunar',         label: 'Lunar Forecast',        icon: '🌙' },
+    'sky':           { id: 'sky',           label: 'Sky Map',               icon: '🌌' },
+    'map':           { id: 'map',           label: 'In-App Map',            icon: '🗺️' },
+    'gearInventory': { id: 'gearInventory', label: 'Gear Inventory',        icon: '📦' },
+    'insights':      { id: 'insights',      label: 'Trip Insights',         icon: '🛡️' },
+    'pitch':         { id: 'pitch',         label: 'Pitch Guide',           icon: '🏕️' },
+    'nutrition':     { id: 'nutrition',     label: 'Nutrition & Hydration', icon: '🍎' },
+    'lifetime':      { id: 'lifetime',      label: 'Lifetime Metrics',      icon: '📊' },
+    'network':       { id: 'network',       label: 'Network Control',       icon: '📡' },
+    'notifications': { id: 'notifications', label: 'Notifications',         icon: '🔔' }
+  };
+}
+
+// ── Build plugin-grouped notification sections ───────────────────────
+function _buildGroupedSections() {
+  var notifMap = _getNotifMap();
+  var pluginMap = _getPluginMap();
+
+  // Collect types by pluginId
+  var groups = {};
+  for (var typeKey in notifMap) {
+    if (!notifMap.hasOwnProperty(typeKey)) continue;
+    var def = notifMap[typeKey];
+    var pid = def.pluginId || 'notifications';
+    if (!groups[pid]) groups[pid] = [];
+    groups[pid].push(def);
+  }
+
+  // Build an ordered list of plugin IDs that have notifications
+  var ordered = [];
+  for (var pid in groups) {
+    if (!groups.hasOwnProperty(pid)) continue;
+    ordered.push(pid);
+  }
+  // Sort by render order (unknown plugins go last)
+  ordered.sort(function (a, b) {
+    var oa = _PLUGIN_RENDER_ORDER[a] !== undefined ? _PLUGIN_RENDER_ORDER[a] : 99;
+    var ob = _PLUGIN_RENDER_ORDER[b] !== undefined ? _PLUGIN_RENDER_ORDER[b] : 99;
+    return oa - ob;
+  });
+
+  return { groups: groups, ordered: ordered, pluginMap: pluginMap };
+}
 
 function _notificationsConfigBuildBodyHtml() {
-  var prefs = (typeof window.globalGetNotificationPrefs === 'function')
-    ? window.globalGetNotificationPrefs()
-    : { notificationsEnabled: true, celestialNearby: true, weatherAdvisory: true, savedDayWindow: true };
+  var prefs = {};
+  try {
+    if (typeof window.globalGetNotificationPrefs === 'function') {
+      prefs = window.globalGetNotificationPrefs() || {};
+    }
+  } catch (_) {}
   var masterOn = prefs.notificationsEnabled !== false;
 
-  var rows = _NOTIFICATIONS_SOURCES.map(function (item) {
-    var on = prefs[item.key] !== false;
-    return ''
-      + '<div class="notif-cfg-row">'
-      +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="' + item.key + '" aria-checked="' + (on ? 'true' : 'false') + '"' + (masterOn ? '' : ' disabled') + '></button>'
-      +   '<div class="notif-cfg-body">'
-      +     '<div class="notif-cfg-title">' + item.icon + ' ' + item.title + '</div>'
-      +     '<div class="notif-cfg-desc">' + item.desc + '</div>'
-      +   '</div>'
-      + '</div>';
-  }).join('');
+  var grouped = _buildGroupedSections();
+
+  // Build HTML for each plugin group
+  var sectionsHtml = '';
+  grouped.ordered.forEach(function (pid) {
+    var types = grouped.groups[pid];
+    if (!types || types.length === 0) return;
+
+    var plugin = grouped.pluginMap[pid] || { label: pid, icon: '🔔' };
+    var tierBadge = '';
+    // Show tier badge for non-system plugins
+    var firstDef = types[0];
+    if (firstDef && firstDef.tier && firstDef.tier !== 'system') {
+      tierBadge = '<span class="notif-cfg-tier">' + (firstDef.tier === 'pro' ? 'PRO' : '') + '</span>';
+    }
+
+    var sectionHtml = ''
+      + '<div class="notif-cfg-group">'
+      +   '<div class="notif-cfg-plugin-header">'
+      +     '<span class="notif-cfg-plugin-icon">' + (plugin.icon || '🔔') + '</span>'
+      +     '<span class="notif-cfg-plugin-name">' + (plugin.label || pid) + '</span>'
+      +     tierBadge
+      +   '</div>';
+
+    types.forEach(function (def) {
+      var prefKey = 'notif_' + def.type;
+      var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
+      sectionHtml += ''
+        + '<div class="notif-cfg-row">'
+        +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="' + prefKey + '" aria-checked="' + (on ? 'true' : 'false') + '"' + (masterOn ? '' : ' disabled') + '></button>'
+        +   '<div class="notif-cfg-body">'
+        +     '<div class="notif-cfg-title">' + (def.icon || '🔔') + ' ' + def.label + '</div>'
+        +     '<div class="notif-cfg-desc">' + (def.desc || '') + '</div>'
+        +   '</div>'
+        + '</div>';
+    });
+
+    sectionHtml += '</div>'; // close group
+    sectionsHtml += sectionHtml;
+  });
 
   return ''
     + '<div class="notif-cfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
     +   '<button type="button" class="notif-cfg-feed-link" id="notif-cfg-feed-link">📋 View Notification Feed</button>'
-    +   '<div class="notif-cfg-intro">Choose which alerts reach you. The master switch turns every notification off at once.</div>'
+    +   '<div class="notif-cfg-intro">Choose which alerts reach you. The master switch turns every notification off at once. Notifications are grouped by the plugin that owns them — disabling a plugin also disables its notifications.</div>'
     +   '<div class="notif-cfg-row notif-cfg-master">'
     +     '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '"></button>'
     +     '<div class="notif-cfg-body">'
@@ -57,13 +191,18 @@ function _notificationsConfigBuildBodyHtml() {
     +       '<div class="notif-cfg-desc">Master switch for all browser notifications. Your browser must allow notifications for this to work.</div>'
     +     '</div>'
     +   '</div>'
-    +   '<div class="notif-cfg-sub">' + rows + '</div>'
+    +   '<div class="notif-cfg-sub">' + sectionsHtml + '</div>'
     +   '<style>'
     +     '.notif-cfg { padding: 4px 2px 8px; color: var(--text-primary, #f8fafc); }'
     +     '.cfg-save-badge { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); transition: opacity 0.25s; }'
     +     '.cfg-save-badge[data-state="saved"] { background: rgba(16,185,129,0.15); color: #10b981; border-color: rgba(16,185,129,0.3); }'
     +     '.cfg-save-badge[hidden] { display: none; }'
     +     '.notif-cfg-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 12px; }'
+    +     '.notif-cfg-group { margin-bottom: 14px; }'
+    +     '.notif-cfg-plugin-header { display: flex; align-items: center; gap: 8px; padding: 6px 14px 8px; font-family: \'Outfit\', sans-serif; font-size: 12px; font-weight: 800; color: var(--text-secondary, #94a3b8); letter-spacing: 0.01em; }'
+    +     '.notif-cfg-plugin-icon { font-size: 15px; line-height: 1; }'
+    +     '.notif-cfg-plugin-name { flex: 1; text-transform: uppercase; letter-spacing: 0.06em; }'
+    +     '.notif-cfg-tier { font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 4px; background: rgba(246,211,101,0.12); color: #f6d365; letter-spacing: 0.08em; }'
     +     '.notif-cfg-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 8px; }'
     +     '.notif-cfg-master { background: rgba(6,182,212,0.06); border-color: rgba(6,182,212,0.18); }'
     +     '.notif-cfg-body { flex: 1; min-width: 0; }'
