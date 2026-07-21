@@ -997,8 +997,10 @@
   function globalSetForecastSource(val) {
     _updateSelection('#forecast-opts', val, 'logic-in');
     const isMock = val === 'mock';
-    document.getElementById('mock-scenario-box').classList.toggle('hidden', !isMock);
-    document.getElementById('location-setup-group').classList.toggle('hidden', isMock);
+    const mockBox = document.getElementById('mock-scenario-box');
+    if (mockBox) mockBox.classList.toggle('hidden', !isMock);
+    const locGroup = document.getElementById('location-setup-group');
+    if (locGroup) locGroup.classList.toggle('hidden', isMock);
     if (typeof globalUpdateSetupHeader === 'function') globalUpdateSetupHeader(1);
   }
   window.globalSetForecastSource = globalSetForecastSource;

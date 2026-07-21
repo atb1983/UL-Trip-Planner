@@ -232,16 +232,25 @@ window.addEventListener('load', function() {
   const savedVersion = localStorage.getItem('app_deployment_version');
   if (savedVersion && savedVersion !== CLIENT_VERSION_ID) {
     console.warn(`> [SYSTEM] Update detected: ${savedVersion} -> ${CLIENT_VERSION_ID}. Purging stale cache...`);
-    // Storage.mission.clearLastApiResult(); // Keep lastApiResult to preserve drafted trip across versions, acknowledging potential for minor inconsistencies.
+    // Write the new version BEFORE clearing caches so globalHardReset()
+    // doesn't lose it (localStorage.clear() is the first step).
     localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
 
     if (typeof globalShowToast === 'function') {
-      globalShowToast("NEW UPDATE AVAILABLE: Synchronizing latest optimizations...", "ready", 5000);
+      globalShowToast("NEW UPDATE AVAILABLE: Clearing stale cache & reloading...", "ready", 5000);
     }
 
-    setTimeout(() => {
-      location.reload(true); // Force hard reload from server
-    }, 1500);
+    // Delegate to globalHardReset() (SystemController.html) — shared cache-
+    // clearing logic: localStorage, sessionStorage, IndexedDB, service workers,
+    // Cache API, then location.reload(true).
+    if (typeof globalHardReset === 'function') {
+      globalHardReset();
+    } else {
+      // Fallback if SystemController hasn't loaded yet (race condition safety).
+      localStorage.clear();
+      sessionStorage.clear();
+      setTimeout(function () { location.reload(true); }, 1500);
+    }
     return;
   }
   localStorage.setItem('app_deployment_version', CLIENT_VERSION_ID);
@@ -541,9 +550,11 @@ window.addEventListener('load', function() {
           globalSetDuration(p.duration || "quick");
           const preferredSleep = localStorage.getItem('preferred_sleep_mode') || p.sleepMode || "comfort";
           globalSetMockScenario(p.mockScenario || "clear");
-          document.getElementById('user-weight-in').value = p.userWeight || 68;
+          const userWeightInput = document.getElementById('user-weight-in');
+          if (userWeightInput) userWeightInput.value = p.userWeight || 68;
           globalSetDogComing(p.dogComing === undefined ? false : p.dogComing); // Default to solo (no dog) if no persistence
-          document.getElementById('dog-weight-in').value = p.dogWeight || 8.7;
+          const dogWeightInput = document.getElementById('dog-weight-in');
+          if (dogWeightInput) dogWeightInput.value = p.dogWeight || 8.7;
         }
 
         if (r) {
@@ -634,7 +645,7 @@ window.addEventListener('load', function() {
           globalUpdateActiveMissionBadgeVisibility();
           if (typeof globalRefreshDashboardExtras === 'function') globalRefreshDashboardExtras();
           if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
-          globalGenerateInspiration(!!lastApiResult);
+          if (typeof window.globalGenerateInspiration === 'function') window.globalGenerateInspiration(!!lastApiResult);
           globalRevealAfterLoader(document.getElementById('setup-view'));
         }
         if (locIn && typeof locIn.syncComponentUI === 'function') locIn.syncComponentUI();
@@ -1089,21 +1100,23 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
     }
   }
 
-  const activity = document.getElementById('act-in').value; // No change here
-  const startLoc = document.getElementById('loc-in').value.trim();
+  const activity = document.getElementById('act-in')?.value || 'Walk 🚶';
+  const startLoc = document.getElementById('loc-in')?.value.trim() || '';
   const destLoc = document.getElementById('dest-in')?.value.trim() || '';
   // Ensure userWeight and dogWeight are always valid numbers within expected ranges, falling back to defaults if invalid.
-  const userWeight = parseFloat(document.getElementById('user-weight-in').value);
+  const userWeightRaw = document.getElementById('user-weight-in')?.value;
+  const userWeight = parseFloat(userWeightRaw);
   const finalUserWeight = (isNaN(userWeight) || userWeight < WEIGHT_SETTINGS.USER.MIN || userWeight > WEIGHT_SETTINGS.USER.MAX) ? APP_MISSION_DEFAULTS.USER_WEIGHT : userWeight;
   const adventureTeamEnabled = (typeof window.globalGetUserTier === 'function' ? window.globalGetUserTier() === 'pro' : false) && (localStorage.getItem('plugin_adventureTeam') !== 'false');
-  const dogComing = adventureTeamEnabled && document.getElementById('dog-coming').checked;
-  const dogWeight = adventureTeamEnabled ? parseFloat(document.getElementById('dog-weight-in').value) : APP_MISSION_DEFAULTS.DOG_WEIGHT;
+  const dogComing = adventureTeamEnabled && !!document.getElementById('dog-coming')?.checked;
+  const dogWeightRaw = document.getElementById('dog-weight-in')?.value;
+  const dogWeight = adventureTeamEnabled ? parseFloat(dogWeightRaw) : APP_MISSION_DEFAULTS.DOG_WEIGHT;
   const finalDogWeight = (isNaN(dogWeight) || dogWeight < WEIGHT_SETTINGS.DOG.MIN || dogWeight > WEIGHT_SETTINGS.DOG.MAX) ? APP_MISSION_DEFAULTS.DOG_WEIGHT : dogWeight;
-  const duration = document.getElementById('duration-in').value;
-  const sleepMode = document.getElementById('sleep-mode-in').value || SLEEP_MODE_COMFORT;
-  const weatherMode = document.getElementById('logic-in').value;
-  const startDate = document.getElementById('start-date-in').value;
-  const mockScenario = document.getElementById('mock-scenario-in').value;
+  const duration = document.getElementById('duration-in')?.value || 'quick';
+  const sleepMode = document.getElementById('sleep-mode-in')?.value || SLEEP_MODE_COMFORT;
+  const weatherMode = document.getElementById('logic-in')?.value || 'live';
+  const startDate = document.getElementById('start-date-in')?.value || '0';
+  const mockScenario = document.getElementById('mock-scenario-in')?.value || 'clear';
 
   const weightOverrides = JSON.parse(localStorage.getItem('gear_weight_overrides') || '{}');
   const logicOverrides = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');

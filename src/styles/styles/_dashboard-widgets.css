@@ -293,7 +293,7 @@
     animation: pulse 2.5s infinite;
   }
 
-     scoped to .dashboard-hero (the title + subtitle + brand block
+  /* scoped to .dashboard-hero (the title + subtitle + brand block
      region) only — NOT the full dashboard panel — so the panel
      chrome is already fully painted behind it. The previous
      view-reveal-anim (Phase 60) was removed because it overlapped
@@ -418,7 +418,7 @@
     opacity: 1 !important;
   }
 
-   Dashboard Hero — D.9 PR-N (Details toggle)
+/* Dashboard Hero — D.9 PR-N (Details toggle)
    ════════════════════════════════════════════════════════════════════════════════ */
 .dashboard-chip-toggle {
   cursor: pointer;
@@ -485,7 +485,9 @@
 .dashboard-dropdown-item[hidden] { display: none; }
 
 /* ════════════════════════════════════════════════════════════════════════════════
+   Trip History Widget (THW)
    ════════════════════════════════════════════════════════════════════════════════ */
+.thw-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -608,7 +610,7 @@
 .wx-anim[data-anim="moon"]  { animation: wx-moon-glow 4s ease-in-out infinite; }
 .wx-anim[data-anim="star"]  { animation: wx-star-twinkle 3.5s ease-in-out infinite; }
 
-  * active-trip banner duplicated these under a .dashboard-active-trip-banner
+/* active-trip banner duplicated these under a .dashboard-active-trip-banner
   * scope in DashboardView.html, which drifted from the mockup. They now live
   * here so any component using globalBadge()/globalIconSpan() renders
   * identically. Keep this block in sync with proposal/dashboard_mockup.html. */

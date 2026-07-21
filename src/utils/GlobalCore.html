@@ -1202,6 +1202,7 @@
 
         <div id="error-dev-details" style="${isDev ? '' : 'display:none;'}">
           <div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">File: <span id="error-loc" style="color:#4ade80; font-weight:bold;">${escapeHtml(locTxt)}</span></div>
+          ${r.functionName ? '<div style="font-size:13px; opacity:0.8; margin-bottom: 5px;">Function: <span id="error-fn" style="color:#f59e0b; font-weight:bold;">' + escapeHtml(r.functionName) + '</span></div>' : ''}
           <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Failing Snippet:</div>
           <pre id="error-snippet" style="max-height: 180px; overflow-y: auto;">${escapeHtml(snippetTxt)}</pre>
           <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Full Stack Trace:</div>
@@ -1210,14 +1211,25 @@
 
         <div id="error-dev-buttons" style="${isDev ? 'display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;' : 'display:none;'}">
           <button onclick="globalCopyErrorContext()" style="background:#444; margin:0;">📋 COPY ERROR</button>
-          <button onclick="if(typeof globalClearCache === 'function') globalClearCache()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE &amp; RESET</button>
+          <button onclick="if(typeof globalHardReset === 'function') globalHardReset()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE &amp; RELOAD</button>
           <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
           <button onclick="globalShowReportBugDialog(globalCollectErrorContext())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
         </div>
 
+        <!-- Non-dev toggle: hides technical details by default, reveals on click. -->
+        <div id="error-toggle-details" style="${isDev ? 'display:none;' : 'margin-top:14px;'}">
+          <button onclick="var d=document.getElementById('error-dev-details');var s=document.getElementById('error-source-section');var t=document.getElementById('error-toggle-details');if(d)d.style.display='block';if(s)s.style.display='block';if(t)t.style.display='none';" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:#94a3b8; cursor:pointer; padding:8px 16px; font-size:12px; font-family:inherit; width:100%; margin:0;">🔍 Show Technical Details</button>
+        </div>
         <div id="error-user-buttons" style="${isDev ? 'display:none;' : 'display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;'}">
           <button onclick="globalShowReportBugDialog(globalCollectErrorMessage())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
           <button onclick="location.reload()" style="background:#ff7675; margin:0;">🔄 RELOAD APP</button>
+        </div>
+        <!-- Source-context: resolved synchronously after the overlay mounts.
+             Shows ~5 lines of built-output source around the error line number,
+             plus the extracted function name from the stack trace. -->
+        <div id="error-source-section" style="${isDev ? 'margin-top: 12px;' : 'margin-top: 12px; display:none;'}">
+          <div style="font-size:11px; opacity:0.6; margin-bottom: 5px; text-transform:uppercase; letter-spacing:1px;">Source Context:</div>
+          <pre id="error-source-context" style="max-height: 140px; overflow-y: auto; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 10px; font-size: 11px; color: #94a3b8; font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace; white-space: pre; tab-size: 2;"></pre>
         </div>
       </div>`;
 
@@ -1241,6 +1253,15 @@
       fullscreen: false
     });
 
+    // ── Async source-context resolver ───────────────────────────
+    // Fetch the page source and extract ~5 lines around the error
+    // line number so developers can map built-output :line:col back
+    // to actual code. Runs after the overlay is already visible so
+    // the user sees the error immediately.
+    if (r.lineNumber) {
+      _resolveErrorSourceContext(r.lineNumber);
+    }
+
     if (typeof globalHideLoader === 'function') {
       globalHideLoader({ skipMinDelay: true });
     } else {
@@ -1249,6 +1270,38 @@
     }
   }
   window.globalShowErrorOverlay = globalShowErrorOverlay;
+
+  /**
+   * _resolveErrorSourceContext — synchronous helper that extracts ~5 lines
+   * of source context around the error line number from the current page's
+   * DOM outerHTML. No network request needed (the page is already loaded).
+   * Line numbers may drift by 1-2 from the original built-output source due
+   * to DOM mutations, but for ~5 lines of context it's accurate enough.
+   *
+   * @param {number|string} lineno - The error line number in the built output
+   */
+  function _resolveErrorSourceContext(lineno) {
+    var lineNum = parseInt(lineno, 10);
+    if (!lineNum) return;
+    var preEl = document.getElementById('error-source-context');
+    if (!preEl) return;
+    try {
+      var html = document.documentElement.outerHTML;
+      var lines = html.split('\n');
+      var start = Math.max(0, lineNum - 4);
+      var end = Math.min(lines.length, lineNum + 3);
+      var context = [];
+      for (var i = start; i < end; i++) {
+        var marker = (i + 1 === lineNum) ? '>>> ' : '    ';
+        context.push(marker + (i + 1) + ': ' + (lines[i] || '').substring(0, 120));
+      }
+      preEl.textContent = context.join('\n');
+      preEl.style.color = '#e2e8f0';
+    } catch (_) {
+      preEl.textContent = 'Could not resolve source context.';
+      preEl.style.color = '#64748b';
+    }
+  }
 
   // ── Global uncaught error handlers ────────────────────────────────────────
   // Catches EVERY uncaught JS error + unhandled promise rejection and routes
@@ -1277,15 +1330,43 @@
     if (_isErrorOverlayOpen()) return;
     var err = evt.error || {};
     var msg = (err.message || evt.message || 'Uncaught JS error');
-    // Browsers show getElementById(...) with literal '...' — we can't extract
-    // the ID from the message. The fileName/lineNumber/colNumber in the overlay
-    // are the best locators for null-reference crashes.
+    var stack = err.stack || '';
+    // Extract the first meaningful function name from the stack trace.
+    // Format: "functionName@url:line:col" (Firefox) or "at functionName (url)" (Chrome).
+    // Chrome async traces show "at async functionName (url)" — skip "async"/"new" noise.
+    var functionName = '';
+    var NOISE_TOKENS = { async: true, new: true };
+    if (stack) {
+      var stackLines = stack.split('\n');
+      for (var si = 0; si < stackLines.length; si++) {
+        var line = stackLines[si];
+        var match = line.match(/^\s*at\s+(\S+)\s/);
+        if (!match) match = line.match(/^([^@]+)@/);
+        if (match && match[1]) {
+          var name = match[1];
+          // Chrome async: "at async functionName" → skip "async", capture "functionName"
+          if (NOISE_TOKENS[name]) {
+            var restMatch = line.substring(line.indexOf(name) + name.length).match(/^\s+(\S+)/);
+            if (restMatch && restMatch[1] && !NOISE_TOKENS[restMatch[1]]) {
+              name = restMatch[1];
+            } else {
+              continue; // noise token with no function name after — skip line
+            }
+          }
+          if (name && name !== 'Error' && name.indexOf('http') !== 0 && name.indexOf('Object.') !== 0) {
+            functionName = name;
+            break;
+          }
+        }
+      }
+    }
     globalHandleGlobalError({
       message: msg,
       fileName: evt.filename || '',
       lineNumber: evt.lineno || '',
       colNumber: evt.colno || '',
-      stack: (err.stack || ''),
+      stack: stack,
+      functionName: functionName,
       snippet: (evt.lineno ? 'Line ' + evt.lineno + (evt.colno ? ', col ' + evt.colno : '') : '')
     });
   });

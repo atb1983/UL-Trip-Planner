@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-21T13:21:48.373Z
+  Generated: 2026-07-21T17:22:58.632Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -883,7 +883,7 @@
       border-radius: 6px;
     }
 
-    /* Improved Missing Gear Styling *
+    /* Improved Missing Gear Styling */
     .todo-item.missing-gear { border-left: 4px solid #f39c12; }
     .missing-icon {
       color: #f39c12;
@@ -1457,7 +1457,7 @@
   .hidden { display: none; }
 
     /* Selectable Error Overlay — Phase 50 PR-N: legacy #error-overlay
-       static HTML + 10000-tier z-index have been migrated to the
+       static HTML + 10000-tier z-index have been migrated to the modal. */
     @keyframes modal-slide-in {
       from { transform: translateY(30px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
@@ -1673,61 +1673,53 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 .live-toolbar {
-  \n position: absolute;
-  \n top: -12px;
+  position: absolute;
+  top: -12px;
   right: -12px;
-  \n display: flex;
-  \n gap: var(--spacing-xs, 4px);
-  \n background: var(--bg, hsl(210, 10%, 8%));
-  \n border: 1px solid var(--border);
-  \n border-radius: var(--radius-small, 6px);
-  \n padding: var(--spacing-xs, 4px);
-  \n box-shadow: var(--shadow-light);
-  \n opacity: 0;
-  \n transform: translateY(-4px);
-  \n transition: opacity 0.2s ease, transform 0.2s ease;
-  \n z-index: 1000;
-  \n
+  display: flex;
+  gap: var(--spacing-xs, 4px);
+  background: var(--bg, hsl(210, 10%, 8%));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small, 6px);
+  padding: var(--spacing-xs, 4px);
+  box-shadow: var(--shadow-light);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 1000;
 }
 
-\n[data-live-edit="true"]:hover .live-toolbar {
-  \n opacity: 1;
-  \n transform: translateY(0);
-  \n
+[data-live-edit="true"]:hover .live-toolbar {
+  opacity: 1;
+  transform: translateY(0);
 }
 
-\n.toolbar-btn {
-  \n background: var(--accent);
-  \n color: var(--text-primary);
-  \n border: none;
-  \n border-radius: var(--radius-small);
-  \n width: 28px;
+.toolbar-btn {
+  background: var(--accent);
+  color: var(--text-primary);
+  border: none;
+  border-radius: var(--radius-small);
+  width: 28px;
   height: 28px;
-  \n display: flex;
-  \n align-items: center;
-  \n justify-content: center;
-  \n cursor: pointer;
-  \n transition: transform 0.1s ease;
-  \n
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s ease;
 }
 
-\n.toolbar-btn:hover {
-  \n transform: scale(1.12);
-  \n
+.toolbar-btn:hover {
+  transform: scale(1.12);
 }
 
-\n.editable {
-  \n outline: none;
-  \n
+.editable {
+  outline: none;
 }
 
-\n.editable:focus {
-  \n background: rgba(255, 255, 255, 0.08);
-  \n border-radius: var(--radius-small);
-  \n
+.editable:focus {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-small);
 }
-
-\n
 
 /* ════════════════════════════════════════════════════════════════════════════════
    Trip Designer — Custom activity pack (revealed when "Custom" radio is selected).
@@ -1809,7 +1801,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   color: var(--warning, #f59e0b);
 }
 
-/* ════════════════════════════════════════════════════════════════════════════════
+/* ════════════════════════════════════════════════════════════════════════════════ */
 @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
 
 /* Today's conditions widget (PR-W.1) */
@@ -2329,9 +2321,9 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 <!-- ── mission-card ──────────────────────────────────── -->
 <style>
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-whether `.mission-card-compact` is on or off. The matching
-     rule is mirrored verbatim in public/src/styles/Styles.html (auto-generated
-     static bundle). */
+/* whether .mission-card-compact is on or off. The matching
+   rule is mirrored verbatim in public/src/styles/Styles.html (auto-generated
+   static bundle). */
   .trip-log-history-card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -3092,7 +3084,7 @@ whether `.mission-card-compact` is on or off. The matching
     animation: pulse 2.5s infinite;
   }
 
-     scoped to .dashboard-hero (the title + subtitle + brand block
+  /* scoped to .dashboard-hero (the title + subtitle + brand block
      region) only — NOT the full dashboard panel — so the panel
      chrome is already fully painted behind it. The previous
      view-reveal-anim (Phase 60) was removed because it overlapped
@@ -3217,7 +3209,7 @@ whether `.mission-card-compact` is on or off. The matching
     opacity: 1 !important;
   }
 
-   Dashboard Hero — D.9 PR-N (Details toggle)
+/* Dashboard Hero — D.9 PR-N (Details toggle)
    ════════════════════════════════════════════════════════════════════════════════ */
 .dashboard-chip-toggle {
   cursor: pointer;
@@ -3284,7 +3276,9 @@ whether `.mission-card-compact` is on or off. The matching
 .dashboard-dropdown-item[hidden] { display: none; }
 
 /* ════════════════════════════════════════════════════════════════════════════════
+   Trip History Widget (THW)
    ════════════════════════════════════════════════════════════════════════════════ */
+.thw-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3407,7 +3401,7 @@ whether `.mission-card-compact` is on or off. The matching
 .wx-anim[data-anim="moon"]  { animation: wx-moon-glow 4s ease-in-out infinite; }
 .wx-anim[data-anim="star"]  { animation: wx-star-twinkle 3.5s ease-in-out infinite; }
 
-  * active-trip banner duplicated these under a .dashboard-active-trip-banner
+/* active-trip banner duplicated these under a .dashboard-active-trip-banner
   * scope in DashboardView.html, which drifted from the mockup. They now live
   * here so any component using globalBadge()/globalIconSpan() renders
   * identically. Keep this block in sync with proposal/dashboard_mockup.html. */
@@ -4481,8 +4475,8 @@ whether `.mission-card-compact` is on or off. The matching
 <!-- ── overrides ──────────────────────────────────── -->
 <style>
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-shared-modal stack) + 1 so the inline tooltip sits ABOVE the
-     floating tooltip z-index for the rare overlap case. */
+/* shared-modal stack) + 1 so the inline tooltip sits ABOVE the
+   floating tooltip z-index for the rare overlap case. */
   /* Phase 103 PR-N (2026-07-12) — structural fix for the user-reported
      "bg of the tool tip is smaller" bug. The root cause was the default
      `display: inline` ignoring inline `width: NNNpx` (and padding
@@ -4507,17 +4501,17 @@ shared-modal stack) + 1 so the inline tooltip sits ABOVE the
       pointer-events: none;
       text-transform: uppercase;
     }
-       canonical shared-modal subsystem (see src/components/Error.html
-       docstring + js/shared-modal/core.mjs). The mount z-index is
-       derived from the modal's stack position (100040 base + stack
-       index per Phase 51 PR-N10). The legacy rules below remain
-       harmless dead-CSS for any tooling that still grep-searches the
-       10000-tier; the live UI no longer paints them. The .error-box
-       wrapper class is still USED as a sub-wrapper inside the
-       smc-server-error modal body — it gives the developer-bucket
-       <pre> blocks their red-on-black formatter. Keep `.error-box`
-       and `.error-box pre` rules as the live styling contract; only
-       the `#error-overlay` rule is purely historical. */
+/* canonical shared-modal subsystem (see src/components/Error.html
+   docstring + js/shared-modal/core.mjs). The mount z-index is
+   derived from the modal's stack position (100040 base + stack
+   index per Phase 51 PR-N10). The legacy rules below remain
+   harmless dead-CSS for any tooling that still grep-searches the
+   10000-tier; the live UI no longer paints them. The .error-box
+   wrapper class is still USED as a sub-wrapper inside the
+   smc-server-error modal body — it gives the developer-bucket
+   <pre> blocks their red-on-black formatter. Keep `.error-box`
+   and `.error-box pre` rules as the live styling contract; only
+   the `#error-overlay` rule is purely historical. */
     .error-box {
       background: #1a1a1a; border: 2px solid #ff7675; border-radius: 12px;
       width: 100%; max-width: 600px; padding: 20px; color: #eee;
@@ -6025,7 +6019,7 @@ input.location-input {
 }
 
 /* ── Shared UI-kit primitives (src/utils/UiKit.html) ─────────────────
-  * SINGLE SOURCE OF TRUTH for badge + icon-span styling. Previously the
+  * SINGLE SOURCE OF TRUTH for badge + icon-span styling. */
  .ul-ico { display: inline-flex; align-items: center; line-height: 1; flex-shrink: 0; }
  .at-badge {
    display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700;

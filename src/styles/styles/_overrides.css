@@ -1,6 +1,6 @@
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-shared-modal stack) + 1 so the inline tooltip sits ABOVE the
-     floating tooltip z-index for the rare overlap case. */
+/* shared-modal stack) + 1 so the inline tooltip sits ABOVE the
+   floating tooltip z-index for the rare overlap case. */
   /* Phase 103 PR-N (2026-07-12) — structural fix for the user-reported
      "bg of the tool tip is smaller" bug. The root cause was the default
      `display: inline` ignoring inline `width: NNNpx` (and padding
@@ -25,17 +25,17 @@ shared-modal stack) + 1 so the inline tooltip sits ABOVE the
       pointer-events: none;
       text-transform: uppercase;
     }
-       canonical shared-modal subsystem (see src/components/Error.html
-       docstring + js/shared-modal/core.mjs). The mount z-index is
-       derived from the modal's stack position (100040 base + stack
-       index per Phase 51 PR-N10). The legacy rules below remain
-       harmless dead-CSS for any tooling that still grep-searches the
-       10000-tier; the live UI no longer paints them. The .error-box
-       wrapper class is still USED as a sub-wrapper inside the
-       smc-server-error modal body — it gives the developer-bucket
-       <pre> blocks their red-on-black formatter. Keep `.error-box`
-       and `.error-box pre` rules as the live styling contract; only
-       the `#error-overlay` rule is purely historical. */
+/* canonical shared-modal subsystem (see src/components/Error.html
+   docstring + js/shared-modal/core.mjs). The mount z-index is
+   derived from the modal's stack position (100040 base + stack
+   index per Phase 51 PR-N10). The legacy rules below remain
+   harmless dead-CSS for any tooling that still grep-searches the
+   10000-tier; the live UI no longer paints them. The .error-box
+   wrapper class is still USED as a sub-wrapper inside the
+   smc-server-error modal body — it gives the developer-bucket
+   <pre> blocks their red-on-black formatter. Keep `.error-box`
+   and `.error-box pre` rules as the live styling contract; only
+   the `#error-overlay` rule is purely historical. */
     .error-box {
       background: #1a1a1a; border: 2px solid #ff7675; border-radius: 12px;
       width: 100%; max-width: 600px; padding: 20px; color: #eee;

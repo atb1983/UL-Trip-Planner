@@ -279,7 +279,7 @@
 }
 
 /* ── Shared UI-kit primitives (src/utils/UiKit.html) ─────────────────
-  * SINGLE SOURCE OF TRUTH for badge + icon-span styling. Previously the
+  * SINGLE SOURCE OF TRUTH for badge + icon-span styling. */
  .ul-ico { display: inline-flex; align-items: center; line-height: 1; flex-shrink: 0; }
  .at-badge {
    display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700;

@@ -1,7 +1,7 @@
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-whether `.mission-card-compact` is on or off. The matching
-     rule is mirrored verbatim in public/src/styles/Styles.html (auto-generated
-     static bundle). */
+/* whether .mission-card-compact is on or off. The matching
+   rule is mirrored verbatim in public/src/styles/Styles.html (auto-generated
+   static bundle). */
   .trip-log-history-card {
     background: var(--card);
     border: 1px solid var(--border);
