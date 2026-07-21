@@ -14,7 +14,7 @@
  * actually saves a key (so legacy callers can auto-retry their pending
  * request) and `false` if they cancel/timeout (so the caller doesn't loop).
  */
-var ApiKeyManager = {
+export const ApiKeyManager = {
   showModal: function () {
     // Snapshot the OpenWeather key truth-source so we can detect when it
     // transitions from empty (locked) → configured (unlocked) while the

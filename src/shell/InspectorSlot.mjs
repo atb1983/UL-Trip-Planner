@@ -25,7 +25,7 @@
  *  - setContent with invalid type throws (loud-failure contract)
  */
 
-var InspectorSlot = class InspectorSlot {
+export class InspectorSlot {
   /**
    * @param {string} [slotId='shell-inspector'] — DOM id of the slot container
    */
@@ -401,11 +401,16 @@ function _inspEscAttr(s) { return _inspEscHtml(s); }
  * in src/shell/chrome/Shell.html. Window-attached for legacy-script
  * callers + inline-handler compatibility.
  */
-var globalRightInspector = new InspectorSlot('shell-inspector');
+export const globalRightInspector = new InspectorSlot('shell-inspector');
 
 if (typeof window !== 'undefined') {
   window.globalRightInspector = globalRightInspector;
   window.InspectorSlot = InspectorSlot;
+  window.globalOpenGearClosetInline = function () {
+    if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('gear');
+    }
+  };
 
   // P5.6 — Panel-as-modal path. Opens any registered panel as a
   // full-screen shared-modal overlay via globalShowSharedModal.

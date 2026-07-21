@@ -22,7 +22,7 @@
  *  - executeAll dispatches to live containers + reports missing ones
  */
 
-var ShellRegistry = class ShellRegistry {
+export class ShellRegistry {
   constructor() {
     /** @type {Map<string, (container: HTMLElement) => void>} */
     this.slots = new Map();
@@ -99,7 +99,7 @@ var ShellRegistry = class ShellRegistry {
   }
 }
 
-var globalShellRegistry = new ShellRegistry();
+export const globalShellRegistry = new ShellRegistry();
 
 if (typeof window !== 'undefined') {
   window.globalShellRegistry = globalShellRegistry;
