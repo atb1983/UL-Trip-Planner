@@ -159,6 +159,7 @@
     display: flex;
     gap: 8px;
     align-items: center;
+    align-self: center;
   }
 
   /* Action buttons — uniform sizing per mockup .qa-btn / .qa-primary.
@@ -718,15 +719,15 @@
   .conditions-temp-row {
     display: flex;
     align-items: baseline;
-    gap: 10px;
+    gap: 6px;
+    margin: 0 0 8px;
   }
 
   .cond-temp {
     font-family: 'Sora', sans-serif;
     font-weight: 850;
-    font-size: 36px;
-    line-height: 1;
-    margin: 4px 0 6px;
+    font-size: 24px;
+    line-height: 1.1;
   }
 
   .conditions-feels {
@@ -737,15 +738,14 @@
   .cond-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    margin-top: 10px;
+    gap: 5px;
   }
 
   .cond-cell {
     background: rgba(255, 255, 255, var(--alpha-border-soft, 0.02));
     border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
     border-radius: 8px;
-    padding: 8px 10px;
+    padding: 6px 8px;
   }
 
   .cond-cell .k {
@@ -773,14 +773,15 @@
   }
 
   .conditions-empty-body {
-    padding: 6px 0 4px;
+    padding: 4px 0;
+    text-align: center;
   }
 
   .conditions-empty-text {
-    font-size: 12px;
+    font-size: 11px;
     color: var(--text-secondary, #94a3b8);
-    line-height: 1.45;
-    margin: 0 0 14px;
+    line-height: 1.4;
+    margin: 0 0 10px;
   }
 
   /* Last adventure widget — image placeholder + body */
@@ -1615,6 +1616,162 @@
       transition: none !important;
     }
   }
+  /* ── Map Widget (interactive map canvas) ───────────────────── */
+  /* Location banner — cyan-tinted glass card showing the active
+     location name + an "Explore Map" CTA button. Fixed layout so
+     the button never wraps; the name truncates if too long. */
+  .map-location-banner {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+    margin-bottom: 14px !important;
+    background: linear-gradient(135deg, rgba(6,182,212,0.12) 0%, rgba(59,130,246,0.08) 100%) !important;
+    border: 1px solid rgba(6,182,212,0.2) !important;
+    border-radius: 12px !important;
+    padding: 12px 14px !important;
+  }
+
+  .map-location-body {
+    min-width: 0 !important;
+    flex: 1 !important;
+  }
+
+  .map-location-label {
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    color: var(--accent, #06b6d4) !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.8px !important;
+    margin-bottom: 3px !important;
+  }
+
+  .map-location-name {
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    color: var(--text-primary, #f8fafc) !important;
+    font-family: 'Outfit', sans-serif !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .map-location-cta {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+    background: var(--accent, #06b6d4) !important;
+    color: #0b0f19 !important;
+    border: none !important;
+    padding: 7px 14px !important;
+    border-radius: 8px !important;
+    font-family: 'Outfit', sans-serif !important;
+    font-weight: 800 !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    box-shadow: 0 2px 8px rgba(6,182,212,0.3) !important;
+    line-height: 1 !important;
+  }
+
+  .map-location-cta:hover {
+    filter: brightness(1.08) !important;
+    transform: translateY(-1px) !important;
+  }
+
+  .map-location-cta:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4) !important;
+    outline-offset: 2px !important;
+  }
+
+  /* Layer filter chips — horizontally scrollable row of
+     pill-shaped toggles. overflow-x:auto so narrow cards
+     can scroll the chips rather than wrapping to 2 rows. */
+  .map-chip-row {
+    display: flex !important;
+    gap: 6px !important;
+    margin-bottom: 14px !important;
+    overflow-x: auto !important;
+    padding-bottom: 2px !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .map-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    flex-shrink: 0 !important;
+    font-size: 10.5px !important;
+    font-weight: 600 !important;
+    padding: 4px 10px !important;
+    border-radius: 20px !important;
+    background: rgba(255,255,255,0.03) !important;
+    color: var(--text-secondary, #94a3b8) !important;
+    border: 1px solid rgba(255,255,255,0.08) !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    border: 1px solid rgba(255,255,255,0.06) !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    white-space: nowrap !important;
+    line-height: 1 !important;
+    user-select: none !important;
+  }
+
+  .map-chip:hover {
+    background: rgba(255,255,255,0.06) !important;
+    border-color: rgba(255,255,255,0.12) !important;
+  }
+
+  .map-chip.on {
+    font-weight: 700 !important;
+    background: rgba(6,182,212,0.2) !important;
+    color: var(--accent, #06b6d4) !important;
+    border-color: rgba(6,182,212,0.3) !important;
+  }
+
+  .map-chip:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4) !important;
+    outline-offset: 2px !important;
+  }
+
+  /* Telemetry stats grid — 3-column grid showing lat/lon/elev.
+     Cells use a subtle glass surface with centered text. */
+  .map-telemetry-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 8px !important;
+  }
+
+  .map-telemetry-cell {
+    background: rgba(255,255,255,0.02) !important;
+    border: 1px solid rgba(255,255,255,0.05) !important;
+    border-radius: 8px !important;
+    padding: 8px !important;
+    text-align: center !important;
+  }
+
+  .map-telemetry-cell .map-tel-k {
+    font-size: 10px !important;
+    color: var(--text-secondary, #94a3b8) !important;
+    font-weight: 700 !important;
+    margin-bottom: 2px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+  }
+
+  .map-telemetry-cell .map-tel-v {
+    font-family: 'Outfit', sans-serif !important;
+    font-weight: 800 !important;
+    font-size: 13px !important;
+    color: var(--text-primary, #f8fafc) !important;
+    font-variant-numeric: tabular-nums !important;
+    font-feature-settings: 'tnum' on !important;
+  }
+
 </style>
 
 <script>

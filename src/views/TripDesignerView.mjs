@@ -568,51 +568,11 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
 // HEADER spans full width above the grid. The outer .tripdesigner-view
 // keeps gap:12px so the header sits ~12px above the grid wrapper.
 // 1-column collapse happens at <1180px via CSS @media.
-// ── PR-TD.3: Rail step navigation ──────────────────────────────────
-// Vertical step indicators (What/Where/Who/When/Conditions) matching
-// the mockup's .rail-step pattern. Each step has a number circle, title,
-// and checkmark. States: active (cyan glow + left accent bar), completed
-// (green border), incomplete (warning border). Click jumps to section.
-var RAIL_STEPS_TEMPLATE = `
-<nav class="td-rail" id="td-rail-steps" aria-label="Trip designer sections">
-  <div class="td-rail-step" data-jump-to="td-sec-what" role="button" tabindex="0" aria-label="What — activity type">
-    <div class="td-rail-step-num">1</div>
-    <div class="td-rail-step-title">What</div>
-    <div class="td-rail-step-check" aria-hidden="true">✓</div>
-  </div>
-  <div class="td-rail-path" aria-hidden="true"></div>
-  <div class="td-rail-step" data-jump-to="td-sec-where" role="button" tabindex="0" aria-label="Where — origin and destination">
-    <div class="td-rail-step-num">2</div>
-    <div class="td-rail-step-title">Where</div>
-    <div class="td-rail-step-check" aria-hidden="true">✓</div>
-  </div>
-  <div class="td-rail-path" aria-hidden="true"></div>
-  <div class="td-rail-step" data-jump-to="td-sec-who" role="button" tabindex="0" aria-label="Who — crew members">
-    <div class="td-rail-step-num">3</div>
-    <div class="td-rail-step-title">Who</div>
-    <div class="td-rail-step-check" aria-hidden="true">✓</div>
-  </div>
-  <div class="td-rail-path" aria-hidden="true"></div>
-  <div class="td-rail-step" data-jump-to="td-sec-when" role="button" tabindex="0" aria-label="When — dates and duration">
-    <div class="td-rail-step-num">4</div>
-    <div class="td-rail-step-title">When</div>
-    <div class="td-rail-step-check" aria-hidden="true">✓</div>
-  </div>
-  <div class="td-rail-path" aria-hidden="true"></div>
-  <div class="td-rail-step" data-jump-to="td-sec-cond" role="button" tabindex="0" aria-label="Conditions — forecast and intensity">
-    <div class="td-rail-step-num">5</div>
-    <div class="td-rail-step-title">Cond</div>
-    <div class="td-rail-step-check" aria-hidden="true">✓</div>
-  </div>
-</nav>
-`;
-
 var TRIPDESIGNER_TEMPLATE =
   '<div class="tripdesigner-view" id="tripdesigner-view">' +
     '<a href="#td-sec-what" class="td-skip-link" data-i18n="designer.a11y.skipLink">Skip to trip form</a>' +
     HEADER_TEMPLATE +
     '<div class="td-canvas-grid">' +
-      RAIL_STEPS_TEMPLATE +
       '<div class="td-canvas-forms">' +
         WHAT_TEMPLATE +
         WHERE_TEMPLATE +
@@ -876,15 +836,10 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdWireWho(canvasEl);
   tdWireWhen(canvasEl);
   tdWireConditions(canvasEl);
-  tdWireRailSteps(canvasEl);
 
   // Recompute completion state + reflect it in the strip + CREATE button.
   tdRefreshCompletion(canvasEl, state);
 
-  // P3.2: Open inspector + initial live preview render.
-  // Inspector panel removed — canvas-side previews (td-canvas-side)
-  // handle live preview natively. No right drawer needed.
-  tdRefreshRailSteps(canvasEl);
   // Canvas-side mirror of the trip summary — must run even when the
   // inspector slot is absent (test sandbox, early-boot case). Reads the
   // same state and writes to the canvas-side selectors so the user sees
@@ -1093,86 +1048,6 @@ function tdWireHeader(canvasEl) {
 // tdWireRailSteps: click + keyboard handlers for the 5 rail-step
 // buttons. Each step has data-jump-to pointing to a section ID;
 // clicking smooth-scrolls to that section. Keyboard: Enter/Space.
-function tdWireRailSteps(canvasEl) {
-  if (!canvasEl) return;
-  var rail = canvasEl.querySelector('#td-rail-steps');
-  if (!rail || typeof rail.querySelectorAll !== 'function') return;
-  rail.addEventListener('click', function (ev) {
-    var step = ev.target.closest('.td-rail-step[data-jump-to]');
-    if (!step) return;
-    var targetId = step.getAttribute('data-jump-to');
-    var target = canvasEl.querySelector('#' + targetId);
-    if (target && typeof target.scrollIntoView === 'function') {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  });
-  rail.addEventListener('keydown', function (ev) {
-    if (ev.key !== 'Enter' && ev.key !== ' ') return;
-    var step = ev.target.closest('.td-rail-step[data-jump-to]');
-    if (!step || ev.target !== step) return;
-    ev.preventDefault();
-    step.click();
-  });
-}
-
-// tdRefreshRailSteps: update active/completed states on each rail step
-// based on current form state. Called after tdRefreshInspector so the
-// rail always reflects the latest field completion.
-//
-// Section-to-field mapping:
-//   What   → activity
-//   Where  → origin (destination is optional)
-//   Who    → crew
-//   When   → startDate + durationDays
-//   Cond   → forecastSource
-function tdRefreshRailSteps(canvasEl) {
-  if (!canvasEl) return;
-  var state = tdGetState();
-  var rail = canvasEl.querySelector('#td-rail-steps');
-  if (!rail || typeof rail.querySelectorAll !== 'function') return;
-  // Field requirements per step.
-  var stepFields = {
-    'td-sec-what':  ['activity'],
-    'td-sec-where': ['origin'],
-    'td-sec-who':   ['crew'],
-    'td-sec-when':  ['startDate', 'durationDays'],
-    'td-sec-cond':  ['forecastSource'],
-  };
-  var steps = rail.querySelectorAll('.td-rail-step[data-jump-to]');
-  // First pass: determine which step is "active" (first incomplete one).
-  var activeFound = false;
-  for (var i = 0; i < steps.length; i++) {
-    var step = steps[i];
-    var targetId = step.getAttribute('data-jump-to');
-    var fields = stepFields[targetId] || [];
-    var allFilled = true;
-    for (var f = 0; f < fields.length; f++) {
-      var val = state[fields[f]];
-      if (!val || (typeof val === 'string' && val.trim() === '')) {
-        allFilled = false;
-        break;
-      }
-    }
-    // Clear all states first.
-    step.classList.remove('active', 'completed', 'incomplete');
-    step.removeAttribute('aria-current');
-    if (allFilled) {
-      step.classList.add('completed');
-    } else if (!activeFound) {
-      step.classList.add('active');
-      step.setAttribute('aria-current', 'step');
-      activeFound = true;
-    } else {
-      step.classList.add('incomplete');
-    // Sync path connector state: the path AFTER this step gets .completed
-    // only when this step itself is completed.
-    var pathEl = step.nextElementSibling;
-    if (pathEl && pathEl.classList && pathEl.classList.contains('td-rail-path')) {
-      if (allFilled) {
-        pathEl.classList.add('completed');
-      } else {
-        pathEl.classList.remove('completed');
-      }
     }
     }
   }
