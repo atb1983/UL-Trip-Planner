@@ -132,12 +132,16 @@
         <!-- Developer action row. -->
         <div id="error-dev-buttons" style="${isDev ? 'display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:10px; margin-top:15px;' : 'display:none;'}">
           <button onclick="globalCopyErrorContext()" style="background:#444; margin:0;">📋 COPY ERROR</button>
-          <button onclick="if(typeof globalClearCache === 'function') globalClearCache()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE &amp; RESET</button>
+          <button onclick="if(typeof globalHardReset === 'function') globalHardReset()" style="background:#e67e22; margin:0; font-size: 13px;">🧹 CLEAR CACHE &amp; RELOAD</button>
           <button onclick="location.reload()" style="background:#ff7675; margin:0;">RELOAD APP</button>
           <button onclick="globalShowReportBugDialog(globalCollectErrorContext())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
         </div>
 
         <!-- Non-developer action row. -->
+        <!-- Non-dev toggle: hides technical details by default, reveals on click. -->
+        <div id="error-toggle-details" style="${isDev ? 'display:none;' : 'margin-top:14px;'}">
+          <button onclick="var d=document.getElementById('error-dev-details');var t=document.getElementById('error-toggle-details');if(d)d.style.display='block';if(t)t.style.display='none';" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:#94a3b8; cursor:pointer; padding:8px 16px; font-size:12px; font-family:inherit; width:100%; margin:0;">🔍 Show Technical Details</button>
+        </div>
         <div id="error-user-buttons" style="${isDev ? 'display:none;' : 'display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:15px;'}">
           <button onclick="globalShowReportBugDialog(globalCollectErrorMessage())" style="background:#3498db; margin:0;">🐛 REPORT BUG</button>
           <button onclick="location.reload()" style="background:#ff7675; margin:0;">🔄 RELOAD APP</button>
@@ -402,6 +406,48 @@
     }
   }
   window.globalSendBrowserNotification = globalSendBrowserNotification;
+
+  /**
+   * Hard Reset (no logout): clears all client-side caches and force-reloads.
+   * Unlike globalExecuteFullReset, this does NOT hit /api/auth/reset — it's
+   * a purely client-side operation that clears localStorage, sessionStorage,
+   * IndexedDB, service workers, and Cache API, then does location.reload(true).
+   * Safe to wire into the error overlay's "CLEAR CACHE & RELOAD" button.
+   */
+  function globalHardReset() {
+    // Clear storage
+    localStorage.clear();
+    sessionStorage.clear();
+    // Clear all IndexedDB databases
+    try {
+      if (window.indexedDB && indexedDB.databases) {
+        indexedDB.databases().then(function (dbs) {
+          dbs.forEach(function (db) { try { indexedDB.deleteDatabase(db.name); } catch (_) {} });
+          location.reload(true);
+        });
+      } else {
+        indexedDB.deleteDatabase('GearDataDB');
+        location.reload(true);
+      }
+    } catch (_) {
+      location.reload(true);
+    }
+    // Unregister all service workers
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        regs.forEach(function (reg) { reg.unregister(); });
+      });
+    }
+    // Clear Cache API
+    if ('caches' in window) {
+      caches.keys().then(function (names) {
+        names.forEach(function (name) { caches.delete(name); });
+      });
+    }
+    // Safety: force reload after 3s even if IndexedDB async ops hang
+    setTimeout(function () { location.reload(true); }, 3000);
+  }
+  window.globalHardReset = globalHardReset;
 
   function globalExecuteFullReset() {
     document.getElementById('loader').classList.remove('hidden');

@@ -229,7 +229,7 @@
   .hidden { display: none; }
 
     /* Selectable Error Overlay — Phase 50 PR-N: legacy #error-overlay
-       static HTML + 10000-tier z-index have been migrated to the
+       static HTML + 10000-tier z-index have been migrated to the modal. */
     @keyframes modal-slide-in {
       from { transform: translateY(30px); opacity: 0; }
       to { transform: translateY(0); opacity: 1; }
@@ -445,61 +445,53 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 .live-toolbar {
-  \n position: absolute;
-  \n top: -12px;
+  position: absolute;
+  top: -12px;
   right: -12px;
-  \n display: flex;
-  \n gap: var(--spacing-xs, 4px);
-  \n background: var(--bg, hsl(210, 10%, 8%));
-  \n border: 1px solid var(--border);
-  \n border-radius: var(--radius-small, 6px);
-  \n padding: var(--spacing-xs, 4px);
-  \n box-shadow: var(--shadow-light);
-  \n opacity: 0;
-  \n transform: translateY(-4px);
-  \n transition: opacity 0.2s ease, transform 0.2s ease;
-  \n z-index: 1000;
-  \n
+  display: flex;
+  gap: var(--spacing-xs, 4px);
+  background: var(--bg, hsl(210, 10%, 8%));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small, 6px);
+  padding: var(--spacing-xs, 4px);
+  box-shadow: var(--shadow-light);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 1000;
 }
 
-\n[data-live-edit="true"]:hover .live-toolbar {
-  \n opacity: 1;
-  \n transform: translateY(0);
-  \n
+[data-live-edit="true"]:hover .live-toolbar {
+  opacity: 1;
+  transform: translateY(0);
 }
 
-\n.toolbar-btn {
-  \n background: var(--accent);
-  \n color: var(--text-primary);
-  \n border: none;
-  \n border-radius: var(--radius-small);
-  \n width: 28px;
+.toolbar-btn {
+  background: var(--accent);
+  color: var(--text-primary);
+  border: none;
+  border-radius: var(--radius-small);
+  width: 28px;
   height: 28px;
-  \n display: flex;
-  \n align-items: center;
-  \n justify-content: center;
-  \n cursor: pointer;
-  \n transition: transform 0.1s ease;
-  \n
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s ease;
 }
 
-\n.toolbar-btn:hover {
-  \n transform: scale(1.12);
-  \n
+.toolbar-btn:hover {
+  transform: scale(1.12);
 }
 
-\n.editable {
-  \n outline: none;
-  \n
+.editable {
+  outline: none;
 }
 
-\n.editable:focus {
-  \n background: rgba(255, 255, 255, 0.08);
-  \n border-radius: var(--radius-small);
-  \n
+.editable:focus {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-small);
 }
-
-\n
 
 /* ════════════════════════════════════════════════════════════════════════════════
    Trip Designer — Custom activity pack (revealed when "Custom" radio is selected).
@@ -581,7 +573,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   color: var(--warning, #f59e0b);
 }
 
-/* ════════════════════════════════════════════════════════════════════════════════
+/* ════════════════════════════════════════════════════════════════════════════════ */
 @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
 
 /* Today's conditions widget (PR-W.1) */

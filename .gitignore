@@ -17,6 +17,9 @@ public/*
 # stranded in the working tree after an early `sed -i.bak` mistype during
 # diagnosis. blocking `*.bak`, `*.swp`, `*~`, `*.orig` files from
 # being committed prevents future noisy diffs from a similar accident.
+# Generated build-version stamp (scripts/gen-version.mjs → prebuild)
+src/utils/ver.html
+
 *.bak
 *.swp
 *~
