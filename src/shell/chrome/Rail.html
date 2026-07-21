@@ -33,14 +33,16 @@
     box-sizing: border-box !important;
   }
 
-  /* Inner wrapper — keeps tab stack vertically centered when short,
-     pinned-top when overflowing (logical scroll). */
+  /* Inner wrapper — flex-grows to fill #shell-rail height so the
+     bottom-pinned section (Preferences) gets pushed to the bottom via
+     margin-top:auto on .rail-bottom-pinned. */
   #shell-rail .rail-inner {
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
     gap: 4px !important;
     width: 100% !important;
+    flex: 1 !important;
   }
 
   /* Tablist role — vertical pattern from APG tabs guidance. */

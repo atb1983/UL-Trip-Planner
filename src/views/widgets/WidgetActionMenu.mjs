@@ -1,0 +1,431 @@
+/**
+ * WidgetActionMenu.mjs — per-widget ⋯ dropdown (Hide, Collapse/Expand, Settings).
+ * =================================================================================
+ *
+ * Mounted on every [data-widget] slot in the dashboard grid. Provides:
+ *   - Toggle mini/expanded state   (calls WidgetRegistry.setWidgetState)
+ *   - Hide widget                  (sets td_widget_visibility in localStorage)
+ *   - Settings (if plugin-linked)  (opens preferences panel for the widget's plugin)
+ *
+ * Usage (auto-wired by DashboardView.mjs):
+ *   window.widgetActionMenu.attach(slotEl, widgetName, widgetPluginId)
+ *   window.widgetActionMenu.detach(slotEl)
+ *
+ * Menu lifecycle:
+ *   attach → injects ⋯ trigger + absolute-positioned dropdown into slot
+ *   detach → removes injected elements, cleans up event listeners
+ *
+ * ARIA: follows the menu-button pattern with role="menu" + aria-expanded
+ * on the trigger. Outside-click closes the menu.
+ *
+ * Tests: src/views/widgets/WidgetActionMenu.tests.js
+ */
+
+(function () {
+  'use strict';
+
+  var MENU_TRIGGER_CLASS = 'wam-trigger';
+  var MENU_CLASS = 'wam-menu';
+  var MENU_OPEN_CLASS = 'wam-open';
+  var DATA_WIRED = 'data-wam-wired';
+
+  // State key for collapsed/expanded persistence (same pattern as DW_COLLAPSE_KEY).
+  var STATE_KEY = 'td_widget_state';
+
+  // ── Helpers ───────────────────────────────────────────────
+
+  function readState() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem(STATE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function writeState(state) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(STATE_KEY, JSON.stringify(state));
+      }
+    } catch (_) {}
+  }
+
+  // ── Menu HTML ─────────────────────────────────────────────
+
+  function buildMenuHTML(widgetName, pluginId) {
+    var settingsItem = pluginId
+      ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">⚙️ Settings</button>'
+      : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">⚙️ Settings</button>';
+
+    return '' +
+      '<div class="' + MENU_CLASS + '" role="menu" aria-label="' + widgetName + ' widget options" hidden>' +
+        '<button type="button" class="wam-item" data-wam-action="toggle" role="menuitem">' +
+          '<span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span>' +
+        '</button>' +
+        '<button type="button" class="wam-item" data-wam-action="hide" role="menuitem">' +
+          '<span class="wam-item-ico">👁️</span> Hide widget' +
+        '</button>' +
+        settingsItem +
+      '</div>';
+  }
+
+  // ── Menu HTML (Spanish locale) ────────────────────────────
+
+  function buildMenuHTML_es(widgetName, pluginId) {
+    var settingsItem = pluginId
+      ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">⚙️ Configuración</button>'
+      : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">⚙️ Configuración</button>';
+
+    return '' +
+      '<div class="' + MENU_CLASS + '" role="menu" aria-label="Opciones de ' + widgetName + '" hidden>' +
+        '<button type="button" class="wam-item" data-wam-action="toggle" role="menuitem">' +
+          '<span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Contraer</span>' +
+        '</button>' +
+        '<button type="button" class="wam-item" data-wam-action="hide" role="menuitem">' +
+          '<span class="wam-item-ico">👁️</span> Ocultar widget' +
+        '</button>' +
+        settingsItem +
+      '</div>';
+  }
+
+  // ── Menu trigger HTML ─────────────────────────────────────
+  // Positioned absolute top-right inside the widget slot.
+
+  var TRIGGER_HTML = '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options">' +
+    '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
+
+  // ── Action handlers ───────────────────────────────────────
+  // Store the detected locale so action handlers use it for labels.
+  var _attachedLocale = 'en';
+
+  function handleToggle(slotEl, widgetName, menuEl, triggerEl) {
+    // Read current state from the slot
+    var currentState = slotEl.getAttribute('data-widget-state') || 'expanded';
+    var newState = currentState === 'expanded' ? 'mini' : 'expanded';
+
+    // Persist to localStorage
+    var state = readState();
+    state[widgetName] = newState;
+    writeState(state);
+
+    // Notify WidgetRegistry
+    if (typeof window !== 'undefined' && window.WidgetRegistry &&
+        typeof window.WidgetRegistry.setWidgetState === 'function') {
+      window.WidgetRegistry.setWidgetState(slotEl, newState);
+    } else {
+      // Direct fallback
+      slotEl.setAttribute('data-widget-state', newState);
+    }
+
+    // Update toggle label (locale-aware)
+    var label = menuEl.querySelector('[data-wam-lbl="toggle"]');
+    if (label) {
+      if (_attachedLocale === 'es') {
+        label.textContent = newState === 'expanded' ? 'Contraer' : 'Expandir';
+      } else {
+        label.textContent = newState === 'expanded' ? 'Collapse' : 'Expand';
+      }
+    }
+
+    closeMenu(triggerEl, menuEl);
+  }
+
+  /**
+   * Perform the actual hide after confirmation (or directly in fallback).
+   * Extracted so the confirm dialog callback and the no-dialog fallback
+   * share the same logic without code duplication.
+   */
+  function _performHide(slotEl, widgetName, slotId) {
+    // Use slot-level hide first (immediate visual feedback).
+    if (slotEl && slotEl.style) {
+      slotEl.style.display = 'none';
+    }
+
+    // Persist to td_widget_visibility using the slotId key
+    // (matches what globalArrangeDashboardWidgets checks).
+    var hideKey = slotId || widgetName;
+    var visOverride = {};
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_widget_visibility');
+        if (raw) visOverride = JSON.parse(raw) || {};
+      }
+    } catch (_) {}
+
+    visOverride[hideKey] = false;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('td_widget_visibility', JSON.stringify(visOverride));
+      }
+    } catch (_) {}
+
+    // Also re-run the dashboard arrange function
+    if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
+      window.globalArrangeDashboardWidgets();
+    }
+
+    // ── Toast notification ───────────────────────────────────
+    // Let the user know the widget is hidden and how to restore it.
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        var locale = detectLocale();
+        if (locale === 'es') {
+          window.globalShowToast(
+            '\ud83d\udc41\u200d Widget ocultado',
+            'Puedes mostrarlo desde el panel Widgets en la barra lateral \u2192',
+            { variant: 'success', duration: 4000 }
+          );
+        } else {
+          window.globalShowToast(
+            '\ud83d\udc41\u200d Widget hidden',
+            'Show it again from the sidebar \u2192 Widgets panel',
+            { variant: 'success', duration: 4000 }
+          );
+        }
+      }
+    } catch (_) { /* best-effort toast — non-blocking */ }
+  }
+
+  function handleHide(slotEl, widgetName, slotId, triggerEl, menuEl) {
+    closeMenu(triggerEl, menuEl);
+
+    // ── Confirmation dialog ─────────────────────────────────
+    // Uses the app's globalShowConfirmDialogV2 (nice styled dialog)
+    // instead of the native window.confirm(). In test environments
+    // where the dialog isn't available, fall back to hiding directly.
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+        var locale = detectLocale();
+        var confirmTitle = locale === 'es'
+          ? '\u00bfOcultar widget?'
+          : 'Hide "' + widgetName + '" widget?';
+        var confirmBody = locale === 'es'
+          ? 'Puedes mostrarlo de nuevo desde la barra lateral \u2192 Panel Widgets.'
+          : 'You can show it again anytime from the sidebar \u2192 Widgets panel.';
+        var confirmLabel = locale === 'es' ? 'Ocultar' : 'Hide';
+        var cancelLabel = locale === 'es' ? 'Cancelar' : 'Cancel';
+
+        window.globalShowConfirmDialogV2({
+          title: confirmTitle,
+          message: confirmBody,
+          confirmLabel: confirmLabel,
+          cancelLabel: cancelLabel,
+          onConfirm: function () { _performHide(slotEl, widgetName, slotId); },
+          iconHtml: '\ud83d\udc41\u200d',
+          type: 'warning'
+        });
+        return; // dialog shows; hide runs on confirm via callback
+      }
+    } catch (_) { /* swallow — fall through to direct hide */ }
+
+    // Fallback: no confirm dialog available (test env, early boot), hide directly.
+    _performHide(slotEl, widgetName, slotId);
+  }
+
+  function handleSettings(slotEl, pluginId, triggerEl, menuEl) {
+    closeMenu(triggerEl, menuEl);
+    if (pluginId && typeof window !== 'undefined') {
+      // Open preferences panel scrolled to the relevant plugin section
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('preferences', { section: pluginId });
+      } else if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal(pluginId);
+      }
+    }
+  }
+
+  // ── Menu open/close ───────────────────────────────────────
+
+  function openMenu(triggerEl, menuEl) {
+    triggerEl.setAttribute('aria-expanded', 'true');
+    menuEl.hidden = false;
+    // Focus first menu item
+    var first = menuEl.querySelector('[role="menuitem"]:not([disabled])');
+    if (first) try { first.focus(); } catch (_) {}
+  }
+
+  function closeMenu(triggerEl, menuEl) {
+    if (!triggerEl || !menuEl) return;
+    triggerEl.setAttribute('aria-expanded', 'false');
+    menuEl.hidden = true;
+    // Return focus to the trigger
+    try { triggerEl.focus(); } catch (_) {}
+  }
+
+  // ── Detect locale from the slot's context ─────────────────
+  function detectLocale() {
+    if (typeof window === 'undefined') return 'en';
+    try {
+      var stored = window.localStorage && window.localStorage.getItem('td_locale');
+      if (stored === 'es') return 'es';
+    } catch (_) {}
+    // Check both global navigator and window.navigator for test sandbox compatibility.
+    var nav = (typeof navigator !== 'undefined' && navigator) || (typeof window !== 'undefined' && window.navigator) || null;
+    if (nav && nav.language && nav.language.slice(0, 2) === 'es') return 'es';
+    return 'en';
+  }
+
+  // ── Attach ────────────────────────────────────────────────
+
+  /**
+   * Attach a ⋯ menu to a widget slot.
+   * @param {HTMLElement} slotEl — the [data-widget] container
+   * @param {string} widgetName — matches data-widget attribute
+   * @param {string} [pluginId] — plugin ID for Settings action (optional)
+   * @param {string} [slotId] — slot ID for hide persistence (e.g. 'slot-conditions')
+   * @returns {boolean} — true if successfully attached
+   */
+  function attach(slotEl, widgetName, pluginId, slotId) {
+    if (!slotEl || !widgetName) return false;
+    // Prevent double-wiring
+    if (slotEl.getAttribute(DATA_WIRED) === 'true') return false;
+
+    // Build locale-aware menu
+    var locale = detectLocale();
+    _attachedLocale = locale;
+    var menuHTML = locale === 'es' ? buildMenuHTML_es(widgetName, pluginId) : buildMenuHTML(widgetName, pluginId);
+    var menuEl = null;
+    var triggerEl = null;
+
+    // Inject trigger button as first child of slot
+    slotEl.insertAdjacentHTML('afterbegin', TRIGGER_HTML);
+    triggerEl = slotEl.querySelector('.' + MENU_TRIGGER_CLASS);
+
+    // Inject menu as adjacent sibling or last child
+    slotEl.insertAdjacentHTML('beforeend', menuHTML);
+    menuEl = slotEl.querySelector('.' + MENU_CLASS);
+
+    if (!triggerEl || !menuEl) return false;
+
+    // Restore persisted state
+    try {
+      var state = readState();
+      if (state[widgetName] === 'mini') {
+        slotEl.setAttribute('data-widget-state', 'mini');
+        // Notify WidgetRegistry
+        if (typeof window !== 'undefined' && window.WidgetRegistry &&
+            typeof window.WidgetRegistry.setWidgetState === 'function') {
+          window.WidgetRegistry.setWidgetState(slotEl, 'mini');
+        } else {
+          // Fallback CSS class
+          if (slotEl.classList) slotEl.classList.add('widget-mini');
+        }
+        // Update toggle label
+        var lbl = menuEl.querySelector('[data-wam-lbl="toggle"]');
+        if (lbl) lbl.textContent = locale === 'es' ? 'Expandir' : 'Expand';
+      }
+    } catch (_) {}
+
+    // Mark as wired
+    slotEl.setAttribute(DATA_WIRED, 'true');
+
+    // ── Event listeners (stored on the slot for cleanup) ────
+    // Trigger click: open/close menu
+    var onTriggerClick = function (e) {
+      e.stopPropagation();
+      var isOpen = triggerEl.getAttribute('aria-expanded') === 'true';
+      if (isOpen) {
+        closeMenu(triggerEl, menuEl);
+      } else {
+        openMenu(triggerEl, menuEl);
+      }
+    };
+    triggerEl.addEventListener('click', onTriggerClick);
+
+    // Menu item click: dispatch action
+    var onMenuClick = function (e) {
+      var item = e.target.closest('[data-wam-action]');
+      if (!item) return;
+      e.stopPropagation();
+
+      var action = item.getAttribute('data-wam-action');
+      switch (action) {
+        case 'toggle':
+          handleToggle(slotEl, widgetName, menuEl, triggerEl);
+          break;
+        case 'hide':
+          handleHide(slotEl, widgetName, slotId, triggerEl, menuEl);
+          break;
+        case 'settings':
+          handleSettings(slotEl, pluginId, triggerEl, menuEl);
+          break;
+      }
+    };
+    menuEl.addEventListener('click', onMenuClick);
+
+    // Outside click: close menu
+    var onOutsideClick = function (e) {
+      if (triggerEl.getAttribute('aria-expanded') !== 'true') return;
+      if (slotEl.contains(e.target)) return;
+      closeMenu(triggerEl, menuEl);
+    };
+    // Use a capture-phase document listener (clean up with detach)
+    var doc = slotEl.ownerDocument || document;
+    if (doc) doc.addEventListener('click', onOutsideClick, true);
+
+    // Keyboard nav: Tab/Escape closes, Arrow keys navigate items
+    var onKeydown = function (e) {
+      if (triggerEl.getAttribute('aria-expanded') !== 'true') return;
+      var items = Array.prototype.slice.call(menuEl.querySelectorAll('[role="menuitem"]:not([disabled])'));
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeMenu(triggerEl, menuEl);
+        return;
+      }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        closeMenu(triggerEl, menuEl);
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        var idx = items.indexOf(doc.activeElement);
+        if (e.key === 'ArrowDown') idx = Math.min(idx + 1, items.length - 1);
+        else idx = Math.max(idx - 1, 0);
+        if (items[idx]) try { items[idx].focus(); } catch (_) {}
+      }
+    };
+    doc.addEventListener('keydown', onKeydown);
+
+    // Store cleanup references on the slot itself
+    slotEl.__wamCleanup = function () {
+      if (triggerEl && triggerEl.parentNode) triggerEl.parentNode.removeChild(triggerEl);
+      if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
+      if (doc) doc.removeEventListener('click', onOutsideClick, true);
+      if (doc) doc.removeEventListener('keydown', onKeydown);
+      if (triggerEl) triggerEl.removeEventListener('click', onTriggerClick);
+      if (menuEl) menuEl.removeEventListener('click', onMenuClick);
+      slotEl.removeAttribute(DATA_WIRED);
+      slotEl.__wamCleanup = null;
+    };
+
+    return true;
+  }
+
+  /**
+   * Detach the ⋯ menu from a widget slot.
+   * @param {HTMLElement} slotEl
+   */
+  function detach(slotEl) {
+    if (!slotEl) return;
+    if (typeof slotEl.__wamCleanup === 'function') {
+      slotEl.__wamCleanup();
+    }
+  }
+
+  // ── Expose on window ──────────────────────────────────────
+
+  if (typeof window !== 'undefined') {
+    window.widgetActionMenu = {
+      attach: attach,
+      detach: detach,
+      // Expose for tests
+      _closeMenu: closeMenu,
+      _openMenu: openMenu,
+    };
+  }
+
+})();

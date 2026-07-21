@@ -1,30 +1,30 @@
 /* SOURCE FILE — edit this, then run: npm run sync:styles */
-/* Toast Notification — compact glass card, bottom-center, per-variant accent. */
+/* Toast Notification — large glass card, bottom-center, per-variant accent. */
 .toast-notification {
   position: fixed;
-  bottom: 24px;
+  bottom: 32px;
   left: 50%;
-  transform: translateX(-50%) translateY(16px);
+  transform: translateX(-50%) translateY(20px);
   z-index: 200000; /* above floating widgets / modals */
   display: flex;
   align-items: center;
-  gap: 12px;
-  max-width: min(420px, calc(100vw - 32px));
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(17, 26, 46, 0.92);
+  gap: 14px;
+  max-width: min(480px, calc(100vw - 32px));
+  padding: 18px 22px;
+  border-radius: 16px;
+  background: rgba(17, 26, 46, 0.94);
   color: var(--text-primary, #f8fafc);
-  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.1));
-  border-left: 3px solid var(--accent, #06b6d4);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.14));
+  border-left: 4px solid var(--accent, #06b6d4);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255,255,255,0.04) inset;
+  backdrop-filter: blur(16px);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.5;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .toast-notification.show {
   opacity: 1;
@@ -33,14 +33,14 @@
 }
 .toast-notification .toast-icon {
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  font-size: 14px;
-  background: rgba(6, 182, 212, 0.16);
+  border-radius: 10px;
+  font-size: 20px;
+  background: rgba(6, 182, 212, 0.18);
   color: #67e8f9;
 }
 .toast-notification .toast-body {
@@ -49,63 +49,65 @@
 }
 .toast-notification .toast-title {
   font-weight: 700;
-  font-size: 13px;
+  font-size: 16px;
   color: var(--text-primary, #f8fafc);
+  letter-spacing: -0.01em;
 }
 .toast-notification .toast-msg {
   font-weight: 500;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-secondary, #94a3b8);
-  margin-top: 1px;
+  margin-top: 2px;
   word-break: break-word;
+  line-height: 1.45;
 }
 .toast-notification .toast-close {
   flex-shrink: 0;
   background: transparent;
   border: none;
   color: var(--text-secondary, #94a3b8);
-  font-size: 14px;
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
-  padding: 4px;
-  border-radius: 6px;
+  padding: 6px;
+  border-radius: 8px;
   transition: background 0.15s ease, color 0.15s ease;
 }
 .toast-notification .toast-close:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
   color: var(--text-primary, #f8fafc);
 }
 .toast-notification:focus-within {
   outline: 2px solid var(--accent, #06b6d4);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 /* P8.2 — variant accents (icon + left bar per type). */
 .toast-notification.toast-ready {
   border-left-color: #3b82f6;
 }
 .toast-notification.toast-ready .toast-icon {
-  background: rgba(59, 130, 246, 0.16);
+  background: rgba(59, 130, 246, 0.18);
   color: #93c5fd;
 }
 .toast-notification.toast-success {
   border-left-color: var(--success, #10b981);
 }
 .toast-notification.toast-success .toast-icon {
-  background: rgba(16, 185, 129, 0.16);
+  background: rgba(16, 185, 129, 0.18);
   color: #34d399;
 }
 .toast-notification.toast-error {
   border-left-color: var(--critical, #ef4444);
 }
 .toast-notification.toast-error .toast-icon {
-  background: rgba(239, 68, 68, 0.16);
+  background: rgba(239, 68, 68, 0.18);
   color: #f87171;
 }
 .toast-notification.toast-warn {
   border-left-color: var(--warning, #f59e0b);
 }
 .toast-notification.toast-warn .toast-icon {
-  background: rgba(245, 158, 11, 0.16);
+  background: rgba(245, 158, 11, 0.18);
   color: #fbbf24;
 }
 

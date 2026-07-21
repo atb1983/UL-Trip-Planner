@@ -1445,6 +1445,171 @@
       transition: none !important;
     }
   }
+
+  /* ── Widget action menu (⋯ button + dropdown) ──────────────── */
+  /* Positioned absolutely so it doesn't affect widget layout. */
+  /* All widget slots need position:relative so the absolutely-positioned
+     ⋯ trigger button anchors to the widget card, not the viewport. */
+  [data-widget] {
+    position: relative;
+  }
+
+  .wam-trigger {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--text-tertiary, #64748b);
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    opacity: 0;
+    transition: opacity 0.18s ease, background 0.18s ease, color 0.18s ease;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+
+  [data-widget]:hover .wam-trigger,
+  [data-widget]:focus-within .wam-trigger,
+  .wam-trigger:focus-visible {
+    opacity: 1;
+  }
+
+  .wam-trigger:hover,
+  .wam-open .wam-trigger {
+    color: var(--text-primary, #f8fafc);
+    background: rgba(15, 23, 42, 0.85);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .wam-trigger:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    opacity: 1;
+  }
+
+  /* Dropdown menu — glass surface positioned below the trigger */
+  .wam-menu {
+    position: absolute;
+    top: 36px;
+    right: 6px;
+    z-index: 20;
+    min-width: 160px;
+    background: var(--glass-strong, rgba(7, 10, 19, 0.92));
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: var(--radius-sm, 8px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .wam-menu[hidden] {
+    display: none;
+  }
+
+  .wam-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    width: 100%;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+
+  .wam-item:hover:not([disabled]) {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary, #f8fafc);
+  }
+
+  .wam-item:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: -2px;
+  }
+
+  .wam-item[disabled],
+  .wam-item[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .wam-item-ico {
+    font-size: 14px;
+    line-height: 1;
+    width: 18px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  /* ── Mini widget state (collapsed/compact) ──────────────────── */
+  /* Hides body content via data-widget-state-hidden attribute (set by
+     WidgetRegistry.setWidgetState() JS logic). Compact styling matches
+     the dw-skyline-card dimensions: header-only, 14px padding, compact
+     typography. No slot-level padding on [data-widget-state="mini"]
+     (would push the ⋯ trigger 20px from the corner). */
+
+  [data-widget-state-hidden] {
+    display: none !important;
+  }
+
+  [data-widget-state="mini"] .widget {
+    padding: 14px;
+  }
+
+  [data-widget-state="mini"] .w-h {
+    margin-bottom: 0;
+  }
+
+  [data-widget-state="mini"] .w-h .w-title {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-widget-state="mini"] .w-h .w-emoji {
+    font-size: 14px;
+  }
+
+  [data-widget-state="mini"] .wam-trigger {
+    opacity: 1;
+  }
+
+  [data-widget-state="mini"].grid-span-2,
+  [data-widget-state="mini"].grid-span-3 {
+    grid-column: span 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wam-trigger {
+      opacity: 1;
+      transition: none !important;
+    }
+    .wam-item {
+      transition: none !important;
+    }
+  }
 </style>
 
 <script>

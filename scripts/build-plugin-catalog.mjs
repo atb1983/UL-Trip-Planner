@@ -17,10 +17,9 @@
  *   - ALL_PLUGIN_IDS      — plugin + settings IDs
  *
  * The surfaces map (sidebar/widget/active/designer/inspector/badge) is
- * intentionally OMITTED from the generated output — those fields are
- * consumed by future surface-aware visibility controllers (RailMounts,
- * DashboardView, etc.) that will read the JSON5 directly via an inlined
- * global (window.PLUGIN_SURFACES), not via pluginList.
+ * INCLUDED in each pluginList entry so that runtime consumers (RailMounts,
+ * DashboardView, ActiveTripView) can read surfaces data directly from
+ * catalog entries without needing a separate global.
  *
  * Usage:
  *   node scripts/build-plugin-catalog.mjs
@@ -73,7 +72,9 @@ function loadPluginSurfaces() {
 
 /**
  * Build a single pluginList entry from a JSON5 plugin object.
- * Strips the `surfaces` field (not needed at runtime for the catalog).
+ * Includes the `surfaces` field so runtime consumers (RailMounts,
+ * DashboardView, ActiveTripView) can read surfaces data directly
+ * from catalog entries without needing a separate global.
  * Omits `shortLabel` if falsy so consumers use `p.shortLabel || p.label`.
  */
 function buildCatalogEntry(p) {
@@ -86,6 +87,7 @@ function buildCatalogEntry(p) {
     tier: p.tier,
     location: p.location,
     category: p.category,
+    surfaces: p.surfaces || {},
   };
   if (p.shortLabel) {
     entry.shortLabel = p.shortLabel;
@@ -126,6 +128,8 @@ function generateCatalog() {
   var WIDGET_FOCUS_MAP_KEYS = Object.keys(widgetFocusMap).sort();
 
   // Pretty-print the array — 2-space indent, one entry per line for diffability.
+  // Includes the `surfaces` field so runtime consumers (RailMounts, DashboardView,
+  // ActiveTripView) can read surfaces data directly from catalog entries.
   const entriesJson = catalog.map(e => {
     const fields = [
       `id: ${JSON.stringify(e.id)}`,
@@ -136,6 +140,7 @@ function generateCatalog() {
       `tier: ${JSON.stringify(e.tier)}`,
       `location: ${JSON.stringify(e.location)}`,
       `category: ${JSON.stringify(e.category)}`,
+      `surfaces: ${JSON.stringify(e.surfaces || {})}`,
     ];
     if (e.shortLabel) {
       // Insert shortLabel after label.
