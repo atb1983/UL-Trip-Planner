@@ -165,5 +165,11 @@
   if (typeof window !== 'undefined') {
     window.mountTripPrepWidget = mountTripPrepWidget;
     window.unmountTripPrepWidget = unmountTripPrepWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('TripPrep', {
+        mount: mountTripPrepWidget,
+        unmount: unmountTripPrepWidget
+      });
+    }
   }
 })();

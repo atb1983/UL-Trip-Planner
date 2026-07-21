@@ -269,6 +269,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div data-widget="GearChecklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
       <div data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div data-widget="MissionTips" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div data-widget="Pitch" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="teal"></div>
       <div data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
       <div data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
       <div data-widget="Sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>

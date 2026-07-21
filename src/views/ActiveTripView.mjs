@@ -785,6 +785,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
     <div data-widget="OverviewTimer"></div>
     <div data-widget="OverviewWeather"></div>
     <div data-widget="OverviewGear"></div>
+    <div data-widget="Pitch"></div>
     <div data-widget="OverviewHydration"></div>
     <div data-widget="OverviewMap" style="display:none"></div>
     <div data-widget="OverviewCelestial" style="display:none"></div>

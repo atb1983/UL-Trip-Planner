@@ -449,5 +449,11 @@
     window.mountInspirationWidget = mountInspirationWidget;
     window.unmountInspirationWidget = unmountInspirationWidget;
     window.refreshInspirationWidget = refreshInspirationWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('Inspiration', {
+        mount: mountInspirationWidget,
+        unmount: unmountInspirationWidget
+      });
+    }
   }
 })();

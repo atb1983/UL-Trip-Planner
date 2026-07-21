@@ -348,5 +348,11 @@
   if (typeof window !== 'undefined') {
     window.mountPitchWidget = mountPitchWidget;
     window.unmountPitchWidget = unmountPitchWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('Pitch', {
+        mount: mountPitchWidget,
+        unmount: unmountPitchWidget
+      });
+    }
   }
 })();

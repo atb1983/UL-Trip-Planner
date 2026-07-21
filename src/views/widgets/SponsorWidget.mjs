@@ -76,5 +76,11 @@
   if (typeof window !== 'undefined') {
     window.mountSponsorWidget = mountSponsorWidget;
     window.unmountSponsorWidget = unmountSponsorWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('Sponsor', {
+        mount: mountSponsorWidget,
+        unmount: unmountSponsorWidget
+      });
+    }
   }
 })();
