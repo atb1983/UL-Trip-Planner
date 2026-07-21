@@ -45,7 +45,14 @@
     flex: 1 !important;
   }
 
-  /* Tablist role — vertical pattern from APG tabs guidance. */
+  /* Tablist role — vertical pattern from APG tabs guidance.
+     flex: 1 makes the tablist fill the available height in the
+     .rail-inner flex column. This is essential for the
+     li { flex: 1 1 0 } distribution below: without a parent with
+     a defined height, the li items can't distribute extra space.
+     min-height: 0 allows the tablist to shrink below its content
+     height when space is constrained (the li items' min-height:
+     44px provides the actual floor). */
   #shell-rail .rail-tablist {
     display: flex !important;
     flex-direction: column !important;
@@ -55,11 +62,24 @@
     margin: 0 !important;
     padding: 0 !important;
     list-style: none !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  /* Fix: make each tab distibute evenly across the rail height so
+     all tabs fit without scrolling on desktop. Separator dividers
+     keep their natural 1px height and don't participate. */
+  #shell-rail .rail-tablist > li {
+    flex: 1 1 0 !important;
+  }
+  #shell-rail .rail-tablist > li.rail-separator {
+    flex: 0 0 auto !important;
   }
 
   /* Each tab button — 44×44px min touch target per AGENTS.md §6.2 /
-     WCAG 2.5.5. Within the 56px column, padding gives a 4px gutter left
-     and right for the active-tab accent bar. */
+     WCAG 2.5.5. On desktop, tabs inherit height from the flex-distributed
+     <li> so they fill the rail height evenly. On mobile, tabs keep
+     a fixed 44px height and the rail scrolls. */
   #shell-rail .rail-tab {
     display: flex !important;
     align-items: center !important;
@@ -67,7 +87,7 @@
     min-width: 44px !important;
     min-height: 44px !important;
     width: 100% !important;
-    height: 44px !important;
+    height: 100% !important;
     padding: 0 4px !important;
     border: none !important;
     border-left: 3px solid transparent !important;
@@ -78,6 +98,27 @@
     cursor: pointer !important;
     transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease !important;
     text-align: center !important;
+  }
+
+  /* Mobile / forced-fallback: fixed tab height on narrow screens so the
+     rail scrolls predictably without relying on flex shrink.
+     Revert .rail-tablist flex so the tablist doesn't stretch to fill
+     space — the rail's overflow-y: auto handles scrolling. */
+  @media (max-width: 480px) {
+    #shell-rail {
+      overflow-y: auto !important;
+    }
+    #shell-rail .rail-tablist {
+      flex: 0 0 auto !important;
+      min-height: auto !important;
+    }
+    #shell-rail .rail-tablist > li {
+      flex: 0 0 auto !important;
+    }
+    #shell-rail .rail-tab {
+      height: 44px !important;
+      padding: 0 4px !important;
+    }
   }
 
   /* Hover state — cursor over a tab lights it (hover-capable only). */

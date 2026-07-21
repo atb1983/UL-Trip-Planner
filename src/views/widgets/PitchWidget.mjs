@@ -204,26 +204,33 @@
     var locale = props.locale || detectLocale();
 
     var emptyTemplate =
-      '<div class="pitch-widget-empty" role="region" aria-labelledby="pitch-widget-title" style="background:linear-gradient(135deg, rgba(15,23,42,0.7) 0%, rgba(30,41,59,0.5) 100%);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:14px;padding:18px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);text-align:center;">' +
-        '<div style="font-size:32px;margin-bottom:8px;">🏕️</div>' +
-        '<div id="pitch-widget-title" data-i18n="dashboard.widget.pitch.emptyTitle" style="font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:4px;">Pitch Guide</div>' +
-        '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);">' + T.setLocation + '</div>' +
+      '<div class="widget pitch-widget-empty" role="region" aria-labelledby="pitch-widget-title">' +
+        '<div class="w-h">' +
+          '<span class="w-emoji" aria-hidden="true">🏕️</span>' +
+          '<span class="w-title" id="pitch-widget-title" data-i18n="dashboard.widget.pitch.emptyTitle">Pitch Guide</span>' +
+        '</div>' +
+        '<div class="widget-empty-state" style="padding:10px 0;">' +
+          '<p style="font-size:11px;color:var(--text-secondary,#94a3b8);margin:0;">' + T.setLocation + '</p>' +
+        '</div>' +
       '</div>';
 
     var mainTemplate =
-      '<details class="pitch-widget-main" role="region" aria-labelledby="pitch-widget-title" style="background:linear-gradient(135deg, rgba(15,23,42,0.7) 0%, rgba(30,41,59,0.5) 100%);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:14px;padding:0;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);overflow:hidden;">' +
-        '<summary style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;padding:14px 16px;user-select:none;">' +
-          '<div style="display:flex;align-items:center;gap:10px;">' +
-            '<div data-bind="pitch-hero-icon" style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.25);">🏕️</div>' +
-            '<div>' +
-              '<div id="pitch-widget-title" data-i18n="dashboard.widget.pitch.title" style="font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);line-height:1.2;">Pitch Guide</div>' +
-              '<div data-bind="pitch-pitch-type" style="font-size:10px;font-weight:600;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.5px;margin-top:1px;">--</div>' +
-            '</div>' +
+      '<details class="widget pitch-widget-main" role="region" aria-labelledby="pitch-widget-title">' +
+        '<summary class="w-h" style="cursor:pointer;list-style:none;user-select:none;">' +
+          // Keep data-bind="pitch-hero-icon" on a div (regex match expects <div ...>...</div>)
+          // but apply the standardized .w-emoji class alongside the severity-tinted chip styles.
+          '<div data-bind="pitch-hero-icon" class="w-emoji" aria-hidden="true" style="width:36px;height:36px;border-radius:10px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.25);">🏕️</div>' +
+          '<div style="display:flex;flex-direction:column;gap:1px;min-width:0;">' +
+            '<span class="w-title" id="pitch-widget-title" data-i18n="dashboard.widget.pitch.title">Pitch Guide</span>' +
+            // Keep data-bind="pitch-pitch-type" on a div (regex match expects <div ...>...</div>)
+            '<div data-bind="pitch-pitch-type" style="font-size:10px;font-weight:600;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.5px;">--</div>' +
           '</div>' +
-          '<div style="display:flex;align-items:center;gap:6px;">' +
-            '<span data-bind="pitch-severity" class="pitch-severity-dot" style="width:8px;height:8px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px rgba(16,185,129,0.5);"></span>' +
-            '<svg width="12" height="12" viewBox="0 0 12 12" style="opacity:0.4;transition:transform 0.3s ease;"><path d="M3 2l3 4 3-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' +
-          '</div>' +
+          '<span class="w-meta" style="display:inline-flex;align-items:center;gap:6px;">' +
+            '<span data-bind="pitch-severity" class="pitch-severity-dot" role="img" aria-label="Stable" title="Stable" style="width:8px;height:8px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px rgba(16,185,129,0.5);"></span>' +
+          '</span>' +
+          '<span class="widget-actions">' +
+            '<svg width="12" height="12" viewBox="0 0 12 12" style="opacity:0.4;transition:transform 0.3s ease;" aria-hidden="true"><path d="M3 2l3 4 3-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' +
+          '</span>' +
         '</summary>' +
         '<div class="pitch-body" style="border-top:1px solid rgba(255,255,255,0.06);">' +
 
@@ -300,7 +307,7 @@
 
       var heroIcon = html.match(/data-bind="pitch-hero-icon"[^>]*>.*?<\/div>/s);
       if (heroIcon) {
-        html = html.replace(heroIcon[0], '<div data-bind="pitch-hero-icon" style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:' + severityColor.bg + ';border:1px solid ' + severityColor.border + ';">' + weatherIcon.icon + '</div>');
+        html = html.replace(heroIcon[0], '<div data-bind="pitch-hero-icon" class="w-emoji" aria-hidden="true" style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:' + severityColor.bg + ';border:1px solid ' + severityColor.border + ';">' + weatherIcon.icon + '</div>');
       }
 
       var pitchTypeEl = html.match(/data-bind="pitch-pitch-type"[^>]*>.*?<\/div>/);
@@ -310,7 +317,8 @@
 
       var severityDot = html.match(/data-bind="pitch-severity"[^>]*>/);
       if (severityDot) {
-        html = html.replace(severityDot[0], '<span data-bind="pitch-severity" class="pitch-severity-dot" style="width:8px;height:8px;border-radius:50%;background:' + severityColor.text + ';box-shadow:0 0 8px ' + severityColor.border + ';"></span>');
+        var severityLabel = severity.charAt(0).toUpperCase() + severity.slice(1);
+      html = html.replace(severityDot[0], '<span data-bind="pitch-severity" class="pitch-severity-dot" role="img" aria-label="' + severityLabel + '" title="' + severityLabel + '" style="width:8px;height:8px;border-radius:50%;background:' + severityColor.text + ';box-shadow:0 0 8px ' + severityColor.border + ';"></span>');
       }
 
       statChips.forEach(function (chip) {
