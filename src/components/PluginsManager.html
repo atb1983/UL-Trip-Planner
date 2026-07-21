@@ -443,6 +443,11 @@
     if (typeof window.globalRefreshSidebar === 'function') {
       window.globalRefreshSidebar();
     }
+    // Re-arrange dashboard widgets so disabled-plugin widgets are hidden
+    // from the dashboard grid immediately.
+    if (typeof window.globalArrangeDashboardWidgets === 'function') {
+      window.globalArrangeDashboardWidgets();
+    }
 
     // Update the notification bell counter badge after every plugin-apply.
     if (typeof window.updateNotificationBadge === 'function') {

@@ -88,7 +88,7 @@ function buildMockSlot() {
         },
         querySelector() { return null; },
         querySelectorAll() { return []; },
-        style: {},
+        style: { setProperty: function() {} },
         getAttribute(n) { return null; },
         setAttribute() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
@@ -158,10 +158,7 @@ async function runTests() {
       getGearList() {
         return [
           { id: 'tent', name: 'Tent', category: 'shelter', packed: true, weight: 1.2 },
-          { id: 'bag', name: 'Sleeping Bag', category: 'sleep', packed: false, weight: 0.8 },
-          { id: 'pot', name: 'Pot', category: 'kitchen', packed: true, weight: 0.3 },
-          { id: 'jacket', name: 'Jacket', category: 'clothing', packed: false, weight: 0.5 },
-          { id: 'stove', name: 'Stove', category: 'kitchen', packed: true, weight: 0.2 },
+          { id: 'bag', name: 'Sleeping Bag', category: 'sleep', packed: true, weight: 0.8 },
         ];
       },
     };

@@ -295,6 +295,22 @@ var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 's
   'slot-trip-prep', 'slot-trip-quick',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor'];
 
+// Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
+// hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
+// omitted because they are always-on.
+var WIDGET_PLUGIN_MAP = {
+  'slot-conditions': 'weather',
+  'slot-skyline': 'sky',
+  'slot-last-adventure': 'lastAdventure',
+  'slot-stats': 'lifetime',
+  'slot-inspiration': 'inspiration',
+  'slot-tips': 'tips',
+  'slot-history': 'history',
+  'slot-favourites-rotor': 'locations',
+  'slot-discovery-rotor': 'locations',
+  'slot-sponsor': 'sponsorslideshow',
+};
+
 // Focus IDs by context — mirrors ActiveTrip's globalOverviewFocusIDs().
 // Planning (no trip): discover/plan widgets. Active trip: execution widgets.
 function dwFocusIDs(atActive) {
@@ -331,6 +347,7 @@ function _saveDwCollapse() {
 // - Focus widgets go to the focus grid in priority order
 // - Non-focus widgets go to secondary with reduced opacity
 // - Slots whose td_widget_visibility is false are hidden (display:none)
+// - Slots whose associated plugin is disabled are hidden (display:none)
 // - Updates section count badges; hides empty secondary section
 // - Wires section head collapse toggles (persisted to localStorage)
 //
@@ -355,12 +372,35 @@ function globalArrangeDashboardWidgets() {
     }
   } catch (_) {}
 
+  // Plugin-driven visibility: hide widgets whose associated plugin is
+  // disabled. Falls back to visible when the plugin catalog / tier helper
+  // is unavailable (early boot, test envs).
+  function _isWidgetPluginEnabled(slotId) {
+    var pluginId = WIDGET_PLUGIN_MAP[slotId];
+    if (!pluginId) return true;
+    var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+    if (ls && ls.getItem('plugin_' + pluginId) === 'false') return false;
+    if (typeof window.globalGetUserTier === 'function') {
+      var tier = window.globalGetUserTier();
+      var cat = (typeof window.globalGetPluginCatalog === 'function')
+        ? window.globalGetPluginCatalog().find(function (p) { return p.id === pluginId; })
+        : null;
+      if (cat && cat.tier === 'pro' && tier !== 'pro') return false;
+    }
+    return true;
+  }
+
   // Move focus widgets into the focus grid, in order.
-  // Skip user-hidden widgets (td_widget_visibility = false).
+  // Skip user-hidden widgets (td_widget_visibility = false) and
+  // disabled-plugin widgets.
   focusIDs.forEach(function (id) {
     var el = document.getElementById(id);
     if (!el) return;
     if (visOverride[id] === false) {
+      if (el.style) el.style.display = 'none';
+      return;
+    }
+    if (!_isWidgetPluginEnabled(id)) {
       if (el.style) el.style.display = 'none';
       return;
     }
@@ -371,11 +411,17 @@ function globalArrangeDashboardWidgets() {
   });
 
   // Everything else goes to secondary, in display order.
+  // Skip user-hidden widgets (td_widget_visibility = false) and
+  // disabled-plugin widgets.
   DW_ALL_SLOTS.forEach(function (id) {
     if (focusIDs.indexOf(id) !== -1) return; // already in focus
     var el = document.getElementById(id);
     if (!el) return;
     if (visOverride[id] === false) {
+      if (el.style) el.style.display = 'none';
+      return;
+    }
+    if (!_isWidgetPluginEnabled(id)) {
       if (el.style) el.style.display = 'none';
       return;
     }

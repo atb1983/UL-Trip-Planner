@@ -138,6 +138,14 @@
     pointer-events: none;
   }
 
+  /* Bottom-pinned group (Preferences + separator) — pushed to the rail
+     bottom via margin-top:auto on the wrapper. The rail-inner is a flex
+     column, so this keeps Preferences visible regardless of how many
+     dynamic plugin tabs are above it. */
+  #shell-rail .rail-bottom-pinned {
+    margin-top: auto !important;
+  }
+
   /* Mode-dependent accent override is inherited from #shell.shell-mode-*
      in Shell.html — no per-mode blocks needed here.
 

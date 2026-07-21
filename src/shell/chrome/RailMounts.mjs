@@ -311,11 +311,30 @@ function globalMountRail(container) {
   `;
     }).join('');
 
+    // For dashboard mode, split at the Preferences separator so it stays
+    // pinned to the bottom of the rail via margin-top:auto.
+    let topHtml = tabsHtml;
+    let bottomHtml = '';
+    if (isDashboard) {
+      const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
+      const idx = tabsHtml.lastIndexOf(sepMarker);
+      if (idx >= 0) {
+        topHtml = tabsHtml.slice(0, idx);
+        bottomHtml = tabsHtml.slice(idx);
+      }
+    }
+
     container.innerHTML = `
     <div class="rail-inner">
-      <ul class="rail-tablist" role="tablist" aria-label="${isDashboard ? 'Dashboard sections (' + tabList.map(t => t.label).join(' · ') + ')' : isDeployed ? 'Trip workspace (' + tabList.map(t => t.label).join(' · ') + ')' : 'Trip planner sections (' + tabList.map(t => t.label).join(' · ') + ')'}">
-        ${tabsHtml}
+      <ul class="rail-tablist${isDashboard ? ' rail-tablist-top' : ''}" role="tablist" aria-label="${isDashboard ? 'Dashboard sections (' + tabList.map(t => t.label).join(' · ') + ')' : isDeployed ? 'Trip workspace (' + tabList.map(t => t.label).join(' · ') + ')' : 'Trip planner sections (' + tabList.map(t => t.label).join(' · ') + ')'}">
+        ${isDashboard ? topHtml : tabsHtml}
       </ul>
+      ${isDashboard && bottomHtml ? `
+      <div class="rail-bottom-pinned">
+        <ul class="rail-tablist rail-tablist-bottom" role="presentation">
+          ${bottomHtml}
+        </ul>
+      </div>` : ''}
     </div>
   `;
 
