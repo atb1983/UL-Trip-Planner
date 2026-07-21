@@ -65,7 +65,7 @@ globalThis.globalSoftUpdate = function globalSoftUpdate() {
 /**
  * GearLogicManagerComponent: Encapsulates the UI logic for rendering the Gear Logic Manager table.
  */
-export var GearLogicManagerComponent = {
+var GearLogicManagerComponent = {
   renderSingleRow(r, idx, isSleep, isGroupEnd = false) {
     if (!this._renderSingleRowBound) {
       this.render([], [], false);

@@ -282,24 +282,25 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
-      <div data-widget="Conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
-      <div data-widget="Skyline" class="grid-span-1" data-widget-cat="cond" data-widget-tint="amber"></div>
-      <div data-widget="LastAdventure" class="grid-span-1" data-widget-cat="activity" data-widget-tint="green"></div>
-      <div data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear activity" data-widget-tint="purple"></div>
-      <div data-widget="Inspiration" class="grid-span-2 widget featured" data-widget-cat="activity" data-widget-tint="amber"></div>
-      <div data-widget="Tips" class="grid-span-1" data-widget-cat="gear activity cond" data-widget-tint="teal"></div>
-      <div data-widget="TripPrep" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="indigo"></div>
-      <div data-widget="TripQuick" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="emerald"></div>
-      <div data-widget="TripHistory" class="grid-span-1" data-widget-cat="activity" data-widget-tint="slate"></div>
-      <div data-widget="LunarPhase" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
-      <div data-widget="GearChecklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
-      <div data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
-      <div data-widget="MissionTips" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
-      <div data-widget="Pitch" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="teal"></div>
-      <div data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
-      <div data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
-      <div data-widget="Sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
-      <div data-widget="Achievements" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div id="slot-conditions" data-widget="Conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
+      <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="cond" data-widget-tint="amber"></div>
+      <div id="slot-last-adventure" data-widget="LastAdventure" class="grid-span-1" data-widget-cat="activity" data-widget-tint="green"></div>
+      <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear activity" data-widget-tint="purple"></div>
+      <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-2" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="gear activity cond" data-widget-tint="teal"></div>
+      <div id="slot-trip-prep" data-widget="TripPrep" class="grid-span-1" data-widget-cat="activity" data-widget-tint="indigo"></div>
+      <div id="slot-trip-quick" data-widget="TripQuick" class="grid-span-1" data-widget-cat="activity" data-widget-tint="emerald"></div>
+      <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="activity" data-widget-tint="slate"></div>
+      <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
+      <div id="slot-gear-checklist" data-widget="GearChecklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
+      <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div id="slot-pitch" data-widget="Pitch" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="teal"></div>
+      <div id="slot-favourites-rotor" data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
+      <div id="slot-discovery-rotor" data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
+      <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
+      <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div id="slot-map" data-widget="Map" class="grid-span-2" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
     </div>
   </div>
   <!-- 📂 Everything else section -->
@@ -323,7 +324,7 @@ var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 's
   'slot-trip-prep', 'slot-trip-quick',
   'slot-pitch',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor',
-  'slot-achievements'];
+  'slot-achievements', 'slot-map'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
 // hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
@@ -340,6 +341,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-discovery-rotor': 'locations',
   'slot-sponsor': 'sponsorslideshow',
   'slot-achievements': 'lifetime',
+  'slot-map': 'map',
 };
 
 // Widget name (data-widget attribute) → plugin ID for Settings action.
@@ -358,6 +360,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'LunarPhase': 'lunar',
   'Pitch': 'pitch',
   'Achievements': 'lifetime',
+  'Map': 'map',
 };
 
 // Widget name (data-widget attribute) → slot ID for hide persistence.
@@ -382,6 +385,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'DiscoveryRotor': 'slot-discovery-rotor',
   'Sponsor': 'slot-sponsor',
   'Achievements': 'slot-achievements',
+  'Map': 'slot-map',
 };
 
 // Fallback focus map for widgets not registered in the plugin catalog
@@ -394,10 +398,55 @@ var FALLBACK_FOCUS_MAP = {
   'slot-achievements': ['returning'],
 };
 
+// Helper to resolve widget metadata dynamically from window.pluginList (generated from plugin-surfaces.json5).
+function _resolveDynamicWidgetSurfaces() {
+  var catalog = (typeof window !== 'undefined' && (window.pluginList || (typeof window.globalGetPluginCatalog === 'function' && window.globalGetPluginCatalog()))) || [];
+  
+  var slots = [];
+  var pluginMap = {};
+  var nameToPlugin = {};
+  var nameToSlot = {};
+
+  if (Array.isArray(catalog)) {
+    for (var i = 0; i < catalog.length; i++) {
+      var p = catalog[i];
+      if (p && p.surfaces && Array.isArray(p.surfaces.widget)) {
+        for (var j = 0; j < p.surfaces.widget.length; j++) {
+          var w = p.surfaces.widget[j];
+          if (w && w.slot) {
+            if (slots.indexOf(w.slot) === -1) slots.push(w.slot);
+            if (p.id) pluginMap[w.slot] = p.id;
+            var widgetName = w.dataWidget || (w.label ? w.label.replace(/\s+/g, '') : null);
+            if (widgetName) {
+              nameToSlot[widgetName] = w.slot;
+              if (p.id) nameToPlugin[widgetName] = p.id;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback / merge static defaults for uncatalogued slots
+  for (var k1 in WIDGET_PLUGIN_MAP) { if (!pluginMap[k1]) pluginMap[k1] = WIDGET_PLUGIN_MAP[k1]; }
+  for (var k2 in WIDGET_NAME_TO_PLUGIN) { if (!nameToPlugin[k2]) nameToPlugin[k2] = WIDGET_NAME_TO_PLUGIN[k2]; }
+  for (var k3 in WIDGET_NAME_TO_SLOTID) { if (!nameToSlot[k3]) nameToSlot[k3] = WIDGET_NAME_TO_SLOTID[k3]; }
+  for (var s = 0; s < DW_ALL_SLOTS.length; s++) {
+    if (slots.indexOf(DW_ALL_SLOTS[s]) === -1) slots.push(DW_ALL_SLOTS[s]);
+  }
+
+  return {
+    slots: slots,
+    pluginMap: pluginMap,
+    nameToPlugin: nameToPlugin,
+    nameToSlot: nameToSlot
+  };
+}
+
 // Focus IDs by context — determines which widgets go in the 🎯 Focus section.
 // Reads from window.WIDGET_FOCUS_MAP (generated by build-plugin-catalog.mjs
 // from plugin-surfaces.json5) + FALLBACK_FOCUS_MAP for system widgets.
-// Returns slot IDs in DW_ALL_SLOTS display order.
+// Returns slot IDs in display order.
 function _determineContextState() {
   var draft = globalGetDesignerDraft();
   if (draft) return 'active';
@@ -426,11 +475,14 @@ function dwFocusIDs(contextState) {
     }
   }
 
-  // Filter DW_ALL_SLOTS (display order) by widgets whose focus includes
+  var dyn = _resolveDynamicWidgetSurfaces();
+  var allSlots = dyn.slots;
+
+  // Filter allSlots (display order) by widgets whose focus includes
   // the current context state. Widgets not in the map default to secondary.
   var result = [];
-  for (var i = 0; i < DW_ALL_SLOTS.length; i++) {
-    var id = DW_ALL_SLOTS[i];
+  for (var i = 0; i < allSlots.length; i++) {
+    var id = allSlots[i];
     var focus = focusMap[id];
     if (focus && focus.indexOf(contextState) !== -1) {
       result.push(id);
@@ -477,6 +529,10 @@ function globalArrangeDashboardWidgets() {
   var secGrid = document.getElementById('dw-secondary-grid');
   if (!focusGrid || !secGrid) return;
 
+  var dyn = _resolveDynamicWidgetSurfaces();
+  var allSlots = dyn.slots;
+  var pluginMap = dyn.pluginMap;
+
   var contextState = _determineContextState();
   var focusIDs = dwFocusIDs(contextState);
 
@@ -494,7 +550,7 @@ function globalArrangeDashboardWidgets() {
   // disabled. Falls back to visible when the plugin catalog / tier helper
   // is unavailable (early boot, test envs).
   function _isWidgetPluginEnabled(slotId) {
-    var pluginId = WIDGET_PLUGIN_MAP[slotId];
+    var pluginId = pluginMap[slotId];
     if (!pluginId) return true;
     var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
     if (ls && ls.getItem('plugin_' + pluginId) === 'false') return false;
@@ -531,7 +587,7 @@ function globalArrangeDashboardWidgets() {
   // Everything else goes to secondary, in display order.
   // Skip user-hidden widgets (td_widget_visibility = false) and
   // disabled-plugin widgets.
-  DW_ALL_SLOTS.forEach(function (id) {
+  allSlots.forEach(function (id) {
     if (focusIDs.indexOf(id) !== -1) return; // already in focus
     var el = document.getElementById(id);
     if (!el) return;
@@ -1124,7 +1180,7 @@ function globalMountDashboardView(canvasEl, props) {
   // `hidden` is set explicitly on every branch so only the intended CTA(s)
   // show ([hidden] is re-asserted via CSS so display:inline-flex can't leak).
   const resumeCta = heroRoot.querySelector('#dashboard-btn-resume-trip');
-  const planWarnIco = planCta ? planCta.querySelector('.plan-warn-ico') : null;
+  const planWarnIco = (planCta && typeof planCta.querySelector === 'function') ? planCta.querySelector('.plan-warn-ico') : null;
   function _setWarn(on) {
     if (planCta) planCta.classList.toggle('warn', !!on);
     if (planWarnIco) planWarnIco.hidden = !on;
@@ -1354,14 +1410,15 @@ function globalMountDashboardView(canvasEl, props) {
   if (typeof window.widgetActionMenu === 'object' &&
       typeof window.widgetActionMenu.attach === 'function') {
     var menuSlots = canvasEl.querySelectorAll('[data-widget]');
+    var dyn = _resolveDynamicWidgetSurfaces();
     for (var mi = 0; mi < menuSlots.length; mi++) {
       var ms = menuSlots[mi];
       var widgetName = ms.getAttribute('data-widget');
       if (widgetName) {
-        // Derive plugin ID from WIDGET_NAME_TO_PLUGIN map.
-        var pluginId = WIDGET_NAME_TO_PLUGIN[widgetName] || null;
-        // Derive slot ID from NAME_TO_SLOTID map (for hide persistence).
-        var slotId = WIDGET_NAME_TO_SLOTID[widgetName] || null;
+        // Derive plugin ID from dynamic map (falls back to static WIDGET_NAME_TO_PLUGIN).
+        var pluginId = dyn.nameToPlugin[widgetName] || WIDGET_NAME_TO_PLUGIN[widgetName] || null;
+        // Derive slot ID from dynamic map (falls back to ms.id or static WIDGET_NAME_TO_SLOTID).
+        var slotId = ms.id || dyn.nameToSlot[widgetName] || WIDGET_NAME_TO_SLOTID[widgetName] || null;
         window.widgetActionMenu.attach(ms, widgetName, pluginId, slotId);
       }
     }
