@@ -1143,7 +1143,14 @@
 
     const miniLoader = document.getElementById('loadout-mini-loader');
     if (miniLoader) miniLoader.classList.add('hidden');
-    globalShowErrorOverlay({ error: "Communication Failure", stack: err.message || err });
+    globalShowErrorOverlay({
+      error: err.error || err.message || "Communication Failure",
+      fileName: err.fileName || '',
+      lineNumber: err.lineNumber || '',
+      colNumber: err.colNumber || '',
+      stack: err.stack || (err.message || err),
+      snippet: err.snippet || ''
+    });
   }
   window.globalHandleGlobalError = globalHandleGlobalError;
 
@@ -1177,7 +1184,7 @@
     // Default-dev: see src/controllers/SystemController.html mirror for the full rationale.
     const isDev = !(window.currentUser && window.currentUser.isDeveloper === false);
     const errMsg = r.error || "Unknown Error";
-    const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}`;
+    const locTxt = `${r.fileName || 'AppGlobals.gs'} : Line ${r.lineNumber || '???'}${r.colNumber ? ', col ' + r.colNumber : ''}`;
     const snippetTxt = r.snippet || "// No code snippet available.";
     const stackTxt = r.stack || "No stack trace available.";
 
@@ -1242,6 +1249,56 @@
     }
   }
   window.globalShowErrorOverlay = globalShowErrorOverlay;
+
+  // ── Global uncaught error handlers ────────────────────────────────────────
+  // Catches EVERY uncaught JS error + unhandled promise rejection and routes
+  // them through the same error overlay as RPC failures. This ensures we see
+  // the exact file, line, column, and element ID for null-reference crashes
+  // like "can't access property 'classList', document.getElementById(...) is null."
+
+  // Live DOM check: is an error overlay already on screen? Prevents duplicate
+  // overlays when the same error fires through both globalHandleGlobalError and
+  // the window 'error' event listener, or when errors fire in rapid succession.
+  function _isErrorOverlayOpen() {
+    return !!(typeof document !== 'undefined' && document.getElementById('smc-server-error'));
+  }
+
+  window.addEventListener('error', function (evt) {
+    // CSS parse errors come through as 'error' events on the window too,
+    // but with no `error` property — the event target is a <link> or <style>.
+    if (!evt.error && evt.target && (evt.target.tagName === 'LINK' || evt.target.tagName === 'STYLE')) {
+      if (_isErrorOverlayOpen()) return;
+      globalHandleGlobalError({
+        message: 'CSS/Resource Error: ' + ((evt.target.href || evt.target.id || evt.target.tagName) + ' failed to load or parse'),
+        stack: 'Check the browser console Network tab for details.'
+      });
+      return;
+    }
+    if (_isErrorOverlayOpen()) return;
+    var err = evt.error || {};
+    var msg = (err.message || evt.message || 'Uncaught JS error');
+    // Browsers show getElementById(...) with literal '...' — we can't extract
+    // the ID from the message. The fileName/lineNumber/colNumber in the overlay
+    // are the best locators for null-reference crashes.
+    globalHandleGlobalError({
+      message: msg,
+      fileName: evt.filename || '',
+      lineNumber: evt.lineno || '',
+      colNumber: evt.colno || '',
+      stack: (err.stack || ''),
+      snippet: (evt.lineno ? 'Line ' + evt.lineno + (evt.colno ? ', col ' + evt.colno : '') : '')
+    });
+  });
+
+  window.addEventListener('unhandledrejection', function (evt) {
+    if (_isErrorOverlayOpen()) return;
+    var reason = evt.reason || {};
+    var msg = (reason.message || String(reason) || 'Unhandled Promise rejection');
+    globalHandleGlobalError({
+      message: 'Unhandled Rejection: ' + msg,
+      stack: (reason.stack || '')
+    });
+  });
 
   /**
    * Phase — feature: critical-error dialog Report Bug path. Mirror of
