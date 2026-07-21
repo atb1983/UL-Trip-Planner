@@ -1308,6 +1308,62 @@ function globalMountDashboardView(canvasEl, props) {
     }
   }
 
+  // ── Lunar Phase widget (🌙 moon phase + illumination) ─────────────
+  if (typeof window.mountLunarPhaseWidget === 'function') {
+    try {
+      window.mountLunarPhaseWidget(
+        canvasEl.querySelector('#slot-lunar-phase'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] LunarPhaseWidget mount failed:', e && e.message);
+      }
+    }
+  }
+
+  // ── Gear Checklist widget (✅ essential gear checklist) ───────────
+  if (typeof window.mountGearChecklistWidget === 'function') {
+    try {
+      window.mountGearChecklistWidget(
+        canvasEl.querySelector('#slot-gear-checklist'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] GearChecklistWidget mount failed:', e && e.message);
+      }
+    }
+  }
+
+  // ── Gear Closet widget (🎒 gear status + CTA) ────────────────────
+  if (typeof window.mountGearClosetWidget === 'function') {
+    try {
+      window.mountGearClosetWidget(
+        canvasEl.querySelector('#slot-gear-closet'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] GearClosetWidget mount failed:', e && e.message);
+      }
+    }
+  }
+
+  // ── Mission Tips widget (💡 rotating UL tips) ────────────────────
+  if (typeof window.mountMissionTipsWidget === 'function') {
+    try {
+      window.mountMissionTipsWidget(
+        canvasEl.querySelector('#slot-mission-tips'),
+        { locale: locale }
+      );
+    } catch (e) {
+      if (window.console && window.console.warn) {
+        window.console.warn('[DashboardView] MissionTipsWidget mount failed:', e && e.message);
+      }
+    }
+  }
+
   // ── Arrange widgets into Focus / Everything else sections ────────
   // Mirrors ActiveTripView's globalArrangeOverviewSections(). Must run
   // AFTER all widget mounts so slots have populated innerHTML.
