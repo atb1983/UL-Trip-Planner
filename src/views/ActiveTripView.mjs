@@ -790,221 +790,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
     <div id="slot-ov-celestial"></div>
     <div id="slot-ov-debrief"></div>
   </div>
-`;var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_FOCUS_GRID_TEMPLATE + AT_BRIEFING_TEMPLATE;
---</span>
-      </div>
-      <div class="ov-timer-row">
-        <div class="ov-timer-icon" aria-hidden="true">🕒</div>
-        <div>
-          <div class="ov-timer-clock" id="ov-timer" data-bind="ov-timer">--:--</div>
-          <div class="ov-timer-sub" id="ov-timer-sub" data-bind="ov-timer-sub">--</div>
-        </div>
-      </div>
-      <div class="ov-progress-head">
-        <span style="font-size:9px;font-weight:800;color:var(--text-tertiary);text-transform:uppercase;letter-spacing:0.5px;">Trip progress</span>
-        <span style="font-size:10px;font-weight:800;color:var(--text-secondary);"><span id="ov-day-num" data-bind="ov-day-num">0</span> / <span id="ov-day-total" data-bind="ov-day-total">?</span> days</span>
-      </div>
-      <div class="ov-daydots" id="ov-daydots">
-        <!-- Populated by atHydrateTimerCard -->
-      </div>
-      <div class="ov-progress" id="ov-day-progress" style="display:none;">
-        <div class="fill success" id="ov-day-fill" style="width:0%;"></div>
-      </div>
-      <button type="button" class="ov-open-link" id="ov-timer-expand">
-        Open trip timer <span class="arw" aria-hidden="true">→</span>
-      </button>
-    </div>
-    <div class="ov-card" id="ov-weather-card">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">🌡</span> Weather Snapshot</div>
-        <span class="ov-badge warning" id="ov-weather-badge" data-bind="ov-weather-badge">--</span>
-      </div>
-      <div class="ov-wx-hero">
-        <div class="big" aria-hidden="true"><span id="ov-wx-icon">⛅</span></div>
-        <div style="flex:1">
-          <div class="temp"><span id="ov-wx-temp" data-bind="ov-wx-temp">--</span><span class="lo" id="ov-wx-lo" data-bind="ov-wx-lo">--</span></div>
-          <div class="desc" id="ov-wx-desc" data-bind="ov-wx-desc">Loading conditions…</div>
-        </div>
-      </div>
-      <div class="ov-wx-spark" id="ov-wx-spark" aria-hidden="true">
-        <svg viewBox="0 0 100 48" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="wxHiFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.35"/>
-              <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          <path id="ov-wx-fill" d="M6,17 L37,7 L68,19 L99,34 L99,48 L6,48 Z" fill="url(#wxHiFill)"/>
-          <polyline class="line" id="ov-wx-hi-line" points="6,17 37,7 68,19 99,34" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          <polyline id="ov-wx-lo-line" points="6,31 37,27 68,34 99,44" fill="none" stroke="#64748b" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2" opacity="0.8"/>
-          <circle class="hi-dot" cx="37" cy="7" r="2.4" fill="#06b6d4"/>
-          <circle cx="99" cy="34" r="2.2" fill="#ef4444"/>
-        </svg>
-      </div>
-      <div class="ov-wx-days" id="ov-wx-days">
-        <!-- Populated by atHydrateWeatherFocusCard -->
-      </div>
-      <div class="ov-wx-meta" id="ov-wx-meta">
-        <div class="ov-wx-metacell"><div class="k">Wind</div><div class="v" id="ov-wx-wind" data-bind="ov-wx-wind">--</div></div>
-        <div class="ov-wx-metacell"><div class="k">Rain</div><div class="v" id="ov-wx-rain" data-bind="ov-wx-rain">--</div></div>
-        <div class="ov-wx-metacell"><div class="k">UV</div><div class="v" id="ov-wx-uv" data-bind="ov-wx-uv">--</div></div>
-      </div>
-      <button id="ov-confirm-weather" class="ov-ack-btn"><span class="ack-ic" aria-hidden="true">✓</span> Acknowledge forecast &amp; warnings</button>
-      <button type="button" class="ov-open-link" id="ov-weather-expand">
-        Open weather detail <span class="arw" aria-hidden="true">→</span>
-      </button>
-    </div>
-    <div class="ov-card" id="ov-gear-card">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">🎒</span> Gear Progress</div>
-        <span class="ov-badge warning" id="ov-gear-badge" data-bind="ov-gear-badge">--</span>
-      </div>
-      <div class="ov-gear-top">
-        <div class="ov-gear-ring" id="ov-gear-ring">
-          <span class="gv"><b><span id="ov-gear-packed" data-bind="ov-gear-packed">--</span>/<span id="ov-gear-total" data-bind="ov-gear-total">--</span></b><span class="gu">packed</span></span>
-        </div>
-        <div class="ov-gear-info">
-          <div class="ov-gear-weight" style="font-family:'Outfit';font-weight:850;font-size:18px;color:var(--text-primary);"><span id="ov-gear-weight" data-bind="ov-gear-weight">--</span><span class="u" style="font-size:11px;color:var(--text-tertiary);"> kg</span></div>
-          <div class="ov-progress" style="margin-top:8px;"><div class="fill warning" id="ov-gear-fill" style="width:0%;"></div></div>
-          <div class="ov-progress-cap" id="ov-gear-cap" data-bind="ov-gear-cap">--</div>
-        </div>
-      </div>
-      <div class="ov-catbars" id="ov-catbars">
-        <div class="ov-catbar"><span class="cat-name">⛺ Shelter</span><div class="cat-track"><div class="cat-fill full" id="ov-cat-shelter-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-shelter-count" data-bind="ov-cat-shelter-count">--</span></div>
-        <div class="ov-catbar"><span class="cat-name">🛌 Sleep</span><div class="cat-track"><div class="cat-fill" id="ov-cat-sleep-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-sleep-count" data-bind="ov-cat-sleep-count">--</span></div>
-        <div class="ov-catbar"><span class="cat-name">🍳 Kitchen</span><div class="cat-track"><div class="cat-fill" id="ov-cat-kitchen-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-kitchen-count" data-bind="ov-cat-kitchen-count">--</span></div>
-        <div class="ov-catbar"><span class="cat-name">🧥 Clothing</span><div class="cat-track"><div class="cat-fill" id="ov-cat-clothing-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-clothing-count" data-bind="ov-cat-clothing-count">--</span></div>
-      </div>
-      <button type="button" id="ov-finish-packing" class="ov-finish-btn" data-bind="ov-finish-packing">✓ Mark remaining as packed</button>
-      <button type="button" class="ov-open-link" id="ov-gear-expand">
-        Open gear list <span class="arw" aria-hidden="true">→</span>
-      </button>
-    </div>
-    <div class="ov-card" id="ov-hydration-card">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">💧</span> Hydration</div>
-        <span class="ov-badge accent" id="ov-hydro-badge" data-bind="ov-hydro-badge">--</span>
-      </div>
-      <div class="ov-hydro-hero">
-        <div class="ov-hydro-gauge" aria-hidden="true"><span class="ic">💧</span></div>
-        <div style="flex:1;min-width:0">
-          <div class="amt"><span id="ov-hydro-amt" data-bind="ov-hydro-amt">--</span><span class="u">L/day</span></div>
-          <div class="sub" id="ov-hydro-sub" data-bind="ov-hydro-sub">Heat-scaled target</div>
-        </div>
-      </div>
-      <div class="ov-hydro-meta">
-        <div class="ov-hydro-cell"><div class="k">Rate</div><div class="v" id="ov-hydro-rate" data-bind="ov-hydro-rate">--</div></div>
-        <div class="ov-hydro-cell"><div class="k">Electrolytes</div><div class="v" id="ov-hydro-lytes" data-bind="ov-hydro-lytes">--</div></div>
-        <div class="ov-hydro-cell"><div class="k">Sources</div><div class="v" id="ov-hydro-src" data-bind="ov-hydro-src">--</div></div>
-      </div>
-      <button type="button" class="ov-open-link" id="ov-hydration-expand">
-        Open hydration plan <span class="arw" aria-hidden="true">→</span>
-      </button>
-    </div>
-    <div class="ov-card" id="ov-map-card">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">🗺️</span> Route Map</div>
-        <span class="ov-badge accent" id="ov-map-badge" data-bind="ov-map-badge">--</span>
-      </div>
-      <div class="ov-mapmini" id="ov-mapmini" role="button" tabindex="0" aria-label="Open full route map">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <polyline points="18,80 34,58 52,64 66,38 84,26" fill="none" stroke="#06b6d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 2" opacity="0.9"/>
-        </svg>
-        <span class="pin" style="left:18%;top:80%;">🚩</span>
-        <span class="pin" style="left:84%;top:26%;">🗻</span>
-      </div>
-      <div class="ov-loc-row">
-        <div class="ov-loc-thumb" aria-hidden="true">🅰️</div>
-        <div class="ov-loc-body">
-          <div class="ov-loc-kind">Start</div>
-          <div class="ov-loc-name" id="ov-map-start" data-bind="ov-map-start">--</div>
-        </div>
-        <div class="ov-loc-thumb" aria-hidden="true" style="background:linear-gradient(135deg,rgba(16,185,129,0.25),rgba(59,130,246,0.18));">🏁</div>
-        <div class="ov-loc-body">
-          <div class="ov-loc-kind">Summit / End</div>
-          <div class="ov-loc-name" id="ov-map-end" data-bind="ov-map-end">--</div>
-        </div>
-      </div>
-      <div class="ov-map-stats">
-        <div class="ov-map-stat"><div class="k">Distance</div><div class="v" id="ov-map-dist" data-bind="ov-map-dist">--</div></div>
-        <div class="ov-map-stat"><div class="k">Ascent</div><div class="v" id="ov-map-ascent" data-bind="ov-map-ascent">--</div></div>
-        <div class="ov-map-stat"><div class="k">Days</div><div class="v" id="ov-map-days" data-bind="ov-map-days">--</div></div>
-      </div>
-      <button type="button" class="ov-open-link" id="ov-map-expand">
-        Open full map <span class="arw" aria-hidden="true">→</span>
-      </button>
-    </div>
-    <div class="ov-card" id="ov-celestial-card">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">✨</span> Celestial &amp; Sky</div>
-        <span class="ov-badge accent" id="ov-celestial-badge" data-bind="ov-celestial-badge">--</span>
-      </div>
-      <div class="ov-tiles" id="ov-celestial-tiles">
-        <div class="ov-tile" role="button" tabindex="0" data-celestial="lunar">
-          <div class="ti" aria-hidden="true">🌒</div>
-          <div class="tk" id="ov-celestial-lunar" data-bind="ov-celestial-lunar">--</div>
-          <div class="tv" id="ov-celestial-lunar-sub" data-bind="ov-celestial-lunar-sub">--</div>
-        </div>
-        <div class="ov-tile" role="button" tabindex="0" data-celestial="sun">
-          <div class="ti" aria-hidden="true">☀️</div>
-          <div class="tk" id="ov-celestial-sun" data-bind="ov-celestial-sun">--</div>
-          <div class="tv" id="ov-celestial-sun-sub" data-bind="ov-celestial-sun-sub">--</div>
-        </div>
-        <div class="ov-tile" role="button" tabindex="0" data-celestial="stars">
-          <div class="ti" aria-hidden="true">🔭</div>
-          <div class="tk" id="ov-celestial-stars" data-bind="ov-celestial-stars">--</div>
-          <div class="tv" id="ov-celestial-stars-sub" data-bind="ov-celestial-stars-sub">--</div>
-        </div>
-      </div>
-      <button type="button" class="ov-open-link" id="ov-celestial-expand">
-        Open sky details <span class="arw" aria-hidden="true">→</span>
-      </button>
-    </div>
-    <div class="ov-card span-2 complete-debrief" id="ov-debrief-card" style="display:none">
-      <div class="ov-card-head">
-        <div class="ov-card-title"><span aria-hidden="true">🏅</span> Trip Summary</div>
-        <span class="ov-badge success" id="ov-debrief-badge" data-bind="ov-debrief-badge">--</span>
-      </div>
-      <div class="ov-debrief-hero">
-        <div class="ov-debrief-emblem" aria-hidden="true">🏔️</div>
-        <div style="flex:1;min-width:0">
-          <div style="font-family:'Outfit';font-weight:850;font-size:17px;color:var(--text-primary);" id="ov-debrief-title" data-bind="ov-debrief-title">Trip complete!</div>
-          <div style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;" id="ov-debrief-sub" data-bind="ov-debrief-sub">--</div>
-        </div>
-      </div>
-      <div class="ov-debrief-stats" id="ov-debrief-stats">
-        <div class="ov-debrief-stat"><div class="k">Duration</div><div class="v" id="ov-debrief-dur" data-bind="ov-debrief-dur">--</div></div>
-        <div class="ov-debrief-stat"><div class="k">Distance</div><div class="v" id="ov-debrief-dist" data-bind="ov-debrief-dist">--<small> km</small></div></div>
-        <div class="ov-debrief-stat"><div class="k">Ascent</div><div class="v" id="ov-debrief-asc" data-bind="ov-debrief-asc">--<small> m</small></div></div>
-        <div class="ov-debrief-stat"><div class="k">Max altitude</div><div class="v" id="ov-debrief-alt" data-bind="ov-debrief-alt">--<small> m</small></div></div>
-        <div class="ov-debrief-stat"><div class="k">Journal entries</div><div class="v" id="ov-debrief-jrn" data-bind="ov-debrief-jrn">--</div></div>
-        <div class="ov-debrief-stat"><div class="k">Photos</div><div class="v" id="ov-debrief-photo" data-bind="ov-debrief-photo">--</div></div>
-        <div class="ov-debrief-stat"><div class="k">Avg energy</div><div class="v" id="ov-debrief-nrg" data-bind="ov-debrief-nrg">--<small>%</small></div></div>
-        <div class="ov-debrief-stat"><div class="k">Trip score</div><div class="v" id="ov-debrief-score" data-bind="ov-debrief-score">--<small>/100</small></div></div>
-      </div>
-      <div class="ov-debrief-compare" id="ov-debrief-compare" data-bind="ov-debrief-compare">--</div>
-      <div class="ov-debrief-actions" id="ov-debrief-actions">
-        <button type="button" class="primary" data-debrief="export">Export report</button>
-        <button type="button" data-debrief="journal">Review journal</button>
-        <button type="button" data-debrief="reopen">Reopen trip</button>
-      </div>
-    </div>
-  </div>
-  <!-- AT-33: Secondary grid — demoted cards land here -->
-  <div id="ov-secondary-wrap">
-    <div class="ov-section-head" id="ov-secondary-head">
-      <span class="lbl"><span class="ic" aria-hidden="true">\uD83D\uDCC2</span> Everything else</span>
-      <span class="rule" aria-hidden="true"></span>
-      <span class="cnt" id="ov-secondary-count">0</span>
-    </div>
-    <div class="ov-grid" id="ov-secondary-grid"></div>
-  </div>
 `;
-
-// ── PR-AT.2: Rail tabs ── switch canvas content between Overview /
-// Journal / Gear / Map / Ready views. Mirrors the mockup's left-rail
-// panel-switching pattern but rendered as horizontal pill tabs inside
-// the canvas. Active tab persisted to localStorage.
 var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_FOCUS_GRID_TEMPLATE + AT_BRIEFING_TEMPLATE;
 
 // ─── P4.2 briefing card state helpers ────────────────────────────────────────
@@ -1092,7 +878,7 @@ function atHydrateBriefingState(canvas) {
 
 /**
  * Wire the DELEGATED click + keydown handlers on the briefing-grid root.
- * One listener (not 6) handles every card; routes by `data-card-id`.
+ * One listener (not 6) handles every card; routes by 'data-card-id'.
  * Excludes clicks on form controls (input/button/textarea) inside a card
  * so the journal-input-style controls don't accidentally toggle the card.
  */
@@ -3675,27 +3461,20 @@ function globalActiveTripOnModeChange(mode) {
       window.globalQuickAddNote();
     });
   }
-  // Focus grid cards.
-  atHydrateInsightsCard(canvas);
-  atWireInsightsCard(canvas);
-  atHydrateScoreCard(canvas);
-  atWireScoreCard(canvas);
-  atHydrateTodayCard(canvas);
-  atWireTodayCard(canvas);
-  atHydrateTimerCard(canvas);
-  atWireTimerCard(canvas);
-  atHydrateWeatherFocusCard(canvas);
-  atWireWeatherFocusCard(canvas);
-  atHydrateGearFocusCard(canvas);
-  atWireGearFocusCard(canvas);
-  atHydrateHydrationFocusCard(canvas);
-  atWireHydrationFocusCard(canvas);
-  atHydrateMapFocusCard(canvas);
-  atWireMapFocusCard(canvas);
-  atHydrateCelestialFocusCard(canvas);
-  atWireCelestialFocusCard(canvas);
-  atHydrateDebriefCard(canvas);
-  atWireDebriefCard(canvas);
+  // Focus grid cards (mounted via standalone overview widgets).
+  function _mountWidget(name, slotId) {
+    var fn = window['mountOverview' + name + 'Widget'];
+    if (typeof fn === 'function') {
+      try { fn(canvas.querySelector('#' + slotId)); } catch (_) {}
+    }
+  }
+  _mountWidget('Insights', 'slot-ov-insights');
+  _mountWidget('Score', 'slot-ov-score');
+  _mountWidget('Today', 'slot-ov-today');
+  _mountWidget('Timer', 'slot-ov-timer');
+  _mountWidget('Weather', 'slot-ov-weather');
+  _mountWidget('Gear', 'slot-ov-gear');
+  _mountWidget('Hydration', 'slot-ov-hydration');
   // AT-31/32: Sync all UI from confirm state.
   globalUpdateTripUI(canvas);
   // Open the inspector with the rail navigation + panels.

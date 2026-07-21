@@ -77,9 +77,10 @@ function buildMockSlot() {
         set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
         get innerHTML() { return self._textByFingerprint[fp] || ''; },
         style: {},
+        addEventListener: function() {},
+        getAttribute: function() { return null; },
+        setAttribute: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
-        getAttribute() { return null; },
-        setAttribute() {},
       };
       return node;
     },
