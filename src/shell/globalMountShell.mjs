@@ -75,7 +75,7 @@
  *
  * @returns {{mounted: boolean, dispatched: string[], missing: string[], errored: string[], reason?: string}}
  */
-export function globalMountShell() {
+function globalMountShell() {
   if (typeof document === 'undefined') {
     return { mounted: false, dispatched: [], missing: [], errored: [], reason: 'no document (server-side?)' };
   }

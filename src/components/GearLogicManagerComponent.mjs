@@ -2925,7 +2925,7 @@ var GearLogicManagerComponent = {
 // + non-throwing in non-DOM contexts (e.g. SSR where `window` is undefined).
 try {
   if (typeof GearLogicManagerComponent !== 'undefined'
-      && (typeof window === 'undefined' || !window.GearLogicManagerComponent)) {
+    && (typeof window === 'undefined' || !window.GearLogicManagerComponent)) {
     window.GearLogicManagerComponent = GearLogicManagerComponent;
   }
 } catch (_) { /* ignore — non-DOM context is fine. */ }
