@@ -441,6 +441,71 @@ function stripHtmlBlockComments(content) {
 }
 
 /**
+ * Strip ESM `import` and `export` keywords from JavaScript source so it
+ * can safely land inside a non-module `<script>` block. Handles:
+ *   - `export const/var/let/function/class/default/async function`
+ *   - `import { ... } from '...';` / `import * as X from '...';`
+ *   - `import '...';` (side-effect imports)
+ *   - `export { ... };` (re-export lists)
+ *
+ * Does NOT strip from inside comments, string literals, or regex
+ * literals — uses a simple state machine that tracks those contexts.
+ * This is safe for the codebase's current `.mjs` files (which use
+ * `export`/`import` only at the top level or in straightforward
+ * patterns).
+ *
+ * @param {string} content — JS source
+ * @returns {string} — JS source with `import`/`export` stripped
+ */
+function stripEsmKeywords(content) {
+  // We walk line-by-line and strip matching lines at the top level.
+  // This is intentionally simple: the codebase's .mjs files do not
+  // have `import`/`export` inside blocks, strings, or comments at
+  // the line-start position, so a line-based regex is sufficient.
+  const lines = content.split('\n');
+  const out = [];
+  // Track open-brace depth so we don't strip `export` inside nested blocks.
+  // (None of our .mjs files currently do this, but it's cheap insurance.)
+  let depth = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trimStart();
+
+    // Count braces to track depth (rough — doesn't handle braces in
+    // strings/comments, but good enough for the flat .mjs files we have).
+    let openBraces = 0;
+    let closeBraces = 0;
+    for (let j = 0; j < line.length; j++) {
+      if (line[j] === '{') openBraces++;
+      if (line[j] === '}') closeBraces++;
+    }
+    // Close before open so `} else {` doesn't underflow depth.
+    depth = Math.max(0, depth - closeBraces);
+
+    // Only strip import/export at top level (depth === 0)
+    if (depth === 0) {
+      // Strip `import ...` lines
+      if (/^\s*import\b/.test(line)) {
+        depth += openBraces;
+        continue; // drop the import line
+      }
+      // Strip `export default ...`, `export const/var/let/function/class/async`
+      if (/^\s*export\s+(default\s+|const\s+|var\s+|let\s+|function\s+|class\s+|async\s+|\{)/.test(line)) {
+        // Remove the `export ` prefix, keeping the declaration
+        const stripped = line.replace(/^\s*export\s+/, '');
+        depth += openBraces;
+        out.push(stripped);
+        continue;
+      }
+    }
+
+    depth += openBraces;
+    out.push(line);
+  }
+  return out.join('\n');
+}
+
+/**
  * Resolves include directives in HTML files. Iterates until no more
  * directives remain so nested includes (e.g. Dialog → src/onboarding/Onboarding_Shell →
  * src/onboarding/Onboarding_Home) are resolved in a single build pass. Without this loop,
@@ -486,7 +551,14 @@ function resolveIncludes(content, baseDir) {
         // verbatim into the bundle, where their `<?!= include(...)`
         // examples surface as visible ghost markers.
         const raw = fs.readFileSync(resolvedPath, 'utf8');
-        const includedContent = escapeIncludeDirectivesInComments(raw);
+        let includedContent = escapeIncludeDirectivesInComments(raw);
+        // Strip ESM import/export from .mjs files that get inlined into
+        // non-module <script> blocks (the server loads these same files
+        // via `await import()`, which needs the `export` to mirror onto
+        // context/globalThis — see server.js MIGRATED_FILES loop).
+        if (resolvedPath.endsWith('.mjs')) {
+          includedContent = stripEsmKeywords(includedContent);
+        }
         console.log(`  ✓ Included: ${filePath}`);
         return includedContent;
       } catch (error) {

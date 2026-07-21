@@ -1504,24 +1504,26 @@ async function runTests() {
   });
 
 
-  // ─── 24c. globalMountRail: gear tab click calls window.globalOpenGearClosetInline ───
+  // ─── 24c. globalMountRail: gear tab click mounts gear-closet panel ───
   // Regression test for the bug: clicking the gear rail tab did nothing because
   // the legacy globalChangeStep('gear-closet') targets the permanently hidden
   // #setup-view. Fix: dashboard rail click handler has a dedicated early-return
-  // that calls window.globalOpenGearClosetInline() directly (defined in
-  // src/new_onboarding/Onboarding_Home.html line 3633).
+  // that calls window.globalRightInspector.mountPanel('gear') directly (InspectorSlot
+  // remaps 'gear' → 'gear-closet').
   //
   // The mock container can't synthesize button.click() events (per the A.2
   // test note above), so this test verifies the wiring via source-level
   // checks + a runtime smoke test that the gear button renders. Manual
   // browser QA confirms the full click→opener round-trip end-to-end.
-  await tester.group('globalMountRail: gear tab click handler calls window.globalOpenGearClosetInline (gear fix)', (t) => {
+  await tester.group('globalMountRail: gear tab click mounts gear-closet panel (gear fix)', (t) => {
     const sb = buildSandbox();
     vm.runInContext(combined, sb);
-    // Stub the gear-closet opener so the test could detect a real call if
+    // Stub globalRightInspector so the test could detect a real call if
     // the mock container gained click support in the future.
-    const gearClosetCalls = [];
-    sb.window.globalOpenGearClosetInline = function () { gearClosetCalls.push(true); };
+    const mountCalls = [];
+    sb.window.globalRightInspector = {
+      mountPanel: function (id) { mountCalls.push(id); },
+    };
     vm.runInContext(
       '\n' + stripEsm(fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8')) +
       '\n;globalThis.globalMountRail = globalMountRail;\n',
@@ -1537,15 +1539,15 @@ async function runTests() {
     const railMountsSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
     t.assert(/tab\.id === 'gear'/.test(railMountsSrc),
       'gear click handler has dedicated early-return for tab.id === "gear"');
-    t.assert(/globalOpenGearClosetInline\s*\(\s*\)/.test(railMountsSrc),
-      'gear click handler calls window.globalOpenGearClosetInline() (the real opener)');
+    t.assert(/globalRightInspector\.mountPanel\('gear'\)/.test(railMountsSrc),
+      'gear click handler calls globalRightInspector.mountPanel("gear")');
 
     // Runtime smoke: gear button renders in the rail HTML.
     const html = container._innerHTML;
     t.assert(html.includes('data-tab="gear"'),
       'gear tab button is rendered in the dashboard rail');
-    t.assert(typeof sb.window.globalOpenGearClosetInline === 'function',
-      'globalOpenGearClosetInline stub is callable (would fire on click)');
+    t.assert(typeof sb.window.globalRightInspector.mountPanel === 'function',
+      'globalRightInspector.mountPanel stub is callable (would fire on click)');
   });
 
   return tester.report();

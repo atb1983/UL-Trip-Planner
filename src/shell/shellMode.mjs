@@ -27,7 +27,7 @@
 const SHELL_MODE_KEY = 'td_shell_mode';
 const DEFAULT_MODE = 'dashboard';
 
-var ShellMode = class ShellMode {
+export class ShellMode {
   constructor() {
     this._currentMode = DEFAULT_MODE;
     this._listeners = [];
@@ -171,7 +171,7 @@ var ShellMode = class ShellMode {
  * Default singleton — `globalShellMode` is the canonical accessor.
  * Window-mirrored for legacy inline-handler compat.
  */
-var globalShellMode = new ShellMode();
+export const globalShellMode = new ShellMode();
 
 if (typeof window !== 'undefined') {
   window.ShellMode = ShellMode;

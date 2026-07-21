@@ -380,19 +380,9 @@ function globalMountRail(container) {
             return;
           }
           if (tab.id === 'gear') {
-            // Gear closet opens via the dedicated inline opener (defined in
-            // src/new_onboarding/Onboarding_Home.html line 3633). The
-            // previous stepMap['gear'] = 'gear-closet' fallback routed
-            // through globalChangeStep, which targets the permanently
-            // hidden #setup-view — broken since the Phase 105 shell
-            // decommission. Direct opener call mirrors the pattern used
-            // by Celestial/Lunar/Favourites/Crew/Map panels' CTA buttons.
-            if (typeof window !== 'undefined' && typeof window.globalOpenGearClosetInline === 'function') {
-              try { window.globalOpenGearClosetInline(); } catch (err) {
-                if (window.console && window.console.warn) {
-                  window.console.warn('[RailMounts] globalOpenGearClosetInline() threw:', err);
-                }
-              }
+            if (typeof window !== 'undefined' && window.globalRightInspector &&
+                typeof window.globalRightInspector.mountPanel === 'function') {
+              try { window.globalRightInspector.mountPanel('gear'); } catch (_) { /* best-effort */ }
             }
             return;
           }// PANEL_TABS (hoisted to module scope) covers celestial + lunar + 7 others.

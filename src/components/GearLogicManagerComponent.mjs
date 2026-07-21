@@ -62,10 +62,88 @@ globalThis.globalSoftUpdate = function globalSoftUpdate() {
   }
 };
 
+// ── Module-scope pure helpers (extracted from render() — defined once, not per-call) ──
+
+/** Normalize a temperature label string to a comparable key. */
+function normalizeTempLabel(lbl) {
+  if (!lbl) return '';
+  return lbl.toString()
+    .toLowerCase()
+    .replace(/°c|°|º|c/g, '')
+    .replace(/–|-/g, '_')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+/** Map an activity keyword to its visual style (bg, border, text, icon). */
+function getActivityStyles(activity) {
+  const a = activity.toLowerCase();
+  if (a.includes('walk')) return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🚶' };
+  if (a.includes('hik')) return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71', icon: '🥾' };
+  if (a.includes('run')) return { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 0.4)', text: '#ff7675', icon: '🏃' };
+  if (a.includes('bike') || a.includes('cycl')) return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f', icon: '🚴' };
+  if (a.includes('trek')) return { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6', icon: '🏔️' };
+  if (a.includes('camp')) return { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⛺' };
+  if (a.includes('climb')) return { bg: 'rgba(127, 140, 141, 0.15)', border: 'rgba(127, 140, 141, 0.4)', text: '#bdc3c7', icon: '🧗' };
+  return { bg: 'rgba(255, 255, 255, 0.05)', border: 'rgba(255, 255, 255, 0.15)', text: '#eee', icon: '🌲' };
+}
+
+/** Map a gear item name + category to its emoji icon. */
+function getGearIcon(val, catKey) {
+  const v = (val || "").toLowerCase();
+  const c = (catKey || "").toLowerCase();
+
+  // More specific items first
+  if (v.includes("windbreaker") || v.includes("wind jacket") || v.includes("windshirt")) return "🌬️";
+  if (v.includes("sun hoodie") || v.includes("sunhoody") || v.includes("sun hoodie") || v.includes("sun shirt")) return "☀️";
+  if (v.includes("rain jacket") || v.includes("raincoat") || v.includes("poncho") || v.includes("rain shell")) return "☔";
+  if (v.includes("jacket") || v.includes("parka") || v.includes("coat") || v.includes("hoody") || v.includes("fleece") || v.includes("sweater")) return "🧥";
+  if (v.includes("vest") || v.includes("gilet")) return "🦺";
+  if (v.includes("gaiters")) return "👣";
+  if (v.includes("pant") || v.includes("trousers") || v.includes("legging") || v.includes("tights")) return "👖";
+  if (v.includes("short")) return "🩳";
+  if (v.includes("shirt") || v.includes("tee") || v.includes("top") || v.includes("jersey") || v.includes("baselayer")) return "👕";
+  if (v.includes("socks") || v.includes("sock")) return "🧦";
+  if (v.includes("shoes") || v.includes("shoe") || v.includes("boots") || v.includes("boot") || v.includes("runners") || v.includes("footwear")) return "👟";
+  if (v.includes("glove") || v.includes("gloves") || v.includes("mittens") || v.includes("mitts")) return "🧤";
+  if (v.includes("hat") || v.includes("cap") || v.includes("beanie") || v.includes("balaclava") || v.includes("buff") || v.includes("bandana")) return "🧢";
+  if (v.includes("glasses") || v.includes("sunglasses") || v.includes("shades") || v.includes("goggles")) return "🕶️";
+  if (v.includes("umbrella")) return "🌂";
+  if (v.includes("poles") || v.includes("trekking poles") || v.includes("sticks")) return "🦯";
+  if (v.includes("watch") || v.includes("gps") || v.includes("garmin")) return "⌚";
+  if (v.includes("camera") || v.includes("gopro")) return "📷";
+  if (v.includes("map") || v.includes("compass")) return "🗺️";
+  if (v.includes("tent") || v.includes("tarp") || v.includes("bivy") || v.includes("shelter")) return "⛺";
+  if (v.includes("sleeping bag") || v.includes("quilt")) return "🛌";
+  if (v.includes("pad") || v.includes("mattress")) return "💤";
+  if (v.includes("backpack") || v.includes("pack") || v.includes("rucksack")) return "🎒";
+  if (v.includes("bowl") || v.includes("spoon") || v.includes("pot") || v.includes("stove") || v.includes("cook") || v.includes("spork")) return "🍳";
+  if (v.includes("headlamp") || v.includes("light") || v.includes("torch")) return "🔦";
+  if (v.includes("powerbank") || v.includes("power bank") || v.includes("battery") || v.includes("charger")) return "🔋";
+  if (v.includes("cable") || v.includes("wire")) return "🔌";
+  if (v.includes("first aid") || v.includes("medical") || v.includes("meds") || v.includes("tweezers") || v.includes("repellent") || v.includes("sunscreen")) return "🩹";
+  if (v.includes("bottle") || v.includes("flask") || v.includes("reservoir") || v.includes("bladder")) return "🥤";
+  if (v.includes("filter") || v.includes("purifier") || v.includes("sawyer")) return "🧪";
+  if (v.includes("dog") || v.includes("leash") || v.includes("harness") || v.includes("collar") || v.includes("pet")) return "🐕";
+  if (v.includes("towel") || v.includes("toothbrush") || v.includes("toothpaste") || v.includes("soap") || v.includes("wipes")) return "🧼";
+
+  // Fallbacks based on category key
+  if (c.includes("socks")) return "🧦";
+  if (c.includes("shoes")) return "👟";
+  if (c.includes("gloves")) return "🧤";
+  if (c.includes("bottom")) return "👖";
+  if (c.includes("accessories")) return "🧣";
+  if (c.includes("dog")) return "🐕";
+  if (c.includes("shell")) return "🛡️";
+
+  const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt', 'static'].some(k => c.includes(k));
+  return isWorn ? '👕' : '🎒';
+}
+
 /**
  * GearLogicManagerComponent: Encapsulates the UI logic for rendering the Gear Logic Manager table.
  */
-var GearLogicManagerComponent = {
+export const GearLogicManagerComponent = {
   renderSingleRow(r, idx, isSleep, isGroupEnd = false) {
     if (!this._renderSingleRowBound) {
       this.render([], [], false);
@@ -158,16 +236,6 @@ var GearLogicManagerComponent = {
     const thermalColor = APP_CONSTANTS.GEAR_CATEGORIES['thermal'].color;
     const envColor = APP_CONSTANTS.GEAR_CATEGORIES['environment'].color;
 
-    function normalizeTempLabel(lbl) {
-      if (!lbl) return '';
-      return lbl.toString()
-        .toLowerCase()
-        .replace(/°c|°|º|c/g, '')
-        .replace(/–|-/g, '_')
-        .replace(/\s+/g, '')
-        .trim();
-    }
-
     const localUnifiedTempRanges = globalThis.UNIFIED_TEMP_RANGES || [
       { val: 'any', label: 'ANY TEMP (default)', i: '🌡️' },
       { val: 'gt18', label: '>18º', i: '🔥' },
@@ -232,69 +300,6 @@ var GearLogicManagerComponent = {
       const styles = localGetTempStyles(val) || { bg: '', border: '', text: '' };
       styles.icon = getTempIconFromLabel(temp);
       return styles;
-    };
-
-    const getActivityStyles = (activity) => {
-      const a = activity.toLowerCase();
-      if (a.includes('walk')) return { bg: 'rgba(52, 152, 219, 0.15)', border: 'rgba(52, 152, 219, 0.4)', text: '#5dade2', icon: '🚶' };
-      if (a.includes('hik')) return { bg: 'rgba(46, 204, 113, 0.15)', border: 'rgba(46, 204, 113, 0.4)', text: '#2ecc71', icon: '🥾' };
-      if (a.includes('run')) return { bg: 'rgba(231, 76, 60, 0.15)', border: 'rgba(231, 76, 60, 0.4)', text: '#ff7675', icon: '🏃' };
-      if (a.includes('bike') || a.includes('cycl')) return { bg: 'rgba(241, 196, 15, 0.12)', border: 'rgba(241, 196, 15, 0.4)', text: '#f1c40f', icon: '🚴' };
-      if (a.includes('trek')) return { bg: 'rgba(155, 89, 182, 0.15)', border: 'rgba(155, 89, 182, 0.4)', text: '#d284f6', icon: '🏔️' };
-      if (a.includes('camp')) return { bg: 'rgba(230, 126, 34, 0.15)', border: 'rgba(230, 126, 34, 0.4)', text: '#e67e22', icon: '⛺' };
-      if (a.includes('climb')) return { bg: 'rgba(127, 140, 141, 0.15)', border: 'rgba(127, 140, 141, 0.4)', text: '#bdc3c7', icon: '🧗' };
-      return { bg: 'rgba(255, 255, 255, 0.05)', border: 'rgba(255, 255, 255, 0.15)', text: '#eee', icon: '🌲' };
-    };
-
-    const getGearIcon = (val, catKey) => {
-      const v = (val || "").toLowerCase();
-      const c = (catKey || "").toLowerCase();
-
-      // More specific items first
-      if (v.includes("windbreaker") || v.includes("wind jacket") || v.includes("windshirt")) return "🌬️";
-      if (v.includes("sun hoodie") || v.includes("sunhoody") || v.includes("sun hoodie") || v.includes("sun shirt")) return "☀️";
-      if (v.includes("rain jacket") || v.includes("raincoat") || v.includes("poncho") || v.includes("rain shell")) return "☔";
-      if (v.includes("jacket") || v.includes("parka") || v.includes("coat") || v.includes("hoody") || v.includes("fleece") || v.includes("sweater")) return "🧥";
-      if (v.includes("vest") || v.includes("gilet")) return "🦺";
-      if (v.includes("gaiters")) return "👣";
-      if (v.includes("pant") || v.includes("trousers") || v.includes("legging") || v.includes("tights")) return "👖";
-      if (v.includes("short")) return "🩳";
-      if (v.includes("shirt") || v.includes("tee") || v.includes("top") || v.includes("jersey") || v.includes("baselayer")) return "👕";
-      if (v.includes("socks") || v.includes("sock")) return "🧦";
-      if (v.includes("shoes") || v.includes("shoe") || v.includes("boots") || v.includes("boot") || v.includes("runners") || v.includes("footwear")) return "👟";
-      if (v.includes("glove") || v.includes("gloves") || v.includes("mittens") || v.includes("mitts")) return "🧤";
-      if (v.includes("hat") || v.includes("cap") || v.includes("beanie") || v.includes("balaclava") || v.includes("buff") || v.includes("bandana")) return "🧢";
-      if (v.includes("glasses") || v.includes("sunglasses") || v.includes("shades") || v.includes("goggles")) return "🕶️";
-      if (v.includes("umbrella")) return "🌂";
-      if (v.includes("poles") || v.includes("trekking poles") || v.includes("sticks")) return "🦯";
-      if (v.includes("watch") || v.includes("gps") || v.includes("garmin")) return "⌚";
-      if (v.includes("camera") || v.includes("gopro")) return "📷";
-      if (v.includes("map") || v.includes("compass")) return "🗺️";
-      if (v.includes("tent") || v.includes("tarp") || v.includes("bivy") || v.includes("shelter")) return "⛺";
-      if (v.includes("sleeping bag") || v.includes("quilt")) return "🛌";
-      if (v.includes("pad") || v.includes("mattress")) return "💤";
-      if (v.includes("backpack") || v.includes("pack") || v.includes("rucksack")) return "🎒";
-      if (v.includes("bowl") || v.includes("spoon") || v.includes("pot") || v.includes("stove") || v.includes("cook") || v.includes("spork")) return "🍳";
-      if (v.includes("headlamp") || v.includes("light") || v.includes("torch")) return "🔦";
-      if (v.includes("powerbank") || v.includes("power bank") || v.includes("battery") || v.includes("charger")) return "🔋";
-      if (v.includes("cable") || v.includes("wire")) return "🔌";
-      if (v.includes("first aid") || v.includes("medical") || v.includes("meds") || v.includes("tweezers") || v.includes("repellent") || v.includes("sunscreen")) return "🩹";
-      if (v.includes("bottle") || v.includes("flask") || v.includes("reservoir") || v.includes("bladder")) return "🥤";
-      if (v.includes("filter") || v.includes("purifier") || v.includes("sawyer")) return "🧪";
-      if (v.includes("dog") || v.includes("leash") || v.includes("harness") || v.includes("collar") || v.includes("pet")) return "🐕";
-      if (v.includes("towel") || v.includes("toothbrush") || v.includes("toothpaste") || v.includes("soap") || v.includes("wipes")) return "🧼";
-
-      // Fallbacks based on category key
-      if (c.includes("socks")) return "🧦";
-      if (c.includes("shoes")) return "👟";
-      if (c.includes("gloves")) return "🧤";
-      if (c.includes("bottom")) return "👖";
-      if (c.includes("accessories")) return "🧣";
-      if (c.includes("dog")) return "🐕";
-      if (c.includes("shell")) return "🛡️";
-
-      const isWorn = !['shell', 'extra', 'tent', 'pad', 'bag', 'quilt', 'static'].some(k => c.includes(k));
-      return isWorn ? '👕' : '🎒';
     };
 
     const getUniqueItemsForCol = (key, overrideKey = key, rulesList = rules) => {

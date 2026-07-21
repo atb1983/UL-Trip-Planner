@@ -83,7 +83,9 @@
     isCard: false,
     location: 'system',
     surfaces: {
-      sidebar: [],
+      sidebar: [
+        { mode: 'dashboard', tab: 'widgets', label: 'Widgets' },
+      ],
       widget: [
         { slot: 'slot-trip-prep',  span: 1, tint: 'indigo',  label: 'Trip Prep',  focus: ['active'] },
         { slot: 'slot-trip-quick', span: 1, tint: 'emerald', label: 'Trip Quick', focus: ['active'] },
