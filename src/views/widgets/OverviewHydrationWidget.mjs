@@ -127,5 +127,11 @@
   if (typeof window !== 'undefined') {
     window.mountOverviewHydrationWidget = mountOverviewHydrationWidget;
     window.unmountOverviewHydrationWidget = unmountOverviewHydrationWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('OverviewHydration', {
+        mount: mountOverviewHydrationWidget,
+        unmount: unmountOverviewHydrationWidget
+      });
+    }
   }
 })();

@@ -168,5 +168,11 @@
   if (typeof window !== 'undefined') {
     window.mountOverviewTimerWidget = mountOverviewTimerWidget;
     window.unmountOverviewTimerWidget = unmountOverviewTimerWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('OverviewTimer', {
+        mount: mountOverviewTimerWidget,
+        unmount: unmountOverviewTimerWidget
+      });
+    }
   }
 })();

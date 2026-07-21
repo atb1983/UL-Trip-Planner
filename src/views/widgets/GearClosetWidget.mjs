@@ -110,5 +110,11 @@
   if (typeof window !== 'undefined') {
     window.mountGearClosetWidget = mountGearClosetWidget;
     window.unmountGearClosetWidget = unmountGearClosetWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('GearCloset', {
+        mount: mountGearClosetWidget,
+        unmount: unmountGearClosetWidget
+      });
+    }
   }
 })();

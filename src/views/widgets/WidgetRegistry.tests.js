@@ -1,0 +1,538 @@
+/**
+ * WidgetRegistry.tests.js — unit tests for WidgetRegistry lifecycle.
+ * ===================================================================
+ *
+ * Strategy mirrors src/shell/shell.tests.js:
+ *  - vm.runInContext to load .mjs sources (stripped of imports/exports).
+ *  - Mock document + window via a sandbox object.
+ *  - SimpleTester pattern (no jest/mocha deps).
+ *
+ * Coverage:
+ *  - register / get / has / unregister / list semantics
+ *  - register throws on invalid args (loud-failure contract)
+ *  - mountSlots: dispatches to [data-widget] in parent subtree
+ *  - mountSlots: missing widgets reported in `missing` array
+ *  - mountSlots: per-widget data-widget-props merge
+ *  - mountSlots: errors isolated (one bad mount doesn't block others)
+ *  - unmountSlots: calls unmount + clears innerHTML
+ *  - unmountSlots: skipped widgets reported
+ *  - Convention fallback: window.mountFooWidget / window.unmountFooWidget
+ *  - Profiles: setProfile / getProfile / listProfiles / mountProfile / unmountProfile
+ *  - mountProfile: skips widgets not in profile, reports in skipped
+ *  - mountProfile: unknown profile warns + returns empty result
+ *
+ * Run with:  node src/views/widgets/WidgetRegistry.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+// ─── SimpleTester ─────────────────────────────────────────────
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log('\n' + name);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push.apply(this.failures, t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log('  ✗ ' + msg); }
+  }
+  report() {
+    console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
+    if (this.failed > 0) this.failures.forEach(function (f) { console.log('  - ' + f); });
+    return this.failed === 0;
+  }
+}
+
+// ─── Source load ──────────────────────────────────────────────
+
+var REGISTRY_SRC = fs.readFileSync(
+  path.join(__dirname, 'WidgetRegistry.mjs'),
+  'utf8'
+).replace(/^export\s+/gm, ''); // strip "export " kw
+
+// ─── Sandbox helpers ──────────────────────────────────────────
+
+function buildMockContainer(id) {
+  var _innerHTML = '';
+  var _children = [];
+  return {
+    id: id || '',
+    _innerHTML: '',
+    _children: _children,
+    style: {},
+    get innerHTML() { return _innerHTML; },
+    set innerHTML(v) { _innerHTML = v; this._children = []; },
+    appendChild: function (node) { this._children.push(node); return node; },
+    getAttribute: function (attr) {
+      if (attr === 'data-widget') return this._dataWidget;
+      if (attr === 'data-widget-props') return this._dataWidgetProps;
+      return null;
+    },
+    setAttribute: function (attr, val) {
+      if (attr === 'data-widget') this._dataWidget = val;
+      if (attr === 'data-widget-props') this._dataWidgetProps = val;
+    },
+    querySelectorAll: function (sel) {
+      if (sel === '[data-widget]') {
+        var results = [];
+        for (var i = 0; i < this._children.length; i++) {
+          var child = this._children[i];
+          if (child._dataWidget) results.push(child);
+          // Recurse into child's children
+          if (child._children && child._children.length) {
+            results = results.concat(child.querySelectorAll(sel));
+          }
+        }
+        return results;
+      }
+      return [];
+    },
+  };
+}
+
+function buildMockParent(children) {
+  var _innerHTML = '';
+  var _children = children || [];
+  return {
+    _innerHTML: _innerHTML,
+    _children: _children,
+    get innerHTML() { return _innerHTML; },
+    set innerHTML(v) { _innerHTML = v; },
+    appendChild: function (node) { this._children.push(node); return node; },
+    querySelectorAll: function (sel) {
+      if (sel === '[data-widget]') {
+        var results = [];
+        for (var i = 0; i < this._children.length; i++) {
+          var child = this._children[i];
+          if (child._dataWidget) results.push(child);
+          if (child._children && child._children.length) {
+            results = results.concat(child.querySelectorAll(sel));
+          }
+        }
+        return results;
+      }
+      return [];
+    },
+  };
+}
+
+function buildSandbox(windowExtras) {
+  var sandbox = {
+    console: console,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    setInterval: setInterval,
+    clearInterval: clearInterval,
+    window: Object.assign({
+      localStorage: {
+        getItem: function () { return null; },
+        setItem: function () {},
+        removeItem: function () {},
+      },
+      location: { search: '' },
+      console: console,
+      setTimeout: setTimeout,
+      clearTimeout: clearTimeout,
+      setInterval: setInterval,
+      clearInterval: clearInterval,
+    }, windowExtras || {}),
+  };
+  sandbox.window.document = sandbox.document;
+  vm.createContext(sandbox);
+  return sandbox;
+}
+
+// ─── Tests ────────────────────────────────────────────────────
+
+async function runTests() {
+  var tester = new SimpleTester();
+
+  // ─── 1. register / get / has / unregister / list ──────────────
+  await tester.group('WidgetRegistry: register / get / has / unregister / list', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    t.assert(wr.list().length === 0, 'fresh registry has empty list');
+    t.assert(wr.get('foo') === undefined, 'get on unknown returns undefined');
+    t.assert(wr.has('foo') === false, 'has on unknown returns false');
+    t.assert(wr.unregister('foo') === false, 'unregister on unknown returns false');
+
+    var m1 = function () {};
+    var m2 = function () {};
+    wr.register('LunarPhase', { mount: m1, unmount: function () {} });
+    wr.register('GearChecklist', { mount: m2 });
+    t.assert(wr.list().length === 2, 'register adds to list');
+    t.assert(wr.list().indexOf('LunarPhase') !== -1, 'list includes LunarPhase');
+    t.assert(wr.list().indexOf('GearChecklist') !== -1, 'list includes GearChecklist');
+    t.assert(wr.get('LunarPhase').mount === m1, 'get returns registered mount fn');
+    t.assert(wr.get('GearChecklist').mount === m2, 'get returns second mount fn');
+    t.assert(wr.has('LunarPhase') === true, 'has returns true for registered');
+
+    t.assert(wr.unregister('LunarPhase') === true, 'unregister returns true');
+    t.assert(wr.has('LunarPhase') === false, 'unregistered no longer registered');
+    t.assert(wr.list().length === 1, 'list shrinks after unregister');
+  });
+
+  // ─── 2. register throws on invalid args ────────────────────
+  await tester.group('WidgetRegistry: loud-failure on invalid register args', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var threw1 = false, threw2 = false, threw3 = false, threw4 = false;
+    try { wr.register('', { mount: function () {} }); } catch (e) { threw1 = true; }
+    try { wr.register('foo', null); } catch (e) { threw2 = true; }
+    try { wr.register('foo', { mount: 'not-a-function' }); } catch (e) { threw3 = true; }
+    wr.register('bar', { mount: function () {} });
+    try { wr.register('bar', { mount: function () {} }); } catch (e) { threw4 = true; }
+    t.assert(threw1, 'register with empty name throws');
+    t.assert(threw2, 'register with null lifecycle throws');
+    t.assert(threw3, 'register with non-function mount throws');
+    t.assert(threw4, 'register with duplicate name throws');
+  });
+
+  // ─── 3. mountSlots: dispatching ─────────────────────────────
+  await tester.group('WidgetRegistry: mountSlots dispatches to [data-widget] slots', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var callLog = [];
+    wr.register('Foo', { mount: function (slot, props) { callLog.push({ slot: slot, props: props }); } });
+    wr.register('Bar', { mount: function (slot, props) { callLog.push({ slot: slot, props: props }); } });
+
+    var slotFoo = buildMockContainer('s1');
+    slotFoo._dataWidget = 'Foo';
+    var slotBar = buildMockContainer('s2');
+    slotBar._dataWidget = 'Bar';
+    var parent = buildMockParent([slotFoo, slotBar]);
+
+    var result = wr.mountSlots(parent, { locale: 'en' });
+    t.assert(callLog.length === 2, 'both mount functions called');
+    t.assert(callLog[0].slot === slotFoo, 'first call gets correct slot');
+    t.assert(callLog[1].slot === slotBar, 'second call gets correct slot');
+    t.assert(callLog[0].props.locale === 'en', 'props passed through');
+    t.assert(result.mounted.length === 2, 'mounted list has 2 entries');
+    t.assert(result.mounted.indexOf('Foo') !== -1, 'mounted includes Foo');
+    t.assert(result.mounted.indexOf('Bar') !== -1, 'mounted includes Bar');
+    t.assert(result.missing.length === 0, 'no missing widgets');
+    t.assert(result.errored.length === 0, 'no errored widgets');
+  });
+
+  // ─── 4. mountSlots: missing widgets report ─────────────────
+  await tester.group('WidgetRegistry: mountSlots reports missing widgets', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    wr.register('Foo', { mount: function () {} });
+
+    var slotFoo = buildMockContainer('s1');
+    slotFoo._dataWidget = 'Foo';
+    var slotMissing = buildMockContainer('s2');
+    slotMissing._dataWidget = 'NotRegistered';
+    var parent = buildMockParent([slotFoo, slotMissing]);
+
+    var result = wr.mountSlots(parent);
+    t.assert(result.mounted.length === 1, 'mounted only Foo');
+    t.assert(result.missing.length === 1, 'missing reports NotRegistered');
+    t.assert(result.missing[0] === 'NotRegistered', 'missing names the unregistered widget');
+  });
+
+  // ─── 5. mountSlots: per-slot data-widget-props merge ──────
+  await tester.group('WidgetRegistry: mountSlots merges data-widget-props', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var callLog = [];
+    wr.register('MergeTest', { mount: function (slot, props) { callLog.push(props); } });
+
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'MergeTest';
+    slot._dataWidgetProps = '{"customKey":"customVal"}';
+    var parent = buildMockParent([slot]);
+
+    wr.mountSlots(parent, { locale: 'en', shared: true });
+    t.assert(callLog.length === 1, 'mount called once');
+    t.assert(callLog[0].locale === 'en', 'global props merged');
+    t.assert(callLog[0].shared === true, 'global props merged');
+    t.assert(callLog[0].customKey === 'customVal', 'per-slot props override');
+  });
+
+  // ─── 6. mountSlots: error isolation ──────────────────────
+  await tester.group('WidgetRegistry: mountSlots error isolation', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var goodCalled = false;
+    wr.register('Good', { mount: function () { goodCalled = true; } });
+    wr.register('Bad', { mount: function () { throw new Error('boom'); } });
+    wr.register('AlsoGood', { mount: function () { goodCalled = true; } });
+
+    var slotBad = buildMockContainer('s1');
+    slotBad._dataWidget = 'Bad';
+    var slotGood = buildMockContainer('s2');
+    slotGood._dataWidget = 'Good';
+    var slotAlso = buildMockContainer('s3');
+    slotAlso._dataWidget = 'AlsoGood';
+    var parent = buildMockParent([slotBad, slotGood, slotAlso]);
+
+    var result = wr.mountSlots(parent);
+    t.assert(goodCalled === true, 'Good + AlsoGood still mounted despite Bad throwing');
+    t.assert(result.mounted.length === 2, 'mounted list has 2 entries (Good + AlsoGood)');
+    t.assert(result.errored.length === 1, 'errored list has 1 entry');
+    t.assert(result.errored[0].name === 'Bad', 'errored names Bad');
+  });
+
+  // ─── 7. unmountSlots: calls unmount + clears HTML ─────────
+  await tester.group('WidgetRegistry: unmountSlots calls unmount + clears innerHTML', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var unmountLog = [];
+    wr.register('Foo', {
+      mount: function () {},
+      unmount: function (slot) { unmountLog.push(slot); }
+    });
+
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'Foo';
+    slot.innerHTML = '<p>content</p>';
+    var parent = buildMockParent([slot]);
+
+    var result = wr.unmountSlots(parent);
+    t.assert(unmountLog.length === 1, 'unmount called');
+    t.assert(unmountLog[0] === slot, 'unmount called with correct slot');
+    t.assert(slot.innerHTML === '', 'innerHTML cleared');
+    t.assert(result.unmounted.length === 1, 'unmounted reports Foo');
+    t.assert(result.unmounted[0] === 'Foo', 'unmounted[0] is Foo');
+  });
+
+  // ─── 8. unmountSlots: skipped when no unmount registered ──
+  await tester.group('WidgetRegistry: unmountSlots skips widgets without unmount', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    wr.register('OnlyMount', { mount: function () {} });
+
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'OnlyMount';
+    slot.innerHTML = '<p>stuff</p>';
+    var parent = buildMockParent([slot]);
+
+    var result = wr.unmountSlots(parent);
+    t.assert(result.skipped.length === 1, 'skipped reports OnlyMount');
+    t.assert(result.skipped[0] === 'OnlyMount', 'skipped names the widget');
+    t.assert(slot.innerHTML === '', 'innerHTML still cleared (belt + suspenders)');
+  });
+
+  // ─── 9. mountSlots: convention fallback ────────────────────
+  await tester.group('WidgetRegistry: mountSlots falls back to window.mount*Widget convention', function (t) {
+    var sb = buildSandbox({
+      mountLegacyWidget: function (slot, props) {
+        slot.__called = true;
+        slot.__props = props;
+      }
+    });
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+    // NOT explicitly registered — should resolve via convention
+
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'Legacy';
+    var parent = buildMockParent([slot]);
+
+    var result = wr.mountSlots(parent, { locale: 'en' });
+    t.assert(result.mounted.length === 1, 'convention fallback mounted Legacy');
+    t.assert(result.mounted[0] === 'Legacy', 'mounted[0] is Legacy');
+    t.assert(slot.__called === true, 'mount function called via convention');
+    t.assert(slot.__props.locale === 'en', 'props passed via convention');
+  });
+
+  // ─── 10. unmountSlots: convention fallback ────────────────
+  await tester.group('WidgetRegistry: unmountSlots falls back to window.unmount*Widget convention', function (t) {
+    var umLog = [];
+    var sb = buildSandbox({
+      unmountLegacyWidget: function (slot) { umLog.push(slot); }
+    });
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'Legacy';
+    slot.innerHTML = '<p>content</p>';
+    var parent = buildMockParent([slot]);
+
+    var result = wr.unmountSlots(parent);
+    t.assert(umLog.length === 1, 'convention fallback unmount called');
+    t.assert(umLog[0] === slot, 'unmount called with correct slot');
+    t.assert(slot.innerHTML === '', 'innerHTML cleared');
+    t.assert(result.unmounted.length === 1, 'unmounted reports Legacy');
+  });
+
+  // ─── 11. Profiles: setProfile / getProfile / listProfiles ──
+  await tester.group('WidgetRegistry: setProfile / getProfile / listProfiles', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    t.assert(wr.listProfiles().length === 0, 'no profiles initially');
+
+    wr.setProfile('pre-deploy', ['Weather', 'Insights', 'Score']);
+    wr.setProfile('active', ['Today', 'Timer', 'Map']);
+    wr.setProfile('complete', ['Debrief', 'Insights', 'Score']);
+
+    t.assert(wr.listProfiles().length === 3, '3 profiles registered');
+    t.assert(wr.listProfiles().indexOf('pre-deploy') !== -1, 'list includes pre-deploy');
+    t.assert(wr.listProfiles().indexOf('active') !== -1, 'list includes active');
+    t.assert(wr.listProfiles().indexOf('complete') !== -1, 'list includes complete');
+
+    var pre = wr.getProfile('pre-deploy');
+    t.assert(Array.isArray(pre), 'getProfile returns array');
+    t.assert(pre.length === 3, 'pre-deploy has 3 widgets');
+    t.assert(pre[0] === 'Weather' && pre[1] === 'Insights' && pre[2] === 'Score', 'pre-deploy widget order preserved');
+    // Defensive copy: mutations don't affect stored profile
+    pre.push('Extra');
+    t.assert(wr.getProfile('pre-deploy').length === 3, 'stored profile not mutated');
+  });
+
+  // ─── 12. mountProfile: skips widgets not in profile ──────
+  await tester.group('WidgetRegistry: mountProfile mounts only profile widgets, skips others', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var activeCalled = 0;
+    wr.register('Today', { mount: function () { activeCalled++; } });
+    wr.register('Timer', { mount: function () { activeCalled++; } });
+    wr.register('Score', { mount: function () { activeCalled++; } });
+    wr.setProfile('active', ['Today', 'Timer']);
+
+    var slotToday = buildMockContainer('s1');
+    slotToday._dataWidget = 'Today';
+    var slotTimer = buildMockContainer('s2');
+    slotTimer._dataWidget = 'Timer';
+    var slotScore = buildMockContainer('s3');
+    slotScore._dataWidget = 'Score'; // not in active profile
+    var parent = buildMockParent([slotToday, slotTimer, slotScore]);
+
+    var result = wr.mountProfile(parent, 'active');
+    t.assert(activeCalled === 2, 'only 2 profile widgets mounted');
+    t.assert(result.mounted.length === 2, 'mounted list has 2');
+    t.assert(result.skipped.length === 1, 'skipped reports Score');
+    t.assert(result.skipped[0] === 'Score', 'skipped[0] is Score');
+    t.assert(slotScore.innerHTML === '', 'skipped slot cleared');
+  });
+
+  // ─── 13. mountProfile: unknown profile warns ────────────
+  await tester.group('WidgetRegistry: mountProfile unknown profile returns empty result', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var result = wr.mountProfile(buildMockParent([]), 'nonexistent');
+    t.assert(result.mounted.length === 0, 'mounted empty');
+    t.assert(result.missing.length === 0, 'missing empty');
+    t.assert(result.errored.length === 0, 'errored empty');
+    t.assert(result.skipped.length === 0, 'skipped empty');
+  });
+
+  // ─── 14. mountSlots: parentEl null/undefined saftey ──────
+  await tester.group('WidgetRegistry: mountSlots / unmountSlots null safety', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var mResult = wr.mountSlots(null);
+    t.assert(mResult.mounted.length === 0, 'mountSlots(null) returns empty result');
+    t.assert(mResult.missing.length === 0, 'mountSlots(null) no missing');
+    t.assert(mResult.errored.length === 0, 'mountSlots(null) no errors');
+
+    var uResult = wr.unmountSlots(undefined);
+    t.assert(uResult.unmounted.length === 0, 'unmountSlots(undefined) returns empty');
+    t.assert(uResult.skipped.length === 0, 'unmountSlots(undefined) no skipped');
+  });
+
+  // ─── 15. mountProfile calls unmount first for changed slots ──
+  // (This is more of a contract test — mountProfile should only mount
+  // widgets that are in the profile. If a slot had a widget from a
+  // previous profile, it should be cleared first.)
+  await tester.group('WidgetRegistry: mountProfile clears non-profile slots', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    wr.register('Foo', { mount: function (s) { s.innerHTML = 'Foo rendered'; } });
+    wr.register('Bar', { mount: function (s) { s.innerHTML = 'Bar rendered'; } });
+    wr.setProfile('profile-a', ['Foo']);
+
+    var slotFoo = buildMockContainer('s1');
+    slotFoo._dataWidget = 'Foo';
+    slotFoo.innerHTML = 'Previous content';
+    var slotBar = buildMockContainer('s2');
+    slotBar._dataWidget = 'Bar';
+    slotBar.innerHTML = 'Previous content';
+    var parent = buildMockParent([slotFoo, slotBar]);
+
+    var result = wr.mountProfile(parent, 'profile-a');
+    t.assert(result.mounted.length === 1, 'only Foo mounted');
+    t.assert(result.mounted[0] === 'Foo', 'mounted[0] is Foo');
+    t.assert(slotFoo.innerHTML === 'Foo rendered', 'Foo slot rendered');
+    t.assert(slotBar.innerHTML === '', 'Bar slot cleared (not in profile)');
+  });
+
+  // ─── 16. unmountSlots: multiple widgets ─────────────────
+  await tester.group('WidgetRegistry: unmountSlots unmounts multiple widgets', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var umLog = [];
+    wr.register('A', { mount: function () {}, unmount: function () { umLog.push('A'); } });
+    wr.register('B', { mount: function () {}, unmount: function () { umLog.push('B'); } });
+    wr.register('C', { mount: function () {} }); // no unmount
+
+    var slotA = buildMockContainer('s1');
+    slotA._dataWidget = 'A';
+    slotA.innerHTML = 'a';
+    var slotB = buildMockContainer('s2');
+    slotB._dataWidget = 'B';
+    slotB.innerHTML = 'b';
+    var slotC = buildMockContainer('s3');
+    slotC._dataWidget = 'C';
+    slotC.innerHTML = 'c';
+    var parent = buildMockParent([slotA, slotB, slotC]);
+
+    var result = wr.unmountSlots(parent);
+    t.assert(umLog.length === 2, '2 unmounts called');
+    t.assert(umLog.indexOf('A') !== -1, 'A unmounted');
+    t.assert(umLog.indexOf('B') !== -1, 'B unmounted');
+    t.assert(result.unmounted.length === 2, '2 widgets unmounted');
+    t.assert(result.skipped.length === 1, '1 widget skipped (no unmount)');
+    t.assert(result.skipped[0] === 'C', 'C was skipped');
+    t.assert(slotA.innerHTML === '' && slotB.innerHTML === '' && slotC.innerHTML === '', 'all slots cleared');
+  });
+
+  var passed = tester.report();
+  if (!passed) process.exit(1);
+}
+
+runTests().catch(function (err) {
+  console.error('Test runner crashed:', err && err.message || err);
+  process.exit(1);
+});

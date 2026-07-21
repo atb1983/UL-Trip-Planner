@@ -173,5 +173,11 @@
   if (typeof window !== 'undefined') {
     window.mountOverviewInsightsWidget = mountOverviewInsightsWidget;
     window.unmountOverviewInsightsWidget = unmountOverviewInsightsWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('OverviewInsights', {
+        mount: mountOverviewInsightsWidget,
+        unmount: unmountOverviewInsightsWidget
+      });
+    }
   }
 })();

@@ -256,22 +256,22 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
-      <div id="slot-conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
-      <div id="slot-skyline" class="grid-span-1" data-widget-cat="cond" data-widget-tint="amber"></div>
-      <div id="slot-last-adventure" class="grid-span-1" data-widget-cat="activity" data-widget-tint="green"></div>
-      <div id="slot-stats" class="grid-span-1" data-widget-cat="gear activity" data-widget-tint="purple"></div>
-      <div id="slot-inspiration" class="grid-span-2 widget featured" data-widget-cat="activity" data-widget-tint="amber"></div>
-      <div id="slot-tips" class="grid-span-1" data-widget-cat="gear activity cond" data-widget-tint="teal"></div>
-      <div id="slot-trip-prep" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="indigo"></div>
-      <div id="slot-trip-quick" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="emerald"></div>
-      <div id="slot-history" class="grid-span-1" data-widget-cat="activity" data-widget-tint="slate"></div>
-      <div id="slot-lunar-phase" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
-      <div id="slot-gear-checklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
-      <div id="slot-gear-closet" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
-      <div id="slot-mission-tips" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
-      <div id="slot-favourites-rotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
-      <div id="slot-discovery-rotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
-      <div id="slot-sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
+      <div data-widget="Conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
+      <div data-widget="Skyline" class="grid-span-1" data-widget-cat="cond" data-widget-tint="amber"></div>
+      <div data-widget="LastAdventure" class="grid-span-1" data-widget-cat="activity" data-widget-tint="green"></div>
+      <div data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear activity" data-widget-tint="purple"></div>
+      <div data-widget="Inspiration" class="grid-span-2 widget featured" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div data-widget="Tips" class="grid-span-1" data-widget-cat="gear activity cond" data-widget-tint="teal"></div>
+      <div data-widget="TripPrep" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="indigo"></div>
+      <div data-widget="TripQuick" class="grid-span-1 widget featured" data-widget-cat="activity" data-widget-tint="emerald"></div>
+      <div data-widget="TripHistory" class="grid-span-1" data-widget-cat="activity" data-widget-tint="slate"></div>
+      <div data-widget="LunarPhase" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
+      <div data-widget="GearChecklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
+      <div data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <div data-widget="MissionTips" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
+      <div data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
+      <div data-widget="Sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
     </div>
   </div>
   <!-- 📂 Everything else section -->
@@ -1196,218 +1196,16 @@ function globalMountDashboardView(canvasEl, props) {
     });
   }
 
-  // ── Widget orchestration ────────────────────────────────────────
-  // Each widget's mount() reads its own slot's data, applies its own
-  // i18n walker, and wires its own click handlers. Defensive (typeof
-  // === 'function') so a missing widget .mjs (build-pipeline hiccup,
-  // future refactor) doesn't crash the whole dashboard. Widgets also
-  // accept props (dateHour, stats, locale, draftsCount) so tests can
-  // inject deterministic data without faking localStorage / services.
-  //
-  // The orchestrator hands each widget the same locale the hero used,
-  // so locale toggling (en ↔ es) propagates uniformly.
-  if (typeof window.mountConditionsWidget === 'function') {
-    try {
-      window.mountConditionsWidget(
-        canvasEl.querySelector('#slot-conditions'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] ConditionsWidget mount failed:', e && e.message);
-      }
-    }
-  }
-  if (typeof window.mountSkylineWidget === 'function') {
-    try {
-      window.mountSkylineWidget(
-        canvasEl.querySelector('#slot-skyline'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] SkylineWidget mount failed:', e && e.message);
-      }
-    }
-  }
-  if (typeof window.mountLastAdventureWidget === 'function') {
-    try {
-      window.mountLastAdventureWidget(
-        canvasEl.querySelector('#slot-last-adventure'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] LastAdventureWidget mount failed:', e && e.message);
-      }
-    }
-  }
-
-  // ── P2.2 closeout — 3 more widgets (Inspiration, Stats, Activity) ───
-  if (typeof window.mountInspirationWidget === 'function') {
-    try {
-      window.mountInspirationWidget(
-        canvasEl.querySelector('#slot-inspiration'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] InspirationWidget mount failed:', e && e.message);
-      }
-    }
-  }
-  if (typeof window.mountLifetimeStatsWidget === 'function') {
-    try {
-      window.mountLifetimeStatsWidget(
-        canvasEl.querySelector('#slot-stats'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] LifetimeStatsWidget mount failed:', e && e.message);
-      }
-    }
-  }
-  // ── Tips widget (the "Today's Tips" onboarding widget) ────────────
-  if (typeof window.mountTipsWidget === 'function') {
-    try {
-      window.mountTipsWidget(
-        canvasEl.querySelector('#slot-tips'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] TipsWidget mount failed:', e && e.message);
-      }
-    }
-  }
-
-  // ── Sponsor widget (the "Enjoying Trip Dialed?" card, lives in the grid
-  //    now that the right inspector drawer is retired) ────────────────
-  if (typeof window.mountTripHistoryWidget === 'function') {
-    try {
-      window.mountTripHistoryWidget(
-        canvasEl.querySelector('#slot-history'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] TripHistoryWidget mount failed:', e && e.message);
-      }
-    }
-  }
-  if (typeof window.mountSponsorWidget === 'function') {
-    try {
-      window.mountSponsorWidget(
-        canvasEl.querySelector('#slot-sponsor'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] SponsorWidget mount failed:', e && e.message);
-      }
-    }
-  }
-
-  // ── Favourites rotor widget (rotating hero-card showcase of saved places) ──
-  if (typeof window.mountFavouritesRotorWidget === 'function') {
-    try {
-      window.mountFavouritesRotorWidget(
-        canvasEl.querySelector('#slot-favourites-rotor')
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] FavouritesRotorWidget mount failed:', e && e.message);
-      }
-    }
-  }
-
-  // ── Trip-prep + trip-quick always mounted (no conditional).
-  // When no active trip, they render in "Everything else" section.
-  if (typeof window.globalMountTripPrepWidget === 'function') {
-    try {
-      window.globalMountTripPrepWidget(
-        canvasEl.querySelector('#slot-trip-prep'),
-        { draft: atDraft, canvas: canvasRoot }
-      );
-    } catch (_) { /* best-effort */ }
-  }
-  if (typeof window.globalMountTripQuickWidget === 'function') {
-    try {
-      window.globalMountTripQuickWidget(
-        canvasEl.querySelector('#slot-trip-quick'),
-        { draft: atDraft, canvas: canvasRoot }
-      );
-    } catch (_) { /* best-effort */ }
-  }
-
-  // ── Discovery rotor widget (🧭 amber/gold distance-sorted showcase) ──
-  if (typeof window.mountDiscoveryRotorWidget === 'function') {
-    try {
-      window.mountDiscoveryRotorWidget(
-        canvasEl.querySelector('#slot-discovery-rotor')
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] DiscoveryRotorWidget mount failed:', e && e.message);
-      }
-    }
-  }
-
-  // ── Lunar Phase widget (🌙 moon phase + illumination) ─────────────
-  if (typeof window.mountLunarPhaseWidget === 'function') {
-    try {
-      window.mountLunarPhaseWidget(
-        canvasEl.querySelector('#slot-lunar-phase'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] LunarPhaseWidget mount failed:', e && e.message);
-      }
-    }
-  }
-
-  // ── Gear Checklist widget (✅ essential gear checklist) ───────────
-  if (typeof window.mountGearChecklistWidget === 'function') {
-    try {
-      window.mountGearChecklistWidget(
-        canvasEl.querySelector('#slot-gear-checklist'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] GearChecklistWidget mount failed:', e && e.message);
-      }
-    }
-  }
-
-  // ── Gear Closet widget (🎒 gear status + CTA) ────────────────────
-  if (typeof window.mountGearClosetWidget === 'function') {
-    try {
-      window.mountGearClosetWidget(
-        canvasEl.querySelector('#slot-gear-closet'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] GearClosetWidget mount failed:', e && e.message);
-      }
-    }
-  }
-
-  // ── Mission Tips widget (💡 rotating UL tips) ────────────────────
-  if (typeof window.mountMissionTipsWidget === 'function') {
-    try {
-      window.mountMissionTipsWidget(
-        canvasEl.querySelector('#slot-mission-tips'),
-        { locale: locale }
-      );
-    } catch (e) {
-      if (window.console && window.console.warn) {
-        window.console.warn('[DashboardView] MissionTipsWidget mount failed:', e && e.message);
-      }
-    }
+  // ── Widget orchestration (via WidgetRegistry) ────────────────────
+  // Dispatches to all [data-widget] slots found within canvasEl.
+  // Widgets resolve via explicit WidgetRegistry.register() or
+  // convention fallback (window.mount*Widget / window.unmount*Widget).
+  // Per-widget errors are isolated — one bad mount doesn't block others.
+  // Global props (locale) are passed to every widget; per-slot overrides
+  // via data-widget-props JSON attribute on the slot div.
+  if (typeof window.WidgetRegistry === 'object' &&
+      typeof window.WidgetRegistry.mountSlots === 'function') {
+    window.WidgetRegistry.mountSlots(canvasEl, { locale: locale });
   }
 
   // ── Arrange widgets into Focus / Everything else sections ────────
@@ -1526,72 +1324,14 @@ function globalMountDashboardView(canvasEl, props) {
  */
 function globalUnmountDashboardView(canvasEl) {
   if (!canvasEl) return;
-  // Defensive: call each widget's unmount before clearing the canvas
-  // (their slots disappear with the innerHTML wipe, but explicit
-  // unmount gives widgets a chance to clean up timers / listeners).
-  if (typeof window.unmountConditionsWidget === 'function') {
-    try { window.unmountConditionsWidget(canvasEl.querySelector('#slot-conditions')); } catch (_) {}
+  // Teardown via WidgetRegistry — calls each widget's unmount before
+  // clearing (gives widgets a chance to clean up timers / listeners).
+  if (typeof window.WidgetRegistry === 'object' &&
+      typeof window.WidgetRegistry.unmountSlots === 'function') {
+    window.WidgetRegistry.unmountSlots(canvasEl);
+  } else {
+    canvasEl.innerHTML = '';
   }
-  if (typeof window.unmountSkylineWidget === 'function') {
-    try { window.unmountSkylineWidget(canvasEl.querySelector('#slot-skyline')); } catch (_) {}
-  }
-  if (typeof window.unmountLastAdventureWidget === 'function') {
-    try { window.unmountLastAdventureWidget(canvasEl.querySelector('#slot-last-adventure')); } catch (_) {}
-  }
-
-  if (typeof window.unmountInspirationWidget === 'function') {
-    try { window.unmountInspirationWidget(canvasEl.querySelector('#slot-inspiration')); } catch (_) {}
-  }
-  if (typeof window.unmountLifetimeStatsWidget === 'function') {
-    try { window.unmountLifetimeStatsWidget(canvasEl.querySelector('#slot-stats')); } catch (_) {}
-  }
-  if (typeof window.unmountTipsWidget === 'function') {
-    try { window.unmountTipsWidget(canvasEl.querySelector('#slot-tips')); } catch (_) {}
-  }
-  if (typeof window.unmountTripHistoryWidget === 'function') {
-    try { window.unmountTripHistoryWidget(canvasEl.querySelector('#slot-history')); } catch (_) {}
-  }
-  if (typeof window.unmountSponsorWidget === 'function') {
-    try { window.unmountSponsorWidget(canvasEl.querySelector('#slot-sponsor')); } catch (_) {}
-  }
-  if (typeof window.unmountLunarPhaseWidget === 'function') {
-    try { window.unmountLunarPhaseWidget(canvasEl.querySelector('#slot-lunar-phase')); } catch (_) {}
-  }
-  if (typeof window.unmountGearChecklistWidget === 'function') {
-    try { window.unmountGearChecklistWidget(canvasEl.querySelector('#slot-gear-checklist')); } catch (_) {}
-  }
-  if (typeof window.unmountGearClosetWidget === 'function') {
-    try { window.unmountGearClosetWidget(canvasEl.querySelector('#slot-gear-closet')); } catch (_) {}
-  }
-  if (typeof window.unmountMissionTipsWidget === 'function') {
-    try { window.unmountMissionTipsWidget(canvasEl.querySelector('#slot-mission-tips')); } catch (_) {}
-  }
-  if (typeof window.unmountLunarPhaseWidget === 'function') {
-    try { window.unmountLunarPhaseWidget(canvasEl.querySelector('#slot-lunar-phase')); } catch (_) {}
-  }
-  if (typeof window.unmountGearChecklistWidget === 'function') {
-    try { window.unmountGearChecklistWidget(canvasEl.querySelector('#slot-gear-checklist')); } catch (_) {}
-  }
-  if (typeof window.unmountGearClosetWidget === 'function') {
-    try { window.unmountGearClosetWidget(canvasEl.querySelector('#slot-gear-closet')); } catch (_) {}
-  }
-  if (typeof window.unmountMissionTipsWidget === 'function') {
-    try { window.unmountMissionTipsWidget(canvasEl.querySelector('#slot-mission-tips')); } catch (_) {}
-  }
-  if (typeof window.unmountFavouritesRotorWidget === 'function') {
-    try { window.unmountFavouritesRotorWidget(canvasEl.querySelector('#slot-favourites-rotor')); } catch (_) {}
-  }
-  if (typeof window.unmountDiscoveryRotorWidget === 'function') {
-    try { window.unmountDiscoveryRotorWidget(canvasEl.querySelector('#slot-discovery-rotor')); } catch (_) {}
-  }
-  if (typeof window.unmountTripPrepWidget === 'function') {
-    try { window.unmountTripPrepWidget(canvasEl.querySelector('#slot-trip-prep')); } catch (_) {}
-  }
-  if (typeof window.unmountTripQuickWidget === 'function') {
-    try { window.unmountTripQuickWidget(canvasEl.querySelector('#slot-trip-quick')); } catch (_) {}
-  }
-
-  canvasEl.innerHTML = '';
 }
 
 ///

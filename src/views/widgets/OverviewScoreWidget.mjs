@@ -209,5 +209,11 @@
   if (typeof window !== 'undefined') {
     window.mountOverviewScoreWidget = mountOverviewScoreWidget;
     window.unmountOverviewScoreWidget = unmountOverviewScoreWidget;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('OverviewScore', {
+        mount: mountOverviewScoreWidget,
+        unmount: unmountOverviewScoreWidget
+      });
+    }
   }
 })();
