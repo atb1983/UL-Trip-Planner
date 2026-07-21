@@ -313,6 +313,46 @@ var WIDGET_PLUGIN_MAP = {
   'slot-sponsor': 'sponsorslideshow',
 };
 
+// Widget name (data-widget attribute) → plugin ID for Settings action.
+// Built by reversing WIDGET_PLUGIN_MAP slot IDs into their display names.
+var WIDGET_NAME_TO_PLUGIN = {
+  'Conditions': 'weather',
+  'Skyline': 'sky',
+  'LastAdventure': 'lastAdventure',
+  'LifetimeStats': 'lifetime',
+  'Inspiration': 'inspiration',
+  'Tips': 'tips',
+  'TripHistory': 'history',
+  'FavouritesRotor': 'locations',
+  'DiscoveryRotor': 'locations',
+  'Sponsor': 'sponsorslideshow',
+  'LunarPhase': 'lunar',
+  'Pitch': 'pitch',
+};
+
+// Widget name (data-widget attribute) → slot ID for hide persistence.
+// Maps the display name to the canonical slot ID used by DW_ALL_SLOTS
+// and globalArrangeDashboardWidgets.
+var WIDGET_NAME_TO_SLOTID = {
+  'Conditions': 'slot-conditions',
+  'Skyline': 'slot-skyline',
+  'LastAdventure': 'slot-last-adventure',
+  'LifetimeStats': 'slot-stats',
+  'Inspiration': 'slot-inspiration',
+  'Tips': 'slot-tips',
+  'TripPrep': 'slot-trip-prep',
+  'TripQuick': 'slot-trip-quick',
+  'TripHistory': 'slot-history',
+  'LunarPhase': 'slot-lunar-phase',
+  'GearChecklist': 'slot-gear-checklist',
+  'GearCloset': 'slot-gear-closet',
+  'MissionTips': 'slot-mission-tips',
+  'Pitch': 'slot-pitch',
+  'FavouritesRotor': 'slot-favourites-rotor',
+  'DiscoveryRotor': 'slot-discovery-rotor',
+  'Sponsor': 'slot-sponsor',
+};
+
 // Fallback focus map for widgets not registered in the plugin catalog
 // (GearChecklist, GearCloset, MissionTips). These don't have plugin entries
 // in plugin-surfaces.json5 yet, so their focus data is hardcoded here.
@@ -1246,6 +1286,25 @@ function globalMountDashboardView(canvasEl, props) {
     window.WidgetRegistry.mountSlots(canvasEl, { locale: locale });
   }
 
+  // ── Attach ⋯ action menu to each widget slot ────────────────────
+  // Provides hide, collapse/expand, and settings actions per widget.
+  // Must run AFTER WidgetRegistry mounts so slots have innerHTML.
+  if (typeof window.widgetActionMenu === 'object' &&
+      typeof window.widgetActionMenu.attach === 'function') {
+    var menuSlots = canvasEl.querySelectorAll('[data-widget]');
+    for (var mi = 0; mi < menuSlots.length; mi++) {
+      var ms = menuSlots[mi];
+      var widgetName = ms.getAttribute('data-widget');
+      if (widgetName) {
+        // Derive plugin ID from WIDGET_NAME_TO_PLUGIN map.
+        var pluginId = WIDGET_NAME_TO_PLUGIN[widgetName] || null;
+        // Derive slot ID from NAME_TO_SLOTID map (for hide persistence).
+        var slotId = WIDGET_NAME_TO_SLOTID[widgetName] || null;
+        window.widgetActionMenu.attach(ms, widgetName, pluginId, slotId);
+      }
+    }
+  }
+
   // ── Arrange widgets into Focus / Everything else sections ────────
   // Mirrors ActiveTripView's globalArrangeOverviewSections(). Must run
   // AFTER all widget mounts so slots have populated innerHTML.
@@ -1362,6 +1421,16 @@ function globalMountDashboardView(canvasEl, props) {
  */
 function globalUnmountDashboardView(canvasEl) {
   if (!canvasEl) return;
+  // ── Detach ⋯ action menu from each widget slot ──────────────────
+  // Must run BEFORE unmounting (so menu elements are still accessible).
+  if (typeof window.widgetActionMenu === 'object' &&
+      typeof window.widgetActionMenu.detach === 'function') {
+    var detachSlots = canvasEl.querySelectorAll('[data-widget]');
+    for (var di = 0; di < detachSlots.length; di++) {
+      window.widgetActionMenu.detach(detachSlots[di]);
+    }
+  }
+
   // Teardown via WidgetRegistry — calls each widget's unmount before
   // clearing (gives widgets a chance to clean up timers / listeners).
   if (typeof window.WidgetRegistry === 'object' &&

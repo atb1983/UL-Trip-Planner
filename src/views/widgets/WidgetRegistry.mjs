@@ -58,6 +58,10 @@
    * @param {Object} lifecycle
    * @param {Function} lifecycle.mount — mount(slotEl, props) => void
    * @param {Function} [lifecycle.unmount] — unmount(slotEl) => void (optional)
+   * @param {Function} [lifecycle.onStateChange] — onStateChange(slotEl, newState, oldState) => void (optional)
+   *   Called when the widget's data-widget-state attribute changes (e.g., 'expanded' ↔ 'mini').
+   *   The widget can re-render its content to match the new state. When omitted, the
+   *   registry falls back to toggling a 'widget-mini' CSS class on the slot.
    */
   WidgetRegistry.prototype.register = function (name, lifecycle) {
     if (typeof name !== 'string' || !name) {
@@ -75,7 +79,8 @@
     }
     this._widgets[name] = {
       mount: lifecycle.mount,
-      unmount: typeof lifecycle.unmount === 'function' ? lifecycle.unmount : null
+      unmount: typeof lifecycle.unmount === 'function' ? lifecycle.unmount : null,
+      onStateChange: typeof lifecycle.onStateChange === 'function' ? lifecycle.onStateChange : null
     };
   };
 
@@ -273,6 +278,116 @@
     }
 
     return { unmounted: unmounted, skipped: skipped };
+  };
+
+  // ── State change lifecycle ───────────────────────────
+
+  /**
+   * Get the current display state for a widget slot.
+   * Returns 'expanded' by default, or the value of data-widget-state on the slot.
+   * @param {HTMLElement} slotEl
+   * @returns {string}
+   */
+  WidgetRegistry.prototype.getWidgetState = function (slotEl) {
+    if (!slotEl) return 'expanded';
+    var state = slotEl.getAttribute('data-widget-state');
+    return state || 'expanded';
+  };
+
+  /**
+   * Set the display state on a widget slot.
+   *
+   * When collapsing to 'mini': hides all children of the .widget wrapper div
+   * except the .w-h header (using a data-widget-state-hidden attribute).
+   * This preserves the full DOM — event listeners, data-bind values, and the
+   * .wam-trigger button injected by WidgetActionMenu all remain intact.
+   *
+   * When expanding to 'expanded': removes the hidden attribute from all
+   * previously-hidden children, restoring the full widget content.
+   *
+   * @param {HTMLElement} slotEl — the [data-widget] container
+   * @param {string} newState — 'expanded' or 'mini'
+   * @returns {boolean} — true if the state changed
+   */
+  WidgetRegistry.prototype.setWidgetState = function (slotEl, newState) {
+    if (!slotEl) return false;
+    var oldState = this.getWidgetState(slotEl);
+    if (oldState === newState) return false;
+
+    slotEl.setAttribute('data-widget-state', newState);
+
+    // ── Robust DOM-based mini state ──────────────────────────
+    // Find the widget wrapper (.widget class div) — all widgets wrap
+    // content in a .widget div with .w-h as a direct child.
+    var wrapper = slotEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
+
+    if (newState === 'mini') {
+      if (wrapper) {
+        // Hide all children of the wrapper except .w-h (header).
+        // The .wam-trigger button is a sibling of the wrapper (injected
+        // by WidgetActionMenu.attach()), so it's not affected.
+        var children = wrapper.children || [];
+        for (var ci = 0; ci < children.length; ci++) {
+          var child = children[ci];
+          if (!child.classList.contains('w-h')) {
+            child.setAttribute('data-widget-state-hidden', '');
+          }
+        }
+      } else {
+        // No .widget class wrapper — hide slot children directly
+        // (preserving .wam-trigger and .wam-menu).
+        var slotChildren = slotEl.children || [];
+        for (var si = 0; si < slotChildren.length; si++) {
+          var sChild = slotChildren[si];
+          if (!sChild.classList.contains('w-h') &&
+              !sChild.classList.contains('wam-trigger') &&
+              !sChild.classList.contains('wam-menu')) {
+            sChild.setAttribute('data-widget-state-hidden', '');
+          }
+        }
+      }
+    } else if (newState === 'expanded') {
+      // Remove hidden markers from all previously-hidden children.
+      var hiddenEls = slotEl.querySelectorAll('[data-widget-state-hidden]');
+      for (var hi = 0; hi < hiddenEls.length; hi++) {
+        hiddenEls[hi].removeAttribute('data-widget-state-hidden');
+      }
+    }
+
+    // Notify the widget via its onStateChange callback (if registered).
+    var name = slotEl.getAttribute('data-widget');
+    if (name) {
+      var stateChangeFn = this._resolveStateChange(name);
+      if (typeof stateChangeFn === 'function') {
+        try {
+          stateChangeFn(slotEl, newState, oldState);
+        } catch (err) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[WidgetRegistry] onStateChange for "' + name + '" threw:', err && err.message);
+          }
+        }
+      }
+    }
+
+    return true;
+  };
+
+  /**
+   * Resolve a widget's onStateChange function by name.
+   * Checks:
+   *   1. explicit registration first, then
+   *   2. window['onStateChange' + name + 'Widget'] convention fallback
+   * @param {string} name
+   * @returns {Function|null}
+   */
+  WidgetRegistry.prototype._resolveStateChange = function (name) {
+    var w = this._widgets[name];
+    if (w && w.onStateChange) return w.onStateChange;
+    if (typeof window !== 'undefined') {
+      var fn = window['onStateChange' + name + 'Widget'];
+      if (typeof fn === 'function') return fn;
+    }
+    return null;
   };
 
   // ── Profile system ─────────────────────────────────────────

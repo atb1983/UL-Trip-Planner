@@ -62,13 +62,35 @@ var REGISTRY_SRC = fs.readFileSync(
 
 // ─── Sandbox helpers ──────────────────────────────────────────
 
+function makeChildElement(opts) {
+  opts = opts || {};
+  var _classList = opts.classList || [];
+  var _attrs = opts.attrs || {};
+  var _children = opts.children || [];
+  return {
+    _children: _children,
+    classList: {
+      _classes: _classList.slice(),
+      contains: function (cls) { return this._classes.indexOf(cls) !== -1; },
+      add: function (cls) { if (this._classes.indexOf(cls) === -1) this._classes.push(cls); },
+      remove: function (cls) { var i = this._classes.indexOf(cls); if (i !== -1) this._classes.splice(i, 1); },
+    },
+    get children() { return this._children || []; },
+    getAttribute: function (attr) { return _attrs[attr] !== undefined ? _attrs[attr] : null; },
+    setAttribute: function (attr, val) { _attrs[attr] = String(val); },
+    removeAttribute: function (attr) { delete _attrs[attr]; },
+  };
+}
+
 function buildMockContainer(id) {
   var _innerHTML = '';
   var _children = [];
+  var _attrs = {};
   return {
     id: id || '',
     _innerHTML: '',
     _children: _children,
+    _attrs: _attrs,
     style: {},
     get innerHTML() { return _innerHTML; },
     set innerHTML(v) { _innerHTML = v; this._children = []; },
@@ -76,24 +98,72 @@ function buildMockContainer(id) {
     getAttribute: function (attr) {
       if (attr === 'data-widget') return this._dataWidget;
       if (attr === 'data-widget-props') return this._dataWidgetProps;
-      return null;
+      return _attrs[attr] !== undefined ? _attrs[attr] : null;
     },
     setAttribute: function (attr, val) {
-      if (attr === 'data-widget') this._dataWidget = val;
-      if (attr === 'data-widget-props') this._dataWidgetProps = val;
+      if (attr === 'data-widget') { this._dataWidget = val; }
+      if (attr === 'data-widget-props') { this._dataWidgetProps = val; }
+      _attrs[attr] = String(val);
+    },
+    removeAttribute: function (attr) { delete _attrs[attr]; },
+    get children() { return this._children || []; },
+    querySelector: function (sel) {
+      // Support :scope > .widget, :scope > [class*="widget"]
+      if (sel.indexOf(':scope > ') === 0) {
+        var subSel = sel.slice(':scope > '.length);
+        for (var i = 0; i < (this._children || []).length; i++) {
+          var child = this._children[i];
+          if (subSel.indexOf('.widget') === 0 || subSel.indexOf('[class*="widget"]') === 0) {
+            if (child.classList && child.classList.contains('widget')) return child;
+          }
+        }
+      }
+      // Support simple .class queries
+      if (sel.indexOf('.') === 0) {
+        var cls = sel.slice(1);
+        // Search recursively through children
+        function findIn(children) {
+          for (var i = 0; i < children.length; i++) {
+            var c = children[i];
+            if (c.classList && c.classList.contains(cls)) return c;
+            if (c._children && c._children.length) {
+              var found = findIn(c._children);
+              if (found) return found;
+            }
+          }
+          return null;
+        }
+        return findIn(this._children || []);
+      }
+      return null;
     },
     querySelectorAll: function (sel) {
       if (sel === '[data-widget]') {
         var results = [];
-        for (var i = 0; i < this._children.length; i++) {
+        for (var i = 0; i < (this._children || []).length; i++) {
           var child = this._children[i];
           if (child._dataWidget) results.push(child);
-          // Recurse into child's children
           if (child._children && child._children.length) {
             results = results.concat(child.querySelectorAll(sel));
           }
         }
         return results;
+      }
+      if (sel === '[data-widget-state-hidden]') {
+        var hidden = [];
+        function findHidden(children) {
+          for (var i = 0; i < children.length; i++) {
+            var c = children[i];
+            if (c.getAttribute && c.getAttribute('data-widget-state-hidden') === '') {
+              hidden.push(c);
+            }
+            if (c._children && c._children.length) {
+              findHidden(c._children);
+            }
+          }
+        }
+        findHidden(this._children || []);
+        return hidden;
       }
       return [];
     },
@@ -452,7 +522,129 @@ async function runTests() {
     t.assert(result.skipped.length === 0, 'skipped empty');
   });
 
-  // ─── 14. mountSlots: parentEl null/undefined saftey ──────
+  // ─── 14. onStateChange lifecycle ───────────────────────
+  await tester.group('WidgetRegistry: onStateChange called when setWidgetState changes state', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var stateLog = [];
+    wr.register('Stateful', {
+      mount: function () {},
+      onStateChange: function (slot, newState, oldState) {
+        stateLog.push({ newState: newState, oldState: oldState });
+      }
+    });
+
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'Stateful';
+    slot.classList = { add: function () {}, remove: function () {} };
+
+    // Set to mini
+    var changed1 = wr.setWidgetState(slot, 'mini');
+    t.assert(changed1 === true, 'setWidgetState("mini") returns true (changed)');
+    t.assert(stateLog.length === 1, 'onStateChange called once');
+    t.assert(stateLog[0].newState === 'mini', 'newState is mini');
+    t.assert(stateLog[0].oldState === 'expanded', 'oldState is expanded');
+    t.assert(slot.getAttribute('data-widget-state') === 'mini', 'data-widget-state set to mini');
+
+    // Set back to expanded
+    var changed2 = wr.setWidgetState(slot, 'expanded');
+    t.assert(changed2 === true, 'setWidgetState("expanded") returns true (changed)');
+    t.assert(stateLog.length === 2, 'onStateChange called second time');
+    t.assert(stateLog[1].newState === 'expanded', 'newState is expanded');
+    t.assert(stateLog[1].oldState === 'mini', 'oldState is mini');
+
+    // No-op: already expanded
+    var changed3 = wr.setWidgetState(slot, 'expanded');
+    t.assert(changed3 === false, 'setWidgetState same state returns false (no change)');
+    t.assert(stateLog.length === 2, 'onStateChange NOT called for no-op');
+  });
+
+  await tester.group('WidgetRegistry: setWidgetState hides body content via data-widget-state-hidden', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    wr.register('TestWidget', {
+      mount: function () {}
+    });
+
+    // Build a slot with .widget wrapper containing .w-h header + body children
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'TestWidget';
+
+    var headerEl = makeChildElement({ classList: ['w-h'] });
+    var bodyEl1 = makeChildElement({ classList: ['widget-content'] });
+    var bodyEl2 = makeChildElement({ classList: ['cond-grid'] });
+    var wrapper = makeChildElement({ classList: ['widget'] });
+    wrapper._children = [headerEl, bodyEl1, bodyEl2];
+    slot._children = [wrapper];
+
+    // Collapse to mini
+    var changed1 = wr.setWidgetState(slot, 'mini');
+    t.assert(changed1 === true, 'setWidgetState("mini") returns true');
+    t.assert(slot.getAttribute('data-widget-state') === 'mini', 'data-widget-state="mini"');
+    // Body children should be hidden, header should NOT be hidden
+    t.assert(bodyEl1.getAttribute('data-widget-state-hidden') === '', 'body content hidden');
+    t.assert(bodyEl2.getAttribute('data-widget-state-hidden') === '', 'grid content hidden');
+    t.assert(headerEl.getAttribute('data-widget-state-hidden') === null, 'header NOT hidden');
+
+    // Expand back
+    var changed2 = wr.setWidgetState(slot, 'expanded');
+    t.assert(changed2 === true, 'setWidgetState("expanded") returns true');
+    t.assert(bodyEl1.getAttribute('data-widget-state-hidden') === null, 'body content restored');
+    t.assert(bodyEl2.getAttribute('data-widget-state-hidden') === null, 'grid content restored');
+
+    // No-op: same state
+    var changed3 = wr.setWidgetState(slot, 'expanded');
+    t.assert(changed3 === false, 'no-op returns false');
+  });
+
+  await tester.group('WidgetRegistry: setWidgetState mini preserves wam-trigger sibling', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    wr.register('WithTrigger', {
+      mount: function () {}
+    });
+
+    var slot = buildMockContainer('s1');
+    slot._dataWidget = 'WithTrigger';
+
+    // Simulate WidgetActionMenu injection: wam-trigger is sibling of .widget wrapper
+    var triggerEl = makeChildElement({ classList: ['wam-trigger'] });
+    var headerEl = makeChildElement({ classList: ['w-h'] });
+    var bodyEl = makeChildElement({ classList: ['widget-content'] });
+    var wrapper = makeChildElement({ classList: ['widget'] });
+    wrapper._children = [headerEl, bodyEl];
+    slot._children = [triggerEl, wrapper];
+
+    wr.setWidgetState(slot, 'mini');
+    t.assert(bodyEl.getAttribute('data-widget-state-hidden') === '', 'body hidden');
+    t.assert(headerEl.getAttribute('data-widget-state-hidden') === null, 'header not hidden');
+    // Trigger is a sibling of wrapper, not inside it — verify it was never touched
+    t.assert(triggerEl.getAttribute('data-widget-state-hidden') === null, 'trigger preserved');
+  });
+
+  await tester.group('WidgetRegistry: getWidgetState returns default or stored state', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sb);
+    var wr = new sb.window.WidgetRegistryConstructor();
+
+    var slot1 = buildMockContainer('s1');
+    t.assert(wr.getWidgetState(slot1) === 'expanded', 'no state attribute → expanded');
+    t.assert(wr.getWidgetState(null) === 'expanded', 'null slot → expanded');
+
+    slot1.setAttribute('data-widget-state', 'mini');
+    t.assert(wr.getWidgetState(slot1) === 'mini', 'data-widget-state="mini" → mini');
+
+    slot1.setAttribute('data-widget-state', 'expanded');
+    t.assert(wr.getWidgetState(slot1) === 'expanded', 'data-widget-state="expanded" → expanded');
+  });
+
+  // ─── 17. mountSlots: parentEl null/undefined saftey ──────
   await tester.group('WidgetRegistry: mountSlots / unmountSlots null safety', function (t) {
     var sb = buildSandbox();
     vm.runInContext(REGISTRY_SRC, sb);

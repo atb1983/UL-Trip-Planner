@@ -1,0 +1,347 @@
+/**
+ * WidgetActionMenu.tests.js — unit tests for the ⋯ widget menu.
+ * =============================================================
+ *
+ * Tests attach/detach, menu open/close, toggle state, hide action,
+ * settings action, outside-click close, and keyboard navigation.
+ *
+ * Run with: node src/views/widgets/WidgetActionMenu.tests.js
+ */
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+// ─── SimpleTester ─────────────────────────────────────────────
+
+class SimpleTester {
+  constructor() { this.passed = 0; this.failed = 0; this.failures = []; }
+  group(name, fn) {
+    console.log('\n' + name);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed; this.failed += t.failed;
+      this.failures.push.apply(this.failures, t.failures);
+    });
+  }
+  assert(cond, msg) {
+    if (cond) { this.passed++; }
+    else { this.failed++; this.failures.push(msg); console.log('  ✗ ' + msg); }
+  }
+  report() {
+    console.log('\n' + this.passed + ' passed, ' + this.failed + ' failed');
+    if (this.failed > 0) this.failures.forEach(function (f) { console.log('  - ' + f); });
+    return this.failed === 0;
+  }
+}
+
+// ─── Source ───────────────────────────────────────────────────
+
+var MENU_SRC = fs.readFileSync(
+  path.join(__dirname, 'WidgetActionMenu.mjs'),
+  'utf8'
+).replace(/^export\s+/gm, '');
+
+// ─── Sandbox helpers ──────────────────────────────────────────
+
+function makeMockElement(tagName, attrs) {
+  attrs = attrs || {};
+  var children = [];
+  var _attrs = {};
+  for (var k in attrs) {
+    if (attrs.hasOwnProperty(k)) _attrs[k] = attrs[k];
+  }
+  var el = {
+    tagName: tagName || 'div',
+    _attrs: _attrs,
+    _children: children,
+    _innerHTML: '',
+    style: {},
+    classList: {
+      _classes: [],
+      add: function (c) { if (this._classes.indexOf(c) === -1) this._classes.push(c); },
+      remove: function (c) { var i = this._classes.indexOf(c); if (i !== -1) this._classes.splice(i, 1); },
+      contains: function (c) { return this._classes.indexOf(c) !== -1; },
+    },
+    get innerHTML() { return this._innerHTML; },
+    set innerHTML(v) { this._innerHTML = String(v); this._children = []; },
+    getAttribute: function (a) { return this._attrs[a] || null; },
+    setAttribute: function (a, v) { this._attrs[a] = String(v); },
+    removeAttribute: function (a) { delete this._attrs[a]; },
+    hasAttribute: function (a) { return a in this._attrs; },
+    contains: function (child) { return this._children.indexOf(child) !== -1 || child === this; },
+    appendChild: function (node) { this._children.push(node); return node; },
+    removeChild: function (node) {
+      var idx = this._children.indexOf(node);
+      if (idx !== -1) this._children.splice(idx, 1);
+      return node;
+    },
+    insertAdjacentHTML: function (pos, html) {
+      // Simple stub: append to innerHTML for tests
+      this._innerHTML += html;
+      // Also store HTML in a parallel array for querySelector
+      if (!this._inserted) this._inserted = [];
+      this._inserted.push(html);
+    },
+    querySelector: function (sel) {
+      // Simplified stub: check cached _inserted HTML fragments
+      var html = this._innerHTML || '';
+      if (sel === '.wam-trigger') {
+        if (html.indexOf('wam-trigger') !== -1) {
+          return {
+            tagName: 'BUTTON',
+            _attrs: {},
+            _listeners: {},
+            style: {},
+            classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+            getAttribute: function (a) {
+              if (a === 'aria-expanded') return this._attrs['aria-expanded'] || 'false';
+              if (a === 'disabled') return this._attrs['disabled'] || null;
+              return this._attrs[a] || null;
+            },
+            setAttribute: function (a, v) { this._attrs[a] = String(v); },
+            removeAttribute: function (a) { delete this._attrs[a]; },
+            addEventListener: function (t, fn) {
+              if (!this._listeners[t]) this._listeners[t] = [];
+              this._listeners[t].push(fn);
+            },
+            removeEventListener: function (t, fn) {
+              if (!this._listeners[t]) return;
+              this._listeners[t] = this._listeners[t].filter(function (f) { return f !== fn; });
+            },
+            focus: function () {},
+            parentNode: el,
+          };
+        }
+      }
+      if (sel === '.wam-menu') {
+        if (html.indexOf('wam-menu') !== -1) {
+          return {
+            tagName: 'DIV',
+            _attrs: { role: 'menu' },
+            _listeners: {},
+            style: {},
+            classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+            get hidden() { return this._hidden; },
+            set hidden(v) { this._hidden = v; },
+            _hidden: true,
+            getAttribute: function (a) { return this._attrs[a] || null; },
+            setAttribute: function (a, v) { this._attrs[a] = String(v); },
+            addEventListener: function (t, fn) {
+              if (!this._listeners[t]) this._listeners[t] = [];
+              this._listeners[t].push(fn);
+            },
+            removeEventListener: function (t, fn) {
+              if (!this._listeners[t]) return;
+              this._listeners[t] = this._listeners[t].filter(function (f) { return f !== fn; });
+            },
+            querySelectorAll: function (sel) {
+              if (sel === '[role="menuitem"]:not([disabled])') {
+                return [{
+                  tagName: 'BUTTON',
+                  _attrs: {},
+                  style: {},
+                  focus: function () {},
+                  getAttribute: function () { return null; },
+                }];
+              }
+              return [];
+            },
+            querySelector: function (sel) {
+              if (sel === '[data-wam-lbl="toggle"]') {
+                return { textContent: 'Collapse' };
+              }
+              if (sel === '[data-wam-action]') return null;
+              return null;
+            },
+            parentNode: el,
+          };
+        }
+      }
+      if (sel === '[data-wam-lbl="toggle"]' || sel.indexOf('data-wam-lbl') !== -1) {
+        if (html.indexOf('data-wam-lbl') !== -1) {
+          return { textContent: 'Collapse' };
+        }
+      }
+      return null;
+    },
+    ownerDocument: null,
+    // For __wamCleanup
+    __wamCleanup: null,
+  };
+  return el;
+}
+
+function buildSandbox(windowExtras) {
+  var mockDoc = {
+    addEventListener: function () {},
+    removeEventListener: function () {},
+    createElement: function () { return {}; },
+    body: { appendChild: function () {} },
+  };
+  var sandbox = {
+    console: console,
+    setTimeout: setTimeout,
+    clearTimeout: clearTimeout,
+    setInterval: setInterval,
+    clearInterval: clearInterval,
+    document: mockDoc,
+    window: Object.assign({
+      localStorage: {
+        _store: {},
+        getItem: function (k) { return this._store[k] !== undefined ? this._store[k] : null; },
+        setItem: function (k, v) { this._store[k] = String(v); },
+        removeItem: function (k) { delete this._store[k]; },
+      },
+      location: { search: '' },
+      console: console,
+      setTimeout: setTimeout,
+      clearTimeout: clearTimeout,
+      setInterval: setInterval,
+      clearInterval: clearInterval,
+      document: mockDoc,
+    }, windowExtras || {}),
+  };
+  sandbox.window.document = mockDoc;
+  vm.createContext(sandbox);
+  return sandbox;
+}
+
+// ─── Tests ────────────────────────────────────────────────────
+
+async function runTests() {
+  var tester = new SimpleTester();
+
+  // ─── 1. attach creates trigger + menu elements ──────────────
+  await tester.group('WidgetActionMenu: attach creates trigger + menu in slot', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Conditions';
+
+    var attached = sb.window.widgetActionMenu.attach(slot, 'Conditions', 'weather');
+    t.assert(attached === true, 'attach returns true');
+    t.assert(slot.getAttribute('data-wam-wired') === 'true', 'slot marked as wired');
+    t.assert(typeof slot.__wamCleanup === 'function', 'cleanup function stored');
+    t.assert(slot._innerHTML.indexOf('wam-trigger') !== -1, 'trigger HTML injected');
+    t.assert(slot._innerHTML.indexOf('wam-menu') !== -1, 'menu HTML injected');
+    t.assert(slot._innerHTML.indexOf('Hide widget') !== -1, 'English "Hide widget" text present');
+  });
+
+  // ─── 2. attach prevents double-wiring ──────────────────────
+  await tester.group('WidgetActionMenu: attach prevents double-wiring', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Conditions';
+
+    var first = sb.window.widgetActionMenu.attach(slot, 'Conditions');
+    var second = sb.window.widgetActionMenu.attach(slot, 'Conditions');
+    t.assert(first === true, 'first attach succeeds');
+    t.assert(second === false, 'second attach returns false (no-op)');
+  });
+
+  // ─── 3. detach cleans up ─────────────────────────────────
+  await tester.group('WidgetActionMenu: detach removes wiring', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Conditions';
+
+    sb.window.widgetActionMenu.attach(slot, 'Conditions');
+    t.assert(slot.getAttribute('data-wam-wired') === 'true', 'precondition: wired');
+
+    sb.window.widgetActionMenu.detach(slot);
+    t.assert(slot.getAttribute('data-wam-wired') !== 'true', 'wiring flag removed');
+    t.assert(slot.__wamCleanup === null, 'cleanup function nulled');
+  });
+
+  // ─── 4. Spanish locale ───────────────────────────────────
+  await tester.group('WidgetActionMenu: Spanish locale menu text', function (t) {
+    var sb = buildSandbox({ navigator: { language: 'es-ES' } });
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Conditions';
+
+    sb.window.widgetActionMenu.attach(slot, 'Conditions');
+    t.assert(slot._innerHTML.indexOf('Ocultar widget') !== -1, 'Spanish "Ocultar widget" text');
+    t.assert(slot._innerHTML.indexOf('Configuración') !== -1, 'Spanish "Configuración" text');
+    t.assert(slot._innerHTML.indexOf('Contraer') !== -1, 'Spanish "Contraer" text');
+  });
+
+  // ─── 5. Settings disabled when no pluginId ──────────────
+  await tester.group('WidgetActionMenu: Settings disabled when no pluginId', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'SystemWidget';
+
+    sb.window.widgetActionMenu.attach(slot, 'SystemWidget');
+    t.assert(slot._innerHTML.indexOf('aria-disabled') !== -1, 'settings item has aria-disabled');
+    t.assert(slot._innerHTML.indexOf('disabled') !== -1, 'settings item has disabled attr');
+  });
+
+  // ─── 6. Persisted state restored on attach ──────────────
+  await tester.group('WidgetActionMenu: persisted state restored on attach', function (t) {
+    var sb = buildSandbox({
+      localStorage: {
+        _store: {
+          'td_widget_state': '{\"Conditions\":\"mini\"}',
+        },
+        getItem: function (k) { return this._store[k] !== undefined ? this._store[k] : null; },
+        setItem: function (k, v) { this._store[k] = String(v); },
+        removeItem: function (k) { delete this._store[k]; },
+      },
+      WidgetRegistry: {
+        setWidgetState: function (slot, state) {
+          slot.setAttribute('data-widget-state', state);
+        },
+      },
+    });
+    vm.runInContext(MENU_SRC, sb);
+
+    var slot = makeMockElement('div');
+    slot._attrs['data-widget'] = 'Conditions';
+
+    sb.window.widgetActionMenu.attach(slot, 'Conditions');
+    t.assert(slot.getAttribute('data-widget-state') === 'mini', 'persisted mini state restored');
+  });
+
+  // ─── 7. closeMenu helper ─────────────────────────────────
+  await tester.group('WidgetActionMenu: closeMenu sets aria-expanded false + hides', function (t) {
+    var sb = buildSandbox();
+    vm.runInContext(MENU_SRC, sb);
+
+    var trigger = {
+      _attrs: { 'aria-expanded': 'true' },
+      setAttribute: function (a, v) { this._attrs[a] = String(v); },
+      getAttribute: function (a) { return this._attrs[a] || null; },
+      focus: function () {},
+    };
+    var menu = { _hidden: false };
+    Object.defineProperty(menu, 'hidden', {
+      get: function () { return this._hidden; },
+      set: function (v) { this._hidden = v; },
+    });
+
+    sb.window.widgetActionMenu._closeMenu(trigger, menu);
+    t.assert(trigger._attrs['aria-expanded'] === 'false', 'aria-expanded set to false');
+    t.assert(menu._hidden === true, 'menu hidden after close');
+  });
+
+  // ── Final report ──────────────────────────────────────────
+  var passed = tester.report();
+  if (!passed) process.exit(1);
+}
+
+runTests().catch(function (err) {
+  console.error('Test runner crashed:', err && err.message || err);
+  process.exit(1);
+});
