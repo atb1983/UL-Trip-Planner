@@ -28,7 +28,7 @@
   ];
 
   var TEMPLATE =
-    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\\'Inter\\',sans-serif;color:var(--text-primary,#f8fafc);">'+
+    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
       '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
         '<div style="display:flex;align-items:center;gap:8px;">'+
           '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">✅</span>'+
