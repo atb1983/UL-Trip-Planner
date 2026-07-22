@@ -94,17 +94,34 @@ function buildDashboardTabs() {
       if (entry.mode !== 'dashboard') continue;
       if (seen.has(entry.tab)) continue;
       seen.add(entry.tab);
+
+      const hideOverride = ls ? ls.getItem('sidebar_hide_' + entry.tab) : null;
+      const isHidden = hideOverride !== null ? (hideOverride === 'true') : (entry.hidden === true || entry.sidebarHidden === true);
+      if (isHidden) continue;
+
+      const priorityOverride = ls ? parseInt(ls.getItem('sidebar_priority_' + entry.tab) || '', 10) : NaN;
+      const priority = !isNaN(priorityOverride)
+        ? priorityOverride
+        : (typeof entry.priority === 'number' ? entry.priority : (typeof plugin.priority === 'number' ? plugin.priority : 100));
+
       dynamic.push({
         id: entry.tab,
         icon: plugin.icon || _ICON_FOR_TAB[entry.tab] || '📌',
         label: entry.label || plugin.label || entry.tab,
+        priority: priority,
+        hidden: isHidden,
       });
     }
   }
+
+  // Priority-based sorting (ascending numerical order: lower number = higher priority)
+  dynamic.sort((a, b) => a.priority - b.priority);
+
   return [...PINNED_TOP, ...dynamic, ...PINNED_BOTTOM];
 }
 
 const _ICON_FOR_TAB = {
+  'overview': '📊',
   'favourites': '⭐',
   'discovery': '🧭',
   'gear': '🎒',
@@ -119,39 +136,37 @@ const _ICON_FOR_TAB = {
   'weather': '🌤️',
   'hydration': '💧',
   'insights': '🛡️',
+  'trips': '📋',
+  'trip-designer': '✏️',
+  'widgets': '🧩',
+  'journal': '📓',
+  'conditions': '🌦️',
+  'gear-checklist': '✅',
 };
 
-// T.15 — designing-mode rail shows the mockup spec's context tabs
-// (Favourites · Gear Closet · Crew) + an explicit "Back to Dashboard"
-// tab. The old placeholder anchors (td-sec-where/what/when/cond) are
-// gone — form-section scrolling is owned by T.17's inspector summary
-// rows (data-jump-to).
 const DESIGNING_TABS = [
-  // RAIL_PANEL_IDS dispatched via globalRightInspector.mountPanel(id, { designingContext: true }).
   { id: 'favourites',     icon: '⭐', label: 'Favourites' },
-  // Panel id stays 'gear-optimizer' (existing registration); rail label
-  // says "Gear Closet" to match the mockup's user-facing terminology.
   { id: 'gear-optimizer', icon: '⚖️', label: 'Gear Closet' },
   { id: 'crew',           icon: '👥', label: 'Crew' },
-  // separator:true pushes the back tab visually to the bottom + draws a
-  // divider above it. Click handler reads cmd to route to mode-flip.
   { id: 'td-back',        icon: '⬅️', label: 'Back to Dashboard',
     separator: true, cmd: 'back-to-dashboard' },
 ];
 
 const DEPLOYED_TABS = [
-  { id: 'journal',    icon: '📓', label: 'Journal'             },
-  { id: 'weather',    icon: '🌡', label: 'Weather Detail'      },
-  { id: 'insights',   icon: '💡', label: 'Smart Insights'      },
-  { id: 'today',      icon: '📅', label: "Today's Plan"         },
-  { id: 'score',      icon: '🎯', label: 'Trip Score'          },
-  { id: 'celestial',  icon: '🔭', label: 'Celestial &amp; Sky' },
-  { id: 'timer',      icon: '⏱️', label: 'Trip Timer'          },
-  { id: 'hydration',  icon: '💧', label: 'Hydration'           },
-  { id: 'gear',       icon: '🎒', label: 'Gear Checklist'      },
-  { id: 'map',        icon: '🗺️', label: 'Route Map'           },
-  { id: 'debrief',    icon: '📄', label: 'Trip Summary'        },
-  { id: 'td-back',    icon: '⬅',  label: 'Back to Dashboard',
+  { id: 'journal',        icon: '📓', label: 'Journal'             },
+  { id: 'weather',        icon: '🌤️', label: 'Weather Detail'      },
+  { id: 'conditions',     icon: '🌦️', label: 'Live Conditions'     },
+  { id: 'gear-checklist', icon: '✅', label: 'Gear Checklist'      },
+  { id: 'insights',       icon: '🛡️', label: 'Smart Insights'      },
+  { id: 'today',          icon: '📅', label: "Today's Plan"         },
+  { id: 'score',          icon: '🎯', label: 'Trip Score'          },
+  { id: 'celestial',      icon: '🌌', label: 'Celestial & Sky'     },
+  { id: 'timer',          icon: '⏱️', label: 'Trip Timer'          },
+  { id: 'hydration',      icon: '💧', label: 'Hydration'           },
+  { id: 'gear',           icon: '🎒', label: 'Gear Checklist'      },
+  { id: 'map',            icon: '🗺️', label: 'Route Map'           },
+  { id: 'debrief',        icon: '📄', label: 'Trip Summary'        },
+  { id: 'td-back',        icon: '⬅️', label: 'Back to Dashboard',
     separator: true, cmd: 'back-to-dashboard' },
 ];
 
@@ -503,6 +518,22 @@ function globalMountRail(container) {
   window.globalRefreshSidebar = function () {
     const currentMode = railMode();
     renderRail(tabsForMode(currentMode), currentMode);
+  };
+
+  window.globalSetSidebarItemVisibility = function (tabId, visible) {
+    if (!tabId || typeof window.localStorage === 'undefined') return;
+    try {
+      window.localStorage.setItem('sidebar_hide_' + tabId, visible ? 'false' : 'true');
+    } catch (_) {}
+    if (typeof window.globalRefreshSidebar === 'function') window.globalRefreshSidebar();
+  };
+
+  window.globalSetSidebarItemPriority = function (tabId, priority) {
+    if (!tabId || typeof window.localStorage === 'undefined') return;
+    try {
+      window.localStorage.setItem('sidebar_priority_' + tabId, String(priority));
+    } catch (_) {}
+    if (typeof window.globalRefreshSidebar === 'function') window.globalRefreshSidebar();
   };
 }
 
