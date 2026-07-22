@@ -61,7 +61,6 @@ var HEADER_TEMPLATE = `
       <h1 id="td-title" data-i18n="designer.header.title">PLAN YOUR NEXT ADVENTURE</h1>
       <div class="sub">
         <span data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</span>
-        <span class="td-wx-chip" id="td-wx-chip" hidden aria-hidden="true">🌤️ Live</span>
       </div>
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
     </div>
@@ -115,7 +114,8 @@ var HEADER_TEMPLATE = `
 </section>
 `;
 
-  // Section 1 — Where (origin + optional destination).
+  // Section 1 — Where (origin + destination pills).
+  // Hidden inputs mirror pill values so tdSetField's querySelector path works.
   var WHERE_TEMPLATE = `
   <section class="td-form-section collapsed" role="region" aria-labelledby="td-where-title" id="td-sec-where">
     <div class="sec-h">
@@ -126,41 +126,20 @@ var HEADER_TEMPLATE = `
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="td-section-body">
-      <div>
-        <label class="td-field-label" for="td-origin" data-i18n="designer.where.originLabel">Origin</label>
-        <div class="td-location-input-wrap">
-          <div class="td-location-input" id="td-origin-container">
-            <span class="td-li-ico" aria-hidden="true">📍</span>
-            <input type="text" class="td-li-val" id="td-origin" data-field="origin"
-              placeholder="City name or lat, lon"
-              aria-label="Origin location — type a city or coordinates"
-              autocomplete="off" spellcheck="false" />
-            <span class="td-li-check" id="td-origin-check" aria-hidden="true" hidden>✓</span>
-          </div>
-          <button type="button" class="td-loc-icon-btn" id="td-origin-geo" aria-label="Use my current location" title="Use my current location">📍</button>
-          <button type="button" class="td-loc-icon-btn" id="td-origin-validate" aria-label="Validate location" title="Validate location">🔍</button>
-          <button type="button" class="td-loc-icon-btn" id="td-origin-map" aria-label="Pick origin on map" title="Pick origin on map">🗺️</button>
-          <button type="button" class="td-loc-icon-btn" id="td-origin-fav" aria-label="Open favourite locations" title="Favourite locations">🌟</button>
-        </div>
-        <div class="td-location-msg" id="td-origin-msg" hidden aria-hidden="true"></div>
+      <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Pick origin location">
+        <span class="td-pill-ico" aria-hidden="true">📍</span>
+        <span class="td-pill-text" id="td-pill-origin-text">Add your starting point</span>
+        <span class="td-pill-arrow" aria-hidden="true">▸</span>
+        <input type="hidden" id="td-origin" data-field="origin" />
       </div>
-      <div id="td-dest-group" style="display: none;">
-        <label class="td-field-label" for="td-dest" data-i18n="designer.where.destLabel">Destination <span style="opacity:0.6; font-weight:600;" data-i18n="designer.where.dest.note">(optional)</span></label>
-        <div class="td-location-input-wrap">
-          <div class="td-location-input" id="td-dest-container">
-            <span class="td-li-ico" aria-hidden="true">🏁</span>
-            <input type="text" class="td-li-val" id="td-dest" data-field="destination"
-              placeholder="City name or lat, lon"
-              aria-label="Destination location — type a city or coordinates"
-              autocomplete="off" spellcheck="false" />
-            <span class="td-li-check" id="td-dest-check" aria-hidden="true" hidden>✓</span>
-          </div>
-          <button type="button" class="td-loc-icon-btn" id="td-dest-validate" aria-label="Validate destination" title="Validate destination">🔍</button>
-          <button type="button" class="td-loc-icon-btn" id="td-dest-map" aria-label="Pick destination on map" title="Pick destination on map">🗺️</button>
-        </div>
-        <div class="td-location-msg" id="td-dest-msg" hidden aria-hidden="true"></div>
+      <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Pick destination">
+        <span class="td-pill-ico" aria-hidden="true">🏁</span>
+        <span class="td-pill-text" id="td-pill-dest-text">Add a destination to compute route</span>
+        <span class="td-pill-arrow" aria-hidden="true">▸</span>
+        <input type="hidden" id="td-dest" data-field="destination" />
       </div>
-      <button type="button" class="td-add-dest-btn" id="td-add-dest" aria-label="Add destination" title="Add destination" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: rgba(255,255,255,0.04); border: 1px dashed rgba(255,255,255,0.15); border-radius: 8px; font-size: 11px; font-weight: 700; color: var(--td-text-secondary); cursor: pointer; margin-top: 8px;">+ Add Destination</button>
+      <div class="td-extra-dests" id="td-extra-dests"></div>
+      <button type="button" class="td-add-stop-btn" id="td-add-stop" aria-label="Add another stop">+ Add another stop</button>
     </div>
   </section>
   `;
@@ -200,12 +179,12 @@ var WHAT_TEMPLATE = `
           <input type="text" class="td-custom-name" id="td-custom-name" placeholder="e.g. Kayaking" autocomplete="off" />
         </div>
         <div class="td-custom-pack-row">
-          <label class="td-custom-label" for="td-custom-intensity" data-i18n="designer.what.customIntensity">Intensity</label>
-          <select class="td-custom-intensity" id="td-custom-intensity">
-            <option value="low">Low</option>
-            <option value="mod">Moderate</option>
-            <option value="high">High</option>
-          </select>
+          <label class="td-custom-label" data-i18n="designer.what.customIntensity">Intensity</label>
+          <div class="td-intensity-seg" id="td-custom-intensity" role="radiogroup" aria-label="Custom activity intensity">
+            <button type="button" class="td-is-opt" data-intensity="low" role="radio" aria-checked="false">🟢 Low</button>
+            <button type="button" class="td-is-opt active" data-intensity="mod" role="radio" aria-checked="true">🟡 Moderate</button>
+            <button type="button" class="td-is-opt" data-intensity="high" role="radio" aria-checked="false">🔴 High</button>
+          </div>
         </div>
         <div class="td-custom-hint">
           <span class="td-custom-hint-icon" aria-hidden="true">⚠️</span>
@@ -242,45 +221,68 @@ var WHO_TEMPLATE = `
     <div class="sec-h">
       <span class="num">4</span>
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
-      <span class="sec-sub-label">— Date & Duration</span>
-      <span class="badge" data-badge="when">✓ Set</span>
-      <span class="td-sec-chevron" aria-hidden="true">▾</span>
+      <span class="sec-sub-label">\u2014 Date & Duration</span>
+      <span class="badge" data-badge="when">\u2713 Set</span>
+      <span class="td-sec-chevron" aria-hidden="true">\u25be</span>
     </div>
-    <div class="td-section-body td-form-row">
-      <div>
-        <label class="td-field-label" for="td-start" data-i18n="designer.when.startLabel">Trip Start Date & Time</label>
-        <input type="datetime-local" id="td-start" class="td-form-input" data-field="startDate" />
-        <div class="td-date-hint" id="td-date-hint">📅 Pick a future date</div>
-        <div class="td-date-presets" id="td-date-presets">
-          <button type="button" class="td-preset-chip" data-date-offset="0">Today</button>
-          <button type="button" class="td-preset-chip" data-date-offset="1">Tomorrow</button>
-          <button type="button" class="td-preset-chip" data-date-offset="2">In 2 Days</button>
-          <button type="button" class="td-preset-chip" data-date-offset="7">Next Week</button>
-          <button type="button" class="td-preset-chip" data-date-offset="30">Next Month</button>
-        </div>
-        <div class="when-quick-info" id="when-quick-info" style="display: flex; gap: 8px; margin-top: 8px;"></div>
+    <div class="td-section-body">
+      <div class="td-when-segments" role="group" aria-label="Quick start">
+        <button type="button" class="td-when-segment" data-segment="now" aria-pressed="false">⚡ RIGHT NOW</button>
+        <button type="button" class="td-when-segment" data-segment="today" aria-pressed="false">☀️ TODAY</button>
+        <button type="button" class="td-when-segment" data-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
+        <button type="button" class="td-when-segment" data-segment="+2" aria-pressed="false">📅 +2 DAYS</button>
+        <button type="button" class="td-when-segment" data-segment="custom" aria-pressed="false">⚙️ CUSTOM</button>
       </div>
-      <div>
-        <label class="td-field-label" for="td-duration" data-i18n="designer.when.durationLabel">Trip Duration</label>
-        <div class="td-slider-row">
-          <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,var(--alpha-border-medium, 0.1)); border-radius: 10px; padding: 0 12px; height: 44px; display: flex; align-items: center; flex: 1;">
-            <div class="td-slider" id="td-duration" role="slider" aria-valuemin="1" aria-valuemax="7" aria-valuenow="4" aria-label="Trip duration in days" data-field="durationDays" tabindex="0">
-              <div class="fill" id="td-duration-fill" style="width: 50%;"></div>
-              <div class="thumb" id="td-duration-thumb" style="left: 50%;"></div>
-            </div>
-          </div>
-        </div>
-        <div class="td-slider-days"><span>1d</span><span>2d</span><span>3d</span><span>4d</span><span>5d</span><span>6d</span><span>7d</span></div>
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 4px;">
-          <span class="td-field-label" data-i18n="designer.when.range">Range</span>
-          <div>
-            <span class="td-duration-val" id="td-duration-val" data-bind="td-duration-val">4d</span>
-            <div class="td-duration-lbl" data-bind="td-duration-lbl" data-i18n="designer.when.duration.overnight">Overnight Loop</div>
-          </div>
-        </div>
+      <div class="td-when-summary">
+        <span class="td-when-start" data-bind="when-start">\u2014</span>
+        <span class="td-when-sep">\u00b7</span>
+        <span class="td-when-duration" data-bind="when-duration">\u2014</span>
+        <span class="td-when-sep">\u00b7</span>
+        <span class="td-when-relative" data-bind="when-relative">\u2014</span>
+        <button type="button" class="td-when-chevron-btn" aria-label="More timing options" data-open-timing>\u203a</button>
       </div>
     </div>
   </section>
+  `;
+
+  // Timing panel — slides in from the right for detailed date/duration control.
+  var TIMING_PANEL_TEMPLATE = `
+  <aside id="td-timing-panel" class="td-picker-panel td-timing-panel" aria-hidden="true">
+    <header class="td-picker-head">
+      <span class="td-picker-title">Trip Timing</span>
+      <button type="button" class="td-picker-close" aria-label="Close timing panel">\u2715</button>
+    </header>
+    <div class="td-picker-body">
+      <label class="td-field-label">Start Date & Time</label>
+      <input type="datetime-local" id="td-panel-start" class="td-form-input">
+
+      <label class="td-field-label">Duration</label>
+      <div class="td-slider-row" style="display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px;">
+        <span id="td-panel-duration-val" class="td-duration-val">4d</span>
+        <span id="td-panel-duration-lbl" class="td-duration-lbl">Multi-Day Trek</span>
+      </div>
+      <div id="td-panel-slider" class="td-slider" role="slider" aria-valuemin="1" aria-valuemax="14" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0" style="position: relative; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
+        <div class="fill" id="td-panel-slider-fill" style="position: absolute; height: 100%; background: var(--accent, #06b6d4); border-radius: 4px; width: 23%;"></div>
+        <div class="thumb" id="td-panel-slider-thumb" style="position: absolute; top: -6px; width: 20px; height: 20px; background: #fff; border-radius: 50%; box-shadow: 0 2px 8px rgba(0,0,0,0.4); left: 23%;"></div>
+      </div>
+
+      <label class="td-field-label">Quick presets</label>
+      <div class="td-preset-chips" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px;">
+        <button type="button" class="td-preset-chip" data-days="1">Day Trip</button>
+        <button type="button" class="td-preset-chip" data-days="2">Weekend</button>
+        <button type="button" class="td-preset-chip" data-days="3">3-Day</button>
+        <button type="button" class="td-preset-chip" data-days="5">5-Day</button>
+        <button type="button" class="td-preset-chip" data-days="7">7-Day</button>
+      </div>
+
+      <label class="td-field-label">Daylight</label>
+      <div id="td-panel-daylight" class="td-timing-daylight">
+        <div>☀️ Sunrise <span data-bind="daylight-sunrise">\u2014</span></div>
+        <div>🌇 Sunset <span data-bind="daylight-sunset">\u2014</span></div>
+        <div style="grid-column: 1 / -1;">☀️ <span data-bind="daylight-duration">\u2014</span></div>
+      </div>
+    </div>
+  </aside>
   `;
 
 
@@ -327,6 +329,10 @@ var SUMMARY_TEMPLATE = `
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">Destination</span></span>
       <span class="sr-status" data-bind="insp-sum-dest" style="color: var(--text-tertiary, #64748b);">Optional</span>
+    </div>
+    <div class="td-insp-summary-row incomplete">
+      <span class="sr-l"><span class="sr-ico">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
+      <span class="sr-status" data-bind="insp-sum-distance" style="color: var(--text-tertiary, #64748b);">Pending</span>
     </div>
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
@@ -485,6 +491,10 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
       <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">Destination</span></span>
       <span class="sr-status" data-bind="canvas-summary-dest" data-i18n="designer.insp.summary.optional" style="color: var(--td-text-tertiary);">Optional</span>
     </div>
+    <div class="td-insp-summary-row incomplete" data-field="distance">
+      <span class="sr-l"><span class="sr-ico" aria-hidden="true">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
+      <span class="sr-val" data-bind="canvas-summary-distance" data-i18n="designer.insp.summary.pending" style="color: var(--td-text-tertiary);">Pending</span>
+    </div>
     <div class="td-insp-summary-row incomplete" data-field="activity">
       <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
       <span class="sr-val" data-bind="canvas-summary-activity" data-i18n="designer.insp.summary.pending">Pending</span>
@@ -549,6 +559,47 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
 </div>
 `;
 
+// ─── Location picker panel ───────────────────────────────────────────────
+var LOCATION_PICKER_TEMPLATE = `
+<div class="td-picker-backdrop" id="td-picker-backdrop" hidden></div>
+<div class="td-picker-panel" id="td-picker-panel" aria-label="Pick a location" hidden>
+  <div class="td-picker-head">
+    <button type="button" class="td-picker-back-btn" id="td-picker-back" aria-label="Close picker">← Pick Location</button>
+    <button type="button" class="td-picker-close-btn" id="td-picker-close" aria-label="Close picker">✕</button>
+  </div>
+  <div class="td-picker-body">
+    <div class="td-picker-search">
+      <span class="td-picker-search-ico" aria-hidden="true">🔍</span>
+      <input type="search" class="td-picker-search-input" id="td-picker-search" placeholder="Search places..." autocomplete="off" />
+    </div>
+    <div class="td-picker-results" id="td-picker-results" hidden></div>
+    <div class="td-picker-section">
+      <button type="button" class="td-picker-section-h" id="td-picker-sect-favs" aria-expanded="false">
+        <span>Favourites</span><span class="td-picker-chevron">▸</span>
+      </button>
+      <div class="td-picker-section-body" id="td-picker-sect-favs-body" hidden>
+        <div class="td-picker-item-list" id="td-picker-favs-list">
+          <div class="td-picker-item-empty">No favourites yet — pick a place to add one.</div>
+        </div>
+      </div>
+    </div>
+    <div class="td-picker-section">
+      <button type="button" class="td-picker-section-h" id="td-picker-sect-discover" aria-expanded="true">
+        <span>Discover</span><span class="td-picker-chevron">▾</span>
+      </button>
+      <div class="td-picker-section-body" id="td-picker-sect-discover-body">
+        <div class="td-picker-item-list" id="td-picker-discover-list"></div>
+      </div>
+    </div>
+  </div>
+  <div class="td-picker-actions">
+    <button type="button" class="td-picker-act-btn" id="td-picker-gps" aria-label="Use my current location">📍 Use my location</button>
+    <button type="button" class="td-picker-act-btn" id="td-picker-map" aria-label="Pick on map">🗺️ Pick on map</button>
+    <button type="button" class="td-picker-act-btn" id="td-picker-validate" aria-label="Validate current location">✓ Validate</button>
+  </div>
+</div>
+`;
+
 // 2-column mirror of the mockup's app-shell layout:
 //   Column 1 (.td-canvas-forms):  WHERE / WHAT / WHEN / CONDITIONS
 //   Column 2 (.td-canvas-side):   MAP_PREVIEW / TRIP_SUMMARY (sticky)
@@ -575,7 +626,9 @@ var TRIPDESIGNER_TEMPLATE =
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
     '</div>' +
-  '</div>';
+  '</div>' +
+  LOCATION_PICKER_TEMPLATE +
+  TIMING_PANEL_TEMPLATE;
 
 // ─── Constants & defaults ───────────────────────────────────────────────────
 
@@ -728,7 +781,7 @@ function tdRestoreLastPreset(canvasEl) {
 
   // Only restore if the form is pristine (no draft loaded).
   var state = tdGetState();
-  if (state.origin || state.destination || state.activity || state.crew || state.startDate || (typeof state.durationDays === 'number' && state.durationDays > 0)) return false;
+  if (state.origin || state.destination || state.activity || state.crew || state.startDate) return false;
 
   // Find the preset button and verify it's visible.
   var btn = canvasEl.querySelector('#td-presets .td-preset[data-preset="' + savedId + '"]');
@@ -802,6 +855,18 @@ function tdLooksLikeCoords(str) {
   return /^-?\d{1,2}\.?\d*\s*,\s*-?\d{1,3}\.?\d*$/.test(String(str).trim());
 }
 
+/** Haversine great-circle distance between two lat/lon points (in km). */
+function tdComputeHaversineDistance(lat1, lon1, lat2, lon2) {
+  var R = 6371; // Earth's mean radius in km
+  var dLat = (lat2 - lat1) * Math.PI / 180;
+  var dLon = (lon2 - lon1) * Math.PI / 180;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
 /**
  * Refresh the draft pill in the designer card header.
  * Reads the current draft from localStorage and builds a descriptive
@@ -861,6 +926,18 @@ function tdRefreshDraftPill(canvasEl) {
 
   pill.hidden = false;
   pill.setAttribute('aria-hidden', 'false');
+  // Auto-hide after 3s, but only on save-triggered refreshes — not on
+  // initial mount (where showing the pill briefly confirms draft exists).
+  if (pill._draftPillMounted) {
+    if (pill._draftPillTimer) clearTimeout(pill._draftPillTimer);
+    pill._draftPillTimer = setTimeout(function () {
+      if (pill.isConnected) {
+        pill.hidden = true;
+        pill.setAttribute('aria-hidden', 'true');
+      }
+    }, 3000);
+  }
+  pill._draftPillMounted = true;
 }
 
 // ─── P3.2 Debounce timer ─────────────────────────────────────────────────
@@ -972,29 +1049,9 @@ function globalMountTripDesignerView(canvasEl, props) {
 
   // Seed the start-date input with the state's saved value, falling
   // back to the deterministic default (next Friday 06:00) unless the
-  // caller overrides it (tests pass a fixed value).
-  const startDateInput = canvasEl.querySelector('#td-start');
-  if (startDateInput) {
-    var existingStart = (state && state.startDate) ? state.startDate : '';
-    // P3.x: enforce a future-date constraint so the form is "valid by
-    // default" per the user's spec. Setting the `min` attribute to
-    // "now minus 1 hour" (grace period for timezone skew) prevents the
-    // browser's native picker from showing past slots. The default value
-    // (`tdDefaultStartISO` → next Friday 06:00) is always > now, so a
-    // user who doesn't touch the input gets a valid start date.
-    var graceMs = 60 * 60 * 1000;
-    var nowForMin = new Date(Date.now() - graceMs);
-    var pad = function (n) { return String(n).padStart(2, '0'); };
-    var minIso = nowForMin.getFullYear() + '-' + pad(nowForMin.getMonth() + 1) + '-' + pad(nowForMin.getDate()) +
-      'T' + pad(nowForMin.getHours()) + ':' + pad(nowForMin.getMinutes());
-    try { startDateInput.setAttribute('min', minIso); } catch (_) { /* some browsers reject relative inputs */ }
-    var resolvedStart = props.startDateOverride || existingStart || tdDefaultStartISO();
-    startDateInput.value = resolvedStart;
-    if (state && !state.startDate) state.startDate = resolvedStart;
-    // Surface the resolved default in the hint, including a real
-    // sunrise/sunset estimate for the chosen date (computed locally so it
-    // works without the weather API). See tdRefreshDateHint.
-    tdRefreshDateHint(canvasEl, resolvedStart);
+  // Seed the start-date from state; fall back to TODAY segment default.
+  if (state && !state.startDate) {
+    state.startDate = tdStartISOForSegment('today');
   }
 
   // Always-LIVE forecast source — no manual picker. Set on state + refresh UI.
@@ -1033,11 +1090,32 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Wire all interactive controls.
   tdWireHeader(canvasEl);
   tdWireWhere(canvasEl);
+  tdWirePickerPanel(canvasEl);
   tdWireWhat(canvasEl);
   tdWireWho(canvasEl);
   tdWireWhen(canvasEl);
+  tdWireTimingPanel(canvasEl);
   // Wire Trip Summary row clicks (tap to expand form sections).
   tdWireSummaryRowClicks(canvasEl);
+
+  // Set default segment to TODAY and refresh the summary.
+  if (state && !state.startDate) {
+    tdSetWhenSegment(canvasEl, 'today');
+  } else if (state) {
+    tdRefreshWhenSummary(canvasEl);
+  }
+
+  // Recreate extra destination pills from a restored draft.
+  if (state && state.destinations && state.destinations.length > 0) {
+    var savedDests = state.destinations.slice();
+    state.destinations = [];
+    for (var di = 0; di < savedDests.length; di++) {
+      tdAddExtraDestination(canvasEl);
+    }
+    // Restore the original values (tdAddExtraDestination pushes empty strings).
+    state.destinations = savedDests;
+    tdRenderLocationPills(canvasEl, state);
+  }
 
   // Recompute completion state + reflect it in the strip + CREATE button.
   tdRefreshCompletion(canvasEl, state);
@@ -1120,6 +1198,7 @@ function tdWireHeader(canvasEl) {
             originName: state.originName || '',
             destination: state.destination || '',
             destinationName: state.destinationName || '',
+            destinations: state.destinations || [],
             activity: state.activity,
             intensity: state.intensity || '',
             // Custom activity sidecar fields — only meaningful when
@@ -1224,6 +1303,9 @@ function tdWireHeader(canvasEl) {
           allFormSections[s].classList.add('collapsed');
         }
       }
+      // Full-width side panel only for non-Custom presets.
+      var grid = canvasEl.querySelector('.td-canvas-grid');
+      if (grid) { grid.classList.toggle('preset-active', presetId !== 'custom'); }
     });
   }
 
@@ -1234,6 +1316,16 @@ function tdWireHeader(canvasEl) {
   const presetsLabel = canvasEl.querySelector('#td-presets-toggle-label');
   const presetsIcon = canvasEl.querySelector('#td-presets-toggle-icon');
 
+  // Restore persisted collapsed state from previous session.
+  var wasCollapsed = false;
+  try { if (typeof localStorage !== 'undefined') wasCollapsed = localStorage.getItem('td_presets_collapsed') === '1'; } catch (_) {}
+  if (wasCollapsed && presetsSection) {
+    presetsSection.classList.add('collapsed');
+    if (presetsToggle) presetsToggle.setAttribute('aria-expanded', 'false');
+    if (presetsLabel) presetsLabel.textContent = 'Show';
+    if (presetsIcon) presetsIcon.textContent = '▸';
+  }
+
   if (presetsSection && (presetsToggle || presetsHeader)) {
     const doToggle = function (e) {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -1241,6 +1333,8 @@ function tdWireHeader(canvasEl) {
       if (presetsToggle) presetsToggle.setAttribute('aria-expanded', !isCollapsed ? 'true' : 'false');
       if (presetsLabel) presetsLabel.textContent = isCollapsed ? 'Show' : 'Hide';
       if (presetsIcon) presetsIcon.textContent = isCollapsed ? '▸' : '▾';
+      // Persist the collapsed state across sessions.
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem('td_presets_collapsed', isCollapsed ? '1' : '0'); } catch (_) {}
     };
     if (presetsToggle) presetsToggle.addEventListener('click', doToggle);
     if (presetsHeader) {
@@ -1305,138 +1399,423 @@ function tdWireHeader(canvasEl) {
 
 // ─── Section 1: Where ───────────────────────────────────────────────────────
 
-function tdWireWhere(canvasEl) {
-  // ── Origin — text input for manual entry ────────────────────────────
-  const origin = canvasEl.querySelector('#td-origin');
-  if (origin && typeof origin.addEventListener === 'function') {
-    // T.1: On Enter key — validate. No blur handler (user must click
-    // the Validate button to avoid excessive RPC calls).
-    origin.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        tdValidateManualLocation(canvasEl, 'origin', origin.value);
+function tdOpenLocationPicker(canvasEl, field) {
+  if (!canvasEl) return;
+  _tdPickerField = field;
+  var panel = document.getElementById('td-picker-panel');
+  var backdrop = document.getElementById('td-picker-backdrop');
+  if (!panel || !backdrop) return;
+
+  panel.hidden = false;
+  backdrop.hidden = false;
+  // Trigger CSS transition by forcing layout then adding .open.
+  void panel.offsetWidth;
+  panel.classList.add('open');
+
+  // Populate the discover section.
+  tdPopulateDiscoverSection(canvasEl, field);
+
+  // Reset search.
+  var searchInput = document.getElementById('td-picker-search');
+  if (searchInput) { searchInput.value = ''; }
+  var results = document.getElementById('td-picker-results');
+  if (results) { results.hidden = true; results.innerHTML = ''; }
+}
+
+/** Close the picker panel. */
+function tdCloseLocationPicker() {
+  var panel = document.getElementById('td-picker-panel');
+  var backdrop = document.getElementById('td-picker-backdrop');
+  if (panel) { panel.classList.remove('open'); }
+  if (backdrop) { backdrop.hidden = true; }
+  // Remove panel after transition completes.
+  setTimeout(function () {
+    if (panel && !panel.classList.contains('open')) { panel.hidden = true; }
+  }, 350);
+  _tdPickerField = null;
+  if (_tdPickerSearchTimer) { clearTimeout(_tdPickerSearchTimer); _tdPickerSearchTimer = null; }
+}
+
+/** Render the location pills to reflect current state values. */
+function tdRenderLocationPills(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var pillOrigin = canvasEl.querySelector('#td-pill-origin');
+  var pillDest = canvasEl.querySelector('#td-pill-dest');
+  var originText = canvasEl.querySelector('#td-pill-origin-text');
+  var destText = canvasEl.querySelector('#td-pill-dest-text');
+  var originInput = canvasEl.querySelector('#td-origin');
+  var destInput = canvasEl.querySelector('#td-dest');
+
+  if (pillOrigin && originText && originInput) {
+    var val = state.origin || originInput.value || '';
+    var display = val;
+    if (state.originName && !tdLooksLikeCoords(state.originName)) display = state.originName;
+    else if (val && !tdLooksLikeCoords(val)) display = val;
+    else if (!val) display = '';
+
+    if (display && display.length > 0) {
+      originText.textContent = display.length > 28 ? display.substring(0, 27) + '…' : display;
+      pillOrigin.classList.add('filled');
+    } else {
+      originText.textContent = 'Add your starting point';
+      pillOrigin.classList.remove('filled');
+    }
+  }
+
+  if (pillDest && destText && destInput) {
+    var dVal = state.destination || destInput.value || '';
+    var dDisplay = dVal;
+    if (state.destinationName && !tdLooksLikeCoords(state.destinationName)) dDisplay = state.destinationName;
+    else if (dVal && !tdLooksLikeCoords(dVal)) dDisplay = dVal;
+    else if (!dVal) dDisplay = '';
+
+    if (dDisplay && dDisplay.length > 0) {
+      destText.textContent = dDisplay.length > 28 ? dDisplay.substring(0, 27) + '…' : dDisplay;
+      pillDest.classList.add('filled');
+    } else {
+      destText.textContent = 'Add a destination to compute route';
+      pillDest.classList.remove('filled');
+    }
+  }
+
+  // ── Extra destination pills (state.destinations array) ────────────────
+  var extraContainer = canvasEl.querySelector('#td-extra-dests');
+  if (extraContainer && state.destinations && state.destinations.length > 0) {
+    var extraPills = extraContainer.querySelectorAll('.td-location-pill-extra');
+    for (var ep = 0; ep < extraPills.length; ep++) {
+      var epIdx = ep;
+      var epText = extraPills[ep].querySelector('.td-pill-text');
+      var epInput = extraPills[ep].querySelector('input[type="hidden"]');
+      if (!epText) continue;
+      var epVal = state.destinations[epIdx] || (epInput ? epInput.value : '') || '';
+      var epDisplay = epVal;
+      // Check if there's a cached name for this extra destination.
+      var nameKey = 'destination-' + (epIdx + 1) + 'Name';
+      if (state[nameKey] && !tdLooksLikeCoords(state[nameKey])) epDisplay = state[nameKey];
+      else if (epVal && !tdLooksLikeCoords(epVal)) epDisplay = epVal;
+      else if (!epVal) epDisplay = '';
+
+      if (epDisplay && epDisplay.length > 0) {
+        epText.textContent = epDisplay.length > 22 ? epDisplay.substring(0, 21) + '…' : epDisplay;
+        extraPills[ep].classList.add('filled');
+      } else {
+        epText.textContent = 'Stop ' + (epIdx + 1);
+        extraPills[ep].classList.remove('filled');
       }
-    });
-  }
-  // T.1: Validate button — explicit reverse-geocode on click.
-  const originValidate = canvasEl.querySelector('#td-origin-validate');
-  if (originValidate && typeof originValidate.addEventListener === 'function') {
-    originValidate.addEventListener('click', function () {
-      tdValidateManualLocation(canvasEl, 'origin', origin.value);
-    });
-  }
-  // Geolocate button — same as the old button click.
-  const originGeo = canvasEl.querySelector('#td-origin-geo');
-  if (originGeo && typeof originGeo.addEventListener === 'function') {
-    originGeo.addEventListener('click', function () {
-      tdRequestLocation(canvasEl, 'origin');
-    });
-  }
-  // MapView picker button.
-  const originMap = canvasEl.querySelector('#td-origin-map');
-  if (originMap && typeof originMap.addEventListener === 'function') {
-    originMap.addEventListener('click', function () {
-      tdOpenMapLocationPicker(canvasEl, 'origin');
-    });
-  }
-  // Favourites button.
-  const fav = canvasEl.querySelector('#td-origin-fav');
-  if (fav && typeof fav.addEventListener === 'function') {
-    fav.addEventListener('click', function () {
-      tdOpenFavouriteLocations();
-    });
-  }
-
-  // ── Destination — same pattern as origin (optional) ─────────────────
-  const dest = canvasEl.querySelector('#td-dest');
-  if (dest && typeof dest.addEventListener === 'function') {
-    // T.1: On Enter key only — no blur handler.
-    dest.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        tdValidateManualLocation(canvasEl, 'destination', dest.value);
-      }
-    });
-  }
-  // T.1: Validate button — explicit reverse-geocode on click.
-  const destValidate = canvasEl.querySelector('#td-dest-validate');
-  if (destValidate && typeof destValidate.addEventListener === 'function') {
-    destValidate.addEventListener('click', function () {
-      tdValidateManualLocation(canvasEl, 'destination', dest.value);
-    });
-  }
-  const destMap = canvasEl.querySelector('#td-dest-map');
-  if (destMap && typeof destMap.addEventListener === 'function') {
-    destMap.addEventListener('click', function () {
-      tdOpenMapLocationPicker(canvasEl, 'destination');
-    });
-  }
-  // PR-TD.4: +Add Destination button — reveals the destination container.
-  var addDest = canvasEl.querySelector('#td-add-dest');
-  var destGroup = canvasEl.querySelector('#td-dest-group');
-  if (addDest && destGroup) {
-    const state = tdGetState();
-    if (state && state.destination) {
-      destGroup.style.display = 'block';
-      addDest.style.display = 'none';
-    }
-    addDest.addEventListener('click', function () {
-      destGroup.style.display = 'block';
-      addDest.style.display = 'none';
-      if (dest) dest.focus();
-    });
-  }
-
-  // Prefill origin with user location if available
-  const state = tdGetState();
-  if (state && !state.origin && origin && typeof window !== 'undefined') {
-    // Prefer a human-readable name over raw coordinates.
-    // Check ALL name sources first, then fall back to coordinate sources.
-    var userLocName = window.__userLastLocationName || window.userLocationName
-      || (window.CURRENT_USER && window.CURRENT_USER.locationName);
-    if (!userLocName && typeof localStorage !== 'undefined') {
-      try { userLocName = localStorage.getItem('ul_user_location_name'); } catch (_) {}
-    }
-    var userLocCoords = window.__userLastLocation || window.userLocation
-      || (window.CURRENT_USER && window.CURRENT_USER.location);
-    if (!userLocCoords && typeof localStorage !== 'undefined') {
-      try { userLocCoords = localStorage.getItem('ul_user_location'); } catch (_) {}
-    }
-    var userLoc = userLocName || userLocCoords;
-    if (userLoc) {
-      tdSetField(canvasEl, 'origin', userLoc);
-    } else if (typeof navigator !== 'undefined' && navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
-      tdRequestLocation(canvasEl, 'origin');
-    }
-  }
-
-  // Wire section headers to toggle collapse on tap/click
-  var allSections = canvasEl.querySelectorAll('.td-form-section');
-  for (let s = 0; s < allSections.length; s++) {
-    var secHeader = allSections[s].querySelector('.sec-h');
-    if (secHeader && !secHeader._hasCollapseWire) {
-      secHeader._hasCollapseWire = true;
-      (function(sec) {
-        secHeader.addEventListener('click', function(ev) {
-          if (ev && ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'BUTTON')) return;
-          sec.classList.toggle('collapsed');
-        });
-      })(allSections[s]);
     }
   }
 }
 
-/**
- * Validate and apply a manually typed location value.
- *
- * Accepts:
- *   - Coordinates: "41.38, 2.17" or "41.38,2.17" → reverse-geocodes via RPC
- *   - City name: "Barcelona" → stores as-is (forward-geocode happens downstream)
- *   - Empty string → no-op (don't clear an already-set field on accidental blur)
- *
- * Debounce guard: if the value hasn't changed from what's already in state,
- * skip the RPC call (avoids double-firing on Enter + blur).
- */
+/** Populate the discover section with nearby/popular/history items. */
+function tdPopulateDiscoverSection(canvasEl, field) {
+  var list = document.getElementById('td-picker-discover-list');
+  if (!list) return;
+  var html = '';
+
+  // Near you — use home location from localStorage.
+  var homeName = '';
+  try { homeName = (typeof localStorage !== 'undefined' && localStorage.getItem('ul_user_location_name')) || ''; } catch (_) {}
+  if (homeName) {
+    html += '<div class="td-picker-item" data-place="' + tdEscapeHtml(homeName) + '" data-source="nearby">' +
+      '<span class="td-picker-item-ico">📍</span>' + tdEscapeHtml(homeName) +
+      '<span class="td-picker-item-detail">Home</span></div>';
+  }
+
+  // Popular destinations.
+  var popular = ['Yosemite Valley', 'Lake Tahoe', 'Zion Canyon', 'Great Smoky Mountains'];
+  for (var p = 0; p < popular.length; p++) {
+    html += '<div class="td-picker-item" data-place="' + tdEscapeHtml(popular[p]) + '" data-source="popular">' +
+      '<span class="td-picker-item-ico">⭐</span>' + tdEscapeHtml(popular[p]) + '</div>';
+  }
+
+  // Trip history — last used origin if different from current.
+  var history = tdReadTripHistory();
+  if (history && history.tripCount > 0) {
+    var state = tdGetState();
+    // Re-read draft origin as a hint.
+    var lastOrigin = '';
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem(DESIGNER_DRAFT_KEY) : null;
+      if (raw) {
+        var draft = JSON.parse(raw);
+        if (draft && draft.origin && !tdLooksLikeCoords(draft.origin)) lastOrigin = draft.origin;
+        else if (draft && draft.originName) lastOrigin = draft.originName;
+      }
+    } catch (_) {}
+    if (lastOrigin && lastOrigin !== state.origin) {
+      html += '<div class="td-picker-item" data-place="' + tdEscapeHtml(lastOrigin) + '" data-source="history">' +
+        '<span class="td-picker-item-ico">🕐</span>From your last trip: ' + tdEscapeHtml(lastOrigin) + '</div>';
+    }
+  }
+
+  list.innerHTML = html || '<div class="td-picker-item-empty">No places to discover.</div>';
+  tdWirePickerItems(canvasEl, field);
+}
+
+/** Wire click handlers on .td-picker-item elements to write the selection. */
+function tdWirePickerItems(canvasEl, field) {
+  var items = document.querySelectorAll('#td-picker-discover-list .td-picker-item, #td-picker-favs-list .td-picker-item, #td-picker-results .td-picker-result-item');
+  for (var i = 0; i < items.length; i++) {
+    (function (item) {
+      item.onclick = function () {
+        var place = item.getAttribute('data-place');
+        if (place) {
+          tdSetField(canvasEl, field || _tdPickerField || 'origin', place);
+          tdCloseLocationPicker();
+        }
+      };
+    })(items[i]);
+  }
+}
+
+/** Debounced search handler for the picker panel search input. */
+function tdHandlePickerSearch(canvasEl) {
+  if (_tdPickerSearchTimer) clearTimeout(_tdPickerSearchTimer);
+  _tdPickerSearchTimer = setTimeout(function () {
+    var input = document.getElementById('td-picker-search');
+    var results = document.getElementById('td-picker-results');
+    if (!input || !results) return;
+    var q = (input.value || '').trim();
+    if (!q) { results.hidden = true; results.innerHTML = ''; return; }
+    results.hidden = false;
+    results.innerHTML = '<div class="td-picker-item-empty">Searching…</div>';
+
+    // Reverse geocode the search query as a location name.
+    if (window.API && typeof window.API.rpc === 'function') {
+      window.API.rpc('reverseGeocode', { query: q })
+        .then(function (name) {
+          var html = name && typeof name === 'string'
+            ? '<div class="td-picker-result-item" data-place="' + tdEscapeHtml(name) + '">📍 ' + tdEscapeHtml(name) + '</div>'
+            : '<div class="td-picker-result-item" data-place="' + tdEscapeHtml(q) + '">📍 ' + tdEscapeHtml(q) + ' <span style="font-size:10px;opacity:0.6;">(no match — use as typed)</span></div>';
+          results.innerHTML = html;
+          tdWirePickerItems(canvasEl, _tdPickerField);
+        })
+        .catch(function () {
+          results.innerHTML = '<div class="td-picker-result-item" data-place="' + tdEscapeHtml(q) + '">📍 ' + tdEscapeHtml(q) + '</div>';
+          tdWirePickerItems(canvasEl, _tdPickerField);
+        });
+    } else {
+      results.innerHTML = '<div class="td-picker-result-item" data-place="' + tdEscapeHtml(q) + '">📍 ' + tdEscapeHtml(q) + '</div>';
+      tdWirePickerItems(canvasEl, _tdPickerField);
+    }
+  }, 300);
+}
+
+/** Wire the picker panel's close buttons, backdrop, search, accordion, and action buttons. */
+function tdWirePickerPanel(canvasEl) {
+  if (!canvasEl) return;
+  var backdrop = document.getElementById('td-picker-backdrop');
+  var closeBtn = document.getElementById('td-picker-close');
+  var backBtn = document.getElementById('td-picker-back');
+  if (backdrop) backdrop.addEventListener('click', tdCloseLocationPicker);
+  if (closeBtn) closeBtn.addEventListener('click', tdCloseLocationPicker);
+  if (backBtn) backBtn.addEventListener('click', tdCloseLocationPicker);
+
+  // Search input.
+  var searchInput = document.getElementById('td-picker-search');
+  if (searchInput) {
+    searchInput.addEventListener('input', function () { tdHandlePickerSearch(canvasEl); });
+  }
+
+  // Accordion toggles.
+  var favSect = document.getElementById('td-picker-sect-favs');
+  var favBody = document.getElementById('td-picker-sect-favs-body');
+  if (favSect && favBody) {
+    favSect.addEventListener('click', function () {
+      var isOpen = favBody.hidden ? false : true;
+      favBody.hidden = !favBody.hidden;
+      favSect.setAttribute('aria-expanded', String(!isOpen));
+    });
+  }
+  var discSect = document.getElementById('td-picker-sect-discover');
+  var discBody = document.getElementById('td-picker-sect-discover-body');
+  if (discSect && discBody) {
+    discSect.addEventListener('click', function () {
+      var isOpen = discBody.hidden ? false : true;
+      discBody.hidden = !discBody.hidden;
+      discSect.setAttribute('aria-expanded', String(!isOpen));
+    });
+  }
+
+  // Action buttons.
+  var gpsBtn = document.getElementById('td-picker-gps');
+  if (gpsBtn) {
+    gpsBtn.addEventListener('click', function () {
+      tdRequestLocation(canvasEl, _tdPickerField || 'origin');
+      tdCloseLocationPicker();
+    });
+  }
+  var mapBtn = document.getElementById('td-picker-map');
+  if (mapBtn) {
+    mapBtn.addEventListener('click', function () {
+      tdCloseLocationPicker();
+      tdOpenMapLocationPicker(canvasEl, _tdPickerField || 'origin');
+    });
+  }
+  var validateBtn = document.getElementById('td-picker-validate');
+  if (validateBtn) {
+    validateBtn.addEventListener('click', function () {
+      tdValidateCurrentPill(canvasEl);
+    });
+  }
+
+  // Escape key closes the panel.
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && _tdPickerField) tdCloseLocationPicker();
+  });
+}
+
+/** Validate the current pill value via reverse geocode, show toast. */
+function tdValidateCurrentPill(canvasEl) {
+  if (!canvasEl) return;
+  var field = _tdPickerField || 'origin';
+  var input = canvasEl.querySelector(field === 'origin' ? '#td-origin' : '#td-dest');
+  var val = (input && input.value) ? input.value : tdGetState()[field];
+  if (!val) return;
+  if (window.API && typeof window.API.rpc === 'function') {
+    window.API.rpc('reverseGeocode', { query: val })
+      .then(function (name) {
+        if (name && typeof name === 'string' && !tdLooksLikeCoords(name)) {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast('✓ ' + name, 'success');
+        } else {
+          if (typeof window.globalShowToast === 'function') window.globalShowToast('⚠ Could not resolve that place', 'warning');
+        }
+      })
+      .catch(function () {
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('⚠ Could not resolve that place', 'warning');
+      });
+  }
+}
+
+/** Add an extra destination stop to the list. */
+function tdAddExtraDestination(canvasEl) {
+  if (!canvasEl) return;
+  var container = canvasEl.querySelector('#td-extra-dests');
+  if (!container) return;
+  var idx = container.children.length + 1;
+  var destId = 'td-dest-extra-' + idx;
+  var pill = document.createElement('div');
+  pill.className = 'td-location-pill td-location-pill-extra';
+  pill.setAttribute('data-field', 'destination-' + idx);
+  pill.setAttribute('tabindex', '0');
+  pill.setAttribute('role', 'button');
+  pill.innerHTML =
+    '<span class="td-pill-ico" aria-hidden="true">📍</span>' +
+    '<span class="td-pill-text">Stop ' + idx + '</span>' +
+    '<button type="button" class="td-pill-remove" aria-label="Remove stop" data-remove="' + destId + '">✕</button>' +
+    '<span class="td-pill-arrow" aria-hidden="true">▸</span>' +
+    '<input type="hidden" id="' + destId + '" />';
+  container.appendChild(pill);
+
+  // Wire the pill click to open picker. The handler reads data-field
+  // dynamically so tdRenumberExtraDestinations doesn't need to rebind.
+  pill.addEventListener('click', function (ev) {
+    if (ev.target && typeof ev.target.closest === 'function' && ev.target.closest('.td-pill-remove')) return;
+    var field = pill.getAttribute('data-field');
+    tdOpenLocationPicker(canvasEl, field);
+  });
+
+  // Wire the remove button.
+  var removeBtn = pill.querySelector('.td-pill-remove');
+  if (removeBtn) {
+    removeBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      pill.remove();
+      tdRenumberExtraDestinations(canvasEl);
+    });
+  }
+
+  // Track extra destinations in state.
+  var state = tdGetState();
+  if (!state.destinations) state.destinations = [];
+  state.destinations.push('');
+
+  // Render the new pill immediately so it shows the correct placeholder.
+  tdRenderLocationPills(canvasEl, state);
+}
+
+/** Renumber extra destination pills after removal. */
+function tdRenumberExtraDestinations(canvasEl) {
+  if (!canvasEl) return;
+  var container = canvasEl.querySelector('#td-extra-dests');
+  if (!container) return;
+  var pills = container.querySelectorAll('.td-location-pill-extra');
+  var state = tdGetState();
+  var newDests = [];
+  for (var i = 0; i < pills.length; i++) {
+    var num = i + 1;
+    var textEl = pills[i].querySelector('.td-pill-text');
+    if (textEl) textEl.textContent = 'Stop ' + num;
+    pills[i].setAttribute('data-field', 'destination-' + num);
+    var input = pills[i].querySelector('input[type="hidden"]');
+    if (input) {
+      input.id = 'td-dest-extra-' + num;
+      newDests.push(input.value || '');
+    }
+    var remBtn = pills[i].querySelector('.td-pill-remove');
+    if (remBtn) remBtn.setAttribute('data-remove', 'td-dest-extra-' + num);
+    // The click handler on the pill reads data-field dynamically,
+    // so we only need to update the attribute — no onclick reassignment.
+  }
+  if (state) state.destinations = newDests;
+}
+function tdWireWhere(canvasEl) {
+  if (!canvasEl) return;
+
+  // Pill click — open the location picker panel for the selected field.
+  var pills = canvasEl.querySelectorAll('.td-location-pill[data-field]');
+  for (var i = 0; i < pills.length; i++) {
+    (function (pill) {
+      pill.addEventListener('click', function () {
+        var field = pill.getAttribute('data-field');
+        tdOpenLocationPicker(canvasEl, field);
+      });
+      pill.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          var field = pill.getAttribute('data-field');
+          tdOpenLocationPicker(canvasEl, field);
+        }
+      });
+    })(pills[i]);
+  }
+
+  // Render initial pill state from any pre-populated values.
+  tdRenderLocationPills(canvasEl, tdGetState());
+
+  // Wire the "+ Add another stop" button for multiple destinations.
+  var addStopBtn = canvasEl.querySelector('#td-add-stop');
+  if (addStopBtn) {
+    addStopBtn.addEventListener('click', function () {
+      tdAddExtraDestination(canvasEl);
+    });
+  }
+
+  // Auto-detect origin from user's saved home location.
+  var state = tdGetState();
+  if (!state.origin) {
+    var userLocName = (typeof window !== 'undefined' && window.__userLastLocationName) || '';
+    if (!userLocName && typeof window !== 'undefined' && window.userLocationName) userLocName = window.userLocationName;
+    if (!userLocName && typeof localStorage !== 'undefined') {
+      try { userLocName = localStorage.getItem('ul_user_location_name') || ''; } catch (_) {}
+    }
+    var userLocCoords = '';
+    if (!userLocName && typeof localStorage !== 'undefined') {
+      try { userLocCoords = localStorage.getItem('ul_user_location') || ''; } catch (_) {}
+    }
+    var userLoc = userLocName || userLocCoords;
+    if (userLoc) {
+      tdSetField(canvasEl, 'origin', userLoc);
+    }
+  }
+}
+
+// ─── Location picker panel ──────────────────────────────────────────────
+var _tdPickerField = null;
+var _tdPickerSearchTimer = null;
+
+/** Open the location picker panel for the given field ('origin'|'destination'). */
+
 function tdValidateManualLocation(canvasEl, field, rawValue) {
   if (!canvasEl || typeof window === 'undefined') return;
   var val = (rawValue || '').trim();
@@ -1549,17 +1928,26 @@ function tdWireWhat(canvasEl) {
   // Custom intensity select → draft.customIntensity (drives the multiplier
   // the calculation engine uses for the custom activity).
   if (customIntensity) {
-    customIntensity.addEventListener('change', function () {
-      const state = tdGetState();
-      state.customIntensity = customIntensity.value;
-      // Sync the derived state.intensity so downstream consumers stay
-      // consistent without a separate branch in every reader.
-      if (state.activity === 'custom') {
-        state.intensity = customIntensity.value;
-      }
-      tdRefreshCompletion(canvasEl, state);
-      tdScheduleInspectorRefresh(canvasEl);
-    });
+    // Wire intensity segmented control buttons.
+    var intensityOpts = customIntensity.querySelectorAll('.td-is-opt');
+    for (var iop = 0; iop < intensityOpts.length; iop++) {
+      (function (opt) {
+        opt.addEventListener('click', function () {
+          var val = opt.getAttribute('data-intensity');
+          var st = tdGetState();
+          st.customIntensity = val;
+          if (st.activity === 'custom') st.intensity = val;
+          for (var ioj = 0; ioj < intensityOpts.length; ioj++) {
+            intensityOpts[ioj].classList.remove('active');
+            intensityOpts[ioj].setAttribute('aria-checked', 'false');
+          }
+          opt.classList.add('active');
+          opt.setAttribute('aria-checked', 'true');
+          tdRefreshCompletion(canvasEl, st);
+          tdScheduleInspectorRefresh(canvasEl);
+        });
+      })(intensityOpts[iop]);
+    }
   }
 }
 
@@ -1787,67 +2175,250 @@ function tdSetupAiModal(canvasEl) {
 
 // ─── Section 3: When ────────────────────────────────────────────────────────
 
-function tdWireWhen(canvasEl) {
-  const start = canvasEl.querySelector('#td-start');
-  if (start && typeof start.addEventListener === 'function') {
-    start.addEventListener('change', function () {
-      tdSetField(canvasEl, 'startDate', start.value || '');
-      // Recompute the sunrise/sunset hint for the newly selected date.
-      tdRefreshDateHint(canvasEl, start.value);
-    });
+// ─── When segmented control helpers ────────────────────────────────────
+
+var TD_WHEN_SEGMENTS = ['now', 'today', 'tomorrow', '+2', 'custom'];
+var TD_WHEN_DEFAULTS = {
+  now:     { durationDays: 1, label: 'RIGHT NOW' },
+  today:   { durationDays: 1, label: 'TODAY' },
+  tomorrow:{ durationDays: 1, label: 'TOMORROW' },
+  '+2':    { durationDays: 1, label: 'IN 2 DAYS' },
+  custom:  { durationDays: 4, label: 'CUSTOM' }
+};
+
+function tdFormatDateToISO(date) {
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+    'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+}
+
+function tdStartISOForSegment(segment) {
+  var now = new Date();
+  var y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  switch (segment) {
+    case 'now':
+      return tdFormatDateToISO(now);
+    case 'today':
+      return tdFormatDateToISO(new Date(y, m, d, 8, 0, 0));
+    case 'tomorrow':
+      return tdFormatDateToISO(new Date(y, m, d + 1, 8, 0, 0));
+    case '+2':
+      return tdFormatDateToISO(new Date(y, m, d + 2, 8, 0, 0));
+    default:
+      return '';
   }
-  // PR-TD.4: Date presets — quick chips set the start date to today+N days.
-  var datePresets = canvasEl.querySelectorAll('#td-date-presets .td-preset-chip');
-  for (var di = 0; di < datePresets.length; di++) {
-    (function (chip) {
-      chip.addEventListener('click', function () {
-        var offset = parseInt(chip.getAttribute('data-date-offset'), 10) || 0;
-        var d = new Date(Date.now() + offset * 86400000);
-        var pad = function (n) { return String(n).padStart(2, '0'); };
-        var iso = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T06:00';
-        // Clamp to the input's min constraint (now - 1h grace) so the
-        // browser native picker doesn't reject the preset value.
-        var startInput = canvasEl.querySelector('#td-start');
-        if (startInput && startInput.min && iso < startInput.min) {
-          iso = startInput.min;
-        }
-        if (startInput) startInput.value = iso;
-        tdSetField(canvasEl, 'startDate', iso);
-        tdRefreshDateHint(canvasEl, iso);
-        // Toggle active chip.
-        for (var dj = 0; dj < datePresets.length; dj++) datePresets[dj].classList.remove('active');
-        chip.classList.add('active');
-      });
-    })(datePresets[di]);
+}
+
+function tdSetWhenSegment(canvasEl, segment) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+
+  // Update active segment button.
+  var buttons = canvasEl.querySelectorAll('.td-when-segment');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].setAttribute('aria-pressed',
+      buttons[i].getAttribute('data-segment') === segment ? 'true' : 'false');
   }
 
-  const slider = canvasEl.querySelector('#td-duration');
-  if (slider && typeof slider.addEventListener === 'function') {
-    slider.addEventListener('click', function (ev) {
-      // Click position within the slider maps to a day 1..7.
-      const rect = (typeof slider.getBoundingClientRect === 'function') ? slider.getBoundingClientRect() : null;
-      let days = 4;
+  if (segment !== 'custom') {
+    state.startDate = tdStartISOForSegment(segment);
+    state.durationDays = TD_WHEN_DEFAULTS[segment].durationDays;
+    tdSyncPanelFromState(canvasEl);
+  } else {
+    tdOpenTimingPanel(canvasEl);
+    return;
+  }
+
+  tdRefreshWhenSummary(canvasEl);
+  tdRefreshCompletion(canvasEl, state);
+  tdScheduleInspectorRefresh(canvasEl);
+}
+
+function tdRefreshWhenSummary(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  var startEl = canvasEl.querySelector('[data-bind="when-start"]');
+  var durEl = canvasEl.querySelector('[data-bind="when-duration"]');
+  var relEl = canvasEl.querySelector('[data-bind="when-relative"]');
+
+  if (startEl) {
+    startEl.textContent = state.startDate ? tdFormatDate(state.startDate) : '\u2014';
+  }
+  if (durEl) {
+    var days = state.durationDays || 0;
+    var label = tdDurationLabel(days);
+    durEl.textContent = days + ' days \u00b7 ' + label;
+  }
+  if (relEl) {
+    relEl.textContent = tdRelativeStart(state.startDate);
+  }
+}
+
+function tdRelativeStart(startDate) {
+  if (!startDate) return '\u2014';
+  var now = new Date();
+  var start = new Date(startDate);
+  if (isNaN(start.getTime())) return '\u2014';
+
+  var diffMs = start.getTime() - now.getTime();
+  var diffDays = Math.round(diffMs / 86400000);
+  var diffHours = Math.round(diffMs / 3600000);
+
+  if (diffHours < 0) return 'started ' + Math.abs(diffHours) + 'h ago';
+  if (diffHours === 0) return 'starts now';
+  if (diffHours < 24) return 'starts in ' + diffHours + 'h';
+  if (diffDays === 0) return 'starts today';
+  if (diffDays === 1) return 'starts tomorrow';
+  if (diffDays <= 7) return 'starts in ' + diffDays + ' days';
+  return 'starts in ' + diffDays + ' days';
+}
+
+function tdRefreshDaylight(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  var sunriseEl = canvasEl.querySelector('[data-bind="daylight-sunrise"]');
+  var sunsetEl = canvasEl.querySelector('[data-bind="daylight-sunset"]');
+  var durEl = canvasEl.querySelector('[data-bind="daylight-duration"]');
+
+  if (!state.startDate) {
+    if (sunriseEl) sunriseEl.textContent = '\u2014';
+    if (sunsetEl) sunsetEl.textContent = '\u2014';
+    if (durEl) durEl.textContent = '\u2014';
+    return;
+  }
+
+  var date = new Date(state.startDate);
+  if (isNaN(date.getTime())) return;
+  var sun = tdComputeSunTimes(date);
+  var fmt = function (mins) {
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  };
+  if (sunriseEl) sunriseEl.textContent = fmt(sun.sunrise);
+  if (sunsetEl) sunsetEl.textContent = fmt(sun.sunset);
+  var daylightMin = sun.sunset - sun.sunrise;
+  var hrs = Math.floor(daylightMin / 60);
+  var mins = daylightMin % 60;
+  if (durEl) durEl.textContent = hrs + 'h ' + mins + 'm';
+}
+
+function tdOpenTimingPanel(canvasEl) {
+  if (!canvasEl) return;
+  tdSyncPanelFromState(canvasEl);
+  tdRefreshDaylight(canvasEl);
+  var panel = canvasEl.querySelector('#td-timing-panel');
+  if (panel) {
+    panel.classList.add('open');
+    panel.setAttribute('aria-hidden', 'false');
+  }
+}
+
+function tdCloseTimingPanel(canvasEl) {
+  if (!canvasEl) return;
+  var panel = canvasEl.querySelector('#td-timing-panel');
+  if (panel) {
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden', 'true');
+  }
+}
+
+function tdSyncPanelFromState(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  var startInput = canvasEl.querySelector('#td-panel-start');
+  if (startInput && state.startDate) startInput.value = state.startDate;
+
+  var valEl = canvasEl.querySelector('#td-panel-duration-val');
+  var lblEl = canvasEl.querySelector('#td-panel-duration-lbl');
+  var fill = canvasEl.querySelector('#td-panel-slider-fill');
+  var thumb = canvasEl.querySelector('#td-panel-slider-thumb');
+  var days = state.durationDays || 4;
+  if (valEl) valEl.textContent = days + 'd';
+  if (lblEl) lblEl.textContent = tdDurationLabel(days);
+  var pct = (days - 1) / (14 - 1) * 100;
+  if (fill) fill.style.width = pct + '%';
+  if (thumb) thumb.style.left = pct + '%';
+}
+
+function tdWireTimingPanel(canvasEl) {
+  if (!canvasEl) return;
+
+  var closeBtn = canvasEl.querySelector('#td-timing-panel .td-picker-close');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', function () { tdCloseTimingPanel(canvasEl); });
+  }
+
+  var segments = canvasEl.querySelectorAll('.td-when-segment');
+  for (var i = 0; i < segments.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        tdSetWhenSegment(canvasEl, btn.getAttribute('data-segment'));
+      });
+    })(segments[i]);
+  }
+
+  var chevron = canvasEl.querySelector('[data-open-timing]');
+  if (chevron) {
+    chevron.addEventListener('click', function () { tdOpenTimingPanel(canvasEl); });
+  }
+
+  var startInput = canvasEl.querySelector('#td-panel-start');
+  if (startInput) {
+    startInput.addEventListener('change', function () {
+      var state = tdGetState();
+      state.startDate = startInput.value;
+      tdRefreshWhenSummary(canvasEl);
+      tdRefreshDaylight(canvasEl);
+      tdRefreshCompletion(canvasEl, state);
+      tdScheduleInspectorRefresh(canvasEl);
+      tdSetWhenSegment(canvasEl, 'custom');
+    });
+  }
+
+  var chips = canvasEl.querySelectorAll('#td-timing-panel .td-preset-chip');
+  for (var j = 0; j < chips.length; j++) {
+    (function (chip) {
+      chip.addEventListener('click', function () {
+        var days = parseInt(chip.getAttribute('data-days'), 10);
+        tdSetDuration(canvasEl, days);
+        tdSyncPanelFromState(canvasEl);
+        tdRefreshWhenSummary(canvasEl);
+      });
+    })(chips[j]);
+  }
+
+  var panelSlider = canvasEl.querySelector('#td-panel-slider');
+  if (panelSlider) {
+    panelSlider.addEventListener('click', function (ev) {
+      var rect = (typeof panelSlider.getBoundingClientRect === 'function') ? panelSlider.getBoundingClientRect() : null;
+      var days = 4;
       if (rect && rect.width) {
-        const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-        days = Math.round(DURATION_MIN + ratio * (DURATION_MAX - DURATION_MIN));
-        days = Math.max(DURATION_MIN, Math.min(DURATION_MAX, days));
+        var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        days = Math.round(1 + ratio * (14 - 1));
+        days = Math.max(1, Math.min(14, days));
       }
       tdSetDuration(canvasEl, days);
+      tdSyncPanelFromState(canvasEl);
+      tdRefreshWhenSummary(canvasEl);
     });
-    slider.addEventListener('keydown', function (ev) {
-      const state = tdGetState();
-      let days = (typeof state.durationDays === 'number') ? state.durationDays : 4;
-      if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') days++;
-      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') days--;
-      else if (ev.key === 'Home') days = DURATION_MIN;
-      else if (ev.key === 'End') days = DURATION_MAX;
-      else return;
-      ev.preventDefault();
-      days = Math.max(DURATION_MIN, Math.min(DURATION_MAX, days));
-      tdSetDuration(canvasEl, days);
+  }
+
+  var panel = canvasEl.querySelector('#td-timing-panel');
+  if (panel) {
+    panel.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') tdCloseTimingPanel(canvasEl);
     });
   }
 }
+
+// ─── Section 4: When (segmented control) ────────────────────────────
+
+function tdWireWhen(canvasEl) {
+  // Wired by tdWireTimingPanel (segments, chevron, panel controls).
+  // This function kept as a mount-time hook for backward compat.
+}
+
 
 function tdSetDuration(canvasEl, days) {
   const state = tdGetState();
@@ -1921,10 +2492,19 @@ function tdSetWeatherService(source) {
 function tdSetField(canvasEl, field, value) {
   const state = tdGetState();
   state[field] = value;
-  // Update the visible input element for location fields.
-  if (field === 'origin' || field === 'destination') {
-    const inputId = field === 'origin' ? '#td-origin' : '#td-dest';
-    const input = canvasEl.querySelector(inputId);
+
+  // Helper: is this a location field (origin, destination, or extra stop)?
+  var isLocationField = field === 'origin' || field === 'destination'
+    || (typeof field === 'string' && /^destination-\d+$/.test(field));
+  var isExtraDest = typeof field === 'string' && /^destination-\d+$/.test(field);
+
+  if (isLocationField) {
+    var inputId;
+    if (field === 'origin') inputId = '#td-origin';
+    else if (field === 'destination') inputId = '#td-dest';
+    else inputId = '#td-dest-extra-' + field.replace('destination-', '');
+
+    var input = canvasEl.querySelector(inputId);
     if (input) {
       // Prefer the display-friendly name over raw coordinates.
       var displayVal = value;
@@ -1933,23 +2513,36 @@ function tdSetField(canvasEl, field, value) {
       if (coordMatch) {
         var lat = parseFloat(coordMatch[1]);
         var lon = parseFloat(coordMatch[2]);
-        state[field + 'Lat'] = lat;
-        state[field + 'Lon'] = lon;
+        // Store lat/lon only for origin and primary destination (not extra stops).
+        if (field === 'origin' || field === 'destination') {
+          state[field + 'Lat'] = lat;
+          state[field + 'Lon'] = lon;
+        }
         // Show compact coords initially; async reverse-geocode for a display name.
-        displayVal = lat.toFixed(2) + ', ' + lon.toFixed(2);
+        if (state[field + 'Name'] && !tdLooksLikeCoords(state[field + 'Name'])) {
+          displayVal = state[field + 'Name'];
+        } else {
+          displayVal = lat.toFixed(2) + ', ' + lon.toFixed(2);
+        }
         if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
             && window.API && typeof window.API.rpc === 'function') {
           (function (inputEl, fieldName, latVal, lonVal, canvasRef, expectedCoords) {
             window.API.rpc('reverseGeocode', { lat: latVal, lon: lonVal })
               .then(function (name) {
-                // Guard: only apply the name if the input still shows the coords
-                // we sent — a newer tdSetField call may have changed the value.
                 if (name && typeof name === 'string'
                     && inputEl && inputEl.value === expectedCoords) {
                   var st = tdGetState();
                   st[fieldName] = name;
                   st[fieldName + 'Name'] = name;
                   inputEl.value = name;
+                  // Update extra destinations array if this is an extra stop.
+                  if (/^destination-\d+$/.test(fieldName)) {
+                    var destIdx = parseInt(fieldName.replace('destination-', ''), 10) - 1;
+                    if (st.destinations && destIdx >= 0 && destIdx < st.destinations.length) {
+                      st.destinations[destIdx] = name;
+                    }
+                  }
+                  tdRenderLocationPills(canvasRef, st);
                   tdRefreshCompletion(canvasRef, st);
                 }
               })
@@ -1961,6 +2554,15 @@ function tdSetField(canvasEl, field, value) {
         state[field + 'Name'] = value;
       }
       input.value = displayVal;
+      // If this is an extra destination, sync to state.destinations array.
+      if (isExtraDest) {
+        var destIdx = parseInt(field.replace('destination-', ''), 10) - 1;
+        if (!state.destinations) state.destinations = [];
+        while (state.destinations.length <= destIdx) state.destinations.push('');
+        state.destinations[destIdx] = displayVal;
+      }
+      // Update the pill display to reflect the new value.
+      tdRenderLocationPills(canvasEl, state);
     }
     // Toggle origin checkmark (matches mockup .li-check).
     if (field === 'origin') {
@@ -1977,108 +2579,8 @@ function tdSetField(canvasEl, field, value) {
 
 function tdRefreshTrendsAndChips(canvasEl, state) {
   if (!canvasEl || !state) return;
-
-  // 1. Quick Info Chips (When Section)
-  const chipsContainer = canvasEl.querySelector('#when-quick-info');
-  const dateHint = canvasEl.querySelector('#td-date-hint');
-  if (chipsContainer && dateHint) {
-    if (!state.startDate) {
-      chipsContainer.innerHTML = '';
-      chipsContainer.style.display = 'none';
-    } else {
-      chipsContainer.style.display = 'flex';
-      var d = new Date(state.startDate);
-      if (!isNaN(d.getTime())) {
-        var sun = tdComputeSunTimes(d);
-        var fmt = function (mins) {
-          var hh = Math.floor(mins / 60) % 24;
-          var mm = mins % 60;
-          return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
-        };
-
-        var tempText = '14°C - 26°C';
-        var region = state.origin || 'unknown';
-        var month = d.getMonth() + 1;
-        var repo = (typeof window !== 'undefined' && window.ClimateTrendsRepository) ||
-                   (typeof globalThis !== 'undefined' && globalThis.ClimateTrendsRepository);
-        if (repo && typeof repo.get === 'function') {
-          try {
-            var trends = repo.get({ region: region, month: month });
-            if (trends) {
-              var baseTemp = 18 - Math.abs(month - 7) * 2;
-              var low = Math.round(baseTemp - 6 + trends.deltaC);
-              var high = Math.round(baseTemp + 6 + trends.deltaC);
-              tempText = low + '°C - ' + high + '°C';
-            }
-          } catch (_) {}
-        }
-
-        chipsContainer.innerHTML =
-          '<div class="quick-chip" data-type="sun" tabindex="0" role="button" aria-label="Sunlight Info">' +
-            '🌅 <span style="font-weight:700;">Sunlight</span>: ' + fmt(sun.sunrise) + ' - ' + fmt(sun.sunset) +
-          '</div>' +
-          '<div class="quick-chip" data-type="temp" tabindex="0" role="button" aria-label="Temperature Info">' +
-            '🌡️ <span style="font-weight:700;">Temp Averages</span>: ' + tempText +
-          '</div>';
-
-        const sunChip = canvasEl.querySelector('[data-type="sun"]');
-        const tempChip = canvasEl.querySelector('[data-type="temp"]');
-
-        const attachChipListener = function (chip) {
-          if (chip && typeof chip.addEventListener === 'function') {
-            chip.addEventListener('click', function () {
-              const other = chip === sunChip ? tempChip : sunChip;
-              if (other) other.classList.remove('active');
-              chip.classList.toggle('active');
-
-              if (chip.classList.contains('active')) {
-                var type = chip.getAttribute('data-type');
-                if (type === 'sun') {
-                  dateHint.textContent = '🌅 Approx ' + (Math.round((sun.sunset - sun.sunrise) / 6) / 10) + ' hours of daylight.';
-                } else {
-                  dateHint.textContent = '🌡️ Climate average: ' + tempText + ' for this region.';
-                }
-              } else {
-                tdRefreshDateHint(canvasEl, state.startDate);
-              }
-            });
-          }
-        };
-
-        attachChipListener(sunChip);
-        attachChipListener(tempChip);
-      }
-    }
-  }
-
-  // 2. Climate Trends (Conditions Section)
-  const trendsBox = canvasEl.querySelector('#td-trends-box');
-  const trendsText = canvasEl.querySelector('#td-trends-text');
-  if (trendsBox && trendsText) {
-    if (state.origin && state.startDate) {
-      var d = new Date(state.startDate);
-      if (!isNaN(d.getTime())) {
-        trendsBox.style.display = 'block';
-        var region = state.origin || 'unknown';
-        var month = d.getMonth() + 1;
-        var repo = (typeof window !== 'undefined' && window.ClimateTrendsRepository) ||
-                   (typeof globalThis !== 'undefined' && globalThis.ClimateTrendsRepository);
-        var trends = null;
-        if (repo && typeof repo.get === 'function') {
-          try { trends = repo.get({ region: region, month: month }); } catch (_) {}
-        }
-        if (trends) {
-          trendsText.innerHTML = '📈 <strong>' + (trends.region === 'unknown' ? 'This region' : trends.region) + '</strong>: +' + trends.deltaC + '°C above historical average (Aug-Sept window trend).';
-        } else {
-          trendsText.innerHTML = '📈 Climate averages trend set for ' + region;
-        }
-      } else {
-        trendsBox.style.display = 'none';
-      }
-    } else {
-      trendsBox.style.display = 'none';
-    }
-  }
+  // Date hint — sunrise/sunset estimate below the start-date input.
+  tdRefreshDateHint(canvasEl, state.startDate);
 }
 
 // ── PR-TD.1: Trip preview sentence ──────────────────────────────────────
@@ -2177,14 +2679,6 @@ function tdRefreshCompletion(canvasEl, state) {
     forecastSource: !!state.forecastSource,
     apikey: tdHasOpenWeatherKey(),
   };
-  // Weather source chip — show when forecast source is live.
-  var wxChip = canvasEl.querySelector('#td-wx-chip');
-  if (wxChip) {
-    var hasWx = !!state.forecastSource;
-    wxChip.hidden = !hasWx;
-    wxChip.setAttribute('aria-hidden', String(!hasWx));
-  }
-
   // Status strip chips. Skip fields whose parent section is hidden
   // (plugin-driven dynamic sections).
   var hiddenFields = [];
@@ -2744,9 +3238,52 @@ function tdRefreshTripSummary(rootEl, state, prefix) {
   var hiddenFields = [];
   if (!tdIsPluginEnabled('activities')) hiddenFields.push('activity');
   if (!tdIsPluginEnabled('adventureTeam')) hiddenFields.push('crew');
+  function fmtDistance() {
+    var originLat = state.originLat;
+    var originLon = state.originLon;
+    var destLat = state.destinationLat;
+    var destLon = state.destinationLon;
+    if (typeof originLat !== 'number' || typeof originLon !== 'number'
+        || typeof destLat !== 'number' || typeof destLon !== 'number') {
+      // Try parsing from string values.
+      if (state.origin && typeof state.origin === 'string') {
+        var om = state.origin.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+        if (om) { originLat = parseFloat(om[1]); originLon = parseFloat(om[2]); }
+      }
+      if (state.destination && typeof state.destination === 'string') {
+        var dm = state.destination.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+        if (dm) { destLat = parseFloat(dm[1]); destLon = parseFloat(dm[2]); }
+      }
+    }
+    if (typeof originLat !== 'number' || typeof originLon !== 'number'
+        || typeof destLat !== 'number' || typeof destLon !== 'number') {
+      return '';
+    }
+    var distKm = tdComputeHaversineDistance(originLat, originLon, destLat, destLon);
+    // Route: include extra destinations for cumulative distance.
+    var extraStops = state.destinations;
+    if (extraStops && extraStops.length > 0) {
+      var prevLat = destLat;
+      var prevLon = destLon;
+      for (var di = 0; di < extraStops.length; di++) {
+        var stopMatch = extraStops[di] && typeof extraStops[di] === 'string'
+          ? extraStops[di].match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/) : null;
+        if (stopMatch) {
+          var sLat = parseFloat(stopMatch[1]);
+          var sLon = parseFloat(stopMatch[2]);
+          distKm += tdComputeHaversineDistance(prevLat, prevLon, sLat, sLon);
+          prevLat = sLat;
+          prevLon = sLon;
+        }
+      }
+    }
+    if (distKm < 1) return (distKm * 1000).toFixed(0) + ' m';
+    return distKm.toFixed(1) + ' km';
+  }
   var fields = [
     { key: 'origin',      val: state.origin || '',                optional: false },
     { key: 'destination', val: state.destination || '',            optional: true  },
+    { key: 'distance',    val: fmtDistance(),                      optional: true  },
     { key: 'activity',    val: fmtActivity(),                      optional: false },
     { key: 'crew',        val: state.crew
                              ? (state.crew.charAt(0).toUpperCase() + state.crew.slice(1))
@@ -3517,15 +4054,20 @@ function tdHydrateCustomPack(canvasEl, state) {
   if (!canvasEl) return;
   var pack = canvasEl.querySelector('#td-custom-pack');
   var nameInput = canvasEl.querySelector('#td-custom-name');
-  var intensitySelect = canvasEl.querySelector('#td-custom-intensity');
+  var intensitySeg = canvasEl.querySelector('#td-custom-intensity');
   var isCustom = state && state.activity === 'custom';
   if (pack) {
     pack.hidden = !isCustom;
   }
   if (!isCustom) return;
   if (nameInput) nameInput.value = state.customActivityName || '';
-  if (intensitySelect && state.customIntensity) {
-    intensitySelect.value = state.customIntensity;
+  if (intensitySeg && state.customIntensity) {
+    var opts = intensitySeg.querySelectorAll('.td-is-opt');
+    for (var io = 0; io < opts.length; io++) {
+      var match = opts[io].getAttribute('data-intensity') === state.customIntensity;
+      opts[io].classList.toggle('active', match);
+      opts[io].setAttribute('aria-checked', String(match));
+    }
   }
 }
 
@@ -3609,6 +4151,13 @@ function globalUnmountTripDesignerView(canvasEl) {
   } catch (_) {}
   // P3.2: Close the inspector when the view unmounts.
   tdInspectorClose();
+  // Clear shared state so tdRestoreLastPreset can detect a fresh mount
+  // and restore the last-used preset. Without this, stale state from a
+  // previous preset application (e.g. activity='walk', crew='solo')
+  // fools the pristine check into thinking a draft was loaded.
+  if (typeof window !== 'undefined') {
+    try { delete window.__tripDesignerState; } catch (_) { window.__tripDesignerState = null; }
+  }
 }
 
 // ─── Auto-registration ──────────────────────────────────────────────────────
