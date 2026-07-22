@@ -837,9 +837,12 @@ function tdRefreshDraftPill(canvasEl) {
   actName = actName.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
   parts.push('<b>' + tdEscapeHtml(actName) + '</b>');
 
-  // Location — skip if it looks like raw coordinates
-  if (draft.origin && !tdLooksLikeCoords(draft.origin)) {
-    parts.push('<span class="tp-accent">' + tdEscapeHtml(draft.origin) + '</span>');
+  // Location — prefer reverse-geocoded name, fall back to raw coords only if they don't look like coords
+  var draftOriginDisplay = (draft.originName && !tdLooksLikeCoords(draft.originName))
+    ? draft.originName
+    : ((draft.origin && !tdLooksLikeCoords(draft.origin)) ? draft.origin : null);
+  if (draftOriginDisplay) {
+    parts.push('<span class="tp-accent">' + tdEscapeHtml(draftOriginDisplay) + '</span>');
   }
 
   // Duration
@@ -1116,7 +1119,9 @@ function tdWireHeader(canvasEl) {
         try {
           var draft = {
             origin: state.origin,
+            originName: state.originName || '',
             destination: state.destination || '',
+            destinationName: state.destinationName || '',
             activity: state.activity,
             intensity: state.intensity || '',
             // Custom activity sidecar fields — only meaningful when
@@ -2432,23 +2437,37 @@ function tdWireSummaryRowClicks(canvasEl) {
     start: 'td-sec-when',
     duration: 'td-sec-when'
   };
-  var rows = canvasEl.querySelectorAll('#td-canvas-summary .td-insp-summary-row[data-field]');
-  for (var i = 0; i < rows.length; i++) {
-    (function (row) {
-      row.addEventListener('click', function () {
-        var field = row.getAttribute('data-field');
-        var secId = FIELD_TO_SECTION[field];
-        if (!secId) return;
-        var section = canvasEl.querySelector('#' + secId);
-        if (!section) return;
-        // Expand the section.
-        section.classList.remove('collapsed');
-        // Smooth-scroll it into view.
-        try { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
-          section.scrollIntoView();
-        }
-      });
-    })(rows[i]);
+
+  /** Wire a NodeList of summary rows to expand + scroll + flash form sections. */
+  var wireRows = function (rowList) {
+    for (var i = 0; i < rowList.length; i++) {
+      (function (row) {
+        row.addEventListener('click', function () {
+          var field = row.getAttribute('data-field');
+          var secId = FIELD_TO_SECTION[field];
+          if (!secId) return;
+          var section = canvasEl.querySelector('#' + secId);
+          if (!section) return;
+          section.classList.remove('collapsed');
+          try { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
+            section.scrollIntoView();
+          }
+          section.classList.add('td-section-flash');
+          setTimeout(function () { section.classList.remove('td-section-flash'); }, 1300);
+        });
+      })(rowList[i]);
+    }
+  };
+
+  // Canvas-side Trip Summary (sidebar card).
+  wireRows(canvasEl.querySelectorAll('#td-canvas-summary .td-insp-summary-row[data-field]'));
+
+  // Inspector-side Trip Summary (right panel).
+  if (typeof document !== 'undefined') {
+    var inspRoot = document.getElementById('shell-inspector');
+    if (inspRoot) {
+      wireRows(inspRoot.querySelectorAll('.td-insp-summary-row[data-field]'));
+    }
   }
 }
 
@@ -3387,7 +3406,9 @@ function tdLoadMostRecentDraft(canvasEl) {
     var draft = JSON.parse(raw);
     var st = tdGetState();
     st.origin = draft.origin || '';
+    st.originName = draft.originName || '';
     st.destination = draft.destination || '';
+    st.destinationName = draft.destinationName || '';
     st.activity = draft.activity || '';
     st.intensity = draft.intensity || '';
     st.crew = draft.crew || '';
