@@ -337,7 +337,7 @@
 
   {
     id: 'locations',
-    tier: 'basic',
+    tier: 'pro',
     category: 'Location Services',
     label: 'Favourite Locations',
     icon: '🌟',

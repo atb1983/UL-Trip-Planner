@@ -106,7 +106,7 @@ function buildDashboardTabs() {
 
       dynamic.push({
         id: entry.tab,
-        icon: plugin.icon || _ICON_FOR_TAB[entry.tab] || '📌',
+        icon: _ICON_FOR_TAB[entry.tab] || entry.icon || plugin.icon || '📌',
         label: entry.label || plugin.label || entry.tab,
         priority: priority,
         hidden: isHidden,
@@ -585,4 +585,7 @@ if (typeof window !== 'undefined') {
   // Expose the tab catalogue so canvas-mount phases (P2.1 / P3.1 / P4.1)
   // can iterate the same source of truth without re-declaring it.
   window.RAIL_TABS = RAIL_TABS;
+  // Expose the canonical tab→icon map so other surfaces (Preferences
+  // plugin cards, Widgets panel) can use the same icons as the rail.
+  window._ICON_FOR_TAB = _ICON_FOR_TAB;
 }

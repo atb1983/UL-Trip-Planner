@@ -6,7 +6,7 @@
  *   2. Mount renders a tip card with emoji, title, body.
  *   3. Locale folding — en vs es.
  *   4. Unmount clears slot.
- *   5. Next button click handler is wired.
+ *   5. Auto-rotate + hover pause still functional.
  *
  * Run:    node src/views/widgets/MissionTipsWidget.tests.js
  */
@@ -154,8 +154,6 @@ async function runTests() {
       'mt-body data-bind present');
     t.assert(slot._innerHTML.indexOf('mt-dots') !== -1,
       'mt-dots data-bind present');
-    t.assert(slot._innerHTML.indexOf('mt-next-btn') !== -1,
-      'mt-next-btn present');
   });
 
   await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
@@ -181,18 +179,18 @@ async function runTests() {
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
   });
 
-  await tester.group('next button click handler is wired', (t) => {
+  await tester.group('auto-rotate and hover-pause are functional', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountMissionTipsWidget(slot);
-    const nextBtn = slot.querySelector('#mt-next-btn');
-    t.assert(nextBtn !== null, 'next button element found');
-    t.assert(typeof nextBtn.addEventListener === 'function',
-      'next button has addEventListener');
-    t.assert(slot._clickHandlers.click && slot._clickHandlers.click.length > 0,
-      'click handler registered on next button');
+    t.assert(slot.querySelector('[data-bind="mt-counter"]') !== null,
+      'counter element present');
+    t.assert(slot._clickHandlers['mouseenter'] && slot._clickHandlers['mouseenter'].length > 0,
+      'mouseenter handler registered');
+    t.assert(slot._clickHandlers['mouseleave'] && slot._clickHandlers['mouseleave'].length > 0,
+      'mouseleave handler registered');
   });
 
   return tester.report();
