@@ -1528,11 +1528,15 @@
   }
 
   const _TOAST_META = {
-    info:    { icon: 'ℹ️', label: 'Heads up' },
-    ready:   { icon: '📡', label: 'Status' },
-    success: { icon: '✅', label: 'Success' },
-    error:   { icon: '⚠️', label: 'Error' },
-    warn:    { icon: '⚠️', label: 'Warning' }
+    info:     { icon: 'ℹ️', label: 'Info' },
+    neutral:  { icon: 'ℹ️', label: 'Info' },
+    ready:    { icon: '📡', label: 'Status' },
+    success:  { icon: '✨', label: 'Success' },
+    positive: { icon: '✅', label: 'Success' },
+    error:    { icon: '🚨', label: 'Error' },
+    negative: { icon: '❌', label: 'Error' },
+    warn:     { icon: '⚠️', label: 'Warning' },
+    warning:  { icon: '⚠️', label: 'Warning' }
   };
 
   function globalShowToast(message, type = 'info', duration = 3500) {
@@ -1540,12 +1544,16 @@
     // call shapes so legacy + new callers both resolve.
     let title, body, variant, ms;
     if (typeof type === 'object' && type !== null) {
-      variant = type.variant || 'info';
+      variant = (type.variant || 'info').toLowerCase();
       ms = type.duration || 3500;
       title = message;
       body = type.message || '';
     } else {
-      variant = (type === 'ready' || type === 'success' || type === 'error' || type === 'warn') ? type : 'info';
+      var tStr = (typeof type === 'string' ? type.toLowerCase() : 'info');
+      variant = (tStr === 'positive' || tStr === 'success') ? 'success' :
+                (tStr === 'negative' || tStr === 'error') ? 'error' :
+                (tStr === 'warn' || tStr === 'warning') ? 'warn' :
+                (tStr === 'ready' || tStr === 'neutral' || tStr === 'info') ? 'info' : 'info';
       ms = duration || 3500;
       body = message;
     }

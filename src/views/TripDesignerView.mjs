@@ -116,11 +116,13 @@ var HEADER_TEMPLATE = `
 
   // Section 1 — Where (origin + optional destination).
   var WHERE_TEMPLATE = `
-  <section class="td-form-section" role="region" aria-labelledby="td-where-title" id="td-sec-where">
+  <section class="td-form-section collapsed" role="region" aria-labelledby="td-where-title" id="td-sec-where">
     <div class="sec-h">
-      <span class="num">2</span>
+      <span class="num">1</span>
       <span class="title" id="td-where-title" data-i18n="designer.where.title">Where</span>
+      <span class="sec-sub-label">— Origin & Destination</span>
       <span class="badge" data-badge="where">✓ Set</span>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="td-section-body">
       <div>
@@ -140,11 +142,11 @@ var HEADER_TEMPLATE = `
         </div>
         <div class="td-location-msg" id="td-origin-msg" hidden aria-hidden="true"></div>
       </div>
-      <div>
-        <label class="td-field-label" for="td-dest" data-i18n="designer.where.destLabel">Destination <span style="opacity:0.6; font-weight:600;" data-i18n="designer.where.dest.note">(optional, requires Map plugin)</span></label>
+      <div id="td-dest-group" style="display: none;">
+        <label class="td-field-label" for="td-dest" data-i18n="designer.where.destLabel">Destination <span style="opacity:0.6; font-weight:600;" data-i18n="designer.where.dest.note">(optional)</span></label>
         <div class="td-location-input-wrap">
           <div class="td-location-input" id="td-dest-container">
-            <span class="td-li-ico" aria-hidden="true">📍</span>
+            <span class="td-li-ico" aria-hidden="true">🏁</span>
             <input type="text" class="td-li-val" id="td-dest" data-field="destination"
               placeholder="City name or lat, lon"
               aria-label="Destination location — type a city or coordinates"
@@ -155,23 +157,24 @@ var HEADER_TEMPLATE = `
           <button type="button" class="td-loc-icon-btn" id="td-dest-map" aria-label="Pick destination on map" title="Pick destination on map">🗺️</button>
         </div>
         <div class="td-location-msg" id="td-dest-msg" hidden aria-hidden="true"></div>
-        <button type="button" class="td-loc-icon-btn" id="td-add-dest" aria-label="Add destination" title="Add destination" style="display: block; width: 100%; margin-top: 8px; border-radius: 8px; font-size: 10px; font-weight: 700; opacity: 0.8;">+ Add Destination</button>
       </div>
+      <button type="button" class="td-add-dest-btn" id="td-add-dest" aria-label="Add destination" title="Add destination" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: rgba(255,255,255,0.04); border: 1px dashed rgba(255,255,255,0.15); border-radius: 8px; font-size: 11px; font-weight: 700; color: var(--td-text-secondary); cursor: pointer; margin-top: 8px;">+ Add Destination</button>
     </div>
   </section>
   `;
 
 // Section 2 — What (activity, intensity derived).
 var WHAT_TEMPLATE = `
-<section class="td-form-section" role="region" aria-labelledby="td-what-title" id="td-sec-what">
+<section class="td-form-section collapsed" role="region" aria-labelledby="td-what-title" id="td-sec-what">
   <div class="sec-h">
-    <span class="num">1</span>
+    <span class="num">2</span>
     <span class="title" id="td-what-title" data-i18n="designer.what.title">What</span>
+    <span class="sec-sub-label" data-i18n="designer.what.activityLabel">— Activity & Intensity</span>
     <span class="badge" data-badge="what">✓ Set</span>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-section-body">
     <div>
-      <label class="td-field-label" data-i18n="designer.what.activityLabel">Activity & Intensity</label>
       <div class="td-activity-grid" role="radiogroup" aria-label="Activity and intensity" id="td-activity-grid">
         <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="walk" data-intensity="low">
           <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al low" data-i18n="designer.what.intensity.low">Low</div>
@@ -196,14 +199,15 @@ var WHAT_TEMPLATE = `
 
 // Section 3 — Who (Adventure Crew list of avatars).
 var WHO_TEMPLATE = `
-<section class="td-form-section" role="region" aria-labelledby="td-who-title" id="td-sec-who">
+<section class="td-form-section collapsed" role="region" aria-labelledby="td-who-title" id="td-sec-who">
   <div class="sec-h">
     <span class="num">3</span>
     <span class="title" id="td-who-title" data-i18n="designer.who.title">Who</span>
+    <span class="sec-sub-label" data-i18n="designer.what.crewLabel">— Adventure Crew</span>
     <span class="badge" data-badge="who">✓ Set</span>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-section-body">
-    <label class="td-field-label" data-i18n="designer.what.crewLabel">Adventure Crew</label>
     <div class="crew-members" id="td-crew-members-list">
       <!-- Rendered dynamically -->
     </div>
@@ -214,13 +218,15 @@ var WHO_TEMPLATE = `
 
   // Section 4 — When (start date + duration slider).
   var WHEN_TEMPLATE = `
-  <section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
+  <section class="td-form-section collapsed" role="region" aria-labelledby="td-when-title" id="td-sec-when">
     <div class="sec-h">
       <span class="num">4</span>
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
+      <span class="sec-sub-label">— Date & Duration</span>
       <span class="badge" data-badge="when">✓ Set</span>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
-    <div class="td-form-row">
+    <div class="td-section-body td-form-row">
       <div>
         <label class="td-field-label" for="td-start" data-i18n="designer.when.startLabel">Trip Start Date & Time</label>
         <input type="datetime-local" id="td-start" class="td-form-input" data-field="startDate" />
@@ -902,10 +908,23 @@ function tdWireHeader(canvasEl) {
         return;
       }
       // Single-select: clear all, set clicked as active.
-      for (let j = 0; j < presets.length; j++) presets[j].setAttribute('aria-pressed', 'false');
+      for (let j = 0; j < presets.length; j++) {
+        presets[j].setAttribute('aria-pressed', 'false');
+        presets[j].classList.remove('active');
+      }
       presets[i].setAttribute('aria-pressed', 'true');
-      // Apply preset values to the form (Custom is a no-op — clears to scratch).
+      presets[i].classList.add('active');
+      // Apply preset values to the form.
       tdApplyPreset(canvasEl, presetId);
+      // Collapse Where, What, Who, When sections unless Custom is selected.
+      var allFormSections = canvasEl.querySelectorAll('#td-sec-where, #td-sec-what, #td-sec-who, #td-sec-when');
+      for (let s = 0; s < allFormSections.length; s++) {
+        if (presetId === 'custom') {
+          allFormSections[s].classList.remove('collapsed');
+        } else {
+          allFormSections[s].classList.add('collapsed');
+        }
+      }
     });
   }
 
@@ -1055,13 +1074,47 @@ function tdWireWhere(canvasEl) {
   }
   // PR-TD.4: +Add Destination button — reveals the destination container.
   var addDest = canvasEl.querySelector('#td-add-dest');
-  var destContainer = canvasEl.querySelector('#td-dest-container');
-  if (addDest && typeof addDest.addEventListener === 'function' && destContainer) {
+  var destGroup = canvasEl.querySelector('#td-dest-group');
+  if (addDest && destGroup) {
+    const state = tdGetState();
+    if (state && state.destination) {
+      destGroup.style.display = 'block';
+      addDest.style.display = 'none';
+    }
     addDest.addEventListener('click', function () {
-      var isHidden = destContainer.style.display === 'none';
-      destContainer.style.display = isHidden ? '' : 'none';
-      addDest.textContent = isHidden ? '✕ Remove Destination' : '+ Add Destination';
+      destGroup.style.display = 'block';
+      addDest.style.display = 'none';
+      if (dest) dest.focus();
     });
+  }
+
+  // Prefill origin with user location if available
+  const state = tdGetState();
+  if (state && !state.origin && origin && typeof window !== 'undefined') {
+    var userLoc = window.__userLastLocationName || window.userLocationName || window.__userLastLocation || window.userLocation || (window.CURRENT_USER && (window.CURRENT_USER.locationName || window.CURRENT_USER.location));
+    if (!userLoc && typeof localStorage !== 'undefined') {
+      try { userLoc = localStorage.getItem('ul_user_location_name') || localStorage.getItem('ul_user_location'); } catch (_) {}
+    }
+    if (userLoc) {
+      tdSetField(canvasEl, 'origin', userLoc);
+    } else if (typeof navigator !== 'undefined' && navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
+      tdRequestLocation(canvasEl, 'origin');
+    }
+  }
+
+  // Wire section headers to toggle collapse on tap/click
+  var allSections = canvasEl.querySelectorAll('.td-form-section');
+  for (let s = 0; s < allSections.length; s++) {
+    var secHeader = allSections[s].querySelector('.sec-h');
+    if (secHeader && !secHeader._hasCollapseWire) {
+      secHeader._hasCollapseWire = true;
+      (function(sec) {
+        secHeader.addEventListener('click', function(ev) {
+          if (ev && ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'BUTTON')) return;
+          sec.classList.toggle('collapsed');
+        });
+      })(allSections[s]);
+    }
   }
 }
 
@@ -1828,6 +1881,16 @@ function tdRefreshCompletion(canvasEl, state) {
   var stickyBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
   if (createBtn || stickyBtn) {
     var all = tdAllRequiredComplete(state);
+    if (all && !state._wasCompleteToastShown) {
+      state._wasCompleteToastShown = true;
+      if (typeof window !== 'undefined' && window.globalShowToast && typeof window.globalShowToast === 'function') {
+        try {
+          window.globalShowToast('✨ Trip is fully dialed in and ready to create!', 'success');
+        } catch (_) {}
+      }
+    } else if (!all) {
+      state._wasCompleteToastShown = false;
+    }
     if (createBtn) {
       if (all) { createBtn.removeAttribute('aria-disabled'); createBtn.disabled = false; }
       else { createBtn.setAttribute('aria-disabled', 'true'); createBtn.disabled = true; }
