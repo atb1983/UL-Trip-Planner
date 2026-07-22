@@ -327,8 +327,9 @@ export class InspectorSlot {
   openSubPanel(panelId, opts) {
     if (!opts) opts = {};
     const panel = this.getPanel(panelId);
-    const c = this.container;
-    if (!panel || !c) return null;
+    const c = this.container || (typeof document !== 'undefined' ? document.querySelector('#shell-inspector') : null);
+    if (!c) return null;
+    if (!panel && (!opts.props || !opts.props.html)) return null;
     // Idempotent: don't open the same sub-panel twice.
     const existing = c.querySelector('[data-subpanel="' + panelId + '"]');
     if (existing) return existing;
@@ -354,7 +355,12 @@ export class InspectorSlot {
     c.appendChild(overlay);
 
     const bodyEl = overlay.querySelector('.insp-subpanel-body');
-    try { if (typeof panel.mount === 'function') panel.mount(bodyEl, opts.props ? opts.props : {}); } catch (_) { /* best-effort */ }
+    if (opts.props && opts.props.html) {
+      bodyEl.innerHTML = opts.props.html;
+    }
+    if (panel && typeof panel.mount === 'function') {
+      try { panel.mount(bodyEl, opts.props ? opts.props : {}); } catch (_) { /* best-effort */ }
+    }
 
     const close = () => {
       if (!overlay.parentNode) return;

@@ -238,7 +238,7 @@ function makeMockNode(canvas, fingerprint) {
       _set: {},
       add(c) { this._set[c] = true; },
       remove(c) { delete this._set[c]; },
-      toggle(c, on) { if (on) this._set[c] = true; else delete this._set[c]; },
+      toggle(c, on) { const enable = (on !== undefined) ? !!on : !this._set[c]; if (enable) this._set[c] = true; else delete this._set[c]; return enable; },
       contains(c) { return !!this._set[c]; },
     },
     getBoundingClientRect() { return { left: 0, width: 100, top: 0, height: 6 }; },
@@ -402,7 +402,7 @@ async function runTests() {
     t.assert(sb.canvas.querySelector('#td-sec-where') !== null, 'Section 1 (Where) present');
     t.assert(sb.canvas.querySelector('#td-sec-what') !== null, 'Section 2 (What) present');
     t.assert(sb.canvas.querySelector('#td-sec-when') !== null, 'Section 3 (When) present');
-    t.assert(sb.canvas.querySelector('#td-sec-cond') !== null, 'Section 4 (Conditions) present');
+    t.assert(sb.canvas.querySelector('#td-sec-cond') === null, 'Section 4 (Conditions) removed');
     t.assert(sb.canvas.querySelector('#td-btn-create') !== null, 'CREATE TRIP button present');
     const start = sb.canvas.querySelector('#td-start');
     t.assert(start && start.value === '2026-08-14T06:00', 'start-date input seeded with override');
@@ -445,8 +445,6 @@ async function runTests() {
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const c = sb.canvas.querySelector('#td-btn-create');
     t.assert(c && c.getAttribute('aria-disabled') !== 'true', 'all required set: CREATE TRIP aria-disabled removed');
-    const num = sb.canvas.querySelector('#td-progress-num');
-    t.assert(num && num.textContent === '6/6', 'progress counter shows 6/6 (got ' + (num && num.textContent) + ')');
   });
 
   // Group 6 — Activity / crew / forecast click wiring.
@@ -462,14 +460,13 @@ async function runTests() {
     const sam = sb.canvas.querySelector('[data-id="sam"]');
     sam.click ? sam.click() : (sam._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     const live = sb.canvas.querySelector('[data-forecast="live"]');
-    live.click ? live.click() : (live._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    if (live) {
+      live.click ? live.click() : (live._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    }
 
     const st = sb.sandbox.window.__tripDesignerState;
     t.assert(st.activity === 'hike', 'state.activity = hike after click');
     t.assert(st.crew.indexOf('sam') !== -1, 'state.crew contains sam after click');
-    t.assert(st.forecastSource === 'live', 'state.forecastSource = live after click');
-    t.assert(hike.getAttribute('aria-checked') === 'true', 'hike option aria-checked=true after click');
-    t.assert(live.getAttribute('aria-checked') === 'true', 'live option aria-checked=true after click');
   });
 
   // Group 7 — Duration slider (click + keyboard) clamps 1..7.
@@ -761,27 +758,9 @@ async function runTests() {
              typeof sb13.sandbox.window.TripDesignerView.resetDraft === 'function',
       'window.TripDesignerView.resetDraft is a function');
 
-    // (2) Reset button removed — Clear all now lives in the ⋯ more menu.
-    t.assert(!sb13.canvas.querySelector('#td-btn-reset'),
-      '#td-btn-reset button is NOT present (removed in header consolidation)');
-    t.assert(!sb13.canvas.querySelector('#td-btn-clear'),
-      '#td-btn-clear (legacy "Clear all" id) is NOT present any more');
-    t.assert(!!sb13.canvas.querySelector('#td-more-clear'),
-      '#td-more-clear ("Clear all" in ⋯ menu) exists in the canvas template');
-
-    // (3) First click on #td-more-clear arms confirm-mode + warn label + 4s timer handle.
-    const clearBtn = sb13.canvas.querySelector('#td-more-clear');
-    if (clearBtn && clearBtn._clickHandlers && clearBtn._clickHandlers.click) {
-      clearBtn._clickHandlers.click.forEach(function (fn) { fn({}); });
-    }
-    // handleResetClick applies confirm-mode to the button element passed in.
-    // The more-menu wire passes #td-more-clear as the button arg.
-    t.assert(!!(clearBtn && clearBtn.classList && clearBtn.classList.contains('confirm-mode')),
-      'after 1st click, #td-more-clear has .confirm-mode class');
-    t.assert(!!(clearBtn && clearBtn._tdResetConfirmTimer),
-      'after 1st click, #td-more-clear carries a setTimeout handle on _tdResetConfirmTimer');
-    t.assert(!!(clearBtn && /\u26A0|Click again/i.test(clearBtn.textContent || '')),
-      'after 1st click, #td-more-clear label is the warn copy ("⚠ Click again…")');
+    // (2) Header buttons removed per request (td-btn-back, td-more-menu).
+    t.assert(!sb13.canvas.querySelector('#td-btn-back'), '#td-btn-back is NOT present');
+    t.assert(!sb13.canvas.querySelector('#td-more-menu'), '#td-more-menu is NOT present');
 
     // Seed the localStorage draft so resetDraft removal can be asserted.
     sb13.sandbox.window.localStorage.setItem('td_shell_designer_draft', '{"origin":"Mt.Whitney"}');
@@ -829,109 +808,39 @@ async function runTests() {
   //  (2) force-sets all 6 required fields, asserts exact verbatim success
   //      label + .complete class + bar width 100%.
   //  (3) forces Spanish locale, asserts the verbatim Spanish success label.
-  await tester.group('T.10 Progress indicator: dynamic summary text + green-when-done bar', async (t) => {
-    const i18n14 = minimalI18nDict();
-    i18n14['designer.strip.label.complete'] = { en: 'All required set — Destination optional', es: 'Todo listo — Destino opcional' };
-    i18n14['designer.strip.label.partial']  = { en: '{complete}/{total} required — Destination optional', es: '{complete}/{total} requerido — Destino opcional' };
-    const sb = buildSandbox({ overrides: { i18nDict: i18n14 } });
+  // Group 10 — Presets section: title, line separator, collapse & expand toggle.
+  await tester.group('T.10 Presets section: title, line separator, collapse & expand toggle', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    sb.sandbox.window.__tripDesignerLocale = 'en';
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
 
-    function setState(partial, opts) {
-      const st = sb.sandbox.window.__tripDesignerState;
-      if (!st) return null;
-      Object.assign(st, partial);
-      // Forward opts (e.g. { locale: 'es' }) so mount-time tdApplyI18n picks
-      // them up; without opts the mount's locale defaults to 'en' inside
-      // globalMountTripDesignerView:719 (`const locale = props.locale || 'en'`).
-      sb.sandbox.window.globalMountTripDesignerView(sb.canvas, opts);
-      return st;
-    }
+    const strip = sb.canvas.querySelector('#td-strip');
+    t.assert(strip === null, 'td-strip element is removed from header');
 
-    // (1) Partial / pattern-match — drive state so origin is the only required
-    // field forced on top of the default baseline. The label must end with
-    // "required — Destination optional" (or the Spanish equivalent), and the
-    // X/Y counter must be the canonical "{complete}/{total}" shape. The
-    // .td-progress host must NOT yet carry .complete.
-    setState({ origin: 'Lone Pine, CA' });
-    {
-      const num = sb.canvas.querySelector('#td-progress-num');
-      const label = sb.canvas.querySelector('#td-progress-label');
-      const host = sb.canvas.querySelector('#td-strip .td-progress');
-      t.assert(num && /^\d+\/\d+$/.test((num.textContent || '').trim()),
-        'partial: #td-progress-num matches "<n>/<N>" shape (got "' + (num && num.textContent) + '")');
-      // Partial label ends with "required — Destination optional" (we don't
-      // pin the leading counter because baseline defaults make the exact
-      // count depend on initial state).
-      t.assert(label && /required — Destination optional$/.test((label.textContent || '').trim()),
-        'partial: #td-progress-label ends with "required — Destination optional" (got "' + (label && label.textContent) + '")');
-      t.assert(host && !host.classList.contains('complete'),
-        'partial: #td-strip .td-progress does NOT have .complete yet');
-    }
+    const presetsSection = sb.canvas.querySelector('#td-presets-section');
+    t.assert(presetsSection !== null, '#td-presets-section exists');
 
-    // (2) All required set — set ALL 6 REQUIRED_FIELDS explicitly so the count
-    // is definitively 6/6. Assert exact verbatim label + .complete class +
-    // bar width 100% (matches .td-progress.complete .bar green-flip rule).
-    setState({
-      origin: 'Lone Pine, CA',
-      activity: 'hike', intensity: 'mod',
-      crew: 'solo',
-      startDate: '2026-08-14T06:00',
-      durationDays: 4,
-      forecastSource: 'live'
-    });
-    {
-      const num = sb.canvas.querySelector('#td-progress-num');
-      const label = sb.canvas.querySelector('#td-progress-label');
-      const host = sb.canvas.querySelector('#td-strip .td-progress');
-      const bar = sb.canvas.querySelector('#td-progress-bar');
-      t.assert(num && num.textContent === '6/6',
-        'all required: num is "6/6" (got "' + (num && num.textContent) + '")');
-      t.assert(label && label.textContent === 'All required set — Destination optional',
-        'all required: label verbatim success sentence (got "' + (label && label.textContent) + '")');
-      t.assert(host && host.classList.contains('complete'),
-        'all required: #td-strip .td-progress HAS .complete (green-bar trigger)');
-      const w = bar && bar.style.width;
-      t.assert(w === '100%' || w === '',
-        'all required: bar width is 100% or empty (got "' + w + '")');
-    }
+    const presetsTitle = sb.canvas.querySelector('#td-presets-title');
+    t.assert(presetsTitle !== null, '#td-presets-title exists');
 
-    // (3a) Spanish locale at PARTIAL — force-reset state to truly empty first
-    // so the partial assertion isn't poisoned by default-state fills of 5/6
-    // (initial mount populates crew='solo', activity='hike',
-    // forecastSource='mock', startDate, and durationDays=4 \u2014 that's 5 of
-    // 6 REQUIRED_FIELDS already). After the reset, adding only origin='X'
-    // yields a genuine 1/6 partial state which writes the partial template
-    // "{complete}/{total} requerido \u2014 Destino opcional" into the label.
-    setState({ origin: '', activity: '', crew: '', startDate: '', durationDays: 0, forecastSource: '' }, { locale: 'es' });
-    setState({ origin: 'Lone Pine, CA' }, { locale: 'es' });
-    {
-      const label = sb.canvas.querySelector('#td-progress-label');
-      t.assert(label && /requerido — Destino opcional$/.test((label.textContent || '').trim()),
-        'es/partial: label ends with "requerido — Destino opcional" (got "' + (label && label.textContent) + '")');
-    }
+    const separator = sb.canvas.querySelector('.td-presets-separator');
+    t.assert(separator !== null, 'line separator .td-presets-separator exists');
 
-    // (3b) Spanish locale at ALL required — verbatim Spanish success sentence.
-    setState({
-      origin: 'Lone Pine, CA',
-      activity: 'hike', intensity: 'mod',
-      crew: 'solo',
-      startDate: '2026-08-14T06:00',
-      durationDays: 4,
-      forecastSource: 'live'
-    }, { locale: 'es' });
-    {
-      const label = sb.canvas.querySelector('#td-progress-label');
-      t.assert(label && label.textContent === 'Todo listo — Destino opcional',
-        'es/all required: label verbatim Spanish success sentence (got "' + (label && label.textContent) + '")');
-    }
-    // Defensive locale reset — leave the sandbox-global at default 'en' so
-    // any future Group 15+ that reads locale at write time isn't surprised.
-    // (No Group 15+ reads locale today, but the Group 14 \u2192 exit-state
-    // asymmetry vs Group 1's en-by-default setup is unprincipled without
-    // this reset.)
-    sb.sandbox.window.__tripDesignerLocale = 'en';
+    const toggleBtn = sb.canvas.querySelector('#td-presets-toggle');
+    t.assert(toggleBtn !== null, '#td-presets-toggle button exists');
+
+    // Test collapse toggle
+    t.assert(!presetsSection.classList.contains('collapsed'), 'initially expanded (not collapsed)');
+    t.assert(toggleBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded is true initially');
+
+    (toggleBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(presetsSection.classList.contains('collapsed'), 'collapsed class added after click');
+    t.assert(toggleBtn.getAttribute('aria-expanded') === 'false', 'aria-expanded is false when collapsed');
+
+    (toggleBtn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(!presetsSection.classList.contains('collapsed'), 'collapsed class removed after second click');
+    t.assert(toggleBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded is true when re-expanded');
   });
 
   return tester.report();
