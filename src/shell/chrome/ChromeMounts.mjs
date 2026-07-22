@@ -396,23 +396,40 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     banner.id = 'new-user-banner';
     banner.setAttribute('role', 'status');
 
-    // Three actionable CTAs — each wires to a real entry point so the
-    // banner's subtext ("customizing your gear closet, adding your
-    // adventure partners, or creating a trip") maps 1:1 to clickable
-    // buttons. Plan a Trip is the primary (gradient) CTA; the other two
-    // are ghost-styled secondaries so the visual hierarchy stays clear.
+    // Context-aware CTAs — hide actions whose underlying plugin is
+    // disabled so the banner never promises a flow the user can't take.
+    var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+    var pluginOn = function (id) {
+      if (!ls) return true;
+      try { return ls.getItem('plugin_' + id) !== 'false'; } catch (_) { return true; }
+    };
+    var hasGear = pluginOn('gearInventory');
+    var hasCrew = pluginOn('adventureTeam');
+
+    var actionsHtml = '';
+    var subParts = [];
+    if (hasGear) {
+      actionsHtml += '<button type="button" class="setup-banner-btn setup-banner-btn--ghost" data-welcome-cta="gear"><span aria-hidden="true">' + window.UL_ICONS.camp + '</span>Gear Closet</button>';
+      subParts.push('customizing your gear closet');
+    }
+    if (hasCrew) {
+      actionsHtml += '<button type="button" class="setup-banner-btn setup-banner-btn--ghost" data-welcome-cta="crew"><span aria-hidden="true">' + window.UL_ICONS.group + '</span>Add Partners</button>';
+      subParts.push('adding your adventure partners');
+    }
+    actionsHtml += '<button type="button" class="setup-banner-btn" data-welcome-cta="plan"><span aria-hidden="true">' + window.UL_ICONS.map + '</span>Plan a Trip</button>';
+    subParts.push('creating a trip');
+
+    var subText = 'Get started by ' + subParts.join(', ') + '.';
+
     banner.innerHTML = '<div class="setup-banner-icon" aria-hidden="true">' + window.UL_ICONS.wave + '</div>' +
       '<div class="setup-banner-body"><div class="setup-banner-title">Welcome to Trip Dialed!</div>' +
-      '<div class="setup-banner-sub">Get started by customizing your gear closet, adding your adventure partners, or creating a trip.</div></div>' +
-      '<div class="setup-banner-actions">' +
-      '<button type="button" class="setup-banner-btn setup-banner-btn--ghost" data-welcome-cta="gear"><span aria-hidden="true">' + window.UL_ICONS.camp + '</span>Gear Closet</button>' +
-      '<button type="button" class="setup-banner-btn setup-banner-btn--ghost" data-welcome-cta="crew"><span aria-hidden="true">' + window.UL_ICONS.group + '</span>Add Partners</button>' +
-      '<button type="button" class="setup-banner-btn" data-welcome-cta="plan"><span aria-hidden="true">' + window.UL_ICONS.map + '</span>Plan a Trip</button>' +
+      '<div class="setup-banner-sub">' + subText + '</div></div>' +
+      '<div class="setup-banner-actions">' + actionsHtml +
       '<button type="button" class="setup-banner-dismiss" aria-label="Dismiss welcome banner"><span aria-hidden="true">' + window.UL_ICONS.close + '</span></button></div>';
 
     // Gear Closet → opens the gear-closet inspector panel (or legacy
     // globalOpenGearClosetInline as a fallback for non-shell contexts).
-    const gearBtn = banner.querySelector('[data-welcome-cta="gear"]');
+    var gearBtn = banner.querySelector('[data-welcome-cta="gear"]');
     if (gearBtn) {
       gearBtn.addEventListener('click', function () {
         try {
@@ -429,7 +446,7 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
       });
     }
     // Add Partners → opens the crew panel (or legacy CrewQuickEditor).
-    const crewBtn = banner.querySelector('[data-welcome-cta="crew"]');
+    var crewBtn = banner.querySelector('[data-welcome-cta="crew"]');
     if (crewBtn) {
       crewBtn.addEventListener('click', function () {
         try {
@@ -446,7 +463,7 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
       });
     }
     // Plan a Trip → flips shell mode to 'designing' (primary CTA).
-    const planBtn = banner.querySelector('[data-welcome-cta="plan"]');
+    var planBtn = banner.querySelector('[data-welcome-cta="plan"]');
     if (planBtn) {
       planBtn.addEventListener('click', function () {
         if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {

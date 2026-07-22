@@ -318,7 +318,7 @@ function _historyPanelBuildBodyHtml(props) {
 
   // Year filter chips
   if (years.length) {
-    html += '<div class="history-filters" role="group" aria-label="Filter trips by year" style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;">'
+    html += '<div class="history-filters" role="group" aria-label="Filter trips by year" style="display:flex;flex-direction:row;gap:6px;margin-bottom:16px;flex-wrap:wrap;">'
       + '<button class="chip hist-filter-btn active" data-year="all" style="padding:6px 14px;border-radius:999px;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;">All Time (' + trips.length + ')</button>';
     for (var fi = 0; fi < years.length; fi++) {
       var fy = years[fi];

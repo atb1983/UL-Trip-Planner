@@ -505,6 +505,45 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
 </div>
 `;
 
+// Environment preview card — sunlight, temperature, and conditions at a glance.
+// Mounts in .td-canvas-side between the Trip Summary and Map Preview cards.
+// Uses tdComputeSunTimes for a deterministic sunrise/sunset approximation
+// based on the trip's start date. Temperature/weather sections show "—"
+// until forecast data is available (future PR: wire real weather API).
+var ENVIRONMENT_PREVIEW_TEMPLATE = `
+<div class="td-insp-card td-canvas-env-card" id="td-canvas-env" aria-label="Environment preview">
+  <div class="td-insp-head">
+    <div class="h">
+      <span class="emoji" aria-hidden="true">☀️</span>
+      <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
+    </div>
+    <span class="ic" data-bind="env-date-label" style="color: var(--td-text-tertiary);">—</span>
+  </div>
+  <div class="td-env-grid">
+    <div class="td-env-row">
+      <span class="td-env-icon" aria-hidden="true">🌅</span>
+      <span class="td-env-label" data-i18n="designer.env.sunrise">Sunrise</span>
+      <span class="td-env-val" data-bind="env-sunrise">—</span>
+    </div>
+    <div class="td-env-row">
+      <span class="td-env-icon" aria-hidden="true">🌇</span>
+      <span class="td-env-label" data-i18n="designer.env.sunset">Sunset</span>
+      <span class="td-env-val" data-bind="env-sunset">—</span>
+    </div>
+    <div class="td-env-row">
+      <span class="td-env-icon" aria-hidden="true">☀️</span>
+      <span class="td-env-label" data-i18n="designer.env.daylight">Daylight</span>
+      <span class="td-env-val" data-bind="env-daylight">—</span>
+    </div>
+    <div class="td-env-row">
+      <span class="td-env-icon" aria-hidden="true">🌡️</span>
+      <span class="td-env-label" data-i18n="designer.env.temp">Avg Temp</span>
+      <span class="td-env-val" data-bind="env-temp">—</span>
+    </div>
+  </div>
+</div>
+`;
+
 // 2-column mirror of the mockup's app-shell layout:
 //   Column 1 (.td-canvas-forms):  WHERE / WHAT / WHEN / CONDITIONS
 //   Column 2 (.td-canvas-side):   MAP_PREVIEW / TRIP_SUMMARY (sticky)
@@ -527,6 +566,7 @@ var TRIPDESIGNER_TEMPLATE =
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
         TRIP_SUMMARY_CANVAS_PLACEHOLDER +
+        ENVIRONMENT_PREVIEW_TEMPLATE +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
     '</div>' +
@@ -663,6 +703,50 @@ function tdFilterPresets(canvasEl) {
       customBtn.classList.add('active');
     }
   }
+}
+
+/**
+ * Restore the last selected preset from localStorage on mount.
+ * Only activates if the form is in its initial state (no draft loaded)
+ * and the saved preset's button is visible (not filtered out).
+ * Skips 'ai' (Surprise Me) to avoid auto-opening the modal on mount.
+ */
+function tdRestoreLastPreset(canvasEl) {
+  if (!canvasEl) return false;
+  var savedId = null;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      savedId = localStorage.getItem('td_last_preset');
+    }
+  } catch (_) { return false; }
+  if (!savedId || savedId === 'ai' || savedId === 'custom') return false;
+
+  // Only restore if the form is pristine (no draft loaded).
+  var state = tdGetState();
+  if (state.origin || state.destination || state.activity || state.crew || state.startDate || (typeof state.durationDays === 'number' && state.durationDays > 0)) return false;
+
+  // Find the preset button and verify it's visible.
+  var btn = canvasEl.querySelector('#td-presets .td-preset[data-preset="' + savedId + '"]');
+  if (!btn || btn.style.display === 'none') return false;
+
+  // Clear current active state from all presets.
+  var allPresets = canvasEl.querySelectorAll('#td-presets .td-preset');
+  for (var i = 0; i < allPresets.length; i++) {
+    allPresets[i].setAttribute('aria-pressed', 'false');
+    allPresets[i].classList.remove('active');
+  }
+  // Activate the saved preset.
+  btn.setAttribute('aria-pressed', 'true');
+  btn.classList.add('active');
+  btn.classList.add('td-preset-restored');
+  tdApplyPreset(canvasEl, savedId);
+
+  // Collapse form sections (preset provides defaults).
+  var allFormSections = canvasEl.querySelectorAll('#td-sec-where, #td-sec-what, #td-sec-who, #td-sec-when');
+  for (var s = 0; s < allFormSections.length; s++) {
+    allFormSections[s].classList.add('collapsed');
+  }
+  return true;
 }
 
 /**
@@ -938,15 +1022,6 @@ function globalMountTripDesignerView(canvasEl, props) {
     tdRenderCrewMembers(canvasEl);
   }
 
-  // Expand all visible form sections on mount so the default Custom
-  // preset view shows the full form (not a blank collapsed sheet).
-  var allSections = canvasEl.querySelectorAll('.td-form-section');
-  for (var s = 0; s < allSections.length; s++) {
-    if (allSections[s].style.display !== 'none') {
-      allSections[s].classList.remove('collapsed');
-    }
-  }
-
   // Wire all interactive controls.
   tdWireHeader(canvasEl);
   tdWireWhere(canvasEl);
@@ -955,11 +1030,29 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdWireWhen(canvasEl);
   tdWireConditions(canvasEl);
 
+  // Wire Trip Summary row clicks (tap to expand form sections).
+  tdWireSummaryRowClicks(canvasEl);
+
   // Recompute completion state + reflect it in the strip + CREATE button.
   tdRefreshCompletion(canvasEl, state);
 
   // Filter presets to hide activity-specific ones when the activity is off.
   tdFilterPresets(canvasEl);
+
+  // Restore the last selected preset from the previous session (skipped
+  // if a draft was loaded — the draft takes priority).
+  var didRestore = tdRestoreLastPreset(canvasEl);
+
+  // Expand all visible form sections only when no preset was restored
+  // (the default Custom view shows the full form, not a collapsed sheet).
+  if (!didRestore) {
+    var allSections = canvasEl.querySelectorAll('.td-form-section');
+    for (var s = 0; s < allSections.length; s++) {
+      if (allSections[s].style.display !== 'none') {
+        allSections[s].classList.remove('collapsed');
+      }
+    }
+  }
 
   // Canvas-side mirror of the trip summary — must run even when the
   // inspector slot is absent (test sandbox, early-boot case). Reads the
@@ -1112,6 +1205,8 @@ function tdWireHeader(canvasEl) {
       presets[i].classList.add('active');
       // Apply preset values to the form.
       tdApplyPreset(canvasEl, presetId);
+      // Persist selected preset for next session.
+      try { if (typeof localStorage !== 'undefined') { localStorage.setItem('td_last_preset', presetId); } } catch (_) {}
       // Collapse Where, What, Who, When sections unless Custom is selected.
       var allFormSections = canvasEl.querySelectorAll('#td-sec-where, #td-sec-what, #td-sec-who, #td-sec-when');
       for (let s = 0; s < allFormSections.length; s++) {
@@ -1287,10 +1382,19 @@ function tdWireWhere(canvasEl) {
   // Prefill origin with user location if available
   const state = tdGetState();
   if (state && !state.origin && origin && typeof window !== 'undefined') {
-    var userLoc = window.__userLastLocationName || window.userLocationName || window.__userLastLocation || window.userLocation || (window.CURRENT_USER && (window.CURRENT_USER.locationName || window.CURRENT_USER.location));
-    if (!userLoc && typeof localStorage !== 'undefined') {
-      try { userLoc = localStorage.getItem('ul_user_location_name') || localStorage.getItem('ul_user_location'); } catch (_) {}
+    // Prefer a human-readable name over raw coordinates.
+    // Check ALL name sources first, then fall back to coordinate sources.
+    var userLocName = window.__userLastLocationName || window.userLocationName
+      || (window.CURRENT_USER && window.CURRENT_USER.locationName);
+    if (!userLocName && typeof localStorage !== 'undefined') {
+      try { userLocName = localStorage.getItem('ul_user_location_name'); } catch (_) {}
     }
+    var userLocCoords = window.__userLastLocation || window.userLocation
+      || (window.CURRENT_USER && window.CURRENT_USER.location);
+    if (!userLocCoords && typeof localStorage !== 'undefined') {
+      try { userLocCoords = localStorage.getItem('ul_user_location'); } catch (_) {}
+    }
+    var userLoc = userLocName || userLocCoords;
     if (userLoc) {
       tdSetField(canvasEl, 'origin', userLoc);
     } else if (typeof navigator !== 'undefined' && navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
@@ -1997,13 +2101,19 @@ function tdBuildTripPreview(state) {
   } else if (activityName) {
     parts.push('A <span class="tp-accent">' + tdEscapeHtml(activityName) + '</span>');
   }
-  // From origin
-  if (state.origin) {
-    parts.push('from <span class="tp-accent">' + tdEscapeHtml(state.origin) + '</span>');
+  // From origin — prefer the reverse-geocoded display name over raw coords.
+  var originDisplay = (state.originName && !tdLooksLikeCoords(state.originName))
+    ? state.originName
+    : ((state.origin && !tdLooksLikeCoords(state.origin)) ? state.origin : null);
+  if (originDisplay) {
+    parts.push('from <span class="tp-accent">' + tdEscapeHtml(originDisplay) + '</span>');
   }
   // To destination (if set)
-  if (state.destination) {
-    parts.push('to <span class="tp-accent">' + tdEscapeHtml(state.destination) + '</span>');
+  var destDisplay = (state.destinationName && !tdLooksLikeCoords(state.destinationName))
+    ? state.destinationName
+    : ((state.destination && !tdLooksLikeCoords(state.destination)) ? state.destination : null);
+  if (destDisplay) {
+    parts.push('to <span class="tp-accent">' + tdEscapeHtml(destDisplay) + '</span>');
   }
   // Starting date
   if (state.startDate) {
@@ -2297,6 +2407,120 @@ function tdRefreshCanvasSummary(canvasEl) {
   tdTryInitLeafletMap(canvasEl, state);
   // PR-TD.2: update canvas-side map preview (pin, pill, coords, hint).
   tdRefreshCanvasMapPreview(canvasEl, state);
+  // Update environment preview (sunlight, temp) when start date or location changes.
+  tdRefreshEnvironmentPreview(canvasEl, state);
+}
+
+/**
+ * Make Trip Summary rows tappable — clicking a row expands and scrolls
+ * to the corresponding form section.
+ * Mapping: origin/destination → Where, activity → What, crew → Who,
+ * start/duration → When.
+ */
+function tdWireSummaryRowClicks(canvasEl) {
+  if (!canvasEl) return;
+  var FIELD_TO_SECTION = {
+    origin: 'td-sec-where',
+    destination: 'td-sec-where',
+    activity: 'td-sec-what',
+    crew: 'td-sec-who',
+    start: 'td-sec-when',
+    duration: 'td-sec-when'
+  };
+  var rows = canvasEl.querySelectorAll('#td-canvas-summary .td-insp-summary-row[data-field]');
+  for (var i = 0; i < rows.length; i++) {
+    (function (row) {
+      row.addEventListener('click', function () {
+        var field = row.getAttribute('data-field');
+        var secId = FIELD_TO_SECTION[field];
+        if (!secId) return;
+        var section = canvasEl.querySelector('#' + secId);
+        if (!section) return;
+        // Expand the section.
+        section.classList.remove('collapsed');
+        // Smooth-scroll it into view.
+        try { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (_) {
+          section.scrollIntoView();
+        }
+      });
+    })(rows[i]);
+  }
+}
+
+/**
+ * Refresh the canvas-side Environment Preview card (sunlight, temp).
+ * Uses tdComputeSunTimes for a deterministic sunrise/sunset approximation
+ * based on the trip's start date. Temperature shows "—" until real
+ * forecast data is available (future PR: wire weather API).
+ */
+function tdRefreshEnvironmentPreview(canvasEl, state) {
+  // Allow null canvasEl (called from forecast fetch path which
+  // doesn't have a canvasEl reference). In that case, resolve
+  // the card from the document root.
+  var card = (canvasEl && canvasEl.querySelector) ? canvasEl.querySelector('#td-canvas-env') : null;
+  if (!card && typeof document !== 'undefined') {
+    card = document.querySelector('#td-canvas-env');
+  }
+  if (!card) return;
+  // Use fresh state when none was passed (async callback may have stale ref).
+  if (!state && typeof tdGetState === 'function') state = tdGetState();
+
+  var fmt = function (mins) {
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  };
+
+  // Date label (e.g. "Jul 24" or "—")
+  var dateLabel = card.querySelector('[data-bind="env-date-label"]');
+  if (dateLabel) {
+    if (state.startDate) {
+      try {
+        var d = new Date(state.startDate);
+        if (!isNaN(d.getTime())) {
+          var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          dateLabel.textContent = months[d.getMonth()] + ' ' + d.getDate();
+        } else { dateLabel.textContent = '\u2014'; }
+      } catch (_) { dateLabel.textContent = '\u2014'; }
+    } else { dateLabel.textContent = '\u2014'; }
+  }
+
+  // Sun times
+  var sun = null;
+  if (state.startDate) {
+    try {
+      var sd = new Date(state.startDate);
+      if (!isNaN(sd.getTime())) sun = tdComputeSunTimes(sd);
+    } catch (_) {}
+  }
+
+  var setText = function (bind, val) {
+    var el = card.querySelector('[data-bind="' + bind + '"]');
+    if (el) el.textContent = val;
+  };
+
+  if (sun) {
+    setText('env-sunrise', fmt(sun.sunrise));
+    setText('env-sunset', fmt(sun.sunset));
+    var daylightMin = sun.sunset - sun.sunrise;
+    var hrs = Math.floor(daylightMin / 60);
+    var mins = daylightMin % 60;
+    setText('env-daylight', hrs + 'h ' + mins + 'm');
+  } else {
+    setText('env-sunrise', '\u2014');
+    setText('env-sunset', '\u2014');
+    setText('env-daylight', '\u2014');
+  }
+
+  // Temperature — read from the last weather fetch (stored by tdFetchRealForecast).
+  var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+  if (wx && typeof wx.temp === 'number') {
+    var hi = Math.round(wx.temp + 5);
+    var lo = Math.round(wx.temp - 8);
+    setText('env-temp', lo + '°–' + hi + '°C');
+  } else {
+    setText('env-temp', '\u2014');
+  }
 }
 
 /** Read form state and update all 4 inspector cards via data-bind selectors. */
@@ -2536,6 +2760,10 @@ function tdFetchRealForecast(inspRoot, state) {
         // Update source pill to show it's real data.
         var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
         if (fcSource) fcSource.textContent = 'Live · Refreshed';
+        // Store for use by the Environment Preview card.
+        window.__tdLastWeatherData = res;
+        // Refresh the env card with real temperature.
+        tdRefreshEnvironmentPreview(null, state);
       }
       window.__tdForecastFetched = true;
     })

@@ -67,6 +67,67 @@
     }
   }
 
+  /* ── Environment preview card (.td-canvas-env-card) ─────────────── */
+  .td-canvas-env-card {
+    max-width: 420px;
+  }
+  @media (max-width: 1180px) {
+    .td-canvas-env-card {
+      max-width: 100%;
+    }
+  }
+
+  .td-env-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .td-env-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .td-env-row:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+
+  .td-env-icon {
+    font-size: 15px;
+    flex-shrink: 0;
+    width: 22px;
+    text-align: center;
+  }
+
+  .td-env-label {
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--td-text-tertiary, #64748b);
+    flex: 1;
+    min-width: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .td-env-val {
+    font-family: 'Sora', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--td-text-primary, #f8fafc);
+    flex-shrink: 0;
+    text-align: right;
+    min-width: 52px;
+  }
+
   /* ── 2-column canvas grid (mirror of mockup .canvas + .inspector) ── */
   /* Hosts the form sections on the left + the canvas-side Map Preview
      + Trip Summary on the right. The .tripdesigner-view wrapper above
@@ -698,14 +759,13 @@
   }
 
   .td-presets-header {
-    display: flex;
+    display: grid;
+    grid-template-columns: 1fr auto;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
     padding: 2px 0;
     cursor: pointer;
     user-select: none;
-    flex-wrap: nowrap;
     width: 100%;
   }
 
@@ -717,7 +777,9 @@
     text-transform: uppercase;
     color: var(--td-text-secondary, rgba(255, 255, 255, 0.7));
     white-space: nowrap !important;
-    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
   }
 
   .td-presets-toggle-btn {
@@ -835,6 +897,126 @@
     color: var(--td-accent-purple);
   }
 
+  /* ── Per-preset colour tints (match section tints) ──────────────── */
+  /* dayhike → green (When) */
+  .td-preset[data-preset="dayhike"] {
+    border-color: rgba(16, 185, 129, 0.18);
+    background: rgba(16, 185, 129, 0.04);
+  }
+  .td-preset[data-preset="dayhike"]:hover {
+    border-color: rgba(16, 185, 129, 0.40);
+    background: rgba(16, 185, 129, 0.10);
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.12);
+  }
+  .td-preset[data-preset="dayhike"].active,
+  .td-preset[data-preset="dayhike"][aria-pressed="true"] {
+    background: rgba(16, 185, 129, 0.15) !important;
+    border-color: rgba(16, 185, 129, 0.50) !important;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.25) !important;
+  }
+  .td-preset[data-preset="dayhike"].active .pn {
+    color: #10b981;
+  }
+
+  /* weekend → blue (Who) */
+  .td-preset[data-preset="weekend"] {
+    border-color: rgba(59, 130, 246, 0.18);
+    background: rgba(59, 130, 246, 0.04);
+  }
+  .td-preset[data-preset="weekend"]:hover {
+    border-color: rgba(59, 130, 246, 0.40);
+    background: rgba(59, 130, 246, 0.10);
+    box-shadow: 0 6px 18px rgba(59, 130, 246, 0.12);
+  }
+  .td-preset[data-preset="weekend"].active,
+  .td-preset[data-preset="weekend"][aria-pressed="true"] {
+    background: rgba(59, 130, 246, 0.15) !important;
+    border-color: rgba(59, 130, 246, 0.50) !important;
+    box-shadow: 0 0 12px rgba(59, 130, 246, 0.25) !important;
+  }
+  .td-preset[data-preset="weekend"].active .pn {
+    color: #3b82f6;
+  }
+
+  /* backcountry → cyan (What) */
+  .td-preset[data-preset="backcountry"] {
+    border-color: rgba(6, 182, 212, 0.18);
+    background: rgba(6, 182, 212, 0.04);
+  }
+  .td-preset[data-preset="backcountry"]:hover {
+    border-color: rgba(6, 182, 212, 0.40);
+    background: rgba(6, 182, 212, 0.10);
+    box-shadow: 0 6px 18px rgba(6, 182, 212, 0.12);
+  }
+  .td-preset[data-preset="backcountry"].active,
+  .td-preset[data-preset="backcountry"][aria-pressed="true"] {
+    background: rgba(6, 182, 212, 0.15) !important;
+    border-color: rgba(6, 182, 212, 0.50) !important;
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.25) !important;
+  }
+  .td-preset[data-preset="backcountry"].active .pn {
+    color: #06b6d4;
+  }
+
+  /* thruhike → purple (Where) */
+  .td-preset[data-preset="thruhike"] {
+    border-color: rgba(167, 139, 250, 0.18);
+    background: rgba(167, 139, 250, 0.04);
+  }
+  .td-preset[data-preset="thruhike"]:hover {
+    border-color: rgba(167, 139, 250, 0.40);
+    background: rgba(167, 139, 250, 0.10);
+    box-shadow: 0 6px 18px rgba(167, 139, 250, 0.12);
+  }
+  .td-preset[data-preset="thruhike"].active,
+  .td-preset[data-preset="thruhike"][aria-pressed="true"] {
+    background: rgba(167, 139, 250, 0.15) !important;
+    border-color: rgba(167, 139, 250, 0.50) !important;
+    box-shadow: 0 0 12px rgba(167, 139, 250, 0.25) !important;
+  }
+  .td-preset[data-preset="thruhike"].active .pn {
+    color: #a78bfa;
+  }
+
+  /* ── Restored-preset indicator (pulse ring + badge) ───────────── */
+  @keyframes tdPresetRestoredPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.45); }
+    100% { box-shadow: 0 0 0 8px rgba(6, 182, 212, 0); }
+  }
+  .td-preset-restored {
+    position: relative;
+  }
+  .td-preset-restored::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 13px;
+    pointer-events: none;
+    z-index: 0;
+    animation: tdPresetRestoredPulse 1.4s ease-out forwards;
+  }
+  .td-preset-restored::after {
+    content: '↻ Restored';
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--td-accent, #06b6d4);
+    white-space: nowrap;
+    opacity: 1;
+    animation: tdPresetBadgeFade 3s ease-out forwards;
+    pointer-events: none;
+  }
+  @keyframes tdPresetBadgeFade {
+    0%, 50% { opacity: 1; }
+    100%     { opacity: 0; }
+  }
+
   /* ── Vertical Roadmap Styling (.td-canvas-forms & .td-form-section) ─ */
   .td-canvas-forms {
     position: relative;
@@ -852,9 +1034,10 @@
     left: 11px;
     width: 3px;
     background: linear-gradient(180deg, 
-      rgba(167, 139, 250, 0.8) 0%, 
-      rgba(6, 182, 212, 0.8) 60%, 
-      rgba(16, 185, 129, 0.5) 100%
+      rgba(167, 139, 250, 0.8) 0%,
+      rgba(6, 182, 212, 0.8) 33%,
+      rgba(59, 130, 246, 0.75) 66%,
+      rgba(16, 185, 129, 0.55) 100%
     );
     border-radius: 4px;
     box-shadow: 0 0 10px rgba(167, 139, 250, 0.35);
@@ -1071,6 +1254,28 @@
     background: rgba(16, 185, 129, 0.12);
     border-color: rgba(16, 185, 129, 0.35);
     color: var(--td-success, #10b981);
+  }
+
+  /* Per-section badge tints */
+  #td-sec-where .sec-h .badge {
+    background: rgba(167, 139, 250, 0.10);
+    border-color: rgba(167, 139, 250, 0.30);
+    color: #a78bfa;
+  }
+  #td-sec-what .sec-h .badge {
+    background: rgba(6, 182, 212, 0.10);
+    border-color: rgba(6, 182, 212, 0.30);
+    color: #06b6d4;
+  }
+  #td-sec-who .sec-h .badge {
+    background: rgba(59, 130, 246, 0.10);
+    border-color: rgba(59, 130, 246, 0.30);
+    color: #3b82f6;
+  }
+  #td-sec-when .sec-h .badge {
+    background: rgba(16, 185, 129, 0.10);
+    border-color: rgba(16, 185, 129, 0.30);
+    color: #10b981;
   }
 
   /* ── Section Collapse Rules ────────────────────────────────────────── */
@@ -1770,7 +1975,14 @@
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid rgba(255, 255, 255, 0.04);
     border-radius: 10px;
-    transition: border-color 0.2s ease, background 0.2s ease;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+  }
+
+  .td-insp-summary-row:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+    transform: translateX(2px);
   }
 
   .td-insp-summary-row.complete {
@@ -2460,6 +2672,13 @@
     // ── Canvas-side Map Preview placeholder (P3.x) ──────────────
     'designer.canvas.map.title': { en: 'Trip Map Preview', es: 'Vista previa del mapa' },
     'designer.canvas.map.hint': { en: 'Set your origin to see your trip on the map.', es: 'Define tu origen para ver tu viaje en el mapa.' },
+
+    // ── Environment Preview card ────────────────────────────────
+    'designer.env.title': { en: 'Conditions Preview', es: 'Vista previa del clima' },
+    'designer.env.sunrise': { en: 'Sunrise', es: 'Amanecer' },
+    'designer.env.sunset': { en: 'Sunset', es: 'Atardecer' },
+    'designer.env.daylight': { en: 'Daylight', es: 'Luz diurna' },
+    'designer.env.temp': { en: 'Avg Temp', es: 'Temp media' },
 
     // ── Section badge labels ─────────────────────────────────────
     'designer.where.badge.originOnly': { en: '✓ Origin set', es: '✓ Origen fijado' },
