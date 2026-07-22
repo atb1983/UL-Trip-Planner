@@ -477,36 +477,9 @@ window.addEventListener('load', function() {
         //   is called right after the RPC lands). Reject the stub
         //   and keep `r = null` so the dashboard correctly shows the
         //   idle state instead of painting the empty card.
-        const validServerResult = state && state.result
-          && state.result.timestamp && state.result.activity ? state.result : null;
-        const usingServerFallback = !localResult && !!validServerResult;
-        // Lifecycle trace for DevTools. Helps answer "what trip was
-        // active, what was cleared, what is being re-hydrated?" —
-        // matches the user's instrumented-debugging request.
-        try {
-          const hasLocal = !!localResult;
-          const hasServer = !!(state && state.result);
-          const hasValidServer = !!validServerResult;
-          console.log(`> [BOOTUP-HYDRATE] lastApiResult cache: local=${hasLocal ? 'PRESENT (ts=' + new Date(localResult.timestamp).toISOString() + ')' : 'ABSENT'} | server.state.result=${hasServer ? 'PRESENT' : 'NULL'} | server-stub-accepted=${hasValidServer}`);
-          if (hasLocal) {
-            const ageMin = Math.round((Date.now() - (localResult.timestamp || 0)) / 60000);
-            console.log(`> [BOOTUP-HYDRATE] local cache age: ${ageMin} minute(s) | activity: ${localResult.activity || '(none)'} | cityInput: ${localResult.cityInput || '(none)'}`);
-          }
-          if (hasServer && !hasValidServer) {
-            console.log(`> [BOOTUP-HYDRATE] Server result failed validation (no timestamp/activity). Treating as no cached trip. This is the expected response while the server-side mission-state RPC remains a no-op stub — see server/server.js:1838+ (Phase 34 PR-N).`);
-          }
-          console.log(`> [BOOTUP-HYDRATE] resolved r: ${localResult ? 'LOCAL' : (validServerResult ? 'SERVER (fallback)' : 'NONE')} | ${validServerResult || localResult ? 'will render mission card' : 'dashboard stays idle'}`);
-        } catch (e) { /* logging is best-effort */ }
-        const r = localResult || validServerResult;
-
-        if (r && r.missionWindow && r.missionWindow.isCustom) {
-          window.customStartTs = r.missionWindow.start;
-          window.customDurationHours = r.missionWindow.durationHours;
-          // Calculate offset handle for the sliders relative to the current clock
-          const nowTs = Math.floor(Date.now() / 1000);
-          window.customStartOffset = Math.max(0, Math.floor((window.customStartTs - nowTs) / 3600));
-          console.log(`> [SYSTEM] Restored Manual Window: ${window.customDurationHours}h (Offset: ${window.customStartOffset}h)`);
-        }
+        var r = (typeof window.HydrationService === 'object' && typeof window.HydrationService.hydrateCachedTrip === 'function')
+          ? window.HydrationService.hydrateCachedTrip(state)
+          : (localResult || (state && state.result && state.result.timestamp ? state.result : null));
 
         // 2. Render Step 3 components AFTER data is restored
         if (typeof globalRenderStartDateOptions === 'function') globalRenderStartDateOptions();

@@ -65,65 +65,51 @@ var HEADER_TEMPLATE = `
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
     </div>
     <div class="quick-acts">
-      <button type="button" class="td-qa-btn td-qa-btn-back" id="td-btn-back" aria-label="Back to Dashboard">⬅️ Dashboard</button>
       <button type="button" class="td-qa-btn td-qa-primary" id="td-btn-create" aria-disabled="true" data-i18n="designer.action.create">🚀 CREATE TRIP</button>
-      <div class="td-more" id="td-more-menu">
-        <button type="button" class="td-more-btn" id="td-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More actions">⋯</button>
-        <div class="td-more-menu" role="menu" id="td-more-dropdown">
-          <button type="button" class="td-more-item" role="menuitem" id="td-more-favourites">🌟 Favourites</button>
-          <button type="button" class="td-more-item" role="menuitem" id="td-more-drafts">📂 Saved Drafts</button>
-          <button type="button" class="td-more-item" role="menuitem" id="td-more-preset">✏️ Save as Preset</button>
-          <button type="button" class="td-more-item" role="menuitem" id="td-more-clear">↺ Clear all</button>
-        </div>
-      </div>
     </div>
   </div>
 
-  <div class="td-strip" id="td-strip" role="group" aria-label="Trip completion status">
-    <span class="td-chip incomplete" data-field="origin"><span class="dot"></span><span data-i18n="designer.strip.origin">Origin set</span></span>
-    <span class="td-chip incomplete" data-field="destination"><span class="dot"></span><span data-i18n="designer.strip.destination">Destination optional</span></span>
-    <span class="td-chip incomplete" data-field="activity"><span class="dot"></span><span data-i18n="designer.strip.activity">Activity set</span></span>
-    <span class="td-chip incomplete" data-field="crew"><span class="dot"></span><span data-i18n="designer.strip.crew">Crew set</span></span>
-    <span class="td-chip incomplete" data-field="startDate"><span class="dot"></span><span data-i18n="designer.strip.dates">Dates set</span></span>
-    <span class="td-chip incomplete" data-field="durationDays"><span class="dot"></span><span data-i18n="designer.strip.duration">Duration set</span></span>
-    <span class="td-chip incomplete" data-field="forecastSource"><span class="dot"></span><span data-i18n="designer.strip.forecast">Forecast source</span></span>
-    <span class="td-chip incomplete" data-field="apikey"><span class="dot"></span><span data-i18n="designer.strip.apikey">API key check</span></span>
-    <div class="td-progress" style="margin-left: auto;"><div class="bar" id="td-progress-bar" style="width: 0%;"></div></div>
-    <span class="td-progress-num" id="td-progress-num">0/6</span>
-    <span class="td-progress-label" id="td-progress-label" role="status" aria-live="polite">REQ'D · 1 OPTIONAL</span>
-  </div>
-
-  <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
-    <button type="button" class="td-preset" data-preset="dayhike" aria-pressed="false">
-      <span class="pi" aria-hidden="true">🥾</span>
-      <span class="pn" data-i18n="designer.preset.dayhike">Day Hike</span>
-      <span class="pd" data-i18n="designer.preset.dayhike.d">8h · Light pack</span>
-    </button>
-    <button type="button" class="td-preset" data-preset="weekend" aria-pressed="false">
-      <span class="pi" aria-hidden="true">⛺</span>
-      <span class="pn" data-i18n="designer.preset.weekend">Weekend</span>
-      <span class="pd" data-i18n="designer.preset.weekend.d">2d · Tent + bag</span>
-    </button>
-    <button type="button" class="td-preset" data-preset="backcountry" aria-pressed="false">
-      <span class="pi" aria-hidden="true">🏔️</span>
-      <span class="pn" data-i18n="designer.preset.backcountry">Backcountry Loop</span>
-      <span class="pd" data-i18n="designer.preset.backcountry.d">4–7d · Full kit</span>
-    </button>
-    <button type="button" class="td-preset" data-preset="thruhike" aria-pressed="false">
-      <span class="pi" aria-hidden="true">🥾</span>
-      <span class="pn" data-i18n="designer.preset.thruhike">Thru-hike Section</span>
-      <span class="pd" data-i18n="designer.preset.thruhike.d">5–14d · Resupply</span>
-    </button>
-    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false">
-      <span class="pi" aria-hidden="true">🪄</span>
-      <span class="pn" data-i18n="designer.preset.ai">AI Suggestion</span>
-      <span class="pd" data-i18n="designer.preset.ai.d">Mood-based prompt</span>
-    </button>
-    <button type="button" class="td-preset active" data-preset="custom" aria-pressed="true">
-      <span class="pi" aria-hidden="true">✨</span>
-      <span class="pn" data-i18n="designer.preset.custom">Custom</span>
-      <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>
-    </button>
+  <div class="td-presets-section" id="td-presets-section">
+    <div class="td-presets-header" id="td-presets-header">
+      <span class="td-presets-title" id="td-presets-title" data-i18n="designer.presets.title">Quick Trip Presets</span>
+      <button type="button" class="td-presets-toggle-btn" id="td-presets-toggle" aria-expanded="true" aria-controls="td-presets" aria-label="Toggle quick trip presets">
+        <span class="td-presets-toggle-label" id="td-presets-toggle-label">Hide</span>
+        <span class="td-presets-toggle-icon" id="td-presets-toggle-icon" aria-hidden="true">▾</span>
+      </button>
+    </div>
+    <hr class="td-presets-separator" />
+    <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
+      <button type="button" class="td-preset" data-preset="dayhike" aria-pressed="false">
+        <span class="pi" aria-hidden="true">🥾</span>
+        <span class="pn" data-i18n="designer.preset.dayhike">Day Hike</span>
+        <span class="pd" data-i18n="designer.preset.dayhike.d">8h · Light pack</span>
+      </button>
+      <button type="button" class="td-preset" data-preset="weekend" aria-pressed="false">
+        <span class="pi" aria-hidden="true">⛺</span>
+        <span class="pn" data-i18n="designer.preset.weekend">Weekend</span>
+        <span class="pd" data-i18n="designer.preset.weekend.d">2d · Tent + bag</span>
+      </button>
+      <button type="button" class="td-preset" data-preset="backcountry" aria-pressed="false">
+        <span class="pi" aria-hidden="true">🏔️</span>
+        <span class="pn" data-i18n="designer.preset.backcountry">Backcountry Loop</span>
+        <span class="pd" data-i18n="designer.preset.backcountry.d">4–7d · Full kit</span>
+      </button>
+      <button type="button" class="td-preset" data-preset="thruhike" aria-pressed="false">
+        <span class="pi" aria-hidden="true">🥾</span>
+        <span class="pn" data-i18n="designer.preset.thruhike">Thru-hike Section</span>
+        <span class="pd" data-i18n="designer.preset.thruhike.d">5–14d · Resupply</span>
+      </button>
+      <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false">
+        <span class="pi" aria-hidden="true">🪄</span>
+        <span class="pn" data-i18n="designer.preset.ai">AI Suggestion</span>
+        <span class="pd" data-i18n="designer.preset.ai.d">Mood-based prompt</span>
+      </button>
+      <button type="button" class="td-preset active" data-preset="custom" aria-pressed="true">
+        <span class="pi" aria-hidden="true">✨</span>
+        <span class="pn" data-i18n="designer.preset.custom">Custom</span>
+        <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>
+      </button>
+    </div>
   </div>
 </section>
 `;
@@ -202,27 +188,12 @@ var WHAT_TEMPLATE = `
         <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="">
           <div class="ai" aria-hidden="true">✏️</div><div class="an" data-i18n="designer.what.activity.custom">Custom</div><div class="al" aria-hidden="true" title="No fixed intensity — pick below">—</div>
         </button>
-      </div><div class="td-custom-pack" id="td-custom-pack" hidden>
-        <div class="td-custom-pack-row">
-          <label for="td-custom-name" class="td-custom-label">Name</label>
-          <input type="text" id="td-custom-name" class="td-custom-name" data-field="customActivityName" placeholder="e.g. Kayaking, Paddleboard, Snowshoe" autocomplete="off" spellcheck="false" aria-label="Custom activity name" />
-          <label for="td-custom-intensity" class="td-custom-label td-custom-label--offset">Intensity</label>
-          <select id="td-custom-intensity" class="td-custom-intensity" data-field="customIntensity" aria-label="Custom activity intensity profile">
-            <option value="low">Low (1.0×)</option>
-            <option value="mod" selected>Moderate (1.2×)</option>
-            <option value="high">High (1.4×)</option>
-          </select>
-        </div>
-        <div class="td-custom-hint">
-          <span class="td-custom-hint-icon" aria-hidden="true">⚠</span>
-          <span data-i18n="designer.what.customHint">Name your activity and pick the closest intensity profile — hydration, energy, and gear calculations use this multiplier.</span>
-        </div>
       </div>
-      <div style="display: flex; align-items: center; gap: 12px; font-size: 9px; color: var(--text-tertiary, #64748b); margin-top: 10px; letter-spacing: 1px; font-weight: 800;">
-        <span style="text-transform: uppercase;">Intensity</span>
-        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #34d399;">●</span> Low</span>
-        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #fbbf24;">●</span> Moderate</span>
-        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="color: #f87171;">●</span> High</span>
+      <div class="td-intensity-legend">
+        <span class="td-il-title">Intensity</span>
+        <span class="td-il-opt"><span class="td-dot td-dot-low">●</span> Low</span>
+        <span class="td-il-opt"><span class="td-dot td-dot-mod">●</span> Moderate</span>
+        <span class="td-il-opt"><span class="td-dot td-dot-high">●</span> High</span>
       </div>
     </div>
   </div>
@@ -239,10 +210,10 @@ var WHO_TEMPLATE = `
   </div>
   <div class="td-section-body">
     <label class="td-field-label" data-i18n="designer.what.crewLabel">Adventure Crew</label>
-    <div class="crew-members" id="td-crew-members-list" style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px;">
+    <div class="crew-members" id="td-crew-members-list">
       <!-- Rendered dynamically -->
     </div>
-    <div style="font-size: 10px; color: var(--text-tertiary, #64748b); margin-top: 8px;" data-i18n="designer.who.help">Tap avatars to toggle. Supports people and pet companions.</div>
+    <div class="td-field-sub" data-i18n="designer.who.help">Tap avatars to toggle. Supports people and pet companions.</div>
   </div>
 </section>
 `;
@@ -292,43 +263,8 @@ var WHO_TEMPLATE = `
   </section>
   `;
 
-// Section 5 — Conditions (forecast source radios).
-var CONDITIONS_TEMPLATE = `
-<section class="td-form-section" role="region" aria-labelledby="td-cond-title" id="td-sec-cond">
-  <div class="sec-h">
-    <span class="num">5</span>
-    <span class="title" id="td-cond-title" data-i18n="designer.cond.title">Conditions</span>
-    <span class="badge" data-badge="cond">✓ Set</span>
-  </div>
-  <div class="td-section-body">
-    <div>
-      <label class="td-field-label" data-i18n="designer.cond.forecastLabel">Forecast Source</label>
-      <div class="td-radio-grid" role="radiogroup" aria-label="Forecast source" id="td-forecast-grid">
-        <button type="button" class="td-radio-opt" role="radio" aria-checked="false" data-forecast="live">
-          <div class="ri" aria-hidden="true">📡</div>
-          <div class="rn" data-i18n="designer.cond.live">Live Data</div>
-          <div class="rd" data-i18n="designer.cond.live.d">Real weather for your dates from OpenWeather</div>
-          <span class="td-plugin-badge" data-i18n="designer.cond.live.badge">🌤️ Weather</span>
-        </button>
-        <button type="button" class="td-radio-opt" role="radio" aria-checked="false" data-forecast="mock">
-          <div class="ri" aria-hidden="true">🧪</div>
-          <div class="rn" data-i18n="designer.cond.mock">Mock Simulator</div>
-          <div class="rd" data-i18n="designer.cond.mock.d">Test your kit against a synthetic scenario</div>
-          <span class="td-plugin-badge" data-i18n="designer.cond.mock.badge">🧪 Mock</span>
-        </button>
-      </div>
-    </div>
-    <div class="td-hint">
-      <span class="h-ico" aria-hidden="true">🔑</span>
-      <span><strong data-i18n="designer.cond.apikey">OpenWeather API key required</strong> — <span data-i18n="designer.cond.apikey.note">your Live forecast will use the cached key from Preferences → Integrations.</span> <a type="button" id="td-add-key" data-i18n="designer.cond.apikey.add">Add key →</a></span>
-    </div>
-    <div class="td-trends-box" id="td-trends-box" style="display: none;">
-      <div style="font-size: 11px; font-weight: 700; color: var(--td-accent-purple, #a78bfa); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">8-Year Climate Trends</div>
-      <div id="td-trends-text">Loading trends...</div>
-    </div>
-  </div>
-</section>
-`;
+// Section 5 — Conditions (removed).
+var CONDITIONS_TEMPLATE = '';
 
 // ─── P3.2 Inspector templates ────────────────────────────────────────────
 // The inspector mounts into #shell-inspector via globalRightInspector.
@@ -362,7 +298,7 @@ var SUMMARY_TEMPLATE = `
       <span class="emoji" aria-hidden="true">📋</span>
       <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
     </div>
-    <span class="ic accent" data-bind="insp-summary-counter">0/6 required</span>
+    <span class="ic accent" data-bind="insp-summary-counter">0/5 required</span>
   </div>
   <div class="td-insp-summary" id="td-insp-summary">
     <div class="td-insp-summary-row incomplete">
@@ -388,10 +324,6 @@ var SUMMARY_TEMPLATE = `
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
       <span class="sr-status" data-bind="insp-sum-duration" style="color: var(--text-tertiary, #64748b);">Pending</span>
-    </div>
-    <div class="td-insp-summary-row incomplete">
-      <span class="sr-l"><span class="sr-ico">📡</span><span class="sr-name" data-i18n="designer.insp.summary.forecast">Forecast</span></span>
-      <span class="sr-status" data-bind="insp-sum-forecast" style="color: var(--text-tertiary, #64748b);">Pending</span>
     </div>
   </div>
 </div>
@@ -432,10 +364,6 @@ var FORECAST_GLANCE_TEMPLATE = `
       <div class="fc-v" data-bind="insp-fc-sunset" style="font-size: 13px;">—</div>
     </div>
   </div>
-  <div class="td-hint" style="margin-top: 12px; background: rgba(6,182,212,var(--alpha-brand-hover-bg, 0.06)); border-color: rgba(6,182,212,0.18);">
-    <span class="h-ico" aria-hidden="true">💡</span>
-    <span data-bind="insp-fc-hint"></span>
-  </div>
 </div>
 `;
 
@@ -468,8 +396,8 @@ var WEIGHT_TEMPLATE = `
 // at console-load time. Scoping the name prevents the collision.
 var TD_INSPECTOR_TEMPLATE =
   '<div class="td-inspector">' +
-    MAP_PREVIEW_TEMPLATE +
     SUMMARY_TEMPLATE +
+    MAP_PREVIEW_TEMPLATE +
     FORECAST_GLANCE_TEMPLATE +
     WEIGHT_TEMPLATE +
   '</div>';
@@ -520,10 +448,10 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
       <span class="emoji" aria-hidden="true">📋</span>
       <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
     </div>
-    <span class="ic" data-bind="canvas-summary-counter">0/6 REQ'D · 1 OPTIONAL</span>
+    <span class="ic" data-bind="canvas-summary-counter">0/5 REQ'D · 1 OPTIONAL</span>
   </div>
   <div class="td-readiness" id="td-readiness-ring">
-    <div class="td-ring"><span class="rv"><b data-bind="canvas-ring-count">0</b><span class="rl" data-bind="canvas-ring-label">/ 7 set</span></span></div>
+    <div class="td-ring"><span class="rv"><b data-bind="canvas-ring-count">0</b><span class="rl" data-bind="canvas-ring-label">/ 6 set</span></span></div>
     <div>
       <div class="td-lead" data-bind="canvas-ring-lead">Get started</div>
       <div class="td-sub" data-bind="canvas-ring-sub">Fill the form to unlock CREATE TRIP.</div>
@@ -554,10 +482,6 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
       <span class="sr-l"><span class="sr-ico" aria-hidden="true">⏱️</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
       <span class="sr-val" data-bind="canvas-summary-duration" data-i18n="designer.insp.summary.pending">Pending</span>
     </div>
-    <div class="td-insp-summary-row incomplete" data-field="forecast">
-      <span class="sr-l"><span class="sr-ico" aria-hidden="true">📡</span><span class="sr-name" data-i18n="designer.insp.summary.forecast">Forecast</span></span>
-      <span class="sr-val" data-bind="canvas-summary-forecast" data-i18n="designer.insp.summary.pending">Pending</span>
-    </div>
   </div>
 </div>
 `;
@@ -578,14 +502,13 @@ var TRIPDESIGNER_TEMPLATE =
         WHERE_TEMPLATE +
         WHO_TEMPLATE +
         WHEN_TEMPLATE +
-        CONDITIONS_TEMPLATE +
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.create">🚀 CREATE TRIP</button>' +
         '</div>' +
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
-        MAP_PREVIEW_CANVAS_PLACEHOLDER +
         TRIP_SUMMARY_CANVAS_PLACEHOLDER +
+        MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
     '</div>' +
     '<div id="ai-suggestion-modal" class="ai-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000; align-items: center; justify-content: center;">' +
@@ -613,7 +536,7 @@ var TRIPDESIGNER_TEMPLATE =
 
 // ─── Constants & defaults ───────────────────────────────────────────────────
 
-var REQUIRED_FIELDS = ['origin', 'activity', 'crew', 'startDate', 'durationDays', 'forecastSource'];
+var REQUIRED_FIELDS = ['origin', 'activity', 'crew', 'startDate', 'durationDays'];
 var DURATION_MIN = 1;
 var DURATION_MAX = 7;
 // Default start date — next Friday 06:00 (mockup uses Aug 14). Deterministic
@@ -990,6 +913,30 @@ function tdWireHeader(canvasEl) {
       // Apply preset values to the form (Custom is a no-op — clears to scratch).
       tdApplyPreset(canvasEl, presetId);
     });
+  }
+
+  // Quick presets collapse / expand toggle
+  const presetsToggle = canvasEl.querySelector('#td-presets-toggle');
+  const presetsSection = canvasEl.querySelector('#td-presets-section');
+  const presetsHeader = canvasEl.querySelector('#td-presets-header');
+  const presetsLabel = canvasEl.querySelector('#td-presets-toggle-label');
+  const presetsIcon = canvasEl.querySelector('#td-presets-toggle-icon');
+
+  if (presetsSection && (presetsToggle || presetsHeader)) {
+    const doToggle = function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      const isCollapsed = presetsSection.classList.toggle('collapsed');
+      if (presetsToggle) presetsToggle.setAttribute('aria-expanded', !isCollapsed ? 'true' : 'false');
+      if (presetsLabel) presetsLabel.textContent = isCollapsed ? 'Show' : 'Hide';
+      if (presetsIcon) presetsIcon.textContent = isCollapsed ? '▸' : '▾';
+    };
+    if (presetsToggle) presetsToggle.addEventListener('click', doToggle);
+    if (presetsHeader) {
+      presetsHeader.addEventListener('click', function (e) {
+        if (e && e.target && typeof e.target.closest === 'function' && e.target.closest('#td-presets-toggle')) return;
+        doToggle(e);
+      });
+    }
   }
   tdSetupAiModal(canvasEl);
   // Clear all (in the ⋯ menu) — wired to the same 2-step confirm UX.
@@ -1830,7 +1777,7 @@ function tdRefreshCompletion(canvasEl, state) {
     chips[i].classList.toggle('incomplete', !isComplete);
   }
   // Section badges.
-  const map = { where: 'origin', what: 'activity', who: 'crew', when: 'startDate', cond: 'forecastSource' };
+  const map = { where: 'origin', what: 'activity', who: 'crew', when: 'startDate' };
   for (const sec in map) {
     if (!Object.prototype.hasOwnProperty.call(map, sec)) continue;
     const badge = canvasEl.querySelector('[data-badge="' + sec + '"]');
