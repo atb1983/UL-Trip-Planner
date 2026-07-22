@@ -54,7 +54,7 @@
 // from the completion count at mount + on every state change.
 var HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
-  <span class="draft-pill" id="td-draft-pill" hidden aria-hidden="true"><span aria-hidden="true">📝</span> <span data-i18n="designer.header.draftSaved">Draft auto-saved</span></span>
+  <span class="draft-pill" id="td-draft-pill" hidden aria-hidden="true"><span aria-hidden="true">📝</span> <span id="td-draft-pill-text" data-i18n="designer.header.draftSaved">Draft saved</span></span>
   <div class="row1">
     <div class="peak" aria-hidden="true">🗺️</div>
     <div style="flex: 1; min-width: 0;">
@@ -79,30 +79,30 @@ var HEADER_TEMPLATE = `
     </div>
     <hr class="td-presets-separator" />
     <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
-      <button type="button" class="td-preset" data-preset="dayhike" aria-pressed="false">
+      <button type="button" class="td-preset" data-preset="dayhike" data-activity="walk" aria-pressed="false">
         <span class="pi" aria-hidden="true">🥾</span>
         <span class="pn" data-i18n="designer.preset.dayhike">Day Hike</span>
         <span class="pd" data-i18n="designer.preset.dayhike.d">8h · Light pack</span>
       </button>
-      <button type="button" class="td-preset" data-preset="weekend" aria-pressed="false">
+      <button type="button" class="td-preset" data-preset="weekend" data-activity="hike" aria-pressed="false">
         <span class="pi" aria-hidden="true">⛺</span>
         <span class="pn" data-i18n="designer.preset.weekend">Weekend</span>
         <span class="pd" data-i18n="designer.preset.weekend.d">2d · Tent + bag</span>
       </button>
-      <button type="button" class="td-preset" data-preset="backcountry" aria-pressed="false">
+      <button type="button" class="td-preset" data-preset="backcountry" data-activity="hike" aria-pressed="false">
         <span class="pi" aria-hidden="true">🏔️</span>
         <span class="pn" data-i18n="designer.preset.backcountry">Backcountry Loop</span>
         <span class="pd" data-i18n="designer.preset.backcountry.d">4–7d · Full kit</span>
       </button>
-      <button type="button" class="td-preset" data-preset="thruhike" aria-pressed="false">
+      <button type="button" class="td-preset" data-preset="thruhike" data-activity="hike" aria-pressed="false">
         <span class="pi" aria-hidden="true">🥾</span>
         <span class="pn" data-i18n="designer.preset.thruhike">Thru-hike Section</span>
         <span class="pd" data-i18n="designer.preset.thruhike.d">5–14d · Resupply</span>
       </button>
       <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false">
         <span class="pi" aria-hidden="true">🪄</span>
-        <span class="pn" data-i18n="designer.preset.ai">AI Suggestion</span>
-        <span class="pd" data-i18n="designer.preset.ai.d">Mood-based prompt</span>
+        <span class="pn" data-i18n="designer.preset.surprise">Surprise Me</span>
+        <span class="pd" data-i18n="designer.preset.surprise.d">Smart trip idea</span>
       </button>
       <button type="button" class="td-preset active" data-preset="custom" aria-pressed="true">
         <span class="pi" aria-hidden="true">✨</span>
@@ -530,32 +530,29 @@ var TRIPDESIGNER_TEMPLATE =
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
     '</div>' +
-    '<div id="ai-suggestion-modal" class="ai-modal-overlay" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000; align-items: center; justify-content: center;">' +
-      '<div class="ai-modal-backdrop"></div>' +
-      '<div class="ai-modal-card">' +
-        '<button class="ai-modal-close" aria-label="Close">&times;</button>' +
-        '<div class="ai-modal-header">' +
-          '<span class="ai-modal-icon" aria-hidden="true">🪄</span>' +
-          '<h3 class="ai-modal-title" data-i18n="designer.ai.modal.title">What kind of trip are you in the mood for?</h3>' +
-        '</div>' +
-        '<div class="ai-modal-body">' +
-          '<div class="ai-options-grid">' +
-            '<button class="ai-option" data-preset="weekend-relax">A relaxing weekend</button>' +
-            '<button class="ai-option" data-preset="peak-challenge">A challenging peak</button>' +
-            '<button class="ai-option" data-preset="scenic-views">Something with great views</button>' +
-            '<button class="ai-option" data-preset="multi-day">A multi-day trek</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="ai-modal-footer">' +
-          '<button class="td-qa-btn td-qa-primary" id="ai-generate-btn" disabled>Generate Trip</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>' +
   '</div>';
 
 // ─── Constants & defaults ───────────────────────────────────────────────────
 
-var REQUIRED_FIELDS = ['origin', 'activity', 'crew', 'startDate', 'durationDays'];
+var REQUIRED_FIELDS_BASE = ['origin', 'activity', 'crew', 'startDate', 'durationDays'];
+
+function tdIsPluginEnabled(pluginId) {
+  if (typeof window === 'undefined' || !window.localStorage) return true;
+  try {
+    return window.localStorage.getItem('plugin_' + pluginId) !== 'false';
+  } catch (_) { return true; }
+}
+
+function tdGetActiveRequiredFields() {
+  var fields = REQUIRED_FIELDS_BASE.slice();
+  if (!tdIsPluginEnabled('adventureTeam')) {
+    fields = fields.filter(function (f) { return f !== 'crew'; });
+  }
+  if (!tdIsPluginEnabled('activities')) {
+    fields = fields.filter(function (f) { return f !== 'activity'; });
+  }
+  return fields;
+}
 var DURATION_MIN = 1;
 var DURATION_MAX = 7;
 // Default start date — next Friday 06:00 (mockup uses Aug 14). Deterministic
@@ -637,6 +634,143 @@ var PRESETS = {
   custom:      null, // no-op — user builds from scratch
 };
 
+/**
+ * Hide preset buttons whose activity is not available.
+ * Called during mount + whenever the activities plugin or individual
+ * activity toggles change. Presets with `data-activity` are hidden if:
+ *   - The activities plugin is OFF entirely, OR
+ *   - The specific activity is disabled via `activity_<name>` localStorage.
+ * The Custom and Surprise Me presets (no data-activity) are never hidden.
+ */
+function tdFilterPresets(canvasEl) {
+  if (!canvasEl) return;
+  var activitiesOn = tdIsPluginEnabled('activities');
+  var ls = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+  var presetBtns = canvasEl.querySelectorAll('#td-presets .td-preset[data-activity]');
+  for (var i = 0; i < presetBtns.length; i++) {
+    var act = presetBtns[i].getAttribute('data-activity');
+    var enabled = activitiesOn && (!ls || ls.getItem('activity_' + act) !== 'false');
+    presetBtns[i].style.display = enabled ? '' : 'none';
+  }
+  // If the currently active preset is now hidden, revert to Custom.
+  var activePreset = canvasEl.querySelector('#td-presets .td-preset.active, #td-presets .td-preset[aria-pressed="true"]');
+  if (activePreset && activePreset.style.display === 'none') {
+    activePreset.setAttribute('aria-pressed', 'false');
+    activePreset.classList.remove('active');
+    var customBtn = canvasEl.querySelector('#td-presets .td-preset[data-preset="custom"]');
+    if (customBtn) {
+      customBtn.setAttribute('aria-pressed', 'true');
+      customBtn.classList.add('active');
+    }
+  }
+}
+
+/**
+ * Read the user's past trip logs and return an analysis of preferences.
+ * Returns { topActivity, avgDuration, commonCrew } or null if no history.
+ */
+function tdReadTripHistory() {
+  try {
+    var raw = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem('trip_dialed_pastLogs_cache') : null;
+    if (!raw) return null;
+    var logs = JSON.parse(raw);
+    if (!Array.isArray(logs) || !logs.length) return null;
+    // Count activities
+    var actCounts = {};
+    var totalDays = 0;
+    var crewCounts = {};
+    for (var i = 0; i < logs.length; i++) {
+      var l = logs[i];
+      var act = (l && l.missionParams && l.missionParams.activity) || '';
+      var days = (l && l.missionParams && typeof l.missionParams.durationDays === 'number') ? l.missionParams.durationDays : 0;
+      var crew = (l && l.missionParams && l.missionParams.crew) || '';
+      if (act) actCounts[act] = (actCounts[act] || 0) + 1;
+      if (days > 0) totalDays += days;
+      if (crew) crewCounts[crew] = (crewCounts[crew] || 0) + 1;
+    }
+    var topActivity = '';
+    var topActCount = 0;
+    for (var a in actCounts) {
+      if (actCounts[a] > topActCount) { topActivity = a; topActCount = actCounts[a]; }
+    }
+    var avgDuration = logs.length > 0 ? Math.round(totalDays / logs.length) : 2;
+    var topCrew = '';
+    var topCrewCount = 0;
+    for (var c in crewCounts) {
+      if (crewCounts[c] > topCrewCount) { topCrew = c; topCrewCount = crewCounts[c]; }
+    }
+    return { topActivity: topActivity, avgDuration: avgDuration || 2, topCrew: topCrew || 'solo', tripCount: logs.length };
+  } catch (_) { return null; }
+}
+
+/**
+ * Detect if a string looks like GPS coordinates (e.g. "38.9839, -3.9304").
+ * Returns true for raw lat/lon patterns; false for named locations.
+ */
+function tdLooksLikeCoords(str) {
+  if (!str) return false;
+  return /^-?\d{1,2}\.?\d*\s*,\s*-?\d{1,3}\.?\d*$/.test(String(str).trim());
+}
+
+/**
+ * Refresh the draft pill in the designer card header.
+ * Reads the current draft from localStorage and builds a descriptive
+ * pill showing activity, location name (not raw coordinates), and duration.
+ * Falls back to the plain "Draft saved" label when no draft exists.
+ */
+function tdRefreshDraftPill(canvasEl) {
+  if (!canvasEl) return;
+  var pill = canvasEl.querySelector('#td-draft-pill');
+  var textEl = canvasEl.querySelector('#td-draft-pill-text');
+  if (!pill || !textEl) return;
+
+  var draft = null;
+  try {
+    var raw = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem(DESIGNER_DRAFT_KEY) : null;
+    if (raw) draft = JSON.parse(raw);
+  } catch (_) { /* corrupted draft */ }
+
+  if (!draft || !draft.activity) {
+    pill.hidden = true;
+    pill.setAttribute('aria-hidden', 'true');
+    return;
+  }
+
+  var parts = [];
+
+  // Activity — bold the activity name
+  var act = draft.activity;
+  if (act === 'custom') act = draft.customActivityName || 'adventure';
+  var actName = ACTIVITY_DISPLAY_NAMES[act] || act;
+  // Capitalize each word for multi-word display names (e.g. "trail run" → "Trail Run")
+  actName = actName.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  parts.push('<b>' + tdEscapeHtml(actName) + '</b>');
+
+  // Location — skip if it looks like raw coordinates
+  if (draft.origin && !tdLooksLikeCoords(draft.origin)) {
+    parts.push('<span class="tp-accent">' + tdEscapeHtml(draft.origin) + '</span>');
+  }
+
+  // Duration
+  if (typeof draft.durationDays === 'number' && draft.durationDays >= 1) {
+    parts.push(draft.durationDays + 'd');
+  }
+
+  if (parts.length > 0) {
+    textEl.innerHTML = parts.join(' \u00b7 ');
+  } else {
+    var dict = (typeof window !== 'undefined' && window.i18nDict) ? window.i18nDict : null;
+    var locale = (typeof window !== 'undefined' && window.__tripDesignerLocale) ? window.__tripDesignerLocale : 'en';
+    var fb = (dict && dict['designer.header.draftSaved']) ? (dict['designer.header.draftSaved'][locale] || dict['designer.header.draftSaved'].en) : 'Draft saved';
+    textEl.textContent = fb;
+  }
+
+  pill.hidden = false;
+  pill.setAttribute('aria-hidden', 'false');
+}
+
 // ─── P3.2 Debounce timer ─────────────────────────────────────────────────
 let _tdInspectorTimer = null;
 var INSPECTOR_DEBOUNCE_MS = 250;
@@ -686,7 +820,7 @@ function tdApplyI18n(rootHtml, locale) {
 function tdRequiredComplete(state) {
   if (!state) return 0;
   let n = 0;
-  for (const f of REQUIRED_FIELDS) {
+  for (const f of tdGetActiveRequiredFields()) {
     const v = state[f];
     let filled = f === 'durationDays' ? (typeof v === 'number' && v >= DURATION_MIN) : (!!v);
     // Custom activity MUST have a non-empty name (else the active-trip
@@ -701,7 +835,7 @@ function tdRequiredComplete(state) {
 }
 
 function tdAllRequiredComplete(state) {
-  return tdRequiredComplete(state) === REQUIRED_FIELDS.length;
+  return tdRequiredComplete(state) === tdGetActiveRequiredFields().length;
 }
 
 // ─── Mount ──────────────────────────────────────────────────────────────────
@@ -777,11 +911,40 @@ function globalMountTripDesignerView(canvasEl, props) {
     tdSetWeatherService('live');
   }
 
-  // Expand all form sections on mount so the default Custom preset view
-  // shows the full form (not a blank collapsed sheet).
+  // Plugin-driven section visibility. If a plugin is disabled, its
+  // section is hidden and the corresponding state field is seeded with
+  // the canonical default so the form remains valid.
+  var activitiesPluginOn = tdIsPluginEnabled('activities');
+  var adventureTeamPluginOn = tdIsPluginEnabled('adventureTeam');
+  var whatSection = canvasEl.querySelector('#td-sec-what');
+  var whoSection = canvasEl.querySelector('#td-sec-who');
+  if (whatSection) {
+    whatSection.style.display = activitiesPluginOn ? '' : 'none';
+  }
+  if (whoSection) {
+    whoSection.style.display = adventureTeamPluginOn ? '' : 'none';
+  }
+  if (!activitiesPluginOn && state) {
+    state.activity = 'hike';
+    state.intensity = tdIntensityFor('hike');
+    var activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+    activityOpts.forEach(function (opt) {
+      var act = opt.getAttribute('data-activity');
+      opt.setAttribute('aria-checked', String(act === 'hike'));
+    });
+  }
+  if (!adventureTeamPluginOn && state) {
+    state.crew = 'solo';
+    tdRenderCrewMembers(canvasEl);
+  }
+
+  // Expand all visible form sections on mount so the default Custom
+  // preset view shows the full form (not a blank collapsed sheet).
   var allSections = canvasEl.querySelectorAll('.td-form-section');
   for (var s = 0; s < allSections.length; s++) {
-    allSections[s].classList.remove('collapsed');
+    if (allSections[s].style.display !== 'none') {
+      allSections[s].classList.remove('collapsed');
+    }
   }
 
   // Wire all interactive controls.
@@ -794,6 +957,9 @@ function globalMountTripDesignerView(canvasEl, props) {
 
   // Recompute completion state + reflect it in the strip + CREATE button.
   tdRefreshCompletion(canvasEl, state);
+
+  // Filter presets to hide activity-specific ones when the activity is off.
+  tdFilterPresets(canvasEl);
 
   // Canvas-side mirror of the trip summary — must run even when the
   // inspector slot is absent (test sandbox, early-boot case). Reads the
@@ -868,9 +1034,8 @@ function tdWireHeader(canvasEl) {
             savedAt: new Date().toISOString(),
           };
           window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
-          // PR-TD.4: Show draft pill after save.
-          var pill = canvasEl.querySelector('#td-draft-pill');
-          if (pill) { pill.hidden = false; pill.setAttribute('aria-hidden', 'false'); }
+          // PR-TD.4: Show draft pill after save with descriptive content.
+          tdRefreshDraftPill(canvasEl);
         } catch (_) { /* quota exceeded — non-critical */ }
       }
       // A.9 PR-N — notify the topbar Draft pill (ChromeMounts.mjs polls this).
@@ -933,9 +1098,8 @@ function tdWireHeader(canvasEl) {
     presets[i].addEventListener('click', function () {
       var presetId = presets[i].getAttribute('data-preset');
       if (presetId === 'ai') {
-        const modal = canvasEl.querySelector('#ai-suggestion-modal');
-        if (modal) {
-          modal.style.display = 'flex';
+        if (typeof window.__tdOpenSurpriseModal === 'function') {
+          window.__tdOpenSurpriseModal();
         }
         return;
       }
@@ -1198,19 +1362,19 @@ function tdValidateManualLocation(canvasEl, field, rawValue) {
         window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
           .then(function (name) {
             var display = (name && typeof name === 'string') ? name : (lat.toFixed(4) + ', ' + lon.toFixed(4));
-            tdSetField(canvasEl, field, display);
+            tdSetField(el, field, display);
             if (input) { input.value = display; if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
             if (msg) { msg.hidden = true; }
           })
           .catch(function () {
             var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
-            tdSetField(canvasEl, field, display);
+            tdSetField(el, field, display);
             if (input) { input.value = display; if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
             if (msg) { msg.hidden = true; }
           });
       } else {
         var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
-        tdSetField(canvasEl, field, display);
+        tdSetField(el, field, display);
         if (input) { if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
         if (msg) { msg.hidden = true; }
       }
@@ -1387,64 +1551,80 @@ function tdWireWho(canvasEl) {
 }
 
 function tdSetupAiModal(canvasEl) {
-  const modal = canvasEl.querySelector('#ai-suggestion-modal');
-  if (!modal) return;
+  // ── Build the modal body HTML inline (2×2 mood grid + Generate CTA) ──
+  var bodyHtml = '' +
+    '<style>.ai-smc-option:hover{background:rgba(255,255,255,0.08)!important;border-color:rgba(255,255,255,0.2)!important;}.ai-smc-option.selected{background:rgba(167,139,250,0.25)!important;border-color:#a78bfa!important;box-shadow:0 0 12px rgba(167,139,250,0.3);}.ai-smc-generate:not(:disabled):hover{filter:brightness(1.1);transform:translateY(-1px);}</style>' +
+    '<div class="ai-smc-body" style="display:flex;flex-direction:column;gap:20px;">' +
+      '<div style="font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.5;">Pick a mood and we will set up a trip suited to it.</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+        '<button type="button" class="ai-smc-option" data-preset="weekend-relax" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:12px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font-size:13px;font-weight:600;font-family:inherit;transition:all 0.2s ease;">' +
+          '<span style="display:block;font-size:18px;margin-bottom:4px;" aria-hidden="true">🏖️</span>A relaxing weekend' +
+        '</button>' +
+        '<button type="button" class="ai-smc-option" data-preset="peak-challenge" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:12px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font-size:13px;font-weight:600;font-family:inherit;transition:all 0.2s ease;">' +
+          '<span style="display:block;font-size:18px;margin-bottom:4px;" aria-hidden="true">⛰️</span>A challenging peak' +
+        '</button>' +
+        '<button type="button" class="ai-smc-option" data-preset="scenic-views" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:12px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font-size:13px;font-weight:600;font-family:inherit;transition:all 0.2s ease;">' +
+          '<span style="display:block;font-size:18px;margin-bottom:4px;" aria-hidden="true">🌄</span>Something with great views' +
+        '</button>' +
+        '<button type="button" class="ai-smc-option" data-preset="multi-day" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:12px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font-size:13px;font-weight:600;font-family:inherit;transition:all 0.2s ease;">' +
+          '<span style="display:block;font-size:18px;margin-bottom:4px;" aria-hidden="true">🥾</span>A multi-day trek' +
+        '</button>' +
+      '</div>' +
+      '<button type="button" class="ai-smc-generate" disabled style="align-self:flex-end;padding:10px 20px;font-size:12px;font-weight:700;text-transform:uppercase;border-radius:8px;border:none;cursor:pointer;font-family:inherit;background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 4px 16px rgba(16,185,129,0.35);transition:opacity 0.15s ease;" aria-disabled="true">' +
+        'Generate Trip' +
+      '</button>' +
+    '</div>';
 
-  const closeBtn = canvasEl.querySelector('.ai-modal-close');
-  const backdrop = canvasEl.querySelector('.ai-modal-backdrop');
-  const generateBtn = canvasEl.querySelector('#ai-generate-btn');
-
-  const options = [];
-  const presetKeys = ['weekend-relax', 'peak-challenge', 'scenic-views', 'multi-day'];
-  presetKeys.forEach(function (preset) {
-    const opt = canvasEl.querySelector('[data-preset="' + preset + '"]');
-    if (opt) options.push(opt);
-  });
-
+  var overlay = null;
   var selectedPreset = null;
 
-  function closeModal() {
-    modal.style.display = 'none';
-    selectedPreset = null;
-    if (generateBtn) generateBtn.disabled = true;
-    options.forEach(function (opt) {
-      opt.classList.remove('selected');
+  function openSurpriseModal() {
+    if (typeof window.globalShowSharedModal !== 'function') return;
+    overlay = window.globalShowSharedModal({
+      id: 'smc-surprise-me',
+      icon: '🪄',
+      title: 'What kind of trip are you in the mood for?',
+      bodyHtml: bodyHtml
     });
-  }
+    if (!overlay) return;
 
-  if (closeBtn && typeof closeBtn.addEventListener === 'function') {
-    closeBtn.addEventListener('click', closeModal);
-  }
-  if (backdrop && typeof backdrop.addEventListener === 'function') {
-    backdrop.addEventListener('click', closeModal);
-  }
-
-  options.forEach(function (opt) {
-    if (typeof opt.addEventListener === 'function') {
+    // Wire option clicks
+    var opts = overlay.querySelectorAll('.ai-smc-option');
+    var genBtn = overlay.querySelector('.ai-smc-generate');
+    opts.forEach(function (opt) {
       opt.addEventListener('click', function () {
-        options.forEach(function (o) {
-          o.classList.remove('selected');
-        });
+        opts.forEach(function (o) { o.classList.remove('selected'); });
         opt.classList.add('selected');
         selectedPreset = opt.getAttribute('data-preset');
-        if (generateBtn) generateBtn.disabled = false;
+        if (genBtn) { genBtn.disabled = false; genBtn.setAttribute('aria-disabled', 'false'); genBtn.style.opacity = '1'; }
       });
-    }
-  });
+    });
 
-  if (generateBtn && typeof generateBtn.addEventListener === 'function') {
-    generateBtn.addEventListener('click', function () {
-      if (!selectedPreset) return;
+    // Wire generate button
+    if (genBtn) {
+      genBtn.addEventListener('click', function () {
+        if (!selectedPreset) return;
+        // Fetch the canvas fresh on each click (not from closure) so
+        // re-mounts don't operate on a stale DOM reference.
+        var el = (typeof document !== 'undefined') ? document.getElementById('tripdesigner-view') : null;
+        if (!el) return;
+        var presetData = {
+          'weekend-relax': { origin: 'Yosemite Valley', activity: 'walk', durationDays: 2, crew: 'alex' },
+          'peak-challenge': { origin: 'Mt Whitney', activity: 'hike', durationDays: 1, crew: 'alex,sam' },
+          'scenic-views': { origin: 'Lake Tahoe', activity: 'hike', durationDays: 3, crew: 'alex' },
+          'multi-day': { origin: 'PCT Section J', activity: 'hike', durationDays: 5, crew: 'alex,sam' }
+        }[selectedPreset];
+        if (!presetData) return;
 
-      var presetData = {
-        'weekend-relax': { origin: 'Yosemite Valley', activity: 'walk', durationDays: 2, crew: 'alex' },
-        'peak-challenge': { origin: 'Mt Whitney', activity: 'hike', durationDays: 1, crew: 'alex,sam' },
-        'scenic-views': { origin: 'Lake Tahoe', activity: 'hike', durationDays: 3, crew: 'alex' },
-        'multi-day': { origin: 'PCT Section J', activity: 'hike', durationDays: 5, crew: 'alex,sam' }
-      }[selectedPreset];
+        var history = tdReadTripHistory();
+        if (history && history.topActivity && ACTIVITY_INTENSITY[history.topActivity]) {
+          presetData.activity = history.topActivity;
+        }
+        if (history && history.topCrew) {
+          presetData.crew = history.topCrew;
+        }
 
-      if (presetData) {
-        const state = tdGetState();
+        var state = tdGetState();
         state.origin = presetData.origin;
         state.activity = presetData.activity;
         state.intensity = tdIntensityFor(presetData.activity);
@@ -1452,35 +1632,34 @@ function tdSetupAiModal(canvasEl) {
         state.crew = presetData.crew;
         state.forecastSource = 'live';
 
-        tdSetField(canvasEl, 'origin', presetData.origin);
-        tdSetField(canvasEl, 'activity', presetData.activity);
-        tdSetDuration(canvasEl, presetData.durationDays);
-        tdRenderCrewMembers(canvasEl);
-        
-        const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+        tdSetField(el, 'origin', presetData.origin);
+        tdSetField(el, 'activity', presetData.activity);
+        tdSetDuration(el, presetData.durationDays);        tdRenderCrewMembers(el);
+        var activityOpts = el.querySelectorAll('#td-activity-grid .td-activity-opt');
         if (activityOpts && activityOpts.length) {
           activityOpts.forEach(function (opt) {
-            const act = opt.getAttribute('data-activity');
+            var act = opt.getAttribute('data-activity');
             opt.setAttribute('aria-checked', String(act === presetData.activity));
           });
         }
 
-        // AI modal filled the form — deselect all preset chips so the
-        // row reflects the AI-generated state (not a manual preset).
-        var allPresets = canvasEl.querySelectorAll('#td-presets .td-preset');
-        allPresets.forEach(function (p) { p.setAttribute('aria-pressed', 'false'); });
+        var allPresets = el.querySelectorAll('#td-presets .td-preset');
+        allPresets.forEach(function (p) { p.setAttribute('aria-pressed', 'false'); p.classList.remove('active'); });
 
-        // Always-LIVE weather service.
         state.forecastSource = 'live';
         tdSetWeatherService('live');
+        tdRefreshCompletion(el, state);
+        tdScheduleInspectorRefresh(el);
 
-        tdRefreshCompletion(canvasEl, state);
-        tdScheduleInspectorRefresh(canvasEl);
-      }
-
-      closeModal();
-    });
+        if (typeof window.globalCloseSharedModal === 'function') {
+          window.globalCloseSharedModal('smc-surprise-me');
+        }
+      });
+    }
   }
+
+  // Expose the open function on window so the preset click handler can call it.
+  window.__tdOpenSurpriseModal = openSurpriseModal;
 }
 
 // ─── Section 3: When ────────────────────────────────────────────────────────
@@ -1510,7 +1689,7 @@ function tdWireWhen(canvasEl) {
           iso = startInput.min;
         }
         if (startInput) startInput.value = iso;
-        tdSetField(canvasEl, 'startDate', iso);
+        tdSetField(el, 'startDate', iso);
         tdRefreshDateHint(canvasEl, iso);
         // Toggle active chip.
         for (var dj = 0; dj < datePresets.length; dj++) datePresets[dj].classList.remove('active');
@@ -1846,19 +2025,31 @@ function tdRefreshCompletion(canvasEl, state) {
     forecastSource: !!state.forecastSource,
     apikey: tdHasOpenWeatherKey(),
   };
-  // Status strip chips.
+  // Status strip chips. Skip fields whose parent section is hidden
+  // (plugin-driven dynamic sections).
+  var hiddenFields = [];
+  if (!tdIsPluginEnabled('activities')) hiddenFields.push('activity');
+  if (!tdIsPluginEnabled('adventureTeam')) hiddenFields.push('crew');
   const chips = canvasEl.querySelectorAll('#td-strip .td-chip');
   for (let i = 0; i < chips.length; i++) {
     const f = chips[i].getAttribute('data-field');
-    if (!f) continue;
+    if (!f || hiddenFields.indexOf(f) !== -1) {
+      if (chips[i]) chips[i].style.display = 'none';
+      continue;
+    }
+    if (chips[i]) chips[i].style.display = '';
     const isComplete = !!filled[f];
     chips[i].classList.toggle('complete', isComplete);
     chips[i].classList.toggle('incomplete', !isComplete);
   }
-  // Section badges.
+  // Section badges. Skip badges for hidden sections.
   const map = { where: 'origin', what: 'activity', who: 'crew', when: 'startDate' };
+  var hiddenSections = [];
+  if (!tdIsPluginEnabled('activities')) hiddenSections.push('what');
+  if (!tdIsPluginEnabled('adventureTeam')) hiddenSections.push('who');
   for (const sec in map) {
     if (!Object.prototype.hasOwnProperty.call(map, sec)) continue;
+    if (hiddenSections.indexOf(sec) !== -1) continue;
     const badge = canvasEl.querySelector('[data-badge="' + sec + '"]');
     if (badge) {
       const on = !!filled[map[sec]];
@@ -1876,7 +2067,7 @@ function tdRefreshCompletion(canvasEl, state) {
   }
   // Progress bar + count.
   const complete = tdRequiredComplete(state);
-  const total = REQUIRED_FIELDS.length;
+  const total = tdGetActiveRequiredFields().length;
   const pct = (complete / total) * 100;
   const allDone = complete >= total;
   const bar = canvasEl.querySelector('#td-progress-bar');
@@ -2022,7 +2213,7 @@ function tdRefreshReadinessRing(canvasEl, state) {
   var leadEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-lead"]');
   var subEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-sub"]');
 
-  var total = REQUIRED_FIELDS.length; // 5
+  var total = tdGetActiveRequiredFields().length; // dynamic
   var complete = tdRequiredComplete(state);
   var pct = Math.round((complete / total) * 100);
 
@@ -2237,22 +2428,32 @@ function tdRefreshTripSummary(rootEl, state, prefix) {
     return state.startDate ? tdFormatDate(state.startDate) : '';
   }
   // Field list — order matches the SUMMARY_TEMPLATE rows so the row order
-  // on both surfaces is identical.
+  // on both surfaces is identical. Filter out fields whose plugin is
+  // disabled so hidden sections don't count as incomplete.
+  var hiddenFields = [];
+  if (!tdIsPluginEnabled('activities')) hiddenFields.push('activity');
+  if (!tdIsPluginEnabled('adventureTeam')) hiddenFields.push('crew');
   var fields = [
     { key: 'origin',      val: state.origin || '',                optional: false },
     { key: 'destination', val: state.destination || '',            optional: true  },
     { key: 'activity',    val: fmtActivity(),                      optional: false },
     { key: 'crew',        val: state.crew
-                            ? (state.crew.charAt(0).toUpperCase() + state.crew.slice(1))
-                            : '',                                  optional: false },
+                             ? (state.crew.charAt(0).toUpperCase() + state.crew.slice(1))
+                             : '',                                  optional: false },
     { key: 'start',       val: fmtStart(),                         optional: false },
     { key: 'duration',    val: fmtDuration(),                      optional: false },
     { key: 'forecast',    val: fmtForecast(),                      optional: false },
   ];
   for (var i = 0; i < fields.length; i++) {
     var field = fields[i];
+    if (hiddenFields.indexOf(field.key) !== -1) {
+      var hiddenEl = rootEl.querySelector('[data-bind="' + prefix + field.key + '"]');
+      if (hiddenEl && hiddenEl.parentNode) hiddenEl.parentNode.style.display = 'none';
+      continue;
+    }
     var el = rootEl.querySelector('[data-bind="' + prefix + field.key + '"]');
     if (!el) continue; // root might not host this surface — silently skip
+    if (el.parentNode) el.parentNode.style.display = '';
     var parent = (el.parentNode && el.parentNode.classList) ? el.parentNode : null;
     if (parent) {
       parent.classList.remove('complete', 'incomplete');
@@ -2786,18 +2987,18 @@ function tdRequestLocation(canvasEl, field) {
             window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
               .then(function (name) {
                 if (name && typeof name === 'string') {
-                  tdSetField(canvasEl, field, name);
+                  tdSetField(el, field, name);
                 } else {
                   // RPC returned empty — fall through to formatted coords.
-                  tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+                  tdSetField(el, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
                 }
               })
               .catch(function () {
                 // RPC failed — use formatted coords as fallback.
-                tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+                tdSetField(el, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
               });
           } else {
-            tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+            tdSetField(el, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
           }
         },
         function () {
@@ -2838,13 +3039,13 @@ function tdOpenMapLocationPicker(canvasEl, field) {
       window.API.rpc('reverseGeocode', { lat: center.lat, lon: center.lon })
         .then(function (name) {
           if (name && typeof name === 'string') {
-            tdSetField(canvasEl, field, name);
+            tdSetField(el, field, name);
           } else {
-            tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+            tdSetField(el, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
           }
         })
         .catch(function () {
-          tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+          tdSetField(el, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
         });
     } else {
       tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));

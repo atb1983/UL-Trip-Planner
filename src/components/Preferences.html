@@ -312,6 +312,21 @@
     `;
   }
 
+  /**
+   * Resolve a plugin's icon using the same canonical tab→icon map as the
+   * sidebar rail. When a plugin has dashboard sidebar entries, use the
+   * first tab's canonical icon from _ICON_FOR_TAB. Falls back to the
+   * plugin's own icon for plugins that don't surface in the rail.
+   */
+  function resolvePrefPluginIcon(p) {
+    var iconMap = (typeof window !== 'undefined' && window._ICON_FOR_TAB) || {};
+    var sidebar = (p && p.surfaces && p.surfaces.sidebar) || [];
+    for (var i = 0; i < sidebar.length; i++) {
+      if (iconMap[sidebar[i].tab]) return iconMap[sidebar[i].tab];
+    }
+    return (p && p.icon) || '📌';
+  }
+
   function renderPluginCard(p, tier, userApiKeys) {
     const userPro = isUserPro();
     const stored = localStorage.getItem(`plugin_${p.id}`);
@@ -408,7 +423,7 @@
     if (isProLocked) wrapStyle = 'opacity: 0.55;';
     else if (isKeyMissing) wrapStyle = 'background: rgba(245,158,11,0.05); border: 1px dashed rgba(245,158,11,0.4);';
     return renderPrefTile({
-      icon: p.icon,
+      icon: resolvePrefPluginIcon(p),
       title: p.label,
       badgeHtml: badgeHtml,
       desc: p.desc,

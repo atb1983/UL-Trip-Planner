@@ -37,9 +37,6 @@
         '<span class="w-emoji" aria-hidden="true">💡</span>'+
         '<span class="w-title" id="mt-widget-title" data-i18n="dashboard.widget.missionTips.title">Trail Tips</span>'+
         '<span class="w-meta" data-bind="mt-counter">1 / 10</span>'+
-        '<span class="widget-actions">'+
-          '<button type="button" class="widget-action-btn" id="mt-next-btn" aria-label="Next tip" title="Next tip">\u2192</button>'+
-        '</span>'+
       '</div>'+
       '<div class="mt-body" data-bind="mt-body" style="display:flex;gap:10px;align-items:flex-start;min-height:60px;">'+
         '<span class="mt-emoji" data-bind="mt-emoji" style="font-size:28px;flex-shrink:0;line-height:1.2;">🎒</span>'+
@@ -138,17 +135,6 @@
     if (container) {
       container.addEventListener('mouseenter', function () { paused = true; });
       container.addEventListener('mouseleave', function () { paused = false; });
-    }
-
-    // Next button
-    var nextBtn = slotEl.querySelector('#mt-next-btn');
-    if (nextBtn && typeof nextBtn.addEventListener === 'function') {
-      nextBtn.addEventListener('click', function () {
-        showTip(currentIdx + 1);
-        // Reset interval
-        if (intervalId) { clearInterval(intervalId); }
-        intervalId = setInterval(nextTip, 8000);
-      });
     }
 
     // Clean up interval on unmount by storing ref
