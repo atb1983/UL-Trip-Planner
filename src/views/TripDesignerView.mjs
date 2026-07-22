@@ -61,6 +61,7 @@ var HEADER_TEMPLATE = `
       <h1 id="td-title" data-i18n="designer.header.title">PLAN YOUR NEXT ADVENTURE</h1>
       <div class="sub">
         <span data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</span>
+        <span class="td-wx-chip" id="td-wx-chip" hidden aria-hidden="true">🌤️ Live</span>
       </div>
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
     </div>
@@ -282,8 +283,7 @@ var WHO_TEMPLATE = `
   </section>
   `;
 
-// Section 5 — Conditions (removed).
-var CONDITIONS_TEMPLATE = '';
+
 
 // ─── P3.2 Inspector templates ────────────────────────────────────────────
 // The inspector mounts into #shell-inspector via globalRightInspector.
@@ -467,7 +467,7 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
       <span class="emoji" aria-hidden="true">📋</span>
       <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
     </div>
-    <span class="ic" data-bind="canvas-summary-counter">0/5 REQ'D · 1 OPTIONAL</span>
+    <span class="ic" data-bind="canvas-summary-counter">0/5 required</span>
   </div>
   <div class="td-readiness" id="td-readiness-ring">
     <div class="td-ring"><span class="rv"><b data-bind="canvas-ring-count">0</b><span class="rl" data-bind="canvas-ring-label">/ 5 set</span></span></div>
@@ -1036,8 +1036,6 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdWireWhat(canvasEl);
   tdWireWho(canvasEl);
   tdWireWhen(canvasEl);
-  tdWireConditions(canvasEl);
-
   // Wire Trip Summary row clicks (tap to expand form sections).
   tdWireSummaryRowClicks(canvasEl);
 
@@ -1608,16 +1606,16 @@ function tdRenderCrewMembers(canvasEl) {
     var weight = m.weight || 70;
     var emoji = m.emoji || (m.name ? m.name.charAt(0).toUpperCase() : '?');
 
-    html += '<div class="crew-member ' + (isSelected ? 'selected' : '') + '" role="button" aria-pressed="' + (isSelected ? 'true' : 'false') + '" tabindex="0" data-id="' + id + '" aria-label="' + m.name + ' - ' + weight + 'kg" style="display: inline-flex; flex-direction: column; align-items: center; cursor: pointer; margin-right: 12px; position: relative;">'
-      + '<div class="avatar" style="width: 40px; height: 40px; border-radius: 50%; background: ' + bg + '; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; border: 2px solid ' + (isSelected ? 'var(--td-accent-purple, #a78bfa)' : 'transparent') + '; transition: all 0.2s;">' + emoji + '</div>'
-      + '<div class="name" style="font-size: 11px; margin-top: 4px; font-weight: 700; color: ' + (isSelected ? '#fff' : 'var(--text-secondary, #94a3b8)') + '">' + m.name + '</div>'
-      + '<div class="weight" style="font-size: 9px; color: var(--text-tertiary, #64748b); font-family: monospace;">' + weight + 'kg</div>'
-      + (isSelected ? '<div class="check" style="position: absolute; top: -4px; right: -4px; background: var(--td-accent-purple, #a78bfa); color: #000; font-size: 8px; font-weight: 900; border-radius: 50%; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center;">✓</div>' : '')
+    html += '<div class="crew-member ' + (isSelected ? 'selected' : '') + '" role="button" aria-pressed="' + (isSelected ? 'true' : 'false') + '" tabindex="0" data-id="' + id + '" aria-label="' + m.name + ' - ' + weight + 'kg">'
+      + '<div class="avatar" style="background: ' + bg + ';">' + emoji + '</div>'
+      + '<div class="name">' + m.name + '</div>'
+      + '<div class="weight">' + weight + 'kg</div>'
+      + (isSelected ? '<div class="check">✓</div>' : '')
       + '</div>';
   }
-  html += '<div class="crew-member" role="button" aria-pressed="false" tabindex="0" aria-label="Add person or pet companion" id="td-add-crew-member" style="display: inline-flex; flex-direction: column; align-items: center; cursor: pointer;">'
-    + '<div class="avatar" style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.05); border: 1px dashed rgba(255,255,255,0.2); color: var(--text-secondary, #94a3b8); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px;">+</div>'
-    + '<div class="name" style="font-size: 11px; margin-top: 4px; font-weight: 700; color: var(--text-secondary, #94a3b8)">Add</div>'
+  html += '<div class="crew-member crew-add" role="button" aria-pressed="false" tabindex="0" aria-label="Add person or pet companion" id="td-add-crew-member">'
+    + '<div class="avatar">+</div>'
+    + '<div class="name">Add</div>'
     + '</div>';
 
   container.innerHTML = html;
@@ -1667,27 +1665,26 @@ function tdWireWho(canvasEl) {
 function tdSetupAiModal(canvasEl) {
   // ── Build the modal body HTML inline (2×2 mood grid + Generate CTA) ──
   var bodyHtml = '' +
-    '<style>.ai-smc-option:hover{background:rgba(255,255,255,0.08)!important;border-color:rgba(255,255,255,0.2)!important;}.ai-smc-option.selected{background:rgba(167,139,250,0.25)!important;border-color:#a78bfa!important;box-shadow:0 0 12px rgba(167,139,250,0.3);}.ai-smc-generate:not(:disabled):hover{filter:brightness(1.1);transform:translateY(-1px);}</style>' +
-    '<div class="ai-smc-body" style="display:flex;flex-direction:column;gap:20px;">' +
-      '<div style="font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.5;">Pick a mood and we will set up a trip suited to it.</div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
-        '<button type="button" class="ai-smc-option" data-preset="weekend-relax" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:12px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font-size:13px;font-weight:600;font-family:inherit;transition:all 0.2s ease;">' +
-          '<span style="display:block;font-size:18px;margin-bottom:4px;" aria-hidden="true">🏖️</span>A relaxing weekend' +
-        '</button>' +
-        '<button type="button" class="ai-smc-option" data-preset="peak-challenge" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:12px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font-size:13px;font-weight:600;font-family:inherit;transition:all 0.2s ease;">' +
-          '<span style="display:block;font-size:18px;margin-bottom:4px;" aria-hidden="true">⛰️</span>A challenging peak' +
-        '</button>' +
-        '<button type="button" class="ai-smc-option" data-preset="scenic-views" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:12px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font-size:13px;font-weight:600;font-family:inherit;transition:all 0.2s ease;">' +
-          '<span style="display:block;font-size:18px;margin-bottom:4px;" aria-hidden="true">🌄</span>Something with great views' +
-        '</button>' +
-        '<button type="button" class="ai-smc-option" data-preset="multi-day" style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:12px;color:var(--text-primary,#f8fafc);cursor:pointer;text-align:left;font-size:13px;font-weight:600;font-family:inherit;transition:all 0.2s ease;">' +
-          '<span style="display:block;font-size:18px;margin-bottom:4px;" aria-hidden="true">🥾</span>A multi-day trek' +
-        '</button>' +
-      '</div>' +
-      '<button type="button" class="ai-smc-generate" disabled style="align-self:flex-end;padding:10px 20px;font-size:12px;font-weight:700;text-transform:uppercase;border-radius:8px;border:none;cursor:pointer;font-family:inherit;background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 4px 16px rgba(16,185,129,0.35);transition:opacity 0.15s ease;" aria-disabled="true">' +
-        'Generate Trip' +
-      '</button>' +
-    '</div>';
+'<div class="ai-smc-body">' +
+  '<div class="ai-smc-body-desc">Pick a mood and we will set up a trip suited to it.</div>' +
+  '<div class="ai-smc-opt-grid">' +
+    '<button type="button" class="ai-smc-option" data-preset="weekend-relax">' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">🏖️</span>A relaxing weekend' +
+    '</button>' +
+    '<button type="button" class="ai-smc-option" data-preset="peak-challenge">' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">⛰️</span>A challenging peak' +
+    '</button>' +
+    '<button type="button" class="ai-smc-option" data-preset="scenic-views">' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">🌄</span>Something with great views' +
+    '</button>' +
+    '<button type="button" class="ai-smc-option" data-preset="multi-day">' +
+      '<span class="ai-smc-option-emoji" aria-hidden="true">🥾</span>A multi-day trek' +
+    '</button>' +
+  '</div>' +
+  '<button type="button" class="ai-smc-generate" disabled aria-disabled="true">' +
+    'Generate Trip' +
+  '</button>' +
+'</div>';
 
   var overlay = null;
   var selectedPreset = null;
@@ -1722,15 +1719,27 @@ function tdSetupAiModal(canvasEl) {
         // re-mounts don't operate on a stale DOM reference.
         var el = (typeof document !== 'undefined') ? document.getElementById('tripdesigner-view') : null;
         if (!el) return;
+        var history = tdReadTripHistory();
+        // Smarter origin: use the user's home location from localStorage.
+        var homeOrigin = '';
+        try {
+          homeOrigin = (typeof localStorage !== 'undefined' && localStorage.getItem('ul_user_location_name'))
+            || (typeof window !== 'undefined' && window.__userLastLocationName);
+        } catch (_) {}
+        var smartOrigins = {
+          'weekend-relax': homeOrigin || 'Yosemite Valley',
+          'peak-challenge': homeOrigin || 'Mt Whitney',
+          'scenic-views': homeOrigin || 'Lake Tahoe',
+          'multi-day': homeOrigin || 'PCT Section J'
+        };
         var presetData = {
-          'weekend-relax': { origin: 'Yosemite Valley', activity: 'walk', durationDays: 2, crew: 'alex' },
-          'peak-challenge': { origin: 'Mt Whitney', activity: 'hike', durationDays: 1, crew: 'alex,sam' },
-          'scenic-views': { origin: 'Lake Tahoe', activity: 'hike', durationDays: 3, crew: 'alex' },
-          'multi-day': { origin: 'PCT Section J', activity: 'hike', durationDays: 5, crew: 'alex,sam' }
+          'weekend-relax': { origin: smartOrigins['weekend-relax'], activity: 'walk', durationDays: 2, crew: 'alex' },
+          'peak-challenge': { origin: smartOrigins['peak-challenge'], activity: 'hike', durationDays: 1, crew: 'alex,sam' },
+          'scenic-views': { origin: smartOrigins['scenic-views'], activity: 'hike', durationDays: 3, crew: 'alex' },
+          'multi-day': { origin: smartOrigins['multi-day'], activity: 'hike', durationDays: 5, crew: 'alex,sam' }
         }[selectedPreset];
         if (!presetData) return;
 
-        var history = tdReadTripHistory();
         if (history && history.topActivity && ACTIVITY_INTENSITY[history.topActivity]) {
           presetData.activity = history.topActivity;
         }
@@ -1874,9 +1883,7 @@ function tdDurationLabel(days) {
 // Forecast source is always LIVE — no manual picker. This function is a
 // no-op kept for back-compat with the mount wire sequence.
 
-function tdWireConditions(canvasEl) {
-  // Always-LIVE: nothing to wire. forecastSource is set on mount + reset.
-}
+
 
 /**
  * P6.1 DI: Create a WeatherService with the selected provider and store
@@ -2007,10 +2014,10 @@ function tdRefreshTrendsAndChips(canvasEl, state) {
         }
 
         chipsContainer.innerHTML =
-          '<div class="quick-chip" data-type="sun" tabindex="0" role="button" aria-label="Sunlight Info" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 12px; font-size: 11px; color: #fff; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s; margin-right: 8px;">' +
+          '<div class="quick-chip" data-type="sun" tabindex="0" role="button" aria-label="Sunlight Info">' +
             '🌅 <span style="font-weight:700;">Sunlight</span>: ' + fmt(sun.sunrise) + ' - ' + fmt(sun.sunset) +
           '</div>' +
-          '<div class="quick-chip" data-type="temp" tabindex="0" role="button" aria-label="Temperature Info" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 6px 12px; font-size: 11px; color: #fff; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s;">' +
+          '<div class="quick-chip" data-type="temp" tabindex="0" role="button" aria-label="Temperature Info">' +
             '🌡️ <span style="font-weight:700;">Temp Averages</span>: ' + tempText +
           '</div>';
 
@@ -2158,7 +2165,8 @@ function tdRefreshTripPreview(canvasEl, state) {
 function tdRefreshCompletion(canvasEl, state) {
   if (!canvasEl || !state) return;
   tdRefreshTrendsAndChips(canvasEl, state);
-  tdRefreshTripPreview(canvasEl, state);
+  // Trip preview sentence is debounced via tdScheduleInspectorRefresh
+  // to prevent jitter on every keystroke.
   const filled = {
     origin: !!state.origin,
     destination: !!state.destination, // optional — never blocks
@@ -2169,6 +2177,14 @@ function tdRefreshCompletion(canvasEl, state) {
     forecastSource: !!state.forecastSource,
     apikey: tdHasOpenWeatherKey(),
   };
+  // Weather source chip — show when forecast source is live.
+  var wxChip = canvasEl.querySelector('#td-wx-chip');
+  if (wxChip) {
+    var hasWx = !!state.forecastSource;
+    wxChip.hidden = !hasWx;
+    wxChip.setAttribute('aria-hidden', String(!hasWx));
+  }
+
   // Status strip chips. Skip fields whose parent section is hidden
   // (plugin-driven dynamic sections).
   var hiddenFields = [];
@@ -2288,12 +2304,18 @@ function tdInspectorOpen() {
   if (insp.isOpen) return; // already open
   insp.setContent(TD_INSPECTOR_TEMPLATE);
   insp.open();
+  // Hide the canvas-side summary card when inspector is open.
+  var canvasSummary = document.getElementById('td-canvas-summary');
+  if (canvasSummary) { canvasSummary.style.display = 'none'; }
 }
 
 /** Close the inspector panel. */
 function tdInspectorClose() {
   if (typeof window === 'undefined' || !window.globalRightInspector) return;
   window.globalRightInspector.close();
+  // Restore the canvas-side summary card when inspector closes.
+  var canvasSummary = document.getElementById('td-canvas-summary');
+  if (canvasSummary) { canvasSummary.style.display = ''; }
 }
 
 /** Schedule a debounced inspector refresh. Called from every form-change point. */
@@ -2305,6 +2327,7 @@ function tdScheduleInspectorRefresh(canvasEl) {
     // see the trip summary update on the canvas-side card regardless of
     // whether the shell-inspector slot is mounted.
     tdRefreshCanvasSummary(canvasEl);
+    tdRefreshTripPreview(canvasEl, tdGetState());
   }, INSPECTOR_DEBOUNCE_MS);
 }
 
@@ -2408,7 +2431,13 @@ function tdRefreshReadinessRing(canvasEl, state) {
 function tdRefreshCanvasSummary(canvasEl) {
   if (!canvasEl) return;
   if (typeof canvasEl.querySelector !== 'function') return;
-  if (!canvasEl.querySelector('#td-canvas-summary')) return;
+  // Hide canvas-side summary when the inspector panel is open.
+  var canvasSummary = canvasEl.querySelector('#td-canvas-summary');
+  if (canvasSummary) {
+    var inspOpen = (typeof window !== 'undefined' && window.globalRightInspector && window.globalRightInspector.isOpen);
+    canvasSummary.style.display = inspOpen ? 'none' : '';
+  }
+  if (!canvasSummary) return;
   var state = tdGetState();
   tdRefreshTripSummary(canvasEl, state, 'canvas-summary-');
   // PR-TD.4: update readiness ring conic-gradient from completion state.
@@ -2586,7 +2615,7 @@ function tdRefreshInspector(canvasEl) {
     tdRefreshTripSummary(inspRoot, state, 'insp-sum-');
     // Summary counter pill.
     var complete = tdRequiredComplete(state);
-    tdInspSetText(inspRoot, 'insp-summary-counter', complete + '/5 required');
+    tdInspSetText(inspRoot, 'insp-summary-counter', complete + '/' + tdGetActiveRequiredFields().length + ' required');
   }
 
   // NOTE: canvas-side mirror is NOT called here because this function
@@ -2752,10 +2781,7 @@ function tdRefreshTripSummary(rootEl, state, prefix) {
   var counterEl = rootEl.querySelector('[data-bind="' + counterKey + '"]');
   if (counterEl) {
     var done = tdRequiredComplete(state);
-    var suffix = (prefix === 'insp-sum-')
-      ? tdResolveBadgeText('designer.insp.summary.counterSuffix', '/5 required')
-      : tdResolveBadgeText('designer.insp.summary.counterSuffixFull', "/5 REQ'D · 1 OPTIONAL");
-    counterEl.textContent = done + suffix;
+    counterEl.textContent = done + '/' + tdGetActiveRequiredFields().length + ' required';
   }
 }
 
@@ -3204,6 +3230,48 @@ function resetDraft(canvasEl) {
   if (typeof tdApplyI18n === 'function') tdApplyI18n(canvasEl);
 }
 
+// ─── Reset confirm helpers ───────────────────────────────────────────────
+
+/** Show a cancel link next to the reset button during confirm mode. */
+function tdShowResetCancel(btn) {
+  tdClearResetCancel(btn); // remove any stale cancel element
+  var cancel = document.createElement('span');
+  cancel.className = 'td-reset-cancel';
+  cancel.setAttribute('data-td-reset-cancel', '1');
+  cancel.textContent = ' \u00d7 Cancel';
+  cancel.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    tdClearResetConfirm(btn);
+  });
+  btn.parentNode && btn.parentNode.insertBefore(cancel, btn.nextSibling);
+}
+
+/** Revert the reset button to normal state and clean up timer + cancel link. */
+function tdClearResetConfirm(btn) {
+  if (!btn) return;
+  if (btn._tdResetConfirmTimer) { clearTimeout(btn._tdResetConfirmTimer); btn._tdResetConfirmTimer = null; }
+  btn.classList.remove('confirm-mode');
+  btn.removeAttribute('data-confirm-i18n');
+  if (btn.dataset) btn.dataset.tdResetConfirming = '0';
+  btn.textContent = (function () {
+    if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict['designer.action.reset']) {
+      var dict = window.i18nDict['designer.action.reset'];
+      var locale = (typeof window !== 'undefined' && window.i18nCurrentLocale) ? window.i18nCurrentLocale : 'en';
+      if (locale === 'es' && dict.es) return dict.es;
+      if (dict.en) return dict.en;
+    }
+    return '\u21BB Reset';
+  })();
+  tdClearResetCancel(btn);
+}
+
+/** Remove any cancel link adjacent to the reset button. */
+function tdClearResetCancel(btn) {
+  if (!btn || !btn.parentNode) return;
+  var existing = btn.parentNode.querySelector('[data-td-reset-cancel]');
+  if (existing) existing.parentNode.removeChild(existing);
+}
+
 // handleResetClick(canvasEl, btn)
 // 2-step confirm UX. Mutates `btn` directly: adds .confirm-mode (amber border),
 // swaps label to the warn text, sets a 4s timer that reverts on timeout.
@@ -3230,11 +3298,7 @@ function handleResetClick(canvasEl, btn) {
   }
   if (btn.dataset && btn.dataset.tdResetConfirming === '1') {
     if (btn._tdResetConfirmTimer) clearTimeout(btn._tdResetConfirmTimer);
-    btn._tdResetConfirmTimer = null;
-    btn.classList.remove('confirm-mode');
-    btn.removeAttribute('data-confirm-i18n');
-    if (btn.dataset) btn.dataset.tdResetConfirming = '0';
-    btn.textContent = readI18n('designer.action.reset', '\u21BB Reset');
+    tdClearResetConfirm(btn);
     resetDraft(canvasEl);
     return;
   }
@@ -3243,13 +3307,13 @@ function handleResetClick(canvasEl, btn) {
   btn.setAttribute('data-confirm-i18n', 'designer.action.reset.confirm');
   if (btn.dataset) btn.dataset.tdResetConfirming = '1';
   btn.textContent = readI18n('designer.action.reset.confirm', RESET_CONFIRM_LABEL_FALLBACK);
+
+  // Show a cancel link next to the confirm button.
+  tdShowResetCancel(btn);
+
   btn._tdResetConfirmTimer = setTimeout(function () {
     if (!btn.isConnected) return; // Q7: orphan-timer safety
-    btn.classList.remove('confirm-mode');
-    btn.removeAttribute('data-confirm-i18n');
-    if (btn.dataset) btn.dataset.tdResetConfirming = '0';
-    btn.textContent = readI18n('designer.action.reset', '\u21BB Reset');
-    btn._tdResetConfirmTimer = null;
+    tdClearResetConfirm(btn);
   }, RESET_CONFIRM_WINDOW_MS);
 }
 
