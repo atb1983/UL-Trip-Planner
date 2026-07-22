@@ -2953,55 +2953,9 @@ function atGetLocale() {
 }
 
 // ── AT-35: Toast notification system ────────────────────────────────────
-// Lightweight toast notification that creates a floating container and
-// auto-dismisses after 4 seconds. Supports multiple simultaneous toasts.
-// Exposed as window.globalShowToast(title, message, options?).
-function globalShowToast(title, message, options) {
-  if (typeof document === 'undefined') return;
-  options = options || {};
-  var duration = (typeof options.duration === 'number') ? options.duration : 4000;
-  var variant = options.variant || 'default'; // 'default' | 'success' | 'warning' | 'error'
-  try {
-    var container = document.getElementById('at-toast-container');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'at-toast-container';
-      container.className = 'at-toast-container';
-      container.setAttribute('aria-live', 'polite');
-      container.setAttribute('aria-atomic', 'false');
-      document.body.appendChild(container);
-    }
-    var toast = document.createElement('div');
-    toast.className = 'at-toast at-toast-' + variant;
-    toast.setAttribute('role', 'status');
-    var iconMap = { success: '✓', warning: '⚠', error: '✖', default: 'ℹ' };
-    var icon = iconMap[variant] || iconMap.default;
-    toast.innerHTML = '<span class="at-toast-icon" aria-hidden="true">' + icon + '</span>' +
-      '<span class="at-toast-body"><span class="at-toast-title">' + String(title || '') + '</span>' +
-      '<span class="at-toast-msg">' + String(message || '') + '</span></span>' +
-      '<button type="button" class="at-toast-close" aria-label="Dismiss">\u2716</button>';
-    container.appendChild(toast);
-    // Animate in on next frame
-    requestAnimationFrame(function () { toast.classList.add('show'); });
-    // Close button
-    var closeBtn = toast.querySelector('.at-toast-close');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', function () { dismiss(toast); });
-    }
-    // Auto-dismiss
-    var timer = setTimeout(function () { dismiss(toast); }, duration);
-    // Pause timer on hover
-    toast.addEventListener('mouseenter', function () { clearTimeout(timer); });
-    toast.addEventListener('mouseleave', function () {
-      timer = setTimeout(function () { dismiss(toast); }, duration);
-    });
-    function dismiss(el) {
-      el.classList.remove('show');
-      el.classList.add('hide');
-      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
-    }
-  } catch (_) { /* best-effort */ }
-}
+// Canonical implementation lives in src/utils/GlobalCore.html.
+// All callers in this file use window.globalShowToast(title, message, {variant, duration})
+// which GlobalCore now maps to its native (message, type, duration) contract.
 
 // ── AT-35: Quick add note from overview ───────────────────────────────
 // Accepts text + optional mood, saves to the journal notes store, and

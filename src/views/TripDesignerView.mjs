@@ -540,6 +540,11 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="td-env-label" data-i18n="designer.env.temp">Avg Temp</span>
       <span class="td-env-val" data-bind="env-temp">—</span>
     </div>
+    <div class="td-env-row">
+      <span class="td-env-icon" aria-hidden="true">🌬️</span>
+      <span class="td-env-label" data-i18n="designer.env.wind">Wind</span>
+      <span class="td-env-val" data-bind="env-wind">—</span>
+    </div>
   </div>
 </div>
 `;
@@ -1793,7 +1798,7 @@ function tdWireWhen(canvasEl) {
           iso = startInput.min;
         }
         if (startInput) startInput.value = iso;
-        tdSetField(el, 'startDate', iso);
+        tdSetField(canvasEl, 'startDate', iso);
         tdRefreshDateHint(canvasEl, iso);
         // Toggle active chip.
         for (var dj = 0; dj < datePresets.length; dj++) datePresets[dj].classList.remove('active');
@@ -2512,14 +2517,24 @@ function tdRefreshEnvironmentPreview(canvasEl, state) {
     setText('env-daylight', '\u2014');
   }
 
-  // Temperature — read from the last weather fetch (stored by tdFetchRealForecast).
+  // Temperature + wind — read from the last weather fetch.
   var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
-  if (wx && typeof wx.temp === 'number') {
+  var hasReal = !!(wx && typeof wx.temp === 'number');
+  if (hasReal) {
     var hi = Math.round(wx.temp + 5);
     var lo = Math.round(wx.temp - 8);
     setText('env-temp', lo + '°–' + hi + '°C');
   } else {
     setText('env-temp', '\u2014');
+  }
+  if (wx && typeof wx.wind === 'number') {
+    setText('env-wind', Math.round(wx.wind) + ' km/h');
+  } else {
+    setText('env-wind', '\u2014');
+  }
+  // Fade-in data rows when real weather arrives.
+  if (hasReal) {
+    card.classList.add('td-env-loaded');
   }
 }
 
@@ -2747,6 +2762,11 @@ function tdFetchRealForecast(inspRoot, state) {
   if (!state.origin) return;
   // Reset the fetched flag so tests can poll it.
   window.__tdForecastFetched = false;
+  // Clear stale weather data so env card resets to "—" while fetching
+  // for the new location.
+  window.__tdLastWeatherData = null;
+  var envCard = (typeof document !== 'undefined') ? document.querySelector('#td-canvas-env') : null;
+  if (envCard) { envCard.classList.remove('td-env-loaded'); tdRefreshEnvironmentPreview(null, state); }
   // Guard: API must be available (not all envs have the RPC bridge).
   if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
     window.__tdForecastFetched = true;
