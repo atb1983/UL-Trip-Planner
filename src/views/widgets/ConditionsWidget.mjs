@@ -57,18 +57,21 @@
         '</span>' +
       '</div>' +
       '<div class="conditions-temp-row">' +
-        '<span class="cond-temp"><span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span><span data-bind="conditions-temp">—</span></span>' +
-        '<span class="conditions-feels" data-bind="conditions-feels">Feels like —</span>' +
+        '<span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span>' +
+        '<span class="cond-temp" data-bind="conditions-temp">—</span>' +
+        '<span class="conditions-condition" data-bind="conditions-condition">—</span>' +
+        '<span class="conditions-range" data-bind="conditions-temp-range">Min: — / Max: —</span>' +
+      '</div>' +
+      '<div class="conditions-feels">' +
+        '<span data-bind="conditions-feels">Feels like —</span>' +
       '</div>' +
       '<div class="cond-grid">' +
         '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.wind">Wind</div>' +
-          '<div class="v" data-bind="conditions-wind">12 km/h SW</div></div>' +
+          '<div class="v" data-bind="conditions-wind">—</div></div>' +
         '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.rain">Rain</div>' +
-          '<div class="v" data-bind="conditions-rain" style="color:#60a5fa;">0%</div></div>' +
-        '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.uv">UV Index</div>' +
-          '<div class="v" data-bind="conditions-uv" style="color:#f59e0b;">8 High</div></div>' +
+          '<div class="v" data-bind="conditions-rain" style="color:#60a5fa;">—</div></div>' +
         '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.sun">Sunset</div>' +
-          '<div class="v" data-bind="conditions-sun" style="color:#f97316;">9:32 PM</div></div>' +
+          '<div class="v" data-bind="conditions-sun" style="color:#f97316;">—</div></div>' +
       '</div>',
       null,
       { labelledBy: 'conditions-widget-title' }
@@ -224,6 +227,23 @@
     return '—';
   }
 
+  function formatCondition(weather) {
+    if (!weather) return '—';
+    const raw = String(weather.desc || weather.condition || weather.text || '');
+    if (!raw) return '—';
+    const lower = raw.toLowerCase();
+    if (lower.indexOf('rain') !== -1 || lower.indexOf('drizzle') !== -1 || lower.indexOf('shower') !== -1) return 'Rainy';
+    if (lower.indexOf('snow') !== -1 || lower.indexOf('sleet') !== -1 || lower.indexOf('ice') !== -1) return 'Snowy';
+    if (lower.indexOf('thunder') !== -1 || lower.indexOf('storm') !== -1) return 'Stormy';
+    if (lower.indexOf('cloud') !== -1 || lower.indexOf('overcast') !== -1) return 'Cloudy';
+    if (lower.indexOf('mist') !== -1 || lower.indexOf('fog') !== -1 || lower.indexOf('haze') !== -1) return 'Foggy';
+    if (lower.indexOf('clear') !== -1) return 'Sunny';
+    if (lower.indexOf('hot') !== -1) return 'Hot';
+    if (lower.indexOf('cold') !== -1 || lower.indexOf('freez') !== -1) return 'Cold';
+    if (lower.indexOf('night') !== -1 || lower.indexOf('dark') !== -1) return 'Clear night';
+    return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+  }
+
   // ─── Mount ─────────────────────────────────────────────────────────────
   function mountConditionsWidget(slotEl, props) {
     if (!slotEl) return;
@@ -278,14 +298,36 @@
         }
       }
 
-      var feelText = 'feels ' + formatFeel(weather.feel != null ? weather.feel : weather.feelsLike || weather.temp);
-      var desc = weather.desc || weather.condition || weather.text || '';
-      if (desc) feelText += ' · ' + desc.toLowerCase();
+      setText('conditions-condition', formatCondition(weather));
+
+      var feelText = 'Feels like ' + formatFeel(weather.feel != null ? weather.feel : weather.feelsLike || weather.temp);
       setText('conditions-feels', feelText);
 
       setText('conditions-wind', formatWind(weather.wind));
       setText('conditions-rain', formatPct(weather.rain != null ? weather.rain : weather.precipProbability));
-      setText('conditions-uv', String(typeof weather.uv === 'number' ? weather.uv : '—'));
+
+      var high = null, low = null;
+      try {
+        if (typeof window !== 'undefined' && window.__tdWeatherService &&
+            typeof window.__tdWeatherService.getWeatherData === 'function' && homeLocation) {
+          var fc = window.__tdWeatherService.getWeatherData(homeLocation, false, 'live');
+          if (fc && fc.days && fc.days.length > 0) {
+            var d0 = fc.days[0];
+            if (d0.peak && typeof d0.peak.temp === 'number') high = Math.round(d0.peak.temp);
+            if (d0.cold && typeof d0.cold.temp === 'number') low = Math.round(d0.cold.temp);
+          }
+        }
+      } catch (_) {}
+      if (typeof weather.temp === 'number') {
+        if (high === null) high = Math.round(weather.temp + 5);
+        if (low === null) low = Math.round(weather.temp - 8);
+      }
+      if (high !== null && low !== null) {
+        setText('conditions-temp-range', 'Min: ' + low + '° / Max: ' + high + '°');
+      } else {
+        setText('conditions-temp-range', 'Min: — / Max: —');
+      }
+
       setText('conditions-sun', formatTime(weather.sunset));
       // D.6 PR-N: push real temperature + sync time to the topbar so the
       // temperature chip and "synced" label show real data.

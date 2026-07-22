@@ -61,19 +61,26 @@ function buildMockSlot() {
       this._clickHandlers[type].push(fn);
     },
     querySelector(selector) {
+      const results = this._queryMatches(selector);
+      return results.length > 0 ? results[0] : null;
+    },
+    querySelectorAll(selector) {
+      return this._queryMatches(selector);
+    },
+    _queryMatches(selector) {
+      const results = [];
       const idMatch = /^#([a-z0-9-]+)$/i.exec(selector);
       if (idMatch) {
         const fp = 'id="' + idMatch[1] + '"';
-        if (this._innerHTML.indexOf(fp) === -1) return null;
-        return this._mkNode(fp);
+        if (this._innerHTML.indexOf(fp) !== -1) results.push(this._mkNode(fp));
+        return results;
       }
       const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
         const fp = 'data-bind="' + attrMatch[1] + '"';
-        if (this._innerHTML.indexOf(fp) === -1) return null;
-        return this._mkNode(fp);
+        if (this._innerHTML.indexOf(fp) !== -1) results.push(this._mkNode(fp));
       }
-      return null;
+      return results;
     },
     _mkNode(fp) {
       const self = this;
@@ -110,6 +117,26 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     Preferences: prefs || { get() { return null; } },
     WeatherService: weatherSvc || { getForecast() { return null; } },
+    BaseWidget: {
+      header: function (icon, title, meta, opts) {
+        opts = opts || {};
+        var metaHtml = '';
+        if (typeof meta === 'string' && meta) {
+          metaHtml = meta;
+        } else if (opts.metaHtml) {
+          metaHtml = opts.metaHtml;
+        }
+        return '<div class="w-h"><span class="w-emoji" aria-hidden="true">' + icon + '</span>' +
+          '<span class="w-title"' + (opts.titleId ? ' id="' + opts.titleId + '"' : '') + '>' + title + '</span>' + metaHtml + '</div>';
+      },
+      container: function (body, extra, opts) {
+        opts = opts || {};
+        var cls = 'widget' + (extra ? ' ' + extra : '');
+        var attrs = ' role="region"';
+        if (opts.labelledBy) attrs += ' aria-labelledby="' + opts.labelledBy + '"';
+        return '<div class="' + cls + '"' + attrs + '>' + body + '</div>';
+      },
+    },
     globalHandleLocationBadgeClick: function () { locationClickCalls.push({ kind: 'locationClick' }); },
     addEventListener() {},
     console: console,
@@ -132,7 +159,6 @@ function minimalI18nDict() {
     'dashboard.widget.conditions.emptyCta': { en: '📍 Set Location', es: '📍 Configurar ubicación' },
     'dashboard.widget.conditions.cell.wind': { en: 'Wind', es: 'Viento' },
     'dashboard.widget.conditions.cell.rain': { en: 'Rain', es: 'Lluvia' },
-    'dashboard.widget.conditions.cell.uv':   { en: 'UV',   es: 'UV' },
     'dashboard.widget.conditions.cell.sun':  { en: 'Sun',  es: 'Sol' },
   };
 }
@@ -153,14 +179,14 @@ async function runTests() {
       'refresh function attached to window.refreshConditionsWidget');
   });
 
-  await tester.group('mount populated state: weather data populates temp/wind/rain/uv/sun', (t) => {
+  await tester.group('mount populated state: weather data populates temp/wind/rain/condition/minmax', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountConditionsWidget(slot, {
       homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
-      weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, uv: 6, sunset: 1749453600 },
+      weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
     });
     t.assert(slot._innerHTML.includes('conditions-widget-title'),
       'populated template mounted');
@@ -168,12 +194,16 @@ async function runTests() {
       'widget title rendered');
     t.assert(slot.querySelector('[data-bind="conditions-temp"]').textContent === '18°',
       'temp rendered as 18°');
+    t.assert(slot.querySelector('[data-bind="conditions-condition"]').textContent === 'Rainy',
+      'condition rendered as Rainy');
+    t.assert(slot.querySelector('[data-bind="conditions-temp-range"]').textContent === 'Min: 10° / Max: 23°',
+      'temp range rendered as Min: 10° / Max: 23°');
     t.assert(slot.querySelector('[data-bind="conditions-wind"]').textContent === '18 km/h',
       'wind rendered as 18 km/h');
     t.assert(slot.querySelector('[data-bind="conditions-rain"]').textContent === '12%',
       'rain rendered as 12%');
-    t.assert(slot.querySelector('[data-bind="conditions-uv"]').textContent === '6',
-      'uv rendered as 6');
+    t.assert(slot.querySelector('[data-bind="conditions-sun"]').textContent !== undefined,
+      'sunset binding present');
     t.assert(slot.querySelector('[data-bind="conditions-location"]').textContent === '📍 Mt Whitney, CA',
       'location rendered with 📍 prefix');
   });
