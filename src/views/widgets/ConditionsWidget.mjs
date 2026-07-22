@@ -43,13 +43,12 @@
   // Both use the shared .widget / .w-h classes from DashboardView.html.
   // The populated template relies on existing .cond-* CSS (cond-cell, .k, .v)
   // and is deliberately compact — no sparkline SVG, tighter padding.
-  const POPULATED_TEMPLATE =
-    '<div class="widget" role="region" aria-labelledby="conditions-widget-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">🌡️</span>' +
-        '<span class="w-title" id="conditions-widget-title" data-i18n="dashboard.widget.conditions.title">Today\'s Conditions</span>' +
-        '<span class="w-meta" data-bind="conditions-location">📍 —</span>' +
-      '</div>' +
+  const POPULATED_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('🌡️', 'Today\'s Conditions',
+      '<span data-bind="conditions-location">📍 —</span>',
+      { titleId: 'conditions-widget-title' });
+    return window.BaseWidget.container(
+      h +
       '<div class="conditions-temp-row">' +
         '<span class="cond-temp"><span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span><span data-bind="conditions-temp">—</span></span>' +
         '<span class="conditions-feels" data-bind="conditions-feels">Feels like —</span>' +
@@ -63,23 +62,27 @@
           '<div class="v" data-bind="conditions-uv" style="color:#f59e0b;">8 High</div></div>' +
         '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.sun">Sunset</div>' +
           '<div class="v" data-bind="conditions-sun" style="color:#f97316;">9:32 PM</div></div>' +
-      '</div>' +
-    '</div>';
+      '</div>',
+      null,
+      { labelledBy: 'conditions-widget-title' }
+    );
+  })();
 
-  const EMPTY_TEMPLATE =
-    '<div class="widget" role="region" aria-labelledby="conditions-empty-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">📍</span>' +
-        '<span class="w-title" id="conditions-empty-title" data-i18n="dashboard.widget.conditions.title">Today\'s Conditions</span>' +
-      '</div>' +
+  const EMPTY_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('📍', 'Today\'s Conditions', null, { titleId: 'conditions-empty-title' });
+    return window.BaseWidget.container(
+      h +
       '<div class="conditions-empty-body">' +
         '<p class="conditions-empty-text" data-i18n="dashboard.widget.conditions.empty">Set your home location to see live weather</p>' +
         '<button type="button" class="dashboard-qa-btn" id="conditions-set-location-btn" ' +
                 'aria-label="Set home location to enable weather conditions">' +
           '<span data-i18n="dashboard.widget.conditions.emptyCta">📍 Set Location</span>' +
         '</button>' +
-      '</div>' +
-    '</div>';
+      '</div>',
+      null,
+      { labelledBy: 'conditions-empty-title' }
+    );
+  })();
 
   // ─── i18n walker (flat-only, mirrors DashboardView.applyI18n) ──────────
   function applyI18n(rootHtml, locale) {

@@ -1197,6 +1197,8 @@
         [data-widget] slot via WidgetRegistry.mountSlots(). Order matters:
         WidgetRegistry.mjs must load FIRST so widget register() calls find
         window.WidgetRegistry. */   <?!= include('src/views/widgets/WidgetRegistry.mjs'); ?>
+    /* P2.1: BaseWidget helper — loaded BEFORE any widget that uses it
+       so window.BaseWidget is available at mount time. */ <?!= include('src/views/widgets/BaseWidget.mjs'); ?>
     <?!= include('src/views/widgets/WidgetActionMenu.mjs'); ?>
     <?!= include('src/views/widgets/ConditionsWidget.mjs'); ?>
     <?!= include('src/views/widgets/SkylineWidget.mjs'); ?>

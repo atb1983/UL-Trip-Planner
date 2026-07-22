@@ -31,41 +31,37 @@
   'use strict';
 
   // ─── Templates ────────────────────────────────────────────────────────
-  var EMPTY_TEMPLATE =
-    '<div class="widget last-adventure-widget empty" role="region" aria-labelledby="last-adventure-widget-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">'+
-        '<div style="display:flex;align-items:center;gap:8px;">'+
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🤾</span>'+
-          '<span class="w-title" id="last-adventure-widget-title" data-i18n="dashboard.widget.lastAdventure.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Last Adventure</span>'+
-        '</div>'+
-        '<span class="w-meta" style="font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);background:rgba(255,255,255,0.06);padding:2px 7px;border-radius:999px;">None</span>'+
-      '</div>'+
-      '<div style="text-align:center;padding:10px 4px 4px;">'+
+  var EMPTY_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('🤾', 'Last Adventure', 'None', { titleId: 'last-adventure-widget-title' });
+    return window.BaseWidget.container(
+      h + '<div class="widget-body" style="text-align:center;padding:10px 4px 4px;">'+
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🏔️</div>'+
         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:6px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.lastAdventure.empty">Your first adventure awaits.</div>'+
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:12px;" data-i18n="dashboard.widget.lastAdventure.emptyDesc">Plan your first trip and start exploring the outdoors.</div>'+
-        '<button id="last-adventure-empty-cta" type="button" style="background:linear-gradient(135deg, var(--accent,#06b6d4), #3b82f6);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;transition:all 0.15s;font-family:inherit;box-shadow:0 4px 12px rgba(6,182,212,0.25);">🚀 Plan Trip →</button>'+
-      '</div>'+
-    '</div>';
+        '<button id="last-adventure-empty-cta" type="button" class="widget-cta" style="font-size:12px;">🚀 Plan Trip →</button>'+
+      '</div>',
+      'last-adventure-widget empty',
+      { labelledBy: 'last-adventure-widget-title' }
+    );
+  })();
 
-  var POPULATED_TEMPLATE =
-    '<div class="widget last-adventure-widget" role="region" aria-labelledby="last-adventure-widget-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);cursor:pointer;" onclick="window.globalShowPanel && window.globalShowPanel(\'journal\')">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
-        '<div style="display:flex;align-items:center;gap:8px;">'+
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🤾</span>'+
-          '<span class="w-title" id="last-adventure-widget-title" data-i18n="dashboard.widget.lastAdventure.title" style="">Last Adventure</span>'+
+  var POPULATED_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('🤾', 'Last Adventure', null,
+      { titleId: 'last-adventure-widget-title',
+        metaHtml: '<span class="w-meta" data-bind="last-adventure-meta" style="color:#10b981;background:rgba(16,185,129,0.12);">Completed</span>' });
+    return window.BaseWidget.container(
+      h + '<div class="adv-card" style="display:flex;gap:12px;align-items:flex-start;">'+
+        '<div class="adv-img" aria-hidden="true">⛰️</div>'+
+        '<div class="adv-body">'+
+          '<h3 class="adv-name" data-bind="last-adventure-name"></h3>'+
+          '<div class="adv-meta" data-bind="last-adventure-meta-body"></div>'+
+          '<div class="adv-stats" data-bind="last-adventure-stats"></div>'+
         '</div>'+
-        '<span class="w-meta" data-bind="last-adventure-meta" style="font-size:10px;font-weight:700;color:#10b981;background:rgba(16,185,129,0.12);padding:2px 7px;border-radius:999px;">Completed</span>'+
-      '</div>'+
-      '<div class="adv-card" style="display:flex;gap:12px;align-items:flex-start;">'+
-        '<div class="adv-img" aria-hidden="true" style="width:40px;height:40px;flex-shrink:0;background:linear-gradient(135deg,rgba(6,182,212,0.2),rgba(59,130,246,0.1));border:1px solid rgba(6,182,212,0.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;">⛰️</div>'+
-        '<div class="adv-body" style="flex:1;min-width:0;">'+
-          '<h3 class="adv-name" data-bind="last-adventure-name" style="font-family:\'Outfit\',sans-serif;font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);margin:0 0 4px;"></h3>'+
-          '<div class="adv-meta" data-bind="last-adventure-meta-body" style="font-size:11px;color:var(--text-secondary,#94a3b8);"></div>'+
-          '<div class="adv-stats" data-bind="last-adventure-stats" style="font-size:11px;color:var(--accent,#06b6d4);font-weight:600;margin-top:4px;"></div>'+
-        '</div>'+
-      '</div>'+
-    '</div>';
+      '</div>',
+      'last-adventure-widget',
+      { labelledBy: 'last-adventure-widget-title', style: 'cursor:pointer;', onclick: "window.globalShowPanel && window.globalShowPanel('journal')" }
+    );
+  })();
 
   // ─── i18n walker (flat-only, mirrors sibling widgets) ─────────────────
   function applyI18n(rootHtml, locale) {
