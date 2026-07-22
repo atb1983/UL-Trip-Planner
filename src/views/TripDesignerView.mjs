@@ -54,13 +54,13 @@
 // from the completion count at mount + on every state change.
 var HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
+  <span class="draft-pill" id="td-draft-pill" hidden aria-hidden="true"><span aria-hidden="true">📝</span> <span data-i18n="designer.header.draftSaved">Draft auto-saved</span></span>
   <div class="row1">
     <div class="peak" aria-hidden="true">🗺️</div>
     <div style="flex: 1; min-width: 0;">
       <h1 id="td-title" data-i18n="designer.header.title">PLAN YOUR NEXT ADVENTURE</h1>
-      <div class="sub" style="display: flex; align-items: center; gap: 10px;">
+      <div class="sub">
         <span data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</span>
-        <span class="draft-pill" id="td-draft-pill" hidden aria-hidden="true"><span aria-hidden="true">📝</span> <span data-i18n="designer.header.draftSaved">Draft auto-saved</span></span>
       </div>
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
     </div>
@@ -188,12 +188,6 @@ var WHAT_TEMPLATE = `
         <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="">
           <div class="ai" aria-hidden="true">✏️</div><div class="an" data-i18n="designer.what.activity.custom">Custom</div><div class="al" aria-hidden="true" title="No fixed intensity — pick below">—</div>
         </button>
-      </div>
-      <div class="td-intensity-legend">
-        <span class="td-il-title">Intensity</span>
-        <span class="td-il-opt"><span class="td-dot td-dot-low">●</span> Low</span>
-        <span class="td-il-opt"><span class="td-dot td-dot-mod">●</span> Moderate</span>
-        <span class="td-il-opt"><span class="td-dot td-dot-high">●</span> High</span>
       </div>
     </div>
   </div>

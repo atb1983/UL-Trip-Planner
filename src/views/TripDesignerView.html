@@ -822,19 +822,49 @@
     color: var(--td-accent-purple);
   }
 
-  /* ── Form sections (.td-form-section) ──────────────────────────── */
-  .td-form-section {
-    background: linear-gradient(160deg, rgba(22, 32, 56, 0.68) 0%, rgba(10, 18, 36, 0.78) 100%);
-    border: 1px solid var(--td-border);
-    border-radius: var(--td-radius-lg);
-    padding: 18px;
-    box-shadow: var(--td-shadow-card);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+  /* ── Vertical Roadmap Styling (.td-canvas-forms & .td-form-section) ─ */
+  .td-canvas-forms {
     position: relative;
-    overflow: hidden;
-    margin-bottom: 14px;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    padding-left: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .td-canvas-forms::before {
+    content: '';
+    position: absolute;
+    top: 24px;
+    bottom: 50px;
+    left: 11px;
+    width: 3px;
+    background: linear-gradient(180deg, 
+      rgba(167, 139, 250, 0.8) 0%, 
+      rgba(6, 182, 212, 0.8) 60%, 
+      rgba(16, 185, 129, 0.5) 100%
+    );
+    border-radius: 4px;
+    box-shadow: 0 0 10px rgba(167, 139, 250, 0.35);
+    z-index: 1;
+  }
+
+  .td-form-section {
+    background: linear-gradient(160deg, rgba(22, 32, 56, 0.72) 0%, rgba(10, 18, 36, 0.82) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--td-radius-lg, 16px);
+    padding: 16px 18px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    position: relative;
+    overflow: visible;
+    margin-bottom: 0;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  .td-form-section:hover {
+    border-color: rgba(167, 139, 250, 0.25);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 16px rgba(167, 139, 250, 0.08);
   }
 
   .td-form-section::before {
@@ -844,87 +874,97 @@
     left: 0;
     right: 0;
     height: 2px;
-    background: linear-gradient(90deg, rgba(167, 139, 250, 0.5), rgba(6, 182, 212, 0.3), transparent 70%);
+    background: linear-gradient(90deg, rgba(167, 139, 250, 0.6), rgba(6, 182, 212, 0.4), transparent 80%);
     border-radius: 16px 16px 0 0;
   }
 
   .td-form-section:focus-within {
-    border-color: rgba(167, 139, 250, 0.3);
-    box-shadow: var(--td-shadow-card), 0 0 0 3px rgba(167, 139, 250, 0.06);
+    border-color: rgba(6, 182, 212, 0.4);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(6, 182, 212, 0.12);
   }
 
   .td-form-section .sec-h {
     display: flex;
     align-items: center;
-    gap: 8px;
-    /* SINGLE SOURCE OF TRUTH for the sec-h → body spacing (14px). The
-       .td-section-body wrapper inside this section relies on this
-       margin-bottom for its top gap; body itself has NO margin-top, so
-       adding/editing one rule can't accidentally double-spacing. */
-    margin-bottom: 14px;
+    gap: 10px;
+    margin-bottom: 12px;
+    position: relative;
   }
 
-  /* Section body wrapper — fixes the "missing gap" between field groups
-     inside each form section (WHERE / WHAT / CONDITIONS use this class
-     in TripDesignerView.mjs). Restores the 12px rhythm that was lost when
-     the rule was previously removed as dead code. Scoped to .td-form-
-     section descendants so accidental matches elsewhere in the codebase
-     don't pull in 12px gaps unexpectedly. */
   .td-form-section>.td-section-body {
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
 
+  /* Roadmap Node Badge — anchored on vertical spine line */
   .td-form-section .sec-h .num {
-    width: 24px;
-    height: 24px;
+    position: absolute;
+    left: -37px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--td-accent-purple) 0%, var(--td-accent) 100%);
-    color: #fff;
+    background: linear-gradient(135deg, var(--td-accent-purple, #a78bfa) 0%, var(--td-accent, #06b6d4) 100%);
+    color: #ffffff;
     font-family: 'Sora', sans-serif;
     font-weight: 850;
-    font-size: 11px;
+    font-size: 11.5px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 10px rgba(167, 139, 250, 0.35);
-    flex-shrink: 0;
+    box-shadow: 0 0 12px rgba(167, 139, 250, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    border: 2px solid rgba(15, 23, 42, 0.95);
+    z-index: 3;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .td-form-section:hover .sec-h .num {
+    transform: translateY(-50%) scale(1.1);
+    box-shadow: 0 0 16px rgba(6, 182, 212, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.6);
   }
 
   .td-form-section .sec-h .title {
     font-family: 'Sora', sans-serif;
     font-weight: 800;
-    font-size: 11px;
-    letter-spacing: 1.4px;
+    font-size: 12.5px;
+    letter-spacing: 1.2px;
     text-transform: uppercase;
     color: var(--td-text-primary);
   }
 
-  /* Per TripDesignerView.mjs, the section badge is a <span>, NOT a
-     <button> — it has no click handler, just `.complete` / text-content
-     written by tdRefreshCompletion. So cursor: pointer would lie about
-     interactivity. Keep the .15s transition for state change smoothness
-     only. */
   .td-form-section .sec-h .badge {
     margin-left: auto;
-    font-size: 9px;
+    font-size: 9.5px;
     font-weight: 800;
     letter-spacing: 0.8px;
-    padding: 2px 7px;
+    padding: 3px 9px;
     border-radius: 99px;
     background: rgba(167, 139, 250, 0.10);
     border: 1px solid rgba(167, 139, 250, 0.30);
-    color: var(--td-accent-purple);
+    color: var(--td-accent-purple, #a78bfa);
     text-transform: uppercase;
     transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
   }
 
-  /* NEW (was missing): success-tinted complete variant per mockup. */
   .td-form-section .sec-h .badge.complete {
-    background: rgba(16, 185, 129, 0.10);
-    border-color: rgba(16, 185, 129, 0.30);
-    color: var(--td-success);
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.35);
+    color: var(--td-success, #10b981);
+  }
+
+  @media (max-width: 640px) {
+    .td-canvas-forms {
+      padding-left: 0;
+    }
+    .td-canvas-forms::before {
+      display: none;
+    }
+    .td-form-section .sec-h .num {
+      position: static;
+      transform: none;
+    }
   }
 
   /* TODO(p3x-optional-badge): parked CSS rule — no DOM currently matches
@@ -2617,8 +2657,8 @@
     'designer.insp.summary.forecast': { en: 'Forecast', es: 'Pronóstico' },
     'designer.insp.summary.optional': { en: 'Optional', es: 'Opcional' },
     'designer.insp.summary.pending': { en: 'Pending', es: 'Pendiente' },
-    'designer.insp.summary.counterSuffix': { en: '/6 required', es: '/6 requeridos' },
-    'designer.insp.summary.counterSuffixFull': { en: "/6 REQ'D · 1 OPTIONAL", es: "/6 REQ'D · 1 OPCIONAL" },
+    'designer.insp.summary.counterSuffix': { en: '/5 required', es: '/5 requeridos' },
+    'designer.insp.summary.counterSuffixFull': { en: "/5 REQ'D · 1 OPTIONAL", es: "/5 REQ'D · 1 OPCIONAL" },
     'designer.insp.forecast.title': { en: 'Forecast Glance', es: 'Vistazo del pronóstico' },
     'designer.insp.forecast.sourceLive': { en: 'Live · OpenWeather', es: 'En vivo · OpenWeather' },
     'designer.insp.forecast.sourceMock': { en: 'Mock · Simulator', es: 'Simulado' },
