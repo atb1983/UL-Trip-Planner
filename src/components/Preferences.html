@@ -1093,7 +1093,7 @@
               content.innerHTML = renderSectionPanels(tiers, userApiKeys);
               const main = document.querySelector('[data-pref-main]');
               if (main) resetPrefsScrollTop(main.closest('[data-pref-root]') || document);
-              requestAnimationFrame(() => wirePreferenceHandlers(root, currentInitialSection));
+              requestAnimationFrame(() => wirePreferenceHandlers(root, initialSection));
               if (typeof window.globalReapplyI18n === 'function') {
                 window.globalReapplyI18n();
               }
@@ -1593,7 +1593,7 @@
           Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
             content.innerHTML = renderSectionPanels(tiers, userApiKeys);
             const newRoot = document.querySelector('[data-pref-root]');
-            if (newRoot) wirePreferenceHandlers(newRoot, currentInitialSection);
+            if (newRoot) wirePreferenceHandlers(newRoot, initialSection);
             flashSaved(newRoot);
           });
         } else {
@@ -1657,7 +1657,7 @@
           Promise.all([fetchPluginTiers(), fetchUserApiKeys()]).then(([tiers, userApiKeys]) => {
             content.innerHTML = renderSectionPanels(tiers, userApiKeys);
             const newRoot = document.querySelector('[data-pref-root]');
-            if (newRoot) wirePreferenceHandlers(newRoot, currentInitialSection);
+            if (newRoot) wirePreferenceHandlers(newRoot, initialSection);
             flashSaved(newRoot);
           });
         } else {

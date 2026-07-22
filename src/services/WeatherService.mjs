@@ -208,10 +208,12 @@ export const WeatherInteractor = {
   },
 
   _extractMissionSlots(data, durationHours, startIdx) {
+    if (typeof durationHours !== 'number' || isNaN(durationHours)) {
+      durationHours = MissionWindowService.getDurationHours(startIdx, durationHours);
+    }
+    const numHours = (typeof durationHours === 'number' && !isNaN(durationHours)) ? durationHours : 24;
     const startTime = MissionWindowService.getStartTime(startIdx);
-    const endTime = startTime + (durationHours * 3600);
-
-    console.log(`> [WEATHER] Window Calculation: Duration=${durationHours}h | Start=${new Date(startTime * 1000).toLocaleString()} | End=${new Date(endTime * 1000).toLocaleString()}`);
+    const endTime = startTime + (numHours * 3600);
 
     const slots = [];
 
@@ -240,8 +242,6 @@ export const WeatherInteractor = {
         slots.push(day.cold);
       }
     });
-
-    console.log(`> [WEATHER] Raw slots collected for filtering: ${slots.length}`);
 
     // Robust Deduplicate and Sort
     const unique = [];

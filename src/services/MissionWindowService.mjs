@@ -55,8 +55,6 @@ export const MissionWindowService = {
     // Determine if this is a manual override window
     const isCustom = startIdx === 'custom' || customStartTs !== null || customDurationHours !== null;
 
-    console.log(`> [WINDOW_SERVICE] create() called. Inputs: startIdx=${startIdx}, durationType=${durationType}, customStartTs=${customStartTs}, customDurationHours=${customDurationHours}`);
-
     let idx = (startIdx === 'custom' || startIdx === null) ? 0 : (parseInt(startIdx) || 0);
 
     // 1. Resolve Start Timestamp
@@ -74,8 +72,6 @@ export const MissionWindowService = {
 
     // 2. Resolve Duration Hours
     const durationHours = (customDurationHours !== null) ? customDurationHours : this.getDurationHours(startIdx, durationType);
-
-    console.log(`> [WINDOW_SERVICE] Resolved parameters: startTs=${startTs} (${new Date(startTs * 1000).toLocaleString()}), durationHours=${durationHours}`);
 
     // 3. Resolve Display Labels
     let label;
@@ -136,7 +132,6 @@ export const MissionWindowService = {
    */
   getStartTime(startIdx) {
     const idx = (startIdx === 'custom' || startIdx === null) ? 0 : (parseInt(startIdx) || 0);
-    console.log(`> [WINDOW_SERVICE] Calculating start time for idx=${idx}`);
     const now = new Date();
     if (idx === 0) return Math.floor(now.getTime() / 1000);
 
@@ -151,7 +146,6 @@ export const MissionWindowService = {
    * 'Future' rules: Quick (4h), Full day (24h), Overnight (48h).
    */
   getDurationHours(startIdx, durationType) {
-    console.log(`> [WINDOW_SERVICE] getDurationHours() request: startIdx=${startIdx}, type=${durationType}`);
     const idx = parseInt(startIdx) || 0;
     if (durationType === this.TYPES.QUICK) {
       return 4; // Standard 4-hour window for quick trips

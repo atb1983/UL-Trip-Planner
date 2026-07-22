@@ -223,22 +223,40 @@ var HERO_TEMPLATE = `
       </div>
       <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard"></p>
         <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
+          <span class="dashboard-chip dashboard-trip-chip" hidden>
+            <span class="dot"></span>
+            <span data-bind="active-trip-chip">Active trip</span>
+          </span>
+          <span class="dashboard-chip dashboard-active-duration-chip" hidden>
+            <span aria-hidden="true">⏱️</span>
+            <span data-bind="active-trip-duration">4 Days</span>
+          </span>
+          <span class="dashboard-chip dashboard-active-gear-chip" hidden>
+            <span aria-hidden="true">🎒</span>
+            <span data-bind="active-trip-gear">Pack ready</span>
+          </span>
+
           <span class="dashboard-chip dashboard-dist-chip">
             <span class="emoji" aria-hidden="true">🏔️</span>
             <span class="num" data-bind="total-km">0</span>
-            <span data-i18n="dashboard.hero.chip.totalDist"></span>
-          </span>
-          <span class="dashboard-chip dashboard-trip-chip" hidden>
-            <span class="dot" style="background:var(--palette-success,#10b981);"></span>
-            <span data-bind="active-trip-chip">Active trip</span>
+            <span data-i18n="dashboard.hero.chip.tracker"></span>
           </span>
           <span class="dashboard-chip dashboard-last-trip-chip" hidden>
-            <span aria-hidden="true">🗓️</span>
+            <span aria-hidden="true">📜</span>
             <span data-bind="last-trip-text">Last trip · —</span>
           </span>
+          <span class="dashboard-chip dashboard-completed-chip" hidden>
+            <span aria-hidden="true">🏆</span>
+            <span data-bind="completed-trips-text">0 trips</span>
+          </span>
+
           <span class="dashboard-chip dashboard-newuser-chip" hidden>
             <span aria-hidden="true">✨</span>
             <span data-i18n="dashboard.hero.chip.newuser"></span>
+          </span>
+          <span class="dashboard-chip dashboard-starter-chip" hidden>
+            <span aria-hidden="true">🎒</span>
+            <span>Pack list ready</span>
           </span>
         </div>
       </div>
@@ -473,6 +491,39 @@ function _saveDwCollapse() {
   } catch (_) {}
 }
 
+function _registerDashboardProfiles() {
+  if (typeof window.WidgetRegistry !== 'object' ||
+      typeof window.WidgetRegistry.setProfile !== 'function') return;
+
+  var slotToWidget = {};
+  for (var wName in WIDGET_NAME_TO_SLOTID) {
+    if (WIDGET_NAME_TO_SLOTID.hasOwnProperty(wName)) {
+      slotToWidget[WIDGET_NAME_TO_SLOTID[wName]] = wName;
+    }
+  }
+  slotToWidget['slot-map'] = 'DashboardMap';
+
+  var focusMap = (typeof window !== 'undefined' && window.WIDGET_FOCUS_MAP) || {};
+
+  var profile_welcome = [];
+  var profile_returning = [];
+  var profile_active = [];
+
+  for (var slotId in focusMap) {
+    if (!focusMap.hasOwnProperty(slotId)) continue;
+    var contexts = focusMap[slotId];
+    var widgetName = slotToWidget[slotId];
+    if (!widgetName) continue;
+    if (contexts.indexOf('first-time') !== -1) profile_welcome.push(widgetName);
+    if (contexts.indexOf('returning') !== -1) profile_returning.push(widgetName);
+    if (contexts.indexOf('active') !== -1) profile_active.push(widgetName);
+  }
+
+  window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
+  window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
+  window.WidgetRegistry.setProfile('at-dashboard-active', profile_active);
+}
+
 // Moves widget slots between #dw-focus-grid and #dw-secondary-grid based
 // on the current dashboard profile. Uses mountProfile() to mount profile
 // widgets and clear non-profile slots, then applies user visibility
@@ -484,6 +535,8 @@ function globalArrangeDashboardWidgets() {
   var focusGrid = document.getElementById('dw-focus-grid');
   var secGrid = document.getElementById('dw-secondary-grid');
   if (!focusGrid || !secGrid) return;
+
+  _registerDashboardProfiles();
 
   // Re-apply the current profile (mounts profile widgets, clears others).
   var profileName = determineDashboardProfile();
@@ -528,24 +581,43 @@ function globalArrangeDashboardWidgets() {
     return true;
   }
 
-  // Apply visibility overrides and plugin-disabled checks to all slots.
+  var profileWidgets = [];
+  if (typeof window.WidgetRegistry === 'object' && typeof window.WidgetRegistry.getProfile === 'function') {
+    profileWidgets = window.WidgetRegistry.getProfile(profileName) || [];
+  }
+  var profileSet = {};
+  for (var pw = 0; pw < profileWidgets.length; pw++) {
+    profileSet[profileWidgets[pw]] = true;
+  }
+
+  // Apply visibility overrides and plugin-disabled checks to all slots,
+  // and move focus vs secondary slots to their respective grid containers.
   allSlots.forEach(function (id) {
     var el = document.getElementById(id);
     if (!el) return;
-    if (visOverride[id] === false || !_isWidgetPluginEnabled(id)) {
+    var wName = el.getAttribute('data-widget');
+    var isFocus = wName && profileSet[wName];
+
+    if (isFocus) {
+      if (el.parentNode !== focusGrid) focusGrid.appendChild(el);
+    } else {
+      if (el.parentNode !== secGrid) secGrid.appendChild(el);
+    }
+
+    if (visOverride[id] === false || !_isWidgetPluginEnabled(id) || !el.children.length) {
       if (el.style) el.style.display = 'none';
     } else {
       if (el.style) el.style.display = '';
     }
   });
 
-  // Update counts (only count visible slots).
+  // Update counts (only count visible slots with mounted content).
   var fCount = 0, sCount = 0;
   focusGrid.querySelectorAll('[data-widget-cat]').forEach(function (el) {
-    if (el.style.display !== 'none') fCount++;
+    if (el.style.display !== 'none' && el.children.length > 0) fCount++;
   });
   secGrid.querySelectorAll('[data-widget-cat]').forEach(function (el) {
-    if (el.style.display !== 'none') sCount++;
+    if (el.style.display !== 'none' && el.children.length > 0) sCount++;
   });
   var fc = document.getElementById('dw-focus-count');
   if (fc) fc.textContent = String(fCount);
@@ -735,7 +807,7 @@ function globalArrangeDashboardWidgets() {
       if (attempts > 50) clearInterval(interval);
     }, 100);
   }
-})();var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2><div class="canvas-tools" id="dashboard-canvas-tools"><button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button><button type="button" class="pill" data-filter="cond" data-i18n="dashboard.canvas.filter.cond"></button><button type="button" class="pill" data-filter="gear" data-i18n="dashboard.canvas.filter.gear"></button><button type="button" class="pill" data-filter="activity" data-i18n="dashboard.canvas.filter.activity"></button></div></div>';
+})();var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2><div class="canvas-tools" id="dashboard-canvas-tools"><button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button><button type="button" class="pill" data-filter="cond" data-i18n="dashboard.canvas.filter.cond"></button><button type="button" class="pill" data-filter="gear" data-i18n="dashboard.canvas.filter.gear"></button><button type="button" class="pill" data-filter="activity" data-i18n="dashboard.canvas.filter.activity"></button><button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize">⚙ Customize</button></div></div>';
 
 // --- P2.12: Hero-to-header split ---
 // HERO_TEMPLATE is mounted into the shell's #shell-header slot (grid-area: "header").
@@ -1010,8 +1082,13 @@ function globalMountDashboardView(canvasEl, props) {
   };
   const tripChip = heroRoot.querySelector('.dashboard-trip-chip');
   const distChip = heroRoot.querySelector('.dashboard-dist-chip');
+  const activeDurationChip = heroRoot.querySelector('.dashboard-active-duration-chip');
+  const activeGearChip = heroRoot.querySelector('.dashboard-active-gear-chip');
+  const completedChip = heroRoot.querySelector('.dashboard-completed-chip');
+  const starterChip = heroRoot.querySelector('.dashboard-starter-chip');
   const planCta = heroRoot.querySelector('#dashboard-btn-plan-new');
   const planFirstCta = heroRoot.querySelector('#dashboard-btn-plan-first');
+
   if (atActive) {
     if (isEl(tripChip)) {
       tripChip.hidden = false;
@@ -1022,6 +1099,22 @@ function globalMountDashboardView(canvasEl, props) {
         label = homeName;
       }
       if (chipText && typeof chipText.textContent !== 'undefined') chipText.textContent = 'Active: ' + label;
+    }
+    if (isEl(activeDurationChip)) {
+      activeDurationChip.hidden = false;
+      const durText = activeDurationChip.querySelector('[data-bind="active-trip-duration"]');
+      if (durText) {
+        const days = atDraft && atDraft.durationDays ? atDraft.durationDays : 4;
+        durText.textContent = days + ' Day' + (days === 1 ? '' : 's');
+      }
+    }
+    if (isEl(activeGearChip)) {
+      activeGearChip.hidden = false;
+      const gearText = activeGearChip.querySelector('[data-bind="active-trip-gear"]');
+      if (gearText) {
+        const act = atDraft && (atDraft.activity || atDraft.origin) ? (atDraft.activity || atDraft.origin) : 'Pack';
+        gearText.textContent = act + ' gear';
+      }
     }
     // Replace the generic greeting with trip-aware hero.
     try {
@@ -1035,15 +1128,18 @@ function globalMountDashboardView(canvasEl, props) {
       if (subEl && hero.sub) subEl.textContent = hero.sub;
     } catch (_) { /* best-effort */ }
     if (distChip) distChip.hidden = true;
+    if (completedChip) completedChip.hidden = true;
+    if (starterChip) starterChip.hidden = true;
   } else {
     if (isEl(tripChip)) tripChip.hidden = true;
+    if (activeDurationChip) activeDurationChip.hidden = true;
+    if (activeGearChip) activeGearChip.hidden = true;
     if (distChip) distChip.hidden = false;
   }
 
   // ── Scenario-specific chip visibility ─────────────────────────────
   // last-trip-chip: shown when user has trip history and no active trip.
   // newuser-chip: shown when 0 trips are saved AND no active trip.
-  // First CTA: shown in new-user scenario.
   const lastTripChip = heroRoot.querySelector('.dashboard-last-trip-chip');
   const newuserChip = heroRoot.querySelector('.dashboard-newuser-chip');
   const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
@@ -1057,7 +1153,9 @@ function globalMountDashboardView(canvasEl, props) {
 
   if (isNewUser) {
     if (newuserChip) newuserChip.hidden = false;
+    if (starterChip) starterChip.hidden = false;
     if (lastTripChip) lastTripChip.hidden = true;
+    if (completedChip) completedChip.hidden = true;
     // New-user greeting: different sub-quote
     if (subEl) {
       try {
@@ -1069,7 +1167,14 @@ function globalMountDashboardView(canvasEl, props) {
     }
   } else if (hasHistory) {
     if (lastTripChip) lastTripChip.hidden = false;
+    if (completedChip) completedChip.hidden = false;
     if (newuserChip) newuserChip.hidden = true;
+    if (starterChip) starterChip.hidden = true;
+
+    if (isEl(completedChip)) {
+      const compText = completedChip.querySelector('[data-bind="completed-trips-text"]');
+      if (compText) compText.textContent = tripsCount + ' trip' + (tripsCount === 1 ? '' : 's') + ' logged';
+    }
     // Populate last-trip-chip with most recent trip name
     if (lastTripChip) {
       try {
@@ -1101,6 +1206,8 @@ function globalMountDashboardView(canvasEl, props) {
   } else {
     if (lastTripChip) lastTripChip.hidden = true;
     if (newuserChip) newuserChip.hidden = true;
+    if (completedChip) completedChip.hidden = true;
+    if (starterChip) starterChip.hidden = true;
   }
 
   // ── Consolidated CTA visibility ───────────────────────────────────
@@ -1563,41 +1670,7 @@ if (typeof window !== 'undefined') {
   // Registration happens at module init so mount() can use
   // mountProfile() immediately. When WIDGET_FOCUS_MAP is unavailable
   // (edge envs like tests), profiles are set to empty arrays.
-  if (typeof window.WidgetRegistry === 'object' &&
-      typeof window.WidgetRegistry.setProfile === 'function') {
-    try {
-      // Build reverse map: slot ID → widget name (data-widget attribute).
-      var slotToWidget = {};
-      for (var wName in WIDGET_NAME_TO_SLOTID) {
-        if (WIDGET_NAME_TO_SLOTID.hasOwnProperty(wName)) {
-          slotToWidget[WIDGET_NAME_TO_SLOTID[wName]] = wName;
-        }
-      }
-      // Also add DashboardMap explicitly (it was restored as a separate
-      // widget from the old interactive map; it maps to slot-map which
-      // the focus map references via 'slot-map').
-      slotToWidget['slot-map'] = 'DashboardMap';
-
-      var focusMap = (typeof window !== 'undefined' && window.WIDGET_FOCUS_MAP) || {};
-      var profile_welcome = [];
-      var profile_returning = [];
-      var profile_active = [];
-
-      for (var slotId in focusMap) {
-        if (!focusMap.hasOwnProperty(slotId)) continue;
-        var contexts = focusMap[slotId];
-        var widgetName = slotToWidget[slotId];
-        if (!widgetName) continue;
-        if (contexts.indexOf('first-time') !== -1) profile_welcome.push(widgetName);
-        if (contexts.indexOf('returning') !== -1) profile_returning.push(widgetName);
-        if (contexts.indexOf('active') !== -1) profile_active.push(widgetName);
-      }
-
-      window.WidgetRegistry.setProfile('at-dashboard-welcome', profile_welcome);
-      window.WidgetRegistry.setProfile('at-dashboard-returning', profile_returning);
-      window.WidgetRegistry.setProfile('at-dashboard-active', profile_active);
-    } catch (_) { /* best-effort — non-critical */ }
-  }
+  _registerDashboardProfiles();
 
   // Register as the canvas mount. Single-slot pattern: only one view owns
   // the canvas per active shell session. P3.1 (TripDesignerView) and

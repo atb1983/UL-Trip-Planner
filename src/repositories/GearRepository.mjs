@@ -105,35 +105,23 @@ export default class GearRepository {
 
   // ── Read primitives ─────────────────────────────────────────
   async _getValues(sheetName) {
-    const isRuleSheet = sheetName === SHEETS.CLOTHING || sheetName === SHEETS.SLEEP;
-    if (isRuleSheet) {
-      gearRulesFetchCounter++;
-      console.log(`> [GEAR_REPO] Fetching gear rules (pack list optimizer) for "${sheetName}". Counter: ${gearRulesFetchCounter}`);
-    }
     const cacheKey = this._getCacheKey(sheetName);
     const cachedObj = this._cacheGet(cacheKey);
-    let dbUpdatedAt = null;
+    if (cachedObj && Array.isArray(cachedObj.values)) {
+      return cachedObj.values;
+    }
+
     let doc = null;
     try {
       doc = await this.collection.findOne({ category: sheetName, userId: this.userId });
-      dbUpdatedAt = doc ? (doc.updatedAt || null) : null;
     } catch (e) {
-      console.warn(`> [GEAR_REPO] Failed to fetch timestamp for ${sheetName}: ${e.message}`);
-    }
-    if (cachedObj && (!dbUpdatedAt || cachedObj.updatedAt === dbUpdatedAt)) {
-      const itemCount = Array.isArray(cachedObj.values) ? cachedObj.values.length : 0;
-      console.log(`> [GEAR_REPO] Cache Hit for "${sheetName}" | Date: ${cachedObj.updatedAt} | Stored Items: ${itemCount}`);
-      return cachedObj.values;
-    }
-    if (!cachedObj) {
-      console.log(`> [GEAR_REPO] Cache Miss for "${sheetName}". Fetching from provider (MONGODB)...`);
-    } else {
-      console.log(`> [GEAR_REPO] Cache Stale for "${sheetName}" | Cache Date: ${cachedObj.updatedAt} vs DB Date: ${dbUpdatedAt}. Refetching...`);
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn(`> [GEAR_REPO] Failed to fetch ${sheetName}: ${e.message}`);
+      }
     }
     const values = (doc && doc.rows) ? doc.rows : [];
-    const fetchedItemCount = Array.isArray(values) ? values.length : 0;
-    console.log(`> [GEAR_REPO] Fetched "${sheetName}" from provider | Items Stored: ${fetchedItemCount}`);
-    this._cachePut(cacheKey, { updatedAt: dbUpdatedAt || new Date().toISOString(), values });
+    const dbUpdatedAt = doc ? (doc.updatedAt || new Date().toISOString()) : new Date().toISOString();
+    this._cachePut(cacheKey, { updatedAt: dbUpdatedAt, values });
     return values;
   }
 

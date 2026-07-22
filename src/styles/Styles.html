@@ -6143,9 +6143,9 @@ input.location-input {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   border-radius: var(--radius-lg, 16px);
-  padding: 12px 16px;
+  padding: 10px 16px;
   margin-bottom: 12px;
   animation: setupBannerIn 0.3s ease-out;
   transition: opacity 0.3s ease, transform 0.3s ease;
@@ -6183,8 +6183,8 @@ input.location-input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
   font-size: 18px;
   flex-shrink: 0;
@@ -6232,7 +6232,8 @@ input.location-input {
   display: flex;
   gap: 8px;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .setup-banner-btn {
@@ -6240,7 +6241,9 @@ input.location-input {
   font-weight: 800;
   border: none;
   border-radius: 8px;
-  padding: 8px 14px;
+  height: 32px;
+  padding: 0 14px;
+  box-sizing: border-box;
   font-size: 11px;
   cursor: pointer;
   display: inline-flex;
@@ -6248,6 +6251,7 @@ input.location-input {
   gap: 6px;
   transition: all 0.15s ease;
   font-family: inherit;
+  white-space: nowrap;
 }
 
 .setup-banner--loc .setup-banner-btn {
@@ -6299,8 +6303,8 @@ input.location-input {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: var(--text-secondary, #94a3b8);
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   cursor: pointer;
   font-size: 12px;
@@ -6309,6 +6313,7 @@ input.location-input {
   align-items: center;
   justify-content: center;
   transition: all 0.15s ease;
+  box-sizing: border-box;
 }
 
 .setup-banner-dismiss:hover {
