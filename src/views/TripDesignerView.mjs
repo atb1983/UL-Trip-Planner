@@ -1362,19 +1362,19 @@ function tdValidateManualLocation(canvasEl, field, rawValue) {
         window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
           .then(function (name) {
             var display = (name && typeof name === 'string') ? name : (lat.toFixed(4) + ', ' + lon.toFixed(4));
-            tdSetField(el, field, display);
+            tdSetField(canvasEl, field, display);
             if (input) { input.value = display; if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
             if (msg) { msg.hidden = true; }
           })
           .catch(function () {
             var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
-            tdSetField(el, field, display);
+            tdSetField(canvasEl, field, display);
             if (input) { input.value = display; if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
             if (msg) { msg.hidden = true; }
           });
       } else {
         var display = lat.toFixed(4) + ', ' + lon.toFixed(4);
-        tdSetField(el, field, display);
+        tdSetField(canvasEl, field, display);
         if (input) { if (wrapper) { wrapper.classList.remove('validating'); wrapper.classList.add('valid'); } }
         if (msg) { msg.hidden = true; }
       }
@@ -1805,23 +1805,47 @@ function tdSetField(canvasEl, field, value) {
     const inputId = field === 'origin' ? '#td-origin' : '#td-dest';
     const input = canvasEl.querySelector(inputId);
     if (input) {
-      input.value = value;
+      // Prefer the display-friendly name over raw coordinates.
+      var displayVal = value;
+      var coordMatch = (value && typeof value === 'string')
+        ? value.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/) : null;
+      if (coordMatch) {
+        var lat = parseFloat(coordMatch[1]);
+        var lon = parseFloat(coordMatch[2]);
+        state[field + 'Lat'] = lat;
+        state[field + 'Lon'] = lon;
+        // Show compact coords initially; async reverse-geocode for a display name.
+        displayVal = lat.toFixed(2) + ', ' + lon.toFixed(2);
+        if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
+            && window.API && typeof window.API.rpc === 'function') {
+          (function (inputEl, fieldName, latVal, lonVal, canvasRef, expectedCoords) {
+            window.API.rpc('reverseGeocode', { lat: latVal, lon: lonVal })
+              .then(function (name) {
+                // Guard: only apply the name if the input still shows the coords
+                // we sent — a newer tdSetField call may have changed the value.
+                if (name && typeof name === 'string'
+                    && inputEl && inputEl.value === expectedCoords) {
+                  var st = tdGetState();
+                  st[fieldName] = name;
+                  st[fieldName + 'Name'] = name;
+                  inputEl.value = name;
+                  tdRefreshCompletion(canvasRef, st);
+                }
+              })
+              .catch(function () { /* keep compact coords */ });
+          })(input, field, lat, lon, canvasEl, displayVal);
+        }
+      } else {
+        // A plain name was passed — store it as the display name.
+        state[field + 'Name'] = value;
+      }
+      input.value = displayVal;
     }
     // Toggle origin checkmark (matches mockup .li-check).
     if (field === 'origin') {
       const check = canvasEl.querySelector('#td-origin-check');
       if (check) {
         check.style.display = (value && String(value).length > 0) ? 'inline-flex' : 'none';
-      }
-    }
-    // P6.1: extract and store lat/lon from the value string so
-    // ActiveTripView's briefing cards (Pitches, Trends) can use
-    // trip-origin coordinates for distance-based ranking.
-    if (value && typeof value === 'string') {
-      var coordMatch = value.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
-      if (coordMatch) {
-        state[field + 'Lat'] = parseFloat(coordMatch[1]);
-        state[field + 'Lon'] = parseFloat(coordMatch[2]);
       }
     }
   }
@@ -2987,18 +3011,18 @@ function tdRequestLocation(canvasEl, field) {
             window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
               .then(function (name) {
                 if (name && typeof name === 'string') {
-                  tdSetField(el, field, name);
+                  tdSetField(canvasEl, field, name);
                 } else {
                   // RPC returned empty — fall through to formatted coords.
-                  tdSetField(el, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+                  tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
                 }
               })
               .catch(function () {
                 // RPC failed — use formatted coords as fallback.
-                tdSetField(el, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+                tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
               });
           } else {
-            tdSetField(el, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+            tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
           }
         },
         function () {
@@ -3039,13 +3063,13 @@ function tdOpenMapLocationPicker(canvasEl, field) {
       window.API.rpc('reverseGeocode', { lat: center.lat, lon: center.lon })
         .then(function (name) {
           if (name && typeof name === 'string') {
-            tdSetField(el, field, name);
+            tdSetField(canvasEl, field, name);
           } else {
-            tdSetField(el, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+            tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
           }
         })
         .catch(function () {
-          tdSetField(el, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
+          tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));
         });
     } else {
       tdSetField(canvasEl, field, center.lat.toFixed(4) + ', ' + center.lon.toFixed(4));

@@ -76,6 +76,7 @@ function buildMockSlot() {
     },
     _mkNode(fp) {
       const self = this;
+      const style = {};
       const node = {
         _text: self._textByFingerprint[fp] || '',
         _fingerprint: fp,
@@ -86,6 +87,9 @@ function buildMockSlot() {
           if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
           self._clickHandlers[type].push(fn);
         },
+        style: style,
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
       };
       return node;
     },
@@ -106,6 +110,19 @@ function buildSandbox(opts) {
     navigator: { language: locale + '-XX' },
     globalShellMode: opts.overrides && opts.overrides.shellMode ? opts.overrides.shellMode : { set() {} },
     addEventListener() {},
+    BaseWidget: {
+      header: function (icon, title, extra, opts) {
+        opts = opts || {};
+        var meta = opts.metaHtml ? opts.metaHtml : '';
+        return '<div class="w-h"><span class="w-emoji" aria-hidden="true">' + icon + '</span>' +
+          '<span class="w-title" id="' + (opts.titleId || '') + '">' + title + '</span>' + meta + '</div>';
+      },
+      container: function (body, feature, opts) {
+        opts = opts || {};
+        var labelledBy = opts.labelledBy ? ' aria-labelledby="' + opts.labelledBy + '"' : '';
+        return '<div class="widget ' + (feature || '') + '" role="region"' + labelledBy + '>' + body + '</div>';
+      },
+    },
     console: console,
   };
   const sb = {
@@ -119,16 +136,18 @@ function buildSandbox(opts) {
   return { sandbox: sb };
 }
 
-function minimalI18nDict() {
-  return {
-    'dashboard.widget.tripPrep.title':     { en: 'Active Trip Prep',        es: 'Preparación del Viaje' },
-    'dashboard.widget.tripPrep.departs':   { en: 'Departs',                 es: 'Sale' },
-    'dashboard.widget.tripPrep.trailhead': { en: 'Trailhead',               es: 'Inicio del sendero' },
-    'dashboard.widget.tripPrep.milestone': { en: 'Milestone',               es: 'Hito' },
-    'dashboard.widget.tripPrep.gearCheck': { en: 'Gear Check',              es: 'Revisión de equipo' },
-    'dashboard.widget.tripPrep.reviewCta': { en: '⚠ Review gear check',     es: '⚠ Revisar equipo' },
-  };
-}
+  function minimalI18nDict() {
+    return {
+      'dashboard.widget.tripPrep.title':     { en: 'Active Trip Prep',        es: 'Preparación del Viaje' },
+      'dashboard.widget.tripPrep.departs':   { en: 'Departs',                 es: 'Sale' },
+      'dashboard.widget.tripPrep.trailhead': { en: 'Trailhead',               es: 'Inicio del sendero' },
+      'dashboard.widget.tripPrep.milestone': { en: 'Milestone',               es: 'Hito' },
+      'dashboard.widget.tripPrep.gearCheck': { en: 'Gear Check',              es: 'Revisión de equipo' },
+      'dashboard.widget.tripPrep.reviewCta': { en: '⚠ Review gear check',     es: '⚠ Revisar equipo' },
+      'dashboard.widget.tripPrep.idleTitle':     { en: 'Trip Preparation',       es: 'Preparación del Viaje' },
+      'dashboard.widget.tripPrep.idleSubtitle':  { en: 'No active trip — plan one to get started.', es: 'Sin viaje activo — planifica uno para empezar.' },
+    };
+  }
 
 async function runTests() {
   const tester = new SimpleTester();
@@ -177,8 +196,8 @@ async function runTests() {
       'populated template mounted');
     // Packing progress: 3/5 → 60%
     var progressPct = slot.querySelector('[data-bind="tp-progress-pct"]');
-    t.assert(progressPct && progressPct.textContent === '3/5 packed',
-      'packing progress shows 3/5 packed');
+    t.assert(progressPct && progressPct.textContent === '3/5 packed (60%)',
+      'packing progress shows 3/5 packed (60%)');
     // Countdown: 5d in future shows "5d left"
     var departs = slot.querySelector('[data-bind="tp-departs"]');
     t.assert(departs && departs.textContent === '5d left',
@@ -193,7 +212,7 @@ async function runTests() {
       'gear check shows 2 items need attention');
   });
 
-  await tester.group('mount without draft shows fallback values', (t) => {
+  await tester.group('mount without draft shows idle state without action buttons', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -201,16 +220,18 @@ async function runTests() {
     sb.sandbox.window.mountTripPrepWidget(slot, { draft: null });
     t.assert(slot._innerHTML.includes('trip-prep-widget'),
       'template mounted even without draft');
-    t.assert(slot.querySelector('[data-bind="tp-progress-pct"]').textContent === '0/0 packed',
-      'no gear: progress shows 0/0 packed');
+    t.assert(slot._innerHTML.indexOf('tp-gearcheck-btn') === -1,
+      'no gear-check button in idle state');
+    t.assert(slot._innerHTML.indexOf('tp-discard-btn') === -1,
+      'no discard button in idle state');
     t.assert(slot.querySelector('[data-bind="tp-departs"]').textContent === '—',
-      'no draft: departs shows —');
+      'idle: departs shows —');
     t.assert(slot.querySelector('[data-bind="tp-trailhead"]').textContent === '—',
-      'no draft: trailhead shows —');
+      'idle: trailhead shows —');
     t.assert(slot.querySelector('[data-bind="tp-milestone"]').textContent === '—',
-      'no draft: milestone shows —');
-    t.assert(slot.querySelector('[data-bind="tp-gearcheck"]').textContent === 'All set',
-      'no gear: gear check shows All set');
+      'idle: milestone shows —');
+    t.assert(slot.querySelector('[data-bind="tp-gearcheck"]').textContent === '—',
+      'idle: gear check shows —');
   });
 
   await tester.group('locale="es" renders Spanish translations', (t) => {
@@ -219,10 +240,11 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripPrepWidget(slot, { locale: 'es', draft: null });
-    t.assert(slot._innerHTML.includes('Preparación del Viaje'),
-      'locale=es: widget.title renders Spanish');
-    t.assert(slot._innerHTML.indexOf('Active Trip Prep') === -1,
-      'locale=es does NOT leak English title');
+    // Idle subtitle has data-i18n and should be translated.
+    t.assert(slot._innerHTML.includes('Sin viaje activo'),
+      'locale=es: idle subtitle renders Spanish');
+    t.assert(slot._innerHTML.indexOf('No active trip') === -1,
+      'locale=es does NOT leak English idle subtitle');
   });
 
   await tester.group('unmountTripPrepWidget clears the slot', (t) => {
