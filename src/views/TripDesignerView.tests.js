@@ -12,7 +12,7 @@
  *   2. Source check — inline i18nDict has en + es for the required keys.
  *   3. Functional — mount fills canvas with header + 4 sections.
  *   4. Locale folding — locale='es' renders Spanish strings.
- *   5. Completion — CREATE TRIP aria-disabled until all 6 required filled.
+ *   5. Completion — CREATE TRIP aria-disabled until all 5 required filled.
  *   6. Activity/crew/forecast click wiring — state + chip completion.
  *   7. Duration slider — click/keydown updates state + 1..7 clamp.
  *   8. Mode flip — mount calls globalShellMode.set('designing').
@@ -429,7 +429,7 @@ async function runTests() {
     const c0 = sb0.canvas.querySelector('#td-btn-create');
     t.assert(c0 && c0.getAttribute('aria-disabled') === 'true', 'empty form: CREATE TRIP aria-disabled="true"');
 
-    // Fill all 6 required via state + refresh, then verify enabled.
+    // Fill all 5 required via state + refresh, then verify enabled.
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
@@ -595,7 +595,7 @@ async function runTests() {
 
     // Counter pill — verifies tdRefreshTripSummary rendered the summary
     // counter on top of the canvas-side card. After fill, all 6 required
-    // fields are set so the counter should read "6/6 REQ'D · 1 OPTIONAL".
+    // fields are set so the counter should read "5/5 REQ'D · 1 OPTIONAL".
     const counterNode = sb.canvas.querySelector('[data-bind="canvas-summary-counter"]');
     t.assert(counterNode && counterNode.textContent === "5/5 REQ'D · 1 OPTIONAL",
       'canvas-summary-counter reads "5/5 REQ\'D · 1 OPTIONAL" after all 5 required fields filled (got: ' +
@@ -798,13 +798,13 @@ async function runTests() {
   // Mirrors the unified-text format from proposal/trip_designer_mockup.html:553
   // ("{X}/{Y} required — Destination optional" or "All required set —
   // Destination optional"). The earlier 2026-07-18 design tried to assert
-  // absolute counts (0/6, 1/6, 5/6) on the #td-progress-num counter pill, but
+  // absolute counts (0/5, 1/5, 5/5) on the #td-progress-num counter pill, but
   // the initial mount fills 2-3 REQUIRED_FIELDS via defaults (crew='solo',
   // forecastSource='mock', durationDays=4, etc.), making "0/6"-style asserts
   // brittle. This Group 14 instead:
   //  (1) force-sets state to a known baseline + 1 field, asserts the LABEL
   //      regex pattern (so we don't depend on default-state mutations).
-  //  (2) force-sets all 6 required fields, asserts exact verbatim success
+  //  (2) force-sets all 5 required fields, asserts exact verbatim success
   //      label + .complete class + bar width 100%.
   //  (3) forces Spanish locale, asserts the verbatim Spanish success label.
   // Group 10 — Presets section: title, line separator, collapse & expand toggle.

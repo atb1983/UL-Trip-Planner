@@ -538,16 +538,30 @@ function globalArrangeDashboardWidgets() {
 
   _registerDashboardProfiles();
 
-  // Re-apply the current profile (mounts profile widgets, clears others).
+  // Re-apply the current profile to the focus grid only (non-profile
+  // widgets stay in the secondary grid via mountSlots).
   var profileName = determineDashboardProfile();
   if (typeof window.WidgetRegistry === 'object' &&
       typeof window.WidgetRegistry.mountProfile === 'function') {
     try {
-      window.WidgetRegistry.mountProfile(
-        document.getElementById('dashboard-widget-zone') || focusGrid.parentElement,
-        profileName,
-        { locale: detectLocale() }
-      );
+      var focusGridEl = document.getElementById('dw-focus-grid');
+      if (focusGridEl) {
+        window.WidgetRegistry.mountProfile(
+          focusGridEl,
+          profileName,
+          { locale: detectLocale() }
+        );
+      }
+    } catch (_) { /* best-effort */ }
+  }
+  // Mount all widgets in the secondary grid (they aren't filtered by profile).
+  if (typeof window.WidgetRegistry === 'object' &&
+      typeof window.WidgetRegistry.mountSlots === 'function') {
+    try {
+      var secGridEl = document.getElementById('dw-secondary-grid');
+      if (secGridEl) {
+        window.WidgetRegistry.mountSlots(secGridEl, { locale: detectLocale() });
+      }
     } catch (_) { /* best-effort */ }
   }
 
@@ -1446,10 +1460,15 @@ function globalMountDashboardView(canvasEl, props) {
   // are cleared from the DOM. Per-widget errors are isolated — one bad
   // mount doesn't block others. Global props (locale) are passed to
   // every widget; per-slot overrides via data-widget-props JSON attribute.
+  // Scope to the focus grid only so widgets destined for Everything Else
+  // don't get unmounted on initial mount (they move in globalArrangeDashboardWidgets).
   var profileName = determineDashboardProfile();
   if (typeof window.WidgetRegistry === 'object' &&
       typeof window.WidgetRegistry.mountProfile === 'function') {
-    window.WidgetRegistry.mountProfile(canvasEl, profileName, { locale: locale });
+    var focusGridEl = document.getElementById('dw-focus-grid');
+    if (focusGridEl) {
+      window.WidgetRegistry.mountProfile(focusGridEl, profileName, { locale: locale });
+    }
   }
 
   // ── Attach ⋯ action menu to each widget slot ────────────────────
@@ -1515,18 +1534,14 @@ function globalMountDashboardView(canvasEl, props) {
     }
   } catch (_) { /* swallow — non-blocking */ }
 
-  // D.4 PR-N — Customize button: opens the Preferences panel in the
-  // inspector slot (or falls back to the legacy preferences modal).
+  // D.4 PR-N — Customize button: opens the Widget Panel in the
+  // inspector slot.
   const customizeBtn = heroRoot.querySelector('#dashboard-btn-customize');
   if (customizeBtn && typeof customizeBtn.addEventListener === 'function') {
     customizeBtn.addEventListener('click', function () {
       try {
         if (typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel('preferences', { section: 'dashboard' });
-        } else if (typeof window.globalOpenPreferencesModal === 'function') {
-          window.globalOpenPreferencesModal('general');
-        } else if (typeof window.globalOpenPreferencesInline === 'function') {
-          window.globalOpenPreferencesInline('general');
+          window.globalShowPanel('widgets');
         }
       } catch (_) { /* best-effort */ }
     });
