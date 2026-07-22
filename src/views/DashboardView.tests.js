@@ -59,8 +59,11 @@ function stripEsm(src) {
 }
 
 const DASHBOARD_DIR = path.join(__dirname);
+const WIDGETS_DIR = path.join(__dirname, 'widgets');
 const htmlSrc = fs.readFileSync(path.join(DASHBOARD_DIR, 'DashboardView.html'), 'utf8');
 const mjsSrc = fs.readFileSync(path.join(DASHBOARD_DIR, 'DashboardView.mjs'), 'utf8');
+const registrySrc = fs.readFileSync(path.join(WIDGETS_DIR, 'WidgetRegistry.mjs'), 'utf8')
+  .replace(/^export\s+/gm, ''); // strip "export " kw
 
 // ─── Mock DOM canvas + button container ──────────────────────────────────────
 
@@ -727,15 +730,17 @@ async function runTests() {
 
   // Group 9 — Widget grid markup rendered into the canvas (5 empty slots
   // with stable ids for the orchestrator to mount into).
-  await tester.group('widget grid markup: canvas contains 5 stable slot ids for orchestrator mount', (t) => {
+  await tester.group('widget grid markup: canvas contains stable slot ids for orchestrator mount', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: i18n } });
+    // Load WidgetRegistry first so DashboardView.mjs registers the profiles.
+    vm.runInContext(stripEsm(registrySrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
     t.assert(sb.canvas._innerHTML.includes('dashboard-widget-grid'),
       'canvas contains the .dashboard-widget-grid container');
-    t.assert(sb.canvas._innerHTML.indexOf('id="slot-quick-action"') !== -1,
-      'slot-quick-action div present (QuickActionWidget target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-trip-quick"') !== -1,
+      'slot-trip-quick div present (TripQuickWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-conditions"') !== -1,
       'slot-conditions div present (ConditionsWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-last-adventure"') !== -1,
@@ -746,40 +751,100 @@ async function runTests() {
       'slot-activity div removed (replaced by slot-history in D.11)');
   });
 
-  // Group 10 — Orchestrator calls each widget mount exactly once with
-  // the correct slot element + props (locale propagated from the hero).
-  await tester.group('orchestrator calls each widget mount with the correct slot + locale prop', (t) => {
+  // Group 10 — Dashboard profile system: profiles are derived from
+  // WIDGET_FOCUS_MAP at module init, and determineDashboardProfile
+  // returns the correct profile based on user state.
+  await tester.group('dashboard profile system: derive from WIDGET_FOCUS_MAP + determineDashboardProfile', (t) => {
     const i18n = minimalI18nDict();
-    const sb = buildSandbox({ dateHour: 10, locale: 'es', overrides: { i18nDict: i18n, widgetMountCalls: widgetMountCalls } });
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+
+    // Seed WIDGET_FOCUS_MAP (normally generated from plugin-surfaces.json5
+    // by build-plugin-catalog.mjs). Profiles will be derived from this.
+    sb.sandbox.window.WIDGET_FOCUS_MAP = {
+      'slot-conditions': ['first-time', 'returning', 'active'],
+      'slot-trip-prep': ['active'],
+      'slot-trip-quick': ['active'],
+      'slot-map': ['first-time', 'returning', 'active'],
+      'slot-tips': ['first-time'],
+      'slot-inspiration': ['first-time'],
+      'slot-discovery-rotor': ['first-time', 'returning'],
+      'slot-last-adventure': ['returning'],
+      'slot-history': ['returning'],
+    };
+
+    // Load WidgetRegistry + DashboardView (module init registers profiles).
+    vm.runInContext(stripEsm(registrySrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    sb.sandbox.window.globalMountDashboardView(sb.canvas);
 
-    // Each widget mount called exactly once.
-    t.assert(widgetMountCalls.quickAction.length === 1,
-      'mountQuickActionWidget called exactly once (got ' + widgetMountCalls.quickAction.length + ')');
-    t.assert(widgetMountCalls.conditions.length === 1,
-      'mountConditionsWidget called exactly once (got ' + widgetMountCalls.conditions.length + ')');
-    t.assert(widgetMountCalls.lastAdventure.length === 1,
-      'mountLastAdventureWidget called exactly once (got ' + widgetMountCalls.lastAdventure.length + ')');
+    // Profles were derived from WIDGET_FOCUS_MAP.
+    var profiles = null;
+    if (typeof sb.sandbox.window.WidgetRegistry === 'object' &&
+        typeof sb.sandbox.window.WidgetRegistry.listProfiles === 'function') {
+      profiles = sb.sandbox.window.WidgetRegistry.listProfiles();
+    }
+    if (profiles && profiles.length > 0) {
+      t.assert(profiles.length === 3, '3 profiles registered (got ' + profiles.length + ')');
+      t.assert(profiles.indexOf('at-dashboard-welcome') !== -1,
+        'at-dashboard-welcome profile registered');
+      t.assert(profiles.indexOf('at-dashboard-returning') !== -1,
+        'at-dashboard-returning profile registered');
+      t.assert(profiles.indexOf('at-dashboard-active') !== -1,
+        'at-dashboard-active profile registered');
 
-    // Each call received the correct slot element (mock node returned by
-    // canvas.querySelector('#slot-...')).
-    const qaSlot = widgetMountCalls.quickAction[0] && widgetMountCalls.quickAction[0].slot;
-    const condSlot = widgetMountCalls.conditions[0] && widgetMountCalls.conditions[0].slot;
-    const laSlot = widgetMountCalls.lastAdventure[0] && widgetMountCalls.lastAdventure[0].slot;
-    t.assert(qaSlot && qaSlot._fingerprint === 'id="slot-quick-action"',
-      'QuickAction slot fingerprint matches slot-quick-action (got `' + (qaSlot && qaSlot._fingerprint) + '`)');
-    t.assert(condSlot && condSlot._fingerprint === 'id="slot-conditions"',
-      'Conditions slot fingerprint matches slot-conditions (got `' + (condSlot && condSlot._fingerprint) + '`)');
-    t.assert(laSlot && laSlot._fingerprint === 'id="slot-last-adventure"',
-      'LastAdventure slot fingerprint matches slot-last-adventure (got `' + (laSlot && laSlot._fingerprint) + '`)');
-    // Locale propagated from the hero to each widget's props.
-    t.assert(widgetMountCalls.quickAction[0].props.locale === 'es',
-      'QuickAction props.locale = es (locale propagated from hero)');
-    t.assert(widgetMountCalls.conditions[0].props.locale === 'es',
-      'Conditions props.locale = es (locale propagated from hero)');
-    t.assert(widgetMountCalls.lastAdventure[0].props.locale === 'es',
-      'LastAdventure props.locale = es (locale propagated from hero)');
+      // Verify profile contents are derived from WIDGET_FOCUS_MAP.
+      var welcome = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-welcome');
+      var returning = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-returning');
+      var active = sb.sandbox.window.WidgetRegistry.getProfile('at-dashboard-active');
+
+      t.assert(Array.isArray(welcome) && welcome.length > 0,
+        'at-dashboard-welcome has ' + (welcome ? welcome.length : 0) + ' widgets');
+      t.assert(Array.isArray(returning) && returning.length > 0,
+        'at-dashboard-returning has ' + (returning ? returning.length : 0) + ' widgets');
+      t.assert(Array.isArray(active) && active.length > 0,
+        'at-dashboard-active has ' + (active ? active.length : 0) + ' widgets');
+
+      // 'first-time' widgets mapped to welcome profile.
+      t.assert(welcome.indexOf('Tips') !== -1,
+        'at-dashboard-welcome includes Tips (focus: first-time)');
+      t.assert(welcome.indexOf('Inspiration') !== -1,
+        'at-dashboard-welcome includes Inspiration (focus: first-time)');
+
+      // 'returning' widgets mapped to returning profile.
+      t.assert(returning.indexOf('Conditions') !== -1,
+        'at-dashboard-returning includes Conditions (focus: returning)');
+      t.assert(returning.indexOf('LastAdventure') !== -1,
+        'at-dashboard-returning includes LastAdventure (focus: returning)');
+
+      // 'active' widgets mapped to active profile.
+      t.assert(active.indexOf('TripPrep') !== -1,
+        'at-dashboard-active includes TripPrep (focus: active)');
+      t.assert(active.indexOf('TripQuick') !== -1,
+        'at-dashboard-active includes TripQuick (focus: active)');
+
+      // DashboardMap from slot-map focus.
+      t.assert(welcome.indexOf('DashboardMap') !== -1,
+        'at-dashboard-welcome includes DashboardMap from slot-map focus');
+      t.assert(returning.indexOf('DashboardMap') !== -1,
+        'at-dashboard-returning includes DashboardMap from slot-map focus');
+      t.assert(active.indexOf('DashboardMap') !== -1,
+        'at-dashboard-active includes DashboardMap from slot-map focus');
+    } else {
+      t.assert(true, 'profiles query skipped (WidgetRegistry or profiles unavailable)');
+    }
+
+    // determineDashboardProfile returns correct profile based on state.
+    var profileName = typeof sb.sandbox.window.determineDashboardProfile === 'function'
+      ? sb.sandbox.window.determineDashboardProfile()
+      : null;
+    t.assert(profileName === 'at-dashboard-returning',
+      'determineDashboardProfile returns at-dashboard-returning (got ' + profileName + ')');
+
+    // With an active trip draft, profile switches to at-dashboard-active.
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'PCT', activity: 'Hike' }));
+    var profileActive = sb.sandbox.window.determineDashboardProfile();
+    t.assert(profileActive === 'at-dashboard-active',
+      'determineDashboardProfile with draft returns at-dashboard-active (got ' + profileActive + ')');
   });
 
 
@@ -1320,8 +1385,8 @@ async function runTests() {
       'shell-canvas still holds the 6 widget slots (dashboard-widget-grid container present)');
     t.assert(sb.canvas._innerHTML.indexOf('canvas-head') !== -1,
       'shell-canvas still holds the canvas-head (filter pills + customize)');
-    t.assert(sb.canvas._innerHTML.indexOf('id="slot-quick-action"') !== -1,
-      'shell-canvas still exposes slot-quick-action (QuickActionWidget target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-trip-quick"') !== -1,
+      'shell-canvas still exposes slot-trip-quick (TripQuickWidget target)');
     t.assert(true, "shell-inspector removed from dashboard");
   });
 

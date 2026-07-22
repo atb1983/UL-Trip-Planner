@@ -1191,15 +1191,14 @@
        widget's mount() into a stable slot id (#slot-quick-action,
        #slot-conditions, #slot-last-adventure). Per-widget test surface:
        src/views/widgets/{QuickAction,Conditions,LastAdventure}Widget.tests.js. */
-  <?!= include('src/views/DashboardView.mjs'); ?>
-  /* P2.1 closeout: widget .mjs files — registered via WidgetRegistry at
-        load time. DashboardView.mjs dispatches mount() calls into each
-        [data-widget] slot via WidgetRegistry.mountSlots(). Order matters:
-        WidgetRegistry.mjs must load FIRST so widget register() calls find
-        window.WidgetRegistry. */   <?!= include('src/views/widgets/WidgetRegistry.mjs'); ?>
+  /* P2.1 closeout: WidgetRegistry must load BEFORE DashboardView.mjs
+        so the profile registration at module init finds window.WidgetRegistry.
+        BaseWidget + WidgetActionMenu follow before individual widgets. */
+    <?!= include('src/views/widgets/WidgetRegistry.mjs'); ?>
     /* P2.1: BaseWidget helper — loaded BEFORE any widget that uses it
        so window.BaseWidget is available at mount time. */ <?!= include('src/views/widgets/BaseWidget.mjs'); ?>
     <?!= include('src/views/widgets/WidgetActionMenu.mjs'); ?>
+  <?!= include('src/views/DashboardView.mjs'); ?>
     <?!= include('src/views/widgets/ConditionsWidget.mjs'); ?>
     <?!= include('src/views/widgets/SkylineWidget.mjs'); ?>
     <?!= include('src/views/widgets/LastAdventureWidget.mjs'); ?>
@@ -1219,6 +1218,28 @@
     <?!= include('src/views/widgets/SponsorWidget.mjs'); ?>
     <?!= include('src/views/widgets/AchievementsWidget.mjs'); ?>
     <?!= include('src/views/widgets/MapWidget.mjs'); ?>
+    <?!= include('src/views/widgets/DashboardMapWidget.mjs'); ?>
+    <?!= include('src/views/widgets/InsightsWidget.mjs'); ?>
+    <?!= include('src/views/widgets/ScoreWidget.mjs'); ?>
+    <?!= include('src/views/widgets/TodayWidget.mjs'); ?>
+    <?!= include('src/views/widgets/TimerWidget.mjs'); ?>
+    <?!= include('src/views/widgets/WeatherWidget.mjs'); ?>
+    <?!= include('src/views/widgets/GearWidget.mjs'); ?>
+    <?!= include('src/views/widgets/HydrationWidget.mjs'); ?>
+    <?!= include('src/views/widgets/CelestialWidget.mjs'); ?>
+    <?!= include('src/views/widgets/DebriefWidget.mjs'); ?>
+    <?!= include('src/views/widgets/WeatherFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/InsightsFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/ScoreFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/TodayFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/TimerFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/CelestialFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/HydrationFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/GearFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/MapFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/DebriefFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/PitchFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/JournalFullWidget.mjs'); ?>
    /* P3.1 PR-N: TripDesignerView orchestrator — registers the `canvas` slot
         (single-slot: unregisters DashboardView's canvas mount first). Sets
         window.__tripDesignerReady = true so DashboardView's PLAN NEW TRIP

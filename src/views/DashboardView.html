@@ -564,155 +564,18 @@
     opacity: 1;
   }
 
-  /* ── Widget tints — subtle left-bar accent + background wash keyed
-     to plugin category via [data-widget-tint]. In the near future
-     plugins → widgets linkage will reuse these tints. ─────────── */
-  [data-widget-tint="blue"] {
-    border-left: 3px solid #3b82f6;
-    background: rgba(59, 130, 246, 0.06);
-  }
+  /* ── Widget tints moved to src/styles/styles/_widgets.css ── */
 
-  [data-widget-tint="green"] {
-    border-left: 3px solid #10b981;
-    background: rgba(16, 185, 129, 0.06);
-  }
+  /* ── Base widget chrome (.widget, .w-h, .w-title, .w-meta, accent bar,
+     separator, action buttons, mini state, collapse preview) moved to
+     src/styles/styles/_widgets.css — shared across views. ────────── */
 
-  [data-widget-tint="purple"] {
-    border-left: 3px solid #a78bfa;
-    background: rgba(167, 139, 250, 0.06);
+  /* Per-widget title colour overrides (higher specificity) */
+  .widget.tips-widget .w-h .w-title {
+    color: var(--palette-purple, #a78bfa);
   }
-
-  [data-widget-tint="amber"] {
-    border-left: 3px solid #f59e0b;
-    background: rgba(245, 158, 11, 0.06);
-  }
-
-  [data-widget-tint="teal"] {
-    border-left: 3px solid #14b8a6;
-    background: rgba(20, 184, 166, 0.06);
-  }
-
-  [data-widget-tint="slate"] {
-    border-left: 3px solid #64748b;
-    background: rgba(100, 116, 139, 0.06);
-  }
-
-  [data-widget-tint="indigo"] {
-    border-left: 3px solid #6366f1;
-    background: rgba(99, 102, 241, 0.06);
-  }
-
-  [data-widget-tint="emerald"] {
-    border-left: 3px solid #059669;
-    background: rgba(5, 150, 105, 0.06);
-  }
-
-  [data-widget-tint="cyan"] {
-    border-left: 3px solid #06b6d4;
-    background: rgba(6, 182, 212, 0.06);
-  }
-
-  [data-widget-tint="rose"] {
-    border-left: 3px solid #f43f5e;
-    background: rgba(244, 63, 94, 0.06);
-  }
-
-  /* Base widget card chrome — mirrors proposal/dashboard_mockup.html .widget */
-  .widget {
-    background: rgba(15, 23, 42, var(--alpha-border-medium, 0.4));
-    border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06));
-    border-radius: var(--radius-lg, 16px);
-    padding: 14px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.03);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
-    position: relative;
-    overflow: hidden;
-  }
-
-  .widget:hover {
-    transform: translateY(-2px);
-    border-color: rgba(16, 185, 129, var(--alpha-brand-hover-border, 0.3));
-    box-shadow: 0 12px 30px rgba(16, 185, 129, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.03);
-  }
-
-  .widget .w-h {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-
-  .widget .w-h .w-emoji {
-    font-size: 16px;
-  }
-
-  .widget .w-h .w-title {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 14px;
-    color: var(--text-primary, #f8fafc);
-  }
-
-  .widget .w-h .w-meta {
-    margin-left: auto;
-    font-size: 9.5px;
-    color: var(--text-tertiary, #64748b);
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-  }
-
-  /* Widget header action buttons (refresh / settings) — themed to match the
-     shell chrome: chroma-tinted circular icon buttons with a subtle border,
-     hover lift, and a visible focus ring (a11y). Replaces the unstyled
-     browser-default <button> that previously rendered small/ugly. */
-  .widget .widget-actions {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .widget .w-meta+.widget-actions {
-    margin-left: 0;
-  }
-
-  .widget .widget-action-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border-radius: 50%;
-    font-size: 14px;
-    line-height: 1;
-    cursor: pointer;
-    color: var(--shell-chroma, #06b6d4);
-    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--shell-chroma, #06b6d4) 35%, transparent);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-    transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-  }
-
-  .widget .widget-action-btn:hover {
-    transform: translateY(-1px);
-    background: color-mix(in srgb, var(--shell-chroma, #06b6d4) 20%, transparent);
-    border-color: color-mix(in srgb, var(--shell-chroma, #06b6d4) 55%, transparent);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--shell-chroma, #06b6d4) 25%, transparent);
-  }
-
-  .widget .widget-action-btn:focus-visible {
-    outline: 2px solid var(--shell-chroma, #06b6d4);
-    outline-offset: 2px;
-  }
-
-  .widget .widget-action-btn[aria-busy="true"] {
-    opacity: 0.6;
-    cursor: progress;
-    transform: none;
+  .widget.lifetime-stats-widget .w-h .w-title {
+    color: var(--palette-cyan, #06b6d4);
   }
 
   /* Conditions widget — temperature + 4-cell grid */
@@ -873,6 +736,12 @@
     color: var(--palette-purple, #a78bfa);
   }
 
+  /* Insp-widget has its own gradient header — opt out of the
+     .widget::before accent bar to avoid a double accent line. */
+  .insp-widget::before {
+    display: none;
+  }
+
   /* Inspiration's width is set by the row's fractional template-columns
      (2fr 1fr 1fr) — no per-slot span needed; that would strand Activity
      in the row's auto-flow. Hero chrome lives below. */
@@ -983,7 +852,8 @@
   }
 
   /* ── Lifetime Stats widget (P2.2) — 4 stat rows ───────────── */
-  .lifetime-stats-widget .w-title {
+  /* Bumped specificity to override new .widget .w-h .w-title base rule */
+  .widget.lifetime-stats-widget .w-h .w-title {
     color: var(--palette-cyan, #06b6d4);
   }
 
@@ -1176,7 +1046,8 @@
      proposal/dashboard_mockup.html .trip-prep-widget / .trip-quick-widget).
      The Last Adventure widget is hidden in that state. */
   /* ── Tips widget (Today's Tips — onboarding cards) ──────────────── */
-  .tips-widget .w-title {
+  /* Bumped specificity to override new .widget .w-h .w-title base rule */
+  .widget.tips-widget .w-h .w-title {
     color: var(--palette-purple, #a78bfa);
   }
 
@@ -1566,44 +1437,7 @@
     flex-shrink: 0;
   }
 
-  /* ── Mini widget state (collapsed/compact) ──────────────────── */
-  /* Hides body content via data-widget-state-hidden attribute (set by
-     WidgetRegistry.setWidgetState() JS logic). Compact styling matches
-     the dw-skyline-card dimensions: header-only, 14px padding, compact
-     typography. No slot-level padding on [data-widget-state="mini"]
-     (would push the ⋯ trigger 20px from the corner). */
-
-  [data-widget-state-hidden] {
-    display: none !important;
-  }
-
-  [data-widget-state="mini"] .widget {
-    padding: 14px;
-  }
-
-  [data-widget-state="mini"] .w-h {
-    margin-bottom: 0;
-  }
-
-  [data-widget-state="mini"] .w-h .w-title {
-    font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  [data-widget-state="mini"] .w-h .w-emoji {
-    font-size: 14px;
-  }
-
-  [data-widget-state="mini"] .wam-trigger {
-    opacity: 1;
-  }
-
-  [data-widget-state="mini"].grid-span-2,
-  [data-widget-state="mini"].grid-span-3 {
-    grid-column: span 1;
-  }
+  /* ── Mini widget state moved to src/styles/styles/_widgets.css ── */
 
   @media (prefers-reduced-motion: reduce) {
     .wam-trigger {

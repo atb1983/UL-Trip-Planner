@@ -1,14 +1,14 @@
 /**
- * OverviewTimerWidget.tests.js — Trip Timer overview card tests.
+ * GearWidget.tests.js — Gear Progress overview card tests.
  *
  * Coverage (5 groups):
- *   1. Source check.
- *   2. Mount renders card markup.
- *   3. Mount populates timer + day-dots from draft.
- *   4. Unmount clears slot.
- *   5. Handles active deployment state.
+ *   1. Source check — no ESM, window-attached contract.
+ *   2. Mount renders card markup with default (empty) data.
+ *   3. Mount populates data-bind hooks from gear list.
+ *   4. Locale folding — en vs es.
+ *   5. Unmount clears slot.
  *
- * Run:    node src/views/widgets/OverviewTimerWidget.tests.js
+ * Run:    node src/views/widgets/GearWidget.tests.js
  */
 
 'use strict';
@@ -45,14 +45,19 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'OverviewTimerWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
     _innerHTML: '',
     _textByFingerprint: {},
+    _clickHandlers: {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    addEventListener(type, fn) {
+      if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
+      this._clickHandlers[type].push(fn);
+    },
     querySelector(selector) {
       const attrMatch = /^\[data-bind="([^"]+)"\]$/i.exec(selector);
       if (attrMatch) {
@@ -72,15 +77,21 @@ function buildMockSlot() {
       const self = this;
       const node = {
         _text: self._textByFingerprint[fp] || '',
+        _fingerprint: fp,
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
         set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
         get innerHTML() { return self._textByFingerprint[fp] || ''; },
-        style: {},
-        addEventListener: function() {},
-        classList: { add() {}, remove() {}, contains() { return false; } },
-        getAttribute() { return null; },
+        addEventListener(type, fn) {
+          if (!self._clickHandlers[type]) self._clickHandlers[type] = [];
+          self._clickHandlers[type].push(fn);
+        },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        style: { setProperty: function() {} },
+        getAttribute(n) { return null; },
         setAttribute() {},
+        classList: { add() {}, remove() {}, contains() { return false; } },
       };
       return node;
     },
@@ -92,12 +103,14 @@ function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
   const storage = opts.storage || {};
+  const appDataStore = opts.appDataStore || null;
   const win = {
     localStorage: {
       getItem(k) { return storage[k] || null; },
       setItem() {},
       removeItem() {},
     },
+    appDataStore: appDataStore,
     navigator: { language: locale + '-XX' },
     addEventListener() {},
     console: console,
@@ -116,41 +129,57 @@ function buildSandbox(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('OverviewTimerWidget.mjs: static source check', (t) => {
-    t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
-    t.assert(/window\.mountOverviewTimerWidget\s*=/.test(mjsSrc), 'mount attached');
-    t.assert(/window\.unmountOverviewTimerWidget\s*=/.test(mjsSrc), 'unmount attached');
+  await tester.group('GearWidget.mjs: static source check (no ESM, window-attached)', (t) => {
+    t.assert(!/^\s*import\s+/m.test(mjsSrc),
+      'has NO `import ...;` statements');
+    t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
+      'has NO `export ...` statements');
+    t.assert(/window\.mountGearWidget\s*=/.test(mjsSrc),
+      'mount function attached to window.mountGearWidget');
+    t.assert(/window\.unmountGearWidget\s*=/.test(mjsSrc),
+      'unmount function attached to window.unmountGearWidget');
   });
 
-  await tester.group('mount renders timer card markup', (t) => {
+  await tester.group('mount renders gear card markup with default data', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewTimerWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-timer-card') !== -1, 'renders timer card');
-    t.assert(slot._innerHTML.indexOf('Trip Timer') !== -1, 'renders title');
-    t.assert(slot._innerHTML.indexOf('ov-daydots') !== -1, 'renders day-dots container');
+    sb.sandbox.window.mountGearWidget(slot);
+    t.assert(slot._innerHTML.indexOf('ov-gear-card') !== -1,
+      'renders gear card root element');
+    t.assert(slot._innerHTML.indexOf('Gear Progress') !== -1,
+      'renders card title');
+    t.assert(slot._innerHTML.indexOf('ov-catbars') !== -1,
+      'renders category bars');
   });
 
-  await tester.group('mount populates timer + progress from draft', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","duration":4,"todayDay":2}' } });
+  await tester.group('mount populates data-bind hooks from gear list', (t) => {
+    const appDataStore = {
+      getGearList() {
+        return [
+          { id: 'tent', name: 'Tent', category: 'shelter', packed: true, weight: 1.2 },
+          { id: 'bag', name: 'Sleeping Bag', category: 'sleep', packed: true, weight: 0.8 },
+        ];
+      },
+    };
+    const sb = buildSandbox({ appDataStore: appDataStore, storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewTimerWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-day-num"'] === '2', 'day number from draft');
-    t.assert(slot._textByFingerprint['data-bind="ov-day-total"'] === '4', 'total days from draft');
-    t.assert(slot._textByFingerprint['data-bind="ov-day-badge"'] === 'Day 2', 'day badge from draft');
-    t.assert(slot._innerHTML.indexOf('ov-timer-clock') !== -1, 'timer clock rendered');
+    sb.sandbox.window.mountGearWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-gear-packed"'] === '2',
+      'packed count rendered from gear list');
+    t.assert(slot._textByFingerprint['data-bind="ov-gear-total"'] === '5',
+      'total count rendered from gear list');
   });
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewTimerWidget(slot);
-    t.assert(slot._innerHTML.length > 0, 'precondition');
-    sb.sandbox.window.unmountOverviewTimerWidget(slot);
-    t.assert(slot._innerHTML === '', 'slot cleared');
+    sb.sandbox.window.mountGearWidget(slot);
+    t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
+    sb.sandbox.window.unmountGearWidget(slot);
+    t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
   });
 
   return tester.report();

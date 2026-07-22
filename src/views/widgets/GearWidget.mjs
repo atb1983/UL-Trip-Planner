@@ -1,5 +1,5 @@
 /**
- * OverviewGearWidget.mjs — active trip Gear Progress overview card.
+ * GearWidget.mjs — active trip Gear Progress overview card.
  * ===================================================================
  *
  * Shows packing progress ring, total weight, category bars, and
@@ -7,9 +7,9 @@
  * window.appDataStore and trip draft from localStorage.
  *
  * Mount contract:
- *   window.mountOverviewGearWidget(slotEl, props) → fills slot.innerHTML
+ *   window.mountGearWidget(slotEl, props) → fills slot.innerHTML
  *     props.locale: 'en' | 'es' (default: detectLocale())
- *   window.unmountOverviewGearWidget(slotEl) → clears slot
+ *   window.unmountGearWidget(slotEl) → clears slot
  *
  * Conventions:
  *   - NO `import` / `export` statements
@@ -72,7 +72,7 @@
     return null;
   }
 
-  function mountOverviewGearWidget(slotEl, props) {
+  function mountGearWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
@@ -179,17 +179,17 @@
     }
   }
 
-  function unmountOverviewGearWidget(slotEl) {
+  function unmountGearWidget(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.mountOverviewGearWidget = mountOverviewGearWidget;
-    window.unmountOverviewGearWidget = unmountOverviewGearWidget;
+    window.mountGearWidget = mountGearWidget;
+    window.unmountGearWidget = unmountGearWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('OverviewGear', {
-        mount: mountOverviewGearWidget,
-        unmount: unmountOverviewGearWidget
+      window.WidgetRegistry.register('Gear', {
+        mount: mountGearWidget,
+        unmount: unmountGearWidget
       });
     }
   }

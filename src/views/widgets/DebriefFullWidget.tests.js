@@ -1,14 +1,7 @@
 /**
- * OverviewScoreWidget.tests.js — Trip Score overview card tests.
+ * DebriefFullWidget.tests.js — Trip Summary inspector panel tests.
  *
- * Coverage (5 groups):
- *   1. Source check.
- *   2. Mount renders card markup.
- *   3. Mount computes + populates score.
- *   4. Locale propagation.
- *   5. Unmount clears slot.
- *
- * Run:    node src/views/widgets/OverviewScoreWidget.tests.js
+ * Run:    node src/views/widgets/DebriefFullWidget.tests.js
  */
 
 'use strict';
@@ -39,13 +32,11 @@ class SimpleTester {
 }
 
 function stripEsm(src) {
-  return src
-    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
-    .replace(/^\s*export\s+/gm, '');
+  return src.replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'OverviewScoreWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'DebriefFullWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -74,13 +65,9 @@ function buildMockSlot() {
         _text: self._textByFingerprint[fp] || '',
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
-        set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
-        get innerHTML() { return self._textByFingerprint[fp] || ''; },
-        style: { setProperty: function() {} },
+        style: {},
         addEventListener: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
-        getAttribute() { return null; },
-        setAttribute() {},
       };
       return node;
     },
@@ -90,25 +77,12 @@ function buildMockSlot() {
 
 function buildSandbox(opts) {
   opts = opts || {};
-  const locale = opts.locale || 'en';
-  const storage = opts.storage || {};
   const win = {
-    localStorage: {
-      getItem(k) { return storage[k] || null; },
-      setItem() {},
-      removeItem() {},
-    },
-    navigator: { language: locale + '-XX' },
-    addEventListener() {},
     console: console,
+    atReadTripDraft: opts.atReadTripDraft || function() { return null; },
+    atDeriveTripState: opts.atDeriveTripState || function() { return 'complete'; },
   };
-  const sb = {
-    console: console,
-    setTimeout, clearTimeout, setInterval, clearInterval,
-    document: {},
-    window: win,
-    Date: Date,
-  };
+  const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
   return { sandbox: sb };
 }
@@ -116,39 +90,42 @@ function buildSandbox(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('OverviewScoreWidget.mjs: static source check', (t) => {
+  await tester.group('DebriefFullWidget.mjs: static source check', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
-    t.assert(/window\.mountOverviewScoreWidget\s*=/.test(mjsSrc), 'mount attached');
-    t.assert(/window\.unmountOverviewScoreWidget\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/window\.mountDebriefFull\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.unmountDebriefFull\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/WidgetRegistry\.register\('DebriefFull'/.test(mjsSrc), 'WidgetRegistry.register called');
   });
 
-  await tester.group('mount renders score card markup', (t) => {
+  await tester.group('mount renders card markup', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewScoreWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-score-card') !== -1, 'renders score card');
-    t.assert(slot._innerHTML.indexOf('Trip Score') !== -1, 'renders title');
-    t.assert(slot._innerHTML.indexOf('ov-score-dial') !== -1, 'renders score dial');
+    sb.sandbox.window.mountDebriefFull(slot);
+    t.assert(slot._innerHTML.indexOf('Trip Summary') !== -1, 'renders title');
+    t.assert(slot._innerHTML.indexOf('at-insp-debrief-stats') !== -1, 'renders stats');
   });
 
-  await tester.group('mount computes score from draft', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"low","forecastSource":"mock"}' } });
+  await tester.group('mount populates debrief data from draft', (t) => {
+    const draft = { distance: 42, ascent: 3500, durationDays: 4 };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atDeriveTripState: function() { return 'complete'; }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewScoreWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '105' ||
-             slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '100',
-      'score computed from low intensity draft');
+    sb.sandbox.window.mountDebriefFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-debrief-dist"'] !== undefined, 'dist populated');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-debrief-badge"'] !== undefined, 'badge populated');
   });
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewScoreWidget(slot);
+    sb.sandbox.window.mountDebriefFull(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');
-    sb.sandbox.window.unmountOverviewScoreWidget(slot);
+    sb.sandbox.window.unmountDebriefFull(slot);
     t.assert(slot._innerHTML === '', 'slot cleared');
   });
 

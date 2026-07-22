@@ -49,6 +49,13 @@
       { titleId: 'conditions-widget-title' });
     return window.BaseWidget.container(
       h +
+      // Mini-preview — stays visible when widget is collapsed, shows just the temp.
+      '<div class="widget-mini-preview">' +
+        '<span class="cond-temp-preview">' +
+          '<span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span>' +
+          '<span class="cond-temp-val" data-bind="conditions-temp">—</span>' +
+        '</span>' +
+      '</div>' +
       '<div class="conditions-temp-row">' +
         '<span class="cond-temp"><span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span><span data-bind="conditions-temp">—</span></span>' +
         '<span class="conditions-feels" data-bind="conditions-feels">Feels like —</span>' +
@@ -246,8 +253,12 @@
     slotEl.innerHTML = applyI18n(POPULATED_TEMPLATE, locale);
 
     const setText = function (sel, val) {
-      const el = slotEl.querySelector('[data-bind="' + sel + '"]');
-      if (el) el.textContent = String(val);
+      // Use querySelectorAll so both the main body and .widget-mini-preview
+      // elements with the same data-bind attribute get updated simultaneously.
+      const els = slotEl.querySelectorAll('[data-bind="' + sel + '"]');
+      for (var i = 0; i < els.length; i++) {
+        els[i].textContent = String(val);
+      }
     };
 
     const resolvedLon = typeof homeLocation.lon === 'number' ? homeLocation.lon : homeLocation.lng;
@@ -259,11 +270,11 @@
       setText('conditions-temp', formatTemp(weather.temp));
 
       var animInfo = getWeatherAnim(weather);
-      var animEl = slotEl.querySelector('[data-bind="conditions-anim"]');
-      if (animEl) {
-        animEl.textContent = animInfo.emoji;
-        if (typeof animEl.setAttribute === 'function') {
-          animEl.setAttribute('data-anim', animInfo.anim);
+      var animEls = slotEl.querySelectorAll('[data-bind="conditions-anim"]');
+      for (var j = 0; j < animEls.length; j++) {
+        animEls[j].textContent = animInfo.emoji;
+        if (typeof animEls[j].setAttribute === 'function') {
+          animEls[j].setAttribute('data-anim', animInfo.anim);
         }
       }
 

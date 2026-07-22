@@ -1,5 +1,5 @@
 /**
- * OverviewHydrationWidget.mjs — active trip Hydration overview card.
+ * HydrationWidget.mjs — active trip Hydration overview card.
  * ==================================================================
  *
  * Shows daily water target (L/day), active rate, electrolytes, and
@@ -7,9 +7,9 @@
  * for water target based on intensity + activity.
  *
  * Mount contract:
- *   window.mountOverviewHydrationWidget(slotEl, props) → fills slot.innerHTML
+ *   window.mountHydrationWidget(slotEl, props) → fills slot.innerHTML
  *     props.locale: 'en' | 'es'
- *   window.unmountOverviewHydrationWidget(slotEl) → clears slot
+ *   window.unmountHydrationWidget(slotEl) → clears slot
  *
  * Conventions:
  *   - NO `import` / `export` statements
@@ -89,7 +89,7 @@
     return { water: water, rate: rate, lytes: lytes, sources: sources, label: intensity === 'high' ? 'High exertion' : (intensity === 'low' ? 'Mild activity' : 'Moderate activity') };
   }
 
-  function mountOverviewHydrationWidget(slotEl, props) {
+  function mountHydrationWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
@@ -120,17 +120,17 @@
     }
   }
 
-  function unmountOverviewHydrationWidget(slotEl) {
+  function unmountHydrationWidget(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.mountOverviewHydrationWidget = mountOverviewHydrationWidget;
-    window.unmountOverviewHydrationWidget = unmountOverviewHydrationWidget;
+    window.mountHydrationWidget = mountHydrationWidget;
+    window.unmountHydrationWidget = unmountHydrationWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('OverviewHydration', {
-        mount: mountOverviewHydrationWidget,
-        unmount: unmountOverviewHydrationWidget
+      window.WidgetRegistry.register('Hydration', {
+        mount: mountHydrationWidget,
+        unmount: unmountHydrationWidget
       });
     }
   }

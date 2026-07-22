@@ -1,0 +1,107 @@
+/**
+ * ScoreFullWidget.mjs — Trip Score inspector panel.
+ * Extracted from ActiveTripView.mjs AT_INSPECTOR_SCORE_TEMPLATE + hydration.
+ */
+(function () {
+  'use strict';
+  var TEMPLATE =
+    '<div class="at-insp-panel" data-panel-name="score" id="at-insp-score" role="region" aria-labelledby="at-insp-score-title">' +
+      '<div class="at-insp-panel-head">' +
+        '<span class="at-insp-panel-icon" aria-hidden="true">\uD83C\uDFAF</span>' +
+        '<span class="at-insp-panel-title" id="at-insp-score-title">Trip Score</span>' +
+        '<span class="at-insp-panel-badge" data-bind="at-insp-score-badge">--/100</span>' +
+      '</div>' +
+      '<div class="at-insp-score-hero">' +
+        '<div class="at-insp-score-ring" id="at-insp-score-ring" style="--ring-pct:0;--ring-color:#10b981;">' +
+          '<span class="rv"><b data-bind="at-insp-score-value">--</b><span class="rl">/ 100</span></span>' +
+        '</div>' +
+        '<div class="at-insp-score-lead">' +
+          '<div class="at-insp-score-verdict" data-bind="at-insp-score-verdict">Loading score\u2026</div>' +
+          '<div class="at-insp-score-sub" data-bind="at-insp-score-sub">--</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="at-insp-score-subs" id="at-insp-score-subs">' +
+        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDCE1</span><span class="sl">Weather</span><span class="sv" data-bind="at-insp-score-s1">--</span><div class="strack"><div class="sfill" id="at-insp-score-s1-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83C\uDF92</span><span class="sl">Gear</span><span class="sv" data-bind="at-insp-score-s2">--</span><div class="strack"><div class="sfill" id="at-insp-score-s2-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDDFA\uFE0F</span><span class="sl">Route</span><span class="sv" data-bind="at-insp-score-s3">--</span><div class="strack"><div class="sfill" id="at-insp-score-s3-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDEE1\uFE0F</span><span class="sl">Safety</span><span class="sv" data-bind="at-insp-score-s4">--</span><div class="strack"><div class="sfill" id="at-insp-score-s4-fill" style="width:0%;"></div></div></div>' +
+        '<div class="at-insp-score-subrow"><span class="si" aria-hidden="true">\uD83D\uDCA7</span><span class="sl">Hydration</span><span class="sv" data-bind="at-insp-score-s5">--</span><div class="strack"><div class="sfill" id="at-insp-score-s5-fill" style="width:0%;"></div></div></div>' +
+      '</div>' +
+      '<div class="at-insp-score-base">' +
+        '<span>Base score <b>100</b></span>' +
+        '<span>Deductions <b class="at-insp-score-dedtotal" data-bind="at-insp-score-dedtotal" style="color:#ff7675;">--</b></span>' +
+      '</div>' +
+    '</div>';
+
+  function setBind(slotEl, key, value) {
+    if (!slotEl || !key || value == null) return;
+    try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); }
+    catch (_) {}
+  }
+
+  function mountScoreFull(slotEl, props) {
+    if (!slotEl) return;
+    props = props || {};
+    slotEl.innerHTML = TEMPLATE;
+    var draft = props.draft;
+    if (!draft && typeof window !== 'undefined' && window.atReadTripDraft) {
+      try { draft = window.atReadTripDraft(); } catch (_) {}
+    }
+    if (!draft) return;
+
+    var sc = null;
+    if (typeof window !== 'undefined' && window.atComputeWeatherScore) {
+      try { sc = window.atComputeWeatherScore(draft); } catch (_) {}
+    }
+    if (typeof sc !== 'number' || isNaN(sc)) return;
+
+    setBind(slotEl, 'at-insp-score-value', sc);
+    setBind(slotEl, 'at-insp-score-badge', sc + '/100');
+    var scVerdict = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : 'Challenging conditions');
+    var scSub = sc >= 80 ? 'Strong readiness. No major concerns.' : (sc >= 60 ? 'Good conditions, but review weather advisories.' : 'Difficult conditions \u2014 consider postponing or adjusting route.');
+    setBind(slotEl, 'at-insp-score-verdict', scVerdict);
+    setBind(slotEl, 'at-insp-score-sub', scSub);
+
+    var ded = 100 - sc;
+    setBind(slotEl, 'at-insp-score-dedtotal', '\u2212' + ded);
+    var weatherPct = Math.max(0, 100 - Math.round(ded * 0.4));
+    var gearPct = Math.max(0, 100 - Math.round(ded * 0.15));
+    var routePct = Math.max(0, 100 - Math.round(ded * 0.2));
+    var safetyPct = Math.max(0, 100 - Math.round(ded * 0.15));
+    var hydroPct = Math.max(0, 100 - Math.round(ded * 0.1));
+    setBind(slotEl, 'at-insp-score-s1', weatherPct + '/100');
+    setBind(slotEl, 'at-insp-score-s2', gearPct + '/100');
+    setBind(slotEl, 'at-insp-score-s3', routePct + '/100');
+    setBind(slotEl, 'at-insp-score-s4', safetyPct + '/100');
+    setBind(slotEl, 'at-insp-score-s5', hydroPct + '/100');
+
+    try {
+      var ringEl = slotEl.querySelector('#at-insp-score-ring');
+      if (ringEl && ringEl.style) {
+        ringEl.style.setProperty('--ring-pct', String(sc));
+        ringEl.style.setProperty('--ring-color', sc >= 80 ? '#10b981' : (sc >= 60 ? '#f1c40f' : '#ff7675'));
+      }
+    } catch (_) {}
+    var fillIds = ['at-insp-score-s1-fill', 'at-insp-score-s2-fill', 'at-insp-score-s3-fill', 'at-insp-score-s4-fill', 'at-insp-score-s5-fill'];
+    var fillPcts = [weatherPct, gearPct, routePct, safetyPct, hydroPct];
+    for (var fi = 0; fi < fillIds.length; fi++) {
+      try { var fEl = slotEl.querySelector('#' + fillIds[fi]); if (fEl && fEl.style) fEl.style.width = fillPcts[fi] + '%'; } catch (_) {}
+    }
+  }
+
+  function unmountScoreFull(slotEl) {
+    if (slotEl) slotEl.innerHTML = '';
+  }
+
+  if (typeof window !== 'undefined') {
+    window.ScoreFullTemplate = TEMPLATE;
+    window.mountScoreFull = mountScoreFull;
+    window.unmountScoreFull = unmountScoreFull;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('ScoreFull', {
+        mount: mountScoreFull,
+        unmount: unmountScoreFull
+      });
+    }
+  }
+})();

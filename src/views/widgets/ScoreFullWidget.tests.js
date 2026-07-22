@@ -1,14 +1,7 @@
 /**
- * OverviewHydrationWidget.tests.js — Hydration overview card tests.
+ * ScoreFullWidget.tests.js — Trip Score inspector panel tests.
  *
- * Coverage (5 groups):
- *   1. Source check.
- *   2. Mount renders card markup.
- *   3. Mount populates data-bind hooks from draft.
- *   4. Unmount clears slot.
- *   5. Intensity-based computation.
- *
- * Run:    node src/views/widgets/OverviewHydrationWidget.tests.js
+ * Run:    node src/views/widgets/ScoreFullWidget.tests.js
  */
 
 'use strict';
@@ -39,13 +32,11 @@ class SimpleTester {
 }
 
 function stripEsm(src) {
-  return src
-    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
-    .replace(/^\s*export\s+/gm, '');
+  return src.replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'OverviewHydrationWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ScoreFullWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -74,13 +65,9 @@ function buildMockSlot() {
         _text: self._textByFingerprint[fp] || '',
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
-        set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
-        get innerHTML() { return self._textByFingerprint[fp] || ''; },
         style: {},
         addEventListener: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
-        getAttribute() { return null; },
-        setAttribute() {},
       };
       return node;
     },
@@ -90,25 +77,12 @@ function buildMockSlot() {
 
 function buildSandbox(opts) {
   opts = opts || {};
-  const locale = opts.locale || 'en';
-  const storage = opts.storage || {};
   const win = {
-    localStorage: {
-      getItem(k) { return storage[k] || null; },
-      setItem() {},
-      removeItem() {},
-    },
-    navigator: { language: locale + '-XX' },
-    addEventListener() {},
     console: console,
+    atReadTripDraft: opts.atReadTripDraft || function() { return null; },
+    atComputeWeatherScore: opts.atComputeWeatherScore || function() { return 75; },
   };
-  const sb = {
-    console: console,
-    setTimeout, clearTimeout, setInterval, clearInterval,
-    document: {},
-    window: win,
-    Date: Date,
-  };
+  const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
   return { sandbox: sb };
 }
@@ -116,41 +90,43 @@ function buildSandbox(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('OverviewHydrationWidget.mjs: static source check', (t) => {
+  await tester.group('ScoreFullWidget.mjs: static source check', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
-    t.assert(/window\.mountOverviewHydrationWidget\s*=/.test(mjsSrc), 'mount attached');
-    t.assert(/window\.unmountOverviewHydrationWidget\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/window\.mountScoreFull\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.unmountScoreFull\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/WidgetRegistry\.register\('ScoreFull'/.test(mjsSrc), 'WidgetRegistry.register called');
   });
 
-  await tester.group('mount renders hydration card markup', (t) => {
+  await tester.group('mount renders card markup', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewHydrationWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-hydration-card') !== -1, 'renders hydration card');
-    t.assert(slot._innerHTML.indexOf('Hydration') !== -1, 'renders title');
-    t.assert(slot._innerHTML.indexOf('ov-hydro-meta') !== -1, 'renders meta grid');
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._innerHTML.indexOf('Trip Score') !== -1, 'renders title');
+    t.assert(slot._innerHTML.indexOf('at-insp-score-ring') !== -1, 'renders score ring');
   });
 
-  await tester.group('mount populates data from draft intensity', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"high","activity":"Hiking"}' } });
+  await tester.group('mount populates score from draft', (t) => {
+    const draft = { origin: 'Yosemite' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; },
+      atComputeWeatherScore: function() { return 85; }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewHydrationWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-hydro-amt"'] != null, 'water amount rendered');
-    t.assert(slot._textByFingerprint['data-bind="ov-hydro-rate"'] && slot._textByFingerprint['data-bind="ov-hydro-rate"'].indexOf('L/hr') !== -1,
-      'rate includes units');
-    t.assert(slot._textByFingerprint['data-bind="ov-hydro-lytes"'] && slot._textByFingerprint['data-bind="ov-hydro-lytes"'].indexOf('tabs') !== -1,
-      'electrolytes includes unit');
+    sb.sandbox.window.mountScoreFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85', 'score value set');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === '85/100', 'badge set');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed', 'verdict set');
   });
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewHydrationWidget(slot);
+    sb.sandbox.window.mountScoreFull(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');
-    sb.sandbox.window.unmountOverviewHydrationWidget(slot);
+    sb.sandbox.window.unmountScoreFull(slot);
     t.assert(slot._innerHTML === '', 'slot cleared');
   });
 

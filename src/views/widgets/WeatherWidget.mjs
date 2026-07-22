@@ -1,14 +1,14 @@
 /**
- * OverviewWeatherWidget.mjs — active trip Weather Snapshot overview card.
+ * WeatherWidget.mjs — active trip Weather Snapshot overview card.
  * ========================================================================
  *
  * Shows current conditions, 4-day forecast tiles, sparkline, and
  * wind/rain/UV metrics. Reads live data from __tdWeatherService.
  *
  * Mount contract:
- *   window.mountOverviewWeatherWidget(slotEl, props) → fills slot.innerHTML
+ *   window.mountWeatherWidget(slotEl, props) → fills slot.innerHTML
  *     props.locale: 'en' | 'es' (default: detectLocale())
- *   window.unmountOverviewWeatherWidget(slotEl) → clears slot
+ *   window.unmountWeatherWidget(slotEl) → clears slot
  *
  * Conventions:
  *   - NO `import` / `export` statements
@@ -85,7 +85,7 @@
     return null;
   }
 
-  function mountOverviewWeatherWidget(slotEl, props) {
+  function mountWeatherWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
@@ -184,17 +184,17 @@
     }
   }
 
-  function unmountOverviewWeatherWidget(slotEl) {
+  function unmountWeatherWidget(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.mountOverviewWeatherWidget = mountOverviewWeatherWidget;
-    window.unmountOverviewWeatherWidget = unmountOverviewWeatherWidget;
+    window.mountWeatherWidget = mountWeatherWidget;
+    window.unmountWeatherWidget = unmountWeatherWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('OverviewWeather', {
-        mount: mountOverviewWeatherWidget,
-        unmount: unmountOverviewWeatherWidget
+      window.WidgetRegistry.register('Weather', {
+        mount: mountWeatherWidget,
+        unmount: unmountWeatherWidget
       });
     }
   }

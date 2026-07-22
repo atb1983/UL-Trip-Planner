@@ -1,14 +1,14 @@
 /**
- * OverviewTodayWidget.mjs — active trip Today's Plan overview card.
+ * TodayWidget.mjs — active trip Today's Plan overview card.
  * ==================================================================
  *
  * Shows day badge, segment name, note, stats grid (distance, ascent,
  * time, camp), and elevation sparkline. Reads draft from localStorage.
  *
  * Mount contract:
- *   window.mountOverviewTodayWidget(slotEl, props) → fills slot.innerHTML
+ *   window.mountTodayWidget(slotEl, props) → fills slot.innerHTML
  *     props.locale: 'en' | 'es'
- *   window.unmountOverviewTodayWidget(slotEl) → clears slot
+ *   window.unmountTodayWidget(slotEl) → clears slot
  *
  * Conventions:
  *   - NO `import` / `export` statements
@@ -83,7 +83,7 @@
     return null;
   }
 
-  function mountOverviewTodayWidget(slotEl, props) {
+  function mountTodayWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
@@ -132,17 +132,17 @@
     }
   }
 
-  function unmountOverviewTodayWidget(slotEl) {
+  function unmountTodayWidget(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.mountOverviewTodayWidget = mountOverviewTodayWidget;
-    window.unmountOverviewTodayWidget = unmountOverviewTodayWidget;
+    window.mountTodayWidget = mountTodayWidget;
+    window.unmountTodayWidget = unmountTodayWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('OverviewToday', {
-        mount: mountOverviewTodayWidget,
-        unmount: unmountOverviewTodayWidget
+      window.WidgetRegistry.register('Today', {
+        mount: mountTodayWidget,
+        unmount: unmountTodayWidget
       });
     }
   }

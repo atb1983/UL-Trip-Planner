@@ -1,14 +1,14 @@
 /**
- * OverviewInsightsWidget.mjs — active trip Insights & Warnings overview card.
+ * InsightsWidget.mjs — active trip Insights & Warnings overview card.
  * ============================================================================
  *
  * Shows advisory count (HIGH/MED), a list of up to 5 advisories, and
  * a "Full report" button. Reads draft + derives advisories internally.
  *
  * Mount contract:
- *   window.mountOverviewInsightsWidget(slotEl, props) → fills slot.innerHTML
+ *   window.mountInsightsWidget(slotEl, props) → fills slot.innerHTML
  *     props.locale: 'en' | 'es'
- *   window.unmountOverviewInsightsWidget(slotEl) → clears slot
+ *   window.unmountInsightsWidget(slotEl) → clears slot
  *
  * Conventions:
  *   - NO `import` / `export` statements
@@ -93,7 +93,7 @@
     return advisories;
   }
 
-  function mountOverviewInsightsWidget(slotEl, props) {
+  function mountInsightsWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
@@ -166,17 +166,17 @@
     }
   }
 
-  function unmountOverviewInsightsWidget(slotEl) {
+  function unmountInsightsWidget(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.mountOverviewInsightsWidget = mountOverviewInsightsWidget;
-    window.unmountOverviewInsightsWidget = unmountOverviewInsightsWidget;
+    window.mountInsightsWidget = mountInsightsWidget;
+    window.unmountInsightsWidget = unmountInsightsWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('OverviewInsights', {
-        mount: mountOverviewInsightsWidget,
-        unmount: unmountOverviewInsightsWidget
+      window.WidgetRegistry.register('Insights', {
+        mount: mountInsightsWidget,
+        unmount: unmountInsightsWidget
       });
     }
   }

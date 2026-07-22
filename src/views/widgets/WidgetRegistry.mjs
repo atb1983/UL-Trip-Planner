@@ -323,25 +323,28 @@
 
     if (newState === 'mini') {
       if (wrapper) {
-        // Hide all children of the wrapper except .w-h (header).
+        // Hide all children of the wrapper except .w-h (header) and
+        // .widget-mini-preview (collapsed preview content).
         // The .wam-trigger button is a sibling of the wrapper (injected
         // by WidgetActionMenu.attach()), so it's not affected.
         var children = wrapper.children || [];
         for (var ci = 0; ci < children.length; ci++) {
           var child = children[ci];
-          if (!child.classList.contains('w-h')) {
+          if (!child.classList.contains('w-h') &&
+              !child.classList.contains('widget-mini-preview')) {
             child.setAttribute('data-widget-state-hidden', '');
           }
         }
       } else {
         // No .widget class wrapper — hide slot children directly
-        // (preserving .wam-trigger and .wam-menu).
+        // (preserving .wam-trigger, .wam-menu, and .widget-mini-preview).
         var slotChildren = slotEl.children || [];
         for (var si = 0; si < slotChildren.length; si++) {
           var sChild = slotChildren[si];
           if (!sChild.classList.contains('w-h') &&
               !sChild.classList.contains('wam-trigger') &&
-              !sChild.classList.contains('wam-menu')) {
+              !sChild.classList.contains('wam-menu') &&
+              !sChild.classList.contains('widget-mini-preview')) {
             sChild.setAttribute('data-widget-state-hidden', '');
           }
         }
