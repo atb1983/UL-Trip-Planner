@@ -1172,6 +1172,11 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    max-height: 800px;
+    opacity: 1;
+    transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 0.25s ease,
+                gap 0.25s ease;
   }
 
   /* Roadmap Node Badge — anchored on vertical spine line */
@@ -1292,7 +1297,10 @@
 
   /* ── Section Collapse Rules ────────────────────────────────────────── */
   .td-form-section.collapsed > .td-section-body {
-    display: none !important;
+    max-height: 0;
+    opacity: 0;
+    gap: 0;
+    overflow: hidden;
   }
 
   /* ── Scroll-to-highlight flash ─────────────────────────────────── */
@@ -1358,6 +1366,23 @@
      because tdRefreshCompletion only toggles `.complete`, never
      `.optional`. Will activate when destination/duration optional-badge
      logic lands. Greppable via `grep -n 'TODO(p3x'`. */
+  /* ── Weather source chip (.td-wx-chip) ─────────────────────────── */
+  .td-wx-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    border-radius: 20px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    color: #34d399;
+    letter-spacing: 0.02em;
+    margin-top: 6px;
+  }
+
   .td-form-section .sec-h .badge.optional {
     background: rgba(255, 255, 255, 0.04);
     border-color: rgba(255, 255, 255, 0.08);
@@ -1604,7 +1629,7 @@
   /* ── Activity picker (.td-activity-grid / .td-activity-opt) ──── */
   .td-activity-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 8px;
   }
 
@@ -2236,8 +2261,16 @@
       justify-content: center;
       font-weight: 800;
       font-size: 16px;
+      color: #fff;
       transition: all 0.2s ease;
       border: 2px solid transparent;
+    }
+
+    .crew-member.crew-add .avatar {
+      background: rgba(255,255,255,0.05);
+      border: 1px dashed rgba(255,255,255,0.2);
+      color: var(--td-text-secondary);
+      font-size: 18px;
     }
 
     .crew-member.selected .avatar {
@@ -2308,6 +2341,96 @@
       background: rgba(6, 182, 212, 0.15);
       border-color: var(--td-accent, #06b6d4);
       box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
+    }
+
+    /* ── AI modal — Surprise Me option cards ──────────────────────── */
+    .ai-smc-body {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .ai-smc-body-desc {
+      font-size: 12px;
+      color: var(--td-text-secondary);
+      line-height: 1.5;
+    }
+
+    .ai-smc-opt-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .ai-smc-option {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 12px;
+      color: var(--td-text-primary);
+      cursor: pointer;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      transition: all 0.2s ease;
+    }
+
+    .ai-smc-option:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .ai-smc-option.selected {
+      background: rgba(167, 139, 250, 0.25);
+      border-color: #a78bfa;
+      box-shadow: 0 0 12px rgba(167, 139, 250, 0.3);
+    }
+
+    .ai-smc-option-emoji {
+      display: block;
+      font-size: 18px;
+      margin-bottom: 4px;
+    }
+
+    .ai-smc-generate {
+      align-self: flex-end;
+      padding: 10px 20px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+      transition: opacity 0.15s ease, filter 0.15s ease, transform 0.15s ease;
+    }
+
+    .ai-smc-generate:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .ai-smc-generate:not(:disabled):hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    /* ── Reset confirm cancel link ────────────────────────────────── */
+    .td-reset-cancel {
+      margin-left: 8px;
+      font-size: 10px;
+      opacity: 0.7;
+      cursor: pointer;
+      text-decoration: underline;
+      color: var(--td-text-secondary);
+    }
+
+    .td-reset-cancel:hover {
+      opacity: 1;
     }
 
     /* ── Trip preview sentence (mockup .trip-preview) ────────────── */
@@ -2825,8 +2948,6 @@
     'designer.insp.summary.forecast': { en: 'Forecast', es: 'Pronóstico' },
     'designer.insp.summary.optional': { en: 'Optional', es: 'Opcional' },
     'designer.insp.summary.pending': { en: 'Pending', es: 'Pendiente' },
-    'designer.insp.summary.counterSuffix': { en: '/5 required', es: '/5 requeridos' },
-    'designer.insp.summary.counterSuffixFull': { en: "/5 REQ'D · 1 OPTIONAL", es: "/5 REQ'D · 1 OPCIONAL" },
     'designer.insp.forecast.title': { en: 'Forecast Glance', es: 'Vistazo del pronóstico' },
     'designer.insp.forecast.sourceLive': { en: 'Live · OpenWeather', es: 'En vivo · OpenWeather' },
     'designer.insp.forecast.sourceMock': { en: 'Mock · Simulator', es: 'Simulado' },
