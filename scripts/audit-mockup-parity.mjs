@@ -57,7 +57,6 @@ const MOCKUP_MAP = {
     views: null,
     scope: null,
     renames: {
-      '.active-trip-banner': '.dashboard-active-trip-banner',
       // Dashboard mockup uses flat class names; real app sometimes
       // namespaces them under .dashboard-view, .dashboard-hero, etc.
       '.brand-mark': '.dashboard-brand-mark',
@@ -71,7 +70,6 @@ const MOCKUP_MAP = {
     scope: 'at-',
     renames: {
       // Mockup uses bare names; real app uses at- prefix + scoped selectors
-      '.active-trip-banner': '.dashboard-active-trip-banner',
       '.insp-card': '.at-insp-panel',
       '.insp-head': '.at-insp-panel-head',
       '.insp-tip': '.at-insp-panel-tip',

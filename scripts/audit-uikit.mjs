@@ -28,7 +28,7 @@
  *   CHECK 2 — single-source badge CSS
  *     The `.at-badge` / `.at-badge--hard` / `.ul-ico` rules must live ONLY
  *     in src/styles/Styles.html. A future PR that re-adds them under a
- *     component scope (e.g. .dashboard-active-trip-banner .at-badge) drifts
+ *     component scope (e.g. .setup-banner .at-badge) drifts
  *     from the canonical definition. This check fails if those selectors
  *     appear in any src file OTHER than Styles.html.
  *
@@ -114,7 +114,7 @@ function findDuplicatedBadgeCss(files) {
     const rel = abs.slice(projectRoot.length + 1);
     const content = readFileSync(abs, 'utf8');
     // Component-scoped redefinition of the canonical badge rules.
-    const re = /\.(dashboard-active-trip-banner|setup-banner|at-banner)[^\n]*\.at-badge\b[^{]*\{/;
+    const re = /\.(setup-banner|at-banner)[^\n]*\.at-badge\b[^{]*\{/;
     if (re.test(content)) {
       issues.push({ file: rel, reason: 'component-scoped .at-badge redefinition (must live only in src/styles/Styles.html)' });
     }

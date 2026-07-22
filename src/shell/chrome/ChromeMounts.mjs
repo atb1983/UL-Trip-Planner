@@ -226,7 +226,7 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
   if (!heroCard || !heroCard.parentNode) return;
 
   // Clear existing banners
-  canvasEl.querySelectorAll('.dashboard-active-trip-banner, .setup-banner, .active-trip-banner-shared').forEach(function (n) {
+  canvasEl.querySelectorAll('.setup-banner').forEach(function (n) {
     if (n && n.parentNode) n.parentNode.removeChild(n);
   });
 
@@ -293,17 +293,11 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     } catch (_) {}
   }
 
-  // Active-trip banner shows only for a REAL in-progress draft — the dev
-  // `mock_scenario === 'active-trip'` flag is no longer honored (the scenario
-  // switcher was removed), so a stale 'active-trip' value can't surface the
-  // banner without an actual trip.
-  let showActiveTrip = !!_getDesignerDraft();
   let showNoLocation = (mockScenario === 'no-location') || (mockScenario === 'none' && !_resolveHomeCoordsName());
   let showApiKey = (mockScenario === 'missing-key') || (mockScenario === 'none' && window.localStorage && !window.localStorage.getItem('pref_apikey_openweather'));
   let showNewUser = (mockScenario === 'new-user') || (mockScenario === 'none' && tripsCount === 0 && !_getDesignerDraft());
 
   if (mockScenario !== 'none') {
-    showActiveTrip = (mockScenario === 'active-trip') && !!_getDesignerDraft();
     showNoLocation = (mockScenario === 'no-location');
     showApiKey = (mockScenario === 'missing-key');
     showNewUser = (mockScenario === 'new-user');
@@ -320,120 +314,6 @@ window.globalRenderScenarioBanners = function (canvasEl, heroSelector, viewType)
     }
     return enVal;
   };
-
-  if (showActiveTrip && viewType !== 'deployed') {
-    const banner = document.createElement('div');
-    banner.className = 'dashboard-active-trip-banner active-trip-banner-shared';
-    banner.setAttribute('role', 'status');
-    banner.setAttribute('aria-live', 'polite');
-    
-    // Try to pull real trip data from the designer draft
-    var draft = _getDesignerDraft();
-    var tripName = draft ? (draft.origin || draft.activity || '') : '';
-
-    // Build the trip-meta badge row (mirrors proposal/dashboard_mockup.html
-    // .at-badge pills: 📅 dates · 🥾 activity · 🧍 crew · 🔥 intensity).
-    // Icons come from the central UL_ICONS map (src/utils/UiKit.html) — no
-    // raw emoji glyphs in this file.
-    var badges = [];
-    if (draft) {
-      // Date range — derive "Aug 14 → Aug 17" from start + duration,
-      // independent of either field being present.
-      var dateLabel = '';
-      if (draft.startDate) {
-        dateLabel = draft.startDate;
-        if (draft.endDate) {
-          dateLabel = draft.startDate + ' \u2192 ' + draft.endDate;
-        } else if (draft.durationDays) {
-          dateLabel = draft.startDate + ' \u00B7 ' + draft.durationDays + 'd';
-        }
-      } else if (draft.durationDays) {
-        dateLabel = draft.durationDays + 'd';
-      }
-      if (dateLabel) badges.push({ icon: 'calendar', text: dateLabel, hard: false });
-      if (draft.activity) badges.push({ icon: 'hiking', text: draft.activity, hard: false });
-      if (draft.crew) badges.push({ icon: 'person', text: draft.crew, hard: false });
-      if (draft.intensity) badges.push({ icon: 'fire', text: draft.intensity, hard: /hard|difficult|extreme/i.test(draft.intensity) });
-    }
-
-    var titleText = tripName || t('dashboard.activeTrip.title', 'Trip in progress');
-    var subHtml = badges.length
-      ? badges.map(function (b) { return window.globalBadge(b); }).join('')
-      : '<span class="at-banner-sub-fallback">' +
-        t('dashboard.activeTrip.sub', 'Your trip is active — check the briefing, pack your gear, or add journal entries.') +
-        '</span>';
-    var ctaText = '\u25B6 ' + t('dashboard.activeTrip.cta', 'Resume Trip');
-    var endText = t('dashboard.activeTrip.end', 'End trip');
-    var endTitle = t('dashboard.activeTrip.endTitle', 'Mark the trip complete and return to planning');
-
-    // Compute a real gear-packing progress percentage from localStorage
-    var progressPct = 35;
-    var progressTitle = 'Packing progress';
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var gearData = window.localStorage.getItem('td_gear_checklist');
-        if (gearData) {
-          var parsed = JSON.parse(gearData);
-          if (parsed && Array.isArray(parsed)) {
-            var packed = parsed.filter(function (item) { return item && item.packed; }).length;
-            var total = parsed.length;
-            if (total > 0) {
-              progressPct = Math.round(packed / total * 100);
-              progressTitle = 'Packed ' + packed + '/' + total + ' items';
-            }
-          }
-        }
-      }
-    } catch (_) { /* fall back to default 35% */ }
-
-    banner.innerHTML =
-      '<div class="at-banner-icon" aria-hidden="true">' + window.UL_ICONS.rocket + '</div>' +
-      '<div class="at-banner-body"><div class="at-banner-title">' + window.globalEscapeHtml(titleText) + '</div>' +
-      '<div class="at-banner-sub">' + subHtml + '</div></div>' +
-      '<div class="at-banner-actions">' +
-      '<div class="at-progress-mini" role="progressbar" aria-label="' + window.globalEscapeHtml(progressTitle) +
-        '" aria-valuenow="' + progressPct + '" aria-valuemin="0" aria-valuemax="100" title="' + window.globalEscapeHtml(progressTitle) + '">' +
-        '<div class="bar" style="width:' + progressPct + '%"></div></div>' +
-      window.globalButton({ cls: 'at-resume-btn', icon: null, label: ctaText, ariaLabel: ctaText.trim() }) +
-      window.globalButton({ cls: 'at-end-btn', icon: null, label: endText, title: endTitle }) +
-      '</div>';
-
-    const ctaBtn = banner.querySelector('.at-resume-btn');
-    if (ctaBtn) {
-      ctaBtn.addEventListener('click', function () {
-        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-          window.globalShellMode.set('deployed');
-        }
-      });
-    }
-    const endBtn = banner.querySelector('.at-end-btn');
-    if (endBtn) {
-      endBtn.addEventListener('click', function () {
-        var confirmMsg = t('dashboard.activeTrip.endConfirm',
-          'Mark "' + (tripName || 'this trip') + '" as complete?\n\nYou can review your trip log and journal entries afterward.');
-        var ok = true;
-        try { ok = window.confirm ? window.confirm(confirmMsg) : true; } catch (_) { ok = true; }
-        if (!ok) return;
-        // Clear active status: drop the designer draft + shell mode.
-        try {
-          if (window.localStorage) {
-            window.localStorage.removeItem('td_shell_designer_draft');
-            window.localStorage.removeItem('td_shell_mode');
-          }
-        } catch (_) { /* best-effort */ }
-        var dash = (heroCard && heroCard.closest) ? heroCard.closest('.dashboard-view, #shell-canvas') : null;
-        if (dash && dash.classList) {
-          dash.classList.remove('dashboard-active-trip');
-          dash.classList.add('trip-completed');
-        }
-        banner.style.display = 'none';
-        if (typeof window.globalRenderScenarioBanners === 'function') {
-          try { window.globalRenderScenarioBanners(canvasEl, heroSelector, viewType); } catch (_) {}
-        }
-      });
-    }
-    heroCard.parentNode.insertBefore(banner, heroCard);
-  }
 
   // Auto-clear dismiss flags when the underlying condition has resolved,
   // so a banner reappears if the condition later re-occurs (e.g. user
