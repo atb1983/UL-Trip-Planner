@@ -322,7 +322,9 @@
     location: 'plugin',
     surfaces: {
       sidebar: [],
-      widget: [],
+      widget: [
+        { slot: 'slot-user-location', span: 1, tint: 'blue', label: 'My Location', focus: ['first-time', 'returning', 'active'] },
+      ],
       active: [],
       designer: [],
       inspector: [
