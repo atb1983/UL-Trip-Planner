@@ -1539,22 +1539,30 @@
     warning:  { icon: '⚠️', label: 'Warning' }
   };
 
-  function globalShowToast(message, type = 'info', duration = 3500) {
-    // Support both (message, type, duration) and (title, message, options)
-    // call shapes so legacy + new callers both resolve.
+  function globalShowToast(message, type, duration) {
     let title, body, variant, ms;
+    const knownVariants = ['info', 'success', 'error', 'warn', 'warning', 'ready', 'neutral', 'positive', 'negative'];
+    const typeStr = (typeof type === 'string' ? type.toLowerCase() : '');
+    const isKnownVariant = knownVariants.indexOf(typeStr) !== -1;
+
     if (typeof type === 'object' && type !== null) {
       variant = (type.variant || 'info').toLowerCase();
-      ms = type.duration || 3500;
+      ms = (typeof type.duration === 'number') ? type.duration : 3500;
       title = message;
       body = type.message || '';
+    } else if (typeof type === 'string' && !isKnownVariant) {
+      variant = 'info';
+      title = message;
+      body = type;
+      if (typeof duration === 'object' && duration !== null) {
+        variant = (duration.variant || 'info').toLowerCase();
+        ms = (typeof duration.duration === 'number') ? duration.duration : 3500;
+      } else {
+        ms = (typeof duration === 'number') ? duration : 3500;
+      }
     } else {
-      var tStr = (typeof type === 'string' ? type.toLowerCase() : 'info');
-      variant = (tStr === 'positive' || tStr === 'success') ? 'success' :
-                (tStr === 'negative' || tStr === 'error') ? 'error' :
-                (tStr === 'warn' || tStr === 'warning') ? 'warn' :
-                (tStr === 'ready' || tStr === 'neutral' || tStr === 'info') ? 'info' : 'info';
-      ms = duration || 3500;
+      variant = isKnownVariant ? typeStr : 'info';
+      ms = (typeof duration === 'number') ? duration : 3500;
       body = message;
     }
     const meta = _TOAST_META[variant] || _TOAST_META.info;
