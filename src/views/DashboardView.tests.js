@@ -1442,8 +1442,7 @@ async function runTests() {
       const heroCard = canvasEl.querySelector(heroSelector);
       if (heroCard) {
         let bannerId = '';
-        if (scenario === 'active-trip') bannerId = 'dashboard-active-trip-banner';
-        else if (scenario === 'no-location') bannerId = 'no-location-banner';
+        if (scenario === 'no-location') bannerId = 'no-location-banner';
         else if (scenario === 'missing-key') bannerId = 'apikey-banner';
         else if (scenario === 'new-user') bannerId = 'new-user-banner';
         
@@ -1458,12 +1457,7 @@ async function runTests() {
     
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 
-    // Case 1: Active Trip Scenario
-    sb.sandbox.window.localStorage.setItem('mock_scenario', 'active-trip');
-    sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
-    t.assert(headerMock._innerHTML.indexOf('dashboard-active-trip-banner') !== -1, 'Active trip banner rendered in active-trip scenario');
-
-    // Case 2: No Location Scenario
+    // Case 1: No Location Scenario
     headerMock._innerHTML = '';
     sb.sandbox.window.localStorage.setItem('mock_scenario', 'no-location');
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });

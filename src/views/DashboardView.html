@@ -276,124 +276,6 @@
     }
   }
 
-  /* Active trip banner — rendered by globalRenderScenarioBanners
-     (src/shell/chrome/ChromeMounts.mjs) into .dashboard-hero-card when a
-     trip is active / scenarios are present. Namespaced to
-     .dashboard-active-trip-banner; shared primitives (at-badge badge classes etc.) live
-     in src/styles/Styles.html (UI-kit). */
-  .dashboard-active-trip-banner {
-    background: linear-gradient(135deg, rgba(6, 182, 212, 0.10) 0%, rgba(59, 130, 246, 0.06) 100%);
-    border: 1px solid rgba(6, 182, 212, 0.20);
-    border-radius: var(--radius-lg, 16px);
-    padding: 12px 16px;
-    margin-bottom: 12px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: nowrap;
-  }
-
-  .dashboard-active-trip-banner .at-banner-icon {
-    font-size: 20px;
-    flex-shrink: 0;
-    line-height: 1;
-  }
-
-  .dashboard-active-trip-banner .at-banner-body {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .dashboard-active-trip-banner .at-banner-title {
-    font-family: 'Sora', sans-serif;
-    font-weight: 800;
-    font-size: 13px;
-    color: var(--text-primary, #f8fafc);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .dashboard-active-trip-banner .at-banner-sub {
-    font-size: 11px;
-    color: var(--text-secondary, #94a3b8);
-    margin-top: 5px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .dashboard-active-trip-banner .at-banner-sub-fallback {
-    color: var(--text-secondary, #94a3b8);
-  }
-
-  .dashboard-active-trip-banner .at-banner-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-    margin-left: auto;
-  }
-
-  .dashboard-active-trip-banner .at-banner-actions .at-progress-mini {
-    flex-shrink: 0;
-    align-self: center;
-  }
-
-  .dashboard-active-trip-banner .at-resume-btn {
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    color: #fff;
-    font-weight: 800;
-    border: none;
-    border-radius: 8px;
-    padding: 8px 14px;
-    font-size: 11px;
-    cursor: pointer;
-    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .dashboard-active-trip-banner .at-resume-btn:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-  }
-
-  .dashboard-active-trip-banner .at-end-btn {
-    background: transparent;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: var(--text-secondary, #94a3b8);
-    border-radius: 8px;
-    padding: 7px 12px;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    font-family: inherit;
-  }
-
-  .dashboard-active-trip-banner .at-end-btn:hover {
-    color: var(--text-primary, #f8fafc);
-    border-color: rgba(255, 255, 255, 0.28);
-  }
-
-  .dashboard-active-trip-banner .at-progress-mini {
-    width: 120px;
-    height: 6px;
-    background: rgba(255, 255, 255, 0.06);
-    border-radius: 99px;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-  }
-
-  .dashboard-active-trip-banner .at-progress-mini .bar {
-    height: 100%;
-    background: linear-gradient(90deg, var(--accent, #06b6d4) 0%, var(--accent-blue, #3b82f6) 100%);
-    border-radius: 99px;
-  }
-
   /* Meta chips — surface mini-stats below the greeting */
   .dashboard-chip {
     display: inline-flex;
@@ -1109,7 +991,7 @@
      No longer hidden via CSS — widgets move between Focus and
      Everything else sections via globalArrangeDashboardWidgets().
      The .dashboard-active-trip class remains on the canvas for
-     other chrome (active-trip banner, hero greeting swap, etc.). */
+     other chrome (hero greeting swap, etc.). */
 
   /* Sponsor widget (the "Enjoying Trip Dialed?" support card — grid form)
      NOTE: .sponsor-row is on the SAME element as .support-widget, so the

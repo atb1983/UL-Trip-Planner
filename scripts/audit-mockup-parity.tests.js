@@ -58,8 +58,8 @@ assert(resolveMockup('dashboard').file.endsWith('proposal/dashboard_mockup.html'
 assert(resolveMockup('dashboard').scope === null,
   'dashboard mockup has null default scope');
 
-assert(typeof resolveMockup('dashboard').renames['.active-trip-banner'] === 'string',
-  'dashboard mockup has .active-trip-banner rename');
+assert(typeof resolveMockup('dashboard').renames['.brand-mark'] === 'string',
+  'dashboard mockup has .brand-mark rename');
 
 // Active trip mockup
 const atConfig = resolveMockup('active-trip');
