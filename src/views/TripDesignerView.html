@@ -1134,15 +1134,17 @@
     line-height: 1.4;
   }
 
-  /* Location helper buttons — 30×30px icon buttons matching mockup */
+  /* Location helper buttons — match input height (44px) for visual alignment */
   .td-loc-icon-btn {
-    width: 30px;
-    height: 30px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(255, 255, 255, 0.04);
     color: var(--td-text-secondary);
-    font-size: 14px;
+    font-size: 16px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -1185,24 +1187,7 @@
     outline-offset: 2px;
   }
 
-  /* ── Location picker icon buttons (📍 🗺️ 🌟) ───────────────── */
-  .td-loc-icon-btn {
-    width: 38px;
-    height: 38px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 16px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    flex-shrink: 0;
-    color: var(--td-text-primary);
-    padding: 0;
-    line-height: 1;
-  }
+  /* Location picker icon buttons — kept for specificity; base rule above covers sizing */
 
   .td-loc-icon-btn:hover {
     background: rgba(6, 182, 212, 0.15);

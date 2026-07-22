@@ -319,6 +319,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
       <div id="slot-map" data-widget="DashboardMap" class="grid-span-2" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
+      <div id="slot-user-location" data-widget="UserLocation" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
     </div>
   </div>
   <!-- 📂 Everything else section -->
@@ -342,7 +343,7 @@ var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 's
   'slot-trip-prep', 'slot-trip-quick',
   'slot-pitch',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor',
-  'slot-achievements', 'slot-map'];
+  'slot-achievements', 'slot-map', 'slot-user-location'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
 // hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
@@ -360,6 +361,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-sponsor': 'sponsorslideshow',
   'slot-achievements': 'lifetime',
   'slot-map': 'map',
+  'slot-user-location': 'geolocation',
 };
 
 // Widget name (data-widget attribute) → plugin ID for Settings action.
@@ -379,6 +381,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Pitch': 'pitch',
   'Achievements': 'lifetime',
   'Map': 'map',
+  'UserLocation': 'geolocation',
 };
 
 // Widget name (data-widget attribute) → slot ID for hide persistence.
@@ -404,6 +407,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'Sponsor': 'slot-sponsor',
   'Achievements': 'slot-achievements',
   'Map': 'slot-map',
+  'UserLocation': 'slot-user-location',
 };
 
 // Dashboard widget profiles — replace the old FALLBACK_FOCUS_MAP +
