@@ -1463,13 +1463,13 @@ async function runTests() {
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
     t.assert(headerMock._innerHTML.indexOf('no-location-banner') !== -1, 'No-location banner rendered in no-location scenario');
 
-    // Case 3: Missing Key Scenario
+    // Case 2: Missing Key Scenario
     headerMock._innerHTML = '';
     sb.sandbox.window.localStorage.setItem('mock_scenario', 'missing-key');
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
     t.assert(headerMock._innerHTML.indexOf('apikey-banner') !== -1, 'Missing api key banner rendered in missing-key scenario');
 
-    // Case 4: New User Scenario
+    // Case 3: New User Scenario
     headerMock._innerHTML = '';
     sb.sandbox.window.localStorage.setItem('mock_scenario', 'new-user');
     sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });

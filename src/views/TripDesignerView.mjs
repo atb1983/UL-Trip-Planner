@@ -31,7 +31,7 @@
  *   { origin, destination, activity, intensity, crew, startDate,
  *     durationDays, forecastSource, completeFields: Set }
  *
- * Completion model (mockup: "6/6 REQ'D · 1 OPTIONAL"): required fields =
+ * Completion model (mockup: "5/5 REQ'D · 1 OPTIONAL"): required fields =
  * origin, activity, crew, startDate, durationDays, forecastSource (6).
  * destination is optional. CREATE TRIP stays aria-disabled until all 6
  * required are filled.
@@ -138,6 +138,7 @@ var HEADER_TEMPLATE = `
           </div>
           <button type="button" class="td-loc-icon-btn" id="td-origin-geo" aria-label="Use my current location" title="Use my current location">📍</button>
           <button type="button" class="td-loc-icon-btn" id="td-origin-validate" aria-label="Validate location" title="Validate location">🔍</button>
+          <button type="button" class="td-loc-icon-btn" id="td-origin-map" aria-label="Pick origin on map" title="Pick origin on map">🗺️</button>
           <button type="button" class="td-loc-icon-btn" id="td-origin-fav" aria-label="Open favourite locations" title="Favourite locations">🌟</button>
         </div>
         <div class="td-location-msg" id="td-origin-msg" hidden aria-hidden="true"></div>
@@ -191,6 +192,24 @@ var WHAT_TEMPLATE = `
         <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="">
           <div class="ai" aria-hidden="true">✏️</div><div class="an" data-i18n="designer.what.activity.custom">Custom</div><div class="al" aria-hidden="true" title="No fixed intensity — pick below">—</div>
         </button>
+      </div>
+      <div class="td-custom-pack" id="td-custom-pack" hidden>
+        <div class="td-custom-pack-row">
+          <label class="td-custom-label" for="td-custom-name" data-i18n="designer.what.customName">Activity name</label>
+          <input type="text" class="td-custom-name" id="td-custom-name" placeholder="e.g. Kayaking" autocomplete="off" />
+        </div>
+        <div class="td-custom-pack-row">
+          <label class="td-custom-label" for="td-custom-intensity" data-i18n="designer.what.customIntensity">Intensity</label>
+          <select class="td-custom-intensity" id="td-custom-intensity">
+            <option value="low">Low</option>
+            <option value="mod">Moderate</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div class="td-custom-hint">
+          <span class="td-custom-hint-icon" aria-hidden="true">⚠️</span>
+          <span data-i18n="designer.what.customHint">Name your custom activity and pick an intensity for the briefing card.</span>
+        </div>
       </div>
     </div>
   </div>
@@ -451,7 +470,7 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
     <span class="ic" data-bind="canvas-summary-counter">0/5 REQ'D · 1 OPTIONAL</span>
   </div>
   <div class="td-readiness" id="td-readiness-ring">
-    <div class="td-ring"><span class="rv"><b data-bind="canvas-ring-count">0</b><span class="rl" data-bind="canvas-ring-label">/ 6 set</span></span></div>
+    <div class="td-ring"><span class="rv"><b data-bind="canvas-ring-count">0</b><span class="rl" data-bind="canvas-ring-label">/ 5 set</span></span></div>
     <div>
       <div class="td-lead" data-bind="canvas-ring-lead">Get started</div>
       <div class="td-sub" data-bind="canvas-ring-sub">Fill the form to unlock CREATE TRIP.</div>
@@ -498,8 +517,8 @@ var TRIPDESIGNER_TEMPLATE =
     HEADER_TEMPLATE +
     '<div class="td-canvas-grid">' +
       '<div class="td-canvas-forms">' +
-        WHAT_TEMPLATE +
         WHERE_TEMPLATE +
+        WHAT_TEMPLATE +
         WHO_TEMPLATE +
         WHEN_TEMPLATE +
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
@@ -750,6 +769,19 @@ function globalMountTripDesignerView(canvasEl, props) {
     // sunrise/sunset estimate for the chosen date (computed locally so it
     // works without the weather API). See tdRefreshDateHint.
     tdRefreshDateHint(canvasEl, resolvedStart);
+  }
+
+  // Always-LIVE forecast source — no manual picker. Set on state + refresh UI.
+  if (state && !state.forecastSource) {
+    state.forecastSource = 'live';
+    tdSetWeatherService('live');
+  }
+
+  // Expand all form sections on mount so the default Custom preset view
+  // shows the full form (not a blank collapsed sheet).
+  var allSections = canvasEl.querySelectorAll('.td-form-section');
+  for (var s = 0; s < allSections.length; s++) {
+    allSections[s].classList.remove('collapsed');
   }
 
   // Wire all interactive controls.
@@ -1433,13 +1465,14 @@ function tdSetupAiModal(canvasEl) {
           });
         }
 
-        const forecastOpts = canvasEl.querySelectorAll('#td-forecast-grid .td-radio-opt');
-        if (forecastOpts && forecastOpts.length) {
-          forecastOpts.forEach(function (opt) {
-            const fc = opt.getAttribute('data-forecast');
-            opt.setAttribute('aria-checked', String(fc === 'live'));
-          });
-        }
+        // AI modal filled the form — deselect all preset chips so the
+        // row reflects the AI-generated state (not a manual preset).
+        var allPresets = canvasEl.querySelectorAll('#td-presets .td-preset');
+        allPresets.forEach(function (p) { p.setAttribute('aria-pressed', 'false'); });
+
+        // Always-LIVE weather service.
+        state.forecastSource = 'live';
+        tdSetWeatherService('live');
 
         tdRefreshCompletion(canvasEl, state);
         tdScheduleInspectorRefresh(canvasEl);
@@ -1470,8 +1503,13 @@ function tdWireWhen(canvasEl) {
         var d = new Date(Date.now() + offset * 86400000);
         var pad = function (n) { return String(n).padStart(2, '0'); };
         var iso = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T06:00';
-        var start = canvasEl.querySelector('#td-start');
-        if (start) start.value = iso;
+        // Clamp to the input's min constraint (now - 1h grace) so the
+        // browser native picker doesn't reject the preset value.
+        var startInput = canvasEl.querySelector('#td-start');
+        if (startInput && startInput.min && iso < startInput.min) {
+          iso = startInput.min;
+        }
+        if (startInput) startInput.value = iso;
         tdSetField(canvasEl, 'startDate', iso);
         tdRefreshDateHint(canvasEl, iso);
         // Toggle active chip.
@@ -1540,26 +1578,11 @@ function tdDurationLabel(days) {
 }
 
 // ─── Section 4: Conditions ──────────────────────────────────────────────────
+// Forecast source is always LIVE — no manual picker. This function is a
+// no-op kept for back-compat with the mount wire sequence.
 
 function tdWireConditions(canvasEl) {
-  const opts = canvasEl.querySelectorAll('#td-forecast-grid .td-radio-opt');
-  for (let i = 0; i < opts.length; i++) {
-    opts[i].addEventListener('click', function () {
-      for (let j = 0; j < opts.length; j++) {
-        opts[j].setAttribute('aria-checked', 'false');
-      }
-      opts[i].setAttribute('aria-checked', 'true');
-      const state = tdGetState();
-      state.forecastSource = opts[i].getAttribute('data-forecast');
-      // P6.1 DI: create the actual provider instance instead of a string flag.
-      // TripDesignerView is the source-of-truth for the WeatherService instance;
-      // ActiveTripView reads window.__tdWeatherService at mount time.
-      tdSetWeatherService(state.forecastSource);
-      tdRefreshCompletion(canvasEl, state);
-      // P3.2: debounced inspector refresh.
-      tdScheduleInspectorRefresh(canvasEl);
-    });
-  }
+  // Always-LIVE: nothing to wire. forecastSource is set on mount + reset.
 }
 
 /**
@@ -1739,6 +1762,15 @@ function tdRefreshTrendsAndChips(canvasEl, state) {
 // Mirrors: proposal/trip_designer_mockup.html #trip-preview
 //   "A moderate hike from Mt Whitney, CA to Lone Pine, CA starting Aug 14 for 4 days"
 
+function tdEscapeHtml(str) {
+  if (typeof str !== 'string') return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 var ACTIVITY_DISPLAY_NAMES = {
   walk: 'walk', hike: 'hike', run: 'trail run', cycle: 'bike ride',
   custom: 'adventure'
@@ -1758,17 +1790,17 @@ function tdBuildTripPreview(state) {
     : (state.customActivityName ? state.customActivityName.toLowerCase() : 'adventure');
   var adj = INTENSITY_ADJECTIVES[intensity] || '';
   if (adj && activityName) {
-    parts.push('A <span class="tp-accent">' + adj + ' ' + activityName + '</span>');
+    parts.push('A <span class="tp-accent">' + tdEscapeHtml(adj) + ' ' + tdEscapeHtml(activityName) + '</span>');
   } else if (activityName) {
-    parts.push('A <span class="tp-accent">' + activityName + '</span>');
+    parts.push('A <span class="tp-accent">' + tdEscapeHtml(activityName) + '</span>');
   }
   // From origin
   if (state.origin) {
-    parts.push('from <span class="tp-accent">' + state.origin + '</span>');
+    parts.push('from <span class="tp-accent">' + tdEscapeHtml(state.origin) + '</span>');
   }
   // To destination (if set)
   if (state.destination) {
-    parts.push('to <span class="tp-accent">' + state.destination + '</span>');
+    parts.push('to <span class="tp-accent">' + tdEscapeHtml(state.destination) + '</span>');
   }
   // Starting date
   if (state.startDate) {
@@ -1990,7 +2022,7 @@ function tdRefreshReadinessRing(canvasEl, state) {
   var leadEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-lead"]');
   var subEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-sub"]');
 
-  var total = REQUIRED_FIELDS.length; // 6
+  var total = REQUIRED_FIELDS.length; // 5
   var complete = tdRequiredComplete(state);
   var pct = Math.round((complete / total) * 100);
 
@@ -2081,7 +2113,7 @@ function tdRefreshInspector(canvasEl) {
     tdRefreshTripSummary(inspRoot, state, 'insp-sum-');
     // Summary counter pill.
     var complete = tdRequiredComplete(state);
-    tdInspSetText(inspRoot, 'insp-summary-counter', complete + '/6 required');
+    tdInspSetText(inspRoot, 'insp-summary-counter', complete + '/5 required');
   }
 
   // NOTE: canvas-side mirror is NOT called here because this function
@@ -2238,8 +2270,8 @@ function tdRefreshTripSummary(rootEl, state, prefix) {
   if (counterEl) {
     var done = tdRequiredComplete(state);
     var suffix = (prefix === 'insp-sum-')
-      ? tdResolveBadgeText('designer.insp.summary.counterSuffix', '/6 required')
-      : tdResolveBadgeText('designer.insp.summary.counterSuffixFull', "/6 REQ'D · 1 OPTIONAL");
+      ? tdResolveBadgeText('designer.insp.summary.counterSuffix', '/5 required')
+      : tdResolveBadgeText('designer.insp.summary.counterSuffixFull', "/5 REQ'D · 1 OPTIONAL");
     counterEl.textContent = done + suffix;
   }
 }
@@ -2567,30 +2599,16 @@ function tdApplyPreset(canvasEl, presetId) {
   state.activity = preset.activity;
   state.intensity = preset.intensity;
 
-  // Crew radio.
-  var crewOpts = canvasEl.querySelectorAll('#td-crew-grid .td-crew-opt');
-  for (var j = 0; j < crewOpts.length; j++) {
-    crewOpts[j].setAttribute('aria-checked', 'false');
-    if (crewOpts[j].getAttribute('data-crew') === preset.crew) {
-      crewOpts[j].setAttribute('aria-checked', 'true');
-    }
-  }
+  // Crew selection — re-render avatars to reflect preset crew value.
+  tdRenderCrewMembers(canvasEl);
   state.crew = preset.crew;
 
   // Duration slider.
   tdSetDuration(canvasEl, preset.durationDays);
 
-  // Forecast source radio.
-  var fcOpts = canvasEl.querySelectorAll('#td-forecast-grid .td-radio-opt');
-  for (var k = 0; k < fcOpts.length; k++) {
-    fcOpts[k].setAttribute('aria-checked', 'false');
-    if (fcOpts[k].getAttribute('data-forecast') === preset.forecastSource) {
-      fcOpts[k].setAttribute('aria-checked', 'true');
-    }
-  }
-  state.forecastSource = preset.forecastSource;
-  // P6.1 DI: create actual provider instance instead of string flag.
-  tdSetWeatherService(preset.forecastSource);
+  // Forecast source is always LIVE — set state + provider directly.
+  state.forecastSource = 'live';
+  tdSetWeatherService('live');
 
   // Refresh completion state (chips + progress + CREATE button).
   tdRefreshCompletion(canvasEl, state);
@@ -2622,10 +2640,6 @@ function tdClearForm(canvasEl) {
   const activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
   for (let i = 0; i < activityOpts.length; i++) activityOpts[i].setAttribute('aria-checked', 'false');
 
-  // Reset crew radio.
-  const crewOpts = canvasEl.querySelectorAll('#td-crew-grid .td-crew-opt');
-  for (let i = 0; i < crewOpts.length; i++) crewOpts[i].setAttribute('aria-checked', 'false');
-
   // Reset start date.
   const startInput = canvasEl.querySelector('#td-start');
   if (startInput) startInput.value = tdDefaultStartISO();
@@ -2643,19 +2657,15 @@ function tdClearForm(canvasEl) {
   const lblEl = canvasEl.querySelector('[data-bind="td-duration-lbl"]');
   if (lblEl) lblEl.textContent = tdDurationLabel(4);
 
-  // Reset forecast source.
-  const forecastOpts = canvasEl.querySelectorAll('#td-forecast-grid .td-radio-opt');
-  for (let i = 0; i < forecastOpts.length; i++) forecastOpts[i].setAttribute('aria-checked', 'false');
+  // Forecast source is always LIVE — reset state + provider to live.
+  state.forecastSource = 'live';
+  tdSetWeatherService('live');
 
   // Reset presets — deselect all, then re-select Custom (default).
   const presets = canvasEl.querySelectorAll('#td-presets .td-preset');
   for (let i = 0; i < presets.length; i++) presets[i].setAttribute('aria-pressed', 'false');
   const customPreset = canvasEl.querySelector('#td-presets [data-preset="custom"]');
   if (customPreset) customPreset.setAttribute('aria-pressed', 'true');
-
-  // P6.1 DI: clear the WeatherService instance (clear-form should leave no
-  // stale provider from a previously applied preset).
-  tdSetWeatherService(null);
 
   // Refresh completion UI.
   tdRefreshCompletion(canvasEl, state);
@@ -2910,7 +2920,7 @@ function tdLoadMostRecentDraft(canvasEl) {
     st.crew = draft.crew || '';
     st.startDate = draft.startDate || '';
     st.durationDays = typeof draft.durationDays === 'number' ? draft.durationDays : 4;
-    st.forecastSource = draft.forecastSource || '';
+    st.forecastSource = 'live';
 
     // Update individual form elements without a full re-mount.
     // Reuse existing helpers to avoid duplication.
@@ -2918,13 +2928,14 @@ function tdLoadMostRecentDraft(canvasEl) {
     if (st.destination) tdSetField(canvasEl, 'destination', st.destination);
     tdRestoreRadioGroup(canvasEl, '#td-activity-grid .td-activity-opt', 'data-activity', st.activity);
     tdHydrateCustomPack(canvasEl, st);
-    tdRestoreRadioGroup(canvasEl, '#td-crew-grid .td-crew-opt', 'data-crew', st.crew);
-    tdRestoreRadioGroup(canvasEl, '#td-forecast-grid .td-radio-opt', 'data-forecast', st.forecastSource);
+    tdRenderCrewMembers(canvasEl);
     // Start date input.
     var startInput = canvasEl.querySelector('#td-start');
     if (startInput && st.startDate) startInput.value = st.startDate;
     // Duration slider — reuse tdSetDuration (P5.0 dedup: was inline dup).
     tdSetDuration(canvasEl, st.durationDays);
+    // Always-LIVE weather service.
+    tdSetWeatherService('live');
     // Completion refresh.
     tdRefreshCompletion(canvasEl, st);
     tdScheduleInspectorRefresh(canvasEl);
@@ -3050,15 +3061,6 @@ if (typeof window !== 'undefined') {
   window.globalUnmountTripDesignerView = globalUnmountTripDesignerView;
   window.globalApplyTripDesignerI18n = tdApplyI18n;
   window.__tripDesignerReady = true;
-
-  // T.12 — Public API surface for the canvas-header Reset CTA. Other
-  // callers (shell menus, settings, journal "start fresh" actions) can
-  // invoke window.TripDesignerView.resetDraft(canvasEl) without going
-  // through the 2-step confirm UX.
-  if (typeof window.TripDesignerView !== 'object' || window.TripDesignerView === null) {
-    window.TripDesignerView = {};
-  }
-  window.TripDesignerView.resetDraft = resetDraft;
 
   // T.12 — Public API surface for the canvas-header Reset CTA. Other
   // callers (shell menus, settings, journal "start fresh" actions) can
