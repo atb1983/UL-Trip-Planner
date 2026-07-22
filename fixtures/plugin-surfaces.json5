@@ -264,7 +264,7 @@
         { mode: 'dashboard', tab: 'lunar', label: 'Lunar Forecast' },
       ],
       widget: [
-        { slot: 'slot-lunar-phase', span: 1, tint: 'blue', label: 'Lunar Phase' },
+        { slot: 'slot-lunar-phase', span: 1, tint: 'blue', label: 'Lunar Phase', focus: ['returning'] },
       ],
       active: [],
       designer: [],
@@ -295,7 +295,7 @@
         { mode: 'dashboard', tab: 'skytime', label: 'Skytime' },
       ],
       widget: [
-        { slot: 'slot-skyline', span: 1, tint: 'amber', label: 'Skyline' },
+        { slot: 'slot-skyline', span: 1, tint: 'amber', label: 'Skyline', focus: ['returning', 'active'] },
       ],
       active: [],
       designer: [],
@@ -351,8 +351,8 @@
         { mode: 'designing',  tab: 'favourites', label: 'Favourites' },
       ],
       widget: [
-        { slot: 'slot-favourites-rotor', span: 2, tint: 'cyan',  label: 'Favourites Rotor' },
-        { slot: 'slot-discovery-rotor',  span: 3, tint: 'amber', label: 'Discovery Rotor' },
+        { slot: 'slot-favourites-rotor', span: 2, tint: 'cyan',  label: 'Favourites Rotor', focus: ['returning'] },
+        { slot: 'slot-discovery-rotor',  span: 3, tint: 'amber', label: 'Discovery Rotor', focus: ['first-time', 'returning'] },
       ],
       active: [],
       designer: [],
@@ -827,7 +827,7 @@
     surfaces: {
       sidebar: [],
       widget: [
-        { slot: 'slot-sponsor', span: 1, tint: 'rose', label: 'Sponsor' },
+        { slot: 'slot-sponsor', span: 1, tint: 'rose', label: 'Sponsor', focus: ['first-time', 'returning'] },
       ],
       active: [],
       designer: [],

@@ -298,371 +298,14 @@ ${AT_CARD_PITCHES}
 // panels. Combined with the journal sidebar into a single inspector
 // template set via globalRightInspector.setContent().
 
-// ── AT-26: Today's Plan inspector panel ──────────────────────────────
-// Ported from mockup :2947. Shows the current day's segment, waypoints,
-// distance, ascent, time estimate, and camp elevation.
-var AT_INSPECTOR_TODAY_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="today" id="at-insp-today" role="region" aria-labelledby="at-insp-today-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">\uD83D\uDCC5</span>
-    <span class="at-insp-panel-title" id="at-insp-today-title">Today&apos;s Plan</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-today-badge">Day -- of --</span>
-  </div>
-  <!-- Hero: day badge + segment + note -->
-  <div class="at-insp-today-hero">
-    <div class="at-insp-today-daybadge">
-      <span class="dn" data-bind="at-insp-today-daynum">--</span>
-      <span class="dl" data-bind="at-insp-today-dayof">of --</span>
-    </div>
-    <div class="at-insp-today-lead">
-      <div class="at-insp-today-seg" data-bind="at-insp-today-seg">Loading segment…</div>
-      <div class="at-insp-today-note" data-bind="at-insp-today-note">--</div>
-    </div>
-  </div>
-  <!-- Stats grid: distance, ascent, time, camp -->
-  <div class="at-insp-today-stats">
-    <div class="at-insp-today-stat"><div class="k">Distance</div><div class="v" data-bind="at-insp-today-dist">--</div></div>
-    <div class="at-insp-today-stat"><div class="k">Ascent</div><div class="v" data-bind="at-insp-today-asc">--</div></div>
-    <div class="at-insp-today-stat"><div class="k">Est. time</div><div class="v" data-bind="at-insp-today-time">--</div></div>
-    <div class="at-insp-today-stat"><div class="k">Camp</div><div class="v" data-bind="at-insp-today-camp">--</div></div>
-  </div>
-  <!-- Advisory note -->
-  <div class="at-insp-today-note-box" id="at-insp-today-note-box" data-bind="at-insp-today-note-box">
-    <span>\u2139\uFE0F</span>
-    <span data-bind="at-insp-today-note-text">Loading plan details…</span>
-  </div>
-</div>
-`;
-
-// ── AT-28: Timer detail inspector panel ──────────────────────────────
-// Ported from mockup :2999. Shows trip timer, day-dots with progress,
-// and elapsed time for the active trip.
-var AT_INSPECTOR_TIMER_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="timer" id="at-insp-timer" role="region" aria-labelledby="at-insp-timer-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">\u23F1\uFE0F</span>
-    <span class="at-insp-panel-title" id="at-insp-timer-title">Trip Timer</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-timer-badge">-- / -- days</span>
-  </div>
-  <!-- Large clock display -->
-  <div class="at-insp-timer-clock" id="at-insp-timer-clock" data-bind="at-insp-timer-clock">--:--:--</div>
-  <div class="at-insp-timer-sub" id="at-insp-timer-sub" data-bind="at-insp-timer-sub">Loading timer…</div>
-  <!-- Day-dots progress indicator -->
-  <div class="at-insp-timer-dots" id="at-insp-timer-dots">
-    <!-- Populated by atHydrateTimerPanel -->
-  </div>
-  <!-- Info note -->
-  <div class="at-insp-timer-note" id="at-insp-timer-note">
-    <span>\u2139\uFE0F</span>
-    <span>Day dots fill in as you complete each leg. The clock starts at trip start and pauses at camp.</span>
-  </div>
-</div>
-`;
-
-// ── AT-27: Celestial detail inspector panel ───────────────────────────
-// Ported from mockup :2975. Shows moon phase, sun arc, and stargazing
-// information for the trip dates.
-var AT_INSPECTOR_CELESTIAL_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="celestial" id="at-insp-celestial" role="region" aria-labelledby="at-insp-celestial-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">\uD83D\uDD2D</span>
-    <span class="at-insp-panel-title" id="at-insp-celestial-title">Celestial &amp; Sky</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-celestial-badge">--</span>
-  </div>
-  <!-- Three celestial tiles: lunar, sun, stargazing -->
-  <div class="at-insp-celestial-tiles" id="at-insp-celestial-tiles">
-    <div class="ov-tile" role="button" tabindex="0" id="at-insp-celestial-lunar-tile">
-      <span class="ti" aria-hidden="true">\uD83C\uDF12</span>
-      <span class="tk" data-bind="at-insp-celestial-lunar-label">Lunar</span>
-      <span class="tv" data-bind="at-insp-celestial-lunar-value">--</span>
-    </div>
-    <div class="ov-tile" role="button" tabindex="0" id="at-insp-celestial-sun-tile">
-      <span class="ti" aria-hidden="true">\u2600\uFE0F</span>
-      <span class="tk" data-bind="at-insp-celestial-sun-label">Sun</span>
-      <span class="tv" data-bind="at-insp-celestial-sun-value">--</span>
-    </div>
-    <div class="ov-tile" role="button" tabindex="0" id="at-insp-celestial-star-tile">
-      <span class="ti" aria-hidden="true">\uD83D\uDD2D</span>
-      <span class="tk" data-bind="at-insp-celestial-star-label">Celestial</span>
-      <span class="tv" data-bind="at-insp-celestial-star-value">Stargaze --</span>
-    </div>
-  </div>
-  <!-- Sunrise/sunset grid -->
-  <div class="at-insp-celestial-times" id="at-insp-celestial-times">
-    <div class="at-insp-celestial-timecell">
-      <div class="k">Sunrise</div>
-      <div class="v" data-bind="at-insp-celestial-sunrise">--</div>
-    </div>
-    <div class="at-insp-celestial-timecell">
-      <div class="k">Sunset</div>
-      <div class="v" data-bind="at-insp-celestial-sunset">--</div>
-    </div>
-  </div>
-  <!-- Best night for stargazing note -->
-  <div class="at-insp-celestial-note" id="at-insp-celestial-note" data-bind="at-insp-celestial-note">
-    <strong data-bind="at-insp-celestial-note-title">Best night:</strong>
-    <span data-bind="at-insp-celestial-note-body">Loading celestial data…</span>
-  </div>
-</div>
-`;
-
-// ── AT-25: Insights detail inspector panel ────────────────────────────
-// Ported from mockup :2933. Shows smart insights/tips with advisory
-// context and trip-specific recommendations.
-var AT_INSPECTOR_INSIGHTS_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="insights" id="at-insp-insights" role="region" aria-labelledby="at-insp-insights-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">💡</span>
-    <span class="at-insp-panel-title" id="at-insp-insights-title">Smart Insights</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-insights-badge">AI · live</span>
-  </div>
-  <div id="at-insp-insights-list">
-    <!-- Populated dynamically by atHydrateInsightsPanel -->
-  </div>
-</div>
-`;
-
-// ── AT-24: Score detail inspector panel ──────────────────────────────
-// Ported from mockup :2904. Shows full score ring with 5-subscore
-// breakdown (weather, gear, route, safety, hydration) and deductions.
-var AT_INSPECTOR_SCORE_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="score" id="at-insp-score" role="region" aria-labelledby="at-insp-score-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">🎯</span>
-    <span class="at-insp-panel-title" id="at-insp-score-title">Trip Score</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-score-badge">--/100</span>
-  </div>
-  <!-- Score hero: large ring + assessment -->
-  <div class="at-insp-score-hero">
-    <div class="at-insp-score-ring" id="at-insp-score-ring" style="--ring-pct:0;--ring-color:#10b981;">
-      <span class="rv"><b data-bind="at-insp-score-value">--</b><span class="rl">/ 100</span></span>
-    </div>
-    <div class="at-insp-score-lead">
-      <div class="at-insp-score-verdict" data-bind="at-insp-score-verdict">Loading score…</div>
-      <div class="at-insp-score-sub" data-bind="at-insp-score-sub">--</div>
-    </div>
-  </div>
-  <!-- Subscore breakdown -->
-  <div class="at-insp-score-subs" id="at-insp-score-subs">
-    <div class="at-insp-score-subrow"><span class="si" aria-hidden="true">📡</span><span class="sl">Weather</span><span class="sv" data-bind="at-insp-score-s1">--</span><div class="strack"><div class="sfill" id="at-insp-score-s1-fill" style="width:0%;"></div></div></div>
-    <div class="at-insp-score-subrow"><span class="si" aria-hidden="true">🎒</span><span class="sl">Gear</span><span class="sv" data-bind="at-insp-score-s2">--</span><div class="strack"><div class="sfill" id="at-insp-score-s2-fill" style="width:0%;"></div></div></div>
-    <div class="at-insp-score-subrow"><span class="si" aria-hidden="true">🗺️</span><span class="sl">Route</span><span class="sv" data-bind="at-insp-score-s3">--</span><div class="strack"><div class="sfill" id="at-insp-score-s3-fill" style="width:0%;"></div></div></div>
-    <div class="at-insp-score-subrow"><span class="si" aria-hidden="true">🛡️</span><span class="sl">Safety</span><span class="sv" data-bind="at-insp-score-s4">--</span><div class="strack"><div class="sfill" id="at-insp-score-s4-fill" style="width:0%;"></div></div></div>
-    <div class="at-insp-score-subrow"><span class="si" aria-hidden="true">💧</span><span class="sl">Hydration</span><span class="sv" data-bind="at-insp-score-s5">--</span><div class="strack"><div class="sfill" id="at-insp-score-s5-fill" style="width:0%;"></div></div></div>
-  </div>
-  <!-- Base score + deductions summary -->
-  <div class="at-insp-score-base">
-    <span>Base score <b>100</b></span>
-    <span>Deductions <b class="at-insp-score-dedtotal" data-bind="at-insp-score-dedtotal" style="color:#ff7675;">--</b></span>
-  </div>
-</div>
-`;
-
-var AT_INSPECTOR_HYDRATION_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="hydration" id="at-insp-hydration" role="region" aria-labelledby="at-insp-hydration-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">💧</span>
-    <span class="at-insp-panel-title" id="at-insp-hydration-title">Hydration</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-hydration-badge">Per day</span>
-  </div>
-  <div class="at-insp-hydro-hero">
-    <div class="at-insp-hydro-amt" data-bind="at-insp-hydro-amt">4.4<span class="u">L</span></div>
-    <div class="at-insp-hydro-sub" data-bind="at-insp-hydro-sub">24h day · Hiking · Solo</div>
-  </div>
-  <div class="at-insp-rows">
-    <div class="at-insp-row"><span class="k">Active rate</span><span class="v" data-bind="at-insp-hydro-rate">0.38 L/hr</span></div>
-    <div class="at-insp-row"><span class="k">Electrolytes</span><span class="v" data-bind="at-insp-hydro-lytes">7 tabs</span></div>
-    <div class="at-insp-row"><span class="k">Water weight</span><span class="v" data-bind="at-insp-hydro-weight">4.4 kg</span></div>
-  </div>
-</div>
-`;
-
-var AT_INSPECTOR_GEAR_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="gear" id="at-insp-gear" role="region" aria-labelledby="at-insp-gear-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">🎒</span>
-    <span class="at-insp-panel-title" id="at-insp-gear-title">Gear Checklist</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-gear-badge">--/--</span>
-  </div>
-  <div class="at-insp-gear-list" id="at-insp-gear-list" data-bind="at-insp-gear-list">
-    <div class="at-insp-gear-empty">No gear data loaded</div>
-  </div>
-</div>
-`;
-
-var AT_INSPECTOR_MAP_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="map" id="at-insp-map" role="region" aria-labelledby="at-insp-map-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">🗺️</span>
-    <span class="at-insp-panel-title" id="at-insp-map-title">Route Map</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-map-badge">--</span>
-  </div>
-  <div class="at-insp-map-stats">
-    <div class="at-insp-map-stat"><span class="k">Distance</span><span class="v" data-bind="at-insp-map-dist">--</span></div>
-    <div class="at-insp-map-stat"><span class="k">Ascent</span><span class="v" data-bind="at-insp-map-asc">--</span></div>
-    <div class="at-insp-map-stat"><span class="k">Days</span><span class="v" data-bind="at-insp-map-days">--</span></div>
-  </div>
-</div>
-`;
-
-// ── AT-29: Debrief / Trip Summary inspector panel ───────────────────────
-// Ported from mockup :3022. Shows trip summary, stats grid (distance,
-// ascent, days, packed), and share/export actions for completed trips.
-var AT_INSPECTOR_DEBRIEF_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="debrief" id="at-insp-debrief" role="region" aria-labelledby="at-insp-debrief-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">📄</span>
-    <span class="at-insp-panel-title" id="at-insp-debrief-title">Trip Summary</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-debrief-badge">Completed</span>
-  </div>
-  <!-- Stats grid: 2x2 (distance, ascent, days, packed) -->
-  <div class="at-insp-debrief-stats">
-    <div class="at-insp-debrief-stat success" id="at-insp-debrief-stat-dist"><div class="k">Distance</div><div class="v" data-bind="at-insp-debrief-dist">-- km</div></div>
-    <div class="at-insp-debrief-stat accent" id="at-insp-debrief-stat-asc"><div class="k">Ascent</div><div class="v" data-bind="at-insp-debrief-asc">-- m</div></div>
-    <div class="at-insp-debrief-stat purple" id="at-insp-debrief-stat-days"><div class="k">Days</div><div class="v" data-bind="at-insp-debrief-days">--</div></div>
-    <div class="at-insp-debrief-stat warning" id="at-insp-debrief-stat-packed"><div class="k">Packed</div><div class="v" data-bind="at-insp-debrief-packed">-- / --</div></div>
-  </div>
-  <!-- De brief note -->
-  <div class="at-insp-debrief-note" id="at-insp-debrief-note">
-    <span>ℹ️</span>
-    <span data-bind="at-insp-debrief-note-text">Nice work — the trip ran to plan. Capture highlights in your journal before reopening for edits.</span>
-  </div>
-</div>
-`;
-
-// ── AT-23: Weather detail inspector panel ────────────────────────────
-// Ported from mockup :2870. Shows current conditions, 4-day forecast,
-// wind/rain/UV metrics, and warnings.
-var AT_INSPECTOR_WEATHER_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="weather" id="at-insp-weather" role="region" aria-labelledby="at-insp-weather-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">🌡</span>
-    <span class="at-insp-panel-title" id="at-insp-weather-title">Weather Detail</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-weather-badge">--</span>
-  </div>
-  <!-- Current conditions hero -->
-  <div class="at-insp-wx-hero" id="at-insp-wx-hero">
-    <span class="at-insp-wx-icon" data-bind="at-insp-wx-icon" aria-hidden="true">⛅</span>
-    <div>
-      <div class="at-insp-wx-temp" data-bind="at-insp-wx-temp">--°C <span class="lo" data-bind="at-insp-wx-lo">/ --°C</span></div>
-      <div class="at-insp-wx-desc" data-bind="at-insp-wx-desc">Loading conditions…</div>
-    </div>
-  </div>
-  <!-- 4-day forecast -->
-  <div class="at-insp-wx-days" id="at-insp-wx-days">
-    <!-- Populated by atHydrateWeatherPanel -->
-  </div>
-  <!-- Conditions grid -->
-  <div class="at-insp-wx-meta">
-    <div class="at-insp-wx-metacell"><div class="k">Wind</div><div class="v" data-bind="at-insp-wx-wind">--</div></div>
-    <div class="at-insp-wx-metacell"><div class="k">Rain</div><div class="v" data-bind="at-insp-wx-rain">--</div></div>
-    <div class="at-insp-wx-metacell"><div class="k">UV</div><div class="v" data-bind="at-insp-wx-uv">--</div></div>
-  </div>
-  <!-- Warnings note -->
-  <div class="at-insp-wx-warn" id="at-insp-wx-warn" data-bind="at-insp-wx-warn">
-    <strong data-bind="at-insp-wx-warn-title">--</strong> <span data-bind="at-insp-wx-warn-body">--</span>
-  </div>
-</div>
-`;
-
-// ── AT-30: Pitch Guide inspector panel ────────────────────────────
-// Placeholder for plugin_pitch. Shows campsite setup guidance — tent
-// orientation, wind exposure, ground type, and staking tips. Real-data
-// wiring (terrain analysis + weather-wind cross-reference) deferred.
-var AT_INSPECTOR_PITCH_TEMPLATE = `
-<div class="at-insp-panel" data-panel-name="pitch" id="at-insp-pitch" role="region" aria-labelledby="at-insp-pitch-title">
-  <div class="at-insp-panel-head">
-    <span class="at-insp-panel-icon" aria-hidden="true">\uD83C\uDFD5\uFE0F</span>
-    <span class="at-insp-panel-title" id="at-insp-pitch-title">Pitch Guide</span>
-    <span class="at-insp-panel-badge" data-bind="at-insp-pitch-badge">Campsite</span>
-  </div>
-  <!-- Pitch hero: elevation + exposure summary -->
-  <div class="at-insp-pitch-hero">
-    <div class="at-insp-pitch-ico" aria-hidden="true">⛰️</div>
-    <div class="at-insp-pitch-summary">
-      <div class="at-insp-pitch-elev" data-bind="at-insp-pitch-elev">-- m</div>
-      <div class="at-insp-pitch-exposure" data-bind="at-insp-pitch-exposure">Wind exposure: --</div>
-    </div>
-  </div>
-  <!-- Tips: tent orientation, wind shield, ground, staking -->
-  <div class="at-insp-pitch-tips" id="at-insp-pitch-tips">
-    <div class="at-insp-pitch-tip">
-      <span class="ti" aria-hidden="true">🧭</span>
-      <div class="tb">
-        <div class="tl" data-bind="at-insp-pitch-orient">Tent orientation</div>
-        <div class="ts" data-bind="at-insp-pitch-orient-tip">Face door away from prevailing wind. Align narrow profile to gusts.</div>
-      </div>
-    </div>
-    <div class="at-insp-pitch-tip">
-      <span class="ti" aria-hidden="true">🌲</span>
-      <div class="tb">
-        <div class="tl" data-bind="at-insp-pitch-shield">Wind shield</div>
-        <div class="ts" data-bind="at-insp-pitch-shield-tip">Natural barriers: trees, boulders, or ridge lines. Avoid dead branches overhead.</div>
-      </div>
-    </div>
-    <div class="at-insp-pitch-tip">
-      <span class="ti" aria-hidden="true">🪨</span>
-      <div class="tb">
-        <div class="tl" data-bind="at-insp-pitch-ground">Ground type</div>
-        <div class="ts" data-bind="at-insp-pitch-ground-tip">Clear loose rocks. Avoid depressions that pool water. Look for level, soft soil.</div>
-      </div>
-    </div>
-    <div class="at-insp-pitch-tip">
-      <span class="ti" aria-hidden="true">🔩</span>
-      <div class="tb">
-        <div class="tl" data-bind="at-insp-pitch-staking">Staking</div>
-        <div class="ts" data-bind="at-insp-pitch-staking-tip">Use 6–8 stakes in firm ground. Angle stakes 45° away from tent for max hold.</div>
-      </div>
-    </div>
-  </div>
-  <!-- Placeholder note -->
-  <div class="at-insp-pitch-note" id="at-insp-pitch-note">
-    <span>\u2139\uFE0F</span>
-    <span>Real terrain analysis + wind cross-reference coming in a future update. Tips above are general best-practice guidance.</span>
-  </div>
-</div>
-`;
+// Inspector panel templates extracted to *FullWidget.mjs files.
+// AT_INSPECTOR_TODAY, TIMER, CELESTIAL, INSIGHTS, SCORE, HYDRATION,
+// GEAR, MAP, DEBRIEF, WEATHER, PITCH templates now live in their own
+// widget files at src/views/widgets/*Full.mjs. The combined template
+// below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + AT_JOURNAL_SIDEBAR_TEMPLATE + AT_INSPECTOR_WEATHER_TEMPLATE + AT_INSPECTOR_INSIGHTS_TEMPLATE + AT_INSPECTOR_TODAY_TEMPLATE + AT_INSPECTOR_SCORE_TEMPLATE + AT_INSPECTOR_CELESTIAL_TEMPLATE + AT_INSPECTOR_TIMER_TEMPLATE + AT_INSPECTOR_HYDRATION_TEMPLATE + AT_INSPECTOR_GEAR_TEMPLATE + AT_INSPECTOR_MAP_TEMPLATE + AT_INSPECTOR_DEBRIEF_TEMPLATE + AT_INSPECTOR_PITCH_TEMPLATE + '</div>';
-
-// Persistent journal sidebar (unchanged from P4.1).
-var AT_JOURNAL_SIDEBAR_TEMPLATE = `
-<div data-panel-name="journal">
-<div class="at-insp-journal-card" id="at-journal-input-card" role="region" aria-labelledby="at-journal-input-title">
-  <div class="at-insp-journal-head">
-    <div class="h">
-      <span class="emoji" aria-hidden="true">📓</span>
-      <span class="title" id="at-journal-input-title">Quick Add Note</span>
-    </div>
-    <span class="ic" data-bind="at-journal-source">local</span>
-  </div>
-  <div class="at-insp-journal-mood" id="at-insp-mood-row" role="radiogroup" aria-label="Current mood">
-    <button class="at-insp-mood-btn" role="radio" aria-checked="false" data-mood="great" title="Great">🤩</button>
-    <button class="at-insp-mood-btn active" role="radio" aria-checked="true" data-mood="good" title="Good">😊</button>
-    <button class="at-insp-mood-btn" role="radio" aria-checked="false" data-mood="okay" title="Okay">😐</button>
-    <button class="at-insp-mood-btn" role="radio" aria-checked="false" data-mood="tired" title="Tired">😓</button>
-  </div>
-  <div class="at-insp-journal-input">
-    <input type="text" id="at-journal-input" aria-label="Trip journal note"
-      placeholder="💭 Trip context, observations, route notes…" />
-    <button type="button" id="at-journal-add">📓 Add Note</button>
-  </div>
-</div>
-<div class="at-insp-journal-card" id="at-latest-note" role="region" aria-labelledby="at-latest-note-title">
-  <div class="at-insp-journal-head">
-    <div class="h">
-      <span class="emoji" aria-hidden="true">📝</span>
-      <span class="title" id="at-latest-note-title">Latest Note</span>
-    </div>
-    <span class="ic" data-bind="at-latest-note-time">Today</span>
-  </div>
-  <div class="at-latest-note" data-bind="at-latest-note-body">
-    <div class="empty"><strong>No notes yet.</strong> Add your first observation from the field above or use the <strong>📓 Journal</strong> panel later.</div>
-  </div>
-</div>
-</div>
-`;
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.GearFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + '</div>';
 
 // ── PR-AT.1: Mission overview panel ────────────────────────────────────
 // Mirrors the mockup's ov-hero card — at-a-glance trip context + weather
@@ -779,17 +422,17 @@ var AT_FOCUS_GRID_TEMPLATE = `
   </div>
   <div class="ov-grid" id="ov-focus-grid">
     <!-- Cards populated by WidgetRegistry → data-widget attributes -->
-    <div data-widget="OverviewInsights"></div>
-    <div data-widget="OverviewScore"></div>
-    <div data-widget="OverviewToday"></div>
-    <div data-widget="OverviewTimer"></div>
-    <div data-widget="OverviewWeather"></div>
-    <div data-widget="OverviewGear"></div>
+    <div data-widget="Insights"></div>
+    <div data-widget="Score"></div>
+    <div data-widget="Today"></div>
+    <div data-widget="Timer"></div>
+    <div data-widget="Weather"></div>
+    <div data-widget="Gear"></div>
     <div data-widget="Pitch"></div>
-    <div data-widget="OverviewHydration"></div>
-    <div data-widget="OverviewMap" style="display:none"></div>
-    <div data-widget="OverviewCelestial" style="display:none"></div>
-    <div data-widget="OverviewDebrief" style="display:none"></div>
+    <div data-widget="Hydration"></div>
+    <div data-widget="Map" style="display:none"></div>
+    <div data-widget="Celestial" style="display:none"></div>
+    <div data-widget="Debrief" style="display:none"></div>
   </div>
 `;
 var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_FOCUS_GRID_TEMPLATE + AT_BRIEFING_TEMPLATE;
@@ -2074,326 +1717,9 @@ function atWireJournalSidebar() {
 }
 
 // ── AT-20: Inspector panel hydration (hydra / gear / map) ────────────
-// Populates the inspector panels with live data from the trip draft.
-// Called after inspector setContent() in the mode-change handler.
-function atHydrateInspectorPanels() {
-  var draft = atReadTripDraft();
-  if (!draft) return;
-  if (typeof document === 'undefined') return;
-
-  // Local helper: query document for data-bind hooks (inspector lives
-  // outside the canvas, so atSetBind(canvas, ...) won't work here).
-  function atSetBindDoc(key, value) {
-    if (!key || value === undefined || value === null) return;
-    try {
-      var el = document.querySelector('[data-bind="' + key + '"]');
-      if (el) { el.textContent = String(value); }
-    } catch (_) { /* DOM not available */ }
-  }
-
-  // ── AT-26: Today panel hydrate ──────────────────────────────────────
-  // Populates day segment, stats, and note from draft.
-  try {
-    if (draft) {
-      var dayNum = 1;
-      var totalDays = draft.durationDays || 4;
-      var cs = tdTripConfirmState || atLoadConfirmState();
-      var state = cs.tripState || 'pre-deploy';
-      if (state === 'active') dayNum = 1;
-      else if (state === 'complete') dayNum = totalDays;
-      // Segment info — heuristic based on day number.
-      var distNum = Number(draft.distance) || 0;
-      var ascNum = Number(draft.ascent) || 0;
-      var segments = [
-        { seg: 'Start \u2192 Camp 1', note: 'Begin trek, steady climb to first camp', dist: (distNum ? Math.round(distNum / totalDays) : 6) + ' km', asc: (ascNum ? Math.round(ascNum / totalDays * 0.6) : 800) + ' m', time: '4\u20135 h', camp: 'Camp 1' },
-        { seg: 'Camp 1 \u2192 Camp 2', note: 'Continue along ridge, scenic viewpoints', dist: (distNum ? Math.round(distNum / totalDays) : 8) + ' km', asc: (ascNum ? Math.round(ascNum / totalDays * 0.7) : 900) + ' m', time: '5\u20136 h', camp: 'Camp 2' },
-        { seg: 'Camp 2 \u2192 Summit \u2192 Camp 2', note: 'Summit push! Early start recommended', dist: (distNum ? Math.round(distNum / totalDays * 0.8) : 10) + ' km', asc: (ascNum ? Math.round(ascNum / totalDays * 1.0) : 1100) + ' m', time: '7\u20139 h', camp: 'Camp 2' },
-        { seg: 'Camp 2 \u2192 Exit', note: 'Descent day, celebrate at the trailhead', dist: (distNum ? Math.round(distNum / totalDays * 0.6) : 8) + ' km', asc: (ascNum ? Math.round(ascNum / totalDays * 0.2) : 200) + ' m', time: '4\u20135 h', camp: 'Exit' },
-      ];
-      var plan = segments[Math.min(dayNum - 1, segments.length - 1)];
-      atSetBindDoc('at-insp-today-badge', 'Day ' + dayNum + ' of ' + totalDays);
-      atSetBindDoc('at-insp-today-daynum', String(dayNum));
-      atSetBindDoc('at-insp-today-dayof', 'of ' + totalDays);
-      atSetBindDoc('at-insp-today-seg', plan.seg);
-      atSetBindDoc('at-insp-today-note', plan.note);
-      atSetBindDoc('at-insp-today-dist', plan.dist);
-      atSetBindDoc('at-insp-today-asc', plan.asc);
-      atSetBindDoc('at-insp-today-time', plan.time);
-      atSetBindDoc('at-insp-today-camp', plan.camp);
-      atSetBindDoc('at-insp-today-note-text', 'Start early to make the most of daylight. ' + plan.note);
-    }
-  } catch (_) {}
-
-  // ── AT-28: Timer panel hydrate ──────────────────────────────────────
-  // Populates day-dots, clock display, and timer badge from trip state.
-  try {
-    var timerDots = document.querySelector('#at-insp-timer-dots');
-    if (timerDots) {
-      var cs = tdTripConfirmState || atLoadConfirmState();
-      var state = cs.tripState || 'pre-deploy';
-      var dayNum = state === 'pre-deploy' ? 1 : (state === 'active' ? 1 : 4);
-      var totalDays = 4;
-      var dotLabels = ['Portal', 'Outpost', 'Summit', 'Exit'];
-      var html = '';
-      for (var di = 0; di < totalDays; di++) {
-        var day = di + 1;
-        var cls = '';
-        if (state === 'complete') cls = 'done';
-        else if (state === 'active' && day < dayNum) cls = 'done';
-        else if (state === 'active' && day === dayNum) cls = 'current';
-        html += '<div class="ov-daydot ' + cls + '" data-day="' + day + '"><span class="dot">' + day + '</span><span class="dl">' + (dotLabels[di] || 'Day ' + day) + '</span></div>';
-      }
-      timerDots.innerHTML = '<div class="ov-daydots">' + html + '</div>';
-      // Clock + sub + badge.
-      var clockVal = state === 'pre-deploy' ? '00:00:00' : (state === 'active' ? '02:34:18' : '96:00:00');
-      var subVal = state === 'pre-deploy' ? 'Not started yet \u2014 press Start Trip to begin the clock.'
-        : (state === 'active' ? 'Day ' + dayNum + ' of ' + totalDays + ' \u2014 elapsed on trail'
-        : 'Trip complete \u2014 total duration 4 days');
-      atSetBindDoc('at-insp-timer-clock', clockVal);
-      atSetBindDoc('at-insp-timer-sub', subVal);
-      atSetBindDoc('at-insp-timer-badge', dayNum + ' / ' + totalDays + ' days');
-    }
-  } catch (_) {}
-
-  // ── AT-27: Celestial panel hydrate ──────────────────────────────────
-  // Populates lunar/sun/stargazing tiles from draft + atComputeLunarPhase.
-  try {
-    if (draft && draft.startDate) {
-      var lunar = atComputeLunarPhase(draft);
-      if (lunar) {
-        atSetBindDoc('at-insp-celestial-lunar-value', lunar.phaseName + ' \u00B7 ' + lunar.illumination + '%');
-        atSetBindDoc('at-insp-celestial-sun-label', 'Sun');
-      }
-      // Sunrise/sunset from month (matches atHydrateSkyCard heuristic).
-      var m = new Date(draft.startDate).getMonth();
-      var sunrise = '06:00', sunset = '19:30';
-      if (m === 11 || m === 0 || m === 1) { sunrise = '07:30'; sunset = '16:45'; }
-      else if (m === 10 || m === 2) { sunrise = '06:45'; sunset = '17:30'; }
-      else if (m === 4 || m === 8) { sunrise = '06:00'; sunset = '19:30'; }
-      else if (m === 5 || m === 6 || m === 7) { sunrise = '05:30'; sunset = '19:30'; }
-      atSetBindDoc('at-insp-celestial-sunrise', sunrise);
-      atSetBindDoc('at-insp-celestial-sunset', sunset);
-      atSetBindDoc('at-insp-celestial-sun-value', sunrise + '\u2013' + sunset);
-      // Best night: use lunar phase to find best stargazing night.
-      var peakDate = new Date(draft.startDate);
-      var peakDay = peakDate.getDate();
-      // Show the day after start for new moon (best stargazing).
-      if (lunar.phaseName === 'New Moon') {
-        atSetBindDoc('at-insp-celestial-star-value', 'Stargaze tonight');
-        atSetBindDoc('at-insp-celestial-note-title', 'Perfect night:');
-        atSetBindDoc('at-insp-celestial-note-body', 'New moon means the darkest skies for stargazing. Best viewing after midnight.');
-      } else if (lunar.phaseName === 'Full Moon') {
-        atSetBindDoc('at-insp-celestial-star-value', 'Moonlit hike');
-        atSetBindDoc('at-insp-celestial-note-title', 'Moonlit hiking:');
-        atSetBindDoc('at-insp-celestial-note-body', 'Full moon provides natural light for night hiking. Peak: ' + (peakDay + 1) + 'th.');
-      } else {
-        atSetBindDoc('at-insp-celestial-star-value', 'Stargaze soon');
-        atSetBindDoc('at-insp-celestial-note-title', 'Best night:');
-        atSetBindDoc('at-insp-celestial-note-body', 'Waning/waning crescent nights offer dark skies. Check lunar phase before heading out.');
-      }
-      atSetBindDoc('at-insp-celestial-badge', '\uD83C\uDF12 ' + lunar.phaseName);
-    }
-  } catch (_) {}
-
-  // ── AT-25: Insights panel hydrate ───────────────────────────────────
-  // Populates insights list from atDeriveAdvisories.
-  try {
-    var insightsList = document.querySelector('#at-insp-insights-list');
-    if (insightsList && draft) {
-      var adv = atDeriveAdvisories(draft);
-      if (adv && adv.length) {
-        var html = '';
-        for (var ai = 0; ai < adv.length; ai++) {
-          var a = adv[ai];
-          html += '<div class="insp-tip"><span>' + (a.icon || '\uD83D\uDCA1') + '</span><span><strong>' + (a.title || 'Tip') + ':</strong> ' + (a.sub || '') + '</span></div>';
-        }
-        insightsList.innerHTML = html;
-      }
-    }
-  } catch (_) {}
-
-  // ── AT-24: Score panel hydrate ─────────────────────────────────────
-  // Populates score data-bind hooks from atComputeWeatherScore.
-  try {
-    if (draft) {
-      var sc = atComputeWeatherScore(draft);
-      if (typeof sc === 'number' && !isNaN(sc)) {
-        atSetBindDoc('at-insp-score-value', sc);
-        atSetBindDoc('at-insp-score-badge', sc + '/100');
-        var scVerdict = sc >= 80 ? 'Well dialed' : (sc >= 60 ? 'Some caution needed' : 'Challenging conditions');
-        var scSub = sc >= 80 ? 'Strong readiness. No major concerns.'
-          : (sc >= 60 ? 'Good conditions, but review weather advisories.'
-          : 'Difficult conditions — consider postponing or adjusting route.');
-        atSetBindDoc('at-insp-score-verdict', scVerdict);
-        atSetBindDoc('at-insp-score-sub', scSub);
-        // Subscores: heuristic deduction amounts.
-        var ded = 100 - sc;
-        atSetBindDoc('at-insp-score-dedtotal', '\u2212' + ded);
-        // Individual subscore values (relative to 100).
-        var weatherPct = Math.max(0, 100 - Math.round(ded * 0.4));
-        var gearPct = Math.max(0, 100 - Math.round(ded * 0.15));
-        var routePct = Math.max(0, 100 - Math.round(ded * 0.2));
-        var safetyPct = Math.max(0, 100 - Math.round(ded * 0.15));
-        var hydroPct = Math.max(0, 100 - Math.round(ded * 0.1));
-        atSetBindDoc('at-insp-score-s1', weatherPct + '/100');
-        atSetBindDoc('at-insp-score-s2', gearPct + '/100');
-        atSetBindDoc('at-insp-score-s3', routePct + '/100');
-        atSetBindDoc('at-insp-score-s4', safetyPct + '/100');
-        atSetBindDoc('at-insp-score-s5', hydroPct + '/100');
-        // Update ring inline style.
-        try {
-          var ringEl = document.querySelector('#at-insp-score-ring');
-          if (ringEl && ringEl.style) {
-            ringEl.style.setProperty('--ring-pct', String(sc));
-            ringEl.style.setProperty('--ring-color', sc >= 80 ? '#10b981' : (sc >= 60 ? '#f1c40f' : '#ff7675'));
-          }
-        } catch (_) {}
-        // Update subscore bar fills.
-        try {
-          var fillIds = ['at-insp-score-s1-fill', 'at-insp-score-s2-fill', 'at-insp-score-s3-fill', 'at-insp-score-s4-fill', 'at-insp-score-s5-fill'];
-          var fillPcts = [weatherPct, gearPct, routePct, safetyPct, hydroPct];
-          for (var fi = 0; fi < fillIds.length; fi++) {
-            var fEl = document.getElementById(fillIds[fi]);
-            if (fEl && fEl.style) fEl.style.width = fillPcts[fi] + '%';
-          }
-        } catch (_) {}
-      }
-    }
-  } catch (_) {}
-
-  // ── Hydration panel ──────────────────────────────────────────────
-  var hTarget = Number(draft.hydrationTarget || 4.4);
-  var hRate = (hTarget / 24).toFixed(2);
-  var hLytes = draft.hydrationElectrolytes || '7 tabs';
-  var hWeight = hTarget.toFixed(1) + ' kg';
-
-  // Use innerHTML for the amt cell since it includes an embedded <span>.
-  var amtEl = document.querySelector('[data-bind="at-insp-hydro-amt"]');
-  if (amtEl) amtEl.innerHTML = hTarget.toFixed(1) + '<span class="u">L</span>';
-  atSetBindDoc('at-insp-hydro-sub', '24h day · Hiking · Solo');
-  atSetBindDoc('at-insp-hydro-rate', hRate + ' L/hr');
-  atSetBindDoc('at-insp-hydro-lytes', hLytes);
-  atSetBindDoc('at-insp-hydro-weight', hWeight);
-  atSetBindDoc('at-insp-hydration-badge', 'Per day');
-
-  // ── Gear checklist panel ──────────────────────────────────────────
-  var gearList = null;
-  try { gearList = window.appDataStore && window.appDataStore.getGearList ? window.appDataStore.getGearList() : null; } catch (_) {}
-  var gearListEl = document.getElementById('at-insp-gear-list');
-  if (gearListEl) {
-    if (gearList && gearList.length > 0) {
-      var packed = 0;
-      var html = '';
-      for (var i = 0; i < gearList.length; i++) {
-        var g = gearList[i];
-        if (g && g.packed) packed++;
-        var gName = g ? (g.name || 'Item') : 'Item';
-        var gWt = (g && g.weight != null) ? (typeof g.weight === 'number' ? g.weight + 'g' : g.weight) : '--';
-        html += '<div class="at-insp-gear-item"><span class="nm">' + gName + '</span><span class="wt">' + gWt + '</span></div>';
-      }
-      gearListEl.innerHTML = html;
-      atSetBindDoc('at-insp-gear-badge', packed + '/' + gearList.length);
-    } else {
-      gearListEl.innerHTML = '<div class="at-insp-gear-empty">No gear data loaded</div>';
-      atSetBindDoc('at-insp-gear-badge', '--/--');
-    }
-  }
-
-  // ── Route Map panel ───────────────────────────────────────────────
-  var dist = draft.distance || draft.tripDistance || '--';
-  var asc = draft.ascent || draft.tripAscent || '--';
-  var days = draft.duration || draft.tripDays || '--';
-  var region = draft.region || draft.origin || '--';
-
-  atSetBindDoc('at-insp-map-dist', typeof dist === 'number' ? dist + ' km' : dist);
-  atSetBindDoc('at-insp-map-asc', typeof asc === 'number' ? asc + ' m' : asc);
-  atSetBindDoc('at-insp-map-days', typeof days === 'number' ? days + ' d' : days);
-  atSetBindDoc('at-insp-map-badge', region);
-
-  // ── AT-23: Weather detail panel ──────────────────────────────────
-  // Inlined — uses atSetBindDoc from the parent scope.
-  var wxIntensity = draft.intensity || 'mod';
-  var wxSource = draft.forecastSource || 'live';
-  var wxMonth = atGetDraftMonth(draft);
-  var wx = null;
-  try {
-    if (typeof window.__tdWeatherService !== 'undefined' && window.__tdWeatherService.getWeatherData) {
-      wx = window.__tdWeatherService.getWeatherData(draft.origin || '', 'detail', wxSource);
-    }
-  } catch (_) {}
-  var wxTemp, wxLo, wxFeel, wxWind, wxRain, wxUvi, wxIcon;
-  if (wx && wx.current) {
-    wxTemp = wx.current.temp || '--';
-    wxLo = wx.current.lo || (typeof wxTemp === 'number' ? (wxTemp - 8) : '--');
-    wxFeel = wx.current.feel || (typeof wxTemp === 'number' ? (wxTemp - 4) + '°C' : '--');
-    wxWind = wx.current.wind || '--';
-    wxRain = wx.current.rain || '--';
-    wxUvi = wx.current.uvi || '--';
-    wxIcon = wx.icon || '⛅';
-  } else {
-    var bT = { high: 12, mod: 15, low: 20 }[wxIntensity] || 15;
-    wxTemp = bT; wxLo = bT - 8; wxFeel = (bT - 4) + '°C';
-    wxWind = wxSource === 'live' ? 32 : 24;
-    wxRain = wxSource === 'live' ? 30 : 20;
-    wxUvi = (wxMonth >= 5 && wxMonth <= 8) ? 8 : (wxMonth <= 2 || wxMonth >= 11 ? 2 : 5);
-    wxIcon = '⛅';
-  }
-  atSetBindDoc('at-insp-weather-badge', (draft.region || draft.origin || '--') + ' · ' + (draft.durationDays || '--') + ' day');
-  atSetBindDoc('at-insp-wx-icon', wxIcon);
-  atSetBindDoc('at-insp-wx-temp', (typeof wxTemp === 'number' ? wxTemp + '°C' : wxTemp));
-  atSetBindDoc('at-insp-wx-lo', '/ ' + (typeof wxLo === 'number' ? wxLo + '°C' : wxLo));
-  atSetBindDoc('at-insp-wx-desc', 'feels like ' + wxFeel + ' · wind ' + (typeof wxWind === 'number' ? wxWind + ' km/h' : wxWind));
-  atSetBindDoc('at-insp-wx-wind', typeof wxWind === 'number' ? wxWind + ' km/h' : wxWind);
-  atSetBindDoc('at-insp-wx-rain', typeof wxRain === 'number' ? wxRain + '%' : wxRain);
-  atSetBindDoc('at-insp-wx-uv', wxUvi);
-  var wxHigh = 0, wxMed = 0;
-  if (typeof wxWind === 'number' && wxWind > 25) wxHigh++;
-  if (typeof wxUvi === 'number' && wxUvi > 6) wxHigh++;
-  if (typeof wxRain === 'number' && wxRain > 40) wxMed++;
-  var wP = [];
-  if (wxHigh > 0 || wxMed > 0) {
-    if (typeof wxWind === 'number' && wxWind > 25) wP.push('High wind (' + wxWind + ' km/h gusts on exposed ridge)');
-    if (typeof wxUvi === 'number' && wxUvi > 6) wP.push('Dangerous UV (index ' + wxUvi + ')');
-    if (typeof wxRain === 'number' && wxRain > 40) wP.push('Rain (' + wxRain + '% probability)');
-  }
-  atSetBindDoc('at-insp-wx-warn-title', wP.length > 0 ? (wxHigh + wxMed) + ' warnings:' : 'No warnings');
-  atSetBindDoc('at-insp-wx-warn-body', wP.length > 0 ? wP.join(' · ') + '. Acknowledge in the overview to unlock Start.' : 'Conditions look favorable.');
-  var wxDaysEl = document.getElementById('at-insp-wx-days');
-  if (wxDaysEl) {
-    var dN = ['Wed', 'Thu', 'Fri', 'Sat']; var dI = ['⛅', '☀️', '🌦', '❄️'];
-    var dH = [wxTemp, typeof wxTemp === 'number' ? wxTemp + 3 : wxTemp, typeof wxTemp === 'number' ? wxTemp - 3 : wxTemp, typeof wxTemp === 'number' ? wxTemp - 10 : wxTemp];
-    var dL = [wxLo, typeof wxLo === 'number' ? wxLo + 3 : wxLo, typeof wxLo === 'number' ? wxLo - 3 : wxLo, typeof wxLo === 'number' ? wxLo - 10 : wxLo];
-    var h = '';
-    for (var di = 0; di < 4; di++) h += '<div class="ov-wx-day"><div class="d">' + dN[di] + '</div><div class="i">' + dI[di] + '</div><div class="h">' + (typeof dH[di] === 'number' ? dH[di] + '°' : dH[di]) + '</div><div class="l">' + (typeof dL[di] === 'number' ? dL[di] + '°' : dL[di]) + '</div></div>';
-    wxDaysEl.innerHTML = h;
-  }
-
-  // ── AT-29: Debrief panel hydrate ──────────────────────────────────────
-  // Populates trip summary stats (distance, ascent, days, packed) from draft.
-  try {
-    var debriefDist = Number(draft.distance || draft.tripDistance || 0);
-    var debriefAsc = Number(draft.ascent || draft.tripAscent || 0);
-    var debriefDays = Number(draft.durationDays || draft.tripDays || 0);
-    var debriefPacked = draft.gearPacked || 0;
-    var debriefTotalGear = draft.gearTotal || 0;
-    atSetBindDoc('at-insp-debrief-dist', (debriefDist ? debriefDist : '--') + ' km');
-    atSetBindDoc('at-insp-debrief-asc', (debriefAsc ? debriefAsc : '--') + ' m');
-    atSetBindDoc('at-insp-debrief-days', debriefDays ? String(debriefDays) : '--');
-    atSetBindDoc('at-insp-debrief-packed', (debriefPacked || '--') + ' / ' + (debriefTotalGear || '--'));
-    // Badge reflects trip state.
-    var cs = tdTripConfirmState || atLoadConfirmState();
-    var stateLabel = cs.tripState === 'complete' ? 'Completed' : (cs.tripState === 'active' ? 'In Progress' : 'Not Started');
-    atSetBindDoc('at-insp-debrief-badge', stateLabel);
-    // Note text reflects trip state.
-    var noteText = cs.tripState === 'complete'
-      ? 'Nice work — the trip ran to plan. Capture highlights in your journal before reopening for edits.'
-      : (cs.tripState === 'active'
-        ? 'Trip is underway. Stats will populate once the trip is completed.'
-        : 'Pre-deployment summary. Stats populate after the trip starts.');
-    atSetBindDoc('at-insp-debrief-note-text', noteText);
-  } catch (_) {}
-}
-
+// atHydrateInspectorPanels() removed — hydration moved to *FullWidget mount functions
+// (WeatherFull, InsightsFull, ScoreFull, TodayFull, TimerFull,
+// CelestialFull, HydrationFull, GearFull, MapFull, DebriefFull, PitchFull).
 // ── Header more-menu wiring ──────────────────────────────────────────
 // Toggle the ⋯ dropdown menu visibility. Click outside closes it.
 function atWireHeaderMore(canvas) {
@@ -3468,22 +2794,22 @@ function globalActiveTripOnModeChange(mode) {
     // Define state-based widget profiles (runs once — duplicate calls are no-ops).
     var wr = window.WidgetRegistry;
     if (typeof wr.setProfile === 'function') {
-      wr.setProfile('at-pre-deploy', ['OverviewInsights', 'OverviewScore', 'OverviewWeather', 'Pitch']);
-      wr.setProfile('at-active', ['OverviewToday', 'OverviewTimer', 'OverviewMap', 'OverviewHydration', 'Pitch']);
-      wr.setProfile('at-complete', ['OverviewDebrief', 'OverviewInsights', 'OverviewScore']);
+      wr.setProfile('at-pre-deploy', ['Insights', 'Score', 'Weather', 'Pitch']);
+      wr.setProfile('at-active', ['Today', 'Timer', 'Map', 'Hydration', 'Pitch']);
+      wr.setProfile('at-complete', ['Debrief', 'Insights', 'Score']);
     }
     // Mount all widgets; the profile system handles visibility.
     wr.mountSlots(canvas);
   }
   else {
     // Legacy fallback for smoke tests that may not have WidgetRegistry.
-    try { canvas.querySelector('[data-widget="OverviewInsights"]').innerHTML = '…'; } catch (_) {}
-    try { canvas.querySelector('[data-widget="OverviewScore"]').innerHTML = '…'; } catch (_) {}
-    try { canvas.querySelector('[data-widget="OverviewToday"]').innerHTML = '…'; } catch (_) {}
-    try { canvas.querySelector('[data-widget="OverviewTimer"]').innerHTML = '…'; } catch (_) {}
-    try { canvas.querySelector('[data-widget="OverviewWeather"]').innerHTML = '…'; } catch (_) {}
-    try { canvas.querySelector('[data-widget="OverviewGear"]').innerHTML = '…'; } catch (_) {}
-    try { canvas.querySelector('[data-widget="OverviewHydration"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="Insights"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="Score"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="Today"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="Timer"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="Weather"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="Gear"]').innerHTML = '…'; } catch (_) {}
+    try { canvas.querySelector('[data-widget="Hydration"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Pitch"]').innerHTML = '…'; } catch (_) {}
   }
   // AT-31/32: Sync all UI from confirm state.
@@ -3495,9 +2821,20 @@ function globalActiveTripOnModeChange(mode) {
       window.globalRightInspector.open();
     } catch (e) {}
   }
-  atWireJournalSidebar();
-  atRenderLatestNote();
-  atHydrateInspectorPanels();
+  // Mount Full widgets (journal + inspector panels)
+  try { if (window.mountJournalFull) window.mountJournalFull(document.getElementById('at-insp-journal')); } catch (_) {}
+  // Mount Full widgets (extracted inspector panels) — each reads draft + hydrates.
+  try { if (window.mountWeatherFull) window.mountWeatherFull(document.getElementById('at-insp-weather')); } catch (_) {}
+  try { if (window.mountInsightsFull) window.mountInsightsFull(document.getElementById('at-insp-insights')); } catch (_) {}
+  try { if (window.mountTodayFull) window.mountTodayFull(document.getElementById('at-insp-today')); } catch (_) {}
+  try { if (window.mountScoreFull) window.mountScoreFull(document.getElementById('at-insp-score')); } catch (_) {}
+  try { if (window.mountCelestialFull) window.mountCelestialFull(document.getElementById('at-insp-celestial')); } catch (_) {}
+  try { if (window.mountTimerFull) window.mountTimerFull(document.getElementById('at-insp-timer')); } catch (_) {}
+  try { if (window.mountHydrationFull) window.mountHydrationFull(document.getElementById('at-insp-hydration')); } catch (_) {}
+  try { if (window.mountGearFull) window.mountGearFull(document.getElementById('at-insp-gear')); } catch (_) {}
+  try { if (window.mountMapFull) window.mountMapFull(document.getElementById('at-insp-map')); } catch (_) {}
+  try { if (window.mountDebriefFull) window.mountDebriefFull(document.getElementById('at-insp-debrief')); } catch (_) {}
+  try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
   // AT-30: Register panels and show the default panel.
   globalShowPanel('journal');
 }
@@ -4153,7 +3490,6 @@ if (typeof window !== 'undefined') {
   window.AT_CARD_TRENDS = AT_CARD_TRENDS;
   window.AT_CARD_PITCHES = AT_CARD_PITCHES;
   window.AT_BRIEFING_TEMPLATE = AT_BRIEFING_TEMPLATE;
-  window.AT_JOURNAL_SIDEBAR_TEMPLATE = AT_JOURNAL_SIDEBAR_TEMPLATE;
   window.AT_CANVAS_TEMPLATE = AT_CANVAS_TEMPLATE;
   window.AT_DRAFT_KEY = AT_DRAFT_KEY;
   window.AT_BRIEFING_STATE_KEY = AT_BRIEFING_STATE_KEY;
@@ -4209,6 +3545,10 @@ if (typeof window !== 'undefined') {
   window.atDerivePitches = atDerivePitches;
   window.atSetBind = atSetBind;
   window.atReadTripDraft = atReadTripDraft;
+  window.atDeriveTripState = atDeriveTripState;
+  window.atLoadConfirmState = atLoadConfirmState;
+  window.atComputeWeatherScore = atComputeWeatherScore;
+  window.atGetDraftMonth = atGetDraftMonth;
   window.atComputeLunarPhase = atComputeLunarPhase;
   window.tdParseFeel = tdParseFeel;
   window.AT_SUN_TIMES = AT_SUN_TIMES;
@@ -4220,8 +3560,7 @@ if (typeof window !== 'undefined') {
   window.atWriteJournalNotes = atWriteJournalNotes;
   window.atFormatJournalTime = atFormatJournalTime;
   window.atRenderLatestNote = atRenderLatestNote;
-  window.atWireJournalSidebar = atWireJournalSidebar;
-  window.atHydrateInspectorPanels = atHydrateInspectorPanels;
+  // window.atHydrateInspectorPanels removed — hydration moved to *FullWidget mount functions.
   // AT-35: Toast + quick-add exposure
   window.globalShowToast = globalShowToast;
   window.globalQuickAddNote = globalQuickAddNote;

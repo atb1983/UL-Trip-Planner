@@ -1,14 +1,14 @@
 /**
- * OverviewInsightsWidget.tests.js — Insights & Warnings overview card tests.
+ * TodayWidget.tests.js — Today's Plan overview card tests.
  *
  * Coverage (5 groups):
  *   1. Source check.
  *   2. Mount renders card markup.
- *   3. Mount populates data-bind hooks.
+ *   3. Mount populates data-bind hooks from draft.
  *   4. Unmount clears slot.
- *   5. Handles empty advisories gracefully.
+ *   5. Handles missing draft gracefully.
  *
- * Run:    node src/views/widgets/OverviewInsightsWidget.tests.js
+ * Run:    node src/views/widgets/TodayWidget.tests.js
  */
 
 'use strict';
@@ -45,7 +45,7 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'OverviewInsightsWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TodayWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -80,7 +80,7 @@ function buildMockSlot() {
         addEventListener: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
         getAttribute() { return null; },
-        setAttribute() {},
+        setAttribute(n, v) { this._attr = this._attr || {}; this._attr[n] = v; },
       };
       return node;
     },
@@ -116,40 +116,39 @@ function buildSandbox(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('OverviewInsightsWidget.mjs: static source check', (t) => {
+  await tester.group('TodayWidget.mjs: static source check', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
-    t.assert(/window\.mountOverviewInsightsWidget\s*=/.test(mjsSrc), 'mount attached');
-    t.assert(/window\.unmountOverviewInsightsWidget\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/window\.mountTodayWidget\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.unmountTodayWidget\s*=/.test(mjsSrc), 'unmount attached');
   });
 
-  await tester.group('mount renders insights card markup', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
+  await tester.group('mount renders today card markup', (t) => {
+    const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewInsightsWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-insights-card') !== -1, 'renders insights card');
-    t.assert(slot._innerHTML.indexOf('Trip Insights') !== -1, 'renders title');
-    t.assert(slot._innerHTML.indexOf('ov-advice-list') !== -1, 'renders advice list');
+    sb.sandbox.window.mountTodayWidget(slot);
+    t.assert(slot._innerHTML.indexOf('ov-today-card') !== -1, 'renders today card');
+    t.assert(slot._innerHTML.indexOf('Today\'s Plan') !== -1, 'renders title');
+    t.assert(slot._innerHTML.indexOf('ov-today-stats') !== -1, 'renders stats grid');
   });
 
-  await tester.group('mount populates high/med counts from advisories', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod","forecastSource":"live"}' } });
+  await tester.group('mount populates data from draft', (t) => {
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Mt. Whitney","destination":"Consultal Lake","duration":4,"todayDay":2}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewInsightsWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-insight-high"'] && slot._textByFingerprint['data-bind="ov-insight-high"'].indexOf('HIGH') !== -1,
-      'high count includes HIGH label');
-    t.assert(slot._textByFingerprint['data-bind="ov-insight-med"'] && slot._textByFingerprint['data-bind="ov-insight-med"'].indexOf('MED') !== -1,
-      'med count includes MED label');
+    sb.sandbox.window.mountTodayWidget(slot);
+    t.assert(slot._textByFingerprint['data-bind="ov-today-daynum"'] === '2', 'day number from draft');
+    t.assert(slot._textByFingerprint['data-bind="ov-today-dayof"'] === 'of 4', 'day of from draft');
+    t.assert(slot._textByFingerprint['data-bind="ov-today-badge"'] === 'Day 2', 'badge from draft');
   });
 
   await tester.group('unmount clears the slot', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
+    const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewInsightsWidget(slot);
+    sb.sandbox.window.mountTodayWidget(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');
-    sb.sandbox.window.unmountOverviewInsightsWidget(slot);
+    sb.sandbox.window.unmountTodayWidget(slot);
     t.assert(slot._innerHTML === '', 'slot cleared');
   });
 

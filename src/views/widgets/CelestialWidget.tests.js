@@ -1,14 +1,14 @@
 /**
- * OverviewWeatherWidget.tests.js — Weather Snapshot overview card tests.
+ * CelestialWidget.tests.js — Celestial & Sky overview card tests.
  *
  * Coverage (5 groups):
  *   1. Source check.
  *   2. Mount renders card markup.
- *   3. Mount populates data-bind hooks from weather data.
+ *   3. Mount populates data-bind hooks from draft.
  *   4. Unmount clears slot.
- *   5. Locale propagation (en vs es).
+ *   5. Handles missing draft gracefully.
  *
- * Run:    node src/views/widgets/OverviewWeatherWidget.tests.js
+ * Run:    node src/views/widgets/CelestialWidget.tests.js
  */
 
 'use strict';
@@ -45,7 +45,7 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'OverviewWeatherWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'CelestialWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -78,9 +78,9 @@ function buildMockSlot() {
         get innerHTML() { return self._textByFingerprint[fp] || ''; },
         style: {},
         addEventListener: function() {},
-        getAttribute: function() { return null; },
-        setAttribute: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
+        getAttribute() { return null; },
+        setAttribute() {},
       };
       return node;
     },
@@ -92,14 +92,14 @@ function buildSandbox(opts) {
   opts = opts || {};
   const locale = opts.locale || 'en';
   const storage = opts.storage || {};
-  const weatherService = opts.weatherService || null;
+  const computeLunarPhase = opts.computeLunarPhase || null;
   const win = {
     localStorage: {
       getItem(k) { return storage[k] || null; },
       setItem() {},
       removeItem() {},
     },
-    __tdWeatherService: weatherService,
+    atComputeLunarPhase: computeLunarPhase,
     navigator: { language: locale + '-XX' },
     addEventListener() {},
     console: console,
@@ -118,53 +118,76 @@ function buildSandbox(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('OverviewWeatherWidget.mjs: static source check', (t) => {
+  await tester.group('CelestialWidget.mjs: static source check', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
-    t.assert(/window\.mountOverviewWeatherWidget\s*=/.test(mjsSrc), 'mount attached');
-    t.assert(/window\.unmountOverviewWeatherWidget\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/window\.mountCelestialWidget\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.unmountCelestialWidget\s*=/.test(mjsSrc), 'unmount attached');
   });
 
-  await tester.group('mount renders weather card markup', (t) => {
+  await tester.group('mount renders celestial card markup', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewWeatherWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-weather-card') !== -1, 'renders weather card');
-    t.assert(slot._innerHTML.indexOf('Weather Snapshot') !== -1, 'renders title');
-    t.assert(slot._innerHTML.indexOf('ov-wx-spark') !== -1, 'renders sparkline');
+    sb.sandbox.window.mountCelestialWidget(slot);
+    t.assert(slot._innerHTML.indexOf('ov-celestial-card') !== -1, 'renders celestial card');
+    t.assert(slot._innerHTML.indexOf('Celestial') !== -1, 'renders title');
+    t.assert(slot._innerHTML.indexOf('ov-celestial-tiles') !== -1, 'renders tiles container');
+    t.assert(slot._innerHTML.indexOf('ov-celestial-expand') !== -1, 'renders expand button');
   });
 
-  await tester.group('mount populates data from weather service', (t) => {
-    const weatherService = {
-      getWeatherData() {
-        return {
-          current: { temp: 22, wind: 28, rain: 15, uvi: 6, feel: 20, humidity: 55, visibility: 20 },
-          daily: [
-            { tempMax: 24, tempMin: 12, icon: '☀️' },
-            { tempMax: 22, tempMin: 10, icon: '⛅' },
-            { tempMax: 18, tempMin: 8, icon: '🌦' },
-            { tempMax: 15, tempMin: 5, icon: '🌧' },
-          ],
-        };
-      },
+  await tester.group('mount populates data bindings from draft', (t) => {
+    const computeLunarPhase = function () {
+      return { phaseName: 'Waxing Gibbous', illumination: 68 };
     };
-    const sb = buildSandbox({ weatherService: weatherService, storage: { 'td_shell_designer_draft': '{"origin":"Mt. Whitney","forecastSource":"live"}' } });
+    const sb = buildSandbox({
+      computeLunarPhase: computeLunarPhase,
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewWeatherWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-wx-temp"'] === '22°C', 'temp shows 22°C');
-    t.assert(slot._textByFingerprint['data-bind="ov-wx-rain"'] === '15%', 'rain shows 15%');
-    t.assert(slot._textByFingerprint['data-bind="ov-weather-badge"'] === 'Live', 'badge shows Live');
+    sb.sandbox.window.mountCelestialWidget(slot, { draft: { startDate: '2026-06-15' } });
+    t.assert(slot._textByFingerprint['data-bind="ov-celestial-lunar"'].indexOf('Waxing Gibbous') !== -1,
+      'lunar phase name populated');
+    t.assert(slot._textByFingerprint['data-bind="ov-celestial-lunar"'].indexOf('68%') !== -1,
+      'lunar illumination populated');
+    t.assert(slot._textByFingerprint['data-bind="ov-celestial-badge"'].indexOf('Waxing Gibbous') !== -1,
+      'badge shows phase name');
+    t.assert(slot._textByFingerprint['data-bind="ov-celestial-sun"'] === '05:30–19:30',
+      'sunrise/sunset for June');
+    t.assert(slot._textByFingerprint['data-bind="ov-celestial-star"'] === 'Good ★★☆',
+      'stargaze rating for gibbous moon');
+  });
+
+  await tester.group('mount populates sun times by season', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountCelestialWidget(slot, { draft: { startDate: '2026-12-25' } });
+    t.assert(slot._textByFingerprint['data-bind="ov-celestial-sun"'] === '07:30–16:45',
+      'sunrise/sunset for December (winter)');
   });
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewWeatherWidget(slot);
+    sb.sandbox.window.mountCelestialWidget(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');
-    sb.sandbox.window.unmountOverviewWeatherWidget(slot);
+    sb.sandbox.window.unmountCelestialWidget(slot);
     t.assert(slot._innerHTML === '', 'slot cleared');
+  });
+
+  await tester.group('handles empty draft gracefully', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountCelestialWidget(slot, { draft: {} });
+    t.assert(slot._innerHTML.indexOf('ov-celestial-card') !== -1, 'card still renders');
+    t.assert(slot._textByFingerprint['data-bind="ov-celestial-sun"'] === '05:30–19:30',
+      'sun shows July defaults (default month)');
+    t.assert(slot._textByFingerprint['data-bind="ov-celestial-star"'] === 'Good ★★☆',
+      'stargaze shows default rating (no lunar data)');
+    // Lunar name and badge are only set when atComputeLunarPhase returns data,
+    // so they stay empty with an empty draft — not a bug.
   });
 
   return tester.report();

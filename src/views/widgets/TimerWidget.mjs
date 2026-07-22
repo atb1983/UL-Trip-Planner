@@ -1,14 +1,14 @@
 /**
- * OverviewTimerWidget.mjs — active trip Trip Timer overview card.
+ * TimerWidget.mjs — active trip Trip Timer overview card.
  * ===============================================================
  *
  * Shows elapsed timer, day badge, day-dots progress, and progress bar.
  * Reads draft + deployment state from localStorage.
  *
  * Mount contract:
- *   window.mountOverviewTimerWidget(slotEl, props) → fills slot.innerHTML
+ *   window.mountTimerWidget(slotEl, props) → fills slot.innerHTML
  *     props.locale: 'en' | 'es'
- *   window.unmountOverviewTimerWidget(slotEl) → clears slot
+ *   window.unmountTimerWidget(slotEl) → clears slot
  *
  * Conventions:
  *   - NO `import` / `export` statements
@@ -84,7 +84,7 @@
     return 'pre-deploy';
   }
 
-  function mountOverviewTimerWidget(slotEl, props) {
+  function mountTimerWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
@@ -161,17 +161,17 @@
     }
   }
 
-  function unmountOverviewTimerWidget(slotEl) {
+  function unmountTimerWidget(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.mountOverviewTimerWidget = mountOverviewTimerWidget;
-    window.unmountOverviewTimerWidget = unmountOverviewTimerWidget;
+    window.mountTimerWidget = mountTimerWidget;
+    window.unmountTimerWidget = unmountTimerWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('OverviewTimer', {
-        mount: mountOverviewTimerWidget,
-        unmount: unmountOverviewTimerWidget
+      window.WidgetRegistry.register('Timer', {
+        mount: mountTimerWidget,
+        unmount: unmountTimerWidget
       });
     }
   }

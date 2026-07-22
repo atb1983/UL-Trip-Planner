@@ -46,6 +46,8 @@ const IMPORT_ORDER = [
   '_stepper.css',      // .mission-stepper progress
   '_mission-card.css',  // .active-mission-bg, .mission-card-* variants
   '_dashboard-widgets.css', // trip history, dashboard hero, widgets
+  '_widgets.css',          // .widget card chrome, w-h, w-title, w-meta, accent bar, collapse preview
+
   '_gear-reskin.css',    // gear optimizer + gear closet glassmorphic reskin
   '_overrides.css',    // per-modal overrides, z-index, legacy fixes
   '_shared-ui.css',    // .ul-ico, .at-badge, .up-section primitives

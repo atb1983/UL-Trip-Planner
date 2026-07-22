@@ -1,14 +1,14 @@
 /**
- * OverviewScoreWidget.mjs — active trip Trip Score overview card.
+ * ScoreWidget.mjs — active trip Trip Score overview card.
  * ===============================================================
  *
  * Shows score dial, badge, advice text, and breakdown items.
  * Computes score from atComputeWeatherScore logic.
  *
  * Mount contract:
- *   window.mountOverviewScoreWidget(slotEl, props) → fills slot.innerHTML
+ *   window.mountScoreWidget(slotEl, props) → fills slot.innerHTML
  *     props.locale: 'en' | 'es'
- *   window.unmountOverviewScoreWidget(slotEl) → clears slot
+ *   window.unmountScoreWidget(slotEl) → clears slot
  *
  * Conventions:
  *   - NO `import` / `export` statements
@@ -88,7 +88,7 @@
     return Math.max(0, Math.min(100, base));
   }
 
-  function mountOverviewScoreWidget(slotEl, props) {
+  function mountScoreWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
@@ -202,17 +202,17 @@
     }
   }
 
-  function unmountOverviewScoreWidget(slotEl) {
+  function unmountScoreWidget(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.mountOverviewScoreWidget = mountOverviewScoreWidget;
-    window.unmountOverviewScoreWidget = unmountOverviewScoreWidget;
+    window.mountScoreWidget = mountScoreWidget;
+    window.unmountScoreWidget = unmountScoreWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('OverviewScore', {
-        mount: mountOverviewScoreWidget,
-        unmount: unmountOverviewScoreWidget
+      window.WidgetRegistry.register('Score', {
+        mount: mountScoreWidget,
+        unmount: unmountScoreWidget
       });
     }
   }

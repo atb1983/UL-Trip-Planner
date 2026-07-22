@@ -1,14 +1,7 @@
 /**
- * OverviewTodayWidget.tests.js — Today's Plan overview card tests.
+ * PitchFullWidget.tests.js — Pitch Guide inspector panel tests.
  *
- * Coverage (5 groups):
- *   1. Source check.
- *   2. Mount renders card markup.
- *   3. Mount populates data-bind hooks from draft.
- *   4. Unmount clears slot.
- *   5. Handles missing draft gracefully.
- *
- * Run:    node src/views/widgets/OverviewTodayWidget.tests.js
+ * Run:    node src/views/widgets/PitchFullWidget.tests.js
  */
 
 'use strict';
@@ -39,13 +32,11 @@ class SimpleTester {
 }
 
 function stripEsm(src) {
-  return src
-    .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
-    .replace(/^\s*export\s+/gm, '');
+  return src.replace(/^\s*import\s+[^;]+;\s*$/gm, '').replace(/^\s*export\s+/gm, '');
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'OverviewTodayWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'PitchFullWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -74,13 +65,9 @@ function buildMockSlot() {
         _text: self._textByFingerprint[fp] || '',
         set textContent(v) { self._textByFingerprint[fp] = String(v); },
         get textContent() { return self._textByFingerprint[fp] || ''; },
-        set innerHTML(v) { self._textByFingerprint[fp] = String(v); },
-        get innerHTML() { return self._textByFingerprint[fp] || ''; },
         style: {},
         addEventListener: function() {},
         classList: { add() {}, remove() {}, contains() { return false; } },
-        getAttribute() { return null; },
-        setAttribute(n, v) { this._attr = this._attr || {}; this._attr[n] = v; },
       };
       return node;
     },
@@ -90,25 +77,11 @@ function buildMockSlot() {
 
 function buildSandbox(opts) {
   opts = opts || {};
-  const locale = opts.locale || 'en';
-  const storage = opts.storage || {};
   const win = {
-    localStorage: {
-      getItem(k) { return storage[k] || null; },
-      setItem() {},
-      removeItem() {},
-    },
-    navigator: { language: locale + '-XX' },
-    addEventListener() {},
     console: console,
+    atReadTripDraft: opts.atReadTripDraft || function() { return null; },
   };
-  const sb = {
-    console: console,
-    setTimeout, clearTimeout, setInterval, clearInterval,
-    document: {},
-    window: win,
-    Date: Date,
-  };
+  const sb = { console, setTimeout, clearTimeout, setInterval, clearInterval, document: {}, window: win, Date };
   vm.createContext(sb);
   return { sandbox: sb };
 }
@@ -116,39 +89,41 @@ function buildSandbox(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('OverviewTodayWidget.mjs: static source check', (t) => {
+  await tester.group('PitchFullWidget.mjs: static source check', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc), 'no import statements');
-    t.assert(/window\.mountOverviewTodayWidget\s*=/.test(mjsSrc), 'mount attached');
-    t.assert(/window\.unmountOverviewTodayWidget\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/window\.mountPitchFull\s*=/.test(mjsSrc), 'mount attached');
+    t.assert(/window\.unmountPitchFull\s*=/.test(mjsSrc), 'unmount attached');
+    t.assert(/WidgetRegistry\.register\('PitchFull'/.test(mjsSrc), 'WidgetRegistry.register called');
   });
 
-  await tester.group('mount renders today card markup', (t) => {
+  await tester.group('mount renders card markup', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewTodayWidget(slot);
-    t.assert(slot._innerHTML.indexOf('ov-today-card') !== -1, 'renders today card');
-    t.assert(slot._innerHTML.indexOf('Today\'s Plan') !== -1, 'renders title');
-    t.assert(slot._innerHTML.indexOf('ov-today-stats') !== -1, 'renders stats grid');
+    sb.sandbox.window.mountPitchFull(slot);
+    t.assert(slot._innerHTML.indexOf('Pitch Guide') !== -1, 'renders title');
+    t.assert(slot._innerHTML.indexOf('at-insp-pitch-hero') !== -1, 'renders hero');
   });
 
-  await tester.group('mount populates data from draft', (t) => {
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Mt. Whitney","destination":"Consultal Lake","duration":4,"todayDay":2}' } });
+  await tester.group('mount populates pitch data from draft', (t) => {
+    const draft = { elevation: 3200, windExposure: 'High' };
+    const sb = buildSandbox({
+      atReadTripDraft: function() { return draft; }
+    });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewTodayWidget(slot);
-    t.assert(slot._textByFingerprint['data-bind="ov-today-daynum"'] === '2', 'day number from draft');
-    t.assert(slot._textByFingerprint['data-bind="ov-today-dayof"'] === 'of 4', 'day of from draft');
-    t.assert(slot._textByFingerprint['data-bind="ov-today-badge"'] === 'Day 2', 'badge from draft');
+    sb.sandbox.window.mountPitchFull(slot);
+    t.assert(slot._textByFingerprint['data-bind="at-insp-pitch-elev"'] !== undefined, 'elevation populated');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-pitch-badge"'] !== undefined, 'badge populated');
   });
 
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountOverviewTodayWidget(slot);
+    sb.sandbox.window.mountPitchFull(slot);
     t.assert(slot._innerHTML.length > 0, 'precondition');
-    sb.sandbox.window.unmountOverviewTodayWidget(slot);
+    sb.sandbox.window.unmountPitchFull(slot);
     t.assert(slot._innerHTML === '', 'slot cleared');
   });
 
