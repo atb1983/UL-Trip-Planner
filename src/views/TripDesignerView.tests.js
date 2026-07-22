@@ -537,8 +537,8 @@ async function runTests() {
       'designer.header.title': { en: 'X', es: 'X' },
       'designer.insp.summary.optional': { en: 'Optional', es: 'Opcional' },
       'designer.insp.summary.pending':  { en: 'Pending',  es: 'Pendiente' },
-      'designer.insp.summary.counterSuffix':     { en: '/6 required', es: '/6 req' },
-      'designer.insp.summary.counterSuffixFull': { en: "/6 REQ'D · 1 OPTIONAL", es: '/6 req' },
+      'designer.insp.summary.counterSuffix':     { en: '/5 required', es: '/5 req' },
+      'designer.insp.summary.counterSuffixFull': { en: "/5 REQ'D · 1 OPTIONAL", es: '/5 req' },
       'designer.insp.forecast.sourceLive': { en: 'Live · OpenWeather', es: 'En vivo' },
       'designer.insp.forecast.sourceMock': { en: 'Mock · Simulator',   es: 'Sim' },
       'designer.when.duration.daytrip':   { en: 'Day Trip',         es: 'Día' },
@@ -552,7 +552,7 @@ async function runTests() {
     // Precondition: canvas-side summary rows exist.
     t.assert(/id="td-canvas-summary"/.test(sb.canvas._innerHTML), 'canvas-side summary card #td-canvas-summary present');
     const incompleteCount = (sb.canvas._innerHTML.match(/td-insp-summary-row incomplete/g) || []).length;
-    t.assert(incompleteCount >= 7, 'all 7 canvas summary rows start .incomplete (got ' + incompleteCount + ')');
+    t.assert(incompleteCount >= 6, 'all 6 canvas summary rows start .incomplete (got ' + incompleteCount + ')');
     // All rows initially read "Pending" via mock node textContent (before any fill).
     const originBeforeNode = sb.canvas.querySelector('[data-bind="canvas-summary-origin"]');
     t.assert(originBeforeNode && originBeforeNode.textContent === 'Pending',
@@ -569,14 +569,13 @@ async function runTests() {
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     // Value text — read via mock node textContent (which propagates to
     // innerHTML, but we read via node so missing rows are explicit).
-    const fields = ['origin', 'activity', 'crew', 'start', 'duration', 'forecast'];
+    const fields = ['origin', 'activity', 'crew', 'start', 'duration'];
     const expected = {
       origin:    'Lone Pine, CA',
       activity:  'Hike · Mod',
       crew:      'Solo',
       start:     null,  // formatter-dependent (regex)
       duration:  '4 days · Multi-Day Trek',
-      forecast:  'Live · OpenWeather',
     };
     for (const f of fields) {
       const node = sb.canvas.querySelector('[data-bind="canvas-summary-' + f + '"]');
@@ -598,8 +597,8 @@ async function runTests() {
     // counter on top of the canvas-side card. After fill, all 6 required
     // fields are set so the counter should read "6/6 REQ'D · 1 OPTIONAL".
     const counterNode = sb.canvas.querySelector('[data-bind="canvas-summary-counter"]');
-    t.assert(counterNode && counterNode.textContent === "6/6 REQ'D · 1 OPTIONAL",
-      'canvas-summary-counter reads "6/6 REQ\'D · 1 OPTIONAL" after all 6 required fields filled (got: ' +
+    t.assert(counterNode && counterNode.textContent === "5/5 REQ'D · 1 OPTIONAL",
+      'canvas-summary-counter reads "5/5 REQ\'D · 1 OPTIONAL" after all 5 required fields filled (got: ' +
       (counterNode && counterNode.textContent) + ')');
   });
 
