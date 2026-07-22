@@ -27,23 +27,19 @@
     { id: 'firstaid', label: 'First Aid Kit', emoji: '🩹' },
   ];
 
-  var TEMPLATE =
-    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
-        '<div style="display:flex;align-items:center;gap:8px;">'+
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">✅</span>'+
-          '<span class="w-title" data-i18n="dashboard.widget.gearChecklist.title" style="">Gear Checklist</span>'+
-        '</div>'+
-        '<span class="w-meta" data-bind="gcl-progress" style="font-size:10px;font-weight:700;color:#10b981;background:rgba(16,185,129,0.12);padding:2px 7px;border-radius:999px;">0/6</span>'+
-      '</div>'+
-      '<div class="gcl-list" data-bind="gcl-list" style="display:flex;flex-direction:column;gap:4px;"></div>'+
-    '</div>';
+  var TEMPLATE = (function () {
+    var h = window.BaseWidget.header('✅', 'Gear Checklist',
+      '<span data-bind="gcl-progress" style="color:#10b981;background:rgba(16,185,129,0.12);">0/6</span>');
+    return window.BaseWidget.container(
+      h + '<div class="gcl-list" data-bind="gcl-list"></div>'
+    );
+  })();
 
   var ITEM_HTML =
-    '<label class="gcl-item" style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;transition:background 0.12s;">'+
-      '<input type="checkbox" class="gcl-checkbox" data-gcl-id="ID" style="accent-color:var(--accent,#06b6d4);width:14px;height:14px;cursor:pointer;">'+
-      '<span style="font-size:14px;flex-shrink:0;">EMOJI</span>'+
-      '<span class="gcl-label" style="font-size:11px;color:var(--text-primary,#f8fafc);font-weight:600;flex:1;">LABEL</span>'+
+    '<label class="gcl-item">'+
+      '<input type="checkbox" class="gcl-checkbox" data-gcl-id="ID">'+
+      '<span class="gcl-emoji" aria-hidden="true">EMOJI</span>'+
+      '<span class="gcl-label">LABEL</span>'+
     '</label>';
 
   function applyI18n(rootHtml, locale) {

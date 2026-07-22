@@ -30,33 +30,31 @@
     'waning crescent': '🌘',
   };
 
-  var POPULATED_TEMPLATE =
-    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
-        '<div style="display:flex;align-items:center;gap:8px;">'+
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🌙</span>'+
-          '<span class="w-title" data-i18n="dashboard.widget.lunar.title" style="">Lunar Phase</span>'+
+  var POPULATED_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('🌙', 'Lunar Phase',
+      '<span data-bind="lunar-illumination" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);">--%</span>');
+    return window.BaseWidget.container(
+      h +
+      '<div class="lunar-row">'+
+        '<span class="lunar-emoji" data-bind="lunar-emoji">🌕</span>'+
+        '<div class="gc-body">'+
+          '<div class="lunar-phase-name" data-bind="lunar-phase">Full Moon</div>'+
+          '<div class="lunar-next" data-bind="lunar-next">Next: —</div>'+
         '</div>'+
-        '<span class="w-meta" data-bind="lunar-illumination" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">--%</span>'+
-      '</div>'+
-      '<div style="display:flex;align-items:center;gap:14px;padding:2px 0 6px;">'+
-        '<span class="lunar-emoji" data-bind="lunar-emoji" style="font-size:44px;line-height:1;">🌕</span>'+
-        '<div style="flex:1;min-width:0;">'+
-          '<div class="lunar-phase-name" data-bind="lunar-phase" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:18px;color:var(--text-primary,#f8fafc);">Full Moon</div>'+
-          '<div class="lunar-next" data-bind="lunar-next" style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Next: —</div>'+
-        '</div>'+
-      '</div>'+
-    '</div>';
+      '</div>'
+    );
+  })();
 
-  var EMPTY_TEMPLATE =
-    '<div class="widget" role="region" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);text-align:center;">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;">'+
-        '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">🌙</span>'+
-        '<span class="w-title" data-i18n="dashboard.widget.lunar.title" style="">Lunar Phase</span>'+
-      '</div>'+
-      '<div style="font-size:32px;margin:8px 0;">🌑</div>'+
-      '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);" data-i18n="dashboard.widget.lunar.unavailable">Lunar data unavailable</div>'+
-    '</div>';
+  var EMPTY_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('🌙', 'Lunar Phase');
+    return window.BaseWidget.container(
+      h +
+      '<div class="lunar-empty-emoji">🌑</div>'+
+      '<div class="lunar-empty-text" data-i18n="dashboard.widget.lunar.unavailable">Lunar data unavailable</div>',
+      null,
+      { style: 'text-align:center;' }
+    );
+  })();
 
   function applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;

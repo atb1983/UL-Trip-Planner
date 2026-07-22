@@ -29,33 +29,30 @@
   'use strict';
 
   // ─── Templates ────────────────────────────────────────────────────────
-  var EMPTY_TEMPLATE =
-    '<div class="widget trip-history-widget empty" role="region" aria-labelledby="trip-history-widget-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">'+
-        '<div style="display:flex;align-items:center;gap:8px;">'+
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📜</span>'+
-          '<span class="w-title" id="trip-history-widget-title" data-i18n="dashboard.widget.tripHistory.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Trip History</span>'+
-        '</div>'+
-        '<span class="w-meta" style="font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);background:rgba(255,255,255,0.06);padding:2px 7px;border-radius:999px;">0 trips</span>'+
-      '</div>'+
+  var EMPTY_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('📜', 'Trip History', '0 trips', { titleId: 'trip-history-widget-title' });
+    return window.BaseWidget.container(
+      h +
       '<div style="text-align:center;padding:10px 4px 4px;">'+
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🧭</div>'+
         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:6px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.tripHistory.empty">No trips logged yet</div>'+
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:12px;" data-i18n="dashboard.widget.tripHistory.emptyDesc">Your completed adventures will appear here as a timeline.</div>'+
-        '<button id="trip-history-empty-cta" type="button" style="background:linear-gradient(135deg, var(--accent,#06b6d4), #3b82f6);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;transition:all 0.15s;font-family:inherit;box-shadow:0 4px 12px rgba(6,182,212,0.25);">🚀 Plan a Trip →</button>'+
-      '</div>'+
-    '</div>';
+        '<button id="trip-history-empty-cta" type="button" class="widget-cta" style="font-size:12px;">🚀 Plan a Trip →</button>'+
+      '</div>',
+      'trip-history-widget empty',
+      { labelledBy: 'trip-history-widget-title' }
+    );
+  })();
 
-  var POPULATED_HEADER =
-    '<div class="widget trip-history-widget" role="region" aria-labelledby="trip-history-widget-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px 14px 6px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);cursor:pointer;" onclick="window.globalShowPanel && window.globalShowPanel(\'trip-history\')">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">'+
-        '<div style="display:flex;align-items:center;gap:8px;">'+
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📜</span>'+
-          '<span class="w-title" id="trip-history-widget-title" data-i18n="dashboard.widget.tripHistory.title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;">Trip Timeline</span>'+
-        '</div>'+
-        '<span class="w-meta" data-bind="trip-history-count" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">0 trips</span>'+
-      '</div>'+
-      '<div class="thw-timeline" style="display:flex;flex-direction:column;gap:0;position:relative;padding-left:0;">';
+  var POPULATED_HEADER = (function () {
+    var meta = '<span data-bind="trip-history-count" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);">0 trips</span>';
+    var h = window.BaseWidget.header('📜', 'Trip Timeline', meta, { titleId: 'trip-history-widget-title' });
+    return window.BaseWidget.container(
+      h + '<div class="thw-timeline">',
+      'trip-history-widget',
+      { labelledBy: 'trip-history-widget-title', style: 'cursor:pointer;padding-bottom:6px;', onclick: "window.globalShowPanel && window.globalShowPanel('trip-history')" }
+    );
+  })();
 
   var TRIP_ITEM_TEMPLATE =
         '<div class="thw-item" style="display:flex;gap:10px;padding:6px 0 6px 0;position:relative;align-items:flex-start;">'+

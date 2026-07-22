@@ -20,39 +20,37 @@
 (function () {
   'use strict';
 
-  var TEMPLATE =
-    '<div class="widget tips-widget" role="region" aria-labelledby="tips-widget-title" style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'+
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'+
-        '<div style="display:flex;align-items:center;gap:8px;">'+
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">💡</span>'+
-          '<span class="w-title" id="tips-widget-title" data-i18n="dashboard.widget.tips.title" style="">Today\'s Tips</span>'+
-        '</div>'+
-        '<span class="w-meta" data-bind="tips-meta" style="font-size:10px;font-weight:700;color:#f59e0b;background:rgba(245,158,11,0.1);padding:2px 7px;border-radius:999px;">3 Tips</span>'+
-      '</div>'+
-      '<div class="tips-list" data-bind="tips-list" style="display:flex;flex-direction:column;gap:7px;">'+
-        '<div class="tips-card" data-bind="tips-card-0" style="display:flex;align-items:flex-start;gap:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:9px;">'+
-          '<div class="tips-card-ico" aria-hidden="true" style="font-size:16px;flex-shrink:0;margin-top:1px;">📋</div>'+
+  var TEMPLATE = (function () {
+    var h = window.BaseWidget.header('💡', 'Today\'s Tips', null,
+      { titleId: 'tips-widget-title',
+        metaHtml: '<span class="w-meta" data-bind="tips-meta" style="color:#f59e0b;background:rgba(245,158,11,0.1);">3 Tips</span>' });
+    return window.BaseWidget.container(
+      h + '<div class="tips-list" data-bind="tips-list">'+
+        '<div class="tips-card" data-bind="tips-card-0">'+
+          '<span class="tips-card-ico" aria-hidden="true">📋</span>'+
           '<div class="tips-card-body">'+
-            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card1Title" style="font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);">Try a Quick Preset</div>'+
-            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card1Sub" style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Load a pre-built trip template to get started in seconds.</div>'+
+            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card1Title">Try a Quick Preset</div>'+
+            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card1Sub">Load a pre-built trip template to get started in seconds.</div>'+
           '</div>'+
         '</div>'+
-        '<div class="tips-card" data-bind="tips-card-1" style="display:flex;align-items:flex-start;gap:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:9px;">'+
-          '<div class="tips-card-ico" aria-hidden="true" style="font-size:16px;flex-shrink:0;margin-top:1px;">📍</div>'+
+        '<div class="tips-card" data-bind="tips-card-1">'+
+          '<span class="tips-card-ico" aria-hidden="true">📍</span>'+
           '<div class="tips-card-body">'+
-            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card2Title" style="font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);">Set Your Home Base</div>'+
-            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card2Sub" style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Enable live weather & distance calculations.</div>'+
+            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card2Title">Set Your Home Base</div>'+
+            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card2Sub">Enable live weather & distance calculations.</div>'+
           '</div>'+
         '</div>'+
-        '<div class="tips-card" data-bind="tips-card-2" style="display:flex;align-items:flex-start;gap:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:9px;">'+
-          '<div class="tips-card-ico" aria-hidden="true" style="font-size:16px;flex-shrink:0;margin-top:1px;">🔑</div>'+
+        '<div class="tips-card" data-bind="tips-card-2">'+
+          '<span class="tips-card-ico" aria-hidden="true">🔑</span>'+
           '<div class="tips-card-body">'+
-            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card3Title" style="font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);">Connect API Key</div>'+
-            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card3Sub" style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Unlock live weather, astronomy & route data.</div>'+
+            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card3Title">Connect API Key</div>'+
+            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card3Sub">Unlock live weather, astronomy & route data.</div>'+
           '</div>'+
-        '</div>'+
-      '</div>'+
-    '</div>';
+        '</div>',
+      'tips-widget',
+      { labelledBy: 'tips-widget-title' }
+    );
+  })();
 
   function applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;

@@ -35,15 +35,12 @@
   // ─── Template ────────────────────────────────────────────────────────
   // 4 stat rows per the mockup. Mirrors proposal/dashboard_mockup.html
   // .stat-row block (lines 533-553).
-  const TEMPLATE =
-    '<div class="widget lifetime-stats-widget" role="region" aria-labelledby="lifetime-stats-widget-title" style="background:var(--glass, rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);cursor:pointer;transition:all 0.2s;" onclick="window.globalShowPanel && window.globalShowPanel(\'stats\')">' +
-      '<div class="w-h" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
-        '<div style="display:flex;align-items:center;gap:8px;">' +
-          '<span class="w-emoji" aria-hidden="true" style="font-size:18px;">📊</span>' +
-          '<span class="w-title" id="lifetime-stats-widget-title" data-i18n="dashboard.widget.stats.title" style="color:var(--text-primary,#f8fafc);">Lifetime Telemetry</span>' +
-        '</div>' +
-        '<span class="w-meta" data-bind="lifetime-stats-level" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">Scout</span>' +
-      '</div>' +
+  const TEMPLATE = (function () {
+    var h = window.BaseWidget.header('📊', 'Lifetime Telemetry',
+      '<span data-bind="lifetime-stats-level" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);">Scout</span>',
+      { titleId: 'lifetime-stats-widget-title' });
+    return window.BaseWidget.container(
+      h +
       '<div style="margin:4px 0 8px;"><svg viewBox="0 0 360 40" style="width:100%;height:auto;display:block;"><path d="M 0,35 Q 90,25 180,10 T 360,5 L 360,40 L 0,40 Z" fill="rgba(6,182,212,0.12)" /><path d="M 0,35 Q 90,25 180,10 T 360,5" fill="none" stroke="#06b6d4" stroke-width="2" /></svg></div>' +
       '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
         '<span class="lbl" data-i18n="dashboard.widget.stats.distance" style="color:var(--text-secondary,#94a3b8);">Total Distance</span>' +
@@ -60,8 +57,11 @@
       '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
         '<span class="lbl" data-i18n="dashboard.widget.stats.weight" style="color:var(--text-secondary,#94a3b8);">Avg Base Weight</span>' +
         '<span class="val" style="font-weight:700;color:#10b981;"><strong data-bind="lifetime-stats-bw">4.2</strong> <span class="u" data-i18n="dashboard.widget.stats.unit.kg">kg</span> <span class="trend" data-bind="lifetime-stats-trend-bw"></span></span>' +
-      '</div>' +
-    '</div>';
+      '</div>',
+      'lifetime-stats-widget',
+      { labelledBy: 'lifetime-stats-widget-title', style: 'cursor:pointer;', onclick: "window.globalShowPanel && window.globalShowPanel('stats')" }
+    );
+  })();
 
   // ─── i18n walker (flat-only, mirrors sibling widgets) ────────────────
   function applyI18n(rootHtml, locale) {
