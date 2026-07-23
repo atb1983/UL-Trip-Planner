@@ -2521,6 +2521,7 @@
 
   .td-insp-summary-row .sr-status {
     font-size: 11px;
+    color: var(--td-text-tertiary, var(--text-tertiary, #64748b));
   }
 
   .td-insp-summary-row.complete .sr-name {
@@ -2907,6 +2908,12 @@
       border: 1px solid rgba(6, 182, 212, 0.28);
       white-space: nowrap;
       letter-spacing: 0.3px;
+    }
+
+    .trip-preview .tp-rel {
+      font-style: italic;
+      color: var(--text-tertiary, #64748b);
+      font-size: 11px;
     }
 
     /* ── Location input validation states (mockup) ──────────────── */
@@ -3450,6 +3457,73 @@
   .td-pill-remove:hover {
     color: var(--critical, #ef4444);
     background: rgba(239, 68, 68, 0.12);
+  }
+
+  /* ── P0 — Extracted from inline style= in JS templates ──────────── */
+  .td-header-content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .td-small-muted {
+    font-size: 10px;
+    opacity: 0.6;
+  }
+
+  .td-preset-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+
+  .td-daylight-full {
+    grid-column: 1 / -1;
+  }
+
+  .ic.ic-muted {
+    color: var(--td-text-tertiary);
+  }
+
+  .fc-v.fc-v-sm {
+    font-size: 13px;
+  }
+
+  .td-insp-weight-text {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.5;
+  }
+
+  /* ── Timing panel slider overrides ───────────────────────────────── */
+  .td-timing-panel .td-slider-row {
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .td-timing-panel .td-slider {
+    height: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 4px;
+    margin-bottom: 8px;
+  }
+
+  .td-timing-panel .td-slider .fill {
+    position: absolute;
+    height: 100%;
+    background: var(--accent, #06b6d4);
+    border-radius: 4px;
+  }
+
+  .td-timing-panel .td-slider .thumb {
+    position: absolute;
+    top: -6px;
+    width: 20px;
+    height: 20px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   }
 
 </style>

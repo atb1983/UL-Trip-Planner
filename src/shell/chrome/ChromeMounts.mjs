@@ -105,6 +105,16 @@ function _computeSunTimes(lat, lon, optDate) {
 }
 
 /**
+ * P4 PR-N — Shared weather plugin check.
+ * Single source of truth so the localStorage read + fallback logic
+ * lives in one place instead of being duplicated at every call site.
+ * Returns true when the weather plugin is enabled (default).
+ */
+function _isWeatherPluginEnabled() {
+  try { return localStorage.getItem('plugin_weather') !== 'false'; } catch (_) { return true; }
+}
+
+/**
  * D.1 + D.2 PR-N — Refresh topbar weather + user data.
  * Called by other modules when weather data or auth state changes.
  * All parameters optional — only updates what's provided.
@@ -113,31 +123,45 @@ function globalRefreshTopbarData(cfg) {
   if (!cfg) return;
   try {
     if (cfg.temperature != null) {
-      // Temperature is shown only on the dedicated #topbar-temp chip.
-      // It is intentionally NOT mirrored onto the location badge.
-      var tempEl = document.querySelector('#topbar-temp span:last-child');
-      if (tempEl) tempEl.textContent = cfg.temperature;
+      // Hide the temperature chip when the weather plugin is disabled.
+      var weatherOn = _isWeatherPluginEnabled();
+      var tempChip = document.getElementById('topbar-temp');
+      if (tempChip) tempChip.style.display = weatherOn ? '' : 'none';
+
+      if (weatherOn) {
+        // Temperature is shown only on the dedicated #topbar-temp chip.
+        // It is intentionally NOT mirrored onto the location badge.
+        var tempEl = document.querySelector('#topbar-temp span:last-child');
+        if (tempEl) tempEl.textContent = cfg.temperature;
+      }
     }
     if (cfg.syncTime != null) {
       window.__topbarLastSync = cfg.syncTime;
     }
     // Refresh the relative sync label from persisted or in-memory timestamp.
-    var syncSpan = document.querySelector('#topbar-sync span:last-child');
-    if (syncSpan) {
-      var lastSync = window.__topbarLastSync || 0;
-      // Persist to localStorage so returning users see a real value
-      if (lastSync) {
-        try { localStorage.setItem('td_last_weather_sync', String(lastSync)); } catch (_) {}
-      } else {
-        // Read persisted sync time on first call
-        try { lastSync = parseInt(localStorage.getItem('td_last_weather_sync') || '0', 10) || 0; } catch (_) {}
-      }
-      if (lastSync) {
-        var ago = Math.round((Date.now() - lastSync) / 1000);
-        if (ago < 60) syncSpan.textContent = 'just now';
-        else if (ago < 3600) syncSpan.textContent = Math.round(ago / 60) + 'm ago';
-        else if (ago < 86400) syncSpan.textContent = Math.round(ago / 3600) + 'h ago';
-        else syncSpan.textContent = Math.round(ago / 86400) + 'd ago';
+    // Hide the sync chip when the weather plugin is disabled — "synced" implies
+    // weather data was fetched, which doesn't happen when the plugin is off.
+    var weatherOn = _isWeatherPluginEnabled();
+    var syncEl = document.getElementById('topbar-sync');
+    if (syncEl) syncEl.style.display = weatherOn ? '' : 'none';
+    if (weatherOn) {
+      var syncSpan = document.querySelector('#topbar-sync span:last-child');
+      if (syncSpan) {
+        var lastSync = window.__topbarLastSync || 0;
+        // Persist to localStorage so returning users see a real value
+        if (lastSync) {
+          try { localStorage.setItem('td_last_weather_sync', String(lastSync)); } catch (_) {}
+        } else {
+          // Read persisted sync time on first call
+          try { lastSync = parseInt(localStorage.getItem('td_last_weather_sync') || '0', 10) || 0; } catch (_) {}
+        }
+        if (lastSync) {
+          var ago = Math.round((Date.now() - lastSync) / 1000);
+          if (ago < 60) syncSpan.textContent = 'just now';
+          else if (ago < 3600) syncSpan.textContent = Math.round(ago / 60) + 'm ago';
+          else if (ago < 86400) syncSpan.textContent = Math.round(ago / 3600) + 'h ago';
+          else syncSpan.textContent = Math.round(ago / 86400) + 'd ago';
+        }
       }
     }
     // Refresh user from auth (avatar image + initial + Pro/Dev pills).
@@ -615,6 +639,8 @@ function globalMountTopbar(container) {
       }
     } catch (_) { /* best-effort */ }
     if (lat != null && lon != null) {
+      // Hide the sunrise/sunset chips when the weather plugin is disabled.
+      var weatherOn = _isWeatherPluginEnabled();
       const times = _computeSunTimes(lat, lon);
       // Compute-and-write the sun chips + location chip on every topbar mount.
       // Earlier the topbar mount only wrote these on a later `globalRefreshTopbarData`
@@ -626,12 +652,12 @@ function globalMountTopbar(container) {
       if (sunEl && times.sunrise) {
         const span = sunEl.querySelector('span:last-child');
         if (span) span.textContent = times.sunrise;
-        sunEl.style.display = '';
+        sunEl.style.display = weatherOn ? '' : 'none';
       }
       if (setEl && times.sunset) {
         const span = setEl.querySelector('span:last-child');
         if (span) span.textContent = times.sunset;
-        setEl.style.display = '';
+        setEl.style.display = weatherOn ? '' : 'none';
       }
     }
   } catch (_) { /* swallow */ }
@@ -649,11 +675,12 @@ function globalMountTopbar(container) {
         var lon = (home && typeof home.lon === 'number') ? home.lon : null;
         if (lat != null && lon != null) {
           try {
+            var weatherOn = _isWeatherPluginEnabled();
             var times = _computeSunTimes(lat, lon);
             var sunEl = container.querySelector('#topbar-sunrise');
             var setEl = container.querySelector('#topbar-sunset');
-            if (sunEl && times.sunrise) { var s = sunEl.querySelector('span:last-child'); if (s) s.textContent = times.sunrise; sunEl.style.display = ''; }
-            if (setEl && times.sunset) { var s2 = setEl.querySelector('span:last-child'); if (s2) s2.textContent = times.sunset; setEl.style.display = ''; }
+            if (sunEl && times.sunrise) { var s = sunEl.querySelector('span:last-child'); if (s) s.textContent = times.sunrise; sunEl.style.display = weatherOn ? '' : 'none'; }
+            if (setEl && times.sunset) { var s2 = setEl.querySelector('span:last-child'); if (s2) s2.textContent = times.sunset; setEl.style.display = weatherOn ? '' : 'none'; }
           } catch (_) {}
         }
         var locEl = container.querySelector('#topbar-location');
@@ -780,8 +807,13 @@ function globalMountTopbar(container) {
   try {
     const syncEl = container.querySelector('#topbar-sync');
     if (syncEl) {
-      const span = syncEl.querySelector('span:last-child');
-      if (span) span.textContent = 'just now';
+      // Hide the sync chip when the weather plugin is disabled.
+      var weatherOn = _isWeatherPluginEnabled();
+      syncEl.style.display = weatherOn ? '' : 'none';
+      if (weatherOn) {
+        const span = syncEl.querySelector('span:last-child');
+        if (span) span.textContent = 'just now';
+      }
     }
   } catch (_) { /* swallow */ }
   // D.2 PR-N — Real user identity wiring. Tries multiple sources in
@@ -1169,6 +1201,64 @@ function globalMountKeyboardShortcuts() {
   });
 }
 
+/**
+ * Reactive observer — update all weather-dependent topbar chips
+ * (#topbar-temp, #topbar-sunrise, #topbar-sunset, #topbar-sync) in
+ * real-time when the weather plugin is toggled in Preferences, without
+ * needing a page reload or a globalRefreshTopbarData call.
+ *
+ * Two mechanisms cover both same-tab and cross-tab toggles:
+ *   1. Poll `localStorage.plugin_weather` every 2s (same-tab)
+ *   2. Listen for the native `storage` event (cross-tab)
+ *
+ * Cheap: caches the last-known value and only touches the DOM when
+ * the cached value differs from the live read.
+ */
+(function globalMountWeatherPluginObserver() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  var _cachedWeatherOn = null;
+  var _initialized = false;
+
+  function _refreshWeatherChipVisibility() {
+    var weatherOn = _isWeatherPluginEnabled();
+
+    // First call: cache the value but DO NOT write to the DOM. The mount
+    // and refresh paths already set the correct initial display based on
+    // real data availability (e.g. #topbar-temp stays hidden until real
+    // temperature data arrives via cfg.temperature). This observer is
+    // purely reactive — it only updates DOM when the plugin toggle state
+    // *changes* from its initial value.
+    if (!_initialized) {
+      _cachedWeatherOn = weatherOn;
+      _initialized = true;
+      return;
+    }
+
+    if (weatherOn === _cachedWeatherOn) return;  // no change
+    _cachedWeatherOn = weatherOn;
+
+    // Update all 4 weather-dependent chips in one pass.
+    var ids = ['topbar-temp', 'topbar-sunrise', 'topbar-sunset', 'topbar-sync'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el) el.style.display = weatherOn ? '' : 'none';
+    }
+  }
+
+  // Cross-tab: native storage event fires in OTHER tabs when
+  // localStorage.setItem is called. Only react to plugin_weather.
+  try {
+    window.addEventListener('storage', function (e) {
+      if (e.key === 'plugin_weather') _refreshWeatherChipVisibility();
+    });
+  } catch (_) { /* best-effort */ }
+
+  // Same-tab: poll every 2s (cache prevents unnecessary DOM writes).
+  _refreshWeatherChipVisibility();
+  setInterval(_refreshWeatherChipVisibility, 2000);
+})();
+
 // Auto-register with the shell registry when this module evaluates.
 // Both window globals must exist BEFORE this module runs — the include
 // order in src/views/index-shell.html places registry.mjs + shellMode.mjs
@@ -1183,5 +1273,6 @@ if (typeof window !== 'undefined') {
   window.globalMountFooter = globalMountFooter;
   window.globalRefreshTopbarData = globalRefreshTopbarData;
   window.globalUpdateNotificationBadge = globalUpdateNotificationBadge;
-  window._computeSunTimes = _computeSunTimes;  // NOAA solar calculator for runtime use
+  window._computeSunTimes = _computeSunTimes;
+  window._isWeatherPluginEnabled = _isWeatherPluginEnabled;  // NOAA solar calculator for runtime use
 }
