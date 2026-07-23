@@ -1871,6 +1871,10 @@ if (typeof window !== 'undefined') {
           var canvasEl = (typeof document !== 'undefined' && document.getElementById)
             ? document.getElementById('shell-canvas') : null;
           if (!canvasEl) return;
+          // Avoid double-mount: TripDesignerView teardown already calls
+          // globalMountDashboardView synchronously during the mode transition.
+          // If #dashboard is already in the DOM, keep it — don't re-mount.
+          if (canvasEl.querySelector('#dashboard')) return;
           // Re-register the dashboard as the canvas owner.
           // ActiveTripView / TripDesignerView may have unregistered us.
           try { window.globalShellRegistry.unregister('canvas'); } catch (_) {}
