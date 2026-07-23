@@ -293,36 +293,36 @@ function _historyPanelBuildBodyHtml(props) {
     + '</div>';
 
   // ── Full-only view (expanded sheet) ──
-  html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:\'Inter\',sans-serif;">';
+  html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">';
 
-  // Toolbar
-  html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
+  // Single-Row Controls Toolbar (Search, View Mode & Export CSV on 1 row)
+  html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
     +   '<div style="position:relative;flex:1;min-width:180px;">'
-    +     '<span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)">🔍</span>'
-    +     '<input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" style="width:100%;padding:8px 12px 8px 34px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:12px;outline:none;" />'
+    +     '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
+    +     '<input type="text" id="hist-panel-search" placeholder="Search past trips by name or location…" style="width:100%;padding:7px 28px 7px 32px;background:var(--surface-card,rgba(255,255,255,0.04));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:12px;outline:none;font-family:inherit;" />'
     +   '</div>'
-    +   '<div style="display:flex;gap:6px;flex-shrink:0;">'
-    +     '<button type="button" class="btn hist-view-btn active" id="hist-btn-grid" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;">🧩 Trip Cards</button>'
-    +     '<button type="button" class="btn hist-view-btn" id="hist-btn-table" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">📋 Log Table</button>'
-    +     '<button type="button" class="btn" id="hist-btn-csv" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;">📤 Export CSV</button>'
+    +   '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;white-space:nowrap;">'
+    +     '<button type="button" class="btn hist-view-btn active" id="hist-btn-grid" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;white-space:nowrap;font-family:inherit;">🧩 Trip Cards</button>'
+    +     '<button type="button" class="btn hist-view-btn" id="hist-btn-table" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;font-family:inherit;">📋 Log Table</button>'
+    +     '<button type="button" class="btn" id="hist-btn-csv" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;font-family:inherit;">📤 Export CSV</button>'
     +   '</div>'
     + '</div>';
 
   // Lifetime stat tiles
   html += '<div class="history-stats" role="group" aria-label="Lifetime stats summary" style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">'
-    + '<div class="stat-tile" style="flex:1;min-width:90px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + stats.trips + '</div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Total Trips</div></div>'
-    + '<div class="stat-tile" style="flex:1;min-width:90px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + stats.km + '<span style="font-size:12px;color:var(--text-secondary,#94a3b8);"> km</span></div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Distance</div></div>'
-    + '<div class="stat-tile" style="flex:1;min-width:90px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:#f59e0b;font-family:\'Outfit\',sans-serif;">' + (stats.elevation / 1000).toFixed(1) + '<span style="font-size:12px;color:var(--text-secondary,#94a3b8);"> km</span></div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Elevation</div></div>'
-    + '<div class="stat-tile" style="flex:1;min-width:90px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--success,#10b981);font-family:\'Outfit\',sans-serif;">' + stats.hours + '<span style="font-size:12px;color:var(--text-secondary,#94a3b8);"> hrs</span></div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Time Out</div></div>'
+    + '<div class="stat-tile" style="flex:1;min-width:90px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + stats.trips + '</div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Total Trips</div></div>'
+    + '<div class="stat-tile" style="flex:1;min-width:90px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--accent,#06b6d4);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + stats.km + '<span style="font-size:12px;color:var(--text-secondary,#94a3b8);"> km</span></div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Distance</div></div>'
+    + '<div class="stat-tile" style="flex:1;min-width:90px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--warning,#f59e0b);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + (stats.elevation / 1000).toFixed(1) + '<span style="font-size:12px;color:var(--text-secondary,#94a3b8);"> km</span></div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Elevation</div></div>'
+    + '<div class="stat-tile" style="flex:1;min-width:90px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--success,#10b981);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + stats.hours + '<span style="font-size:12px;color:var(--text-secondary,#94a3b8);"> hrs</span></div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Time Out</div></div>'
     + '</div>';
 
-  // Year filter chips
+  // Horizontal Year filter chips (Placed horizontally without wrapping, max-width max-content)
   if (years.length) {
-    html += '<div class="history-filters" role="group" aria-label="Filter trips by year" style="display:flex;flex-direction:row;gap:6px;margin-bottom:16px;flex-wrap:wrap;">'
-      + '<button class="chip hist-filter-btn active" data-year="all" style="padding:6px 14px;border-radius:999px;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;">All Time (' + trips.length + ')</button>';
+    html += '<div id="hist-cat-chips" class="history-filters" role="group" aria-label="Filter trips by year" style="display:flex;flex-direction:row;gap:6px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:4px;align-items:center;">'
+      + '<button type="button" class="chip hist-filter-btn active" data-year="all" style="padding:5px 12px;border-radius:var(--radius-full,20px);border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">All Time (' + trips.length + ')</button>';
     for (var fi = 0; fi < years.length; fi++) {
       var fy = years[fi];
-      html += '<button class="chip hist-filter-btn" data-year="' + fy.year + '" style="padding:6px 14px;border-radius:999px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;cursor:pointer;">' + fy.year + ' (' + fy.count + ')</button>';
+      html += '<button type="button" class="chip hist-filter-btn" data-year="' + fy.year + '" style="padding:5px 12px;border-radius:var(--radius-full,20px);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">' + fy.year + ' (' + fy.count + ')</button>';
     }
     html += '</div>';
   }
@@ -332,20 +332,20 @@ function _historyPanelBuildBodyHtml(props) {
   for (var j = 0; j < trips.length; j++) {
     var rf = _historyPanelTripFields(trips[j]);
     var yrVal = trips[j].date ? new Date(trips[j].date).getFullYear() : '2026';
-    html += '<div class="hist-card trip-item-clickable" data-trip-idx="' + j + '" data-year="' + yrVal + '" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:all 0.15s;">'
+    html += '<div class="hist-card trip-item-clickable" data-trip-idx="' + j + '" data-year="' + yrVal + '" style="background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-md,12px);padding:14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:all 0.15s;" onmouseover="this.style.borderColor=\'rgba(6,182,212,0.4)\'" onmouseout="this.style.borderColor=\'var(--border-mockup,rgba(255,255,255,0.08))\'">'
       + '<div>'
       +   '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">'
-      +     '<div style="width:40px;height:40px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0;">'
+      +     '<div style="width:40px;height:40px;border-radius:var(--radius-sm,10px);display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0;">'
       +       '<span style="font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1;">' + _escH(rf.day) + '</span>'
       +       '<span style="font-size:9px;color:var(--accent,#06b6d4);text-transform:uppercase;">' + _escH(rf.month) + '</span>'
       +     '</div>'
       +     '<div style="flex:1;min-width:0;">'
-      +       '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escH(rf.name) + '</div>'
+      +       '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escH(rf.name) + '</div>'
       +       (rf.sub ? '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escH(rf.sub) + '</div>' : '')
       +     '</div>'
       +   '</div>'
       + '</div>'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.05);font-size:11px;">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.05));font-size:11px;">'
       +   '<span style="font-weight:700;color:var(--accent,#06b6d4);">' + _escH(rf.stats || 'Completed') + '</span>'
       +   '<span style="font-size:10px;color:var(--success,#10b981);font-weight:700;">● Details →</span>'
       + '</div>'

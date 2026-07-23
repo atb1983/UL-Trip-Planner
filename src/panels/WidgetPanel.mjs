@@ -161,48 +161,49 @@ var WIDGET_PANEL_ID = 'widgets';
     var activeCount = WIDGET_CATALOGUE.filter(function(w){ return w.active; }).length;
     var totalCount = WIDGET_CATALOGUE.length;
 
-    var html = '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:\'Inter\',sans-serif;">'
-      // ── Header & Toolbar ──
-      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;flex-wrap:wrap;gap:10px;">'
+    var html = '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">'
+      // ── Header & Title ──
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;gap:12px;">'
       +   '<div>'
-      +     '<h3 style="margin:0;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px;">🧩 Widget Gallery Catalogue <span style="font-size:11px;padding:2px 8px;border-radius:12px;background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);font-weight:700;">' + activeCount + '/' + totalCount + ' Active</span></h3>'
+      +     '<h3 style="margin:0;color:var(--text-primary,#f8fafc);font-family:var(--font-outfit,\'Outfit\',sans-serif);font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px;">🧩 Widget Gallery Catalogue <span style="font-size:11px;padding:2px 8px;border-radius:var(--radius-full,12px);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);font-weight:700;">' + activeCount + '/' + totalCount + ' Active</span></h3>'
       +     '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Audit, search, inspect & arrange grid & floating widgets</div>'
-      +   '</div>'
-      +   '<div style="display:flex;gap:6px;align-items:center;">'
-      +     '<button type="button" id="wg-full-btn-showall" style="padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.1);color:#10b981;cursor:pointer;">👁 Show All</button>'
-      +     '<button type="button" id="wg-full-btn-hideall" style="padding:6px 10px;border-radius:6px;font-size:11px;font-weight:700;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.1);color:#ef4444;cursor:pointer;">🙈 Hide All</button>'
       +   '</div>'
       + '</div>';
 
-    // ── Controls Row: Search + Grouping + View Mode ──
-    html += '<div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">'
+    // ── Single-Row Controls Toolbar (Search + Grouping + Action Buttons on 1 row) ──
+    html += '<div style="display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px;">'
       // Search Bar
-      + '<div style="position:relative;flex:1;min-width:220px;">'
+      + '<div style="position:relative;flex:1;min-width:200px;">'
       +   '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
-      +   '<input type="text" id="wg-full-search-input" placeholder="Search widgets by name, category, desc..." style="width:100%;padding:8px 30px 8px 32px;border-radius:8px;border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:rgba(255,255,255,0.04);color:var(--text-primary,#f8fafc);font-size:12px;outline:none;" />'
+      +   '<input type="text" id="wg-full-search-input" placeholder="Search widgets by name, category, desc..." style="width:100%;padding:7px 28px 7px 32px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-primary,#f8fafc);font-size:12px;outline:none;font-family:inherit;" />'
       +   '<button type="button" id="wg-full-search-clear" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-tertiary,#64748b);font-size:12px;cursor:pointer;display:none;">✕</button>'
       + '</div>'
-      // Group By
-      + '<div style="display:flex;align-items:center;gap:6px;">'
-      +   '<span style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);">Group by:</span>'
-      +   '<select id="wg-full-group-select" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:rgba(15,23,42,0.8);color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;">'
+      // Group By Select
+      + '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'
+      +   '<span style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;">Group by:</span>'
+      +   '<select id="wg-full-group-select" style="padding:6px 10px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--glass,rgba(15,23,42,0.85));color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;font-family:inherit;">'
       +     '<option value="category">Category 🏷️</option>'
       +     '<option value="type">Placement Type 📱</option>'
       +     '<option value="status">Active Status 🟢</option>'
       +     '<option value="none">None (Alphabetical) 📋</option>'
       +   '</select>'
       + '</div>'
+      // Action Buttons (Show All / Hide All in same row)
+      + '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">'
+      +   '<button type="button" id="wg-full-btn-showall" style="padding:6px 10px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;font-family:inherit;">👁 Show All</button>'
+      +   '<button type="button" id="wg-full-btn-hideall" style="padding:6px 10px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.12);color:var(--danger,#ef4444);cursor:pointer;white-space:nowrap;font-family:inherit;">🙈 Hide All</button>'
+      + '</div>'
       + '</div>';
 
-    // ── Category Filter Chips ──
-    html += '<div id="wg-full-cat-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">'
-      + '<button type="button" class="wg-cat-chip active" data-cat="All" style="padding:5px 12px;border-radius:16px;font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.15);color:#67e8f9;cursor:pointer;">All (' + totalCount + ')</button>'
-      + '<button type="button" class="wg-cat-chip" data-cat="Weather" style="padding:5px 12px;border-radius:16px;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer;">🌡️ Weather</button>'
-      + '<button type="button" class="wg-cat-chip" data-cat="Navigation" style="padding:5px 12px;border-radius:16px;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer;">🗺️ Navigation</button>'
-      + '<button type="button" class="wg-cat-chip" data-cat="Analytics" style="padding:5px 12px;border-radius:16px;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer;">📊 Analytics</button>'
-      + '<button type="button" class="wg-cat-chip" data-cat="Gear & Crew" style="padding:5px 12px;border-radius:16px;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer;">🎒 Gear & Crew</button>'
-      + '<button type="button" class="wg-cat-chip" data-cat="Trip" style="padding:5px 12px;border-radius:16px;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer;">🧭 Trip</button>'
-      + '<button type="button" class="wg-cat-chip" data-cat="System" style="padding:5px 12px;border-radius:16px;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer;">⚙️ System</button>'
+    // ── Category Filter Chips (Placed Horizontally without wrapping) ──
+    html += '<div id="wg-full-cat-chips" style="display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-bottom:16px;padding-bottom:4px;align-items:center;">'
+      + '<button type="button" class="wg-cat-chip active" data-cat="All" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.15);color:var(--accent,#67e8f9);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">All (' + totalCount + ')</button>'
+      + '<button type="button" class="wg-cat-chip" data-cat="Weather" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">🌡️ Weather</button>'
+      + '<button type="button" class="wg-cat-chip" data-cat="Navigation" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">🗺️ Navigation</button>'
+      + '<button type="button" class="wg-cat-chip" data-cat="Analytics" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">📊 Analytics</button>'
+      + '<button type="button" class="wg-cat-chip" data-cat="Gear & Crew" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">🎒 Gear & Crew</button>'
+      + '<button type="button" class="wg-cat-chip" data-cat="Trip" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">🧭 Trip</button>'
+      + '<button type="button" class="wg-cat-chip" data-cat="System" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">⚙️ System</button>'
       + '</div>';
 
     // ── Content Container for Cards / Group Sections ──
@@ -268,9 +269,9 @@ var WIDGET_PANEL_ID = 'widgets';
 
       if (groupBy !== 'none' || keys.length > 1) {
         html += '<div style="margin-bottom:20px;">'
-          + '<div style="font-family:\'Outfit\',sans-serif;font-size:12px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:space-between;">'
+          + '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-size:12px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.06));display:flex;align-items:center;justify-content:space-between;">'
           +   '<span>' + _esc(grpName) + '</span>'
-          +   '<span style="font-size:10px;padding:2px 6px;border-radius:10px;background:rgba(255,255,255,0.05);">' + grpItems.length + '</span>'
+          +   '<span style="font-size:10px;padding:2px 6px;border-radius:var(--radius-full,10px);background:rgba(255,255,255,0.05);">' + grpItems.length + '</span>'
           + '</div>';
       } else {
         html += '<div style="margin-bottom:20px;">';
@@ -281,23 +282,23 @@ var WIDGET_PANEL_ID = 'widgets';
         var w = grpItems[i];
         var realIdx = WIDGET_CATALOGUE.findIndex(function(item){ return item.id === w.id; });
 
-        html += '<div class="wg-card-item" data-wg-id="' + _esc(w.id) + '" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;transition:all 0.2s;" onmouseover="this.style.borderColor=\'rgba(6,182,212,0.4)\'" onmouseout="this.style.borderColor=\'var(--border-mockup,rgba(255,255,255,0.08))\'">'
+        html += '<div class="wg-card-item" data-wg-id="' + _esc(w.id) + '" style="background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-md,12px);padding:14px;display:flex;flex-direction:column;justify-content:space-between;transition:all 0.2s;" onmouseover="this.style.borderColor=\'rgba(6,182,212,0.4)\'" onmouseout="this.style.borderColor=\'var(--border-mockup,rgba(255,255,255,0.08))\'">'
           + '<div>'
           +   '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">'
-          +     '<div style="width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:' + _esc(w.bg) + ';border:1px solid rgba(255,255,255,0.1);flex-shrink:0;">' + w.emoji + '</div>'
+          +     '<div style="width:40px;height:40px;border-radius:var(--radius-sm,10px);display:flex;align-items:center;justify-content:center;font-size:20px;background:' + _esc(w.bg) + ';border:1px solid rgba(255,255,255,0.1);flex-shrink:0;">' + w.emoji + '</div>'
           +     '<div style="flex:1;min-width:0;">'
-          +       '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(w.name) + '</div>'
+          +       '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-weight:800;font-size:13.5px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(w.name) + '</div>'
           +       '<div style="display:flex;gap:6px;align-items:center;margin-top:2px;">'
           +         '<span style="font-size:10px;color:var(--accent,#06b6d4);font-weight:700;">' + _esc(w.category) + '</span>'
-          +         '<span style="font-size:9px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.05);color:var(--text-tertiary,#64748b);font-weight:600;">' + _esc(w.type || 'grid') + '</span>'
+          +         '<span style="font-size:9px;padding:1px 5px;border-radius:var(--radius-sm,4px);background:rgba(255,255,255,0.05);color:var(--text-tertiary,#64748b);font-weight:600;">' + _esc(w.type || 'grid') + '</span>'
           +       '</div>'
           +     '</div>'
           +   '</div>'
-          +   '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin-bottom:10px;">' + _esc(w.desc) + '</div>'
+          +   '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin-bottom:10px;font-family:var(--font-inter,sans-serif);">' + _esc(w.desc) + '</div>'
           + '</div>'
-          + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.05);font-size:11px;">'
-          +   '<button type="button" class="wg-toggle-status-btn" data-wg-id="' + _esc(w.id) + '" style="background:none;border:none;cursor:pointer;font-size:11px;font-weight:700;color:' + (w.active ? '#10b981' : '#64748b') + ';">' + (w.active ? '🟢 Active' : '⚪ Hidden') + '</button>'
-          +   '<button type="button" class="wg-inspect-btn" data-wg-idx="' + realIdx + '" data-wg-id="' + _esc(w.id) + '" style="padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;display:inline-flex;align-items:center;gap:4px;">🔍 Inspect</button>'
+          + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.05));font-size:11px;">'
+          +   '<button type="button" class="wg-toggle-status-btn" data-wg-id="' + _esc(w.id) + '" style="background:none;border:none;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;color:' + (w.active ? 'var(--success,#10b981)' : 'var(--text-tertiary,#64748b)') + ';">' + (w.active ? '🟢 Active' : '⚪ Hidden') + '</button>'
+          +   '<button type="button" class="wg-inspect-btn" data-wg-idx="' + realIdx + '" data-wg-id="' + _esc(w.id) + '" style="padding:5px 10px;border-radius:var(--radius-sm,6px);font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-family:inherit;">🔍 Inspect</button>'
           + '</div>'
           + '</div>';
       }

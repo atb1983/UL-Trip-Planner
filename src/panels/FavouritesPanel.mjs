@@ -233,26 +233,26 @@ var FAVOURITES_PANEL_ID = 'favourites';
       + '</div>';
 
     // ── Full View ──
-    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:\'Inter\',sans-serif;">';
+    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">';
 
-    // Toolbar (Search, View Mode & Add Location)
-    html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
+    // Single-Row Controls Toolbar (Search, Grid/Table View & Add Location on 1 row)
+    html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;">'
       +   '<div style="position:relative;flex:1;min-width:180px;">'
-      +     '<span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)">🔍</span>'
-      +     '<input type="text" id="fav-panel-search" placeholder="Search saved locations…" style="width:100%;padding:8px 12px 8px 34px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:12px;outline:none;" />'
+      +     '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
+      +     '<input type="text" id="fav-panel-search" placeholder="Search saved locations…" style="width:100%;padding:7px 28px 7px 32px;background:var(--surface-card,rgba(255,255,255,0.04));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:12px;outline:none;font-family:inherit;" />'
       +   '</div>'
-      +   '<div style="display:flex;gap:6px;flex-shrink:0;">'
-      +     '<button type="button" class="btn fav-view-btn active" id="fav-btn-grid" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;">🧩 Grid</button>'
-      +     '<button type="button" class="btn fav-view-btn" id="fav-btn-table" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">📋 Table</button>'
-      +     '<button type="button" class="btn" id="fav-panel-add-btn" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.15);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;">+ Add Location</button>'
+      +   '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;white-space:nowrap;">'
+      +     '<button type="button" class="btn fav-view-btn active" id="fav-btn-grid" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;white-space:nowrap;font-family:inherit;">🧩 Grid</button>'
+      +     '<button type="button" class="btn fav-view-btn" id="fav-btn-table" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;font-family:inherit;">📋 Table</button>'
+      +     '<button type="button" class="btn" id="fav-panel-add-btn" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.15);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;font-family:inherit;">+ Add Location</button>'
       +   '</div>'
       + '</div>';
 
-    // Category Chips
-    html += '<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;">'
-      + '<button class="chip fav-cat-btn active" data-cat="all" style="padding:5px 12px;border-radius:999px;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;">All Categories (' + total + ')</button>';
+    // Horizontal Category Filter Chips (Placed horizontally without wrapping, max-width max-content)
+    html += '<div id="fav-cat-chips" style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:4px;align-items:center;">'
+      + '<button type="button" class="chip fav-cat-btn active" data-cat="all" style="padding:5px 12px;border-radius:var(--radius-full,20px);border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">All Categories (' + total + ')</button>';
     for (var c = 1; c < categories.length; c++) {
-      html += '<button class="chip fav-cat-btn" data-cat="' + categories[c] + '" style="padding:5px 12px;border-radius:999px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;cursor:pointer;">' + (CAT_EMOJI[categories[c]] || '') + ' ' + categories[c] + '</button>';
+      html += '<button type="button" class="chip fav-cat-btn" data-cat="' + categories[c] + '" style="padding:5px 12px;border-radius:var(--radius-full,20px);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.03));color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">' + (CAT_EMOJI[categories[c]] || '') + ' ' + categories[c] + '</button>';
     }
     html += '</div>';
 
@@ -262,23 +262,23 @@ var FAVOURITES_PANEL_ID = 'favourites';
       var item = places[m];
       var ico = CAT_EMOJI[item.category] || '📍';
       var bgGrad = CAT_HERO[item.category] || CAT_HERO['Other'];
-      html += '<div class="fav-card-item fav-item-clickable" data-fav-idx="' + m + '" data-cat="' + item.category + '" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:all 0.15s;position:relative;overflow:hidden;">'
+      html += '<div class="fav-card-item fav-item-clickable" data-fav-idx="' + m + '" data-cat="' + item.category + '" style="background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-md,12px);padding:14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:all 0.15s;position:relative;overflow:hidden;" onmouseover="this.style.borderColor=\'rgba(6,182,212,0.4)\'" onmouseout="this.style.borderColor=\'var(--border-mockup,rgba(255,255,255,0.08))\'">'
         + '<div style="position:absolute;top:0;left:0;right:0;height:4px;background:' + bgGrad + ';"></div>'
         + '<div>'
         +   '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">'
-        +     '<div style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(255,255,255,0.05);">' + ico + '</div>'
+        +     '<div style="width:36px;height:36px;border-radius:var(--radius-sm,10px);display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(255,255,255,0.05);">' + ico + '</div>'
         +     '<div style="flex:1;min-width:0;">'
-        +       '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(item.name) + '</div>'
+        +       '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(item.name) + '</div>'
         +       '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);">' + _esc(item.region || item.category) + '</div>'
         +     '</div>'
         +   '</div>'
-        +   (item.notes ? '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-bottom:10px;line-height:1.4;">' + _esc(item.notes) + '</div>' : '')
+        +   (item.notes ? '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-bottom:10px;line-height:1.4;font-family:var(--font-inter,sans-serif);">' + _esc(item.notes) + '</div>' : '')
         + '</div>'
-        + '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(255,255,255,0.05);font-size:11px;">'
+        + '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.05));font-size:11px;">'
         +   '<span style="color:var(--accent,#06b6d4);font-weight:700;">' + (item.dist != null ? '📍 ' + item.dist + ' km' : '') + '</span>'
         +   '<div style="display:flex;gap:4px;">'
-        +     '<button type="button" class="btn fav-map-btn" data-lat="' + item.lat + '" data-lon="' + item.lon + '" data-name="' + _esc(item.name) + '" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);cursor:pointer;">🗺️ Map</button>'
-        +     '<button type="button" class="btn fav-del-btn" data-id="' + item.id + '" data-name="' + _esc(item.name) + '" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.1);color:#ef4444;cursor:pointer;">🗑️ Delete</button>'
+        +     '<button type="button" class="btn fav-map-btn" data-lat="' + item.lat + '" data-lon="' + item.lon + '" data-name="' + _esc(item.name) + '" style="padding:4px 8px;border-radius:var(--radius-sm,6px);font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);cursor:pointer;font-family:inherit;">🗺️ Map</button>'
+        +     '<button type="button" class="btn fav-del-btn" data-id="' + item.id + '" data-name="' + _esc(item.name) + '" style="padding:4px 8px;border-radius:var(--radius-sm,6px);font-size:10px;font-weight:700;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.1);color:var(--danger,#ef4444);cursor:pointer;font-family:inherit;">🗑️ Delete</button>'
         +   '</div>'
         + '</div>'
         + '</div>';
@@ -294,12 +294,12 @@ var FAVOURITES_PANEL_ID = 'favourites';
       + '<tbody>';
     for (var t = 0; t < places.length; t++) {
       var tr = places[t];
-      html += '<tr class="fav-card-item fav-item-clickable" data-fav-idx="' + t + '" data-cat="' + tr.category + '" style="border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;">'
+      html += '<tr class="fav-card-item fav-item-clickable" data-fav-idx="' + t + '" data-cat="' + tr.category + '" style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.04));cursor:pointer;">'
         + '<td style="padding:10px;font-weight:700;color:var(--accent,#06b6d4);">' + (CAT_EMOJI[tr.category] || '📍') + ' ' + _esc(tr.category) + '</td>'
-        + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(tr.name) + '</td>'
+        + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + _esc(tr.name) + '</td>'
         + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + _esc(tr.region || '—') + '</td>'
         + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + (tr.dist != null ? tr.dist + ' km' : '—') + '</td>'
-        + '<td style="padding:10px;text-align:right;"><button type="button" class="btn fav-map-btn" data-lat="' + tr.lat + '" data-lon="' + tr.lon + '" data-name="' + _esc(tr.name) + '" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);">Inspect</button></td>'
+        + '<td style="padding:10px;text-align:right;"><button type="button" class="btn fav-map-btn" data-lat="' + tr.lat + '" data-lon="' + tr.lon + '" data-name="' + _esc(tr.name) + '" style="padding:4px 8px;border-radius:var(--radius-sm,6px);font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);font-family:inherit;">Inspect</button></td>'
         + '</tr>';
     }
     html += '</tbody></table></div>';
