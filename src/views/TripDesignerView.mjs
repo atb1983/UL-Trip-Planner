@@ -1175,17 +1175,21 @@ function _createTdStateStore() {
     }
   }
 
+  var _emitting = false;
   function _emit() {
+    if (_emitting) return;
+    _emitting = true;
     for (var i = 0; i < _listeners.length; i++) {
       try { _listeners[i](_raw); } catch (_) { /* best-effort */ }
     }
+    _emitting = false;
   }
 
   var _handler = {
     set: function (target, key, value) {
       var prev = target[key];
       target[key] = value;
-      if (prev !== value && typeof window !== 'undefined' && window.__tdIsMounted) {
+      if (prev !== value && typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
         tdSaveDraft(target, key, value);
       }
       _emit();
@@ -1193,7 +1197,7 @@ function _createTdStateStore() {
     },
     deleteProperty: function (target, key) {
       delete target[key];
-      if (typeof window !== 'undefined' && window.__tdIsMounted) {
+      if (typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
         tdSaveDraft(target, key, undefined);
       }
       _emit();
@@ -1325,11 +1329,14 @@ function tdAllRequiredComplete(state) {
  *   - props.startDateOverride (string): seed the start-date input (tests)
  */
 function globalMountTripDesignerView(canvasEl, props) {
-  props = props || {};
-  if (!canvasEl) return;
-  _tdCanvasEl = canvasEl;
+    props = props || {};
+    if (!canvasEl) return;
+    _tdCanvasEl = canvasEl;
 
-  if (typeof window !== 'undefined') window.__tdIsMounted = false;
+    if (typeof window !== 'undefined') {
+        window.__tdIsMounted = false;
+        if (window.__tdAutoSaveDraft === undefined) window.__tdAutoSaveDraft = false;
+    }
 
   // Clear dashboard hero from #shell-header (P2.12 split — defined in
   // DashboardView.mjs and exposed on window). Best-effort wrap in case
@@ -4883,17 +4890,22 @@ if (typeof window !== 'undefined') {
           var canvasEl = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
           if (canvasEl) globalMountTripDesignerView(canvasEl);
         } else {
-          tdInspectorClose();
-          var canvasClear = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
-          if (canvasClear) canvasClear.innerHTML = '';
-          // P2.10: re-mount DashboardView when transitioning back to
-          // dashboard mode. DashboardView only fires via the registry
-          // at boot; without this explicit re-mount the canvas stays
-          // blank after the Trip Designer is dismissed.
-          if (mode === 'dashboard' && canvasClear && typeof window !== 'undefined' &&
-              typeof window.globalMountDashboardView === 'function') {
-            try { window.globalMountDashboardView(canvasClear); } catch (_) {}
-          }
+            // Clear any pending draft-save timer before clearing the canvas.
+            // Otherwise the 250ms debounce would fire tdRefreshDraftPill() on
+            // the dashboard's DOM after the view is torn down.
+            if (_tdDraftSaveTimer) { clearTimeout(_tdDraftSaveTimer); _tdDraftSaveTimer = null; }
+            tdInspectorClose();
+            var canvasClear = (typeof document !== 'undefined') ? document.getElementById('shell-canvas') : null;
+            if (canvasClear) canvasClear.innerHTML = '';
+            // P2.10: re-mount DashboardView when transitioning back to
+            // dashboard mode. DashboardView only fires via the registry
+            // at boot; without this explicit re-mount the canvas stays
+            // blank after the Trip Designer is dismissed.
+            if (mode === 'dashboard' && canvasClear && typeof window !== 'undefined' &&
+                typeof window.globalMountDashboardView === 'function') {
+              try { window.globalMountDashboardView(canvasClear); } catch (_) {}
+            }
+
         }
       });
     } catch (_) { /* best-effort */ }
