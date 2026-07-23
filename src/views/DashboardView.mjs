@@ -694,13 +694,15 @@ function globalArrangeDashboardWidgets() {
   // Hide active-trip-only widgets (TripPrep, TripQuick) when no trip
   // is in progress. These widgets show idle/empty content when mounted
   // without a draft, which is misleading — hiding them entirely is
-  // cleaner. Also guards against stale visibility from a prior profile
-  // where the secondary grid's mountSlots() re-mounted them.
+  // cleaner. Respect explicit user visibility overrides from WidgetPanel
+  // so the gallery's Active/Hidden toggle is honored.
   if (profileName !== 'at-dashboard-active') {
     var _tripSlots = ['slot-trip-prep', 'slot-trip-quick'];
     for (var _ts = 0; _ts < _tripSlots.length; _ts++) {
       var _tsEl = document.getElementById(_tripSlots[_ts]);
-      if (_tsEl) _tsEl.style.display = 'none';
+      if (_tsEl && visOverride[_tripSlots[_ts]] === undefined) {
+        _tsEl.style.display = 'none';
+      }
     }
   }
 
@@ -1012,7 +1014,7 @@ function globalUpdateCanvasTools() {
           var isHidden = visOverride[slotId] === false;
           var hasVisibleWidget = _slotHasVisibleWidget(slot);
           if (filter === 'all') {
-            slot.style.display = isHidden ? 'none' : '';
+            slot.style.display = (isHidden || !hasVisibleWidget) ? 'none' : '';
           } else {
             var cats = slot.getAttribute('data-widget-cat') || '';
             var matches = cats.indexOf(filter) !== -1;

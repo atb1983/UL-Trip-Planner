@@ -220,11 +220,10 @@ var WHO_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label">Trip Duration</div>
         <div class="td-when-segments" role="group" aria-label="Quick duration">
+          <button type="button" class="td-when-chip" data-duration-days="0.25" aria-pressed="false">⚡ Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
           <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ Weekend</button>
           <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
-          <button type="button" class="td-when-chip" data-duration-days="5" aria-pressed="false">🌲 5-Day</button>
-          <button type="button" class="td-when-chip" data-duration-days="7" aria-pressed="false">🗺️ 7-Day</button>
           <button type="button" class="td-when-chip" data-duration-days="custom" aria-pressed="false">⚙️ CUSTOM</button>
         </div>
       </div>          <div class="td-when-summary" data-open-timing>
@@ -269,13 +268,14 @@ var WHO_TEMPLATE = `
             <span class="td-duration-hero-lbl" id="td-panel-duration-lbl">Multi-Day Trek</span>
           </div>
           <div class="td-slider-range-wrap">
-            <input type="range" id="td-panel-slider-range" class="td-native-slider-range" min="0.5" max="14" step="0.5" value="4" aria-label="Trip duration slider">
-            <div id="td-panel-slider" class="td-slider td-slider-visual" role="slider" aria-valuemin="0.5" aria-valuemax="14" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0">
-              <div class="fill" id="td-panel-slider-fill" style="width: 23%;"></div>
-              <div class="thumb" id="td-panel-slider-thumb" style="left: 23%;"></div>
+            <input type="range" id="td-panel-slider-range" class="td-native-slider-range" min="0.25" max="14" step="0.5" value="0.25" aria-label="Trip duration slider">
+            <div id="td-panel-slider" class="td-slider td-slider-visual" role="slider" aria-valuemin="0.25" aria-valuemax="14" aria-valuenow="0.25" aria-label="Trip duration in days" tabindex="0">
+              <div class="fill" id="td-panel-slider-fill" style="width: 0%;"></div>
+              <div class="thumb" id="td-panel-slider-thumb" style="left: 0%;"></div>
             </div>
           </div>
           <div class="slider-range-ticks" id="td-panel-ticks">
+            <span class="tick" data-val="0.25">¼d</span>
             <span class="tick" data-val="0.5">½d</span>
             <span class="tick" data-val="1">1d</span>
             <span class="tick" data-val="2">2d</span>
@@ -288,11 +288,10 @@ var WHO_TEMPLATE = `
 
       <label class="td-field-label">Quick Presets</label>
         <div>
+          <button type="button" class="td-preset-chip" data-days="0.25">⚡ Quick (2-3h)</button>
           <button type="button" class="td-preset-chip" data-days="1">🥾 Day Trip</button>
           <button type="button" class="td-preset-chip" data-days="2">⛺ Weekend</button>
           <button type="button" class="td-preset-chip" data-days="3">🏔️ 3d Short Trek</button>
-          <button type="button" class="td-preset-chip" data-days="5">🌲 5d Expedition</button>
-          <button type="button" class="td-preset-chip" data-days="7">🗺️ 7d Thru Hike</button>
           <button type="button" class="td-preset-chip" data-days="14">🎒 14d Resupply</button>
         </div>
       </div>
@@ -778,7 +777,7 @@ function tdGetActiveRequiredFields() {
   }
   return fields;
 }
-var DURATION_MIN = 1;
+var DURATION_MIN = 0.25;
 var DURATION_MAX = 7;
 // Default start date — next Friday 06:00 (mockup uses Aug 14). Deterministic
 // in tests via props.startDateOverride.
@@ -1166,7 +1165,7 @@ function _createTdStateStore() {
       intensity: '',
       crew: '',
       startDate: '',
-      durationDays: 4,
+      durationDays: 0.25,
       forecastSource: '',
       completeFields: {},
     };
@@ -1423,7 +1422,11 @@ function globalMountTripDesignerView(canvasEl, props) {
     state.startDate = props.startDateOverride;
   }
   if (state && !state.startDate) {
-    state.startDate = tdStartISOForSegment('today');
+    state.startDate = tdStartISOForSegment('now');
+    // Highlight the NOW chip visually so the user sees the default selection.
+    tdSetStartSegment(canvasEl, 'now');
+    // Also highlight the default duration chip (3-Day).
+    tdSetDuration(canvasEl, 0.25);
   }
 
   var startInput = canvasEl.querySelector('#td-start');
@@ -1500,9 +1503,9 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Defer heavy init (localStorage reads, draft restoration, preset loading)
   // so the page renders first without freezing.
   setTimeout(function () {
-    // Set default start segment to TODAY and refresh the summary.
+    // Set default start segment to NOW and refresh the summary.
     if (state && !state.startDate) {
-      tdSetStartSegment(canvasEl, 'today');
+      tdSetStartSegment(canvasEl, 'now');
     } else if (state) {
       tdRefreshWhenSummary(canvasEl);
     }
@@ -2777,16 +2780,24 @@ function tdFormatDateToISO(date) {
 
 function tdStartISOForSegment(segment) {
   var now = new Date();
+  // Minimum allowed start: now + 5 minutes (trips can't start in the past)
+  var minDate = new Date(now.getTime() + 5 * 60 * 1000);
   var y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+
+  /** Clamp a Date to minDate if it's in the past. */
+  function _clampPast(date) {
+    return date < minDate ? minDate : date;
+  }
+
   switch (segment) {
     case 'now':
-      return tdFormatDateToISO(now);
+      return tdFormatDateToISO(_clampPast(minDate));
     case 'today':
-      return tdFormatDateToISO(new Date(y, m, d, 8, 0, 0));
+      return tdFormatDateToISO(_clampPast(new Date(y, m, d, 8, 0, 0)));
     case 'tomorrow':
-      return tdFormatDateToISO(new Date(y, m, d + 1, 8, 0, 0));
+      return tdFormatDateToISO(_clampPast(new Date(y, m, d + 1, 8, 0, 0)));
     case '+2':
-      return tdFormatDateToISO(new Date(y, m, d + 2, 8, 0, 0));
+      return tdFormatDateToISO(_clampPast(new Date(y, m, d + 2, 8, 0, 0)));
     default:
       return '';
   }
@@ -3020,7 +3031,7 @@ function tdWireTimingPanel(canvasEl) {
   for (var j = 0; j < chips.length; j++) {
     (function (chip) {
       chip.addEventListener('click', function () {
-        var days = parseInt(chip.getAttribute('data-days'), 10);
+        var days = parseFloat(chip.getAttribute('data-days'));
         tdSetDuration(canvasEl, days);
         tdSyncPanelFromState(canvasEl);
         tdRefreshWhenSummary(canvasEl);
@@ -3129,7 +3140,7 @@ function tdWireWhen(canvasEl) {
           tdOpenTimingPanel(canvasEl);
           return;
         }
-        var days = parseInt(daysAttr, 10);
+        var days = parseFloat(daysAttr);
         if (!isNaN(days)) {
           tdSetDuration(canvasEl, days);
           tdSyncPanelFromState(canvasEl);
