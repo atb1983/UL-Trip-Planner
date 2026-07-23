@@ -1383,13 +1383,14 @@ function globalMountTripDesignerView(canvasEl, props) {
     var userLoc = tdGetAvailableUserLocation();
     if (userLoc) {
       if (userLoc.lat != null && userLoc.lon != null) {
-        state.origin = userLoc.lat + ',' + userLoc.lon;
+        // Set metadata BEFORE tdSetField so listeners see complete data
         state.originName = userLoc.name || userLoc.locationName;
         state.originObj = userLoc;
+        tdSetField(canvasEl, 'origin', userLoc.lat + ',' + userLoc.lon);
       } else if (userLoc.name) {
-        state.origin = userLoc.name;
         state.originName = userLoc.name;
         state.originObj = userLoc;
+        tdSetField(canvasEl, 'origin', userLoc.name);
       }
     }
   }
@@ -3098,6 +3099,7 @@ function tdWireWhen(canvasEl) {
       btn.addEventListener('click', function () {
         var daysAttr = btn.getAttribute('data-duration-days');
         if (daysAttr === 'custom') {
+          btn.setAttribute('aria-pressed', 'true');
           tdOpenTimingPanel(canvasEl);
           return;
         }
@@ -3121,6 +3123,12 @@ function tdWireWhen(canvasEl) {
 function tdSetDuration(canvasEl, days) {
   const state = tdGetState();
   state.durationDays = days;
+  // Sync aria-pressed on duration chips so all paths (click, slider, preset) highlight correctly
+  var chips = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
+  for (var c = 0; c < chips.length; c++) {
+    var chipDays = chips[c].getAttribute('data-duration-days');
+    chips[c].setAttribute('aria-pressed', String(days) === chipDays ? 'true' : 'false');
+  }
   const pct = Math.max(0, (days - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100);
   const fill = canvasEl.querySelector('#td-duration-fill');
   if (fill) fill.style.width = pct + '%';
