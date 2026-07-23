@@ -239,7 +239,7 @@ var WIDGET_PANEL_ID = 'widgets';
       // Search Bar
       + '<div style="position:relative;flex:1 1 0;min-width:200px;max-width:400px;">'
       +   '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
-      +   '<input type="text" id="wg-full-search-input" placeholder="Search widgets by name, category, desc..." style="width:100%;height:32px;padding:0 28px 0 32px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--surface,var(--card,rgba(255,255,255,0.04)));color:var(--text-primary,#f8fafc);font-size:12px;outline:none;font-family:inherit;box-sizing:border-box;" />'
+      +   '<input type="text" id="wg-full-search-input" placeholder="Search widgets by name, category, desc..." class="search-input-canonical" />'
       +   '<button type="button" id="wg-full-search-clear" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-tertiary,#64748b);font-size:12px;cursor:pointer;display:none;">✕</button>'
       + '</div>'
       // Group By Select

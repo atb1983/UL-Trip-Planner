@@ -609,11 +609,7 @@ function globalMountTopbar(container) {
         </span>
       </div>
       <div class="topbar-right">
-        <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true" style="display:none">
-          <span class="topbar-status-dot-led" aria-hidden="true"></span>
-          <span class="topbar-status-dot-label">ONLINE</span>
-        </span>
-        <span class="topbar-context-chip" id="topbar-sunrise" title="Sunrise time" style="display:none">
+         <span class="topbar-context-chip" id="topbar-sunrise" title="Sunrise time" style="display:none">
           <span aria-hidden="true">${window.UL_ICONS.sun}</span> <span data-i18n="shell.topbar.sunrise">--:--</span>
         </span>
         <span class="topbar-context-chip" id="topbar-sunset" title="Sunset time" style="display:none">
@@ -625,7 +621,7 @@ function globalMountTopbar(container) {
         <button type="button" class="topbar-loc-badge" id="topbar-location" title="Set home base" aria-label="Set home base" style="display:none">
           <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
         </button>
-        <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="Notifications" aria-label="Notifications">
+        <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="Notifications" aria-label="Notifications" style="display:none">
           <span class="topbar-notif-bell" aria-hidden="true">🔔</span>
           <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
         </button>
@@ -686,6 +682,8 @@ function globalMountTopbar(container) {
         if (span) span.textContent = times.sunset;
         setEl.style.display = weatherOn ? '' : 'none';
       }
+      // Ensure all weather chips reflect the current plugin state now.
+      _applyWeatherChipVisibility();
     }
   } catch (_) { /* swallow */ }
 
@@ -925,6 +923,7 @@ function globalMountTopbar(container) {
     if (notifEl && notifEl.getAttribute('data-td-notif-wired') !== 'true') {
       var _openNotifPanel = function () {
         try {
+          if (typeof window !== 'undefined' && localStorage.getItem('plugin_notifications') === 'false') return;
           if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
             window.globalRightInspector.mountPanel('notification-feed');
           }
@@ -1174,6 +1173,10 @@ function globalMountFooter(container) {
           <span class="footer-build-label">BUILD</span>
           <span class="footer-build-version">local-dev</span>
         </span>
+        <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true" style="display:none">
+          <span class="topbar-status-dot-led" aria-hidden="true"></span>
+          <span class="topbar-status-dot-label">ONLINE</span>
+        </span>
       </div>
     `;
     const pulse = container.querySelector('#footer-mode-pulse');
@@ -1282,6 +1285,39 @@ function globalMountKeyboardShortcuts() {
   // Same-tab: poll every 2s (cache prevents unnecessary DOM writes).
   _refreshWeatherChipVisibility();
   setInterval(_refreshWeatherChipVisibility, 2000);
+})();
+
+// ── Notification bell visibility (plugin toggle) ───────────────────────
+// Hide by default when the notifications plugin is disabled. Show when
+// enabled via the plugin toggle or on initial mount.
+(function globalMountNotificationsPluginObserver() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  var _cachedNotifOn = null;
+  var _initializedNotif = false;
+  function _refreshNotifBadgeVisibility() {
+    try {
+      var notifOn = localStorage.getItem('plugin_notifications') !== 'false';
+      var notifBell = document.getElementById('topbar-notifications');
+      if (!notifBell) return;
+      if (!_initializedNotif) {
+        _cachedNotifOn = notifOn;
+        _initializedNotif = true;
+        if (notifOn) notifBell.style.display = '';
+        return;
+      }
+      if (notifOn !== _cachedNotifOn) {
+        _cachedNotifOn = notifOn;
+        notifBell.style.display = notifOn ? '' : 'none';
+      }
+    } catch (_) { /* best-effort */ }
+  }
+  try {
+    window.addEventListener('storage', function (e) {
+      if (e.key === 'plugin_notifications') _refreshNotifBadgeVisibility();
+    });
+  } catch (_) { /* best-effort */ }
+  _refreshNotifBadgeVisibility();
+  setInterval(_refreshNotifBadgeVisibility, 2000);
 })();
 
 // Auto-register with the shell registry when this module evaluates.

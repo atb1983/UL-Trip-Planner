@@ -184,7 +184,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
     +   '<div style="position:relative;flex:1;min-width:180px;">'
     +     '<span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)">🔍</span>'
-    +     '<input type="text" id="lunar-panel-search" placeholder="Filter by date or phase name…" style="width:100%;padding:8px 12px 8px 34px;background:rgba(255,255,255,0.04);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:12px;outline:none;" />'
+      +     '<input type="text" id="lunar-panel-search" placeholder="Filter by date or phase name…" class="search-input-canonical" />'
     +   '</div>'
     +   '<div style="display:flex;gap:6px;flex-shrink:0;">'
     +     '<button type="button" class="btn lunar-view-btn active" id="lunar-btn-grid" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;">🧩 30-Day Grid</button>'

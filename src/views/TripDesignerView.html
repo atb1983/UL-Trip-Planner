@@ -304,6 +304,52 @@
     margin-bottom: 14px;
   }
 
+  /* ── Presets banner — compact horizontal-scroll chip strip ── */
+  .presets-banner {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: var(--td-radius-lg);
+    padding: 8px 10px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+
+  .presets-banner .td-presets {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+    margin-top: 0;
+    padding-bottom: 2px;
+  }
+
+  .presets-banner .td-presets::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  .presets-banner .td-presets::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+  }
+
+  .presets-banner .td-preset {
+    flex: 0 0 auto;
+    min-width: 120px;
+    white-space: nowrap;
+  }
+
+  .presets-banner .td-presets-sep {
+    flex: 0 0 auto;
+    width: 1px;
+    align-self: stretch;
+    background: rgba(255, 255, 255, 0.10);
+    margin: 4px 2px;
+  }
+
   /* Purple→cyan→blue top-line gradient signals "planning" state (mockup). */
   .designer-card::before {
     content: '';
@@ -887,71 +933,11 @@
     white-space: nowrap;
   }
 
-  /* ── Quick-presets section (.td-presets-section / .td-presets) ─────── */
-  .td-presets-section {
-    margin-top: 4px;
-  }
-
-  .td-presets-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 0;
-    cursor: pointer;
-    user-select: none;
-    width: 100%;
-    min-height: 32px;
-  }
-
-  .td-presets-title {
-    font-family: 'Sora', sans-serif;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: var(--td-text-secondary, rgba(255, 255, 255, 0.7));
-    white-space: nowrap !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-  }
-
-  /* Canonical toggle switch – reuse global .pref-switch, just size it down */
-  .td-presets-switch {
-    flex-shrink: 0;
-    width: 36px;
-    height: 20px;
-    border-radius: 10px;
-  }
-
-  .td-presets-switch::after {
-    width: 14px;
-    height: 14px;
-    top: 2px;
-    left: 2px;
-  }
-
-  .td-presets-switch[aria-checked="true"]::after {
-    transform: translateX(16px);
-    font-size: 9px;
-    line-height: 14px;
-  }
-
-  .td-presets-separator {
-    border: none;
-    border-top: 1px dashed rgba(255, 255, 255, 0.08);
-    margin: 8px 0;
-  }
-
+  /* ── Presets chip container + buttons ─────── */
   .td-presets {
     display: flex;
     gap: 8px;
     margin-top: 8px;
-  }
-
-  .td-presets-section.collapsed .td-presets {
-    display: none !important;
   }
 
   .td-preset {
@@ -2158,11 +2144,11 @@
   .td-picker-search {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 10px;
+    gap: 8px;
+    padding: 14px 16px;
     background: var(--surface, rgba(255,255,255,0.05));
-    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-    border-radius: var(--radius-sm, 8px);
+    border: 1px solid var(--border-strong, rgba(255,255,255,0.12));
+    border-radius: var(--radius, 12px);
     transition: border-color 0.2s ease, background 0.2s ease;
   }
 
@@ -2172,7 +2158,7 @@
   }
 
   .td-picker-search-ico {
-    font-size: 14px;
+    font-size: 16px;
     flex-shrink: 0;
     opacity: 0.6;
   }
@@ -2182,7 +2168,7 @@
     background: none;
     border: none;
     color: var(--text-primary, #f8fafc);
-    font-size: 13px;
+    font-size: 15px;
     font-family: inherit;
     outline: none;
   }
@@ -3766,6 +3752,41 @@
       margin-bottom: 3px;
     }
 
+    /* ── Details section (optional: trip name + distance) ─────── */
+    .td-details-group {
+      margin-bottom: 14px;
+    }
+
+    .td-details-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .td-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .td-input-icon {
+      font-size: 16px;
+      flex-shrink: 0;
+      opacity: 0.6;
+    }
+
+    .td-distance-hero-val {
+      font-family: 'Outfit', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--td-text-primary, #f8fafc);
+    }
+
+    .td-distance-hero-lbl {
+      font-size: 12px;
+      color: var(--td-text-secondary, #94a3b8);
+    }
+
+    /* ── When-section segments ─────── */
+
 .td-when-segments {
   display: flex;
   flex-wrap: nowrap;
@@ -3832,30 +3853,6 @@
     .td-when-sep { color: var(--text-tertiary, #64748b); }
     .td-when-duration { font-weight: 600; }
     .td-when-relative { font-style: italic; color: var(--text-tertiary, #64748b); font-size: 11px; }
-
-    .td-when-chevron-btn {
-      margin-left: auto;
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: var(--td-text-secondary, #94a3b8);
-      font-size: 14px;
-      font-weight: 700;
-      line-height: 1;
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      transition: all 0.15s ease;
-    }
-    .td-when-chevron-btn:hover {
-      background: rgba(6, 182, 212, 0.15);
-      border-color: rgba(6, 182, 212, 0.40);
-      color: #67e8f9;
-    }
       font-size: 16px;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -3883,45 +3880,6 @@
       color: var(--text-primary, #f8fafc);
     }
 
-    /* ── Duration preset chips (tokenized) ───────────────────────── */
-    .td-preset-chip {
-      padding: 5px 10px;
-      background: var(--surface, rgba(255,255,255,0.05));
-      border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-      border-radius: var(--radius-sm, 8px);
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
-      text-transform: uppercase;
-      cursor: pointer;
-      color: var(--text-secondary, #94a3b8);
-      font-family: inherit;
-      transition: all 0.15s ease;
-    }
-
-    .td-preset-chip:hover {
-      background: rgba(6,182,212,0.08);
-      border-color: rgba(6,182,212,0.25);
-      color: var(--text-primary, #f8fafc);
-    }
-
-    .td-preset-chip.active {
-      background: rgba(6,182,212,0.12);
-      border-color: rgba(6,182,212,0.45);
-      color: var(--accent, #06b6d4);
-    }
-
-    .td-preset-chip-custom {
-      border-style: dashed;
-      border-color: var(--border-strong, rgba(255,255,255,0.18));
-    }
-
-    .td-preset-chip-custom.active {
-      background: rgba(6, 182, 212, 0.12);
-      border-style: dashed;
-      border-color: rgba(6, 182, 212, 0.30);
-      color: #67e8f9;
-    }
 
     /* ── Duration presets row ──────────────────────────────────────── */
     .td-duration-presets {
