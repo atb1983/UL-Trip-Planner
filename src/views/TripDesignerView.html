@@ -311,7 +311,7 @@
     border-radius: var(--td-radius-lg);
     padding: 8px 10px;
     margin-bottom: 14px;
-    overflow: hidden;
+    overflow: visible;
   }
 
   .presets-banner .td-presets {
@@ -339,6 +339,7 @@
   .presets-banner .td-preset {
     flex: 0 0 auto;
     min-width: 120px;
+    max-width: 160px;
     white-space: nowrap;
   }
 
@@ -1035,6 +1036,26 @@
   }
   .td-preset[data-preset="dayhike"].active .pn {
     color: #10b981;
+  }
+
+  /* quickfix → amber (Fix) */
+  .td-preset[data-preset="quickfix"] {
+    border-color: rgba(245, 158, 11, 0.18);
+    background: rgba(245, 158, 11, 0.04);
+  }
+  .td-preset[data-preset="quickfix"]:hover {
+    border-color: rgba(245, 158, 11, 0.40);
+    background: rgba(245, 158, 11, 0.10);
+    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.12);
+  }
+  .td-preset[data-preset="quickfix"].active,
+  .td-preset[data-preset="quickfix"][aria-pressed="true"] {
+    background: rgba(245, 158, 11, 0.15) !important;
+    border-color: rgba(245, 158, 11, 0.50) !important;
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.25) !important;
+  }
+  .td-preset[data-preset="quickfix"].active .pn {
+    color: #f59e0b;
   }
 
   /* weekend → blue (Who) */
@@ -4214,6 +4235,8 @@
     'designer.presets.title': { en: 'Quick Trip Presets', es: 'Preajustes rápidos' },
     'designer.preset.dayhike': { en: 'Day Hike', es: 'Caminata de día' },
     'designer.preset.dayhike.d': { en: '8h · Light pack', es: '8h · Equipo ligero' },
+    'designer.preset.quickfix': { en: 'Quick Fix', es: 'Arreglo rápido' },
+    'designer.preset.quickfix.d': { en: '2–3h · Quick trip', es: '2–3h · Viaje rápido' },
     'designer.preset.weekend': { en: 'Weekend', es: 'Fin de semana' },
     'designer.preset.weekend.d': { en: '2d · Tent + bag', es: '2d · Tienda + saco' },
     'designer.preset.backcountry': { en: 'Backcountry Loop', es: 'Bucle en naturaleza' },

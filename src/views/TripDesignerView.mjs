@@ -81,6 +81,11 @@ var PRESETS_BANNER_TEMPLATE = `
       <span class="pn" data-i18n="designer.preset.dayhike">Day Hike</span>
       <span class="pd" data-i18n="designer.preset.dayhike.d">8h · Light pack</span>
     </button>
+    <button type="button" class="td-preset" data-preset="quickfix" data-activity="walk" aria-pressed="false">
+      <span class="pi" aria-hidden="true">🎯</span>
+      <span class="pn" data-i18n="designer.preset.quickfix">Quick Fix</span>
+      <span class="pd" data-i18n="designer.preset.quickfix.d">2–3h · Quick trip</span>
+    </button>
     <button type="button" class="td-preset" data-preset="weekend" data-activity="hike" aria-pressed="false">
       <span class="pi" aria-hidden="true">⛺</span>
       <span class="pn" data-i18n="designer.preset.weekend">Weekend</span>
