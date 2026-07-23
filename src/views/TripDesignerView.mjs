@@ -1392,6 +1392,45 @@ function globalMountTripDesignerView(canvasEl, props) {
         state.originObj = userLoc;
         tdSetField(canvasEl, 'origin', userLoc.name);
       }
+    } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      // Fallback: request browser GPS position if no stored location
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var lat = pos.coords.latitude;
+        var lon = pos.coords.longitude;
+        var curState = tdGetState();
+        // Only fill if origin is still empty (user may have typed something)
+        if (!curState.origin) {
+          curState.originName = lat.toFixed(4) + ', ' + lon.toFixed(4);
+          curState.originObj = { lat: lat, lon: lon };
+          tdSetField(canvasEl, 'origin', lat + ',' + lon);
+          // Persist coords immediately so subsequent visits find them
+          try {
+            var locObj = { lat: lat, lon: lon };
+            if (typeof window !== 'undefined') window.userlocation = locObj;
+            if (typeof localStorage !== 'undefined') {
+              localStorage.setItem('userlocation', JSON.stringify(locObj));
+            }
+          } catch (_) {}
+          // Chase down the reverse-geocoded location name (tdSetField does
+          // an async reverseGeocode RPC) and persist it once available.
+          setTimeout(function () {
+            try {
+              var s = tdGetState();
+              var name = s.originName;
+              // Only persist if reverse geocoding returned a real name
+              // (not the raw coordinate fallback we set above).
+              if (name && !/^-?\d/.test(name)) {
+                var namedLoc = { lat: lat, lon: lon, name: name, locationName: name };
+                if (typeof window !== 'undefined') window.userlocation = namedLoc;
+                if (typeof localStorage !== 'undefined') {
+                  localStorage.setItem('userlocation', JSON.stringify(namedLoc));
+                }
+              }
+            } catch (_) {}
+          }, 2000);
+        }
+      }, function () { /* user denied or unavailable — silent */ },
+      { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 });
     }
   }
 
