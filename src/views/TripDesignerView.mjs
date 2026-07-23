@@ -126,20 +126,19 @@ var HEADER_TEMPLATE = `
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="td-section-body">
-      <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Pick origin location">
-        <span class="td-pill-ico" aria-hidden="true">📍</span>
-        <span class="td-pill-text" id="td-pill-origin-text">Add your starting point</span>
-        <span class="td-pill-arrow" aria-hidden="true">▸</span>
-        <input type="hidden" id="td-origin" data-field="origin" />
+      <div class="td-route-pills-row">
+        <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Pick origin location">
+          <span class="td-pill-ico" aria-hidden="true">📍</span>
+          <span class="td-pill-text" id="td-pill-origin-text">Starting point</span>
+          <input type="hidden" id="td-origin" data-field="origin" />
+        </div>
+        <div class="td-route-arrow" aria-hidden="true">➔</div>
+        <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Pick destination">
+          <span class="td-pill-ico" aria-hidden="true">🏁</span>
+          <span class="td-pill-text" id="td-pill-dest-text">Destination</span>
+          <input type="hidden" id="td-dest" data-field="destination" />
+        </div>
       </div>
-      <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Pick destination">
-        <span class="td-pill-ico" aria-hidden="true">🏁</span>
-        <span class="td-pill-text" id="td-pill-dest-text">Add a destination to compute route</span>
-        <span class="td-pill-arrow" aria-hidden="true">▸</span>
-        <input type="hidden" id="td-dest" data-field="destination" />
-      </div>
-      <div class="td-extra-dests" id="td-extra-dests"></div>
-      <button type="button" class="td-add-stop-btn" id="td-add-stop" aria-label="Add another stop">+ Add another stop</button>
     </div>
   </section>
   `;
@@ -613,42 +612,71 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
 // ─── Location picker panel ───────────────────────────────────────────────
 var LOCATION_PICKER_TEMPLATE = `
 <div class="td-picker-backdrop" id="td-picker-backdrop" hidden></div>
-<div class="td-picker-panel" id="td-picker-panel" aria-label="Pick a location" hidden>
-  <div class="td-picker-head">
+<aside class="td-picker-panel td-location-picker-redesigned" id="td-picker-panel" aria-label="Pick a location" hidden>
+  <header class="td-picker-head">
     <button type="button" class="td-picker-back-btn" id="td-picker-back" aria-label="Close picker">← Pick Location</button>
     <button type="button" class="td-picker-close-btn" id="td-picker-close" aria-label="Close picker">✕</button>
-  </div>
-  <div class="td-picker-body">
-    <div class="td-picker-search">
-      <span class="td-picker-search-ico" aria-hidden="true">🔍</span>
-      <input type="search" class="td-picker-search-input" id="td-picker-search" placeholder="Search places..." autocomplete="off" />
+  </header>
+  
+  <div class="td-picker-body td-location-picker-body">
+    <!-- Search Bar (Primary focus) -->
+    <div class="td-location-search-card">
+      <div class="td-picker-search">
+        <span class="td-picker-search-ico" aria-hidden="true">🔍</span>
+        <input type="search" class="td-picker-search-input" id="td-picker-search" placeholder="Search mountain, trail, city..." autocomplete="off" />
+      </div>
+      <div class="td-picker-results" id="td-picker-results" hidden></div>
     </div>
-    <div class="td-picker-results" id="td-picker-results" hidden></div>
-    <div class="td-picker-section">
-      <button type="button" class="td-picker-section-h" id="td-picker-sect-favs" aria-expanded="false">
-        <span>Favourites</span><span class="td-picker-chevron">▸</span>
+
+    <!-- Primary Quick Actions Grid -->
+    <div class="td-location-primary-actions">
+      <button type="button" class="td-loc-act-card" id="td-picker-gps" aria-label="Use my current location">
+        <span class="ico">📍</span>
+        <div class="txt">
+          <span class="main">My Location</span>
+          <span class="sub">Use GPS sensor</span>
+        </div>
       </button>
-      <div class="td-picker-section-body" id="td-picker-sect-favs-body" hidden>
-        <div class="td-picker-item-list" id="td-picker-favs-list">
-          <div class="td-picker-item-empty">No favourites yet — pick a place to add one.</div>
+      <button type="button" class="td-loc-act-card" id="td-picker-map" aria-label="Pick on map">
+        <span class="ico">🗺️</span>
+        <div class="txt">
+          <span class="main">Pick on Map</span>
+          <span class="sub">Interactive map</span>
+        </div>
+      </button>
+      <button type="button" class="td-loc-act-card td-loc-act-validate" id="td-picker-validate" aria-label="Validate current location">
+        <span class="ico">✓</span>
+        <div class="txt">
+          <span class="main">Validate</span>
+          <span class="sub">Verify coordinates</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Secondary Collapsible Sections: Favourites & Discover -->
+    <div class="td-location-secondary-box">
+      <div class="td-picker-section">
+        <button type="button" class="td-picker-section-h" id="td-picker-sect-favs" aria-expanded="false">
+          <span>⭐ Favourites</span><span class="td-picker-chevron">▸</span>
+        </button>
+        <div class="td-picker-section-body" id="td-picker-sect-favs-body" hidden>
+          <div class="td-picker-item-list" id="td-picker-favs-list">
+            <div class="td-picker-item-empty">No favourites saved yet.</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="td-picker-section">
+        <button type="button" class="td-picker-section-h" id="td-picker-sect-discover" aria-expanded="false">
+          <span>🌟 Popular Trails & Parks</span><span class="td-picker-chevron">▸</span>
+        </button>
+        <div class="td-picker-section-body" id="td-picker-sect-discover-body" hidden>
+          <div class="td-picker-item-list" id="td-picker-discover-list"></div>
         </div>
       </div>
     </div>
-    <div class="td-picker-section">
-      <button type="button" class="td-picker-section-h" id="td-picker-sect-discover" aria-expanded="true">
-        <span>Discover</span><span class="td-picker-chevron">▾</span>
-      </button>
-      <div class="td-picker-section-body" id="td-picker-sect-discover-body">
-        <div class="td-picker-item-list" id="td-picker-discover-list"></div>
-      </div>
-    </div>
   </div>
-  <div class="td-picker-actions">
-    <button type="button" class="td-picker-act-btn" id="td-picker-gps" aria-label="Use my current location">📍 Use my location</button>
-    <button type="button" class="td-picker-act-btn" id="td-picker-map" aria-label="Pick on map">🗺️ Pick on map</button>
-    <button type="button" class="td-picker-act-btn" id="td-picker-validate" aria-label="Validate current location">✓ Validate</button>
-  </div>
-</div>
+</aside>
 `;
 
 // ─── Custom activity pack panel (right-side drawer) ───────────────────────
@@ -698,15 +726,56 @@ var CUSTOM_PACK_PANEL_TEMPLATE = `
 </aside>
 `;
 
-// 2-column mirror of the mockup's app-shell layout:
-//   Column 1 (.td-canvas-forms):  WHERE / WHAT / WHEN / CONDITIONS
-//   Column 2 (.td-canvas-side):   MAP_PREVIEW / TRIP_SUMMARY (sticky)
-// HEADER spans full width above the grid. The outer .tripdesigner-view
-// keeps gap:12px so the header sits ~12px above the grid wrapper.
-// 1-column collapse happens at <1180px via CSS @media.
+var CREW_PACK_PANEL_TEMPLATE = `
+<aside id="td-crew-pack-panel" class="td-picker-panel td-custom-pack-panel" aria-label="Add Crew Member" hidden>
+  <header class="td-picker-head">
+    <div class="td-custom-head-title">
+      <span class="emoji">👥</span>
+      <span class="title">Add Explorer or Companion</span>
+    </div>
+    <button type="button" class="td-picker-close-btn" id="td-crew-pack-close" aria-label="Close crew member panel">✕</button>
+  </header>
+  <div class="td-picker-body td-custom-pack-body">
+    <div class="td-custom-pack-card">
+      <div class="td-custom-field-group">
+        <label class="td-field-label" for="td-crew-name-input">Explorer Name</label>
+        <div class="td-custom-input-wrap">
+          <span class="td-custom-input-icon">👤</span>
+          <input type="text" class="td-form-input" id="td-crew-name-input" placeholder="e.g. Maya, Alex, Buddy" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="td-custom-field-group">
+        <label class="td-field-label" for="td-crew-weight-input">Body Weight (kg)</label>
+        <div class="td-custom-input-wrap">
+          <span class="td-custom-input-icon">⚖️</span>
+          <input type="number" class="td-form-input" id="td-crew-weight-input" min="5" max="250" value="70" placeholder="70" />
+        </div>
+      </div>
+
+      <div class="td-custom-field-group">
+        <label class="td-field-label">Avatar Emoji</label>
+        <div class="td-preset-chips td-crew-emoji-chips" id="td-crew-emoji-selector">
+          <button type="button" class="td-preset-chip active" data-emoji="🧑">🧑 Explorer</button>
+          <button type="button" class="td-preset-chip" data-emoji="👩">👩 Guide</button>
+          <button type="button" class="td-preset-chip" data-emoji="🏃">🏃 Runner</button>
+          <button type="button" class="td-preset-chip" data-emoji="🧗">🧗 Climber</button>
+          <button type="button" class="td-preset-chip" data-emoji="🐶">🐶 Dog</button>
+          <button type="button" class="td-preset-chip" data-emoji="🐱">🐱 Companion</button>
+          <button type="button" class="td-preset-chip" data-emoji="🎒">🎒 Porter</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="td-custom-pack-actions">
+    <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-crew-pack-cancel">Cancel</button>
+    <button type="button" class="td-qa-btn td-qa-primary" id="td-crew-pack-save">✨ Add Member</button>
+  </footer>
+</aside>
+`;
+
 var TRIPDESIGNER_TEMPLATE =
   '<div class="tripdesigner-view" id="tripdesigner-view">' +
-    '<a href="#td-sec-what" class="td-skip-link" data-i18n="designer.a11y.skipLink">Skip to trip form</a>' +
     HEADER_TEMPLATE +
     '<div class="td-canvas-grid">' +
       '<div class="td-canvas-forms">' +
@@ -727,7 +796,8 @@ var TRIPDESIGNER_TEMPLATE =
   '</div>' +
   LOCATION_PICKER_TEMPLATE +
   TIMING_PANEL_TEMPLATE +
-  CUSTOM_PACK_PANEL_TEMPLATE;
+  CUSTOM_PACK_PANEL_TEMPLATE +
+  CREW_PACK_PANEL_TEMPLATE;
 
 // ─── Constants & defaults ───────────────────────────────────────────────────
 
@@ -954,6 +1024,42 @@ function tdLooksLikeCoords(str) {
   return /^-?\d{1,2}\.?\d*\s*,\s*-?\d{1,3}\.?\d*$/.test(String(str).trim());
 }
 
+/**
+ * Helper: detect and return available user location object { lat, lon, name, locationName }
+ * Reads window.userlocation, window.userLocation, window.__userLocation or localStorage.
+ */
+function tdGetAvailableUserLocation() {
+  if (typeof window === 'undefined') return null;
+  var loc = window.userlocation || window.userLocation || window.__userLocation;
+  if (!loc && typeof localStorage !== 'undefined') {
+    try {
+      var raw = localStorage.getItem('userlocation') ||
+                localStorage.getItem('user_location') ||
+                localStorage.getItem('userLocation') ||
+                localStorage.getItem('ul_user_location');
+      if (raw) {
+        if (raw.startsWith('{')) loc = JSON.parse(raw);
+        else loc = { name: raw };
+      }
+    } catch (_) {}
+  }
+  if (!loc) return null;
+
+  if (typeof loc === 'object') {
+    var lat = loc.lat != null ? Number(loc.lat) : (loc.latitude != null ? Number(loc.latitude) : null);
+    var lon = loc.lon != null ? Number(loc.lon) : (loc.lng != null ? Number(loc.lng) : (loc.longitude != null ? Number(loc.longitude) : null));
+    var name = loc.name || loc.locationName || loc.city || loc.label || (lat != null && lon != null ? (lat.toFixed(4) + ', ' + lon.toFixed(4)) : '');
+    if (lat != null && lon != null) {
+      return { lat: lat, lon: lon, name: name || (lat.toFixed(4) + ', ' + lon.toFixed(4)), locationName: name || (lat.toFixed(4) + ', ' + lon.toFixed(4)) };
+    } else if (name) {
+      return { name: name, locationName: name, lat: null, lon: null };
+    }
+  } else if (typeof loc === 'string' && loc.trim()) {
+    return { name: loc.trim(), locationName: loc.trim(), lat: null, lon: null };
+  }
+  return null;
+}
+
 /** Haversine great-circle distance between two lat/lon points (in km). */
 function tdComputeHaversineDistance(lat1, lon1, lat2, lon2) {
   var R = 6371; // Earth's mean radius in km
@@ -1034,18 +1140,13 @@ function tdRefreshDraftPill(canvasEl) {
 
   pill.hidden = false;
   pill.setAttribute('aria-hidden', 'false');
-  // Auto-hide after 3s, but only on save-triggered refreshes — not on
-  // initial mount (where showing the pill briefly confirms draft exists).
-  if (pill._draftPillMounted) {
-    if (pill._draftPillTimer) clearTimeout(pill._draftPillTimer);
-    pill._draftPillTimer = setTimeout(function () {
-      if (pill.isConnected) {
-        pill.hidden = true;
-        pill.setAttribute('aria-hidden', 'true');
-      }
-    }, 3000);
-  }
-  pill._draftPillMounted = true;
+  if (pill._draftPillTimer) clearTimeout(pill._draftPillTimer);
+  pill._draftPillTimer = setTimeout(function () {
+    if (pill && pill.isConnected) {
+      pill.hidden = true;
+      pill.setAttribute('aria-hidden', 'true');
+    }
+  }, 3500);
 }
 
 // ─── P3.2 Debounce timer ─────────────────────────────────────────────────
@@ -1070,6 +1171,19 @@ var INSPECTOR_DEBOUNCE_MS = 250;
  *   tdStateStore.onChange(fn) — subscribe; returns an unsubscribe function
  *   tdStateStore.off(fn)     — unsubscribe
  */
+function tdSaveDraft(state, keyChanged, valChanged) {
+  if (!state || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(state));
+    window.__tdDraftJustSaved = true;
+    if (keyChanged) {
+      console.log('[TripDesigner] 📝 Form change detected — auto-saving draft: field="' + keyChanged + '", value=', valChanged);
+    }
+  } catch (err) {
+    console.warn('[TripDesigner] ⚠️ Auto-save draft failed:', err);
+  }
+}
+
 function _createTdStateStore() {
   var _listeners = [];
   var _raw = null;
@@ -1088,12 +1202,6 @@ function _createTdStateStore() {
       forecastSource: '',
       completeFields: {},
     };
-    // Preserve backward compat: legacy code that reads
-    // window.__tripDesignerState directly (not through tdGetState())
-    // can still access the data. The Proxy wraps _raw, so mutations
-    // through tdGetState() fire change events; direct writes to
-    // window.__tripDesignerState bypass the Proxy but the raw data
-    // is shared so both paths read/write the same underlying object.
     if (typeof window !== 'undefined') {
       window.__tripDesignerState = _raw;
     }
@@ -1105,18 +1213,21 @@ function _createTdStateStore() {
     }
   }
 
-  // Proxy handler — intercepts every `state.xxx = yyy` assignment so
-  // existing code using `var state = tdGetState(); state.origin = '...'`
-  // fires change listeners without any refactoring. Mutations go through
-  // the raw object (_raw) directly; the Proxy is the interception layer.
   var _handler = {
     set: function (target, key, value) {
+      var prev = target[key];
       target[key] = value;
+      if (prev !== value && typeof window !== 'undefined' && window.__tdIsMounted) {
+        tdSaveDraft(target, key, value);
+      }
       _emit();
       return true;
     },
     deleteProperty: function (target, key) {
       delete target[key];
+      if (typeof window !== 'undefined' && window.__tdIsMounted) {
+        tdSaveDraft(target, key, undefined);
+      }
       _emit();
       return true;
     },
@@ -1249,6 +1360,8 @@ function globalMountTripDesignerView(canvasEl, props) {
   props = props || {};
   if (!canvasEl) return;
 
+  if (typeof window !== 'undefined') window.__tdIsMounted = false;
+
   // Clear dashboard hero from #shell-header (P2.12 split — defined in
   // DashboardView.mjs and exposed on window). Best-effort wrap in case
   // the helper module isn't loaded yet in a partial bootstrap state.
@@ -1274,6 +1387,22 @@ function globalMountTripDesignerView(canvasEl, props) {
   // pre-populated value (P2.10: Resume draft populates state before
   // mount fires).
   const state = tdGetState();
+
+  // Prefill origin if userlocation is available and state.origin is empty
+  if (state && !state.origin) {
+    var userLoc = tdGetAvailableUserLocation();
+    if (userLoc) {
+      if (userLoc.lat != null && userLoc.lon != null) {
+        state.origin = userLoc.lat + ',' + userLoc.lon;
+        state.originName = userLoc.name || userLoc.locationName;
+        state.originObj = userLoc;
+      } else if (userLoc.name) {
+        state.origin = userLoc.name;
+        state.originName = userLoc.name;
+        state.originObj = userLoc;
+      }
+    }
+  }
 
   if (props && props.startDateOverride) {
     state.startDate = props.startDateOverride;
@@ -1386,20 +1515,13 @@ function globalMountTripDesignerView(canvasEl, props) {
     }
   }
 
-  // Canvas-side mirror of the trip summary — must run even when the
-  // inspector slot is absent (test sandbox, early-boot case). Reads the
-  // same state and writes to the canvas-side selectors so the user sees
-  // a live Trip Summary card on the canvas without depending on the
-  // shell-inspector being mounted.
+  // Canvas-side mirror of the trip summary
   tdRefreshCanvasSummary(canvasEl);
 
-  // P2.10-fix v3 — shellMode.set('designing') is now called ONLY from
-  // the button handlers (PLAN NEW TRIP / Resume Draft / widget CTAs).
-  // The onChange listener in TripDesignerView fires globalMountTripDesignerView
-  // when mode flips to 'designing' — calling set() inside mount() itself
-  // would be idempotent (mode already 'designing' at this point) so it's
-  // harmless, but removing it keeps the mount function pure (no side-
-  // effects beyond canvas rendering + inspector open).
+  if (typeof window !== 'undefined') {
+    window.__tdIsMounted = true;
+    window.__tdDraftJustSaved = false;
+  }
 }
 
 // Compute next-Friday 06:00 local ISO (without seconds) for the start input.
@@ -2375,10 +2497,111 @@ function tdRenderCrewMembers(canvasEl) {
   const addBtn = canvasEl.querySelector('#td-add-crew-member');
   if (addBtn && typeof addBtn.addEventListener === 'function') {
     addBtn.addEventListener('click', function () {
-      if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('crew');
-      } else if (typeof window.globalOpenCrewQuickEditor === 'function') {
-        window.globalOpenCrewQuickEditor();
+      tdOpenCrewPackPanel(canvasEl);
+    });
+  }
+}
+
+function tdOpenCrewPackPanel(canvasEl) {
+  var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
+  if (!root) return;
+  var backdrop = root.querySelector('#td-custom-pack-backdrop');
+  var panel = root.querySelector('#td-crew-pack-panel');
+  if (!panel) return;
+  var nameInput = panel.querySelector('#td-crew-name-input');
+  if (nameInput) nameInput.value = '';
+  if (backdrop) backdrop.hidden = false;
+  panel.hidden = false;
+  panel.classList.add('open');
+  panel.setAttribute('aria-hidden', 'false');
+  if (nameInput) setTimeout(function () { try { nameInput.focus(); } catch (_) {} }, 100);
+}
+
+function tdCloseCrewPackPanel(canvasEl) {
+  var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
+  if (!root) return;
+  var backdrop = root.querySelector('#td-custom-pack-backdrop');
+  var panel = root.querySelector('#td-crew-pack-panel');
+  if (panel) {
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden', 'true');
+    setTimeout(function () { panel.hidden = true; }, 300);
+  }
+  if (backdrop) backdrop.hidden = true;
+}
+
+function tdWireCrewPackPanel(canvasEl) {
+  var root = (typeof document !== 'undefined' && typeof document.querySelector === 'function') ? document : null;
+  if (!root) return;
+  var closeBtn = root.querySelector('#td-crew-pack-close');
+  var cancelBtn = root.querySelector('#td-crew-pack-cancel');
+  var saveBtn = root.querySelector('#td-crew-pack-save');
+
+  if (closeBtn) closeBtn.addEventListener('click', function () { tdCloseCrewPackPanel(canvasEl); });
+  if (cancelBtn) cancelBtn.addEventListener('click', function () { tdCloseCrewPackPanel(canvasEl); });
+
+  var emojiOpts = root.querySelectorAll('#td-crew-emoji-selector .td-preset-chip');
+  for (var i = 0; i < emojiOpts.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        for (var j = 0; j < emojiOpts.length; j++) emojiOpts[j].classList.remove('active');
+        btn.classList.add('active');
+      });
+    })(emojiOpts[i]);
+  }
+
+  if (saveBtn) {
+    saveBtn.addEventListener('click', function () {
+      var nameInput = root.querySelector('#td-crew-name-input');
+      var weightInput = root.querySelector('#td-crew-weight-input');
+      var activeEmojiBtn = root.querySelector('#td-crew-emoji-selector .td-preset-chip.active');
+
+      var name = nameInput ? nameInput.value.trim() : '';
+      if (!name) name = 'Explorer';
+      var weight = weightInput ? parseInt(weightInput.value, 10) : 70;
+      var emoji = activeEmojiBtn ? activeEmojiBtn.getAttribute('data-emoji') : '🧑';
+      var id = name.toLowerCase().replace(/[^a-z0-9]/g, '') || ('m_' + Date.now());
+
+      var gradients = [
+        'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)',
+        'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+        'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+        'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)'
+      ];
+      var bg = gradients[Math.floor(Math.random() * gradients.length)];
+
+      var newMember = { id: id, name: name, weight: weight, emoji: emoji, bg: bg };
+
+      var members = [];
+      try {
+        var raw = window.localStorage && window.localStorage.getItem('crew_explorers_list');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) members = parsed;
+        }
+      } catch (_) {}
+
+      members.push(newMember);
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem('crew_explorers_list', JSON.stringify(members));
+        }
+      } catch (_) {}
+
+      var state = tdGetState();
+      var selectedIds = new Set();
+      if (state.crew) {
+        state.crew.split(',').forEach(function (sid) { if (sid.trim()) selectedIds.add(sid.trim()); });
+      }
+      selectedIds.add(id);
+      state.crew = Array.from(selectedIds).join(',');
+
+      tdCloseCrewPackPanel(canvasEl);
+      if (canvasEl) {
+        tdRenderCrewMembers(canvasEl);
+        tdRefreshCompletion(canvasEl, state);
+        tdScheduleInspectorRefresh(canvasEl);
       }
     });
   }
@@ -2386,6 +2609,7 @@ function tdRenderCrewMembers(canvasEl) {
 
 function tdWireWho(canvasEl) {
   tdRenderCrewMembers(canvasEl);
+  tdWireCrewPackPanel(canvasEl);
 }
 
 function tdSetupAiModal(canvasEl) {
@@ -4241,15 +4465,9 @@ var RESET_CONFIRM_WINDOW_MS = 4000;
 // already handles chip classification, completion, and Leaflet cleanup.
 function resetDraft(canvasEl) {
   if (!canvasEl) return;
+  if (typeof window !== 'undefined') window.__tdIsMounted = false;
   tdClearForm(canvasEl);
-  // (CANONICAL: tdClearForm does NOT touch localStorage — this is the
-  // only place that drops the persisted draft key. Future reviewers:
-  // do NOT over-strip.)
   try { localStorage.removeItem(DESIGNER_DRAFT_KEY); } catch (err) { console.warn('[TripDesignerView.resetDraft] localStorage.removeItem threw:', err); }
-  // (CANONICAL: tdClearForm only mutates DOM, NOT the shared state object.
-  // Without this line, state.activePreset lingers after a reset and the
-  // inspector would render with a stale activePreset string on the
-  // next render. Do NOT strip during future cleanups.)
   if (typeof tdGetState === 'function') {
     var state = tdGetState();
     if (state && typeof state === 'object') state.activePreset = null;
@@ -4257,8 +4475,11 @@ function resetDraft(canvasEl) {
   var st = typeof tdGetState === 'function' ? tdGetState() : null;
   if (st && typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
   if (typeof tdRefreshCanvasSummary === 'function') tdRefreshCanvasSummary(canvasEl);
-  // Inspector panel removed — no right-drawer refresh needed.
   if (typeof tdApplyI18n === 'function') tdApplyI18n(canvasEl);
+  if (typeof window !== 'undefined') {
+    window.__tdIsMounted = true;
+    window.__tdDraftJustSaved = false;
+  }
 }
 
 // ─── Reset confirm helpers ───────────────────────────────────────────────
