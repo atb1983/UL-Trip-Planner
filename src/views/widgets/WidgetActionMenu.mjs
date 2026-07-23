@@ -96,6 +96,11 @@
   var TRIGGER_HTML = '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options">' +
     '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
 
+  // ── Collapse/expand toggle HTML ─────────────────────────────
+  // Dedicated one-click button for collapsing/expanding the widget.
+  // Positioned just left of the ⋯ trigger. Icon changes based on state.
+  var COLLAPSE_HTML = '<button type="button" class="wam-collapse-btn" aria-label="Collapse widget">−</button>';
+
   // ── Action handlers ───────────────────────────────────────
   // Store the detected locale so action handlers use it for labels.
   var _attachedLocale = 'en';
@@ -127,6 +132,14 @@
       } else {
         label.textContent = newState === 'expanded' ? 'Collapse' : 'Expand';
       }
+    }
+
+    // Update collapse button icon
+    var collapseBtn = slotEl.querySelector('.wam-collapse-btn');
+    if (collapseBtn && typeof collapseBtn.textContent !== 'undefined') {
+      collapseBtn.textContent = newState === 'mini' ? '+' : '−';
+      collapseBtn.setAttribute('aria-label',
+        newState === 'mini' ? 'Expand widget' : 'Collapse widget');
     }
 
     closeMenu(triggerEl, menuEl);
@@ -293,6 +306,15 @@
     slotEl.insertAdjacentHTML('afterbegin', TRIGGER_HTML);
     triggerEl = slotEl.querySelector('.' + MENU_TRIGGER_CLASS);
 
+    // Inject collapse/expand toggle button (also as early child, before
+    // the widget content, so it positions properly in the header area).
+    // Use adjacent sibling to the trigger for proper ordering.
+    // Since we can't easily inject between existing children, prepend
+    // the collapse button first, then the trigger on top. The CSS
+    // absolute positioning handles visual placement independently.
+    slotEl.insertAdjacentHTML('afterbegin', COLLAPSE_HTML);
+    var collapseBtn = slotEl.querySelector('.wam-collapse-btn');
+
     // Inject menu as adjacent sibling or last child
     slotEl.insertAdjacentHTML('beforeend', menuHTML);
     menuEl = slotEl.querySelector('.' + MENU_CLASS);
@@ -304,6 +326,11 @@
       var state = readState();
       if (state[widgetName] === 'mini') {
         slotEl.setAttribute('data-widget-state', 'mini');
+        // Update collapse button icon for persisted mini state
+        if (collapseBtn) {
+          collapseBtn.textContent = '+';
+          collapseBtn.setAttribute('aria-label', 'Expand widget');
+        }
         // Notify WidgetRegistry
         if (typeof window !== 'undefined' && window.WidgetRegistry &&
             typeof window.WidgetRegistry.setWidgetState === 'function') {
@@ -322,6 +349,15 @@
     slotEl.setAttribute(DATA_WIRED, 'true');
 
     // ── Event listeners (stored on the slot for cleanup) ────
+    // Collapse button click: toggle mini/expanded state directly
+    var onCollapseClick = function (e) {
+      e.stopPropagation();
+      handleToggle(slotEl, widgetName, menuEl, triggerEl);
+    };
+    if (collapseBtn) {
+      collapseBtn.addEventListener('click', onCollapseClick);
+    }
+
     // Trigger click: open/close menu
     var onTriggerClick = function (e) {
       e.stopPropagation();
@@ -392,11 +428,13 @@
 
     // Store cleanup references on the slot itself
     slotEl.__wamCleanup = function () {
+      if (collapseBtn && collapseBtn.parentNode) collapseBtn.parentNode.removeChild(collapseBtn);
       if (triggerEl && triggerEl.parentNode) triggerEl.parentNode.removeChild(triggerEl);
       if (menuEl && menuEl.parentNode) menuEl.parentNode.removeChild(menuEl);
       if (doc) doc.removeEventListener('click', onOutsideClick, true);
       if (doc) doc.removeEventListener('keydown', onKeydown);
       if (triggerEl) triggerEl.removeEventListener('click', onTriggerClick);
+      if (collapseBtn) collapseBtn.removeEventListener('click', onCollapseClick);
       if (menuEl) menuEl.removeEventListener('click', onMenuClick);
       slotEl.removeAttribute(DATA_WIRED);
       slotEl.__wamCleanup = null;

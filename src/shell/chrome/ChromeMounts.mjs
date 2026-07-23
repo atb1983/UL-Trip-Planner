@@ -195,9 +195,9 @@ function globalUpdateNotificationBadge(count, optPrevCount) {
     if (!counter) return;
     var n = (typeof count === 'number' && isFinite(count)) ? Math.max(0, Math.round(count)) : 0;
     if (n > 0) {
-      var wasZero = (typeof optPrevCount === 'number' ? (optPrevCount <= 0) : (counter.style.display === 'none' || counter.textContent === '0' || counter.textContent === ''));
+      var wasZero = (typeof optPrevCount === 'number' ? (optPrevCount <= 0) : (counter.classList.contains('notif-counter-hidden') || counter.textContent === '0' || counter.textContent === ''));
       counter.textContent = n > 99 ? '99+' : String(n);
-      counter.style.display = '';
+      counter.classList.remove('notif-counter-hidden');
       counter.style.opacity = '1';
       // Trigger bell shake + badge pulse on new notification
       if (wasZero && bell) {
@@ -214,7 +214,7 @@ function globalUpdateNotificationBadge(count, optPrevCount) {
       }
     } else {
       counter.textContent = '0';
-      counter.style.display = 'none';
+      counter.classList.add('notif-counter-hidden');
       counter.style.opacity = '0';
     }
   } catch (_) { /* best-effort */ }
@@ -828,9 +828,18 @@ function globalMountTopbar(container) {
       _renderTopbarUserPill(userPillEl, _resolveUserIdentity());
       // Cold-start subscription: if no identity cache is populated,
       // fire globalUpdateUserInfo() and re-render on resolve.
+      // IMPORTANT: verify the cached object actually HAS identity fields
+      // (displayName, name, or email) — an empty `{}` or `{id: '...'}`
+      // object is truthy but useless, and would skip the cold-start
+      // fetch, leaving the pill stuck on 'Guest' forever.
       try {
-        const cached = (typeof window.__userIdentity === 'object' && window.__userIdentity) ||
-                       window.currentUser || null;
+        var _cachedId = (typeof window.__userIdentity === 'object' && window.__userIdentity &&
+          (window.__userIdentity.displayName || window.__userIdentity.name || window.__userIdentity.email))
+          ? window.__userIdentity : null;
+        var _cachedCu = (window.currentUser &&
+          (window.currentUser.displayName || window.currentUser.name || window.currentUser.email))
+          ? window.currentUser : null;
+        var cached = _cachedId || _cachedCu || null;
         if (!cached && typeof window.globalUpdateUserInfo === 'function') {
           try {
             const maybePromise = window.globalUpdateUserInfo();
@@ -953,7 +962,21 @@ function _resolveUserIdentity() {
       src = window.currentUser;
     }
     if (src) {
-      var name = src.displayName || src.name || src.email || '';
+      var name = src.displayName || src.name || '';
+      // Derive a display name from the email prefix when no explicit
+      // displayName or name is set. Capitalizes the first letter so
+      // 'alex@example.com' → 'Alex' (presents much better than the raw
+      // email address or 'Guest' in the topbar user pill).
+      if (!name && src.email) {
+        name = src.email.split('@')[0] || '';
+        if (name) {
+          name = name.charAt(0).toUpperCase() + name.slice(1);
+        }
+      }
+      // Final fallback: use the raw email as-is.
+      if (!name && src.email) {
+        name = src.email;
+      }
       if (name) out.displayName = String(name);
       if (src.initial) {
         out.initial = String(src.initial).charAt(0).toUpperCase();

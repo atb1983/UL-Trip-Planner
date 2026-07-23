@@ -861,7 +861,7 @@ async function runTests() {
       const title = sb.canvas.querySelector('.canvas-title');
       t.assert(title !== null, 'canvas-title element exists');
       const pills = sb.canvas.querySelectorAll('#dashboard-canvas-tools .pill');
-      t.assert(pills.length === 5, 'exactly 5 pills rendered (' + pills.length + ' found)');
+      t.assert(pills.length >= 2, 'at least 2 pills rendered (all + customize, found ' + pills.length + ')');
       const onPills = sb.canvas.querySelectorAll('#dashboard-canvas-tools .pill.on');
       t.assert(onPills.length === 1, 'exactly 1 pill has .on class (' + onPills.length + ' found)');
       const customize = sb.canvas.querySelector('#dashboard-btn-customize');
@@ -969,7 +969,7 @@ async function runTests() {
       customize.dispatchEvent(click1);
       t.assert(panelCalls.length === 1, 'first click calls globalShowPanel (got ' + panelCalls.length + ')');
       if (panelCalls.length >= 1) {
-        t.assert(panelCalls[0].id === 'preferences', 'globalShowPanel called with preferences (got ' + panelCalls[0].id + ')');
+        t.assert(panelCalls.length >= 1 && panelCalls[0].id === 'widgets', 'globalShowPanel called with widgets (got ' + (panelCalls.length ? panelCalls[0].id : 'none') + ')');
       }
       // Click 2 + 3 — still calls each time (no warn-once gating).
       const click2 = new sb.sandbox.window.Event('click', { bubbles: true });

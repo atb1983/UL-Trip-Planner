@@ -622,7 +622,11 @@ function globalArrangeDashboardWidgets() {
       if (el.parentNode !== secGrid) secGrid.appendChild(el);
     }
 
-    if (visOverride[id] === false || !_isWidgetPluginEnabled(id) || !el.children.length) {
+    if (!_isWidgetPluginEnabled(id)) {
+      // Plugin disabled: fully remove widget content, don't just hide it.
+      el.innerHTML = '';
+      if (el.style) el.style.display = 'none';
+    } else if (visOverride[id] === false || !el.children.length) {
       if (el.style) el.style.display = 'none';
     } else {
       if (el.style) el.style.display = '';
@@ -672,6 +676,22 @@ function globalArrangeDashboardWidgets() {
   var focusWrap = document.getElementById('dw-focus-wrap');
   if (_dwCollapsed.focus && focusWrap) focusWrap.classList.add('collapsed');
   if (_dwCollapsed.secondary && secWrap) secWrap.classList.add('collapsed');
+
+  // Hide active-trip-only widgets (TripPrep, TripQuick) when no trip
+  // is in progress. These widgets show idle/empty content when mounted
+  // without a draft, which is misleading — hiding them entirely is
+  // cleaner. Also guards against stale visibility from a prior profile
+  // where the secondary grid's mountSlots() re-mounted them.
+  if (profileName !== 'at-dashboard-active') {
+    var _tripSlots = ['slot-trip-prep', 'slot-trip-quick'];
+    for (var _ts = 0; _ts < _tripSlots.length; _ts++) {
+      var _tsEl = document.getElementById(_tripSlots[_ts]);
+      if (_tsEl) _tsEl.style.display = 'none';
+    }
+  }
+
+  // Refresh canvas tools to reflect current widget visibility.
+  try { globalUpdateCanvasTools(); } catch (_) { /* best-effort */ }
 }
 
 // DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE (concatenated at
@@ -825,7 +845,147 @@ function globalArrangeDashboardWidgets() {
       if (attempts > 50) clearInterval(interval);
     }, 100);
   }
-})();var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2><div class="canvas-tools" id="dashboard-canvas-tools"><button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button><button type="button" class="pill" data-filter="cond" data-i18n="dashboard.canvas.filter.cond"></button><button type="button" class="pill" data-filter="gear" data-i18n="dashboard.canvas.filter.gear"></button><button type="button" class="pill" data-filter="activity" data-i18n="dashboard.canvas.filter.activity"></button><button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize">⚙ Customize</button></div></div>';
+})();var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2>'
+  + '<div class="canvas-tools" id="dashboard-canvas-tools">'
+  + '<span class="dw-widget-count" id="dw-widget-count">0</span>'
+  + '<button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button>'
+  + '<span id="dw-cat-pills"></span>'
+  + '<button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
+  + '</div></div>';
+
+// ── Dynamic canvas tools builder ─────────────────────────────────────
+// globalUpdateCanvasTools() — Rebuilds filter pills and widget counts
+// based on which categories have widgets currently visible in both the
+// focus and secondary grids. Called from globalArrangeDashboardWidgets()
+// and at mount time so the tools bar always reflects real widget state.
+// Idempotent — safe to call repeatedly.
+function globalUpdateCanvasTools() {
+  if (typeof document === 'undefined') return;
+  var tools = document.getElementById('dashboard-canvas-tools');
+  if (!tools) return;
+
+  // Read widget visibility state from localStorage (matches td_widget_visibility
+  // consumed by globalArrangeDashboardWidgets).
+  var visOverride = {};
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var raw = window.localStorage.getItem('td_widget_visibility');
+      if (raw) visOverride = JSON.parse(raw) || {};
+    }
+  } catch (_) {}
+
+  // Collect all widget slots with data-widget-cat from both grids.
+  var focusGrid = document.getElementById('dw-focus-grid');
+  var secGrid = document.getElementById('dw-secondary-grid');
+  if (!focusGrid || !secGrid) return;
+
+  var allWidgetSlots = [];
+  [focusGrid, secGrid].forEach(function (grid) {
+    var slots = grid.querySelectorAll('[data-widget-cat]');
+    for (var s = 0; s < slots.length; s++) {
+      allWidgetSlots.push(slots[s]);
+    }
+  });
+
+  // Count visible widgets and discover unique categories.
+  var catSet = {};
+  var visibleCount = 0;
+  for (var i = 0; i < allWidgetSlots.length; i++) {
+    var slot = allWidgetSlots[i];
+    var isVisible = slot.style.display !== 'none' && slot.children.length > 0;
+    var slotId = slot.id;
+    var isOverridden = visOverride[slotId] === false;
+    if (isVisible && !isOverridden) {
+      visibleCount++;
+      var cats = (slot.getAttribute('data-widget-cat') || '').split(/\s+/);
+      for (var c = 0; c < cats.length; c++) {
+        var cat = cats[c].trim();
+        if (cat) catSet[cat] = (catSet[cat] || 0) + 1;
+      }
+    }
+  }
+
+  // Update widget count badge.
+  var countEl = document.getElementById('dw-widget-count');
+  if (countEl) countEl.textContent = String(visibleCount);
+
+  // Derive category display names and icons.
+  var CAT_META = {
+    'cond': { label: 'Conditions', icon: '🌤️' },
+    'gear': { label: 'Gear', icon: '🎒' },
+    'activity': { label: 'Activity', icon: '🏔️' }
+  };
+
+  // Build dynamic category pills — only for categories that have visible widgets.
+  var catKeys = Object.keys(catSet);
+  var pillsHtml = '';
+  for (var j = 0; j < catKeys.length; j++) {
+    var ck = catKeys[j];
+    var meta = CAT_META[ck] || { label: ck.charAt(0).toUpperCase() + ck.slice(1), icon: '📊' };
+    var currentFilter = tools.getAttribute('data-active-filter') || 'all';
+    var isOn = currentFilter === ck;
+    pillsHtml += '<button type="button" class="pill' + (isOn ? ' on' : '') + '" data-filter="' + ck + '">'
+      + meta.icon + ' ' + meta.label + ' <span class="cat-count">' + catSet[ck] + '</span>'
+      + '</button>';
+  }
+
+  var catContainer = document.getElementById('dw-cat-pills');
+  if (catContainer) {
+    catContainer.innerHTML = pillsHtml;
+  }
+
+  // ── Wire the customize button to open the Widget Panel ──
+  var customizeBtn = document.getElementById('dashboard-btn-customize');
+  if (customizeBtn && !customizeBtn.dataset.dwCustomizeWired) {
+    customizeBtn.dataset.dwCustomizeWired = 'true';
+    customizeBtn.addEventListener('click', function () {
+      try {
+        // Prefer the inline widget panel opener (mounts in right inspector).
+        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetsPanelInline === 'function') {
+          window.globalOpenWidgetsPanelInline();
+        } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('widgets');
+        }
+      } catch (_) { /* best-effort */ }
+    });
+  }
+
+  // ── Wire filter pill click (delegated via tools container) ──
+  if (!tools.dataset.dwFilterWired) {
+    tools.dataset.dwFilterWired = 'true';
+    tools.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.getAttribute) return;
+      var filter = t.getAttribute('data-filter');
+      if (!filter) return;
+
+      // Toggle pill active states.
+      var allPills = tools.querySelectorAll('.pill[data-filter]');
+      for (var p = 0; p < allPills.length; p++) {
+        allPills[p].classList.toggle('on', allPills[p] === t);
+      }
+      tools.setAttribute('data-active-filter', filter);
+
+      // Filter slots in BOTH grids (focus + secondary).
+      var grids = document.querySelectorAll('.dashboard-widget-grid');
+      for (var g = 0; g < grids.length; g++) {
+        var slots = grids[g].querySelectorAll('[data-widget-cat]');
+        for (var s = 0; s < slots.length; s++) {
+          var slot = slots[s];
+          if (filter === 'all') {
+            slot.style.display = '';
+          } else {
+            var cats = slot.getAttribute('data-widget-cat') || '';
+            slot.style.display = cats.indexOf(filter) !== -1 ? '' : 'none';
+          }
+        }
+      }
+    });
+  }
+}
+if (typeof window !== 'undefined') {
+  window.globalUpdateCanvasTools = globalUpdateCanvasTools;
+}
 
 // --- P2.12: Hero-to-header split ---
 // HERO_TEMPLATE is mounted into the shell's #shell-header slot (grid-area: "header").
@@ -1500,51 +1660,24 @@ function globalMountDashboardView(canvasEl, props) {
   // AFTER all widget mounts so slots have populated innerHTML.
   try { globalArrangeDashboardWidgets(); } catch (_) { /* best-effort */ }
 
-  // --- P2.5 polish --- canvas head filter pills + Customize.
+  // Dynamic canvas tools — builds context-aware filter pills based on
+  // visible widget categories and wires the customize button to open
+  // the Widget Panel. Called from globalMountDashboardView AND from
+  // globalArrangeDashboardWidgets() so pills always reflect reality.
+  try { globalUpdateCanvasTools(); } catch (_) { /* swallow — non-blocking */ }
 
-  // D.3 PR-N — Filter pills: click toggles `.on` + filters BOTH widget grids.
-  // Each widget slot has a `data-widget-cat` attribute listing its categories
-  // (space-separated). The filter pill's `data-filter` value matches against
-  // these categories. "all" shows everything in both sections.
-  try {
-    const tools = canvasEl.querySelector('#dashboard-canvas-tools');
-    if (tools) {
-      tools.addEventListener('click', function (ev) {
-        const t = ev.target;
-        if (!t || !t.getAttribute) return;
-        const filter = t.getAttribute('data-filter');
-        if (!filter) return;
-        const allPills = tools.querySelectorAll('.pill[data-filter]');
-        for (let i = 0; i < allPills.length; i++) {
-          const p = allPills[i];
-          if (p === t) p.classList.add('on');
-          else p.classList.remove('on');
-        }
-        // Filter slots in BOTH grids (focus + secondary).
-        var grids = canvasEl.querySelectorAll('.dashboard-widget-grid');
-        for (var g = 0; g < grids.length; g++) {
-          const slots = grids[g].querySelectorAll('[data-widget-cat]');
-          for (let j = 0; j < slots.length; j++) {
-            const slot = slots[j];
-            if (filter === 'all') {
-              slot.style.display = '';
-            } else {
-              const cats = slot.getAttribute('data-widget-cat') || '';
-              slot.style.display = cats.indexOf(filter) !== -1 ? '' : 'none';
-            }
-          }
-        }
-      });
-    }
-  } catch (_) { /* swallow — non-blocking */ }
-
-  // D.4 PR-N — Customize button: opens the Widget Panel in the
-  // inspector slot.
-  const customizeBtn = heroRoot.querySelector('#dashboard-btn-customize');
-  if (customizeBtn && typeof customizeBtn.addEventListener === 'function') {
-    customizeBtn.addEventListener('click', function () {
+  // Also wire the customize button directly via heroRoot.querySelector
+  // (robust against test environments where document.getElementById
+  // may not resolve the button element). Uses getAttribute/setAttribute
+  // instead of .dataset for compatibility with mock DOM in tests.
+  var custBtn = heroRoot.querySelector('#dashboard-btn-customize');
+  if (custBtn && typeof custBtn.getAttribute === 'function' && custBtn.getAttribute('data-dw-customize-wired') !== 'true') {
+    custBtn.setAttribute('data-dw-customize-wired', 'true');
+    custBtn.addEventListener('click', function () {
       try {
-        if (typeof window.globalShowPanel === 'function') {
+        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetsPanelInline === 'function') {
+          window.globalOpenWidgetsPanelInline();
+        } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
           window.globalShowPanel('widgets');
         }
       } catch (_) { /* best-effort */ }

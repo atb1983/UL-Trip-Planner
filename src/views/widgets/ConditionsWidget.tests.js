@@ -2,12 +2,14 @@
  * ConditionsWidget.tests.js — P2.1 PR-N — tests for the dashboard
  * Conditions widget (weather preview + empty state when no home location).
  *
- * Coverage (5 groups):
+ * Coverage (7 groups):
  *   1. Source check — no ESM, window-attached.
  *   2. Mount populated state — weather data populates temp/wind/rain/uv/sunset.
  *   3. Mount empty state — no homeLocation → "Set Location" CTA wired.
  *   4. Locale folding — en vs es.
- *   5. Unmount clears slot.
+ *   5. Refresh button exists and is clickable in populated state.
+ *   6. Last-updated footer shows "Updated just now" after mount with weather.
+ *   7. Unmount clears slot.
  *
  * Run:    node src/views/widgets/ConditionsWidget.tests.js
  */
@@ -242,6 +244,47 @@ async function runTests() {
       'locale=es: widget.title renders Spanish');
     t.assert(slot._innerHTML.indexOf("Today's Conditions") === -1,
       'locale=es does NOT leak English title');
+  });
+
+  await tester.group('populated state has refresh button in header that is clickable', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountConditionsWidget(slot, {
+      homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
+      weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
+    });
+    const refreshBtn = slot.querySelector('#conditions-refresh-btn');
+    t.assert(refreshBtn !== null, 'refresh button exists in populated state');
+    t.assert(slot._innerHTML.includes('🔄'),
+      'refresh button emoji present in HTML');
+    const handlers = slot._clickHandlers.click || [];
+    t.assert(handlers.length > 0, 'refresh button has at least one click handler');
+    // The refresh button click should trigger a re-mount (in real browser
+    // it calls mountConditionsWidget again). Assert the button exists.
+    t.assert(refreshBtn._fingerprint !== undefined,
+      'refresh button mock node created with fingerprint');
+  });
+
+  await tester.group('last-updated footer shows "Updated just now" after mount with weather', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountConditionsWidget(slot, {
+      homeLocation: { lat: 40.0, lng: -3.0, name: 'Madrid' },
+      weather: { temp: 22, feelsLike: 21, wind: 8, rain: 0, uv: 5, sunset: 1749453600 },
+    });
+    t.assert(slot._innerHTML.includes('conditions-footer'),
+      'footer with conditions-footer class rendered');
+    t.assert(slot._innerHTML.includes('conditions-updated'),
+      'conditions-updated binding element present in innerHTML');
+    const updatedEl = slot.querySelector('[data-bind="conditions-updated"]');
+    t.assert(updatedEl !== null, 'conditions-updated binding element exists');
+    t.assert(updatedEl.textContent.indexOf('just now') !== -1 ||
+      updatedEl.textContent.indexOf('Updated') !== -1,
+      'updated element text contains relative time');
   });
 
   await tester.group('unmountConditionsWidget clears the slot', (t) => {

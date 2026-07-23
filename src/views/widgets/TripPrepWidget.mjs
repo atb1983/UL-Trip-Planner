@@ -127,6 +127,23 @@
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
     var draft = props.draft || null;
+
+    // Fallback: read the draft from localStorage when not provided via props.
+    // The profile system's mountSlots() passes only { locale } — it doesn't
+    // inject the draft. Reading directly from localStorage ensures the widget
+    // shows the correct active/idle state regardless of how it was mounted.
+    if (!draft && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        var _raw = window.localStorage.getItem('td_shell_designer_draft');
+        if (_raw) {
+          var _parsed = JSON.parse(_raw);
+          if (_parsed && typeof _parsed === 'object' && (_parsed.origin || _parsed.activity)) {
+            draft = _parsed;
+          }
+        }
+      } catch (_) {}
+    }
+
     var isIdle = !draft;
 
     if (isIdle) {

@@ -214,6 +214,16 @@ var WHO_TEMPLATE = `
         <div class="fill" id="td-duration-fill" style="width: 50%;"></div>
         <div class="thumb" id="td-duration-thumb" style="left: 50%;"></div>
       </div>
+      <div class="td-when-fields">
+        <div class="td-when-field">
+          <span class="td-when-field-label">📅 Start</span>
+          <span class="td-when-field-value" data-bind="when-start">\u2014</span>
+        </div>
+        <div class="td-when-field">
+          <span class="td-when-field-label">\u23f1\ufe0f Duration</span>
+          <span class="td-when-field-value" data-bind="when-duration">\u2014</span>
+        </div>
+      </div>
       <div class="td-when-segments" role="group" aria-label="Quick start">
         <button type="button" class="td-when-segment" data-segment="now" aria-pressed="false">⚡ RIGHT NOW</button>
         <button type="button" class="td-when-segment" data-segment="today" aria-pressed="false">☀️ TODAY</button>
@@ -222,9 +232,9 @@ var WHO_TEMPLATE = `
         <button type="button" class="td-when-segment" data-segment="custom" aria-pressed="false">⚙️ CUSTOM</button>
       </div>
       <div class="td-when-summary">
-        <span class="td-when-start" data-bind="when-start">\u2014</span>
+        <span class="td-when-start">\u2014</span>
         <span class="td-when-sep">\u00b7</span>
-        <span class="td-when-duration" data-bind="when-duration">\u2014</span>
+        <span class="td-when-duration">\u2014</span>
         <span class="td-when-sep">\u00b7</span>
         <span class="td-when-relative" data-bind="when-relative">\u2014</span>
         <button type="button" class="td-when-chevron-btn" aria-label="More timing options" data-open-timing>\u203a</button>
@@ -624,8 +634,8 @@ var LOCATION_PICKER_TEMPLATE = `
       <div class="td-picker-search">
         <span class="td-picker-search-ico" aria-hidden="true">🔍</span>
         <input type="search" class="td-picker-search-input" id="td-picker-search" placeholder="Search mountain, trail, city..." autocomplete="off" />
+        <button type="button" class="td-picker-search-validate" id="td-picker-search-validate" aria-label="Validate and set location">✓ Validate</button>
       </div>
-      <div class="td-picker-results" id="td-picker-results" hidden></div>
     </div>
 
     <!-- Primary Quick Actions Grid -->
@@ -642,13 +652,6 @@ var LOCATION_PICKER_TEMPLATE = `
         <div class="txt">
           <span class="main">Pick on Map</span>
           <span class="sub">Interactive map</span>
-        </div>
-      </button>
-      <button type="button" class="td-loc-act-card td-loc-act-validate" id="td-picker-validate" aria-label="Validate current location">
-        <span class="ico">✓</span>
-        <div class="txt">
-          <span class="main">Validate</span>
-          <span class="sub">Verify coordinates</span>
         </div>
       </button>
     </div>

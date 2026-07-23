@@ -57,17 +57,7 @@
       // here is cheap, but over-strict validation (rejecting `=`) would
       // silently lock out valid pasted keys.
       validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' }
-    },
-    {
-      keyName: 'unsplash', icon: '📷', displayName: 'Unsplash', signUpUrl: 'https://unsplash.com/developers', usedBy: 'Journal photos, Inspiration card backgrounds',
-      pluginIds: ['journal'],
-      // Unsplash access keys are 43-character base64url strings
-      // (alphanumeric + `-` and `_`). The official sign-up flow generates
-      // them at https://unsplash.com/oauth/applications — free tier is
-      // 50 requests/hour, sufficient for the journal photo search +
-      // inspiration card use cases.
-      validation: { minLength: 20, pattern: /^[A-Za-z0-9_-]+$/, formatLabel: '20+ alphanumeric characters, dash, or underscore (free tier: 50 requests/hour)' }
-    }
+}
   ];
 
   /**
@@ -479,12 +469,12 @@
         <div class="pref-section pref-section--plugins" id="sec-plugins" data-section="plugins">
           <header style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
             <h3 data-i18n="preferences.plugins.title" style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🧩 EXTENSIONS</h3>
-            <div style="display: flex; gap: 6px; align-items: center;">
+            <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
               <button type="button" class="pref-toolbar-btn" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions (Basic and Pro)" style="background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); color: #10b981;">
-                <span>✓</span> <span data-i18n="preferences.plugins.enableAll">Enable All</span>
+                <span data-i18n="preferences.plugins.enableAll" style="white-space: nowrap;">✓ Enable All</span>
               </button>
               <button type="button" class="pref-toolbar-btn" data-pref-bulk="disable-all" data-i18n-title="preferences.plugins.bulkDisable" data-i18n-aria-label="preferences.plugins.bulkDisable" title="Disable all extensions (Basic and Pro)" style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #ef4444;">
-                <span>✕</span> <span data-i18n="preferences.plugins.disableAll">Disable All</span>
+                <span data-i18n="preferences.plugins.disableAll" style="white-space: nowrap;">✕ Disable All</span>
               </button>
             </div>
           </header>
@@ -1271,12 +1261,6 @@
       }
       if (keyName === 'openrouteservice') {
         const res = await fetch(`https://api.openrouteservice.org/v2/directions/foot-hiking?api_key=${val}&start=8.682127,49.412188&end=8.687872,49.420318`);
-        if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
-        if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
-        return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
-      }
-      if (keyName === 'unsplash') {
-        const res = await fetch(`https://api.unsplash.com/search/photos?query=test&per_page=1&client_id=${val}`);
         if (res.ok) return { ok: true, msg: '✓ Active & Valid key!' };
         if (res.status === 401 || res.status === 403) return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
         return { ok: false, msg: `❌ Unexpected response: ${res.status}` };
