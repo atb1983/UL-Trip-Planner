@@ -196,150 +196,111 @@ var WHO_TEMPLATE = `
 </section>
 `;
 
-  // Section 4 — When (start date + duration slider).
+  // Section 3 — When (start segments + duration presets + detail panel).
   var WHEN_TEMPLATE = `
-  <section class="td-form-section collapsed" role="region" aria-labelledby="td-when-title" id="td-sec-when">
+  <section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
     <div class="sec-h">
-      <span class="num">4</span>
+      <span class="num">3</span>
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
-      <span class="sec-sub-label">\u2014 Date & Duration</span>
-      <span class="badge" data-badge="when">\u2713 Set</span>
-      <span class="td-sec-chevron" aria-hidden="true">\u25be</span>
+      <span class="sec-sub-label">— Date & Duration</span>
+      <span class="badge" data-badge="when">✓ Set</span>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="td-section-body">
-      <input type="datetime-local" id="td-start" class="td-form-input" data-field="startDate" style="display:none;" />
-      <span id="td-date-hint" class="td-field-sub" style="display:none;">📅 Starts</span>
-      <div id="td-duration" class="td-slider" role="slider" aria-valuemin="1" aria-valuemax="7" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0" style="display:none;">
-        <span id="td-duration-val" class="td-duration-val">4d</span>
-        <div class="fill" id="td-duration-fill" style="width: 50%;"></div>
-        <div class="thumb" id="td-duration-thumb" style="left: 50%;"></div>
-      </div>
-      <div class="td-when-fields">
-        <div class="td-when-field">
-          <span class="td-when-field-label">📅 Start</span>
-          <span class="td-when-field-value" data-bind="when-start">\u2014</span>
-        </div>
-        <div class="td-when-field">
-          <span class="td-when-field-label">\u23f1\ufe0f Duration</span>
-          <span class="td-when-field-value" data-bind="when-duration">\u2014</span>
+      <div class="td-when-group">
+        <div class="td-when-group-label">Trip Start</div>
+        <div class="td-when-segments" role="group" aria-label="Quick start">
+          <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ NOW</button>
+          <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
+          <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
+          <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false">📅 +2d</button>
+          <button type="button" class="td-when-chip" data-start-segment="custom" aria-pressed="false">⚙️ CUSTOM</button>
         </div>
       </div>
-      <div class="td-when-segments" role="group" aria-label="Quick start">
-        <button type="button" class="td-when-segment" data-segment="now" aria-pressed="false">⚡ RIGHT NOW</button>
-        <button type="button" class="td-when-segment" data-segment="today" aria-pressed="false">☀️ TODAY</button>
-        <button type="button" class="td-when-segment" data-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
-        <button type="button" class="td-when-segment" data-segment="+2" aria-pressed="false">📅 +2 DAYS</button>
-        <button type="button" class="td-when-segment" data-segment="custom" aria-pressed="false">⚙️ CUSTOM</button>
-      </div>
-      <div class="td-when-summary">
-        <span class="td-when-start">\u2014</span>
-        <span class="td-when-sep">\u00b7</span>
-        <span class="td-when-duration">\u2014</span>
-        <span class="td-when-sep">\u00b7</span>
-        <span class="td-when-relative" data-bind="when-relative">\u2014</span>
-        <button type="button" class="td-when-chevron-btn" aria-label="More timing options" data-open-timing>\u203a</button>
-      </div>
+      <div class="td-when-group">
+        <div class="td-when-group-label">Trip Duration</div>
+        <div class="td-when-segments" role="group" aria-label="Quick duration">
+          <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
+          <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ Weekend</button>
+          <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
+          <button type="button" class="td-when-chip" data-duration-days="5" aria-pressed="false">🌲 5-Day</button>
+          <button type="button" class="td-when-chip" data-duration-days="7" aria-pressed="false">🗺️ 7-Day</button>
+          <button type="button" class="td-when-chip" data-duration-days="custom" aria-pressed="false">⚙️ CUSTOM</button>
+        </div>
+      </div>          <div class="td-when-summary" data-open-timing>
+  <span class="td-when-start" data-bind="when-start">—</span>
+  <span class="td-when-sep">·</span>
+  <span class="td-when-duration" data-bind="when-duration">—</span>
+  <span class="td-when-sep">·</span>
+  <span class="td-when-relative" data-bind="when-relative">—</span>
+  <button type="button" class="td-when-chevron-btn" aria-label="More timing options">›</button>
+</div>
     </div>
   </section>
   `;
 
-  // Timing panel — slides in from the right for detailed date/duration control.
+  // Timing panel — single-scroll right drawer for date + duration customization.
   var TIMING_PANEL_TEMPLATE = `
-  <aside id="td-timing-panel" class="td-picker-panel td-timing-panel-redesigned" aria-hidden="true">
-    <header class="td-picker-head td-timing-head">
-      <div class="td-timing-head-left">
-        <span class="td-timing-head-ico">⏱️</span>
-        <span class="td-picker-title">Trip Timing & Schedule</span>
-      </div>
+  <aside id="td-timing-panel" class="td-picker-panel" aria-hidden="true">
+    <header class="td-picker-head">
+      <span class="td-picker-title">Trip Timing</span>
       <button type="button" class="td-picker-close" aria-label="Close timing panel">✕</button>
     </header>
 
-    <!-- Sub-Tab Segmented Control -->
-    <div class="td-timing-tabs" role="tablist" aria-label="Timing modes">
-      <button type="button" class="td-timing-tab active" id="td-tab-date-btn" role="tab" aria-selected="true" data-tab="date">
-        <span>📅 Start Date</span>
-      </button>
-      <button type="button" class="td-timing-tab" id="td-tab-duration-btn" role="tab" aria-selected="false" data-tab="duration">
-        <span>⏱️ Duration</span>
-      </button>
-    </div>
+    <div class="td-picker-body">
+      <label class="td-field-label" for="td-panel-start">Start Date & Time</label>
+      <div class="td-datetime-wrap">
+        <span class="cal-ico">📅</span>
+        <input type="datetime-local" id="td-panel-start" class="td-form-input td-datetime-input">
+      </div>
 
-    <div class="td-picker-body td-timing-body">
-      <!-- Version 1: Start Date & Time Panel -->
-      <div class="td-timing-view-panel" id="td-view-date">
-        <div class="td-timing-card">
-          <div class="td-timing-card-head">
-            <span class="td-field-label">⚡ Quick Schedule</span>
-          </div>
-          <div class="td-now-action-bar">
-            <button type="button" class="td-now-btn" id="td-btn-now" aria-label="Set trip start to right now">
-              <span class="ico">⚡</span> NOW
-            </button>
-            <button type="button" class="td-now-btn" id="td-btn-today" aria-label="Set start date to today">☀️ Today</button>
-            <button type="button" class="td-now-btn" id="td-btn-tomorrow" aria-label="Set start date to tomorrow">🌅 Tomorrow</button>
-          </div>
-
-          <div class="td-field-group">
-            <label class="td-field-label" for="td-panel-start">Start Date & Time</label>
-            <div class="td-datetime-wrap">
-              <span class="cal-ico">📅</span>
-              <input type="datetime-local" id="td-panel-start" class="td-form-input td-datetime-input">
-            </div>
-          </div>
-
-          <div class="td-daylight-glance">
-            <div class="dg-title">☀️ Daylight Outlook</div>
-            <div class="dg-grid">
-              <div class="dg-item"><span class="lbl">Sunrise</span><span class="val" data-bind="daylight-sunrise">—</span></div>
-              <div class="dg-item"><span class="lbl">Sunset</span><span class="val" data-bind="daylight-sunset">—</span></div>
-              <div class="dg-item full"><span class="lbl">Daylight Hours</span><span class="val accent" data-bind="daylight-duration">—</span></div>
-            </div>
-          </div>
+      <div class="td-daylight-glance">
+        <div class="dg-title">☀️ Daylight Outlook</div>
+        <div class="dg-grid">
+          <div class="dg-item"><span class="lbl">Sunrise</span><span class="val" data-bind="daylight-sunrise">—</span></div>
+          <div class="dg-item"><span class="lbl">Sunset</span><span class="val" data-bind="daylight-sunset">—</span></div>
+          <div class="dg-item full"><span class="lbl">Daylight Hours</span><span class="val accent" data-bind="daylight-duration">—</span></div>
         </div>
       </div>
 
-      <!-- Version 2: Duration Slider Panel -->
-      <div class="td-timing-view-panel" id="td-view-duration" hidden>
-        <div class="td-timing-card">
-          <div class="td-duration-hero">
-            <div class="dh-val"><b id="td-panel-duration-val">4d</b></div>
-            <div class="dh-lbl" id="td-panel-duration-lbl">Multi-Day Trek</div>
+      <label class="td-field-label" for="td-panel-slider-range">Duration</label>
+        <div class="td-slider-box">
+          <div class="td-slider-row">
+            <span class="td-duration-hero-val" id="td-panel-duration-val">4d</span>
+            <span class="td-duration-hero-lbl" id="td-panel-duration-lbl">Multi-Day Trek</span>
           </div>
+          <div class="td-slider-range-wrap">
+            <input type="range" id="td-panel-slider-range" class="td-native-slider-range" min="0.5" max="14" step="0.5" value="4" aria-label="Trip duration slider">
+            <div id="td-panel-slider" class="td-slider td-slider-visual" role="slider" aria-valuemin="0.5" aria-valuemax="14" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0">
+              <div class="fill" id="td-panel-slider-fill" style="width: 23%;"></div>
+              <div class="thumb" id="td-panel-slider-thumb" style="left: 23%;"></div>
+            </div>
+          </div>
+          <div class="slider-range-ticks" id="td-panel-ticks">
+            <span class="tick" data-val="0.5">½d</span>
+            <span class="tick" data-val="1">1d</span>
+            <span class="tick" data-val="2">2d</span>
+            <span class="tick" data-val="3">3d</span>
+            <span class="tick" data-val="5">5d</span>
+            <span class="tick" data-val="7">7d</span>
+            <span class="tick" data-val="14">14d</span>
+          </div>
+        </div>
 
-          <div class="td-slider-box">
-            <div class="td-slider-range-wrap">
-              <input type="range" id="td-panel-slider-range" class="td-native-slider-range" min="1" max="14" step="1" value="4" aria-label="Trip duration slider">
-              <div id="td-panel-slider" class="td-slider td-slider-visual" role="slider" aria-valuemin="1" aria-valuemax="14" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0">
-                <div class="fill" id="td-panel-slider-fill" style="width: 23%;"></div>
-                <div class="thumb" id="td-panel-slider-thumb" style="left: 23%;"></div>
-              </div>
-            </div>
-            <div class="slider-range-ticks" id="td-panel-ticks">
-              <span class="tick" data-val="1">1d</span>
-              <span class="tick" data-val="3">3d</span>
-              <span class="tick" data-val="7">7d</span>
-              <span class="tick" data-val="10">10d</span>
-              <span class="tick" data-val="14">14d</span>
-            </div>
-          </div>
-
-          <div class="td-field-group">
-            <label class="td-field-label">Quick Presets</label>
-            <div class="td-preset-chips td-preset-chips-reskinned">
-              <button type="button" class="td-preset-chip" data-days="1">🥾 1d Day Trip</button>
-              <button type="button" class="td-preset-chip" data-days="2">⛺ 2d Weekend</button>
-              <button type="button" class="td-preset-chip" data-days="3">🏔️ 3d Short Trek</button>
-              <button type="button" class="td-preset-chip" data-days="5">🌲 5d Expedition</button>
-              <button type="button" class="td-preset-chip" data-days="7">🗺️ 7d Thru Hike</button>
-              <button type="button" class="td-preset-chip" data-days="14">🎒 14d Resupply</button>
-            </div>
-          </div>
+      <label class="td-field-label">Quick Presets</label>
+        <div>
+          <button type="button" class="td-preset-chip" data-days="1">🥾 Day Trip</button>
+          <button type="button" class="td-preset-chip" data-days="2">⛺ Weekend</button>
+          <button type="button" class="td-preset-chip" data-days="3">🏔️ 3d Short Trek</button>
+          <button type="button" class="td-preset-chip" data-days="5">🌲 5d Expedition</button>
+          <button type="button" class="td-preset-chip" data-days="7">🗺️ 7d Thru Hike</button>
+          <button type="button" class="td-preset-chip" data-days="14">🎒 14d Resupply</button>
         </div>
       </div>
     </div>
 
-    <footer class="td-timing-actions">
-      <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-timing-panel-close">Close</button>
+    <footer class="td-picker-foot">
+      <button type="button" class="td-qa-btn" id="td-timing-panel-close">Close</button>
       <button type="button" class="td-qa-btn td-qa-primary" id="td-timing-panel-save">✨ Apply Schedule</button>
     </footer>
   </aside>
@@ -674,11 +635,10 @@ var LOCATION_PICKER_TEMPLATE = `
           <span>🌟 Popular Trails & Parks</span><span class="td-picker-chevron">▸</span>
         </button>
         <div class="td-picker-section-body" id="td-picker-sect-discover-body" hidden>
-          <div class="td-picker-item-list" id="td-picker-discover-list"></div>
-        </div>
-      </div>
+          <div class="td-picker-item-list" id="td-picker-discover-list">        </div>
     </div>
   </div>
+</div>
 </aside>
 `;
 
@@ -1174,17 +1134,27 @@ var INSPECTOR_DEBOUNCE_MS = 250;
  *   tdStateStore.onChange(fn) — subscribe; returns an unsubscribe function
  *   tdStateStore.off(fn)     — unsubscribe
  */
+var _tdDraftSaveTimer = null;
+var _tdCanvasEl = null;
 function tdSaveDraft(state, keyChanged, valChanged) {
   if (!state || typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(state));
-    window.__tdDraftJustSaved = true;
-    if (keyChanged) {
-      console.log('[TripDesigner] 📝 Form change detected — auto-saving draft: field="' + keyChanged + '", value=', valChanged);
-    }
-  } catch (err) {
-    console.warn('[TripDesigner] ⚠️ Auto-save draft failed:', err);
+  var serialized;
+  try { serialized = JSON.stringify(state); } catch (_) { return; }
+  if (keyChanged) {
+    console.log('[TripDesigner] 📝 Form change detected — auto-saving draft: field="' + keyChanged + '", value=', valChanged);
   }
+  if (_tdDraftSaveTimer) clearTimeout(_tdDraftSaveTimer);
+  _tdDraftSaveTimer = setTimeout(function () {
+    _tdDraftSaveTimer = null;
+    try {
+      window.localStorage.setItem(DESIGNER_DRAFT_KEY, serialized);
+      window.__tdDraftJustSaved = true;
+      try { window.__tdDraftLastSavedAt = Date.now(); } catch (_) {}
+      if (_tdCanvasEl) tdRefreshDraftPill(_tdCanvasEl);
+    } catch (err) {
+      console.warn('[TripDesigner] ⚠️ Auto-save draft failed:', err);
+    }
+  }, 250);
 }
 
 function _createTdStateStore() {
@@ -1362,6 +1332,7 @@ function tdAllRequiredComplete(state) {
 function globalMountTripDesignerView(canvasEl, props) {
   props = props || {};
   if (!canvasEl) return;
+  _tdCanvasEl = canvasEl;
 
   if (typeof window !== 'undefined') window.__tdIsMounted = false;
 
@@ -1478,53 +1449,58 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Wire Trip Summary row clicks (tap to expand form sections).
   tdWireSummaryRowClicks(canvasEl);
 
-  // Set default segment to TODAY and refresh the summary.
-  if (state && !state.startDate) {
-    tdSetWhenSegment(canvasEl, 'today');
-  } else if (state) {
-    tdRefreshWhenSummary(canvasEl);
-  }
-
-  // Recreate extra destination pills from a restored draft.
-  if (state && state.destinations && state.destinations.length > 0) {
-    var savedDests = state.destinations.slice();
-    state.destinations = [];
-    for (var di = 0; di < savedDests.length; di++) {
-      tdAddExtraDestination(canvasEl);
-    }
-    // Restore the original values (tdAddExtraDestination pushes empty strings).
-    state.destinations = savedDests;
-    tdRenderLocationPills(canvasEl, state);
-  }
-
-  // Recompute completion state + reflect it in the strip + CREATE button.
-  tdRefreshCompletion(canvasEl, state);
-
-  // Filter presets to hide activity-specific ones when the activity is off.
-  tdFilterPresets(canvasEl);
-
-  // Restore the last selected preset from the previous session (skipped
-  // if a draft was loaded — the draft takes priority).
-  var didRestore = tdRestoreLastPreset(canvasEl);
-
-  // Expand all visible form sections only when no preset was restored
-  // (the default Custom view shows the full form, not a collapsed sheet).
-  if (!didRestore) {
-    var allSections = canvasEl.querySelectorAll('.td-form-section');
-    for (var s = 0; s < allSections.length; s++) {
-      if (allSections[s].style.display !== 'none') {
-        allSections[s].classList.remove('collapsed');
-      }
-    }
-  }
-
-  // Canvas-side mirror of the trip summary
-  tdRefreshCanvasSummary(canvasEl);
-
+  // Mark as mounted synchronously — the DOM is wired and ready.
   if (typeof window !== 'undefined') {
     window.__tdIsMounted = true;
     window.__tdDraftJustSaved = false;
   }
+
+  // Defer heavy init (localStorage reads, draft restoration, preset loading)
+  // so the page renders first without freezing.
+  setTimeout(function () {
+    // Set default start segment to TODAY and refresh the summary.
+    if (state && !state.startDate) {
+      tdSetStartSegment(canvasEl, 'today');
+    } else if (state) {
+      tdRefreshWhenSummary(canvasEl);
+    }
+
+    // Recreate extra destination pills from a restored draft.
+    if (state && state.destinations && state.destinations.length > 0) {
+      var savedDests = state.destinations.slice();
+      state.destinations = [];
+      for (var di = 0; di < savedDests.length; di++) {
+        tdAddExtraDestination(canvasEl);
+      }
+      // Restore the original values (tdAddExtraDestination pushes empty strings).
+      state.destinations = savedDests;
+      tdRenderLocationPills(canvasEl, state);
+    }
+
+    // Recompute completion state + reflect it in the strip + CREATE button.
+    tdRefreshCompletion(canvasEl, state);
+
+    // Filter presets to hide activity-specific ones when the activity is off.
+    tdFilterPresets(canvasEl);
+
+    // Restore the last selected preset from the previous session (skipped
+    // if a draft was loaded — the draft takes priority).
+    var didRestore = tdRestoreLastPreset(canvasEl);
+
+    // Expand all visible form sections only when no preset was restored
+    // (the default Custom view shows the full form, not a collapsed sheet).
+    if (!didRestore) {
+      var allSections = canvasEl.querySelectorAll('.td-form-section');
+      for (var s = 0; s < allSections.length; s++) {
+        if (allSections[s].style.display !== 'none') {
+          allSections[s].classList.remove('collapsed');
+        }
+      }
+    }
+
+    // Canvas-side mirror of the trip summary
+    tdRefreshCanvasSummary(canvasEl);
+  }, 0);
 }
 
 // Compute next-Friday 06:00 local ISO (without seconds) for the start input.
@@ -2035,7 +2011,7 @@ function tdWirePickerActions(canvasEl) {
       tdOpenMapLocationPicker(canvasEl, _tdPickerField || 'origin');
     });
   }
-  var validateBtn = document.getElementById('td-picker-validate');
+  var validateBtn = document.getElementById('td-picker-search-validate');
   if (validateBtn) {
     validateBtn.addEventListener('click', function () {
       tdValidateCurrentPill(canvasEl);
@@ -2774,20 +2750,18 @@ function tdStartISOForSegment(segment) {
   }
 }
 
-function tdSetWhenSegment(canvasEl, segment) {
+function tdSetStartSegment(canvasEl, segment) {
   if (!canvasEl) return;
   var state = tdGetState();
 
-  // Update active segment button.
-  var buttons = canvasEl.querySelectorAll('.td-when-segment');
+  var buttons = canvasEl.querySelectorAll('.td-when-chip[data-start-segment]');
   for (var i = 0; i < buttons.length; i++) {
     buttons[i].setAttribute('aria-pressed',
-      buttons[i].getAttribute('data-segment') === segment ? 'true' : 'false');
+      buttons[i].getAttribute('data-start-segment') === segment ? 'true' : 'false');
   }
 
   if (segment !== 'custom') {
     state.startDate = tdStartISOForSegment(segment);
-    state.durationDays = TD_WHEN_DEFAULTS[segment].durationDays;
     tdSyncPanelFromState(canvasEl);
   } else {
     tdOpenTimingPanel(canvasEl);
@@ -2909,13 +2883,13 @@ function tdSyncPanelFromState(canvasEl) {
     sliderVisual.setAttribute('aria-valuenow', String(days));
   }
 
-  var pct = (days - 1) / (14 - 1) * 100;
+  var pct = (days - 0.5) / (14 - 0.5) * 100;
   if (fill) fill.style.width = pct + '%';
   if (thumb) thumb.style.left = pct + '%';
 
   var ticks = canvasEl.querySelectorAll('#td-panel-ticks .tick');
   for (var k = 0; k < ticks.length; k++) {
-    var tickVal = parseInt(ticks[k].getAttribute('data-val'), 10);
+    var tickVal = parseFloat(ticks[k].getAttribute('data-val'));
     ticks[k].classList.toggle('active', tickVal === days);
   }
 }
@@ -2943,31 +2917,7 @@ function tdWireTimingPanel(canvasEl) {
     });
   }
 
-  // Sub-tab toggling (Start Date vs Duration)
-  var tabDateBtn = canvasEl.querySelector('#td-tab-date-btn');
-  var tabDurationBtn = canvasEl.querySelector('#td-tab-duration-btn');
-  var viewDate = canvasEl.querySelector('#td-view-date');
-  var viewDuration = canvasEl.querySelector('#td-view-duration');
-
-  if (tabDateBtn && tabDurationBtn && viewDate && viewDuration) {
-    tabDateBtn.addEventListener('click', function () {
-      tabDateBtn.classList.add('active');
-      tabDateBtn.setAttribute('aria-selected', 'true');
-      tabDurationBtn.classList.remove('active');
-      tabDurationBtn.setAttribute('aria-selected', 'false');
-      viewDate.hidden = false;
-      viewDuration.hidden = true;
-    });
-
-    tabDurationBtn.addEventListener('click', function () {
-      tabDurationBtn.classList.add('active');
-      tabDurationBtn.setAttribute('aria-selected', 'true');
-      tabDateBtn.classList.remove('active');
-      tabDateBtn.setAttribute('aria-selected', 'false');
-      viewDuration.hidden = false;
-      viewDate.hidden = true;
-    });
-  }
+  // Sub-tab toggling removed — panel is now single-scroll.
 
   // Quick action schedule buttons (NOW, Today, Tomorrow)
   var startInput = canvasEl.querySelector('#td-panel-start');
@@ -2998,11 +2948,11 @@ function tdWireTimingPanel(canvasEl) {
     btnTomorrow.addEventListener('click', function () { applyDateSegment('tomorrow'); });
   }
 
-  var segments = canvasEl.querySelectorAll('.td-when-segment');
+  var segments = canvasEl.querySelectorAll('.td-when-chip[data-start-segment]');
   for (var i = 0; i < segments.length; i++) {
     (function (btn) {
       btn.addEventListener('click', function () {
-        tdSetWhenSegment(canvasEl, btn.getAttribute('data-segment'));
+        tdSetStartSegment(canvasEl, btn.getAttribute('data-start-segment'));
       });
     })(segments[i]);
   }
@@ -3020,7 +2970,7 @@ function tdWireTimingPanel(canvasEl) {
       tdRefreshDaylight(canvasEl);
       tdRefreshCompletion(canvasEl, state);
       tdScheduleInspectorRefresh(canvasEl);
-      tdSetWhenSegment(canvasEl, 'custom');
+      tdSetStartSegment(canvasEl, 'custom');
     });
   }
 
@@ -3052,14 +3002,19 @@ function tdWireTimingPanel(canvasEl) {
     nativeRange.addEventListener('pointercancel', onDragEnd);
 
     var lastDays = -1;
+    var _sliderRAF = null;
     var handleRangeInput = function () {
-      var days = parseInt(nativeRange.value, 10);
-      if (!isNaN(days) && days !== lastDays) {
-        lastDays = days;
-        tdSetDuration(canvasEl, days);
-        tdSyncPanelFromState(canvasEl);
-        tdRefreshWhenSummary(canvasEl);
-      }
+      if (_sliderRAF) return;
+      _sliderRAF = requestAnimationFrame(function () {
+        _sliderRAF = null;
+        var days = parseFloat(nativeRange.value);
+        if (!isNaN(days) && days !== lastDays) {
+          lastDays = days;
+          tdSetDuration(canvasEl, days);
+          tdSyncPanelFromState(canvasEl);
+          tdRefreshWhenSummary(canvasEl);
+        }
+      });
     };
 
     nativeRange.addEventListener('input', handleRangeInput);
@@ -3073,7 +3028,7 @@ function tdWireTimingPanel(canvasEl) {
   for (var tk = 0; tk < ticks.length; tk++) {
     (function (tick) {
       tick.addEventListener('click', function () {
-        var days = parseInt(tick.getAttribute('data-val'), 10);
+        var days = parseFloat(tick.getAttribute('data-val'));
         if (!isNaN(days)) {
           tdSetDuration(canvasEl, days);
           tdSyncPanelFromState(canvasEl);
@@ -3085,18 +3040,19 @@ function tdWireTimingPanel(canvasEl) {
 
   var panelSlider = canvasEl.querySelector('#td-panel-slider');
   if (panelSlider) {
-    panelSlider.addEventListener('click', function (ev) {
-      var rect = (typeof panelSlider.getBoundingClientRect === 'function') ? panelSlider.getBoundingClientRect() : null;
-      var days = 4;
-      if (rect && rect.width) {
-        var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
-        days = Math.round(1 + ratio * (14 - 1));
-        days = Math.max(1, Math.min(14, days));
-      }
-      tdSetDuration(canvasEl, days);
-      tdSyncPanelFromState(canvasEl);
-      tdRefreshWhenSummary(canvasEl);
-    });
+  panelSlider.addEventListener('click', function (ev) {
+    var rect = (typeof panelSlider.getBoundingClientRect === 'function') ? panelSlider.getBoundingClientRect() : null;
+    var days = 4;
+    if (rect && rect.width) {
+      var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+      var raw = 0.5 + ratio * (14 - 0.5);
+      days = Math.round(raw * 2) / 2;
+      days = Math.max(0.5, Math.min(14, days));
+    }
+    tdSetDuration(canvasEl, days);
+    tdSyncPanelFromState(canvasEl);
+    tdRefreshWhenSummary(canvasEl);
+  });
   }
 
   var panel = canvasEl.querySelector('#td-timing-panel');
@@ -3110,28 +3066,39 @@ function tdWireTimingPanel(canvasEl) {
 // ─── Section 4: When (segmented control) ────────────────────────────
 
 function tdWireWhen(canvasEl) {
-  var slider = canvasEl ? canvasEl.querySelector('#td-duration') : null;
-  if (slider) {
-    slider.addEventListener('click', function (ev) {
-      var rect = (typeof slider.getBoundingClientRect === 'function') ? slider.getBoundingClientRect() : null;
-      var clientX = (ev && typeof ev.clientX === 'number') ? ev.clientX : 0;
-      var left = rect ? rect.left : 0;
-      var width = (rect && rect.width) ? rect.width : 100;
-      var ratio = Math.max(0, Math.min(1, (clientX - left) / width));
-      var days = Math.round(DURATION_MIN + ratio * (DURATION_MAX - DURATION_MIN));
-      tdSetDuration(canvasEl, days);
-    });
-    slider.addEventListener('keydown', function (ev) {
-      var state = tdGetState();
-      var current = state.durationDays || 4;
-      if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') {
-        if (ev.preventDefault) ev.preventDefault();
-        tdSetDuration(canvasEl, Math.min(DURATION_MAX, current + 1));
-      } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') {
-        if (ev.preventDefault) ev.preventDefault();
-        tdSetDuration(canvasEl, Math.max(DURATION_MIN, current - 1));
-      }
-    });
+  if (!canvasEl) return;
+
+  var startChips = canvasEl.querySelectorAll('.td-when-chip[data-start-segment]');
+  for (var i = 0; i < startChips.length; i++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        tdSetStartSegment(canvasEl, btn.getAttribute('data-start-segment'));
+      });
+    })(startChips[i]);
+  }
+
+  var durationChips = canvasEl.querySelectorAll('.td-when-chip[data-duration-days]');
+  for (var j = 0; j < durationChips.length; j++) {
+    (function (btn) {
+      btn.addEventListener('click', function () {
+        var daysAttr = btn.getAttribute('data-duration-days');
+        if (daysAttr === 'custom') {
+          tdOpenTimingPanel(canvasEl);
+          return;
+        }
+        var days = parseInt(daysAttr, 10);
+        if (!isNaN(days)) {
+          tdSetDuration(canvasEl, days);
+          tdSyncPanelFromState(canvasEl);
+          tdRefreshWhenSummary(canvasEl);
+        }
+      });
+    })(durationChips[j]);
+  }
+
+  var chevron = canvasEl.querySelector('[data-open-timing]');
+  if (chevron) {
+    chevron.addEventListener('click', function () { tdOpenTimingPanel(canvasEl); });
   }
 }
 
@@ -3139,7 +3106,7 @@ function tdWireWhen(canvasEl) {
 function tdSetDuration(canvasEl, days) {
   const state = tdGetState();
   state.durationDays = days;
-  const pct = (days - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100;
+  const pct = Math.max(0, (days - DURATION_MIN) / (DURATION_MAX - DURATION_MIN) * 100);
   const fill = canvasEl.querySelector('#td-duration-fill');
   if (fill) fill.style.width = pct + '%';
   const thumb = canvasEl.querySelector('#td-duration-thumb');

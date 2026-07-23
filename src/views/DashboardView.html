@@ -935,7 +935,10 @@
     color: #67e8f9;
   }
 
-  /* Dynamic widget count badge (left side of canvas-tools) */
+  /* Dynamic widget count badge (left side of canvas-tools).
+     margin-right adds breathing room between the solid cyan count
+     badge and the border-only filter pills — without it the two
+     different visual shapes fuse at the flex gap's 6px. */
   .dw-widget-count {
     font-family: var(--font-outfit, 'Outfit', sans-serif);
     font-weight: 850;
@@ -951,6 +954,7 @@
     justify-content: center;
     line-height: 1;
     height: 20px;
+    margin-right: 4px;
   }
 
   /* Category count badge inside filter pills */

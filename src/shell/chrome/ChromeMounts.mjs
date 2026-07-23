@@ -115,6 +115,39 @@ function _isWeatherPluginEnabled() {
 }
 
 /**
+ * Apply weather-plugin-aware visibility to topbar weather chips.
+ *
+ * Chips fall into two categories:
+ *   - Server-data chips (temp, sync): only hidden when weather is disabled;
+ *     never auto-shown. globalRefreshTopbarData is the sole path to show them
+ *     (it only fires when real data arrives from the weather service).
+ *   - Client-data chips (sunrise, sunset): toggled both ways because they
+ *     can be computed locally from coordinates at any time.
+ *
+ * @param {string} [chipId] - Optional specific chip ID. If omitted, applies to all 4.
+ * @param {boolean} [optForceShow] - When true, server-data chips are also shown
+ *   (used by globalRefreshTopbarData when real data is available).
+ */
+function _applyWeatherChipVisibility(chipId, optForceShow) {
+  var weatherOn = _isWeatherPluginEnabled();
+  var ids = chipId ? [chipId] : ['topbar-temp', 'topbar-sunrise', 'topbar-sunset', 'topbar-sync'];
+  var SERVER_DATA = { 'topbar-temp': true, 'topbar-sync': true };
+  for (var i = 0; i < ids.length; i++) {
+    var el = document.getElementById(ids[i]);
+    if (!el) continue;
+    if (SERVER_DATA[ids[i]]) {
+      // Server-data chips: only hide when weather is disabled;
+      // show only when optForceShow is passed (real data available).
+      if (!weatherOn) el.style.display = 'none';
+      else if (optForceShow) el.style.display = '';
+    } else {
+      // Client-data chips: toggle both ways.
+      el.style.display = weatherOn ? '' : 'none';
+    }
+  }
+}
+
+/**
  * D.1 + D.2 PR-N — Refresh topbar weather + user data.
  * Called by other modules when weather data or auth state changes.
  * All parameters optional — only updates what's provided.
@@ -123,10 +156,8 @@ function globalRefreshTopbarData(cfg) {
   if (!cfg) return;
   try {
     if (cfg.temperature != null) {
-      // Hide the temperature chip when the weather plugin is disabled.
       var weatherOn = _isWeatherPluginEnabled();
-      var tempChip = document.getElementById('topbar-temp');
-      if (tempChip) tempChip.style.display = weatherOn ? '' : 'none';
+      _applyWeatherChipVisibility('topbar-temp', true);
 
       if (weatherOn) {
         // Temperature is shown only on the dedicated #topbar-temp chip.
@@ -142,8 +173,7 @@ function globalRefreshTopbarData(cfg) {
     // Hide the sync chip when the weather plugin is disabled — "synced" implies
     // weather data was fetched, which doesn't happen when the plugin is off.
     var weatherOn = _isWeatherPluginEnabled();
-    var syncEl = document.getElementById('topbar-sync');
-    if (syncEl) syncEl.style.display = weatherOn ? '' : 'none';
+    _applyWeatherChipVisibility('topbar-sync', true);
     if (weatherOn) {
       var syncSpan = document.querySelector('#topbar-sync span:last-child');
       if (syncSpan) {
@@ -579,7 +609,7 @@ function globalMountTopbar(container) {
         </span>
       </div>
       <div class="topbar-right">
-        <span class="topbar-draft-pill" id="topbar-draft-pill" role="status" aria-live="polite" aria-atomic="true" style="display: none;" title="Draft auto-saved">
+        <span class="topbar-draft-pill" id="topbar-draft-pill" role="status" aria-live="polite" aria-atomic="true" style="display: none; white-space: nowrap;" title="Draft auto-saved">
           <span aria-hidden="true">📝</span> <span id="topbar-draft-pill-text">Draft auto-saved</span>
         </span>
         <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true" style="display:none">
@@ -600,7 +630,7 @@ function globalMountTopbar(container) {
         </button>
         <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="Notifications" aria-label="Notifications">
           <span class="topbar-notif-bell" aria-hidden="true">🔔</span>
-          <span class="topbar-notif-counter" id="topbar-notif-counter" aria-hidden="true">0</span>
+          <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
         </button>
         <span class="topbar-sync" id="topbar-sync" title="Last sync" style="display:none">
           <span data-i18n="shell.topbar.synced">synced</span> <span data-i18n="shell.topbar.justNow">just now</span>
@@ -807,9 +837,8 @@ function globalMountTopbar(container) {
   try {
     const syncEl = container.querySelector('#topbar-sync');
     if (syncEl) {
-      // Hide the sync chip when the weather plugin is disabled.
       var weatherOn = _isWeatherPluginEnabled();
-      syncEl.style.display = weatherOn ? '' : 'none';
+      _applyWeatherChipVisibility('topbar-sync');
       if (weatherOn) {
         const span = syncEl.querySelector('span:last-child');
         if (span) span.textContent = 'just now';
@@ -1261,12 +1290,7 @@ function globalMountKeyboardShortcuts() {
     if (weatherOn === _cachedWeatherOn) return;  // no change
     _cachedWeatherOn = weatherOn;
 
-    // Update all 4 weather-dependent chips in one pass.
-    var ids = ['topbar-temp', 'topbar-sunrise', 'topbar-sunset', 'topbar-sync'];
-    for (var i = 0; i < ids.length; i++) {
-      var el = document.getElementById(ids[i]);
-      if (el) el.style.display = weatherOn ? '' : 'none';
-    }
+    _applyWeatherChipVisibility(); // applies to all 4 weather chips
   }
 
   // Cross-tab: native storage event fires in OTHER tabs when
