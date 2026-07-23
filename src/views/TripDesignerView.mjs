@@ -1462,6 +1462,8 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdWireWho(canvasEl);
   tdWireWhen(canvasEl);
   tdWireTimingPanel(canvasEl);
+  // Wire section header clicks (chevron ▾ toggles collapse/expand).
+  tdWireSectionHeaders(canvasEl);
   // Wire Trip Summary row clicks (tap to expand form sections).
   tdWireSummaryRowClicks(canvasEl);
 
@@ -3652,6 +3654,39 @@ function tdRefreshCanvasSummary(canvasEl) {
   tdRefreshCanvasMapPreview(canvasEl, state);
   // Update environment preview (sunlight, temp) when start date or location changes.
   tdRefreshEnvironmentPreview(canvasEl, state);
+}
+
+/**
+ * Wire section header clicks — tapping .sec-h toggles the .collapsed
+ * class on the parent .td-form-section, expanding/collapsing the body.
+ * Also persists the collapsed state per section in localStorage.
+ * Called during mount; also restores any previously saved state.
+ */
+function tdWireSectionHeaders(canvasEl) {
+  if (!canvasEl) return;
+  var headers = canvasEl.querySelectorAll('.td-form-section .sec-h');
+  for (var i = 0; i < headers.length; i++) {
+    var section = headers[i].closest('.td-form-section');
+    var secId = section && section.id ? section.id : 'td-sec-' + i;
+    // Restore persisted collapsed state on mount
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var saved = localStorage.getItem('td_sec_' + secId + '_collapsed');
+        if (saved === '1') section.classList.add('collapsed');
+        else if (saved === '0') section.classList.remove('collapsed');
+      }
+    } catch (_) {}
+    (function (hdr, section, sId) {
+      hdr.addEventListener('click', function () {
+        var isCollapsed = section.classList.toggle('collapsed');
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('td_sec_' + sId + '_collapsed', isCollapsed ? '1' : '0');
+          }
+        } catch (_) {}
+      });
+    })(headers[i], section, secId);
+  }
 }
 
 /**

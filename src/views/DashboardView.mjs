@@ -931,7 +931,8 @@ function globalUpdateCanvasTools() {
     var currentFilter = tools.getAttribute('data-active-filter') || 'all';
     var isOn = currentFilter === ck;
     pillsHtml += '<button type="button" class="pill' + (isOn ? ' on' : '') + '" data-filter="' + ck + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">'
-      + meta.icon + ' ' + meta.label + '</button>';
+      + meta.icon + ' ' + meta.label + ' <span class="cat-count">' + catSet[ck] + '</span>'
+      + '</button>';
   }
 
   var catContainer = document.getElementById('dw-cat-pills');
