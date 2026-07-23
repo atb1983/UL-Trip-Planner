@@ -528,7 +528,16 @@ function _registerDashboardProfiles() {
   window.WidgetRegistry.setProfile('at-dashboard-active', profile_active);
 }
 
-// Moves widget slots between #dw-focus-grid and #dw-secondary-grid based
+// Helper: true when the slot has a rendered, visible widget card.
+// Uses the .widget chrome root as the single source of truth for
+// "this isn't just an empty slot — there's actual widget markup here."
+function _slotHasVisibleWidget(el) {
+  if (!el || el.style.display === 'none') return false;
+  var widgetEl = el.querySelector(':scope > .widget');
+  if (!widgetEl) return false;
+  if (widgetEl.style.display === 'none') return false;
+  return true;
+}
 // on the current dashboard profile. Uses mountProfile() to mount profile
 // widgets and clear non-profile slots, then applies user visibility
 // overrides and plugin-disabled checks.
@@ -633,13 +642,13 @@ function globalArrangeDashboardWidgets() {
     }
   });
 
-  // Update counts (only count visible slots with mounted content).
+  // Update counts (only count visible slots with a rendered widget card).
   var fCount = 0, sCount = 0;
   focusGrid.querySelectorAll('[data-widget-cat]').forEach(function (el) {
-    if (el.style.display !== 'none' && el.children.length > 0) fCount++;
+    if (_slotHasVisibleWidget(el)) fCount++;
   });
   secGrid.querySelectorAll('[data-widget-cat]').forEach(function (el) {
-    if (el.style.display !== 'none' && el.children.length > 0) sCount++;
+    if (_slotHasVisibleWidget(el)) sCount++;
   });
   var fc = document.getElementById('dw-focus-count');
   if (fc) fc.textContent = String(fCount);
@@ -893,7 +902,7 @@ function globalUpdateCanvasTools() {
   var visibleCount = 0;
   for (var i = 0; i < allWidgetSlots.length; i++) {
     var slot = allWidgetSlots[i];
-    var isVisible = slot.style.display !== 'none' && slot.children.length > 0;
+    var isVisible = _slotHasVisibleWidget(slot);
     var slotId = slot.id;
     var isOverridden = visOverride[slotId] === false;
     if (isVisible && !isOverridden) {
@@ -936,11 +945,24 @@ function globalUpdateCanvasTools() {
     customizeBtn.dataset.dwCustomizeWired = 'true';
     customizeBtn.addEventListener('click', function () {
       try {
-        // Prefer the inline widget panel opener (mounts in right inspector).
-        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetsPanelInline === 'function') {
-          window.globalOpenWidgetsPanelInline();
-        } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        var opened = false;
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          opened = window.globalRightInspector.mountPanel('widgets');
+        }
+        if (!opened && typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
           window.globalShowPanel('widgets');
+          opened = true;
+        }
+        if (!opened && typeof window !== 'undefined' && typeof window.globalRenderWidgetGallery === 'function') {
+          var container = document.getElementById('widgets-inline-container');
+          if (container) {
+            window.globalRenderWidgetGallery(container, { view: container.dataset.view || 'grid', category: container.dataset.category || 'all' });
+            opened = true;
+          }
+        }
+        if (!opened && typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Widgets', 'Widget panel is not available right now.', { variant: 'warning', duration: 3000 });
         }
       } catch (_) { /* best-effort */ }
     });
@@ -1673,10 +1695,24 @@ function globalMountDashboardView(canvasEl, props) {
     custBtn.setAttribute('data-dw-customize-wired', 'true');
     custBtn.addEventListener('click', function () {
       try {
-        if (typeof window !== 'undefined' && typeof window.globalOpenWidgetsPanelInline === 'function') {
-          window.globalOpenWidgetsPanelInline();
-        } else if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+        var opened = false;
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          opened = window.globalRightInspector.mountPanel('widgets');
+        }
+        if (!opened && typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
           window.globalShowPanel('widgets');
+          opened = true;
+        }
+        if (!opened && typeof window !== 'undefined' && typeof window.globalRenderWidgetGallery === 'function') {
+          var container = document.getElementById('widgets-inline-container');
+          if (container) {
+            window.globalRenderWidgetGallery(container, { view: container.dataset.view || 'grid', category: container.dataset.category || 'all' });
+            opened = true;
+          }
+        }
+        if (!opened && typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Widgets', 'Widget panel is not available right now.', { variant: 'warning', duration: 3000 });
         }
       } catch (_) { /* best-effort */ }
     });
