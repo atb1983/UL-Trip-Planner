@@ -987,17 +987,31 @@ function globalUpdateCanvasTools() {
       }
       tools.setAttribute('data-active-filter', filter);
 
+      // Read visibility overrides (same contract as globalArrangeDashboardWidgets).
+      // Hidden widgets must stay hidden even when their category is active.
+      var visOverride = {};
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          var rawVis = window.localStorage.getItem('td_widget_visibility');
+          if (rawVis) visOverride = JSON.parse(rawVis) || {};
+        }
+      } catch (_) {}
+
       // Filter slots in BOTH grids (focus + secondary).
       var grids = document.querySelectorAll('.dashboard-widget-grid');
       for (var g = 0; g < grids.length; g++) {
         var slots = grids[g].querySelectorAll('[data-widget-cat]');
         for (var s = 0; s < slots.length; s++) {
           var slot = slots[s];
+          var slotId = slot.id;
+          var isHidden = visOverride[slotId] === false;
+          var hasVisibleWidget = _slotHasVisibleWidget(slot);
           if (filter === 'all') {
-            slot.style.display = '';
+            slot.style.display = (isHidden || !hasVisibleWidget) ? 'none' : '';
           } else {
             var cats = slot.getAttribute('data-widget-cat') || '';
-            slot.style.display = cats.indexOf(filter) !== -1 ? '' : 'none';
+            var matches = cats.indexOf(filter) !== -1;
+            slot.style.display = (matches && !isHidden && hasVisibleWidget) ? '' : 'none';
           }
         }
       }
