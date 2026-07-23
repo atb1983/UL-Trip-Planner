@@ -81,32 +81,8 @@ var PRESETS_BANNER_TEMPLATE = `
     <span class="presets-banner-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
-    <button type="button" class="td-preset" data-preset="dayhike" data-activity="walk" aria-pressed="false">
-      <span class="pi" aria-hidden="true">🥾</span>
-      <span class="pn" data-i18n="designer.preset.dayhike">Day Hike</span>
-      <span class="pd" data-i18n="designer.preset.dayhike.d">8h · Light pack</span>
-    </button>
-    <button type="button" class="td-preset" data-preset="quickfix" data-activity="walk" aria-pressed="false">
-      <span class="pi" aria-hidden="true">🎯</span>
-      <span class="pn" data-i18n="designer.preset.quickfix">Quick Fix</span>
-      <span class="pd" data-i18n="designer.preset.quickfix.d">2–3h · Quick trip</span>
-    </button>
-    <button type="button" class="td-preset" data-preset="weekend" data-activity="hike" aria-pressed="false">
-      <span class="pi" aria-hidden="true">⛺</span>
-      <span class="pn" data-i18n="designer.preset.weekend">Weekend</span>
-      <span class="pd" data-i18n="designer.preset.weekend.d">2d · Tent + bag</span>
-    </button>
-    <button type="button" class="td-preset" data-preset="backcountry" data-activity="hike" aria-pressed="false">
-      <span class="pi" aria-hidden="true">🏔️</span>
-      <span class="pn" data-i18n="designer.preset.backcountry">Backcountry Loop</span>
-      <span class="pd" data-i18n="designer.preset.backcountry.d">4–7d · Full kit</span>
-    </button>
-    <button type="button" class="td-preset" data-preset="thruhike" data-activity="hike" aria-pressed="false">
-      <span class="pi" aria-hidden="true">🥾</span>
-      <span class="pn" data-i18n="designer.preset.thruhike">Thru-hike Section</span>
-      <span class="pd" data-i18n="designer.preset.thruhike.d">5–14d · Resupply</span>      </button>
-      <span class="td-presets-sep" aria-hidden="true"></span>
-      <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false">
+    <!-- dayhike, quickfix, weekend, backcountry, thruhike presets removed per user request -->
+    <button type="button" class="td-preset ai-preset" data-preset="ai" aria-pressed="false">
       <span class="pi" aria-hidden="true">🪄</span>
       <span class="pn" data-i18n="designer.preset.surprise">Surprise Me</span>
       <span class="pd" data-i18n="designer.preset.surprise.d">Smart trip idea</span>
@@ -732,22 +708,23 @@ var CUSTOM_PACK_PANEL_TEMPLATE = `
     <div class="td-custom-pack-card">
       <div class="td-custom-field-group">
         <label class="td-field-label" for="td-custom-name-input" data-i18n="designer.what.customName">Activity Name</label>
-        <div class="td-custom-input-wrap">
-          <span class="td-custom-input-icon">🎯</span>
-          <input type="text" class="td-form-input td-custom-name-input" id="td-custom-name-input" placeholder="e.g. Kayaking, Trail Running, Skiing" autocomplete="off" />
-        </div>
+        <span class="td-custom-input-icon" aria-hidden="true">🎯</span>
+        <input type="text" class="td-form-input td-custom-name-input" id="td-custom-name-input" placeholder="e.g. Kayaking, Trail Running, Skiing" autocomplete="off" />
       </div>
       <div class="td-custom-field-group">
         <label class="td-field-label" data-i18n="designer.what.customIntensity">Target Intensity</label>
-        <div class="td-intensity-seg td-custom-intensity-reskinned" id="td-custom-intensity-panel" role="radiogroup" aria-label="Custom activity intensity">
-          <button type="button" class="td-is-opt" data-intensity="low" role="radio" aria-checked="false">
-            <span class="dot low"></span> Low
+        <div class="td-intensity-panel" id="td-custom-intensity-panel" role="radiogroup" aria-label="Custom activity intensity">
+          <button type="button" class="td-int-opt" data-intensity="low" role="radio" aria-checked="false">
+            <span class="td-int-icon" aria-hidden="true">🐢</span>
+            <span class="td-int-label">Low</span>
           </button>
-          <button type="button" class="td-is-opt active" data-intensity="mod" role="radio" aria-checked="true">
-            <span class="dot mod"></span> Moderate
+          <button type="button" class="td-int-opt active" data-intensity="mod" role="radio" aria-checked="true">
+            <span class="td-int-icon" aria-hidden="true">🚶</span>
+            <span class="td-int-label">Moderate</span>
           </button>
-          <button type="button" class="td-is-opt" data-intensity="high" role="radio" aria-checked="false">
-            <span class="dot high"></span> High
+          <button type="button" class="td-int-opt" data-intensity="high" role="radio" aria-checked="false">
+            <span class="td-int-icon" aria-hidden="true">🏃</span>
+            <span class="td-int-label">High</span>
           </button>
         </div>
       </div>
@@ -760,6 +737,7 @@ var CUSTOM_PACK_PANEL_TEMPLATE = `
   <footer class="td-custom-pack-actions">
     <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-custom-pack-cancel">Cancel</button>
     <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-custom-pack-save">✨ Save Activity</button>
+    <button type="button" class="td-custom-pack-close-btn" id="td-custom-pack-close" aria-label="Close custom activity pack">✕</button>
   </footer>
 </aside>
 `;
@@ -776,37 +754,33 @@ var CREW_PACK_PANEL_TEMPLATE = `
     <div class="td-custom-pack-card">
       <div class="td-custom-field-group">
         <label class="td-field-label" for="td-crew-name-input">Explorer Name</label>
-        <div class="td-custom-input-wrap">
-          <span class="td-custom-input-icon">👤</span>
-          <input type="text" class="td-form-input" id="td-crew-name-input" placeholder="e.g. Maya, Alex, Buddy" autocomplete="off" />
-        </div>
+        <span class="td-custom-input-icon" aria-hidden="true">👤</span>
+        <input type="text" class="td-form-input" id="td-crew-name-input" placeholder="e.g. Maya, Alex, Buddy" autocomplete="off" />
       </div>
 
       <div class="td-custom-field-group">
         <label class="td-field-label" for="td-crew-weight-input">Body Weight (kg)</label>
-        <div class="td-custom-input-wrap">
-          <span class="td-custom-input-icon">⚖️</span>
-          <input type="number" class="td-form-input" id="td-crew-weight-input" min="5" max="250" value="70" placeholder="70" />
-        </div>
+        <span class="td-custom-input-icon" aria-hidden="true">⚖️</span>
+        <input type="number" class="td-form-input" id="td-crew-weight-input" min="5" max="250" value="70" placeholder="70" />
       </div>
 
       <div class="td-custom-field-group">
         <label class="td-field-label">Avatar Emoji</label>
         <div class="td-crew-emoji-chips" id="td-crew-emoji-selector">
-          <button type="button" class="active" data-emoji="🧑">🧑 Explorer</button>
-          <button type="button" data-emoji="👩">👩 Guide</button>
-          <button type="button" data-emoji="🏃">🏃 Runner</button>
-          <button type="button" data-emoji="🧗">🧗 Climber</button>
-          <button type="button" data-emoji="🐶">🐶 Dog</button>
-          <button type="button" data-emoji="🐱">🐱 Companion</button>
-          <button type="button" data-emoji="🎒">🎒 Porter</button>
+          <button type="button" class="active" data-emoji="🧑"><span class="ce-emoji">🧑</span> Explorer</button>
+          <button type="button" data-emoji="👩"><span class="ce-emoji">👩</span> Guide</button>
+          <button type="button" data-emoji="🏃"><span class="ce-emoji">🏃</span> Runner</button>
+          <button type="button" data-emoji="🧗"><span class="ce-emoji">🧗</span> Climber</button>
+          <button type="button" data-emoji="🐶"><span class="ce-emoji">🐶</span> Dog</button>
+          <button type="button" data-emoji="🐱"><span class="ce-emoji">🐱</span> Companion</button>
+          <button type="button" data-emoji="🎒"><span class="ce-emoji">🎒</span> Porter</button>
         </div>
       </div>
     </div>
   </div>
   <footer class="td-custom-pack-actions">
     <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-crew-pack-cancel">Cancel</button>
-    <button type="button" class="td-qa-btn td-qa-primary" id="td-crew-pack-save">✨ Add Member</button>
+    <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-crew-pack-save">✨ Add Member</button>
   </footer>
 </aside>
 `;
@@ -956,10 +930,6 @@ function tdExtractCustomEmoji(name) {
 // preset descriptions (Day Hike = 8h light, Weekend = 2d tent, etc.).
 // Activities are restricted to the 4 the app actually supports.
 var PRESETS = {
-  dayhike:     { activity: 'walk',  intensity: 'low',  durationDays: 1, crew: 'solo', forecastSource: 'mock' },
-  weekend:     { activity: 'hike',  intensity: 'mod',  durationDays: 2, crew: 'solo', forecastSource: 'live' },
-  backcountry: { activity: 'hike',  intensity: 'mod',  durationDays: 4, crew: 'solo', forecastSource: 'live' },
-  thruhike:    { activity: 'hike',  intensity: 'mod',  durationDays: 7, crew: 'team', forecastSource: 'live' },
   custom:      null, // no-op — user builds from scratch
 };
 
@@ -4571,6 +4541,22 @@ function tdInspSetText(inspRoot, bindKey, text) {
 function tdFetchRealForecast(inspRoot, state) {
   if (typeof window === 'undefined') return;
   if (!state.origin) return;
+
+  // ── Throttle: only fetch if location changed OR data is stale (>5h) ──
+  var locKey = String(state.origin).trim().toLowerCase();
+  var now = Date.now();
+  var STALE_MS = 5 * 60 * 60 * 1000; // 5 hours in milliseconds
+  if (locKey === window.__tdForecastOrigin && window.__tdForecastFetchTime && (now - window.__tdForecastFetchTime) < STALE_MS) {
+    // Location unchanged and data is still fresh — skip the RPC.
+    // Still update the source pill to show data was previously fetched.
+    if (window.__tdLastWeatherData) {
+      var fcSource = inspRoot.querySelector('[data-bind="insp-fc-source"]');
+      if (fcSource) fcSource.textContent = 'Live · Refreshed';
+    }
+    window.__tdForecastFetched = true;
+    return;
+  }
+
   // Reset the fetched flag so tests can poll it.
   window.__tdForecastFetched = false;
   // Clear stale weather data so env card resets to "—" while fetching
@@ -4593,6 +4579,9 @@ function tdFetchRealForecast(inspRoot, state) {
         if (fcSource) fcSource.textContent = 'Live · Refreshed';
         // Store for use by the Environment Preview card.
         window.__tdLastWeatherData = res;
+        // Update throttling bookkeeping.
+        window.__tdForecastOrigin = locKey;
+        window.__tdForecastFetchTime = now;
         // Refresh the env card with real temperature.
         tdRefreshEnvironmentPreview(null, state);
       }

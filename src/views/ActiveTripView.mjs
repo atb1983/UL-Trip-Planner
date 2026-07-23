@@ -96,16 +96,6 @@ var AT_HEADER_TEMPLATE = `
     <span class="at-route-arrow" aria-hidden="true">→</span>
     <span class="at-route-pt"><span class="ic" aria-hidden="true">🏁</span><span data-bind="at-header-dest">Destination</span><span class="co">Destination</span></span>
   </div>
-  <div class="at-trip-strip">
-    <span class="at-chip at-chip-ok"><span class="dot"></span><span data-bind="at-strip-status">Tracker online</span></span>
-    <span class="at-chip"><span data-bind="at-strip-activity">Activity —</span></span>
-    <span class="at-chip"><span data-bind="at-strip-duration">Duration —</span></span>
-    <span class="at-chip"><span data-bind="at-strip-forecast">Forecast —</span></span>
-    <div class="at-progress" id="at-header-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <div class="bar" id="at-header-progress-bar" style="right:100%"></div>
-    </div>
-    <span class="at-progress-num" data-bind="at-strip-progress">—</span>
-  </div>
 </section>
 `;
 
@@ -357,10 +347,6 @@ var AT_OVERVIEW_TEMPLATE = `
         <span class="ov-hstep-v" data-bind="at-ov-step-summary">Pending</span>
       </span>
     </button>
-  </div>  <button id="at-deploy-btn" class="deploy-btn ov-deploy-btn pre-deploy" type="button">
-    <span class="deploy-icon" aria-hidden="true">🚀</span>
-    <span class="deploy-label">DEPLOY MISSION</span>
-  </button>
   <div class="ov-hero-warn" id="at-ov-hero-warn" hidden aria-hidden="true" role="button" tabindex="0">
     <span class="warn-ic" aria-hidden="true">🚩</span>
     <div class="warn-body">
@@ -369,6 +355,10 @@ var AT_OVERVIEW_TEMPLATE = `
     <span class="warn-count"><span class="high" data-bind="at-ov-warn-high">0</span> · <span class="med" data-bind="at-ov-warn-med">0</span></span>
     <span class="warn-arrow" aria-hidden="true">Review →</span>
   </div>
+  </div>  <button id="at-deploy-btn" class="deploy-btn ov-deploy-btn pre-deploy" type="button">
+    <span class="deploy-icon" aria-hidden="true">🚀</span>
+    <span class="deploy-label">DEPLOY MISSION</span>
+  </button>
 </section>
 `;
 
@@ -3292,29 +3282,36 @@ function globalUpdateTripUI(canvas) {
   // AT-33: Re-distribute cards between focus and secondary grids.
   try { window.globalArrangeOverviewSections(); } catch (_) {}
 
-  // Warning bar visibility + content (guarded for test DOM compatibility).
+  // Warning bar visibility + content (only show when advisories exist).
   var warnEl = canvas.querySelector('#at-ov-hero-warn');
   if (warnEl) {
-    if (!wxConfirmed && state === 'pre-deploy') {
-      if (warnEl.style) warnEl.style.display = 'flex';
-      if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('hidden');
-      if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('aria-hidden');
-      // Populate warning content from advisory data.
-      try {
-        var warnDraft = atReadTripDraft();
-        var warnAdv = atDeriveAdvisories(warnDraft);
-        if (warnAdv && warnAdv.length) {
-          var highCnt = 0, medCnt = 0;
-          for (var k = 0; k < warnAdv.length; k++) {
-            if (warnAdv[k].severity === 'high') highCnt++;
-            else if (warnAdv[k].severity === 'med') medCnt++;
-          }
+    try {
+      var warnDraft = atReadTripDraft();
+      var warnAdv = atDeriveAdvisories(warnDraft);
+      if (warnAdv && warnAdv.length) {
+        var highCnt = 0, medCnt = 0;
+        for (var k = 0; k < warnAdv.length; k++) {
+          if (warnAdv[k].severity === 'high') highCnt++;
+          else if (warnAdv[k].severity === 'med') medCnt++;
+        }
+        if (highCnt || medCnt) {
+          if (warnEl.style) warnEl.style.display = 'flex';
+          if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('hidden');
+          if (typeof warnEl.removeAttribute === 'function') warnEl.setAttribute('aria-hidden', 'false');
           atSetBind(canvas, 'at-ov-warn-title', warnAdv[0].title || 'Advisories found');
           atSetBind(canvas, 'at-ov-warn-high', String(highCnt));
           atSetBind(canvas, 'at-ov-warn-med', String(medCnt));
+        } else {
+          if (warnEl.style) warnEl.style.display = 'none';
+          if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
+          if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
         }
-      } catch (_) {}
-    } else {
+      } else {
+        if (warnEl.style) warnEl.style.display = 'none';
+        if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
+        if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
+      }
+    } catch (_) {
       if (warnEl.style) warnEl.style.display = 'none';
       if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
       if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
