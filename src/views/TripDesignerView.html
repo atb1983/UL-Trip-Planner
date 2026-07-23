@@ -3808,12 +3808,26 @@
       gap: 8px;
       font-size: 12px;
       color: var(--text-secondary, #94a3b8);
-      padding-top: 8px;
-      border-top: 1px dashed rgba(255, 255, 255, 0.06);
-      margin-top: 4px;
+      padding: 10px 14px;
+      border: 1px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
       cursor: pointer;
       user-select: none;
       min-height: 44px;
+      transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    }
+
+    .td-when-summary:hover {
+      border-color: rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.05);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      color: var(--text-primary, #f8fafc);
+    }
+
+    .td-when-summary:focus-visible {
+      outline: 2px solid var(--td-accent, #06b6d4);
+      outline-offset: 2px;
     }
     .td-when-start { font-weight: 700; color: var(--text-primary, #f8fafc); }
     .td-when-sep { color: var(--text-tertiary, #64748b); }
