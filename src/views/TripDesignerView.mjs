@@ -72,10 +72,7 @@ var HEADER_TEMPLATE = `
   <div class="td-presets-section" id="td-presets-section">
     <div class="td-presets-header" id="td-presets-header">
       <span class="td-presets-title" id="td-presets-title" data-i18n="designer.presets.title">Quick Trip Presets</span>
-      <button type="button" class="td-presets-toggle-btn" id="td-presets-toggle" aria-expanded="true" aria-controls="td-presets" aria-label="Toggle quick trip presets">
-        <span class="td-presets-toggle-label" id="td-presets-toggle-label">Hide</span>
-        <span class="td-presets-toggle-icon" id="td-presets-toggle-icon" aria-hidden="true">▾</span>
-      </button>
+      <button type="button" role="switch" class="pref-switch td-presets-switch" id="td-presets-toggle" aria-checked="true" aria-label="Toggle quick trip presets"></button>
     </div>
     <hr class="td-presets-separator" />
     <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
@@ -200,7 +197,7 @@ var WHO_TEMPLATE = `
   var WHEN_TEMPLATE = `
   <section class="td-form-section" role="region" aria-labelledby="td-when-title" id="td-sec-when">
     <div class="sec-h">
-      <span class="num">3</span>
+      <span class="num">4</span>
       <span class="title" id="td-when-title" data-i18n="designer.when.title">When</span>
       <span class="sec-sub-label">— Date & Duration</span>
       <span class="badge" data-badge="when">✓ Set</span>
@@ -234,6 +231,51 @@ var WHO_TEMPLATE = `
   <span class="td-when-relative" data-bind="when-relative">—</span>
   <button type="button" class="td-when-chevron-btn" aria-label="More timing options">›</button>
 </div>
+    </div>
+  </section>
+  `;
+
+  // Section 5 — Details (optional: trip name + distance). Collapsed by default.
+  var DETAILS_TEMPLATE = `
+  <section class="td-form-section collapsed" role="region" aria-labelledby="td-details-title" id="td-sec-details">
+    <div class="sec-h">
+      <span class="num">5</span>
+      <span class="title" id="td-details-title" data-i18n="designer.details.title">Details</span>
+      <span class="sec-sub-label">— Optional</span>
+      <span class="badge" data-badge="details">Set</span>
+      <span class="td-sec-chevron" aria-hidden="true">▾</span>
+    </div>
+    <div class="td-section-body">
+      <div class="td-details-group">
+        <label class="td-field-label" for="td-trip-name">Trip Name</label>
+        <div class="td-input-wrap">
+          <span class="td-input-icon" aria-hidden="true">📛</span>
+          <input type="text" id="td-trip-name" class="td-form-input" placeholder="e.g. Summer Sierra Trek" autocomplete="off" maxlength="60" />
+        </div>
+      </div>
+      <div class="td-details-group">
+        <label class="td-field-label" for="td-distance-slider">Distance</label>
+        <div class="td-slider-box">
+          <div class="td-slider-row">
+            <span class="td-distance-hero-val" id="td-distance-val">0 km</span>
+            <span class="td-distance-hero-lbl" id="td-distance-lbl">No distance set</span>
+          </div>
+          <div class="td-slider-range-wrap">
+            <input type="range" id="td-distance-slider" class="td-native-slider-range" min="0" max="100" step="1" value="0" aria-label="Trip distance slider (km)" />
+            <div id="td-distance-slider-visual" class="td-slider td-slider-visual" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Trip distance in km" tabindex="0">
+              <div class="fill" id="td-distance-fill" style="width: 0%;"></div>
+              <div class="thumb" id="td-distance-thumb" style="left: 0%;"></div>
+            </div>
+          </div>
+          <div class="slider-range-ticks">
+            <span class="tick" data-val="0">0</span>
+            <span class="tick" data-val="10">10</span>
+            <span class="tick" data-val="25">25</span>
+            <span class="tick" data-val="50">50</span>
+            <span class="tick" data-val="100">100 km</span>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
   `;
@@ -740,6 +782,7 @@ var TRIPDESIGNER_TEMPLATE =
         WHAT_TEMPLATE +
         WHO_TEMPLATE +
         WHEN_TEMPLATE +
+        DETAILS_TEMPLATE +
         '<div class="td-sticky-deploy" id="td-sticky-deploy">' +
           '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.create">🚀 CREATE TRIP</button>' +
         '</div>' +
@@ -1082,8 +1125,8 @@ function tdRefreshDraftPill(canvasEl) {
   }
 
   // Duration
-  if (typeof draft.durationDays === 'number' && draft.durationDays >= 1) {
-    parts.push(draft.durationDays + 'd');
+  if (typeof draft.durationDays === 'number' && draft.durationDays > 0) {
+    parts.push(tdFormatDurationHours(draft.durationDays));
   }
 
   if (parts.length > 0) {
@@ -1167,6 +1210,8 @@ function _createTdStateStore() {
       startDate: '',
       durationDays: 0.25,
       forecastSource: '',
+      tripName: '',
+      distance: 0,
       completeFields: {},
     };
     if (typeof window !== 'undefined') {
@@ -1398,9 +1443,8 @@ function globalMountTripDesignerView(canvasEl, props) {
         var lon = pos.coords.longitude;
         var curState = tdGetState();
         // Only fill if origin is still empty (user may have typed something)
-        if (!curState.origin) {
-          curState.originName = lat.toFixed(4) + ', ' + lon.toFixed(4);
-          curState.originObj = { lat: lat, lon: lon };
+        if (!curState.origin) {            curState.originName = 'My Location';
+            curState.originObj = { lat: lat, lon: lon };
           tdSetField(canvasEl, 'origin', lat + ',' + lon);
           // Persist coords immediately — the location name will be
           // persisted by tdSetField's reverse geocoding callback
@@ -1488,6 +1532,7 @@ function globalMountTripDesignerView(canvasEl, props) {
   tdWireWhat(canvasEl);
   tdWireWho(canvasEl);
   tdWireWhen(canvasEl);
+  tdWireDetails(canvasEl);
   tdWireTimingPanel(canvasEl);
   // Wire section header clicks (chevron ▾ toggles collapse/expand).
   tdWireSectionHeaders(canvasEl);
@@ -1708,26 +1753,20 @@ function tdWireHeader(canvasEl) {
   const presetsToggle = canvasEl.querySelector('#td-presets-toggle');
   const presetsSection = canvasEl.querySelector('#td-presets-section');
   const presetsHeader = canvasEl.querySelector('#td-presets-header');
-  const presetsLabel = canvasEl.querySelector('#td-presets-toggle-label');
-  const presetsIcon = canvasEl.querySelector('#td-presets-toggle-icon');
 
   // Restore persisted collapsed state from previous session.
   var wasCollapsed = false;
   try { if (typeof localStorage !== 'undefined') wasCollapsed = localStorage.getItem('td_presets_collapsed') === '1'; } catch (_) {}
   if (wasCollapsed && presetsSection) {
     presetsSection.classList.add('collapsed');
-    if (presetsToggle) presetsToggle.setAttribute('aria-expanded', 'false');
-    if (presetsLabel) presetsLabel.textContent = 'Show';
-    if (presetsIcon) presetsIcon.textContent = '▸';
+    if (presetsToggle) presetsToggle.setAttribute('aria-checked', 'false');
   }
 
   if (presetsSection && (presetsToggle || presetsHeader)) {
     const doToggle = function (e) {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       const isCollapsed = presetsSection.classList.toggle('collapsed');
-      if (presetsToggle) presetsToggle.setAttribute('aria-expanded', !isCollapsed ? 'true' : 'false');
-      if (presetsLabel) presetsLabel.textContent = isCollapsed ? 'Show' : 'Hide';
-      if (presetsIcon) presetsIcon.textContent = isCollapsed ? '▸' : '▾';
+      if (presetsToggle) presetsToggle.setAttribute('aria-checked', isCollapsed ? 'false' : 'true');
       // Persist the collapsed state across sessions.
       try { if (typeof localStorage !== 'undefined') localStorage.setItem('td_presets_collapsed', isCollapsed ? '1' : '0'); } catch (_) {}
     };
@@ -1843,10 +1882,10 @@ function tdRenderLocationPills(canvasEl, state) {
 
   if (pillOrigin && originText && originInput) {
     var val = state.origin || originInput.value || '';
-    var display = val;
+    var display = '';
     if (state.originName && !tdLooksLikeCoords(state.originName)) display = state.originName;
     else if (val && !tdLooksLikeCoords(val)) display = val;
-    else if (!val) display = '';
+    else if (val) display = 'My Location';  // coords only – show friendly fallback
 
     if (display && display.length > 0) {
       originText.textContent = display.length > 28 ? display.substring(0, 27) + '…' : display;
@@ -1859,10 +1898,10 @@ function tdRenderLocationPills(canvasEl, state) {
 
   if (pillDest && destText && destInput) {
     var dVal = state.destination || destInput.value || '';
-    var dDisplay = dVal;
+    var dDisplay = '';
     if (state.destinationName && !tdLooksLikeCoords(state.destinationName)) dDisplay = state.destinationName;
     else if (dVal && !tdLooksLikeCoords(dVal)) dDisplay = dVal;
-    else if (!dVal) dDisplay = '';
+    else if (dVal) dDisplay = 'Pinned location';  // coords only – show friendly fallback
 
     if (dDisplay && dDisplay.length > 0) {
       destText.textContent = dDisplay.length > 28 ? dDisplay.substring(0, 27) + '…' : dDisplay;
@@ -2839,7 +2878,8 @@ function tdRefreshWhenSummary(canvasEl) {
   if (durEl) {
     var days = state.durationDays || 0;
     var label = tdDurationLabel(days);
-    durEl.textContent = days + ' days \u00b7 ' + label;
+    var durText = tdFormatDurationHours(days);
+    durEl.textContent = durText + ' \u00b7 ' + label;
   }
   if (relEl) {
     relEl.textContent = tdRelativeStart(state.startDate);
@@ -2928,8 +2968,7 @@ function tdSyncPanelFromState(canvasEl) {
   var nativeRange = canvasEl.querySelector('#td-panel-slider-range');
   var sliderVisual = canvasEl.querySelector('#td-panel-slider');
 
-  var days = state.durationDays || 4;
-  if (valEl) valEl.textContent = days + 'd';
+  var days = state.durationDays || 4;    if (valEl) valEl.textContent = tdFormatDurationHours(days);
   if (lblEl) lblEl.textContent = tdDurationLabel(days);
   if (nativeRange) nativeRange.value = String(days);
   if (sliderVisual) {
@@ -3173,8 +3212,7 @@ function tdSetDuration(canvasEl, days) {
   if (thumb) thumb.style.left = pct + '%';
   const slider = canvasEl.querySelector('#td-duration');
   if (slider) slider.setAttribute('aria-valuenow', String(days));
-  const valEl = canvasEl.querySelector('#td-duration-val');
-  if (valEl) valEl.textContent = days + 'd';
+  const valEl = canvasEl.querySelector('#td-duration-val');    if (valEl) valEl.textContent = tdFormatDurationHours(days);
   // Dynamic duration label.
   const lblEl = canvasEl.querySelector('[data-bind="td-duration-lbl"]');
   if (lblEl) {
@@ -3187,10 +3225,20 @@ function tdSetDuration(canvasEl, days) {
 
 // Map days to a descriptive label, i18n-aware.
 function tdDurationLabel(days) {
+  if (days < 1) return tdResolveBadgeText('designer.when.duration.quick', 'Quick Trip');
   if (days <= 1) return tdResolveBadgeText('designer.when.duration.daytrip', 'Day Trip');
   if (days <= 2) return tdResolveBadgeText('designer.when.duration.weekend', 'Weekend Trip');
   if (days <= 4) return tdResolveBadgeText('designer.when.duration.multiday', 'Multi-Day Trek');
   return tdResolveBadgeText('designer.when.duration.extended', 'Extended Trek');
+}
+
+/** Format durationDays to a compact display string: '<1d' shows hours, '>=1d' shows days. */
+function tdFormatDurationHours(days) {
+  if (days < 1) {
+    var hours = Math.round(days * 24);
+    return hours + 'h';
+  }
+  return days + 'd';
 }
 
 // ─── Section 4: Conditions ──────────────────────────────────────────────────
@@ -3376,7 +3424,7 @@ function tdBuildTripPreview(state) {
   // From origin — prefer the reverse-geocoded display name over raw coords.
   var originDisplay = (state.originName && !tdLooksLikeCoords(state.originName))
     ? state.originName
-    : ((state.origin && !tdLooksLikeCoords(state.origin)) ? state.origin : null);
+    : ((state.origin && !tdLooksLikeCoords(state.origin)) ? state.origin : (state.origin ? 'My Location' : null));
   if (originDisplay) {
     parts.push('from <span class="tp-accent">' + tdEscapeHtml(originDisplay) + '</span>');
   }

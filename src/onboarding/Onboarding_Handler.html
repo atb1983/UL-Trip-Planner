@@ -126,6 +126,12 @@ async function handleFirstRun() {
     console.log("> [FIRST_RUN] No sign-in record found, skipping welcome dialog.");
     hideLoaderOnce();
   } else {
+    // Guard: if the dashboard already raised the inline welcome during its
+    // mount, skip the modal fallback to avoid double-showing.
+    if (window.isWelcomeActive) {
+      console.log("> [FIRST_RUN] Welcome already active (inline on dashboard), skipping modal.");
+      hideLoaderOnce();
+    } else {
     // First sign-in (or refreshed mid-onboarding) → show the 4-step
     // wizard. NOTE: do NOT removeItem('has_seen_welcome_message') here
     // — that was the Phase 110 PR-N smoking-gun bug fix.
@@ -142,6 +148,7 @@ async function handleFirstRun() {
     // Cross-file: opens the 4-step onboarding wizard via the
     // shared-modal system (stable id: smc-onboarding-welcome).
     window.showImportSampleDataDialog();
+    }
   }
   // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` flag removed —
   // the legacy Onboarding_Home is unreachable, so there's nothing to
