@@ -54,7 +54,24 @@
     }
   }
 
-  /* ── Canvas Trip Summary placeholder ────────────────────────── */
+  /* ── Canvas head (shared pattern with DashboardView) ────────────── */
+  .canvas-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 6px;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+  }
+
+  .canvas-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--text-secondary, #94a3b8);
+    margin: 0;
+  }
   /* Mirror of the inspector-side summary card mounted in the
      .td-canvas-side column. Same column-fill behavior as map card. */
   .td-canvas-summary-card {
@@ -4193,6 +4210,7 @@
 
     // ── Canvas-side Map Preview placeholder (P3.x) ──────────────
     'designer.canvas.map.title': { en: 'Trip Map Preview', es: 'Vista previa del mapa' },
+    'designer.canvas.title': { en: 'Trip Designer', es: 'Diseñador de viaje' },
     'designer.canvas.map.hint': { en: 'Set your origin to see your trip on the map.', es: 'Define tu origen para ver tu viaje en el mapa.' },
 
     // ── Environment Preview card ────────────────────────────────

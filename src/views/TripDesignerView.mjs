@@ -244,7 +244,6 @@ var WHO_TEMPLATE = `
   <aside id="td-timing-panel" class="td-picker-panel" aria-hidden="true">
     <header class="td-picker-head">
       <span class="td-picker-title">Trip Timing</span>
-      <button type="button" class="td-picker-close" aria-label="Close timing panel">✕</button>
     </header>
 
     <div class="td-picker-body">
@@ -299,10 +298,7 @@ var WHO_TEMPLATE = `
       </div>
     </div>
 
-    <footer class="td-picker-foot">
-      <button type="button" class="td-qa-btn" id="td-timing-panel-close">Close</button>
-      <button type="button" class="td-qa-btn td-qa-primary" id="td-timing-panel-save">✨ Apply Schedule</button>
-    </footer>
+
   </aside>
   `;
 
@@ -586,7 +582,6 @@ var LOCATION_PICKER_TEMPLATE = `
 <aside class="td-picker-panel td-location-picker-redesigned" id="td-picker-panel" aria-label="Pick a location" hidden>
   <header class="td-picker-head">
     <button type="button" class="td-picker-back-btn" id="td-picker-back" aria-label="Close picker">← Pick Location</button>
-    <button type="button" class="td-picker-close-btn" id="td-picker-close" aria-label="Close picker">✕</button>
   </header>
   
   <div class="td-picker-body td-location-picker-body">
@@ -595,8 +590,7 @@ var LOCATION_PICKER_TEMPLATE = `
       <div class="td-picker-search">
         <span class="td-picker-search-ico" aria-hidden="true">🔍</span>
         <input type="search" class="td-picker-search-input" id="td-picker-search" placeholder="Search mountain, trail, city..." autocomplete="off" />
-        <button type="button" class="td-picker-search-validate" id="td-picker-search-validate" aria-label="Validate and set location">✓ Validate</button>
-      </div>
+          </div>
     </div>
 
     <!-- Primary Quick Actions Grid -->
@@ -651,7 +645,6 @@ var CUSTOM_PACK_PANEL_TEMPLATE = `
       <span class="emoji">✏️</span>
       <span class="title">Custom Activity Pack</span>
     </div>
-    <button type="button" class="td-picker-close-btn" id="td-custom-pack-close" aria-label="Close custom pack panel">✕</button>
   </header>
   <div class="td-picker-body td-custom-pack-body">
     <div class="td-custom-pack-card">
@@ -696,7 +689,6 @@ var CREW_PACK_PANEL_TEMPLATE = `
       <span class="emoji">👥</span>
       <span class="title">Add Explorer or Companion</span>
     </div>
-    <button type="button" class="td-picker-close-btn" id="td-crew-pack-close" aria-label="Close crew member panel">✕</button>
   </header>
   <div class="td-picker-body td-custom-pack-body">
     <div class="td-custom-pack-card">
@@ -739,6 +731,9 @@ var CREW_PACK_PANEL_TEMPLATE = `
 
 var TRIPDESIGNER_TEMPLATE =
   '<div class="tripdesigner-view" id="tripdesigner-view">' +
+    '<div class="canvas-head"><h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>'
+    + '<div class="canvas-tools" id="td-canvas-tools">'
+    + '</div></div>' +
     HEADER_TEMPLATE +
     '<div class="td-canvas-grid">' +
       '<div class="td-canvas-forms">' +
@@ -1362,6 +1357,20 @@ function globalMountTripDesignerView(canvasEl, props) {
   // mount fires).
   const state = tdGetState();
 
+  // Load previously saved draft from localStorage so returning users
+  // see their last choices prefilled (e.g. When -> NOW highlighted).
+  try {
+    if (window.localStorage) {
+      var _draftRaw = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
+      if (_draftRaw) {
+        var _draft = JSON.parse(_draftRaw);
+        if (_draft && typeof _draft === 'object') {
+          tdStateStore.batch(_draft);
+        }
+      }
+    }
+  } catch (_) { /* best-effort */ }
+
   // Prefill origin if userlocation is available and state.origin is empty
   if (state && !state.origin) {
     var userLoc = tdGetAvailableUserLocation();
@@ -1433,7 +1442,6 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Subscribe to state changes for auto-refresh. Unsubscribe on unmount.
   var _unsub = tdStateStore.onChange(function () {
     tdScheduleInspectorRefresh(canvasEl);
-    tdRefreshTripPreview(canvasEl, tdGetState());
     tdRefreshCompletion(canvasEl, tdGetState());
   });
   canvasEl._tdStateUnsub = _unsub;

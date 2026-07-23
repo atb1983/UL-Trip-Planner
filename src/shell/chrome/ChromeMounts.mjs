@@ -609,9 +609,6 @@ function globalMountTopbar(container) {
         </span>
       </div>
       <div class="topbar-right">
-        <span class="topbar-draft-pill" id="topbar-draft-pill" role="status" aria-live="polite" aria-atomic="true" style="display: none; white-space: nowrap;" title="Draft auto-saved">
-          <span aria-hidden="true">📝</span> <span id="topbar-draft-pill-text">Draft auto-saved</span>
-        </span>
         <span class="topbar-status-dot" role="status" aria-live="polite" aria-atomic="true" style="display:none">
           <span class="topbar-status-dot-led" aria-hidden="true"></span>
           <span class="topbar-status-dot-label">ONLINE</span>
@@ -1195,26 +1192,7 @@ function globalMountFooter(container) {
 // 24h), renders the pill with the elapsed-time text. When stale or
 // null, hides the pill. Cheap poll (1 DOM textContent update) — no
 // event coupling to TripDesignerView.mjs.
-(function globalMountDraftPill() {
-  if (typeof window === 'undefined') return;
-  function tick() {
-    const pill = document.getElementById('topbar-draft-pill');
-    const text = document.getElementById('topbar-draft-pill-text');
-    if (!pill || !text) return;
-    const last = window.__tdDraftLastSavedAt || 0;
-    if (!last) { pill.style.display = 'none'; return; }
-    const agoSec = Math.floor((Date.now() - last) / 1000);
-    if (agoSec > 86400) { pill.style.display = 'none'; return; }
-    let agoText;
-    if (agoSec < 60) agoText = agoSec + 's ago';
-    else if (agoSec < 3600) agoText = Math.floor(agoSec / 60) + 'm ago';
-    else agoText = Math.floor(agoSec / 3600) + 'h ago';
-    text.textContent = 'Draft auto-saved ' + agoText;
-    pill.style.display = '';
-  }
-  tick();
-  setInterval(tick, 1000);
-})();
+
 
 // A.9 PR-N — keyboard shortcuts for Trip Designer mode. Fires only when
 // shell mode === 'designing'. Maps:
