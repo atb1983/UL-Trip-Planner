@@ -240,7 +240,6 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
   tester.assert(typeof sandbox.window.AT_JOURNAL_SIDEBAR_TEMPLATE === 'string' && sandbox.window.AT_JOURNAL_SIDEBAR_TEMPLATE.length > 0, 'AT_JOURNAL_SIDEBAR_TEMPLATE exists');
   tester.assert(typeof sandbox.window.AT_CANVAS_TEMPLATE === 'string' && sandbox.window.AT_CANVAS_TEMPLATE.length > 0, 'AT_CANVAS_TEMPLATE exists');
   tester.assertContains(sandbox.window.AT_HEADER_TEMPLATE, 'at-trip-card', 'AT_HEADER has its .at-trip-card root');
-  tester.assertContains(sandbox.window.AT_HEADER_TEMPLATE, 'id="at-btn-back"', 'AT_HEADER has the Back button');
   tester.assertContains(sandbox.window.AT_HEADER_TEMPLATE, 'data-bind="at-trip-title"', 'AT_HEADER has the title bind hook');
   tester.assertContains(sandbox.window.AT_BRIEFING_TEMPLATE, 'at-briefing-grid', 'AT_BRIEFING has its grid');
   tester.assertContains(sandbox.window.AT_JOURNAL_SIDEBAR_TEMPLATE, 'id="at-journal-input"', 'sidebar has the input field');

@@ -71,8 +71,16 @@ var AT_HEADER_TEMPLATE = `
       <div class="sub" data-bind="at-trip-sub">Loading trip state…</div>
     </div>
     <span class="at-trip-state-badge active" data-bind="at-trip-state-badge">⚡ Deployed</span>
-    <div class="quick-acts">
-      <button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back" aria-label="Back to Dashboard">⬅️ Dashboard</button>
+    <div class="at-trip-weather" id="at-header-weather" role="button" tabindex="0" aria-label="Open weather briefing">
+      <span class="wx-ico" aria-hidden="true" data-bind="at-header-wx-icon">⛅</span>
+      <div class="wx-main" style="min-width:0">
+        <div class="wx-temp"><span data-bind="at-header-wx-temp">18</span>°C<span class="lo" data-bind="at-header-wx-lo"> / -2°C</span></div>
+        <div class="wx-desc" data-bind="at-header-wx-desc">Loading conditions…</div>
+        <div class="wx-warn">
+          <span class="at-trip-wx-chip high at-header-wx-chip" data-bind="at-header-wx-wind">💨 — km/h</span>
+          <span class="at-trip-wx-chip med at-header-wx-chip" data-bind="at-header-wx-rain">🌧 —%</span>
+        </div>
+      </div>
     </div>
     <div class="at-trip-more">
       <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More trip actions">⋯</button>
@@ -87,17 +95,6 @@ var AT_HEADER_TEMPLATE = `
     <span class="at-route-pt"><span class="ic" aria-hidden="true">📍</span><span data-bind="at-header-origin">Origin</span><span class="co">Origin</span></span>
     <span class="at-route-arrow" aria-hidden="true">→</span>
     <span class="at-route-pt"><span class="ic" aria-hidden="true">🏁</span><span data-bind="at-header-dest">Destination</span><span class="co">Destination</span></span>
-  </div>
-  <div class="at-trip-weather" id="at-header-weather" role="button" tabindex="0" aria-label="Open weather briefing">
-    <span class="wx-ico" aria-hidden="true" data-bind="at-header-wx-icon">⛅</span>
-    <div class="wx-main" style="min-width:0">
-      <div class="wx-temp"><span data-bind="at-header-wx-temp">18</span>°C<span class="lo" data-bind="at-header-wx-lo"> / -2°C</span></div>
-      <div class="wx-desc" data-bind="at-header-wx-desc">Loading conditions…</div>
-      <div class="wx-warn">
-        <span class="at-trip-wx-chip high at-header-wx-chip" data-bind="at-header-wx-wind">💨 — km/h</span>
-        <span class="at-trip-wx-chip med at-header-wx-chip" data-bind="at-header-wx-rain">🌧 —%</span>
-      </div>
-    </div>
   </div>
   <div class="at-trip-strip">
     <span class="at-chip at-chip-ok"><span class="dot"></span><span data-bind="at-strip-status">Tracker online</span></span>
@@ -317,25 +314,13 @@ var AT_OVERVIEW_TEMPLATE = `
 <section class="ov-hero" id="at-overview" aria-label="Mission status">
   <div class="ov-hero-row">
     <div class="ov-hero-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
-    <div class="ov-hero-text">
-      <div class="ov-hero-title" data-bind="at-ov-title">Mission Active</div>
-      <div class="ov-hero-sub" data-bind="at-ov-sub">4 days · Hiking · Solo</div>
-    </div>
     <div class="ov-hero-right">
       <span class="ov-badge accent" data-bind="at-ov-badge">Planning</span>
       <div class="ov-score-ring" id="at-ov-score" style="--ring-pct:0;--ring-color:#06b6d4" role="img" aria-label="Trip score 0 of 100">
         <span class="rv"><b data-bind="at-ov-score-value">--</b><span class="rl">Score</span></span>
       </div>
     </div>
-  </div>
-  <div class="ov-hero-weather" id="at-ov-weather-block">
-    <span class="ov-hero-wx-icon" aria-hidden="true" data-bind="at-ov-wx-icon">⛅</span>
-    <span class="ov-hero-wx-temp" data-bind="at-ov-wx-temp">--°C</span>
-    <span class="ov-hero-wx-desc" data-bind="at-ov-wx-desc">Loading conditions…</span>
-    <span class="ov-hero-wx-chip high" data-bind="at-ov-wx-wind">💨 -- km/h</span>
-    <span class="ov-hero-wx-chip med" data-bind="at-ov-wx-rain">🌧 --%</span>
-  </div>
-  <!-- Mission stepper: 5-step progress indicator -->
+  </div>  <!-- Mission stepper: 5-step progress indicator -->
   <div class="ov-stepper" id="at-ov-stepper" role="list" aria-label="Trip progress">
     <button type="button" class="ov-hstep" role="listitem" data-at-step="weather">
       <span class="ov-hstep-dot" aria-hidden="true">1</span>
@@ -372,26 +357,7 @@ var AT_OVERVIEW_TEMPLATE = `
         <span class="ov-hstep-v" data-bind="at-ov-step-summary">Pending</span>
       </span>
     </button>
-  </div>
-  <div class="ov-hero-meta">
-    <div class="ov-metric">
-      <div class="ov-metric-label">Duration</div>
-      <div class="ov-metric-value accent" data-bind="at-ov-m-duration">--</div>
-    </div>
-    <div class="ov-metric">
-      <div class="ov-metric-label">Activity</div>
-      <div class="ov-metric-value" data-bind="at-ov-m-activity">--</div>
-    </div>
-    <div class="ov-metric">
-      <div class="ov-metric-label">Crew</div>
-      <div class="ov-metric-value success" data-bind="at-ov-m-crew">--</div>
-    </div>
-    <div class="ov-metric">
-      <div class="ov-metric-label">Forecast</div>
-      <div class="ov-metric-value" data-bind="at-ov-m-forecast">--</div>
-    </div>
-  </div>
-  <button id="at-deploy-btn" class="deploy-btn ov-deploy-btn pre-deploy" type="button">
+  </div>  <button id="at-deploy-btn" class="deploy-btn ov-deploy-btn pre-deploy" type="button">
     <span class="deploy-icon" aria-hidden="true">🚀</span>
     <span class="deploy-label">DEPLOY MISSION</span>
   </button>
@@ -402,11 +368,6 @@ var AT_OVERVIEW_TEMPLATE = `
     </div>
     <span class="warn-count"><span class="high" data-bind="at-ov-warn-high">0</span> · <span class="med" data-bind="at-ov-warn-med">0</span></span>
     <span class="warn-arrow" aria-hidden="true">Review →</span>
-  </div>
-  <!-- Overview quick-note input (mockup :2248) -->
-  <div class="ov-note-row" style="margin-top: 12px;">
-    <input type="text" id="ov-note-input" class="ov-note-input" aria-label="Add a note to your trip journal" placeholder="💭 Jot a quick note…" />
-    <button type="button" class="ov-note-btn" id="ov-note-add-btn">＋ Add</button>
   </div>
 </section>
 `;
@@ -580,6 +541,28 @@ function atReadTripDraft() {
     }
   } catch (_) { /* malformed JSON — fall through */ }
   return null;
+}
+
+// ── Centralised location display helper ───────────────────────────────
+// Used everywhere a location string is shown to the user (header route,
+// overview title, briefing cards). If the value looks like raw GPS
+// coords it is shortened to 2 decimal places; otherwise the name is
+// returned as-is. Falls back to `fallback` when the value is empty.
+function atFormatLocation(value, fallback) {
+  if (!value) return fallback || '';
+  var s = String(value).trim();
+  if (!s) return fallback || '';
+  // Detect raw lat,lon — shorten to 2 decimal places for display.
+  var coordMatch = s.match(/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/);
+  if (coordMatch) {
+    var lat = parseFloat(coordMatch[1]);
+    var lon = parseFloat(coordMatch[2]);
+    if (!isNaN(lat) && !isNaN(lon)) {
+      return lat.toFixed(2) + ', ' + lon.toFixed(2);
+    }
+  }
+  // Named location — return as-is.
+  return s;
 }
 
 // Seasonal lookup — rough sunrise/sunset (Northern hemisphere). Pairs of
@@ -1196,26 +1179,13 @@ function atHydrateOverview(canvas, draft) {
   // Guard: partial drafts (tests pass minimal objects) — tolerate missing fields.
   if (!draft.origin && !draft.activity && !draft.crew) return;
   // Title: "Mt Whitney · Aug 14–17 · 4 days"
-  var originName = draft.origin || 'Adventure';
+  var originName = atFormatLocation(draft.origin, 'Adventure');
   var durationDays = (typeof draft.durationDays === 'number') ? draft.durationDays : 1;
   var titleStr = originName + ' · ' + durationDays + ' ' + (durationDays === 1 ? 'day' : 'days');
-  atSetBind(canvas, 'at-ov-title', titleStr);
   // Icon — derive from activity.
   var activityIcons = { walk: '🚶', hike: '🏔️', run: '🏃', cycle: '🚴' };
   var ovIcon = (draft.activity && activityIcons[draft.activity]) ? activityIcons[draft.activity] : '🏔️';
   atSetBind(canvas, 'at-ov-icon', ovIcon);
-  // Sub line: route info + trip stats condensed into one line.
-  var subParts = [];
-  if (draft.origin) {
-    var routeStr = draft.origin;
-    if (draft.destination) routeStr += ' → ' + draft.destination;
-    subParts.push(routeStr);
-  }
-  subParts.push(durationDays + ' ' + (durationDays === 1 ? 'day' : 'days'));
-  var activityForSub = draft.activity || 'hike';
-  if (activityForSub === 'custom' && draft.customActivityName) activityForSub = draft.customActivityName;
-  subParts.push(activityForSub.charAt(0).toUpperCase() + activityForSub.slice(1));
-  atSetBind(canvas, 'at-ov-sub', subParts.join(' · '));
   // Badge: dynamic trip state (AT-3 — derived from deployment status).
   var tripState = atDeriveTripState();
   var badge = atTripStateBadge(tripState);
@@ -1241,19 +1211,6 @@ function atHydrateOverview(canvas, draft) {
   var rain = (draft.forecastSource === 'mock') ? 10 : 30;
   var wxIcons = { low: '☀️', mod: '⛅', high: '🌬️' };
   var wxIcon = wxIcons[intensity] || '⛅';
-  atSetBind(canvas, 'at-ov-wx-icon', wxIcon);
-  atSetBind(canvas, 'at-ov-wx-temp', temp + '°C');
-  atSetBind(canvas, 'at-ov-wx-desc', intensity === 'high' ? 'Challenging conditions' : (intensity === 'low' ? 'Mild conditions' : 'Moderate conditions'));
-  atSetBind(canvas, 'at-ov-wx-wind', '💨 ' + wind + ' km/h');
-  atSetBind(canvas, 'at-ov-wx-rain', '🌧 ' + rain + '%');
-  // Metrics
-  atSetBind(canvas, 'at-ov-m-duration', durationDays + ' ' + (durationDays === 1 ? 'day' : 'days'));
-  var activityLabel = draft.activity || 'hike';
-  if (activityLabel === 'custom' && draft.customActivityName) activityLabel = draft.customActivityName;
-  atSetBind(canvas, 'at-ov-m-activity', activityLabel.charAt(0).toUpperCase() + activityLabel.slice(1));
-  var crewLabel = draft.crew || 'solo';
-  atSetBind(canvas, 'at-ov-m-crew', crewLabel.charAt(0).toUpperCase() + crewLabel.slice(1));
-  atSetBind(canvas, 'at-ov-m-forecast', (draft.forecastSource === 'live' ? '📡 Live' : '🧪 Mock'));
   // AT-7 preview: populate warning teaser from advisory data.
   try {
     var advisories = atDeriveAdvisories(draft);
@@ -2752,14 +2709,6 @@ function globalActiveTripOnModeChange(mode) {
   atHydrateBriefingCards(canvas);
   atWireBriefingCardHandlers(canvas);
   // Wire the Back-to-Dashboard button.
-  const back = canvas.querySelector('#at-btn-back');
-  if (back && typeof back.addEventListener === 'function') {
-    back.addEventListener('click', function () {
-      if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-        try { window.globalShellMode.set('dashboard'); } catch (_) {}
-      }
-    });
-  }
   // Wire the more menu (⋯) dropdown in the trip header.
   atWireHeaderMore(canvas);
   // Wire the header weather block click → expand Weather card.
@@ -2772,22 +2721,6 @@ function globalActiveTripOnModeChange(mode) {
   // Deploy button: hydrate state + wire click.
   atHydrateDeployBtn(canvas);
   atWireDeployBtn(canvas);
-  // Wire overview quick-note input (Enter key + Add button).
-  var noteInput = canvas.querySelector('#ov-note-input');
-  var noteBtn = canvas.querySelector('#ov-note-add-btn');
-  if (noteInput) {
-    noteInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        window.globalQuickAddNote();
-      }
-    });
-  }
-  if (noteBtn) {
-    noteBtn.addEventListener('click', function () {
-      window.globalQuickAddNote();
-    });
-  }
   // Focus grid cards — mounted via WidgetRegistry dispatch with state profiles.
   if (typeof window.WidgetRegistry === 'object' &&
       typeof window.WidgetRegistry.mountSlots === 'function') {
@@ -2880,9 +2813,9 @@ function atHydrateHeaderFromDraft(canvas) {
       ? 'Live' : (draft.forecastSource === 'mock' ? 'Mock' : '—');
     if (statusEl) statusEl.textContent = 'Tracker online';
     // ── New: Route pills (origin → destination) ───────────────────
-    atSetBind(canvas, 'at-header-origin', draft.origin || 'Origin');
+    atSetBind(canvas, 'at-header-origin', atFormatLocation(draft.origin, 'Origin'));
     if (draft.destination) {
-      atSetBind(canvas, 'at-header-dest', draft.destination);
+      atSetBind(canvas, 'at-header-dest', atFormatLocation(draft.destination, ''));
     }
     // ── New: Header weather block ──────────────────────────────────
     var intensity = draft.intensity || 'mod';
@@ -2961,16 +2894,9 @@ function atGetLocale() {
 // Accepts text + optional mood, saves to the journal notes store, and
 // shows a confirmation toast. Exposed as window.globalQuickAddNote(text, mood?).
 function globalQuickAddNote(text, mood) {
-  // Support no-args mode: read from #ov-note-input DOM element.
+  // Require text argument (no-args fallback was removed with the overview note-row).
   if (!text || typeof text !== 'string') {
-    var input = document.getElementById('ov-note-input');
-    if (input) {
-      text = input.value;
-      if (!text || !text.trim()) return;
-      input.value = '';
-    } else {
-      return;
-    }
+    return;
   }
   if (!text || typeof text !== 'string' || !text.trim()) return;
   try {

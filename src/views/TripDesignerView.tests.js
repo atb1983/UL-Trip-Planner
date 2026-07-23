@@ -158,7 +158,7 @@ function buildMockCanvas() {
         pushAll(re, function (m) { return 'data-forecast="' + m[1] + '"'; });
       } else if (/^#td-presets\s+\.td-preset$/.test(selector)) {
         // Mirrors the data-activity / data-crew / data-forecast branches above — each chip ID becomes its own cache key, so 5 chips yield 5 distinct mock nodes (and the `class="td-presets"` wrapper is correctly excluded since it has no data-preset attribute).
-        const re = /data-preset="(dayhike|weekend|backcountry|thruhike|ai|custom)"/g;
+        const re = /data-preset="(dayhike|quickfix|weekend|backcountry|thruhike|ai|custom)"/g;
         pushAll(re, function (m) { return 'data-preset="' + m[1] + '"'; });
       } else if (/^#td-strip\s+\.td-chip$/.test(selector)) {
         const re = /class="td-chip[^"]*"/g;
