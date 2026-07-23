@@ -57,7 +57,7 @@ var HEADER_TEMPLATE = `
   <span class="draft-pill" id="td-draft-pill" hidden aria-hidden="true"><span aria-hidden="true">📝</span> <span id="td-draft-pill-text" data-i18n="designer.header.draftSaved">Draft saved</span></span>
   <div class="row1">
     <div class="peak" aria-hidden="true">🗺️</div>
-    <div style="flex: 1; min-width: 0;">
+    <div class="td-header-content">
       <h1 id="td-title" data-i18n="designer.header.title">PLAN YOUR NEXT ADVENTURE</h1>
       <div class="sub">
         <span data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</span>
@@ -257,17 +257,17 @@ var WHO_TEMPLATE = `
       <input type="datetime-local" id="td-panel-start" class="td-form-input">
 
       <label class="td-field-label">Duration</label>
-      <div class="td-slider-row" style="display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px;">
+      <div class="td-slider-row">
         <span id="td-panel-duration-val" class="td-duration-val">4d</span>
         <span id="td-panel-duration-lbl" class="td-duration-lbl">Multi-Day Trek</span>
       </div>
-      <div id="td-panel-slider" class="td-slider" role="slider" aria-valuemin="1" aria-valuemax="14" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0" style="position: relative; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; cursor: pointer; margin-bottom: 8px;">
-        <div class="fill" id="td-panel-slider-fill" style="position: absolute; height: 100%; background: var(--accent, #06b6d4); border-radius: 4px; width: 23%;"></div>
-        <div class="thumb" id="td-panel-slider-thumb" style="position: absolute; top: -6px; width: 20px; height: 20px; background: #fff; border-radius: 50%; box-shadow: 0 2px 8px rgba(0,0,0,0.4); left: 23%;"></div>
+      <div id="td-panel-slider" class="td-slider" role="slider" aria-valuemin="1" aria-valuemax="14" aria-valuenow="4" aria-label="Trip duration in days" tabindex="0">
+        <div class="fill" id="td-panel-slider-fill" style="width: 23%;"></div>
+        <div class="thumb" id="td-panel-slider-thumb" style="left: 23%;"></div>
       </div>
 
       <label class="td-field-label">Quick presets</label>
-      <div class="td-preset-chips" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px;">
+      <div class="td-preset-chips">
         <button type="button" class="td-preset-chip" data-days="1">Day Trip</button>
         <button type="button" class="td-preset-chip" data-days="2">Weekend</button>
         <button type="button" class="td-preset-chip" data-days="3">3-Day</button>
@@ -279,7 +279,7 @@ var WHO_TEMPLATE = `
       <div id="td-panel-daylight" class="td-timing-daylight">
         <div>☀️ Sunrise <span data-bind="daylight-sunrise">\u2014</span></div>
         <div>🌇 Sunset <span data-bind="daylight-sunset">\u2014</span></div>
-        <div style="grid-column: 1 / -1;">☀️ <span data-bind="daylight-duration">\u2014</span></div>
+        <div class="td-daylight-full">☀️ <span data-bind="daylight-duration">\u2014</span></div>
       </div>
     </div>
   </aside>
@@ -324,31 +324,31 @@ var SUMMARY_TEMPLATE = `
   <div class="td-insp-summary" id="td-insp-summary">
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">📍</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Origin</span></span>
-      <span class="sr-status" data-bind="insp-sum-origin" style="color: var(--text-tertiary, #64748b);">Pending</span>
+      <span class="sr-status" data-bind="insp-sum-origin">Pending</span>
     </div>
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">Destination</span></span>
-      <span class="sr-status" data-bind="insp-sum-dest" style="color: var(--text-tertiary, #64748b);">Optional</span>
+      <span class="sr-status" data-bind="insp-sum-dest">Optional</span>
     </div>
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
-      <span class="sr-status" data-bind="insp-sum-distance" style="color: var(--text-tertiary, #64748b);">Pending</span>
+      <span class="sr-status" data-bind="insp-sum-distance">Pending</span>
     </div>
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
-      <span class="sr-status" data-bind="insp-sum-activity" style="color: var(--text-tertiary, #64748b);">Pending</span>
+      <span class="sr-status" data-bind="insp-sum-activity">Pending</span>
     </div>
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">👤</span><span class="sr-name" data-i18n="designer.insp.summary.crew">Crew</span></span>
-      <span class="sr-status" data-bind="insp-sum-crew" style="color: var(--text-tertiary, #64748b);">Pending</span>
+      <span class="sr-status" data-bind="insp-sum-crew">Pending</span>
     </div>
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">📅</span><span class="sr-name" data-i18n="designer.insp.summary.start">Start</span></span>
-      <span class="sr-status" data-bind="insp-sum-start" style="color: var(--text-tertiary, #64748b);">Pending</span>
+      <span class="sr-status" data-bind="insp-sum-start">Pending</span>
     </div>
     <div class="td-insp-summary-row incomplete">
       <span class="sr-l"><span class="sr-ico">⏱</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
-      <span class="sr-status" data-bind="insp-sum-duration" style="color: var(--text-tertiary, #64748b);">Pending</span>
+      <span class="sr-status" data-bind="insp-sum-duration">Pending</span>
     </div>
   </div>
 </div>
@@ -382,11 +382,11 @@ var FORECAST_GLANCE_TEMPLATE = `
     </div>
     <div class="td-insp-fc-cell">
       <div class="fc-k" data-i18n="designer.insp.forecast.sunrise">Sunrise</div>
-      <div class="fc-v" data-bind="insp-fc-sunrise" style="font-size: 13px;">—</div>
+      <div class="fc-v fc-v-sm" data-bind="insp-fc-sunrise">—</div>
     </div>
     <div class="td-insp-fc-cell">
       <div class="fc-k" data-i18n="designer.insp.forecast.sunset">Sunset</div>
-      <div class="fc-v" data-bind="insp-fc-sunset" style="font-size: 13px;">—</div>
+      <div class="fc-v fc-v-sm" data-bind="insp-fc-sunset">—</div>
     </div>
   </div>
 </div>
@@ -401,7 +401,7 @@ var WEIGHT_TEMPLATE = `
     </div>
     <span class="ic accent" data-bind="insp-wt-val">— kg</span>
   </div>
-  <div style="font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.5;" data-bind="insp-wt-text">Fill your trip profile to see an estimate.</div>
+  <div class="td-insp-weight-text" data-bind="insp-wt-text">Fill your trip profile to see an estimate.</div>
   <div class="td-insp-wt-bar">
     <div class="fill" data-bind="insp-wt-bar-fill" style="width: 100%;"></div>
   </div>
@@ -489,11 +489,11 @@ var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
     </div>
     <div class="td-insp-summary-row incomplete" data-field="destination">
       <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">Destination</span></span>
-      <span class="sr-status" data-bind="canvas-summary-dest" data-i18n="designer.insp.summary.optional" style="color: var(--td-text-tertiary);">Optional</span>
+      <span class="sr-status" data-bind="canvas-summary-dest" data-i18n="designer.insp.summary.optional">Optional</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="distance">
       <span class="sr-l"><span class="sr-ico" aria-hidden="true">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
-      <span class="sr-val" data-bind="canvas-summary-distance" data-i18n="designer.insp.summary.pending" style="color: var(--td-text-tertiary);">Pending</span>
+      <span class="sr-val" data-bind="canvas-summary-distance" data-i18n="designer.insp.summary.pending">Pending</span>
     </div>
     <div class="td-insp-summary-row incomplete" data-field="activity">
       <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
@@ -527,7 +527,7 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
       <span class="emoji" aria-hidden="true">☀️</span>
       <span class="title" data-i18n="designer.env.title">Conditions Preview</span>
     </div>
-    <span class="ic" data-bind="env-date-label" style="color: var(--td-text-tertiary);">—</span>
+    <span class="ic ic-muted" data-bind="env-date-label">—</span>
   </div>
   <div class="td-env-grid">
     <div class="td-env-row">
@@ -892,6 +892,15 @@ function tdRefreshDraftPill(canvasEl) {
     return;
   }
 
+  // Only show the pill if triggered by an actual save, not on initial mount.
+  var wasJustSaved = !!window.__tdDraftJustSaved;
+  window.__tdDraftJustSaved = false;
+  if (!wasJustSaved) {
+    pill.hidden = true;
+    pill.setAttribute('aria-hidden', 'true');
+    return;
+  }
+
   var parts = [];
 
   // Activity — bold the activity name
@@ -945,14 +954,31 @@ let _tdInspectorTimer = null;
 var INSPECTOR_DEBOUNCE_MS = 250;
 
 /**
- * Initialize (or read) the form state singleton on window. Returns the
- * same object reference across calls so the rail + persistence share it.
- * @returns {object}
+ * P1 PR-N — Minimal reactive state store for the Trip Designer form.
+ * Wraps window.__tripDesignerState in a Proxy so every property write
+ * fires change listeners — eliminating the need to manually call refresh
+ * after every mutation. The Proxy only intercepts `set` operations
+ * (property assignments like `state.origin = '...'`). Direct reads via
+ * `state.origin` and bulk operations like `.push()` on arrays are NOT
+ * intercepted, so array-level mutations (rare: only in the reverse-geocode
+ * callback for extra destinations) still need an explicit refresh call.
+ *
+ * API:
+ *   tdStateStore.get()       — returns the current state Proxy 
+ *   tdStateStore.set(k, v)   — sets state[k] = v, emits 'change'
+ *   tdStateStore.batch(obj)  — Object.assign(state, obj), emits 'change' once
+ *   tdStateStore.reset()     — clears all fields to defaults, emits 'change'
+ *   tdStateStore.onChange(fn) — subscribe; returns an unsubscribe function
+ *   tdStateStore.off(fn)     — unsubscribe
  */
-function tdGetState() {
-  if (typeof window === 'undefined') return {};
-  if (!window.__tripDesignerState) {
-    window.__tripDesignerState = {
+function _createTdStateStore() {
+  var _listeners = [];
+  var _raw = null;
+  var _proxy = null;  // cached Proxy instance, reused across get() calls
+
+  function _ensureInitialized() {
+    if (_raw) return;
+    _raw = {
       origin: '',
       destination: '',
       activity: '',
@@ -963,8 +989,111 @@ function tdGetState() {
       forecastSource: '',
       completeFields: {},
     };
+    // Preserve backward compat: legacy code that reads
+    // window.__tripDesignerState directly (not through tdGetState())
+    // can still access the data. The Proxy wraps _raw, so mutations
+    // through tdGetState() fire change events; direct writes to
+    // window.__tripDesignerState bypass the Proxy but the raw data
+    // is shared so both paths read/write the same underlying object.
+    if (typeof window !== 'undefined') {
+      window.__tripDesignerState = _raw;
+    }
   }
-  return window.__tripDesignerState;
+
+  function _emit() {
+    for (var i = 0; i < _listeners.length; i++) {
+      try { _listeners[i](_raw); } catch (_) { /* best-effort */ }
+    }
+  }
+
+  // Proxy handler — intercepts every `state.xxx = yyy` assignment so
+  // existing code using `var state = tdGetState(); state.origin = '...'`
+  // fires change listeners without any refactoring. Mutations go through
+  // the raw object (_raw) directly; the Proxy is the interception layer.
+  var _handler = {
+    set: function (target, key, value) {
+      target[key] = value;
+      _emit();
+      return true;
+    },
+    deleteProperty: function (target, key) {
+      delete target[key];
+      _emit();
+      return true;
+    },
+  };
+
+  var store = {
+    get: function () {
+      _ensureInitialized();
+      // Return the cached Proxy, or create one. Caching ensures that
+      // existing code holding a reference from a previous tdGetState()
+      // call still gets mutation notifications (every set goes through
+      // the same Proxy instance).
+      if (_proxy) return _proxy;
+      _proxy = new Proxy(_raw, _handler);
+      return _proxy;
+    },
+    set: function (key, value) {
+      _ensureInitialized();
+      _raw[key] = value;
+      _emit();
+    },
+    batch: function (updates) {
+      _ensureInitialized();
+      for (var k in updates) {
+        if (Object.prototype.hasOwnProperty.call(updates, k)) {
+          _raw[k] = updates[k];  // direct write, bypasses Proxy → no intermediate emissions
+        }
+      }
+      _emit();  // single emission after all updates
+    },
+    reset: function () {
+      _raw = null;
+      _proxy = null;  // drop stale Proxy so next get() creates a fresh one
+      _ensureInitialized();
+      _emit();
+    },
+    onChange: function (fn) {
+      if (typeof fn !== 'function') return function () {};
+      _listeners.push(fn);
+      return function () {
+        var idx = _listeners.indexOf(fn);
+        if (idx >= 0) _listeners.splice(idx, 1);
+      };
+    },
+    off: function (fn) {
+      var idx = _listeners.indexOf(fn);
+      if (idx >= 0) _listeners.splice(idx, 1);
+    },
+  };
+
+  // Expose on window so other modules (tests, rail, ActiveTripView)
+  // can subscribe to state changes without coupling to this module.
+  if (typeof window !== 'undefined') {
+    window.tdStateStore = store;
+  }
+
+  return store;
+}
+
+var tdStateStore = _createTdStateStore();
+
+/**
+ * Backward-compatible accessor: returns the state object wrapped in a
+ * Proxy so existing `state.xxx = yyy` mutations (used extensively across
+ * the 55+ functions in this file) automatically fire change listeners
+ * without any refactoring of call sites.
+ *
+ * The Proxy intercepts set/deleteProperty operations and emits change
+ * events. Sub-object mutations (e.g. `state.destinations[0] = ...` and
+ * `state.completeFields.foo = true`) are NOT proxied — those should use
+ * tdStateStore.batch() or tdStateStore.set() for explicit notification.
+ *
+ * @returns {object}
+ */
+function tdGetState() {
+  return tdStateStore.get();
 }
 
 // Defensive i18n resolver — mirrors DashboardView.applyI18n's flat-regex
@@ -1086,6 +1215,14 @@ function globalMountTripDesignerView(canvasEl, props) {
     state.crew = 'solo';
     tdRenderCrewMembers(canvasEl);
   }
+
+  // Subscribe to state changes for auto-refresh. Unsubscribe on unmount.
+  var _unsub = tdStateStore.onChange(function () {
+    tdScheduleInspectorRefresh(canvasEl);
+    tdRefreshTripPreview(canvasEl, tdGetState());
+    tdRefreshCompletion(canvasEl, tdGetState());
+  });
+  canvasEl._tdStateUnsub = _unsub;
 
   // Wire all interactive controls.
   tdWireHeader(canvasEl);
@@ -1215,6 +1352,7 @@ function tdWireHeader(canvasEl) {
           };
           window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
           // PR-TD.4: Show draft pill after save with descriptive content.
+          window.__tdDraftJustSaved = true;
           tdRefreshDraftPill(canvasEl);
         } catch (_) { /* quota exceeded — non-critical */ }
       }
@@ -1586,7 +1724,7 @@ function tdHandlePickerSearch(canvasEl) {
         .then(function (name) {
           var html = name && typeof name === 'string'
             ? '<div class="td-picker-result-item" data-place="' + tdEscapeHtml(name) + '">📍 ' + tdEscapeHtml(name) + '</div>'
-            : '<div class="td-picker-result-item" data-place="' + tdEscapeHtml(q) + '">📍 ' + tdEscapeHtml(q) + ' <span style="font-size:10px;opacity:0.6;">(no match — use as typed)</span></div>';
+            : '<div class="td-picker-result-item" data-place="' + tdEscapeHtml(q) + '">📍 ' + tdEscapeHtml(q) + ' <span class="td-small-muted">(no match — use as typed)</span></div>';
           results.innerHTML = html;
           tdWirePickerItems(canvasEl, _tdPickerField);
         })
@@ -1602,22 +1740,28 @@ function tdHandlePickerSearch(canvasEl) {
 }
 
 /** Wire the picker panel's close buttons, backdrop, search, accordion, and action buttons. */
-function tdWirePickerPanel(canvasEl) {
-  if (!canvasEl) return;
+/* ── P2 — Extracted sub-handlers from tdWirePickerPanel ─────────── */
+function tdWirePickerClose() {
   var backdrop = document.getElementById('td-picker-backdrop');
   var closeBtn = document.getElementById('td-picker-close');
   var backBtn = document.getElementById('td-picker-back');
   if (backdrop) backdrop.addEventListener('click', tdCloseLocationPicker);
   if (closeBtn) closeBtn.addEventListener('click', tdCloseLocationPicker);
   if (backBtn) backBtn.addEventListener('click', tdCloseLocationPicker);
+  // Escape key closes the panel.
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && _tdPickerField) tdCloseLocationPicker();
+  });
+}
 
-  // Search input.
+function tdWirePickerSearch(canvasEl) {
   var searchInput = document.getElementById('td-picker-search');
   if (searchInput) {
     searchInput.addEventListener('input', function () { tdHandlePickerSearch(canvasEl); });
   }
+}
 
-  // Accordion toggles.
+function tdWirePickerAccordions() {
   var favSect = document.getElementById('td-picker-sect-favs');
   var favBody = document.getElementById('td-picker-sect-favs-body');
   if (favSect && favBody) {
@@ -1636,8 +1780,9 @@ function tdWirePickerPanel(canvasEl) {
       discSect.setAttribute('aria-expanded', String(!isOpen));
     });
   }
+}
 
-  // Action buttons.
+function tdWirePickerActions(canvasEl) {
   var gpsBtn = document.getElementById('td-picker-gps');
   if (gpsBtn) {
     gpsBtn.addEventListener('click', function () {
@@ -1658,11 +1803,14 @@ function tdWirePickerPanel(canvasEl) {
       tdValidateCurrentPill(canvasEl);
     });
   }
+}
 
-  // Escape key closes the panel.
-  document.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Escape' && _tdPickerField) tdCloseLocationPicker();
-  });
+function tdWirePickerPanel(canvasEl) {
+  if (!canvasEl) return;
+  tdWirePickerClose();
+  tdWirePickerSearch(canvasEl);
+  tdWirePickerAccordions();
+  tdWirePickerActions(canvasEl);
 }
 
 /** Validate the current pill value via reverse geocode, show toast. */
@@ -1759,10 +1907,8 @@ function tdRenumberExtraDestinations(canvasEl) {
   }
   if (state) state.destinations = newDests;
 }
-function tdWireWhere(canvasEl) {
-  if (!canvasEl) return;
-
-  // Pill click — open the location picker panel for the selected field.
+/* ── P2 — Extracted sub-handlers from tdWireWhere ──────────────── */
+function tdWireLocationPills(canvasEl) {
   var pills = canvasEl.querySelectorAll('.td-location-pill[data-field]');
   for (var i = 0; i < pills.length; i++) {
     (function (pill) {
@@ -1779,35 +1925,43 @@ function tdWireWhere(canvasEl) {
       });
     })(pills[i]);
   }
-
   // Render initial pill state from any pre-populated values.
   tdRenderLocationPills(canvasEl, tdGetState());
+}
 
-  // Wire the "+ Add another stop" button for multiple destinations.
+function tdWireAddStop(canvasEl) {
   var addStopBtn = canvasEl.querySelector('#td-add-stop');
   if (addStopBtn) {
     addStopBtn.addEventListener('click', function () {
       tdAddExtraDestination(canvasEl);
     });
   }
+}
 
-  // Auto-detect origin from user's saved home location.
+function tdAutoDetectOrigin(canvasEl) {
+  if (!canvasEl) return;
   var state = tdGetState();
-  if (!state.origin) {
-    var userLocName = (typeof window !== 'undefined' && window.__userLastLocationName) || '';
-    if (!userLocName && typeof window !== 'undefined' && window.userLocationName) userLocName = window.userLocationName;
-    if (!userLocName && typeof localStorage !== 'undefined') {
-      try { userLocName = localStorage.getItem('ul_user_location_name') || ''; } catch (_) {}
-    }
-    var userLocCoords = '';
-    if (!userLocName && typeof localStorage !== 'undefined') {
-      try { userLocCoords = localStorage.getItem('ul_user_location') || ''; } catch (_) {}
-    }
-    var userLoc = userLocName || userLocCoords;
-    if (userLoc) {
-      tdSetField(canvasEl, 'origin', userLoc);
-    }
+  if (state.origin) return;
+  var userLocName = (typeof window !== 'undefined' && window.__userLastLocationName) || '';
+  if (!userLocName && typeof window !== 'undefined' && window.userLocationName) userLocName = window.userLocationName;
+  if (!userLocName && typeof localStorage !== 'undefined') {
+    try { userLocName = localStorage.getItem('ul_user_location_name') || ''; } catch (_) {}
   }
+  var userLocCoords = '';
+  if (!userLocName && typeof localStorage !== 'undefined') {
+    try { userLocCoords = localStorage.getItem('ul_user_location') || ''; } catch (_) {}
+  }
+  var userLoc = userLocName || userLocCoords;
+  if (userLoc) {
+    tdSetField(canvasEl, 'origin', userLoc);
+  }
+}
+
+function tdWireWhere(canvasEl) {
+  if (!canvasEl) return;
+  tdWireLocationPills(canvasEl);
+  tdWireAddStop(canvasEl);
+  tdAutoDetectOrigin(canvasEl);
 }
 
 // ─── Location picker panel ──────────────────────────────────────────────
@@ -2641,6 +2795,10 @@ function tdBuildTripPreview(state) {
       if (!isNaN(d.getTime())) {
         var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         parts.push('starting <span class="tp-accent">' + months[d.getMonth()] + ' ' + d.getDate() + '</span>');
+        var rel = tdRelativeStart(state.startDate);
+        if (rel && rel !== '\u2014') {
+          parts.push('<span class="tp-rel">\u00b7 ' + tdEscapeHtml(rel) + '</span>');
+        }
       }
     } catch (_) { /* best-effort */ }
   }
@@ -3107,9 +3265,8 @@ function tdRefreshInspector(canvasEl) {
   // inspector slot isn't mounted.
   if (inspRoot) {
     tdRefreshTripSummary(inspRoot, state, 'insp-sum-');
-    // Summary counter pill.
-    var complete = tdRequiredComplete(state);
-    tdInspSetText(inspRoot, 'insp-summary-counter', complete + '/' + tdGetActiveRequiredFields().length + ' required');
+    // Summary counter pill is already set inside tdRefreshTripSummary
+    // (which computes the same counter via the prefix-derived key).
   }
 
   // NOTE: canvas-side mirror is NOT called here because this function
@@ -4137,6 +4294,11 @@ function tdSaveAsPreset(canvasEl) {
 
 function globalUnmountTripDesignerView(canvasEl) {
   if (!canvasEl) return;
+  // Unsubscribe state change listener.
+  if (canvasEl._tdStateUnsub) {
+    try { canvasEl._tdStateUnsub(); } catch (_) {}
+    canvasEl._tdStateUnsub = null;
+  }
   canvasEl.innerHTML = '';
   // T.8/T.9: destroy Leaflet map instances before clearing DOM.
   try {
@@ -4151,13 +4313,8 @@ function globalUnmountTripDesignerView(canvasEl) {
   } catch (_) {}
   // P3.2: Close the inspector when the view unmounts.
   tdInspectorClose();
-  // Clear shared state so tdRestoreLastPreset can detect a fresh mount
-  // and restore the last-used preset. Without this, stale state from a
-  // previous preset application (e.g. activity='walk', crew='solo')
-  // fools the pristine check into thinking a draft was loaded.
-  if (typeof window !== 'undefined') {
-    try { delete window.__tripDesignerState; } catch (_) { window.__tripDesignerState = null; }
-  }
+  // Clear shared state via the store (resets _raw, drops stale Proxy).
+  try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
 }
 
 // ─── Auto-registration ──────────────────────────────────────────────────────
