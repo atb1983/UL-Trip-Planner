@@ -247,7 +247,7 @@
         <div class="logs-search-wrapper">
           <div class="logs-search-input-wrap">
             <span class="logs-search-icon" aria-hidden="true">🔍</span>
-            <input type="text" id="logs-search-input" class="logs-search-input" placeholder="Search by location, notes, or gear..." aria-label="Search past trip logs" oninput="window.globalFilterTripLogs(this.value); window.globalToggleSearchClear(this.value);">
+            <input type="text" id="logs-search-input" class="logs-search-input search-input-canonical" placeholder="Search by location, notes, or gear..." aria-label="Search past trip logs" oninput="window.globalFilterTripLogs(this.value); window.globalToggleSearchClear(this.value);">
             <button id="logs-search-clear" class="logs-search-clear hidden" type="button" aria-label="Clear search" onclick="window.globalClearLogSearch()">&times;</button>
           </div>
           <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()" aria-label="Sort past trip logs">

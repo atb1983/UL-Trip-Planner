@@ -266,7 +266,7 @@
       // 3. Search Bar & Horizontal Category Chips
       html += '<div style="position:relative;margin-bottom:12px;">'
         + '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
-        + '<input type="text" id="gc-panel-search" placeholder="Search gear inventory by name, brand, or category…" style="width:100%;padding:7px 28px 7px 32px;background:var(--surface-card,rgba(255,255,255,0.04));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:12px;outline:none;font-family:inherit;" />'
+        + '<input type="text" id="gc-panel-search" placeholder="Search gear inventory by name, brand, or category…" class="search-input-canonical" />'
         + '</div>';
 
       if (catList.length) {

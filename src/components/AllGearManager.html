@@ -1707,14 +1707,15 @@
   .agm-search-input {
     width: 100% !important;
     height: 40px !important;
-    background: rgba(15, 22, 36, 0.7) !important;
-    border: 2px solid var(--color-border) !important;
-    border-radius: 12px !important;
-    padding: 0 16px 0 40px !important;
-    color: var(--color-text) !important;
+    background: var(--surface, rgba(15, 22, 36, 0.7)) !important;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12)) !important;
+    border-radius: var(--radius, 12px) !important;
+    padding: 14px 40px 14px 36px !important;
+    color: var(--text-primary, #f8fafc) !important;
     font-size: 14px !important;
-    font-family: var(--font-body) !important;
-    transition: all 0.2s ease !important;
+    font-weight: 600 !important;
+    font-family: inherit !important;
+    transition: border-color 0.15s, box-shadow 0.15s !important;
     outline: none !important;
     box-sizing: border-box !important;
     margin: 0 !important;
@@ -1722,13 +1723,13 @@
   }
 
   .agm-search-input:focus {
-    border-color: var(--color-accent) !important;
-    background: rgba(15, 22, 36, 0.95) !important;
-    box-shadow: 0 0 0 4px hsla(210, 80%, 60%, 0.15) !important;
+    border-color: rgba(6, 182, 212, 0.55) !important;
+    background: var(--surface, rgba(15, 22, 36, 0.95)) !important;
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15) !important;
   }
 
   .agm-search-input::placeholder {
-    color: var(--color-text-muted) !important;
+    color: var(--text-tertiary, #64748b) !important;
   }
 
   .agm-stats-wrap {

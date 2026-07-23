@@ -237,6 +237,17 @@ function _notificationsConfigBuildBodyHtml() {
 
 function notificationsConfigPanelMount(slotEl) {
   if (!slotEl) return;
+  // Plugin-level gate: if the notifications plugin is disabled, show a
+  // disabled message instead of the config UI.
+  var notificationsPluginEnabled = true;
+  try { notificationsPluginEnabled = localStorage.getItem('plugin_notifications') !== 'false'; } catch (_) {}
+  if (!notificationsPluginEnabled) {
+    slotEl.innerHTML = '<div class="notif-cfg" style="padding: 12px 16px; color: var(--text-secondary, #94a3b8);">'
+      + '<div style="font-size: 14px; font-weight: 700; margin-bottom: 8px;">🔒 Notifications Disabled</div>'
+      + '<div style="font-size: 11px; line-height: 1.5;">Enable the Notifications plugin in Preferences to configure alerts.</div>'
+      + '</div>';
+    return;
+  }
   slotEl.innerHTML = _notificationsConfigBuildBodyHtml();
 
   var sub = slotEl.querySelector('.notif-cfg-sub');

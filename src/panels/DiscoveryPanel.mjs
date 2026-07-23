@@ -214,7 +214,7 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
     html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;">'
       +   '<div style="position:relative;flex:1;min-width:180px;">'
       +     '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
-      +     '<input type="text" id="disc-panel-search" placeholder="Search discovery feed by location, peak, lake…" style="width:100%;padding:7px 28px 7px 32px;background:var(--surface-card,rgba(255,255,255,0.04));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:12px;outline:none;font-family:inherit;" />'
+      +     '<input type="text" id="disc-panel-search" placeholder="Search discovery feed by location, peak, lake…" class="search-input-canonical" />'
       +   '</div>'
       +   '<select id="disc-radius-select" style="padding:6px 10px;background:var(--glass,rgba(15,23,42,0.85));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;flex-shrink:0;font-family:inherit;">';
     for (var r = 0; r < radii.length; r++) {

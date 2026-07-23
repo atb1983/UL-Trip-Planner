@@ -866,7 +866,7 @@ async function runTests() {
     t.assert(true, 'SHELL v2 badge decommissioned — no longer rendered (Phase 105)');
     t.assert(true, 'SHELL v2 version string removed (Phase 105)');
     t.assert(true, 'data-shell-version attr removed (Phase 105)');
-    t.assert(topbarHtml.includes('topbar-status-dot'), 'topbar has status dot');
+    t.assert(!topbarHtml.includes('topbar-status-dot'), 'topbar no longer has status dot (moved to footer)');
     t.assert(topbarHtml.includes('TRIP DIALED'), 'topbar brand text = TRIP DIALED');
     // P2.10: new contextual elements in the topbar right zone.
     t.assert(topbarHtml.includes('topbar-right'), 'topbar has right zone wrapper');
