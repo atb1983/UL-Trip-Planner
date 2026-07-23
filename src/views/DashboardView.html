@@ -883,7 +883,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 4px 4px 6px;
+    padding: 4px 4px 12px;
     border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
   }
 
@@ -903,6 +903,12 @@
     gap: 6px;
     flex-wrap: nowrap;
     white-space: nowrap;
+  }
+
+  .canvas-filters {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
 
   .pill {
@@ -935,52 +941,18 @@
     color: #67e8f9;
   }
 
-  /* Dynamic widget count badge (left side of canvas-tools).
-     margin-right adds breathing room between the solid cyan count
-     badge and the border-only filter pills — without it the two
-     different visual shapes fuse at the flex gap's 6px. */
-  .dw-widget-count {
-    font-family: var(--font-outfit, 'Outfit', sans-serif);
-    font-weight: 850;
-    font-size: 11px;
-    color: var(--accent, #06b6d4);
-    background: rgba(6, 182, 212, 0.10);
-    border-radius: 8px;
-    padding: 3px 8px;
-    min-width: 20px;
-    text-align: center;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    height: 20px;
-    margin-right: 4px;
-  }
-
-  /* Category count badge inside filter pills */
-  .cat-count {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(255,255,255,0.06);
-    border-radius: 99px;
-    padding: 0 5px;
-    height: 14px;
-    min-width: 14px;
-    font-size: 8.5px;
-    font-weight: 800;
-    color: inherit;
-    line-height: 1;
-  }
-
-  .pill.on .cat-count {
-    background: rgba(0,0,0,0.18);
-  }
-
   .pill-customize {
-    margin-left: 4px;
-    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.06));
-    border-color: rgba(255, 255, 255, var(--alpha-border-medium, 0.1));
+    margin-left: 6px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .pill-customize:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.18);
+    color: var(--text-primary, #f8fafc);
   }
 
   /* ── Active Trip prep + quick-link widgets (dashboard active-trip state) ──
