@@ -847,10 +847,11 @@ function globalArrangeDashboardWidgets() {
   }
 })();var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2>'
   + '<div class="canvas-tools" id="dashboard-canvas-tools">'
-  + '<span class="dw-widget-count" id="dw-widget-count">0</span>'
-  + '<button type="button" class="pill on" data-filter="all" data-i18n="dashboard.canvas.filter.all"></button>'
+  + '<span class="canvas-filters">'
+  + '<button type="button" class="pill on" data-filter="all" aria-pressed="true" data-i18n="dashboard.canvas.filter.all"></button>'
   + '<span id="dw-cat-pills"></span>'
-  + '<button type="button" class="pill pill-customize" id="dashboard-btn-customize" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
+  + '</span>'
+  + '<button type="button" class="pill pill-customize" id="dashboard-btn-customize" aria-label="Customize dashboard widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
   + '</div></div>';
 
 // ── Dynamic canvas tools builder ─────────────────────────────────────
@@ -905,10 +906,6 @@ function globalUpdateCanvasTools() {
     }
   }
 
-  // Update widget count badge.
-  var countEl = document.getElementById('dw-widget-count');
-  if (countEl) countEl.textContent = String(visibleCount);
-
   // Derive category display names and icons.
   var CAT_META = {
     'cond': { label: 'Conditions', icon: '🌤️' },
@@ -924,9 +921,8 @@ function globalUpdateCanvasTools() {
     var meta = CAT_META[ck] || { label: ck.charAt(0).toUpperCase() + ck.slice(1), icon: '📊' };
     var currentFilter = tools.getAttribute('data-active-filter') || 'all';
     var isOn = currentFilter === ck;
-    pillsHtml += '<button type="button" class="pill' + (isOn ? ' on' : '') + '" data-filter="' + ck + '">'
-      + meta.icon + ' ' + meta.label + ' <span class="cat-count">' + catSet[ck] + '</span>'
-      + '</button>';
+    pillsHtml += '<button type="button" class="pill' + (isOn ? ' on' : '') + '" data-filter="' + ck + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">'
+      + meta.icon + ' ' + meta.label + '</button>';
   }
 
   var catContainer = document.getElementById('dw-cat-pills');
@@ -959,10 +955,12 @@ function globalUpdateCanvasTools() {
       var filter = t.getAttribute('data-filter');
       if (!filter) return;
 
-      // Toggle pill active states.
+      // Toggle pill active states + aria-pressed.
       var allPills = tools.querySelectorAll('.pill[data-filter]');
       for (var p = 0; p < allPills.length; p++) {
-        allPills[p].classList.toggle('on', allPills[p] === t);
+        var active = allPills[p] === t;
+        allPills[p].classList.toggle('on', active);
+        allPills[p].setAttribute('aria-pressed', active ? 'true' : 'false');
       }
       tools.setAttribute('data-active-filter', filter);
 
