@@ -876,9 +876,9 @@
   }
 
   .td-presets-header {
-    display: grid;
-    grid-template-columns: 1fr auto;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
     padding: 2px 0;
     cursor: pointer;
@@ -1823,8 +1823,8 @@
     margin-top: 4px;
   }
 
-  /* ── Redesigned Timing Panel Drawer ─────────────────────────────── */
-  .td-timing-panel-redesigned {
+  /* ── Timing Panel Drawer ────────────────────────────────────────── */
+  .td-picker-panel {
     background: rgba(10, 15, 30, 0.94);
     backdrop-filter: blur(28px) saturate(140%);
     -webkit-backdrop-filter: blur(28px) saturate(140%);
@@ -1832,48 +1832,11 @@
     box-shadow: -10px 0 40px rgba(0, 0, 0, 0.6);
   }
 
-  .td-timing-head-left {
+  .td-picker-foot {
+    padding: 12px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .td-timing-head-ico {
-    font-size: 20px;
-  }
-
-  .td-timing-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-    padding: 6px 14px;
-    background: rgba(0, 0, 0, 0.4);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  }
-
-  .td-timing-tab {
-    padding: 9px 12px;
-    background: transparent;
-    border: none;
-    border-radius: 8px;
-    color: var(--td-text-secondary);
-    font-family: 'Sora', sans-serif;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-align: center;
-  }
-
-  .td-timing-tab:hover {
-    color: var(--td-text-primary);
-    background: rgba(255, 255, 255, 0.05);
-  }
-
-  .td-timing-tab.active {
-    background: rgba(6, 182, 212, 0.16);
-    color: #67e8f9;
-    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.35);
+    gap: 8px;
   }
 
   .td-timing-card {
@@ -1887,46 +1850,7 @@
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
   }
 
-  .td-now-action-bar {
-    display: flex;
-    gap: 8px;
-  }
 
-  .td-now-btn {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 40px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 10px;
-    color: var(--td-text-primary);
-    font-family: 'Sora', sans-serif;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.18s ease;
-  }
-
-  .td-now-btn:hover {
-    background: rgba(6, 182, 212, 0.15);
-    border-color: var(--td-accent, #06b6d4);
-    color: #fff;
-    transform: translateY(-1px);
-  }
-
-  #td-btn-now {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.2) 100%);
-    border-color: rgba(16, 185, 129, 0.4);
-    color: #34d399;
-  }
-
-  #td-btn-now:hover {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.35) 0%, rgba(5, 150, 105, 0.35) 100%);
-    box-shadow: 0 0 14px rgba(16, 185, 129, 0.4);
-  }
 
   .td-datetime-wrap {
     display: flex;
@@ -2007,12 +1931,21 @@
     color: #67e8f9;
   }
 
-  .td-duration-hero {
-    text-align: center;
-    padding: 14px;
-    background: linear-gradient(135deg, rgba(6, 182, 212, 0.12) 0%, rgba(59, 130, 246, 0.08) 100%);
-    border: 1px solid rgba(6, 182, 212, 0.25);
-    border-radius: 12px;
+  .td-duration-hero-val {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 18px;
+    color: var(--td-accent, #06b6d4);
+    min-width: 60px;
+    text-align: right;
+  }
+
+  .td-duration-hero-lbl {
+    font-size: 10px;
+    color: var(--td-text-tertiary, #64748b);
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
   }
 
   .dh-val b {
@@ -2119,30 +2052,7 @@
     font-weight: 850;
   }
 
-  .td-preset-chips-reskinned {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
 
-  .td-preset-chips-reskinned .td-preset-chip {
-    padding: 8px 10px;
-    font-size: 11px;
-    font-weight: 700;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 8px;
-    color: var(--td-text-secondary);
-    cursor: pointer;
-    transition: all 0.18s ease;
-    text-align: left;
-  }
-
-  .td-preset-chips-reskinned .td-preset-chip:hover {
-    background: rgba(6, 182, 212, 0.12);
-    border-color: rgba(6, 182, 212, 0.35);
-    color: #fff;
-  }
 
   .td-timing-actions {
     display: flex;
@@ -2160,9 +2070,19 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 16px 18px;
-    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     flex-shrink: 0;
+  }
+
+  .td-picker-title {
+    font-family: 'Sora', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1;
   }
 
   .td-picker-back-btn {
@@ -2183,27 +2103,30 @@
     opacity: 0.8;
   }
 
-  .td-picker-close-btn {
+  .td-picker-close-btn,
+  .td-picker-close {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    font-size: 16px;
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
     color: var(--text-secondary, #94a3b8);
-    background: none;
-    border: none;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     cursor: pointer;
-    border-radius: var(--radius-sm, 8px);
+    border-radius: 6px;
     transition: all 0.15s ease;
   }
 
-  .td-picker-close-btn:hover {
-    background: var(--surface, rgba(255,255,255,0.05));
+  .td-picker-close-btn:hover,
+  .td-picker-close:hover {
+    background: var(--surface, rgba(255,255,255,0.10));
     color: var(--text-primary, #f8fafc);
   }
 
-  .td-picker-close-btn:focus-visible {
+  .td-picker-close-btn:focus-visible,
+  .td-picker-close:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
@@ -3614,14 +3537,7 @@
     }
 
     .trip-preview .tp-accent {
-      color: #67e8f9;
-      font-weight: 800;
-      background: rgba(6, 182, 212, 0.18);
-      padding: 3px 8px;
-      border-radius: 6px;
-      border: 1px solid rgba(6, 182, 212, 0.28);
-      white-space: nowrap;
-      letter-spacing: 0.3px;
+      font-weight: 700;
     }
 
     .trip-preview .tp-rel {
@@ -3813,16 +3729,34 @@
       margin-top: 8px;
     }
 
-    /* ── When segmented control ──────────────────────────────────── */
-    .td-when-segments {
-      display: flex;
-      flex-direction: row;
-      gap: 6px;
-      flex-wrap: nowrap;
-      margin-bottom: 10px;
+    /* ── When unified chip layout ────────────────────────────────────── */
+    /* Trip Start + Trip Duration side-by-side (mockup parity) */
+    #td-sec-when .td-section-body {
+      gap: 0;
     }
 
-    .td-when-segment {
+    .td-when-group {
+      margin-bottom: 10px;
+    }
+    .td-when-group:last-of-type {
+      margin-bottom: 4px;
+    }
+    .td-when-group-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--td-text-secondary, #94a3b8);
+      margin-bottom: 3px;
+    }
+
+.td-when-segments {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+}
+    .td-when-chip {
       flex: 1 1 auto;
       min-height: 44px;
       padding: 8px 10px;
@@ -3839,86 +3773,59 @@
       transition: all 0.15s ease;
       white-space: nowrap;
     }
-
-    .td-when-segment:hover {
+    .td-when-chip:hover {
       background: rgba(255, 255, 255, 0.08);
       border-color: rgba(255, 255, 255, 0.20);
       color: var(--td-text-primary, #f8fafc);
     }
-
-    .td-when-segment[aria-pressed="true"] {
+    .td-when-chip[aria-pressed="true"] {
       background: rgba(6, 182, 212, 0.18);
       border-color: rgba(6, 182, 212, 0.55);
       color: #67e8f9;
       box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
     }
 
-    .td-when-fields {
-      display: flex;
-      gap: 12px;
-    }
-    .td-when-field {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 8px 12px;
-      background: rgba(255,255,255,0.03);
-      border: 1px solid var(--border-mockup, rgba(255,255,255,0.06));
-      border-radius: var(--radius-sm, 8px);
-    }
-    .td-when-field-label {
-      font-size: 10px;
-      font-weight: 800;
-      color: var(--td-text-tertiary, #64748b);
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-    }
-    .td-when-field-value {
-      font-family: var(--font-outfit, 'Outfit', sans-serif);
-      font-size: 14px;
-      font-weight: 800;
-      color: var(--td-text-primary, #f8fafc);
-    }
     .td-when-summary {
       display: flex;
       align-items: center;
       gap: 8px;
       font-size: 12px;
       color: var(--text-secondary, #94a3b8);
-      margin-bottom: 0;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.06);
+      margin-top: 4px;
+      cursor: pointer;
+      user-select: none;
+      min-height: 44px;
     }
-
-    .td-when-start {
-      font-weight: 700;
-      color: var(--text-primary, #f8fafc);
-    }
-
-    .td-when-sep {
-      color: var(--text-tertiary, #64748b);
-    }
-
-    .td-when-duration {
-      font-weight: 600;
-    }
-
-    .td-when-relative {
-      font-style: italic;
-      color: var(--text-tertiary, #64748b);
-      font-size: 11px;
-    }
+    .td-when-start { font-weight: 700; color: var(--text-primary, #f8fafc); }
+    .td-when-sep { color: var(--text-tertiary, #64748b); }
+    .td-when-duration { font-weight: 600; }
+    .td-when-relative { font-style: italic; color: var(--text-tertiary, #64748b); font-size: 11px; }
 
     .td-when-chevron-btn {
+      margin-left: auto;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--td-text-secondary, #94a3b8);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 28px;
-      padding: 0;
-      background: var(--surface, rgba(255,255,255,0.04));
-      border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
-      border-radius: var(--radius-sm, 8px);
-      color: var(--text-secondary, #94a3b8);
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .td-when-chevron-btn:hover {
+      background: rgba(6, 182, 212, 0.15);
+      border-color: rgba(6, 182, 212, 0.40);
+      color: #67e8f9;
+    }
       font-size: 16px;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -3926,11 +3833,6 @@
       flex-shrink: 0;
     }
 
-    .td-when-chevron-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 255, 255, 0.18);
-      color: var(--td-text-primary, #f8fafc);
-    }
 
     /* ── Timing panel daylight grid ──────────────────────────────── */
     .td-timing-daylight {
@@ -4216,12 +4118,7 @@
     opacity: 0.6;
   }
 
-  .td-preset-chips {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-top: 6px;
-  }
+
 
   .td-daylight-full {
     grid-column: 1 / -1;

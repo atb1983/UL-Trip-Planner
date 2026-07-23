@@ -3283,7 +3283,7 @@
     // (`devEnvKeys` cache is also repopulated in the success handler
     // below via globalFetchDeveloperEnvApiKeys — that call is the
     // idem-potent helper that fires once at module load time too.)
-    fetch('/api/auth/check')
+    return fetch('/api/auth/check')
       .then(res => res.json())
       .then(data => {
         if (data.authenticated && data.user) {
