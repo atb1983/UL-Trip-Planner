@@ -433,32 +433,32 @@ if (typeof window !== 'undefined') {
     var panel = insp.getPanel(panelId);
     if (!panel) {
       // Deployed-mode inline panels: when the panel isn't registered,
-      // check if there's a corresponding at-insp-<id> element in the
-      // DOM (ActiveTripView's inline inspector panels). If found, show
-      // it and hide the others — avoids console warnings for deployed
-      // rail tabs while keeping the inline panel UX correct.
+      // check if there's a corresponding inline panel in the DOM
+      // (ActiveTripView's inline inspector panels). If found, show
+      // it and hide the others.
       var panelIdToShow = panelId;
-      // Journal uses a different pattern (data-panel-name instead of id).
-      if (panelIdToShow === 'journal') {
-        var journalPanel = document.querySelector('[data-panel-name="journal"]');
-        if (journalPanel) {
-          var inspContainer = document.querySelector('.at-inspector') || document.getElementById('shell-inspector');
-          if (inspContainer) {
-            var allInlinePanels = inspContainer.querySelectorAll('.at-insp-panel, [data-panel-name]');
-            for (var ji = 0; ji < allInlinePanels.length; ji++) allInlinePanels[ji].hidden = true;
+      var inspContainer = document.querySelector('.at-inspector') || document.getElementById('shell-inspector');
+      if (inspContainer) {
+        var allInlinePanels = inspContainer.querySelectorAll('.at-insp-panel, [data-panel-name]');
+        for (var i = 0; i < allInlinePanels.length; i++) allInlinePanels[i].hidden = true;
+        var matches = inspContainer.querySelectorAll('[data-panel-name="' + panelIdToShow + '"]');
+        if (matches.length > 0) {
+          var target = null;
+          for (var m = 0; m < matches.length; m++) {
+            var isOuter = false;
+            for (var n = 0; n < matches.length; n++) {
+              if (m !== n && matches[n].contains(matches[m])) {
+                isOuter = true;
+                break;
+              }
+            }
+            if (!isOuter) {
+              target = matches[m];
+              break;
+            }
           }
-          journalPanel.hidden = false;
-          return;
-        }
-      } else {
-        var panelEl = document.getElementById('at-insp-' + panelIdToShow);
-        if (panelEl) {
-          var container = panelEl.closest('.at-inspector') || document.getElementById('shell-inspector');
-          if (container) {
-            var allPanels = container.querySelectorAll('.at-insp-panel');
-            for (var i = 0; i < allPanels.length; i++) allPanels[i].hidden = true;
-          }
-          panelEl.hidden = false;
+          if (!target) target = matches[0];
+          target.hidden = false;
           return;
         }
       }

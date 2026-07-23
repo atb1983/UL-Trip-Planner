@@ -281,7 +281,6 @@
 
     background:
       radial-gradient(circle at 18% 14%, rgba(167, 139, 250, 0.06) 0%, transparent 40%),
-      radial-gradient(circle at 82% 86%, rgba(6, 182, 212, 0.05) 0%, transparent 44%),
       radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.03) 0%, transparent 60%);
   }
 
@@ -399,53 +398,47 @@
   }
 
   /* ── Suggested presets chips (dynamically rendered) ──────────────── */
+  /* Inherits base .td-preset and .presets-banner .td-preset sizing/fonts.
+     The .td-suggested-preset class adds a fresh green/teal tint to
+     differentiate AI-inspired suggestions from the fixed presets. */
   .td-suggested {
     display: flex;
     gap: 8px;
     flex: 0 0 auto;
+    align-items: stretch;
   }
 
-  .td-suggested .td-preset {
-    flex: 0 0 auto;
-    min-width: 100px;
-    max-width: 140px;
-    padding: 6px 6px;
-    background: rgba(167, 139, 250, 0.05);
-    border-color: rgba(167, 139, 250, 0.15);
-    border-style: dashed;
+  /* Suggested preset base tint (green/teal — "fresh idea" accent) */
+  .td-suggested .td-suggested-preset {
+    background: rgba(16, 185, 129, 0.04);
+    border-color: rgba(16, 185, 129, 0.18);
   }
 
-  .td-suggested .td-preset .pi {
-    font-size: 14px;
+  .td-suggested .td-suggested-preset:hover {
+    background: rgba(16, 185, 129, 0.10);
+    border-color: rgba(16, 185, 129, 0.40);
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.12);
   }
 
-  .td-suggested .td-preset .pn {
-    font-size: 9px;
-    letter-spacing: 0.3px;
-    color: var(--td-accent-purple, #a78bfa);
-  }
-
-  .td-suggested .td-preset .pd {
-    font-size: 8px;
-  }
-
-  .td-suggested .td-preset:hover {
-    background: rgba(167, 139, 250, 0.12);
-    border-color: rgba(167, 139, 250, 0.35);
-    border-style: solid;
-  }
-
-  .td-suggested .td-preset:focus-visible {
-    outline: 2px solid var(--td-accent-purple, #a78bfa);
+  .td-suggested .td-suggested-preset:focus-visible {
+    outline: 2px solid var(--td-success, #10b981);
     outline-offset: 2px;
   }
 
-  .td-suggested .td-preset[aria-pressed="true"],
-  .td-suggested .td-preset.active {
-    background: rgba(167, 139, 250, 0.18) !important;
-    border-color: rgba(167, 139, 250, 0.55) !important;
-    box-shadow: 0 0 12px rgba(167, 139, 250, 0.20) !important;
-    border-style: solid !important;
+  .td-suggested .td-suggested-preset .pn {
+    color: #34d399;
+  }
+
+  .td-suggested .td-suggested-preset[aria-pressed="true"],
+  .td-suggested .td-suggested-preset.active {
+    background: rgba(16, 185, 129, 0.14) !important;
+    border-color: rgba(16, 185, 129, 0.55) !important;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.25), 0 0 0 1px rgba(16, 185, 129, 0.15) !important;
+  }
+
+  .td-suggested .td-suggested-preset.active .pn,
+  .td-suggested .td-suggested-preset[aria-pressed="true"] .pn {
+    color: #6ee7b7;
   }
 
   /* Purple→cyan→blue top-line gradient signals "planning" state (mockup). */
@@ -792,38 +785,115 @@
     font-size: 12px;
   }
 
-  /* ── Intensity segmented control ─────────────────────────────────── */
-  .td-intensity-seg {
-    display: inline-flex;
-    gap: 4px;
-    background: rgba(0,0,0,0.3);
-    border: 1px solid rgba(255,255,255,0.10);
-    border-radius: 8px;
-    padding: 3px;
+  /* ── Reskinned Intensity picker (color-coded pill cards) ────────── */
+  .td-intensity-panel {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
   }
 
-  .td-is-opt {
-    padding: 6px 14px;
-    font-size: 11px;
-    font-weight: 700;
-    font-family: inherit;
-    color: var(--td-text-secondary);
-    background: transparent;
-    border: none;
-    border-radius: 6px;
+  .td-int-opt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    font-family: 'Sora', sans-serif;
+    color: var(--td-text-secondary, #94a3b8);
+    outline: none;
   }
 
-  .td-is-opt:hover {
-    color: var(--td-text-primary);
-    background: rgba(255,255,255,0.05);
+  /* Per-intensity default backgrounds */
+  .td-int-opt[data-intensity="low"] {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.06), rgba(16, 185, 129, 0.01));
+    border-color: rgba(16, 185, 129, 0.15);
+  }
+  .td-int-opt[data-intensity="mod"] {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.06), rgba(245, 158, 11, 0.01));
+    border-color: rgba(245, 158, 11, 0.15);
+  }
+  .td-int-opt[data-intensity="high"] {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.06), rgba(239, 68, 68, 0.01));
+    border-color: rgba(239, 68, 68, 0.15);
   }
 
-  .td-is-opt.active {
-    background: rgba(6, 182, 212, 0.15);
-    color: #67e8f9;
-    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.30);
+  .td-int-opt .td-int-icon {
+    font-size: 20px;
+    line-height: 1;
+    transition: transform 0.2s ease;
+  }
+
+  .td-int-opt .td-int-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  /* Hover: lift + stronger tint */
+  .td-int-opt:hover {
+    transform: translateY(-2px);
+  }
+
+  .td-int-opt[data-intensity="low"]:hover {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(16, 185, 129, 0.04));
+    border-color: rgba(16, 185, 129, 0.40);
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.12);
+  }
+  .td-int-opt[data-intensity="mod"]:hover {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.04));
+    border-color: rgba(245, 158, 11, 0.40);
+    box-shadow: 0 4px 16px rgba(245, 158, 11, 0.12);
+  }
+  .td-int-opt[data-intensity="high"]:hover {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), rgba(239, 68, 68, 0.04));
+    border-color: rgba(239, 68, 68, 0.40);
+    box-shadow: 0 4px 16px rgba(239, 68, 68, 0.12);
+  }
+
+  .td-int-opt:hover .td-int-icon {
+    transform: scale(1.15);
+  }
+
+  /* Active state — solid tint with colored glow */
+  .td-int-opt.active {
+    transform: translateY(-2px);
+  }
+
+  .td-int-opt[data-intensity="low"].active {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(16, 185, 129, 0.08)) !important;
+    border-color: rgba(16, 185, 129, 0.55) !important;
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.25), inset 0 0 0 1px rgba(16, 185, 129, 0.15) !important;
+  }
+  .td-int-opt[data-intensity="low"].active .td-int-label {
+    color: #10b981;
+  }
+
+  .td-int-opt[data-intensity="mod"].active {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(245, 158, 11, 0.08)) !important;
+    border-color: rgba(245, 158, 11, 0.55) !important;
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.25), inset 0 0 0 1px rgba(245, 158, 11, 0.15) !important;
+  }
+  .td-int-opt[data-intensity="mod"].active .td-int-label {
+    color: #f59e0b;
+  }
+
+  .td-int-opt[data-intensity="high"].active {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.22), rgba(239, 68, 68, 0.08)) !important;
+    border-color: rgba(239, 68, 68, 0.55) !important;
+    box-shadow: 0 0 16px rgba(239, 68, 68, 0.25), inset 0 0 0 1px rgba(239, 68, 68, 0.15) !important;
+  }
+  .td-int-opt[data-intensity="high"].active .td-int-label {
+    color: #ef4444;
+  }
+
+  .td-int-opt:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   /* ── Add Destination CTA button (.td-loc-icon-btn#td-add-dest) ───── */
@@ -1114,105 +1184,64 @@
     color: var(--td-accent-purple);
   }
 
-  /* ── Per-preset colour tints (match section tints) ──────────────── */
-  /* dayhike → green (When) */
-  .td-preset[data-preset="dayhike"] {
-    border-color: rgba(16, 185, 129, 0.18);
-    background: rgba(16, 185, 129, 0.04);
-  }
-  .td-preset[data-preset="dayhike"]:hover {
-    border-color: rgba(16, 185, 129, 0.40);
-    background: rgba(16, 185, 129, 0.10);
-    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.12);
-  }
-  .td-preset[data-preset="dayhike"].active,
-  .td-preset[data-preset="dayhike"][aria-pressed="true"] {
-    background: rgba(16, 185, 129, 0.15) !important;
-    border-color: rgba(16, 185, 129, 0.50) !important;
-    box-shadow: 0 0 12px rgba(16, 185, 129, 0.25) !important;
-  }
-  .td-preset[data-preset="dayhike"].active .pn {
-    color: #10b981;
+  /* ── Special tint: Surprise Me (magical purple→magenta gradient) ──── */
+  .td-preset.ai-preset {
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.10) 0%, rgba(236, 72, 153, 0.06) 100%);
+    border-color: rgba(167, 139, 250, 0.30);
+    border-style: dashed;
+    box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.15);
   }
 
-  /* quickfix → amber (Fix) */
-  .td-preset[data-preset="quickfix"] {
-    border-color: rgba(245, 158, 11, 0.18);
+  .td-preset.ai-preset:hover {
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.18) 0%, rgba(236, 72, 153, 0.12) 100%);
+    border-color: rgba(167, 139, 250, 0.55);
+    border-style: solid;
+    box-shadow: 0 6px 24px rgba(167, 139, 250, 0.20), 0 0 30px rgba(236, 72, 153, 0.10), inset 0 0 0 1px rgba(167, 139, 250, 0.25);
+  }
+
+  .td-preset.ai-preset .pn {
+    color: #c4b5fd;
+  }
+
+  .td-preset.ai-preset[aria-pressed="true"],
+  .td-preset.ai-preset.active {
+    background: linear-gradient(135deg, rgba(167, 139, 250, 0.22) 0%, rgba(236, 72, 153, 0.16) 100%) !important;
+    border-color: rgba(167, 139, 250, 0.60) !important;
+    border-style: solid !important;
+    box-shadow: 0 0 20px rgba(167, 139, 250, 0.30), 0 0 40px rgba(236, 72, 153, 0.12), inset 0 0 0 1px rgba(236, 72, 153, 0.25) !important;
+  }
+
+  .td-preset.ai-preset.active .pn,
+  .td-preset.ai-preset[aria-pressed="true"] .pn {
+    color: #e9d5ff;
+  }
+
+  /* ── Special tint: Custom (warm amber→gold premium tone) ──────────── */
+  .td-preset[data-preset="custom"] {
     background: rgba(245, 158, 11, 0.04);
+    border-color: rgba(245, 158, 11, 0.16);
   }
-  .td-preset[data-preset="quickfix"]:hover {
-    border-color: rgba(245, 158, 11, 0.40);
+
+  .td-preset[data-preset="custom"]:hover {
     background: rgba(245, 158, 11, 0.10);
-    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.35);
+    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.10);
   }
-  .td-preset[data-preset="quickfix"].active,
-  .td-preset[data-preset="quickfix"][aria-pressed="true"] {
-    background: rgba(245, 158, 11, 0.15) !important;
+
+  .td-preset[data-preset="custom"] .pn {
+    color: #fbbf24;
+  }
+
+  .td-preset[data-preset="custom"][aria-pressed="true"],
+  .td-preset[data-preset="custom"].active {
+    background: rgba(245, 158, 11, 0.14) !important;
     border-color: rgba(245, 158, 11, 0.50) !important;
-    box-shadow: 0 0 12px rgba(245, 158, 11, 0.25) !important;
-  }
-  .td-preset[data-preset="quickfix"].active .pn {
-    color: #f59e0b;
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.25), 0 0 0 1px rgba(245, 158, 11, 0.15) !important;
   }
 
-  /* weekend → blue (Who) */
-  .td-preset[data-preset="weekend"] {
-    border-color: rgba(59, 130, 246, 0.18);
-    background: rgba(59, 130, 246, 0.04);
-  }
-  .td-preset[data-preset="weekend"]:hover {
-    border-color: rgba(59, 130, 246, 0.40);
-    background: rgba(59, 130, 246, 0.10);
-    box-shadow: 0 6px 18px rgba(59, 130, 246, 0.12);
-  }
-  .td-preset[data-preset="weekend"].active,
-  .td-preset[data-preset="weekend"][aria-pressed="true"] {
-    background: rgba(59, 130, 246, 0.15) !important;
-    border-color: rgba(59, 130, 246, 0.50) !important;
-    box-shadow: 0 0 12px rgba(59, 130, 246, 0.25) !important;
-  }
-  .td-preset[data-preset="weekend"].active .pn {
-    color: #3b82f6;
-  }
-
-  /* backcountry → cyan (What) */
-  .td-preset[data-preset="backcountry"] {
-    border-color: rgba(6, 182, 212, 0.18);
-    background: rgba(6, 182, 212, 0.04);
-  }
-  .td-preset[data-preset="backcountry"]:hover {
-    border-color: rgba(6, 182, 212, 0.40);
-    background: rgba(6, 182, 212, 0.10);
-    box-shadow: 0 6px 18px rgba(6, 182, 212, 0.12);
-  }
-  .td-preset[data-preset="backcountry"].active,
-  .td-preset[data-preset="backcountry"][aria-pressed="true"] {
-    background: rgba(6, 182, 212, 0.15) !important;
-    border-color: rgba(6, 182, 212, 0.50) !important;
-    box-shadow: 0 0 12px rgba(6, 182, 212, 0.25) !important;
-  }
-  .td-preset[data-preset="backcountry"].active .pn {
-    color: #06b6d4;
-  }
-
-  /* thruhike → purple (Where) */
-  .td-preset[data-preset="thruhike"] {
-    border-color: rgba(167, 139, 250, 0.18);
-    background: rgba(167, 139, 250, 0.04);
-  }
-  .td-preset[data-preset="thruhike"]:hover {
-    border-color: rgba(167, 139, 250, 0.40);
-    background: rgba(167, 139, 250, 0.10);
-    box-shadow: 0 6px 18px rgba(167, 139, 250, 0.12);
-  }
-  .td-preset[data-preset="thruhike"].active,
-  .td-preset[data-preset="thruhike"][aria-pressed="true"] {
-    background: rgba(167, 139, 250, 0.15) !important;
-    border-color: rgba(167, 139, 250, 0.50) !important;
-    box-shadow: 0 0 12px rgba(167, 139, 250, 0.25) !important;
-  }
-  .td-preset[data-preset="thruhike"].active .pn {
-    color: #a78bfa;
+  .td-preset[data-preset="custom"].active .pn,
+  .td-preset[data-preset="custom"][aria-pressed="true"] .pn {
+    color: #fcd34d;
   }
 
   /* ── Restored-preset indicator (pulse ring + badge) ───────────── */
@@ -1735,50 +1764,104 @@
   .td-custom-pack-card {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 14px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: var(--td-radius-lg, 16px);
-    padding: 20px;
+    border-radius: var(--td-radius, 12px);
+    padding: 16px;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.05);
+  }
+
+  /* ── Crew emoji selector — compact pill chips ──────────────────── */
+  .td-crew-emoji-chips {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .td-crew-emoji-chips button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 4px 6px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--td-radius-sm, 8px);
+    color: var(--td-text-secondary, #94a3b8);
+    font-family: 'Inter', sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    line-height: 1.2;
+  }
+
+  .td-crew-emoji-chips button:hover {
+    background: rgba(6, 182, 212, 0.08);
+    border-color: rgba(6, 182, 212, 0.25);
+    color: var(--td-text-primary, #f8fafc);
+  }
+
+  .td-crew-emoji-chips button:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .td-crew-emoji-chips button.active {
+    background: rgba(6, 182, 212, 0.14);
+    border-color: rgba(6, 182, 212, 0.45);
+    color: var(--td-accent, #06b6d4);
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.12);
+  }
+
+  .td-crew-emoji-chips button .ce-emoji {
+    font-size: 18px;
+    line-height: 1;
   }
 
   .td-custom-field-group {
     display: flex;
     flex-direction: column;
     gap: 8px;
-  }
-
-  .td-custom-input-wrap {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: rgba(0, 0, 0, 0.35);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    padding: 0 14px;
-    height: 46px;
-    transition: all 0.2s ease;
-  }
-
-  .td-custom-input-wrap:focus-within {
-    border-color: var(--td-accent-purple, #a78bfa);
-    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18);
+    position: relative;
   }
 
   .td-custom-input-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
     font-size: 16px;
+    pointer-events: none;
+    z-index: 1;
   }
 
-  .td-custom-name-input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    outline: none;
+  .td-custom-field-group .td-form-input {
+    padding-left: 42px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    height: 46px;
     color: var(--td-text-primary);
     font-family: 'Sora', sans-serif;
     font-size: 13.5px;
     font-weight: 600;
+    width: 100%;
+    box-sizing: border-box;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .td-custom-field-group .td-form-input:focus {
+    border-color: var(--td-accent-purple, #a78bfa);
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18);
+  }
+
+  .td-custom-field-group .td-form-input::placeholder {
+    color: var(--td-text-tertiary, #64748b);
+    font-weight: 500;
   }
 
   .td-custom-intensity-reskinned {
@@ -1833,6 +1916,7 @@
 
   .td-custom-pack-actions {
     display: flex;
+    flex-direction: row;
     align-items: center;
     justify-content: flex-end;
     gap: 10px;
@@ -1840,26 +1924,108 @@
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(7, 10, 19, 0.8);
     flex-shrink: 0;
+    flex-wrap: nowrap;
   }
 
-  .td-custom-cancel-btn {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: var(--td-text-secondary);
-    padding: 10px 18px;
+  /* ── Canonical Cancel / Save button pair ────────────────────────── */
+  .td-custom-cancel-btn,
+  .td-custom-save-btn {
+    padding: 9px 20px;
     border-radius: 8px;
     font-size: 12px;
     font-weight: 700;
+    font-family: 'Sora', sans-serif;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+
+  /* Cancel — ghost/secondary */
+  .td-custom-cancel-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    color: var(--td-text-tertiary, #64748b);
   }
 
   .td-custom-cancel-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.10);
     color: var(--td-text-primary);
+    border-color: rgba(255, 255, 255, 0.22);
   }
 
+  .td-custom-cancel-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  /* Save — primary green gradient */
   .td-custom-save-btn {
-    padding: 10px 22px;
-    font-size: 12.5px;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: #fff;
+    border: none;
+    padding: 9px 24px;
+    font-weight: 800;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.30), 0 0 0 1px rgba(16, 185, 129, 0.20);
+    /* Strip the heavyweight td-qa-primary CTA animation — cascade overrides it */
+    position: static;
+    overflow: visible;
+    animation: none;
+  }
+
+  .td-custom-save-btn::before {
+    display: none;
+  }
+
+  .td-custom-save-btn:hover {
+    filter: brightness(1.10);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.40), 0 0 0 1px rgba(16, 185, 129, 0.30);
+  }
+
+  .td-custom-save-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .td-custom-save-btn:active {
+    transform: translateY(0);
+    filter: brightness(0.95);
+  }
+
+  /* ── Custom Pack close (✕) button ─────────────────────────────── */
+  .td-custom-pack-close-btn {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    color: var(--td-text-secondary, #94a3b8);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-left: auto;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .td-custom-pack-close-btn:hover {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: var(--td-critical, #ef4444);
+  }
+
+  .td-custom-pack-close-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   /* ── Reskinned Location Picker Panel ───────────────────────────── */
@@ -3412,7 +3578,9 @@
   @keyframes tdCheckPop {
     0% { transform: scale(0); }
     100% { transform: scale(1); }
-  }    font-size: 17px;
+  }
+
+  .crew-add .ci {
       color: #ffffff;
       transition: all 0.2s ease;
       border: 2px solid rgba(255, 255, 255, 0.15);
@@ -4330,16 +4498,6 @@
 
     // ── Quick presets ─────────────────────────────────────────────
     'designer.presets.title': { en: 'Quick Trip Presets', es: 'Preajustes rápidos' },
-    'designer.preset.dayhike': { en: 'Day Hike', es: 'Caminata de día' },
-    'designer.preset.dayhike.d': { en: '8h · Light pack', es: '8h · Equipo ligero' },
-    'designer.preset.quickfix': { en: 'Quick Fix', es: 'Arreglo rápido' },
-    'designer.preset.quickfix.d': { en: '2–3h · Quick trip', es: '2–3h · Viaje rápido' },
-    'designer.preset.weekend': { en: 'Weekend', es: 'Fin de semana' },
-    'designer.preset.weekend.d': { en: '2d · Tent + bag', es: '2d · Tienda + saco' },
-    'designer.preset.backcountry': { en: 'Backcountry Loop', es: 'Bucle en naturaleza' },
-    'designer.preset.backcountry.d': { en: '4–7d · Full kit', es: '4–7d · Equipo completo' },
-    'designer.preset.thruhike': { en: 'Thru-hike Section', es: 'Sección de thru-hike' },
-    'designer.preset.thruhike.d': { en: '5–14d · Resupply', es: '5–14d · Reabastecer' },
     'designer.preset.custom': { en: 'Custom', es: 'Personalizado' },
     'designer.preset.custom.d': { en: 'Build from scratch', es: 'Crear desde cero' },
     'designer.preset.surprise': { en: 'Surprise Me', es: 'Sorpréndeme' },
