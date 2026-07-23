@@ -567,12 +567,18 @@ function globalArrangeDashboardWidgets() {
       }
     } catch (_) { /* best-effort */ }
   }
-  // Mount all widgets in the secondary grid (they aren't filtered by profile).
+  // Mount ALL widget slots — they all start in the focus grid.
+  // The visibility loop below moves non-focus slots to secondary.
+  // MountSlots must run on the focus grid (where slots live) BEFORE
+  // the move, otherwise secondary-grid slots stay empty.
   if (typeof window.WidgetRegistry === 'object' &&
       typeof window.WidgetRegistry.mountSlots === 'function') {
     try {
+      if (focusGridEl) {
+        window.WidgetRegistry.mountSlots(focusGridEl, { locale: detectLocale() });
+      }
       var secGridEl = document.getElementById('dw-secondary-grid');
-      if (secGridEl) {
+      if (secGridEl && secGridEl.children.length) {
         window.WidgetRegistry.mountSlots(secGridEl, { locale: detectLocale() });
       }
     } catch (_) { /* best-effort */ }
@@ -634,10 +640,9 @@ function globalArrangeDashboardWidgets() {
     if (!_isWidgetPluginEnabled(id)) {
       // Plugin disabled: fully remove widget content, don't just hide it.
       el.innerHTML = '';
-      if (el.style) el.style.display = 'none';
-    } else if (visOverride[id] === false || !el.children.length) {
-      if (el.style) el.style.display = 'none';
-    } else {
+      if (el.style) el.style.display = 'none';    } else if (visOverride[id] === false) {
+        if (el.style) el.style.display = 'none';
+      } else {
       if (el.style) el.style.display = '';
     }
   });
@@ -1007,7 +1012,7 @@ function globalUpdateCanvasTools() {
           var isHidden = visOverride[slotId] === false;
           var hasVisibleWidget = _slotHasVisibleWidget(slot);
           if (filter === 'all') {
-            slot.style.display = (isHidden || !hasVisibleWidget) ? 'none' : '';
+            slot.style.display = isHidden ? 'none' : '';
           } else {
             var cats = slot.getAttribute('data-widget-cat') || '';
             var matches = cats.indexOf(filter) !== -1;
@@ -1920,28 +1925,22 @@ if (typeof window !== 'undefined') {
           var canvasEl = (typeof document !== 'undefined' && document.getElementById)
             ? document.getElementById('shell-canvas') : null;
           if (!canvasEl) return;
-          // Avoid double-mount: TripDesignerView teardown already calls
-          // globalMountDashboardView synchronously during the mode transition.
-          // If #dashboard is already in the DOM, keep it — don't re-mount.
-          if (canvasEl.querySelector('#dashboard')) return;
           // Re-register the dashboard as the canvas owner.
           // ActiveTripView / TripDesignerView may have unregistered us.
           try { window.globalShellRegistry.unregister('canvas'); } catch (_) {}
           try { window.globalShellRegistry.register('canvas', globalMountDashboardView); } catch (_) {}
-          // Refresh stats from MongoDB before re-mounting so the hero
-          // chips + lifetime stats reflect the latest trip data.
+          // Refresh stats from MongoDB.
           var repo = window.UserStatsRepository;
           if (repo && typeof repo.refresh === 'function') {
-            try { repo.refresh(); } catch (_) { /* best-effort */ }
+            try { repo.refresh(); } catch (_) {}
           }
-          // Also refresh achievements from the latest trip logs.
           var achRepo = window.AchievementRepository;
           if (achRepo && typeof achRepo.refresh === 'function') {
-            try { achRepo.refresh(); } catch (_) { /* best-effort */ }
+            try { achRepo.refresh(); } catch (_) {}
           }
           globalMountDashboardView(canvasEl);
         } catch (_) { /* best-effort */ }
-      }, 0);
+      });
     });
   }
 }

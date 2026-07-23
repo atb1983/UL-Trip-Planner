@@ -1403,7 +1403,9 @@ function globalMountTripDesignerView(canvasEl, props) {
           curState.originName = lat.toFixed(4) + ', ' + lon.toFixed(4);
           curState.originObj = { lat: lat, lon: lon };
           tdSetField(canvasEl, 'origin', lat + ',' + lon);
-          // Persist coords immediately so subsequent visits find them
+          // Persist coords immediately — the location name will be
+          // persisted by tdSetField's reverse geocoding callback
+          // once the RPC resolves (no setTimeout needed).
           try {
             var locObj = { lat: lat, lon: lon };
             if (typeof window !== 'undefined') window.userlocation = locObj;
@@ -1411,23 +1413,6 @@ function globalMountTripDesignerView(canvasEl, props) {
               localStorage.setItem('userlocation', JSON.stringify(locObj));
             }
           } catch (_) {}
-          // Chase down the reverse-geocoded location name (tdSetField does
-          // an async reverseGeocode RPC) and persist it once available.
-          setTimeout(function () {
-            try {
-              var s = tdGetState();
-              var name = s.originName;
-              // Only persist if reverse geocoding returned a real name
-              // (not the raw coordinate fallback we set above).
-              if (name && !/^-?\d/.test(name)) {
-                var namedLoc = { lat: lat, lon: lon, name: name, locationName: name };
-                if (typeof window !== 'undefined') window.userlocation = namedLoc;
-                if (typeof localStorage !== 'undefined') {
-                  localStorage.setItem('userlocation', JSON.stringify(namedLoc));
-                }
-              }
-            } catch (_) {}
-          }, 2000);
         }
       }, function () { /* user denied or unavailable — silent */ },
       { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 });
@@ -3274,25 +3259,35 @@ function tdSetField(canvasEl, field, value) {
         if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
             && window.API && typeof window.API.rpc === 'function') {
           (function (inputEl, fieldName, latVal, lonVal, canvasRef, expectedCoords) {
-            window.API.rpc('reverseGeocode', { lat: latVal, lon: lonVal })
-              .then(function (name) {
-                if (name && typeof name === 'string'
-                    && inputEl && inputEl.value === expectedCoords) {
-                  var st = tdGetState();
-                  st[fieldName] = name;
-                  st[fieldName + 'Name'] = name;
-                  inputEl.value = name;
-                  // Update extra destinations array if this is an extra stop.
-                  if (/^destination-\d+$/.test(fieldName)) {
-                    var destIdx = parseInt(fieldName.replace('destination-', ''), 10) - 1;
-                    if (st.destinations && destIdx >= 0 && destIdx < st.destinations.length) {
-                      st.destinations[destIdx] = name;
-                    }
-                  }
-                  tdRenderLocationPills(canvasRef, st);
-                  tdRefreshCompletion(canvasRef, st);
-                }
-              })
+            window.API.rpc('reverseGeocode', { lat: latVal, lon: lonVal }).then(function (name) {
+  if (name && typeof name === 'string'
+      && inputEl && inputEl.value === expectedCoords) {
+    var st = tdGetState();
+    st[fieldName] = name;
+    st[fieldName + 'Name'] = name;
+    inputEl.value = name;
+    // Update extra destinations array if this is an extra stop.
+    if (/^destination-\d+$/.test(fieldName)) {
+      var destIdx = parseInt(fieldName.replace('destination-', ''), 10) - 1;
+      if (st.destinations && destIdx >= 0 && destIdx < st.destinations.length) {
+        st.destinations[destIdx] = name;
+      }
+    }
+    // Persist resolved location name so subsequent auto-fills show the
+    // human-readable name instead of raw coordinates.
+    if (fieldName === 'origin' && typeof lat === 'number' && typeof lon === 'number') {
+      try {
+        var namedLoc = { lat: lat, lon: lon, name: name, locationName: name };
+        if (typeof window !== 'undefined') window.userlocation = namedLoc;
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('userlocation', JSON.stringify(namedLoc));
+        }
+      } catch (_) {}
+    }
+    tdRenderLocationPills(canvasRef, st);
+    tdRefreshCompletion(canvasRef, st);
+  }
+})
               .catch(function () { /* keep compact coords */ });
           })(input, field, lat, lon, canvasEl, displayVal);
         }
