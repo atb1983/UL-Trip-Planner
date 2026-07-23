@@ -56,6 +56,57 @@ var WIDGET_PANEL_ID = 'widgets';
     { id: 'w-suggestions', emoji: '💬', name: 'Smart Suggestions', category: 'System', type: 'floating', desc: 'Personalized recommendations derived from pack weight & history', active: false, bg: 'linear-gradient(135deg,rgba(148,163,184,0.25),rgba(100,116,139,0.1))' }
   ];
 
+  // ── Load / Save visibility state ────────────────────────────────────────────
+  function _widgetIdToSlotId(widgetId) {
+    if (typeof widgetId === 'string' && widgetId.slice(0, 2) === 'w-') {
+      return 'slot-' + widgetId.slice(2);
+    }
+    return null;
+  }
+
+  function _initVisibilityFromStorage() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_widget_visibility');
+        if (raw) {
+          var vis = JSON.parse(raw) || {};
+          WIDGET_CATALOGUE.forEach(function (w) {
+            if (vis.hasOwnProperty(w.id)) {
+              w.active = !!vis[w.id];
+            } else {
+              var slotId = _widgetIdToSlotId(w.id);
+              if (slotId && vis.hasOwnProperty(slotId)) {
+                w.active = !!vis[slotId];
+              }
+            }
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  function _saveVisibility() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var vis = {};
+        WIDGET_CATALOGUE.forEach(function (w) {
+          vis[w.id] = !!w.active;
+          var slotId = _widgetIdToSlotId(w.id);
+          if (slotId) {
+            vis[slotId] = !!w.active;
+          }
+        });
+        window.localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
+      }
+    } catch (_) {}
+  }
+
+  function _applyVisibilityToDashboard() {
+    if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
+      window.globalArrangeDashboardWidgets();
+    }
+  }
+
   // ── Return only catalogue items whose owning plugin is enabled ────
   function _getEnabledCatalogue() {
     return WIDGET_CATALOGUE.filter(function (w) {
@@ -184,17 +235,17 @@ var WIDGET_PANEL_ID = 'widgets';
       + '</div>';
 
     // ── Single-Row Controls Toolbar (Search + Grouping + Action Buttons on 1 row) ──
-    html += '<div style="display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px;">'
+    html += '<div style="display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;">'
       // Search Bar
-      + '<div style="position:relative;flex:1;min-width:200px;">'
+      + '<div style="position:relative;flex:1 1 0;min-width:200px;max-width:400px;">'
       +   '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
-      +   '<input type="text" id="wg-full-search-input" placeholder="Search widgets by name, category, desc..." style="width:100%;padding:7px 28px 7px 32px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-primary,#f8fafc);font-size:12px;outline:none;font-family:inherit;" />'
+      +   '<input type="text" id="wg-full-search-input" placeholder="Search widgets by name, category, desc..." style="width:100%;height:32px;padding:0 28px 0 32px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-primary,#f8fafc);font-size:12px;outline:none;font-family:inherit;box-sizing:border-box;" />'
       +   '<button type="button" id="wg-full-search-clear" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-tertiary,#64748b);font-size:12px;cursor:pointer;display:none;">✕</button>'
       + '</div>'
       // Group By Select
       + '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">'
       +   '<span style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;">Group by:</span>'
-      +   '<select id="wg-full-group-select" style="padding:6px 10px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--glass,rgba(15,23,42,0.85));color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;font-family:inherit;">'
+      +   '<select id="wg-full-group-select" style="height:32px;padding:6px 10px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--glass,rgba(15,23,42,0.85));color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;font-family:inherit;box-sizing:border-box;">'
       +     '<option value="category">Category 🏷️</option>'
       +     '<option value="type">Placement Type 📱</option>'
       +     '<option value="status">Active Status 🟢</option>'
@@ -203,8 +254,8 @@ var WIDGET_PANEL_ID = 'widgets';
       + '</div>'
       // Action Buttons (Show All / Hide All in same row)
       + '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">'
-      +   '<button type="button" id="wg-full-btn-showall" style="padding:6px 10px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;font-family:inherit;">👁 Show All</button>'
-      +   '<button type="button" id="wg-full-btn-hideall" style="padding:6px 10px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.12);color:var(--danger,#ef4444);cursor:pointer;white-space:nowrap;font-family:inherit;">🙈 Hide All</button>'
+      +   '<button type="button" id="wg-full-btn-showall" style="height:32px;padding:6px 10px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;font-family:inherit;box-sizing:border-box;">👁 Show All</button>'
+      +   '<button type="button" id="wg-full-btn-hideall" style="height:32px;padding:6px 10px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.12);color:var(--danger,#ef4444);cursor:pointer;white-space:nowrap;font-family:inherit;box-sizing:border-box;">🙈 Hide All</button>'
       + '</div>'
       + '</div>';
 
@@ -348,6 +399,8 @@ var WIDGET_PANEL_ID = 'widgets';
             wObj.active = !wObj.active;
             btn.innerHTML = wObj.active ? '🟢 Active' : '⚪ Hidden';
             btn.style.color = wObj.active ? '#10b981' : '#64748b';
+            _saveVisibility();
+            _applyVisibilityToDashboard();
           }
         });
       })(statusBtns[s]);
@@ -357,6 +410,8 @@ var WIDGET_PANEL_ID = 'widgets';
   function mount(slotEl, props) {
     if (!slotEl) return;
     if (!props) props = {};
+
+    _initVisibilityFromStorage();
 
     var html = _buildCondensedHtml(props) + _buildFullHtml(props);
     slotEl.innerHTML = html;
@@ -450,6 +505,8 @@ var WIDGET_PANEL_ID = 'widgets';
       if (btnShowAll) {
         btnShowAll.addEventListener('click', function () {
           WIDGET_CATALOGUE.forEach(function(w){ w.active = true; });
+          _saveVisibility();
+          _applyVisibilityToDashboard();
           updateFullView();
         });
       }
@@ -457,6 +514,8 @@ var WIDGET_PANEL_ID = 'widgets';
       if (btnHideAll) {
         btnHideAll.addEventListener('click', function () {
           WIDGET_CATALOGUE.forEach(function(w){ w.active = false; });
+          _saveVisibility();
+          _applyVisibilityToDashboard();
           updateFullView();
         });
       }
