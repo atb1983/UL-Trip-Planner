@@ -304,7 +304,7 @@
     margin-bottom: 14px;
   }
 
-  /* ── Presets banner — compact horizontal-scroll chip strip ── */
+  /* ── Presets banner — collapsible with title + toggle ── */
   .presets-banner {
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
@@ -312,6 +312,53 @@
     padding: 8px 10px;
     margin-bottom: 14px;
     overflow: visible;
+  }
+
+  .presets-banner-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    padding: 2px 2px 0;
+    margin-bottom: 6px;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: color 0.15s ease;
+  }
+
+  .presets-banner-h:hover {
+    color: var(--td-text-primary);
+  }
+
+  .presets-banner-h:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .presets-banner-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 10px;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--td-text-secondary, #94a3b8);
+  }
+
+  .presets-banner-chevron {
+    font-size: 10px;
+    color: var(--td-text-tertiary, #64748b);
+    transition: transform 0.2s ease;
+    line-height: 1;
+  }
+
+  .presets-banner.collapsed .presets-banner-chevron {
+    /* No rotation — chevron text content is swapped (▾ → ▸) via JS */
+  }
+
+  .presets-banner.collapsed .td-presets {
+    display: none;
   }
 
   .presets-banner .td-presets {
@@ -349,6 +396,56 @@
     align-self: stretch;
     background: rgba(255, 255, 255, 0.10);
     margin: 4px 2px;
+  }
+
+  /* ── Suggested presets chips (dynamically rendered) ──────────────── */
+  .td-suggested {
+    display: flex;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+
+  .td-suggested .td-preset {
+    flex: 0 0 auto;
+    min-width: 100px;
+    max-width: 140px;
+    padding: 6px 6px;
+    background: rgba(167, 139, 250, 0.05);
+    border-color: rgba(167, 139, 250, 0.15);
+    border-style: dashed;
+  }
+
+  .td-suggested .td-preset .pi {
+    font-size: 14px;
+  }
+
+  .td-suggested .td-preset .pn {
+    font-size: 9px;
+    letter-spacing: 0.3px;
+    color: var(--td-accent-purple, #a78bfa);
+  }
+
+  .td-suggested .td-preset .pd {
+    font-size: 8px;
+  }
+
+  .td-suggested .td-preset:hover {
+    background: rgba(167, 139, 250, 0.12);
+    border-color: rgba(167, 139, 250, 0.35);
+    border-style: solid;
+  }
+
+  .td-suggested .td-preset:focus-visible {
+    outline: 2px solid var(--td-accent-purple, #a78bfa);
+    outline-offset: 2px;
+  }
+
+  .td-suggested .td-preset[aria-pressed="true"],
+  .td-suggested .td-preset.active {
+    background: rgba(167, 139, 250, 0.18) !important;
+    border-color: rgba(167, 139, 250, 0.55) !important;
+    box-shadow: 0 0 12px rgba(167, 139, 250, 0.20) !important;
+    border-style: solid !important;
   }
 
   /* Purple→cyan→blue top-line gradient signals "planning" state (mockup). */
@@ -4187,7 +4284,7 @@
   window.i18nDict = window.i18nDict || {};
   Object.assign(window.i18nDict, {
     // ── Designer card header ──────────────────────────────────────
-    'designer.header.title': { en: 'PLAN YOUR NEXT ADVENTURE', es: 'PLANEA TU PRÓXIMA AVENTURA' },
+    'designer.header.title': { en: 'YOUR NEXT ADVENTURE', es: 'TU PRÓXIMA AVENTURA' },
     'designer.header.sub': { en: 'Tell us where, when, and how — we will dial in the rest.', es: 'Dinos dónde, cuándo y cómo — nosotros afinamos el resto.' },
     'designer.header.draftSaved': { en: 'Draft auto-saved', es: 'Borrador auto-guardado' },
     'designer.action.favourites': { en: '🌟 Favourites', es: '🌟 Favoritos' },

@@ -58,7 +58,7 @@ var HEADER_TEMPLATE = `
   <div class="row1">
     <div class="peak" aria-hidden="true">🗺️</div>
     <div class="td-header-content">
-      <h1 id="td-title" data-i18n="designer.header.title">PLAN YOUR NEXT ADVENTURE</h1>
+      <h1 id="td-title" data-i18n="designer.header.title">YOUR NEXT ADVENTURE</h1>
       <div class="sub">
         <span data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</span>
       </div>
@@ -71,10 +71,15 @@ var HEADER_TEMPLATE = `
 </section>
 `;
 
-// Presets banner — compact horizontal-scroll chip strip below the hero card.
-// No header/toggle — just the preset chips in a scrollable row.
+// Presets banner — collapsible header + horizontal-scroll chip strip below the hero card.
+// The header shows "⚡ Quick Presets" + a toggle button (▾) that collapses/expands
+// the chip row. State is persisted to localStorage.
 var PRESETS_BANNER_TEMPLATE = `
-<section class="presets-banner" aria-label="Quick trip presets">
+<section class="presets-banner" aria-label="Quick trip presets" id="td-presets-banner">
+  <div class="presets-banner-h" id="td-presets-toggle" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle quick presets">
+    <span class="presets-banner-title">⚡ Quick Presets</span>
+    <span class="presets-banner-chevron" aria-hidden="true">▾</span>
+  </div>
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
     <button type="button" class="td-preset" data-preset="dayhike" data-activity="walk" aria-pressed="false">
       <span class="pi" aria-hidden="true">🥾</span>
@@ -109,13 +114,54 @@ var PRESETS_BANNER_TEMPLATE = `
     <button type="button" class="td-preset active" data-preset="custom" aria-pressed="true">
       <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
-      <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>
-    </button>
-  </div>
-</section>
-`;
+      <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>        </button>
+          <span class="td-presets-sep" aria-hidden="true" id="td-suggested-sep"></span>
+          <div class="td-suggested" id="td-suggested-presets"></div>
+      </div>
+    </section>
+    `;
 
-  // Section 1 — Where (origin + destination pills).
+// Collapse/expand the presets banner chip row. Updates the chevron,
+// persists the state to localStorage, and sets the banner's collapsed
+// class for CSS transitions.
+function tdTogglePresetsBanner(canvasEl) {
+  if (!canvasEl) return;
+  var banner = canvasEl.querySelector('#td-presets-banner');
+  var toggle = canvasEl.querySelector('#td-presets-toggle');
+  var body = canvasEl.querySelector('#td-presets');
+  if (!banner || !toggle || !body) return;
+  var isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+  var nextExpanded = !isExpanded;
+  toggle.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
+  banner.classList.toggle('collapsed', !nextExpanded);
+  var chevron = toggle.querySelector('.presets-banner-chevron');
+  if (chevron) chevron.textContent = nextExpanded ? '▾' : '▸';
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('td_presets_collapsed', nextExpanded ? '' : 'true');
+    }
+  } catch (_) {}
+}
+
+// Restore the collapsed state of the presets banner from localStorage.
+// Called from mount after the banner is rendered.
+function tdRestorePresetsBannerState(canvasEl) {
+  if (!canvasEl) return;
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('td_presets_collapsed') === 'true') {
+      var banner = canvasEl.querySelector('#td-presets-banner');
+      var toggle = canvasEl.querySelector('#td-presets-toggle');
+      if (banner && toggle) {
+        toggle.setAttribute('aria-expanded', 'false');
+        banner.classList.add('collapsed');
+        var chevron = toggle.querySelector('.presets-banner-chevron');
+        if (chevron) chevron.textContent = '▸';
+      }
+    }
+  } catch (_) {}
+}
+
+      // Section 1 — Where (origin + destination pills).
   // Hidden inputs mirror pill values so tdSetField's querySelector path works.
   var WHERE_TEMPLATE = `
   <section class="td-form-section collapsed" role="region" aria-labelledby="td-where-title" id="td-sec-where">
@@ -1003,6 +1049,179 @@ function tdRestoreLastPreset(canvasEl) {
 }
 
 /**
+ * Populate the #td-suggested-presets container with compact AI-inspired trip
+ * suggestion chips that fill the remaining horizontal space in the presets
+ * banner. Each chip, on click, directly applies a rich preset (origin,
+ * destination, activity, duration, crew, distance, tripName) to the form.
+ * Uses tdReadTripHistory() to prioritize suggestions matching the user's
+ * preferred activity — the user's top activity is always first.
+ */
+function tdRenderSuggestedPresets(canvasEl) {
+  if (!canvasEl) return;
+  var container = canvasEl.querySelector('#td-suggested-presets');
+  if (!container) return;
+  // Clear previous chips.
+  container.innerHTML = '';
+
+  // Define the 4 suggested trip presets (mirroring the Surprise Me modal data).
+  var suggestions = [
+    { id: 'relax',   icon: '🏕️', name: 'Relaxing Getaway',  desc: 'Walk · 2d · 8km',  activity: 'walk',  durationDays: 2, crew: 'solo',  dest: 'Scenic River Trail', distance: 8,  tripName: 'Relaxing Getaway' },
+    { id: 'challenge', icon: '⛰️', name: 'Peak Challenge',     desc: 'Hike · 1d · 15km', activity: 'hike',  durationDays: 1, crew: 'alex,sam', dest: 'Summit Ridge',        distance: 15, tripName: 'Peak Challenge' },
+    { id: 'scenic',  icon: '🏞️', name: 'Scenic Loop',        desc: 'Hike · 3d · 25km', activity: 'hike',  durationDays: 3, crew: 'solo',  dest: 'Lakeside Trail',       distance: 25, tripName: 'Scenic Loop' },
+    { id: 'expedition', icon: '🥾', name: 'Expedition Lite',   desc: 'Hike · 5d · 50km', activity: 'hike',  durationDays: 5, crew: 'alex,sam', dest: 'Wilderness Basin',     distance: 50, tripName: 'Expedition Lite' },
+  ];
+
+  // Reorder by relevance: the user's top activity comes first.
+  var history = tdReadTripHistory();
+  var favActivity = (history && history.topActivity) || '';
+  if (favActivity) {
+    suggestions.sort(function (a, b) {
+      var aMatch = (a.activity === favActivity) ? 0 : 1;
+      var bMatch = (b.activity === favActivity) ? 0 : 1;
+      return aMatch - bMatch;
+    });
+  }
+
+  // Get home origin for suggested trips.
+  var userLoc = tdGetAvailableUserLocation();
+  var homeOrigin = 'My Location';
+  if (userLoc) {
+    homeOrigin = userLoc.locationName || userLoc.name || 'My Location';
+  }
+
+  // Build and append each suggestion chip.
+  for (var i = 0; i < suggestions.length; i++) {
+    var s = suggestions[i];
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'td-preset td-suggested-preset';
+    btn.setAttribute('data-suggested', s.id);
+
+    var iconSpan = document.createElement('span');
+    iconSpan.className = 'pi';
+    iconSpan.setAttribute('aria-hidden', 'true');
+    iconSpan.textContent = s.icon;
+    btn.appendChild(iconSpan);
+
+    var nameSpan = document.createElement('span');
+    nameSpan.className = 'pn';
+    nameSpan.textContent = s.name;
+    btn.appendChild(nameSpan);
+
+    var descSpan = document.createElement('span');
+    descSpan.className = 'pd';
+    descSpan.textContent = s.desc;
+    btn.appendChild(descSpan);
+
+    // Click handler: apply the suggested preset directly to the form.
+    // Capture btn in the closure so each handler references its own button.
+    btn.addEventListener('click', (function (suggest, homeOrigin, btnRef) {
+      return function () {
+        // Deactivate the currently active main preset button.
+        var allPresets = canvasEl.querySelectorAll('#td-presets .td-preset[data-preset]');
+        for (var p = 0; p < allPresets.length; p++) {
+          allPresets[p].setAttribute('aria-pressed', 'false');
+          allPresets[p].classList.remove('active');
+        }
+
+        // Activate the clicked suggestion chip, deactivate others.
+        var allSuggested = canvasEl.querySelectorAll('#td-suggested-presets .td-preset');
+        for (var ps = 0; ps < allSuggested.length; ps++) {
+          allSuggested[ps].setAttribute('aria-pressed', 'false');
+          allSuggested[ps].classList.remove('active');
+        }
+        btnRef.setAttribute('aria-pressed', 'true');
+        btnRef.classList.add('active');
+
+        var state = tdGetState();
+        state.activity = suggest.activity;
+        state.destination = suggest.dest;
+        state.durationDays = suggest.durationDays;
+        state.crew = suggest.crew;
+        state.distance = suggest.distance;
+        state.tripName = suggest.tripName;
+
+        // Attempt to fill origin from user's home location.
+        if (homeOrigin && homeOrigin !== 'My Location') {
+          state.origin = homeOrigin;
+          var originPill = canvasEl.querySelector('#td-pill-origin-text');
+          if (originPill) originPill.textContent = homeOrigin;
+          var originInput = canvasEl.querySelector('#td-origin');
+          if (originInput) originInput.value = homeOrigin;
+        }
+
+        // Set activity UI.
+        var actBtns = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
+        for (var a = 0; a < actBtns.length; a++) {
+          var isMatch = actBtns[a].getAttribute('data-activity') === suggest.activity;
+          actBtns[a].setAttribute('aria-checked', isMatch ? 'true' : 'false');
+          actBtns[a].classList.toggle('active', isMatch);
+        }
+
+        // Set destination pill.
+        var destPill = canvasEl.querySelector('#td-pill-dest-text');
+        if (destPill) destPill.textContent = suggest.dest;
+        var destInput = canvasEl.querySelector('#td-dest');
+        if (destInput) destInput.value = suggest.dest;
+
+        // Set duration.
+        if (typeof tdSetDuration === 'function') {
+          tdSetDuration(canvasEl, suggest.durationDays);
+        }
+
+        // Set crew.
+        if (typeof tdRenderCrewMembers === 'function') {
+          tdRenderCrewMembers(canvasEl, suggest.crew);
+        }
+
+        // Set trip name and distance in the details section.
+        var nameInput = canvasEl.querySelector('#td-trip-name');
+        if (nameInput) nameInput.value = suggest.tripName || '';
+        var distSlider = canvasEl.querySelector('#td-distance-slider');
+        if (distSlider) distSlider.value = suggest.distance || 0;
+        var distVal = canvasEl.querySelector('#td-distance-val');
+        if (distVal) distVal.textContent = (suggest.distance || 0) + ' km';
+        var distLbl = canvasEl.querySelector('#td-distance-lbl');
+        if (distLbl) distLbl.textContent = suggest.tripName || 'Trip';
+        // Sync visual slider.
+        var fill = canvasEl.querySelector('#td-distance-fill');
+        var thumb = canvasEl.querySelector('#td-distance-thumb');
+        if (fill && distSlider) {
+          var pct = Math.min(100, ((suggest.distance || 0) / 100) * 100);
+          fill.style.width = pct + '%';
+          if (thumb) thumb.style.left = pct + '%';
+        }
+
+        // Set weather source to live.
+        state.forecastSource = 'live';
+
+        // Refresh completion and inspector.
+        if (typeof tdRefreshCompletion === 'function') {
+          tdRefreshCompletion(canvasEl, state);
+        }
+        if (typeof tdScheduleInspectorRefresh === 'function') {
+          tdScheduleInspectorRefresh(canvasEl);
+        }
+
+        // Show a brief confirmation toast.
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('✨ ' + suggest.name + ' applied!', 'success', 2000);
+        }
+      };
+    })(s, homeOrigin, btn));
+
+    container.appendChild(btn);
+  }
+
+  // Show the suggested separator.
+  var sep = canvasEl.querySelector('#td-suggested-sep');
+  if (sep) sep.style.display = '';
+
+  // Show the suggested container.
+  container.style.display = '';
+}
+
+/**
  * Read the user's past trip logs and return an analysis of preferences.
  * Returns { topActivity, avgDuration, commonCrew } or null if no history.
  */
@@ -1625,6 +1844,21 @@ function globalMountTripDesignerView(canvasEl, props) {
 
     // Filter presets to hide activity-specific ones when the activity is off.
     tdFilterPresets(canvasEl);
+
+    // Populate suggested AI trip chips in the presets banner.
+    tdRenderSuggestedPresets(canvasEl);
+
+    // Wire the presets banner collapse/expand toggle.
+    var presetToggle = canvasEl.querySelector('#td-presets-toggle');
+    if (presetToggle) {
+      presetToggle.addEventListener('click', function () { tdTogglePresetsBanner(canvasEl); });
+      presetToggle.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tdTogglePresetsBanner(canvasEl); }
+      });
+    }
+
+    // Restore the collapsed state from localStorage.
+    tdRestorePresetsBannerState(canvasEl);
 
     // Restore the last selected preset from the previous session (skipped
     // if a draft was loaded — the draft takes priority).
@@ -2849,6 +3083,10 @@ function tdSetupAiModal(canvasEl) {
         tdRefreshCompletion(el, state);
         tdScheduleInspectorRefresh(el);
 
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('✨ Surprise trip generated!', 'success', 2500);
+        }
+
         if (typeof window.globalCloseSharedModal === 'function') {
           window.globalCloseSharedModal('smc-surprise-me');
         }
@@ -3331,12 +3569,57 @@ function tdDurationLabel(days) {
 }
 
 /** Format durationDays to a compact display string: '<1d' shows hours, '>=1d' shows days. */
-function tdFormatDurationHours(days) {
+/**
+ * Centralised duration formatter — single source of truth for displaying
+ * trip duration across all views (Trip Designer, Active Trip, Dashboard).
+ * - Less than 1 day → human-readable hours ("6h")
+ * - 1 day or more → raw days with "d" suffix ("1d", "3.5d")
+ * - Invalid/empty → empty string
+ * Exposed on window so ActiveTripView and other views share the same format.
+ */
+function tdFormatDuration(days) {
+  if (typeof days !== 'number' || days <= 0) return '';
   if (days < 1) {
     var hours = Math.round(days * 24);
     return hours + 'h';
   }
   return days + 'd';
+}
+
+/**
+ * Centralised location formatter — single source of truth for displaying
+ * trip origin/destination across all views.
+ * - Named locations → returned as-is
+ * - GPS coordinates (lat, lon) → shorten to 2 decimal places
+ * - Empty/missing → returns fallback or empty string
+ * Exposed on window so ActiveTripView's atFormatLocation can delegate here.
+ */
+function tdFormatLocation(value, fallback) {
+  if (!value) return fallback || '';
+  var s = String(value).trim();
+  if (!s) return fallback || '';
+  // Detect raw lat,lon — shorten to 2 decimal places for display.
+  var coordMatch = s.match(/^(-?\d{1,2}\.?\d*)\s*,\s*(-?\d{1,3}\.?\d*)\s*$/);
+  if (coordMatch) {
+    var lat = parseFloat(coordMatch[1]);
+    var lon = parseFloat(coordMatch[2]);
+    if (!isNaN(lat) && !isNaN(lon)) {
+      return lat.toFixed(2) + ', ' + lon.toFixed(2);
+    }
+  }
+  // Named location — return as-is.
+  return s;
+}
+
+// Expose on window so all views share the same canonical formatters.
+if (typeof window !== 'undefined') {
+  window.tdFormatDuration = tdFormatDuration;
+  window.tdFormatLocation = tdFormatLocation;
+}
+
+// Backward-compatible alias so existing callers don't break.
+function tdFormatDurationHours(days) {
+  return tdFormatDuration(days);
 }
 
 // ─── Section 4: Conditions ──────────────────────────────────────────────────
@@ -4160,8 +4443,7 @@ function tdRefreshTripSummary(rootEl, state, prefix) {
   function fmtDuration() {
     if (!filled.durationDays) return '';
     var days = state.durationDays;
-    var humanDays = days === 1 ? '1 day' : days + ' days';
-    return humanDays + ' · ' + tdDurationLabel(days);
+    return tdFormatDuration(days) + ' · ' + tdDurationLabel(days);
   }
   function fmtForecast() {
     if (!state.forecastSource) return '';

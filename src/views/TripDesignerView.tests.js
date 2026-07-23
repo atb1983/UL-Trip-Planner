@@ -328,7 +328,7 @@ function buildSandbox(opts) {
 
 function minimalI18nDict() {
   return {
-    'designer.header.title':    { en: 'PLAN YOUR NEXT ADVENTURE', es: 'PLANEA TU PRÓXIMA AVENTURA' },
+    'designer.header.title':    { en: 'YOUR NEXT ADVENTURE', es: 'TU PRÓXIMA AVENTURA' },
     'designer.header.sub':      { en: 'Tell us where, when, and how', es: 'Dinos dónde, cuándo y cómo' },
     'designer.action.create':    { en: 'CREATE TRIP', es: 'CREAR VIAJE' },
     'designer.where.title':      { en: 'Where', es: 'Dónde' },
@@ -414,7 +414,7 @@ async function runTests() {
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas, { locale: 'es' });
-    t.assert(sb.canvas._innerHTML.includes('PLANEA TU PRÓXIMA AVENTURA'), 'locale=es: header.title renders Spanish');
+    t.assert(sb.canvas._innerHTML.includes('TU PRÓXIMA AVENTURA'), 'locale=es: header.title renders Spanish');
     t.assert(sb.canvas._innerHTML.includes('CREAR VIAJE'), 'locale=es: action.create renders Spanish');
     t.assert(sb.canvas._innerHTML.indexOf('CREATE TRIP') === -1, 'locale=es does NOT leak English action.create');
   });
