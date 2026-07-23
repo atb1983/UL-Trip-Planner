@@ -545,10 +545,16 @@ function atReadTripDraft() {
 
 // ── Centralised location display helper ───────────────────────────────
 // Used everywhere a location string is shown to the user (header route,
-// overview title, briefing cards). If the value looks like raw GPS
-// coords it is shortened to 2 decimal places; otherwise the name is
-// returned as-is. Falls back to `fallback` when the value is empty.
+// overview title, briefing cards). Delegates to the canonical
+// window.tdFormatLocation (defined in TripDesignerView.mjs) when
+// available, falling back to the local implementation for standalone use.
+// TripDesignerView loads before ActiveTripView in the shell, so
+// window.tdFormatLocation is guaranteed to be present at runtime.
 function atFormatLocation(value, fallback) {
+  if (typeof window !== 'undefined' && typeof window.tdFormatLocation === 'function') {
+    return window.tdFormatLocation(value, fallback);
+  }
+  // Standalone fallback (tests, edge cases).
   if (!value) return fallback || '';
   var s = String(value).trim();
   if (!s) return fallback || '';
