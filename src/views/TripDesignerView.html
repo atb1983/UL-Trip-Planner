@@ -1277,6 +1277,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    width: 100%;
     max-height: 800px;
     opacity: 1;
     transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
@@ -1452,6 +1453,7 @@
 
   .td-form-section.collapsed .td-sec-chevron {
     transform: rotate(-90deg);
+    color: var(--td-text-tertiary, #64748b);
   }
 
   @media (max-width: 640px) {
@@ -1760,7 +1762,7 @@
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 14px;
-    padding: 12px;
+    padding: 10px;
   }
 
   .td-location-primary-actions {
@@ -1812,17 +1814,6 @@
   .td-loc-act-card .sub {
     font-size: 9.5px;
     color: var(--td-text-tertiary);
-  }
-
-  .td-loc-act-validate {
-    grid-column: 1 / -1;
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(5, 150, 105, 0.15) 100%);
-    border-color: rgba(16, 185, 129, 0.4);
-  }
-
-  .td-loc-act-validate:hover {
-    background: linear-gradient(135deg, rgba(16, 185, 129, 0.3) 0%, rgba(5, 150, 105, 0.25) 100%);
-    box-shadow: 0 0 16px rgba(16, 185, 129, 0.3);
   }
 
   .td-location-secondary-box {
@@ -2228,12 +2219,11 @@
   .td-picker-search {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 14px;
+    gap: 6px;
+    padding: 6px 10px;
     background: var(--surface, rgba(255,255,255,0.05));
     border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
     border-radius: var(--radius-sm, 8px);
-    margin-bottom: 14px;
     transition: border-color 0.2s ease, background 0.2s ease;
   }
 
@@ -2263,8 +2253,23 @@
   }
 
   /* ── Search results ────────────────────────────────────────────────── */
-  .td-picker-results {
-    margin-bottom: 14px;
+  .td-picker-search-validate {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 6px;
+    color: var(--success, #10b981);
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .td-picker-search-validate:hover {
+    background: rgba(16, 185, 129, 0.25);
+    border-color: rgba(16, 185, 129, 0.55);
   }
 
   .td-picker-result-item {
@@ -2464,7 +2469,6 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    max-width: 480px;
   }
 
   .td-route-pills-row .td-location-pill {
@@ -3702,6 +3706,11 @@
     }
 
     /* ── PR-TD.4: Draft pill — matches mockup .draft-pill ─────────── */
+    /* Hidden by default (hidden attribute in the template); shown only
+       when JS detects a saved draft and removes the attribute. The
+       [hidden] rule is more specific than the bare class so it overrides
+       display: inline-flex when hidden is present. */
+    .draft-pill[hidden] { display: none; }
     .draft-pill {
       position: absolute;
       top: 14px;
@@ -3844,6 +3853,33 @@
       box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
     }
 
+    .td-when-fields {
+      display: flex;
+      gap: 12px;
+    }
+    .td-when-field {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-mockup, rgba(255,255,255,0.06));
+      border-radius: var(--radius-sm, 8px);
+    }
+    .td-when-field-label {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--td-text-tertiary, #64748b);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .td-when-field-value {
+      font-family: var(--font-outfit, 'Outfit', sans-serif);
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--td-text-primary, #f8fafc);
+    }
     .td-when-summary {
       display: flex;
       align-items: center;

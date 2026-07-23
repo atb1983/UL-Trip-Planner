@@ -98,6 +98,15 @@ function _getPluginMap() {
   };
 }
 
+// ── Check if a plugin is enabled (reads localStorage plugin_* flag) ──
+function _isPluginEnabled(pid) {
+  // The notifications plugin owns this panel — always show its config
+  if (pid === 'notifications') return true;
+  try {
+    return localStorage.getItem('plugin_' + pid) !== 'false';
+  } catch (_) { return true; }
+}
+
 // ── Build plugin-grouped notification sections ───────────────────────
 function _buildGroupedSections() {
   var notifMap = _getNotifMap();
@@ -117,6 +126,8 @@ function _buildGroupedSections() {
   var ordered = [];
   for (var pid in groups) {
     if (!groups.hasOwnProperty(pid)) continue;
+    // Only include plugins whose corresponding plugin is enabled
+    if (!_isPluginEnabled(pid)) continue;
     ordered.push(pid);
   }
   // Sort by render order (unknown plugins go last)

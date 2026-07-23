@@ -71,6 +71,26 @@
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
+
+    // Check if there's an active trip draft — hide this widget entirely
+    // when no trip is in progress. Reads from localStorage as fallback
+    // since the profile system's mountSlots() doesn't pass props.draft.
+    var _hasDraft = false;
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        var _raw = window.localStorage.getItem('td_shell_designer_draft');
+        if (_raw) {
+          var _parsed = JSON.parse(_raw);
+          _hasDraft = !!(_parsed && typeof _parsed === 'object' && (_parsed.origin || _parsed.activity));
+        }
+      } catch (_) {}
+    }
+    if (!_hasDraft) {
+      slotEl.innerHTML = '';
+      if (slotEl.style) slotEl.style.display = 'none';
+      return;
+    }
+
     slotEl.innerHTML = applyI18n(TEMPLATE, locale);
 
     var grid = slotEl.querySelector('.tp-quick-grid');

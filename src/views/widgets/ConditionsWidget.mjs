@@ -43,10 +43,16 @@
   // Both use the shared .widget / .w-h classes from DashboardView.html.
   // The populated template relies on existing .cond-* CSS (cond-cell, .k, .v)
   // and is deliberately compact — no sparkline SVG, tighter padding.
+  // Added D.x PR-N: refresh button in header + "Updated X ago" footer row.
   const POPULATED_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🌡️', 'Today\'s Conditions',
-      '<span data-bind="conditions-location">📍 —</span>',
-      { titleId: 'conditions-widget-title' });
+    // Meta area = location badge + refresh button (wrapped for right-alignment)
+    var metaHtml = '<span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">' +
+      '<span data-bind="conditions-location">📍 —</span>' +
+      '<button type="button" class="widget-action-btn cond-refresh-btn" id="conditions-refresh-btn" ' +
+        'aria-label="Refresh conditions" title="Refresh">🔄</button>' +
+      '</span>';
+    var h = window.BaseWidget.header('🌡️', 'Today\'s Conditions', null,
+      { titleId: 'conditions-widget-title', metaHtml: metaHtml });
     return window.BaseWidget.container(
       h +
       // Mini-preview — stays visible when widget is collapsed, shows just the temp.
@@ -72,6 +78,10 @@
           '<div class="v" data-bind="conditions-rain" style="color:#60a5fa;">—</div></div>' +
         '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.sun">Sunset</div>' +
           '<div class="v" data-bind="conditions-sun" style="color:#f97316;">—</div></div>' +
+      '</div>' +
+      // Footer row: "Updated X ago" + refresh button
+      '<div class="conditions-footer">' +
+        '<span class="conditions-updated" data-bind="conditions-updated">—</span>' +
       '</div>',
       null,
       { labelledBy: 'conditions-widget-title' }
@@ -93,6 +103,22 @@
       { labelledBy: 'conditions-empty-title' }
     );
   })();
+
+  // ─── Module-level refresh timestamp ─────────────────────────────────
+  // Tracks the most recent weather refresh so we can show "Updated X ago".
+  var _conditionsRefreshTs = null;
+
+  // ─── Relative time formatting ─────────────────────────────────────────
+  function formatTimeAgo(ts) {
+    if (!ts) return '';
+    var now = Date.now();
+    var diff = now - ts;
+    if (diff < 0) return 'Updated just now';
+    if (diff < 60000) return 'Updated just now';
+    if (diff < 3600000) return 'Updated ' + Math.round(diff / 60000) + ' min ago';
+    if (diff < 86400000) return 'Updated ' + Math.round(diff / 3600000) + 'h ago';
+    return 'Updated ' + Math.round(diff / 86400000) + 'd ago';
+  }
 
   // ─── i18n walker (flat-only, mirrors DashboardView.applyI18n) ──────────
   function applyI18n(rootHtml, locale) {
@@ -329,6 +355,11 @@
       }
 
       setText('conditions-sun', formatTime(weather.sunset));
+
+      // Update refresh timestamp and display "Updated just now"
+      _conditionsRefreshTs = weather.lastUpdatedRaw || Date.now();
+      setText('conditions-updated', formatTimeAgo(_conditionsRefreshTs));
+
       // D.6 PR-N: push real temperature + sync time to the topbar so the
       // temperature chip and "synced" label show real data.
       try {
@@ -342,9 +373,32 @@
     };
 
     const weather = props.weather;
-    if (weather) renderWeather(weather);
-    else {
-      getWeather(homeLocation).then(renderWeather).catch(function () { /* swallow */ });
+    if (weather) {
+      renderWeather(weather);
+    } else {
+      getWeather(homeLocation).then(function (w) {
+        if (w) renderWeather(w);
+        else setText('conditions-updated', formatTimeAgo(_conditionsRefreshTs));
+      }).catch(function () { /* swallow */ });
+    }
+
+    // ── Wire refresh button click handler ──────────────────────
+    // The refresh button is inside the header meta area.
+    // On click, re-fetch weather and re-mount (which replaces the
+    // DOM and re-wires everything, including this handler).
+    var refreshBtn = slotEl.querySelector('#conditions-refresh-btn');
+    if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
+      refreshBtn.addEventListener('click', function () {
+        // Spin the button briefly for visual feedback
+        refreshBtn.classList.add('spinning');
+        refreshBtn.textContent = '⟳';
+        // Re-fetch by calling mount without weather data
+        var refreshArgs = {
+          homeLocation: homeLocation,
+          locale: locale
+        };
+        mountConditionsWidget(slotEl, refreshArgs);
+      });
     }
   }
 

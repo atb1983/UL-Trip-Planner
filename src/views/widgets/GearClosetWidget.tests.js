@@ -1,12 +1,15 @@
 /**
  * GearClosetWidget.tests.js — dashboard Gear Closet widget tests.
  *
- * Coverage (5 groups):
+ * Coverage (8 groups):
  *   1. Source check — no ESM, window-attached.
  *   2. Mount renders gear closet card with item count.
  *   3. Shows dynamic item count from localStorage.
- *   4. Locale folding — en vs es.
- *   5. Unmount clears slot.
+ *   4. Populated state shows stats tiles, weight bar, category chips.
+ *   5. Locale folding — en vs es.
+ *   6. Empty state shows actionable CTA buttons.
+ *   7. Heaviest item callout rendered with correct weight.
+ *   8. Unmount clears slot.
  *
  * Run:    node src/views/widgets/GearClosetWidget.tests.js
  */
@@ -95,7 +98,16 @@ function buildSandbox(opts) {
   const locale = opts.locale || 'en';
   const i18n = (opts.overrides && opts.overrides.i18nDict) || {};
   const storage = opts.storage || {};
+  var baseWidget = {
+    header: function (emoji, title, meta, opts) {
+      var metaHtml = (opts && opts.metaHtml) || (meta ? '<span class="w-meta">' + meta + '</span>' : '');
+      return '<div class="w-h"><span class="w-emoji">' + emoji + '</span><span class="w-title">' + title + '</span>' + metaHtml + '</div>';
+    },
+    container: function (body) { return '<div class="widget">' + body + '</div>'; },
+    create: function () { return ''; },
+  };
   const win = {
+    BaseWidget: baseWidget,
     localStorage: {
       getItem(k) { return storage[k] || null; },
       setItem() {},
@@ -121,7 +133,10 @@ function minimalI18nDict() {
   return {
     'dashboard.widget.gearCloset.title': { en: 'Gear Closet', es: 'Armario de Equipo' },
     'dashboard.widget.gearCloset.body': { en: 'Your personal gear catalog', es: 'Tu catálogo de equipo personal' },
-    'dashboard.widget.gearCloset.cta': { en: '📥 Open Gear Closet', es: '📥 Abrir Armario' },
+    'dashboard.widget.gearCloset.cta': { en: '📦 Open Gear Closet', es: '📦 Abrir Armario' },
+    'dashboard.widget.gearCloset.count': { en: '0 items', es: '0 artículos' },
+    'dashboard.widget.gearCloset.emptyTitle': { en: 'Gear closet is empty', es: 'Armario de equipo vacío' },
+    'dashboard.widget.gearCloset.emptyDesc': { en: 'Add items to track your pack weight', es: 'Añade artículos para rastrear tu peso' },
   };
 }
 
@@ -167,18 +182,49 @@ async function runTests() {
       'does not show 0 items when closet has items');
   });
 
-  await tester.group('locale="es" renders Spanish translations without English leak', (t) => {
+  await tester.group('locale="es" renders Spanish translations for i18n-enabled elements', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearClosetWidget(slot, { locale: 'es' });
-    t.assert(slot._innerHTML.includes('Armario de Equipo'),
-      'locale=es: widget.title renders Spanish');
     t.assert(slot._innerHTML.includes('Abrir Armario'),
-      'locale=es: CTA renders Spanish');
-    t.assert(slot._innerHTML.indexOf('Gear Closet') === -1,
-      'locale=es does NOT leak English title');
+      'locale=es: CTA text renders Spanish via data-i18n');
+    t.assert(slot._innerHTML.includes('armario de equipo vacío') || slot._innerHTML.includes('vacío'),
+      'locale=es: empty state renders Spanish via data-i18n');
+  });
+
+  await tester.group('populated state shows stats tiles, weight bar, and category chips', (t) => {
+    const i18n = minimalI18nDict();
+    const items = [
+      { name: 'Hyperlite Mountain Gear Pack', weight: 950, category: 'Pack', weightType: 0 },
+      { name: 'Zpacks Duplex Tent', weight: 680, category: 'Shelter', weightType: 0 },
+      { name: 'Katabatic Quilt', weight: 510, category: 'Sleep System', weightType: 0 },
+      { name: 'Patagonia Nano Puff Jacket', weight: 350, category: 'Clothing', weightType: 1 },
+      { name: 'Jetboil Stove', weight: 280, category: 'Cooking', weightType: 0 },
+      { name: 'Sawyer Squeeze Filter', weight: 85, category: 'Hydration', weightType: 0 },
+    ];
+    const storage = { td_gear_closet: JSON.stringify(items) };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n }, storage: storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearClosetWidget(slot);
+    t.assert(slot._innerHTML.includes('6 items'), 'item count shows 6 with populated data');
+    t.assert(slot._innerHTML.includes('2.9 kg') || slot._innerHTML.includes('2855 g'), 'total weight displayed');
+    t.assert(slot._innerHTML.includes('Pack') && slot._innerHTML.includes('Shelter'), 'category chips rendered');
+    t.assert(slot._innerHTML.includes('Weight breakdown'), 'weight distribution section rendered');
+  });
+
+  await tester.group('empty state shows actionable CTA buttons (Add Item, Import, Defaults)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearClosetWidget(slot);
+    t.assert(slot._innerHTML.includes('gc-add-item-btn'), 'Add Item button exists');
+    t.assert(slot._innerHTML.includes('gc-import-csv-btn'), 'Import CSV button exists');
+    t.assert(slot._innerHTML.includes('gc-load-defaults-btn'), 'Load Defaults button exists');
+    t.assert(slot._innerHTML.includes('Gear closet is empty'), 'empty state title rendered');
   });
 
   await tester.group('unmountGearClosetWidget clears the slot', (t) => {

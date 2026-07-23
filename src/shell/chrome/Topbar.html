@@ -378,6 +378,11 @@
     transition: opacity 0.25s ease !important;
     pointer-events: none !important;
   }
+  /* Hide the counter badge when count is 0 — overrides display:
+     inline-flex !important above when the JS adds this class. */
+  #shell-topbar .topbar-notif-counter.notif-counter-hidden {
+    display: none !important;
+  }
 
   /* ── Notification bell shake animation ───────────────────────────── */
   @keyframes notif-bell-shake {
