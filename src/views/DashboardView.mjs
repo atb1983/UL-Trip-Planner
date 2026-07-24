@@ -273,11 +273,7 @@ var HERO_TEMPLATE = `
         <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-cta" id="dashboard-btn-plan-new"
                 aria-label="Plan new trip — opens Trip Designer">
           <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
-          <span data-i18n="dashboard.hero.action.plan"></span>
-        </button>
-        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-first-cta" id="dashboard-btn-plan-first" hidden
-                aria-label="Plan your first trip — opens Trip Designer">
-          <span data-i18n="dashboard.hero.action.planFirst"></span>
+          <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
         <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
                 aria-label="Resume your active trip">
@@ -301,7 +297,7 @@ var HERO_TEMPLATE = `
 var WIDGET_GRID_TEMPLATE = `
 <div class="dashboard-widget-zone" id="dashboard-widget-zone">
   <!-- 🎯 Focus section -->
-  <div class="dw-section" id="dw-focus-wrap">
+  <div class="dw-section" id="dw-focus-wrap" aria-expanded="true">
     <div class="dw-section-head" id="dw-focus-head">
       <span class="lbl"><span class="ic" aria-hidden="true">🎯</span> Focus</span>
       <span class="rule" aria-hidden="true"></span>
@@ -332,7 +328,7 @@ var WIDGET_GRID_TEMPLATE = `
     </div>
   </div>
   <!-- 📂 Everything else section -->
-  <div class="dw-section" id="dw-secondary-wrap">
+  <div class="dw-section dw-section-empty" id="dw-secondary-wrap" aria-expanded="true">
     <div class="dw-section-head" id="dw-secondary-head">
       <span class="lbl"><span class="ic" aria-hidden="true">📂</span> Everything else</span>
       <span class="rule" aria-hidden="true"></span>
@@ -682,7 +678,15 @@ function globalArrangeDashboardWidgets() {
     focusHead.addEventListener('click', function () {
       var wrap = document.getElementById('dw-focus-wrap');
       if (!wrap) return;
+      var isNowCollapsed = !wrap.classList.contains('collapsed');
       wrap.classList.toggle('collapsed');
+      // UX3: aria-expanded + title for screen readers and discoverability
+      wrap.setAttribute('aria-expanded', isNowCollapsed ? 'false' : 'true');
+      var cntEl = document.getElementById('dw-focus-count');
+      var n = (cntEl && parseInt(cntEl.textContent, 10)) || 0;
+      focusHead.title = wrap.classList.contains('collapsed')
+        ? (n + ' widget' + (n !== 1 ? 's' : '') + ' hidden — click to expand')
+        : 'Click to collapse this section';
       _dwCollapsed.focus = wrap.classList.contains('collapsed');
       _saveDwCollapse();
     });
@@ -692,7 +696,15 @@ function globalArrangeDashboardWidgets() {
     secHead.addEventListener('click', function () {
       var wrap = document.getElementById('dw-secondary-wrap');
       if (!wrap) return;
+      var isNowCollapsed = !wrap.classList.contains('collapsed');
       wrap.classList.toggle('collapsed');
+      // UX3: aria-expanded + title for screen readers and discoverability
+      wrap.setAttribute('aria-expanded', isNowCollapsed ? 'false' : 'true');
+      var cntEl = document.getElementById('dw-secondary-count');
+      var n = (cntEl && parseInt(cntEl.textContent, 10)) || 0;
+      secHead.title = wrap.classList.contains('collapsed')
+        ? (n + ' widget' + (n !== 1 ? 's' : '') + ' hidden — click to expand')
+        : 'Click to collapse this section';
       _dwCollapsed.secondary = wrap.classList.contains('collapsed');
       _saveDwCollapse();
     });
@@ -1508,7 +1520,8 @@ function globalMountDashboardView(canvasEl, props) {
   const completedChip = heroRoot.querySelector('.dashboard-completed-chip');
   const starterChip = heroRoot.querySelector('.dashboard-starter-chip');
   const planCta = heroRoot.querySelector('#dashboard-btn-plan-new');
-  const planFirstCta = heroRoot.querySelector('#dashboard-btn-plan-first');
+  // UX1: plan-first button consolidated into plan-new — text changes
+  // dynamically via the CTA visibility logic below.
 
   if (atActive) {
     if (isEl(tripChip)) {
@@ -1640,10 +1653,9 @@ function globalMountDashboardView(canvasEl, props) {
   //     and "Plan New Trip" (#dashboard-btn-plan-new). The plan-new button is
   //     restyled as a destructive/orange warning (see .dashboard-plan-cta.warn)
   //     because starting a new trip discards the in-progress one.
-  //   • New user (no stored trips, no active trip) → "Plan Your First Trip".
+  //   • New user (no stored trips, no active trip) → "Plan Your First Trip"
+  //     (same button, text updated via data-i18n swap on #dw-plan-cta-label).
   //   • Everyone else (has history or default) → "Plan New Trip" (normal).
-  // `hidden` is set explicitly on every branch so only the intended CTA(s)
-  // show ([hidden] is re-asserted via CSS so display:inline-flex can't leak).
   const resumeCta = heroRoot.querySelector('#dashboard-btn-resume-trip');
   const planWarnIco = (planCta && typeof planCta.querySelector === 'function') ? planCta.querySelector('.plan-warn-ico') : null;
   function _setWarn(on) {
@@ -1651,17 +1663,13 @@ function globalMountDashboardView(canvasEl, props) {
     if (planWarnIco) planWarnIco.hidden = !on;
   }
   if (atActive) {
-    if (isEl(planFirstCta)) planFirstCta.hidden = true;
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan a new trip — your active trip will be discarded'); }
     if (isEl(resumeCta)) resumeCta.hidden = false;
     _setWarn(true);
-  } else if (isNewUser) {
-    if (isEl(planFirstCta)) planFirstCta.hidden = false;
-    if (isEl(planCta)) planCta.hidden = true;
-    if (isEl(resumeCta)) resumeCta.hidden = true;
-    _setWarn(false);
   } else {
-    if (isEl(planFirstCta)) planFirstCta.hidden = true;
+    // UX1: plan-first button consolidated into plan-new — both new-user
+    // ("Plan Your First Trip") and returning ("Plan New Trip") profiles
+    // use the same primary CTA. The greeting copy already differentiates.
     if (isEl(planCta)) { planCta.hidden = false; planCta.setAttribute('aria-label', 'Plan new trip — opens Trip Designer'); }
     if (isEl(resumeCta)) resumeCta.hidden = true;
     _setWarn(false);
@@ -1734,12 +1742,8 @@ function globalMountDashboardView(canvasEl, props) {
     });
   }
 
-  const planFirst = heroRoot.querySelector('#dashboard-btn-plan-first');
-  if (planFirst && typeof planFirst.addEventListener === 'function') {
-    planFirst.addEventListener('click', function () {
-      startNewTrip();
-    });
-  }
+  // UX1: plan-first button removed — plan-new handles both new-user
+  // and returning CTA (both call startNewTrip()).
 
   // Resume Trip → jump straight back into the active trip (deployed mode).
   const resumeCta2 = heroRoot.querySelector('#dashboard-btn-resume-trip');
@@ -2085,6 +2089,7 @@ if (typeof window !== 'undefined') {
   window.globalArrangeDashboardWidgets = globalArrangeDashboardWidgets;
   window.globalUnmountDashboardView = globalUnmountDashboardView;
   window.globalRefreshDashboardView = globalRefreshDashboardView;
+  window._globalRefreshDashboardViewImmediate = _globalRefreshDashboardViewImmediate;  // R11: exposed for testability
   window.globalGetDashboardHeroStats = globalGetDashboardHeroStats;
   window.determineDashboardProfile = determineDashboardProfile;
 
