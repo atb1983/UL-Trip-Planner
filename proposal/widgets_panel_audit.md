@@ -254,4 +254,29 @@ There are currently **zero tests** for WidgetsPanel.html. Add a test file coveri
 
 ## Completed Items
 
-No items completed in this session.
+### UX6: Real Widget Previews with Dummy Data (I1)
+**Status:** ✅ Fixed — added `_WIDGET_PREVIEWS` per-widget preview map with realistic dummy data for 10 widget types. Preview now opens in a click-triggered overlay modal instead of a persistent sidebar.
+
+### UX7: Plugin Grouping (I2)
+**Status:** ✅ Fixed — added "Group: Plugin" option to the view toolbar. Grid and table views can now group widgets by `pluginId` with plugin name headers.
+
+### UX3: Font Mismatch — `'Sora'` → `'Outfit'`
+**Status:** ✅ Fixed — all `'Sora', sans-serif` references in WidgetsPanel.html replaced with `'Outfit', sans-serif` (card names, empty title, grid section heads, preview names, preview stats, table group heads).
+
+### UX4: Preview Sidebar Replaced with Overlay Modal (I4)
+**Status:** ✅ Fixed — removed the always-rendered 200px `.wg-preview` sidebar. Replaced with a `.wg-preview-overlay` modal that opens on widget click and closes via backdrop or ✕ button.
+
+### UX8: Visual Card Improvements (I3)
+**Status:** ✅ Fixed — cards now have accent-colored top border (`--card-accent`), stronger hover glow, icon box-shadow, and grid cards use `--card-accent` inline style.
+
+### UX9: Table View Plugin + Size Columns (I7)
+**Status:** ✅ Fixed — table view now shows Plugin column and Size column (Full/Mini badges). Sortable by pluginId.
+
+### UX10: Canonical Toggle Switches (pref-switch pattern)
+**Status:** ✅ Fixed — `.wg-card-toggle` now matches the canonical `.pref-switch` from Preferences.html: 44×24px pill track, ✓ glyph on ON state, proper focus ring, same colors. Table view uses the same size. Removed the old 36×20 / 32×18 non-canonical toggles.
+
+### UX11: Removed Redundant Inspect Button
+**Status:** ✅ Fixed — removed inline `🔍 Inspect` button from grid cards. The preview modal (opened by clicking the card) replaces its functionality.
+
+### UX12: Consistent Toolbar Button Heights
+**Status:** ✅ Fixed — all toolbar buttons now use `height: 36px` with consistent padding. View toggle is a fixed 36×36 square. Group-by select also uses 36px height.

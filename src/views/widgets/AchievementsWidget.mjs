@@ -297,7 +297,7 @@
     var dict = window.i18nDict;
     var out = rootHtml;
     out = out.replace(
-      /<([a-z0-9]+)([^>]*?)data-i18n=\"([^\"]+)\"([^>]*)>([\s\S]*?)<\/\1>/gi,
+      /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n=\"([^\"]+)\"([^>]*)>([\s\S]*?)<\/\1>/gi,
       function (_match, tag, attrsBefore, key, attrsAfter, inner) {
         var value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
         return '<' + tag + attrsBefore + attrsAfter + '>' + value + '</' + tag + '>';

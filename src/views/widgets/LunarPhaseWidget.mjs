@@ -61,7 +61,7 @@
     if (typeof window === 'undefined' || !window.i18nDict) return rootHtml;
     var dict = window.i18nDict;
     return rootHtml.replace(
-      /<([a-z0-9]+)([^>]*?)data-i18n=\"([^\"]+)\"([^>]*)>([\s\S]*?)<\/\1>/gi,
+      /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n=\"([^\"]+)\"([^>]*)>([\s\S]*?)<\/\1>/gi,
       function (_m, tag, b, key, a, inner) {
         var value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
         return '<' + tag + b + a + '>' + value + '</' + tag + '>';
