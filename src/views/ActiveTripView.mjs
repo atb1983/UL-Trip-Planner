@@ -387,6 +387,10 @@ var AT_FOCUS_GRID_TEMPLATE = `
     <div data-widget="Celestial" style="display:none"></div>
     <div data-widget="Debrief" style="display:none"></div>
   </div>
+  <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
+    <span class="ov-empty-ic" aria-hidden="true">🎯</span>
+    <span class="ov-empty-txt">No focus items configured.</span>
+  </div>
 `;
 var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_FOCUS_GRID_TEMPLATE + AT_BRIEFING_TEMPLATE;
 
@@ -2825,15 +2829,22 @@ function globalActiveTripOnModeChange(mode) {
   // Focus grid cards — mounted via WidgetRegistry dispatch with state profiles.
   if (typeof window.WidgetRegistry === 'object' &&
       typeof window.WidgetRegistry.mountSlots === 'function') {
-    // Define state-based widget profiles (runs once — duplicate calls are no-ops).
+    // B7 PR-N: define state-based widget profiles (runs once — duplicate calls are no-ops).
     var wr = window.WidgetRegistry;
     if (typeof wr.setProfile === 'function') {
       wr.setProfile('at-pre-deploy', ['Insights', 'Score', 'Weather', 'Pitch']);
       wr.setProfile('at-active', ['Today', 'Timer', 'Map', 'Hydration', 'Pitch']);
       wr.setProfile('at-complete', ['Debrief', 'Insights', 'Score']);
     }
-    // Mount all widgets; the profile system handles visibility.
-    wr.mountSlots(canvas);
+    // Mount only widgets for the current trip state profile. Falls back to
+    // mountSlots when mountProfile isn't available (older WidgetRegistry builds).
+    var tripState = atDeriveTripState();
+    var profileName = 'at-' + tripState;
+    if (typeof wr.mountProfile === 'function') {
+      wr.mountProfile(canvas, profileName);
+    } else {
+      wr.mountSlots(canvas);
+    }
   }
   else {
     // Legacy fallback for smoke tests that may not have WidgetRegistry.
@@ -2871,6 +2882,8 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
   // AT-30: Register panels and show the default panel.
   globalShowPanel('journal');
+  // Wire the journal sidebar input/button (defined in AT_INSPECTOR_TEMPLATE).
+  atWireJournalSidebar();
 }
 
 // ─── Trip-designer draft hydration (unchanged from P4.1) ─────────────────────
@@ -2944,9 +2957,13 @@ function atHydrateHeaderFromDraft(canvas) {
     var progPct = progState === 'complete' ? '100%' : (progState === 'active' ? '65%' : '25%');
     atSetBind(canvas, 'at-strip-progress', progPct);
     var progBar = canvas.querySelector('#at-header-progress-bar');
-    if (progBar) {
-      try { progBar.style.right = '35%'; } catch (_) {}
-      try { canvas.querySelector('#at-header-progress').setAttribute('aria-valuenow', '65'); } catch (_) {}
+    if (progBar && progBar.style) {
+      progBar.style.width = progPct;
+    }
+    var progA11y = canvas.querySelector('#at-header-progress');
+    if (progA11y && typeof progA11y.setAttribute === 'function') {
+      var progNum = parseInt(progPct, 10) || 0;
+      progA11y.setAttribute('aria-valuenow', String(progNum));
     }
   } else {
     if (titleEl) titleEl.textContent = 'Trip Active';
@@ -3020,7 +3037,34 @@ function globalQuickAddNote(text, mood) {
   } catch (_) { /* best-effort */ }
 }
 
-// ─── P4.1 module init (preserved) ────────────────────────────────────────────
+// ── AT-36: Unmount cleanup ──────────────────────────────────
+// Called when the shell transitions away from 'deployed' mode.
+// Cleans up document-level listeners, clears the canvas, closes
+// the inspector, and unmounts WidgetRegistry slots so no
+// orphaned DOM nodes or event handlers persist.
+function globalUnmountActiveTripView() {
+  // Remove the document click listener for the more-menu leak fix.
+  if (_atMoreDocHandler) {
+    document.removeEventListener('click', _atMoreDocHandler);
+    _atMoreDocHandler = null;
+  }
+  // Clear the canvas.
+  const canvas = document.getElementById('shell-canvas');
+  if (canvas) canvas.innerHTML = '';
+  // Close the inspector.
+  if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
+    try { window.globalRightInspector.close(); } catch (_) {}
+  }
+  // Unmount WidgetRegistry slots.
+  if (typeof window.WidgetRegistry === 'object' &&
+      typeof window.WidgetRegistry.unmountSlots === 'function') {
+    try { window.WidgetRegistry.unmountSlots(canvas); } catch (_) {}
+  }
+  // Reset trip confirm state so the next mount starts fresh.
+  tdTripConfirmState = null;
+}
+
+// ─── P4.1 module init (preserved) ────────────────────────────────────
 
 function atInit() {
   if (typeof window === 'undefined') return;
@@ -3259,6 +3303,28 @@ function globalUpdateTripUI(canvas) {
 
   // Warning bar visibility + content (only show when advisories exist).
   atUpdateWarningTeaser(canvas);
+  // AT-37: Focus grid empty state. Show the empty-state message when
+  // no focus widgets are visible (all hidden by profile or plugin overrides).
+  var focusGrid = canvas.querySelector('#ov-focus-grid');
+  var focusEmpty = canvas.querySelector('#ov-focus-empty');
+  if (focusGrid && focusEmpty) {
+    var visibleWidgets = focusGrid.querySelectorAll('[data-widget]:not([style*="display: none"]):not([style*="display:none"])');
+    var anyVisible = false;
+    for (var vi = 0; vi < visibleWidgets.length; vi++) {
+      var w = visibleWidgets[vi];
+      if (w.offsetParent !== null || w.style.display !== 'none') {
+        anyVisible = true;
+        break;
+      }
+    }
+    if (anyVisible) {
+      focusEmpty.setAttribute('hidden', '');
+      focusEmpty.setAttribute('aria-hidden', 'true');
+    } else {
+      focusEmpty.removeAttribute('hidden');
+      focusEmpty.setAttribute('aria-hidden', 'false');
+    }
+  }
 }
 
 
@@ -3318,7 +3384,8 @@ if (typeof window !== 'undefined') {
   window.AT_CANVAS_TEMPLATE = AT_CANVAS_TEMPLATE;
   window.AT_DRAFT_KEY = AT_DRAFT_KEY;
   window.AT_BRIEFING_STATE_KEY = AT_BRIEFING_STATE_KEY;
-  // R5 bi-directional binding (read-only consumer of TripDesigner's pin).
+  window.AT_INSPECTOR_TEMPLATE = AT_INSPECTOR_TEMPLATE;
+  window.AT_JOURNAL_KEY = AT_JOURNAL_KEY;
   if (window.__tdDesignerDraftKey) {
     if (window.__tdDesignerDraftKey !== AT_DRAFT_KEY) {
       if (window.console && window.console.warn) {
@@ -3340,6 +3407,7 @@ if (typeof window !== 'undefined') {
   window.globalFinishMission = globalFinishMission;
   window.globalUpdateTripUI = globalUpdateTripUI;
   window.globalMountActiveTripView = globalMountActiveTripView;
+  window.globalUnmountActiveTripView = globalUnmountActiveTripView;
   window.globalActiveTripOnModeChange = globalActiveTripOnModeChange;
   window.atHydrateHeaderFromDraft = atHydrateHeaderFromDraft;
   window.atInit = atInit;
@@ -3377,7 +3445,7 @@ if (typeof window !== 'undefined') {
   window.AT_LUNAR_PHASE_NAMES = AT_LUNAR_PHASE_NAMES;
   // P4.5 — journal persistence + sticky CTA helpers.
   window.AT_JOURNAL_KEY = AT_JOURNAL_KEY;
-    window.atReadJournalNotes = atReadJournalNotes;
+  window.atReadJournalNotes = atReadJournalNotes;
   window.atWriteJournalNotes = atWriteJournalNotes;
   window.atFormatJournalTime = atFormatJournalTime;
   window.atRenderLatestNote = atRenderLatestNote;
