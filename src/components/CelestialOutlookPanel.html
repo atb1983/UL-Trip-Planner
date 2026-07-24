@@ -1,35 +1,36 @@
-<details class="sit-rep-details" id="celestial-outlook-card-id"
+<details class="ul-card sit-rep-details" id="celestial-outlook-card-id"
          ontoggle="if (event.target.open && window.globalExpandInlinePanel) window.globalExpandInlinePanel('celestial-outlook-card-id', function(){ (window.AstroOutlook && window.AstroOutlook.init && window.AstroOutlook.init()) || AstroOutlook && AstroOutlook.init(); });">
   <summary>
     <div class="summary-wrapper">
-      <span id="celestial-outlook-icon-grid" class="summary-icon">🔭</span>
+      <span id="celestial-outlook-icon-grid" class="summary-icon" aria-hidden="true">🔭</span>
       <b>CELESTIAL OUTLOOK</b>
       <small id="celestial-outlook-summary" class="summary-status">• 180-Day Track</small>
     </div>
   </summary>
-  <div class="details-content" style="padding-top: 5px;">
+  <div class="details-content">
     <div id="celestial-outlook-content-injection">
       <!-- Hydration gate: this div is filled once when the user expands the card. -->
-      <div class="cel-out-loading" style="text-align: center; padding: 40px 20px; opacity: 0.8; font-weight: 800; color: #06b6d4; letter-spacing: 1px;">
-        <div class="spinner-ring" style="width: 40px; height: 40px; border: 3px solid rgba(6,182,212,0.1); border-top: 3px solid #06b6d4; border-radius: 50%; margin: 0 auto 20px; animation: spin 1s linear infinite;"></div>
-        🔭 SCANNING THE SKIES…
+      <div class="cel-out-loading ul-loading">
+        <div class="spinner-ring" aria-hidden="true"></div>
+        <span>🔭 SCANNING THE SKIES…</span>
       </div>
     </div>
   </div>
 
   <style>
+    /* ── Celestial Outlook Panel — Scoped Styles ── */
     #celestial-outlook-card-id.sit-rep-details {
       border: 1.5px solid rgba(6, 182, 212, 0.15);
-      border-left: 4px solid #06b6d4;
+      border-left: 4px solid var(--accent);
       background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(8, 47, 73, 0.35) 50%, rgba(15, 23, 42, 0.95));
       transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
       grid-column: span 1;
       padding: 0 10px;
       min-height: 110px;
-      border-radius: 16px;
+      border-radius: var(--radius-lg);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
-      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      box-shadow: var(--shadow-card);
     }
     #celestial-outlook-card-id.sit-rep-details[open] {
       grid-column: 1 / -1;
@@ -49,7 +50,10 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 6px; width: 100%;
     }
-    #celestial-outlook-card-id .summary-icon { font-size: 34px; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.3s ease; }
+    #celestial-outlook-card-id .summary-icon { 
+      font-size: 34px; 
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.3s ease; 
+    }
     #celestial-outlook-card-id:hover {
       transform: translateY(-5px);
       border-color: rgba(6, 182, 212, 0.4);
@@ -59,26 +63,102 @@
       transform: scale(1.22) rotate(8deg);
       filter: drop-shadow(0 0 12px rgba(6, 182, 212, 0.8));
     }
-    #celestial-outlook-card-id[open] summary { flex-direction: row; justify-content: flex-start; text-align: left; padding: 10px 0; }
-    #celestial-outlook-card-id[open] .summary-wrapper { flex-direction: row; gap: 12px; justify-content: flex-start; }
+    #celestial-outlook-card-id[open] summary { 
+      flex-direction: row; 
+      justify-content: flex-start; 
+      text-align: left; 
+      padding: 10px 0; 
+    }
+    #celestial-outlook-card-id[open] .summary-wrapper { 
+      flex-direction: row; 
+      gap: 12px; 
+      justify-content: flex-start; 
+    }
     #celestial-outlook-card-id[open] .summary-icon { font-size: 22px; }
-    #celestial-outlook-card-id .summary-status { font-weight: 600; opacity: 0.6; font-size: 11px; letter-spacing: 0.5px; }
-    #celestial-outlook-card-id[open] .summary-status { margin-left: auto; background: rgba(6, 182, 212, 0.15); padding: 2px 8px; border-radius: 20px; border: 1px solid rgba(6, 182, 212, 0.25); }
- 
+    #celestial-outlook-card-id .summary-status { 
+      font-weight: 600; 
+      opacity: 0.6; 
+      font-size: 11px; 
+      letter-spacing: 0.5px; 
+    }
+    #celestial-outlook-card-id[open] .summary-status { 
+      margin-left: auto; 
+      background: rgba(6, 182, 212, 0.15); 
+      padding: 2px 8px; 
+      border-radius: 20px; 
+      border: 1px solid rgba(6, 182, 212, 0.25); 
+    }
+
+    /* ── Loading State ── */
+    #celestial-outlook-card-id .cel-out-loading {
+      text-align: center;
+      padding: 40px 20px;
+      opacity: 0.8;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+    #celestial-outlook-card-id .spinner-ring {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(6,182,212,0.1);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      margin: 0 auto 20px;
+      animation: cel_out_spin 1s linear infinite;
+    }
+
     /* ── Scoped port of AstroEventsDialog content CSS ── */
     #celestial-outlook-card-id .cel-out-header {
-      display: flex; justify-content: space-between; align-items: center;
-      border-bottom: 1px solid rgba(6,182,212,0.25); padding-bottom: 12px; margin: 6px 0 18px 0;
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center;
+      border-bottom: 1px solid rgba(6,182,212,0.25); 
+      padding-bottom: 12px; 
+      margin: 6px 0 18px 0;
+    }
+    #celestial-outlook-card-id .cel-out-loc-column {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    #celestial-outlook-card-id .cel-out-meta-column {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    #celestial-outlook-card-id .cel-out-track-label {
+      font-size: 9px;
+      opacity: 0.5;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
     }
     #celestial-outlook-card-id .cel-out-controls {
-      margin-bottom: 18px; display: flex; flex-direction: column; gap: 12px;
+      margin-bottom: 18px; 
+      display: flex; 
+      flex-direction: column; 
+      gap: 12px;
     }
-    #celestial-outlook-card-id .cel-out-search-wrapper { display: flex; gap: 8px; align-items: stretch; }
-    #celestial-outlook-card-id .cel-out-search-input-container { position: relative; flex: 1; }
+    #celestial-outlook-card-id .cel-out-search-wrapper { 
+      display: flex; 
+      gap: 8px; 
+      align-items: stretch; 
+    }
+    #celestial-outlook-card-id .cel-out-search-input-container { 
+      position: relative; 
+      flex: 1; 
+    }
     #celestial-outlook-card-id .cel-out-search-input-container input {
-      width: 100%; background: rgba(0, 0, 0, 0.4);
-      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
-      padding: 10px 38px; color: #fff; outline: none; font-size: 13px;
+      width: 100%; 
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255,255,255,0.08); 
+      border-radius: var(--radius-sm);
+      padding: 10px 38px; 
+      color: var(--text-primary); 
+      outline: none; 
+      font-size: 13px;
       transition: all 0.3s;
     }
     #celestial-outlook-card-id .cel-out-search-input-container input:focus {
@@ -87,43 +167,86 @@
       background: rgba(0, 0, 0, 0.6);
     }
     #celestial-outlook-card-id .cel-out-search-icon {
-      position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.5;
+      position: absolute; 
+      left: 12px; 
+      top: 50%; 
+      transform: translateY(-50%); 
+      opacity: 0.5;
     }
     #celestial-outlook-card-id .cel-out-clear-icon {
-      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
-      cursor: pointer; opacity: 0.5; font-size: 16px; display: none;
+      position: absolute; 
+      right: 12px; 
+      top: 50%; 
+      transform: translateY(-50%);
+      cursor: pointer; 
+      opacity: 0.5; 
+      font-size: 16px; 
+      display: none;
     }
-    #celestial-outlook-card-id .cel-out-clear-icon:hover { opacity: 1; color: #06b6d4; }
-    #celestial-outlook-card-id .cel-out-filter-bar { display: flex; gap: 8px; }
+    #celestial-outlook-card-id .cel-out-clear-icon:hover { 
+      opacity: 1; 
+      color: var(--accent); 
+    }
+    #celestial-outlook-card-id .cel-out-filter-bar { 
+      display: flex; 
+      gap: 6px; 
+      flex-wrap: wrap;
+    }
     #celestial-outlook-card-id .cel-out-filter-btn {
-      flex: 1; background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
-      padding: 9px; color: #aaa; cursor: pointer; font-size: 11px;
-      font-weight: 700; text-transform: uppercase; display: flex;
-      align-items: center; justify-content: center; gap: 6px;
+      flex: 0 0 auto; 
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08); 
+      border-radius: var(--radius-sm);
+      padding: 6px 12px; 
+      color: var(--text-secondary); 
+      cursor: pointer; 
+      font-size: 10px;
+      font-weight: 700; 
+      text-transform: uppercase; 
+      display: inline-flex;
+      align-items: center; 
+      justify-content: center; 
+      gap: 6px;
       transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      white-space: nowrap;
     }
     #celestial-outlook-card-id .cel-out-filter-btn:hover {
       background: rgba(255, 255, 255, 0.08);
-      color: #fff;
+      color: var(--text-primary);
       transform: translateY(-1px);
     }
     #celestial-outlook-card-id .cel-out-filter-btn.active {
-      border-color: #06b6d4; color: #00f0ff; background: rgba(6,182,212,0.18);
-      box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
+      border-color: var(--accent); 
+      color: var(--accent); 
+      background: rgba(6,182,212,0.18);
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
     }
     #celestial-outlook-card-id .cel-out-stale-warning {
-      background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.3);
-      color: #ff7675; padding: 10px; border-radius: 8px; font-size: 10px;
-      text-align: center; font-weight: 800; text-transform: uppercase; margin-bottom: 14px;
+      background: rgba(231,76,60,0.1); 
+      border: 1px solid rgba(231,76,60,0.3);
+      color: var(--critical); 
+      padding: 10px; 
+      border-radius: var(--radius-sm); 
+      font-size: 10px;
+      text-align: center; 
+      font-weight: 800; 
+      text-transform: uppercase; 
+      margin-bottom: 14px;
     }
     #celestial-outlook-card-id .cel-out-event-list {
-      display: flex; flex-direction: column; gap: 12px;
+      display: flex; 
+      flex-direction: column; 
+      gap: 12px;
     }
     #celestial-outlook-card-id .cel-out-event-card {
-      background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
-      border-left: 4px solid #06b6d4; border-radius: 12px;
-      padding: 14px 16px; display: flex; align-items: center; gap: 16px;
+      background: rgba(255,255,255,0.02); 
+      border: 1px solid rgba(255,255,255,0.06);
+      border-left: 4px solid var(--accent); 
+      border-radius: var(--radius);
+      padding: 14px 16px; 
+      display: flex; 
+      align-items: center; 
+      gap: 16px;
       transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
       box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
     }
@@ -134,77 +257,147 @@
       box-shadow: 0 8px 24px rgba(6, 182, 212, 0.15);
     }
     #celestial-outlook-card-id .cel-out-event-date {
-      min-width: 65px; text-align: center; border-right: 2px solid rgba(6, 182, 212, 0.15);
-      padding-right: 12px; flex-shrink: 0;
+      min-width: 65px; 
+      text-align: center; 
+      border-right: 2px solid rgba(6, 182, 212, 0.15);
+      padding-right: 12px; 
+      flex-shrink: 0;
     }
     #celestial-outlook-card-id .cel-out-event-date .day {
-      font-size: 24px; font-weight: 900; display: block; color: #fff; line-height: 1.1;
+      font-size: 24px; 
+      font-weight: 900; 
+      display: block; 
+      color: var(--text-primary); 
+      line-height: 1.1;
     }
     #celestial-outlook-card-id .cel-out-event-date .month {
-      font-size: 10px; text-transform: uppercase; font-weight: 800; opacity: 0.8; color: #06b6d4;
+      font-size: 10px; 
+      text-transform: uppercase; 
+      font-weight: 800; 
+      opacity: 0.8; 
+      color: var(--accent);
     }
-    #celestial-outlook-card-id .cel-out-event-info { flex: 1; min-width: 0; }
+    #celestial-outlook-card-id .cel-out-event-info { 
+      flex: 1; 
+      min-width: 0; 
+    }
     #celestial-outlook-card-id .cel-out-event-name {
-      font-weight: 700; font-size: 14px; margin-bottom: 4px;
-      display: block; color: #fff; overflow: hidden; text-overflow: ellipsis;
+      font-weight: 700; 
+      font-size: 14px; 
+      margin-bottom: 4px;
+      display: block; 
+      color: var(--text-primary); 
+      overflow: hidden; 
+      text-overflow: ellipsis;
     }
     #celestial-outlook-card-id .cel-out-event-type {
-      font-size: 9px; text-transform: uppercase; font-weight: 900;
-      padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.04);
-      color: #06b6d4; letter-spacing: 0.5px; display: inline-block; margin-right: 6px;
+      font-size: 9px; 
+      text-transform: uppercase; 
+      font-weight: 900;
+      padding: 3px 8px; 
+      border-radius: 6px; 
+      background: rgba(255,255,255,0.04);
+      color: var(--accent); 
+      letter-spacing: 0.5px; 
+      display: inline-block; 
+      margin-right: 6px;
     }
     #celestial-outlook-card-id .cel-out-type-meteor {
-      color: #f1c40f; background: rgba(241,196,15,0.12); border-left: 2px solid #f1c40f;
+      color: var(--warning); 
+      background: rgba(241,196,15,0.12); 
+      border-left: 2px solid var(--warning);
       padding-left: 6px;
     }
     #celestial-outlook-card-id .cel-out-type-eclipse {
-      color: #ff7675; background: rgba(255,118,117,0.12); border-left: 2px solid #ff7675;
+      color: var(--critical); 
+      background: rgba(239,68,68,0.12); 
+      border-left: 2px solid var(--critical);
       padding-left: 6px;
     }
     #celestial-outlook-card-id .cel-out-month-header {
-      padding: 18px 5px 8px 5px; font-size: 11px; font-weight: 900; color: #888;
-      text-transform: uppercase; letter-spacing: 1.8px;
+      padding: 18px 5px 8px 5px; 
+      font-size: 11px; 
+      font-weight: 900; 
+      color: var(--text-tertiary);
+      text-transform: uppercase; 
+      letter-spacing: 1.8px;
       border-bottom: 1.5px solid rgba(255,255,255,0.05);
     }
     #celestial-outlook-card-id .cel-out-event-actions {
-      margin-left: auto; display: flex; gap: 6px; flex-shrink: 0;
+      margin-left: auto; 
+      display: flex; 
+      gap: 6px; 
+      flex-shrink: 0;
     }
     #celestial-outlook-card-id .cel-out-action-btn {
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-      color: #06b6d4; border-radius: 8px; width: 32px; height: 32px;
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); font-size: 13px;
+      background: rgba(255,255,255,0.04); 
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--accent); 
+      border-radius: var(--radius-sm); 
+      width: 32px; 
+      height: 32px;
+      display: flex; 
+      align-items: center; 
+      justify-content: center;
+      cursor: pointer; 
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); 
+      font-size: 13px;
       text-decoration: none;
     }
     #celestial-outlook-card-id .cel-out-action-btn:hover {
-      background: rgba(6,182,212,0.18); border-color: #06b6d4; transform: scale(1.1) translateY(-1px);
+      background: rgba(6,182,212,0.18); 
+      border-color: var(--accent); 
+      transform: scale(1.1) translateY(-1px);
       box-shadow: 0 0 10px rgba(6, 182, 212, 0.4);
     }
     #celestial-outlook-card-id .cel-out-highlight {
-      background-color: rgba(6,182,212,0.3); color: #fff;
+      background-color: rgba(6,182,212,0.3); 
+      color: var(--text-primary);
     }
     #celestial-outlook-card-id .cel-out-refresh-btn {
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-      color: #aaa; font-size: 9px; padding: 6px 12px; border-radius: 6px;
-      cursor: pointer; font-weight: 800; transition: all 0.2s;
+      background: rgba(255,255,255,0.04); 
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text-secondary); 
+      font-size: 9px; 
+      padding: 6px 12px; 
+      border-radius: var(--radius-sm);
+      cursor: pointer; 
+      font-weight: 800; 
+      transition: all 0.2s;
     }
     #celestial-outlook-card-id .cel-out-refresh-btn:hover {
-      background: rgba(6,182,212,0.15); color: #00f0ff; border-color: #06b6d4;
+      background: rgba(6,182,212,0.15); 
+      color: var(--accent); 
+      border-color: var(--accent);
       box-shadow: 0 0 10px rgba(6, 182, 212, 0.25);
     }
     #celestial-outlook-card-id .cel-out-loc-display {
-      font-size: 11px; color: #06b6d4; font-weight: 800; text-transform: uppercase; opacity: 0.95; letter-spacing: 0.5px;
+      font-size: 11px; 
+      color: var(--accent); 
+      font-weight: 800; 
+      text-transform: uppercase; 
+      opacity: 0.95; 
+      letter-spacing: 0.5px;
     }
     #celestial-outlook-card-id .cel-out-sync-display {
-      font-size: 9px; color: #666; font-weight: 700;
+      font-size: 9px; 
+      color: var(--text-tertiary); 
+      font-weight: 700;
     }
-    @keyframes cel_out_spin { 100% { transform: rotate(360deg); } }
-    @keyframes cel_out_card_entrance { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-    #celestial-outlook-card-id .cel-out-event-card { animation: cel_out_card_entrance 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+    @keyframes cel_out_spin { 
+      100% { transform: rotate(360deg); } 
+    }
+    @keyframes cel_out_card_entrance { 
+      from { opacity: 0; transform: translateY(12px); } 
+      to { opacity: 1; transform: translateY(0); } 
+    }
+    #celestial-outlook-card-id .cel-out-event-card { 
+      animation: cel_out_card_entrance 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; 
+    }
 
     /* Phase 148 PR-N — Tier-1 #1: During-trip section accent (cyan glow + thicker underline). */
     #celestial-outlook-card-id .cel-out-month-header-during {
-      color: #06b6d4 !important;
+      color: var(--accent) !important;
       background: linear-gradient(90deg, rgba(6, 182, 212, 0.18) 0%, rgba(6, 182, 212, 0) 80%);
       padding-left: 8px;
       border-radius: 6px;
@@ -219,35 +412,40 @@
     /* Phase 148 PR-N — Tier-1 #4: weekday + countdown + trip-overlap pill on each card. */
     #celestial-outlook-card-id .cel-out-event-weekday {
       display: inline-block;
-      font-size: 9.5px; font-weight: 900;
-      color: #06b6d4;
+      font-size: 9.5px; 
+      font-weight: 900;
+      color: var(--accent);
       letter-spacing: 1px;
-      margin-right: 6px; padding: 1px 5px;
+      margin-right: 6px; 
+      padding: 1px 5px;
       background: rgba(6, 182, 212, 0.12);
       border-radius: 4px;
       vertical-align: middle;
     }
     #celestial-outlook-card-id .cel-out-event-countdown {
       display: inline-block;
-      font-size: 9.5px; font-weight: 900;
-      color: rgba(255, 255, 255, 0.55);
+      font-size: 9.5px; 
+      font-weight: 900;
+      color: var(--text-secondary);
       letter-spacing: 0.5px;
       margin-right: 6px;
       vertical-align: middle;
     }
     #celestial-outlook-card-id .cel-out-event-countdown.cel-out-countdown-near {
-      color: #94a3b8;
+      color: var(--text-secondary);
     }
     #celestial-outlook-card-id .cel-out-event-countdown.cel-out-countdown-urgent {
-      color: #f1c40f;
+      color: var(--warning);
       background: rgba(241, 196, 15, 0.15);
-      padding: 1px 5px; border-radius: 4px;
+      padding: 1px 5px; 
+      border-radius: 4px;
       border: 1px solid rgba(241, 196, 15, 0.35);
     }
     #celestial-outlook-card-id .cel-out-event-trip-pill {
       display: inline-block;
-      font-size: 9px; font-weight: 900;
-      color: #06b6d4;
+      font-size: 9px; 
+      font-weight: 900;
+      color: var(--accent);
       text-transform: uppercase;
       letter-spacing: 0.6px;
       padding: 2px 6px;
@@ -287,7 +485,7 @@
      *      RPCs on <details ontoggle> re-fires when the user collapses +
      *      re-expands the card. Once hydrated, an expand event is a no-op.
      *   3. Eager badge hydration from `window.lastApiResult.weather.astroEvents`
-     *      (already returned by `getGearData` for the next 7 days, so we can
+     *      (already returned by getGearData for the next 7 days, so we can
      *      paint a non-loading closed-state badge without waiting for the
      *      180-day RPC). The full 180-day list arrives on first expand
      *      via the existing `getAstroEventsData` RPC.
@@ -311,7 +509,7 @@
         /** Phase 148 PR-N — round-4 polish: shared helper to resolve the canonical
          *  mission-window reference. Coalesces the duplicated resolver chain that was
          *  inlined in _updateSummaryBadge, _bucketEvents, and _createCard. Returns
-         *  null OR {start, end}. Caller is responsible for `.getTime()` boundaries.
+         *  null OR {start, end}. Caller is responsible of `.getTime()` boundaries.
          *
          *  Mirrors the FNA widget's `_isEventInTrip` chain so the two panels speak the
          *  same mission-context vocabulary.
@@ -389,12 +587,12 @@
           if (!inject) return;
           inject.innerHTML =
             '<div class="cel-out-header">' +
-              '<div style="display:flex; flex-direction:column; gap:2px;">' +
+              '<div class="cel-out-loc-column">' +
                 '<div class="cel-out-loc-display">📍 ' + (this.config.initialLoc || 'Selected Location') + '</div>' +
                 '<div id="cel-out-sync-display" class="cel-out-sync-display"></div>' +
               '</div>' +
-              '<div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">' +
-                '<div style="font-size:9px; opacity:0.5; font-weight:800; text-transform:uppercase; letter-spacing:1px;">180-Day Track</div>' +
+              '<div class="cel-out-meta-column">' +
+                '<div class="cel-out-track-label">180-Day Track</div>' +
                 '<button class="cel-out-refresh-btn" id="cel-out-refresh-btn" title="Refresh">🔄 REFRESH</button>' +
               '</div>' +
             '</div>' +
@@ -402,23 +600,23 @@
             '<div class="cel-out-controls">' +
               '<div class="cel-out-search-wrapper">' +
                 '<div class="cel-out-search-input-container">' +
-                  '<span class="cel-out-search-icon">🔍</span>' +
-                  '<input type="text" id="cel-out-search" placeholder="Search event names…" />' +
-                  '<span id="cel-out-clear" class="cel-out-clear-icon">&times;</span>' +
+                  '<span class="cel-out-search-icon" aria-hidden="true">🔍</span>' +
+                  '<input type="search" id="cel-out-search" placeholder="Search event names…" aria-label="Search celestial events" />' +
+                  '<button id="cel-out-clear" class="cel-out-clear-icon" aria-label="Clear search">&times;</button>' +
                 '</div>' +
               '</div>' +
-              '<div class="cel-out-filter-bar">' +
-                '<button class="cel-out-filter-btn cel-out-active" data-cat="all"><span>🌌</span> All</button>' +
-                '<button class="cel-out-filter-btn" data-cat="meteor"><span>🌠</span> Meteors</button>' +
-                '<button class="cel-out-filter-btn" data-cat="eclipse"><span>🌑</span> Eclipses</button>' +
-                '<button class="cel-out-filter-btn" data-cat="neo"><span>☄️</span> NEOs</button>' +
+              '<div class="cel-out-filter-bar" role="group" aria-label="Event type filters">' +
+                '<button class="cel-out-filter-btn cel-out-active" data-cat="all" aria-pressed="true"><span aria-hidden="true">🌌</span> All</button>' +
+                '<button class="cel-out-filter-btn" data-cat="meteor" aria-pressed="false"><span aria-hidden="true">🌠</span> Meteors</button>' +
+                '<button class="cel-out-filter-btn" data-cat="eclipse" aria-pressed="false"><span aria-hidden="true">🌑</span> Eclipses</button>' +
+                '<button class="cel-out-filter-btn" data-cat="neo" aria-pressed="false"><span aria-hidden="true">☄️</span> NEOs</button>' +
               '</div>' +
             '</div>' +
-            '<div id="cel-out-loading" style="display:none; text-align:center; padding:30px 20px; opacity:0.8; font-weight:800; color:#06b6d4; letter-spacing:1px;">' +
-              '<div class="spinner-ring" style="width:32px; height:32px; border:3px solid rgba(6,182,212,0.1); border-top:3px solid #06b6d4; border-radius:50%; margin:0 auto 14px; animation:spin 1s linear infinite;"></div>' +
-              'SCANNING THE SKIES…' +
+            '<div id="cel-out-loading" class="cel-out-loading" style="display:none;">' +
+              '<div class="spinner-ring" aria-hidden="true"></div>' +
+              '<span>SCANNING THE SKIES…</span>' +
             '</div>' +
-            '<div id="cel-out-event-list" class="cel-out-event-list"></div>';
+            '<div id="cel-out-event-list" class="cel-out-event-list" role="list" aria-label="Celestial events"></div>';
 
           // Wire filter buttons
           var btns = inject.querySelectorAll('.cel-out-filter-btn');
@@ -426,8 +624,12 @@
             (function (b) {
               b.addEventListener('click', function () {
                 CEL_OUT.state.typeFilter = b.getAttribute('data-cat');
-                for (var j = 0; j < btns.length; j++) btns[j].classList.remove('cel-out-active');
+                for (var j = 0; j < btns.length; j++) {
+                  btns[j].classList.remove('cel-out-active');
+                  btns[j].setAttribute('aria-pressed', 'false');
+                }
                 b.classList.add('cel-out-active');
+                b.setAttribute('aria-pressed', 'true');
                 CEL_OUT.render();
               });
             })(btns[i]);
@@ -443,13 +645,15 @@
             });
           }
           var clear = inject.querySelector('#cel-out-clear');
-          if (clear) clear.addEventListener('click', function () {
-            var s = inject.querySelector('#cel-out-search');
-            if (s) s.value = '';
-            CEL_OUT.state.searchQuery = '';
-            clear.style.display = 'none';
-            CEL_OUT.render();
-          });
+          if (clear) {
+            clear.addEventListener('click', function () {
+              var s = inject.querySelector('#cel-out-search');
+              if (s) s.value = '';
+              CEL_OUT.state.searchQuery = '';
+              clear.style.display = 'none';
+              CEL_OUT.render();
+            });
+          }
           // Wire refresh button
           var refreshBtn = inject.querySelector('#cel-out-refresh-btn');
           if (refreshBtn) refreshBtn.addEventListener('click', function () { CEL_OUT.refresh(); });
@@ -472,7 +676,7 @@
             return;
           }
           var loading = document.getElementById('cel-out-loading');
-          if (loading) loading.style.display = quiet && this.state.events.length > 0 ? 'none' : 'block';
+          if (loading) loading.style.display = quiet && this.state.events.length > 0 ? 'none' : 'flex';
           var list = document.getElementById('cel-out-event-list');
           if (list) list.innerHTML = '';
 
@@ -552,13 +756,13 @@
             // Phase 148 PR-N — Tier-1 #2 round-2 polish: trip-overlap tone down. Red is reserved
             // for alarms/severe — "event falls inside your trip window" is GOOD, not alarm-y.
             // Use cyan + 🌟 prefix to communicate "trip match" without screaming.
-            if (inTrip)              { label = '🌟 ' + label; color = '#06b6d4'; }
-            else if (days <= 7)      color = '#06b6d4';  // near-term — cyan
+            if (inTrip)              { label = '🌟 ' + label; color = 'var(--accent)'; }
+            else if (days <= 7)      color = 'var(--accent)';  // near-term — cyan
             else if (days <= 30)     color = 'rgba(6, 182, 212, 0.7)';
             else                     color = 'rgba(255, 255, 255, 0.45)';
           } else {
             label = (n === 1 ? '1 Celestial Event' : n + ' Celestial Events');
-            color = '#06b6d4';
+            color = 'var(--accent)';
           }
           summary.innerHTML = '• ' + label;
           summary.style.color = color;
@@ -623,9 +827,8 @@
             // Phase 148 PR-N — Tier-2 polish: differentiate empty states.
             var isFiltered = (CEL_OUT.state.typeFilter !== 'all') || !!CEL_OUT.state.searchQuery;
             var emptyCopy = isFiltered
-              ? '<div style="text-align:center; padding:30px 20px; opacity:0.5; font-size:12px;">No matching celestial events found.<br><span style="opacity:0.6; font-size:10px; margin-top:8px; display:inline-block;">Try changing the type filter or clearing the search.</span></div>'                // Phase 148 PR-N — Tier-2 round-2 polish: empty-state voice consistency with the
-                // FloatingNearestAstroWidget "Quiet skies ahead — no major events detected."
-                : '<div style="text-align:center; padding:30px 20px; opacity:0.5; font-size:12px;">Quiet skies ahead — no major events detected in the next 180 days.</div>';
+              ? '<div class="ul-empty" style="text-align:center; padding:30px 20px; opacity:0.5; font-size:12px;">No matching celestial events found.<br><span style="opacity:0.6; font-size:10px; margin-top:8px; display:inline-block;">Try changing the type filter or clearing the search.</span></div>'
+              : '<div class="ul-empty" style="text-align:center; padding:30px 20px; opacity:0.5; font-size:12px;">Quiet skies ahead — no major events detected in the next 180 days.</div>';
             container.innerHTML = emptyCopy;
             return;
           }
@@ -671,6 +874,7 @@
           var card = document.createElement('div');
           card.className = 'cel-out-event-card';
           card.style.animationDelay = Math.min(idx * 0.04, 1.2) + 's';
+          card.setAttribute('role', 'listitem');
 
           var date = new Date(ev.date);
           var icon = CEL_OUT._getIcon(ev.type);
@@ -680,7 +884,7 @@
           var dist = +(ev.dist || 0);
           var link = ev.link || '';
           var hasTime = date.getHours() !== 0 || date.getMinutes() !== 0;
-          var timeHtml = hasTime ? '<span style="font-size:10px; font-weight:800; color:#888; margin-left:6px;">@ ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) + '</span>' : '';
+          var timeHtml = hasTime ? '<span style="font-size:10px; font-weight:800; color:var(--text-tertiary); margin-left:6px;">@ ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) + '</span>' : '';
 
           var nameHtml = icon + ' ' + (ev.name || '');
           // Search highlight
@@ -700,7 +904,7 @@
 
           var linkHtml = '';
           if (link && link !== 'undefined' && link !== '') {
-            linkHtml = '<a href="' + link + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="NASA JPL Data"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>';
+            linkHtml = '<a href="' + link + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="NASA JPL Data" aria-label="View NASA JPL data"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg></a>';
           }
 
           // Phase 148 PR-N — Tier-1 #4: per-card weekday + countdown + trip-overlap chip.
@@ -738,8 +942,9 @@
             '</div>' +
             '<div class="cel-out-event-actions">' +
               linkHtml +
-              '<a href="' + skyUrl + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="' + skyTooltip + '"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></a>' +
-              '<button class="cel-out-action-btn" data-copy="1" title="Copy Details"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg></button>' +
+              '<button class="cel-out-action-btn" data-action="add-calendar" title="Add to calendar" aria-label="Add event to calendar">📅</button>' +
+              '<a href="' + skyUrl + '" target="_blank" rel="noopener" class="cel-out-action-btn" title="' + skyTooltip + '" aria-label="View sky map"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></a>' +
+              '<button class="cel-out-action-btn" data-copy="1" title="Copy Details" aria-label="Copy event details"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg></button>' +
             '</div>';
 
           // Wire copy button
@@ -767,6 +972,29 @@
               setTimeout(function () { copyBtn.innerHTML = '📋'; }, 1800);
             });
           }
+
+          // Wire add-to-calendar button
+          var calBtn = card.querySelector('[data-action="add-calendar"]');
+          if (calBtn) {
+            calBtn.addEventListener('click', function () {
+              var eventData = {
+                name: ev.name || 'Celestial Event',
+                date: ev.date,
+                type: ev.type,
+                link: link
+              };
+              try {
+                if (typeof window.globalExecuteCalendarAdd === 'function') {
+                  window.globalExecuteCalendarAdd(eventData);
+                  if (window.globalShowToast) window.globalShowToast('Event added to calendar', 'success');
+                } else {
+                  CEL_OUT._downloadIcs(eventData);
+                }
+              } catch (_) {
+                if (window.globalShowToast) window.globalShowToast('Failed to add event to calendar', 'error');
+              }
+            });
+          }
           return card;
         },
 
@@ -784,14 +1012,35 @@
           }
         },
 
+        _downloadIcs: function (ev) {
+          try {
+            var dt = new Date(ev.date);
+            var pad = function (n) { return n < 10 ? '0' + n : n; };
+            var dtStr = dt.getFullYear() + pad(dt.getMonth() + 1) + pad(dt.getDate()) + 'T' + pad(dt.getHours()) + pad(dt.getMinutes()) + '00';
+            var ics = 'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:' + dtStr + '\nSUMMARY:' + (ev.name || 'Celestial Event') + '\nEND:VEVENT\nEND:VCALENDAR';
+            var blob = new Blob([ics], { type: 'text/calendar' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = (ev.name || 'event').replace(/[^a-z0-9]/gi, '_') + '.ics';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            if (window.globalShowToast) window.globalShowToast('Calendar event downloaded', 'success');
+          } catch (_) {
+            if (window.globalShowToast) window.globalShowToast('Failed to create calendar event', 'error');
+          }
+        },
+
         _showError: function (msg) {
           var loading = document.getElementById('cel-out-loading');
           var list = document.getElementById('cel-out-event-list');
           if (list) list.innerHTML = '';
           if (loading) {
-            loading.innerHTML = '<span style="color: #ff7675;">⚠️ Technical Error: ' + msg + '</span><br>' +
+            loading.innerHTML = '<span style="color: var(--critical);">⚠️ Technical Error: ' + msg + '</span><br>' +
               '<button class="cel-out-refresh-btn" id="cel-out-retry-btn" style="margin-top:12px;">RETRY CALCULATION</button>';
-            loading.style.display = 'block';
+            loading.style.display = 'flex';
             var retry = document.getElementById('cel-out-retry-btn');
             if (retry) retry.addEventListener('click', function () { CEL_OUT.refresh(); });
           }

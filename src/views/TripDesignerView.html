@@ -195,10 +195,16 @@
     max-width: none;
   }
 
+  /* ── Grid children: explicit placement so side panel stays in column 2 ── */
+  .td-canvas-grid > .presets-banner {
+    grid-column: 1;
+    grid-row: 1;
+  }
   .td-canvas-forms {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    grid-column: 1;
   }
 
   /* position: sticky keeps the side panel visible while the user scrolls
@@ -210,6 +216,8 @@
     min-width: 0;
     position: sticky;
     top: 14px;
+    grid-column: 2;
+    grid-row: 1 / 3;
   }
 
   /* Below 1180px the mockup collapses to 1 column — forms stack on top,
@@ -297,14 +305,11 @@
      to the 1fr column and push the form section into the 420px side
      slot. The 16px gap of the parent grid handles vertical spacing, so
      margin-bottom is reset here. */
-  .td-canvas-grid > .presets-banner {
-    grid-column: 1 / -1;
-    margin-bottom: 0;
-  }
   /* preset-active collapses the grid gap to 0 and the forms column to
      width:0 — restore breathing room below the banner before the side
      row. Otherwise the banner sits flush against the side panel. */
   .td-canvas-grid.preset-active > .presets-banner {
+    grid-column: 1 / -1;
     margin-bottom: 14px;
   }
   .presets-banner {
