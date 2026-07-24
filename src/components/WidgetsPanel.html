@@ -640,16 +640,24 @@
       transform: translateY(0);
     }
 
-    50% {
-      transform: translateY(-6px);
+     50% {
+        transform: translateY(-6px);
+      }
     }
-  }
 
-  @media (prefers-reduced-motion: reduce) {
-    .wg-empty-icon {
-      animation: none;
+    @keyframes wg-spin {
+      to { transform: rotate(360deg); }
     }
-  }
+
+    @media (prefers-reduced-motion: reduce) {
+      .wg-empty-icon {
+        animation: none;
+      }
+
+      .wg-pv-spinner {
+        animation-duration: 2s;
+      }
+    }
 
   .wg-empty-title {
     font-family: 'Outfit', sans-serif;
@@ -688,7 +696,7 @@
     background: rgba(6, 182, 212, 0.18);
   }
 
-  /* ── Body layout: gallery + preview sidebar ───────────────────── */
+  /* ── Body layout: gallery main ─────────────────────────────────── */
   .wg-body {
     display: flex;
     gap: 12px;
@@ -697,419 +705,10 @@
   .wg-body-main {
     flex: 1;
     min-width: 0;
+    overflow: auto;
+    max-height: 100%;
   }
 
-  /* ── Preview sidebar ──────────────────────────────────────────── */
-  .wg-preview {
-    width: 200px;
-    flex-shrink: 0;
-    background: var(--glass, rgba(15, 23, 42, 0.55));
-    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-    border-radius: var(--radius, 12px);
-    padding: 16px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    align-self: flex-start;
-    position: sticky;
-    top: 0;
-    transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
-  }
-
-  .wg-preview-loading {
-    opacity: 0;
-    transform: translateX(12px);
-  }
-
-  .wg-preview-ready {
-    opacity: 1;
-    transform: translateX(0);
-  }
-
-  /* Preview placeholder */
-  .wg-preview-placeholder {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: 8px;
-    color: var(--text-tertiary, #64748b);
-  }
-
-  .wg-preview-placeholder .ph-icon {
-    font-size: 32px;
-    opacity: 0.4;
-    margin-bottom: 4px;
-  }
-
-  .wg-preview-placeholder .ph-text {
-    font-size: 11px;
-    line-height: 1.5;
-    opacity: 0.6;
-  }
-
-  /* Active preview content */
-  .wg-preview-content {
-    display: none;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .wg-preview-active .wg-preview-content {
-    display: flex;
-  }
-
-  .wg-preview-active .wg-preview-placeholder {
-    display: none;
-  }
-
-  .wg-preview-hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .wg-preview-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: var(--radius, 12px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 26px;
-  }
-
-  .wg-preview-name {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 13px;
-    color: var(--text-primary, #f8fafc);
-    text-align: center;
-    line-height: 1.3;
-  }
-
-  .wg-preview-cat {
-    font-size: 10px;
-    font-weight: 600;
-    padding: 3px 10px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.04);
-    color: var(--text-tertiary, #64748b);
-  }
-
-  .wg-preview-desc {
-    font-size: 10.5px;
-    color: var(--text-secondary, #94a3b8);
-    line-height: 1.5;
-    text-align: center;
-  }
-
-  /* ── Realistic preview content ───────────────────────────────── */
-  .wg-pv-real {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .wg-pv-desc {
-    font-size: 10px;
-    color: var(--text-secondary, #94a3b8);
-    line-height: 1.4;
-  }
-
-  /* Conditions-style: temp + 2x2 grid */
-  .wg-pv-temp {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 850;
-    font-size: 20px;
-    line-height: 1;
-  }
-
-  .wg-pv-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-  }
-
-  .wg-pv-cell {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 6px;
-    padding: 6px 8px;
-  }
-
-  .wg-pv-cell .k {
-    display: block;
-    font-size: 8px;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: var(--text-tertiary, #64748b);
-    letter-spacing: 0.5px;
-  }
-
-  .wg-pv-cell .v {
-    display: block;
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 12px;
-    color: var(--text-primary, #f8fafc);
-    margin-top: 2px;
-  }
-
-  /* Stats-style: rows */
-  .wg-pv-stat-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: 5px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  }
-
-  .wg-pv-stat-row .l {
-    font-size: 10px;
-    color: var(--text-secondary, #94a3b8);
-  }
-
-  .wg-pv-stat-row .v {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 13px;
-  }
-
-  /* Progress bar */
-  .wg-pv-progress {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .wg-pv-progress .bar {
-    flex: 1;
-    height: 8px;
-    border-radius: 99px;
-    overflow: hidden;
-  }
-
-  .wg-pv-progress .bar i {
-    display: block;
-    height: 100%;
-    border-radius: 99px;
-  }
-
-  .wg-pv-progress .pct {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 13px;
-  }
-
-  /* Hero card (inspiration) */
-  .wg-pv-hero-card {
-    border-radius: var(--radius-sm, 8px);
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .wg-pv-hero-card .tag {
-    font-size: 8px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-  }
-
-  .wg-pv-hero-card .title {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 12px;
-    color: var(--text-primary, #f8fafc);
-  }
-
-  .wg-pv-hero-card .sub {
-    font-size: 9px;
-    color: var(--text-secondary, #94a3b8);
-  }
-
-  /* Carousel */
-  .wg-pv-carousel {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    align-items: center;
-  }
-
-  .wg-pv-carousel .slide {
-    width: 100%;
-    height: 48px;
-    border-radius: var(--radius-sm, 8px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .wg-pv-carousel .dots {
-    display: flex;
-    gap: 4px;
-  }
-
-  .wg-pv-carousel .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.1);
-  }
-
-  /* Activity list */
-  .wg-pv-activity {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-
-  .wg-pv-activity .item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid rgba(255, 255, 255, 0.04);
-    border-radius: 6px;
-    padding: 5px 8px;
-  }
-
-  .wg-pv-activity .ico {
-    font-size: 13px;
-  }
-
-  .wg-pv-activity .name {
-    flex: 1;
-    font-size: 10px;
-    color: var(--text-primary, #f8fafc);
-    font-weight: 600;
-  }
-
-  .wg-pv-activity .time {
-    font-size: 9px;
-    color: var(--text-tertiary, #64748b);
-  }
-
-  /* Default card */
-  .wg-pv-card {
-    border-radius: var(--radius-sm, 8px);
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .wg-pv-card .line {
-    height: 5px;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .wg-pv-card .line.w {
-    width: 40px;
-  }
-
-  /* ── Grid section headers ─────────────────────────────────────── */
-  .wg-grid-section {
-    margin-bottom: 14px;
-    grid-column: 1 / -1;
-  }
-
-  .wg-grid-section:last-child {
-    margin-bottom: 0;
-  }
-
-  .wg-grid-section-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 0 8px 2px;
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 11px;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    color: var(--text-primary, #f8fafc);
-    cursor: pointer;
-    user-select: none;
-  }
-
-  .wg-grid-section-head:hover {
-    opacity: 0.8;
-  }
-
-  .wg-grid-section-head .gs-ico {
-    font-size: 14px;
-  }
-
-  .wg-grid-section-head .gs-cnt {
-    font-size: 10px;
-    color: var(--text-tertiary, #64748b);
-    font-weight: 600;
-    margin-left: 2px;
-  }
-
-  .wg-grid-section-head .gs-chevron {
-    margin-left: auto;
-    font-size: 10px;
-    opacity: 0.5;
-    transition: transform 0.2s;
-  }
-
-  .wg-grid-section-head.collapsed .gs-chevron {
-    transform: rotate(-90deg);
-  }
-
-  .wg-grid-section-cards {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-  }
-
-  @media (max-width: 900px) {
-    .wg-grid-section-cards {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  @media (max-width: 600px) {
-    .wg-grid-section-cards {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .wg-grid-section.collapsed .wg-grid-section-cards {
-    display: none;
-  }
-
-  .wg-preview-hint {
-    font-size: 9.5px;
-    color: var(--text-tertiary, #64748b);
-    text-align: center;
-    font-style: italic;
-  }
-
-  /* Pinned state */
-  .wg-preview-pin {
-    cursor: pointer;
-    transition: opacity 0.15s;
-  }
-
-  .wg-preview-pin:hover {
-    opacity: 0.7;
-  }
-
-  /* Hidden on small screens */
-  @media (max-width: 800px) {
-    .wg-preview {
-      display: none;
-    }
-  }
 
   /* ── Animations ─────────────────────────────────────────────────── */
   .wg-card-enter {
@@ -1547,6 +1146,7 @@
     var _collapsedGroups = {};
     var _persistedView = '';
     var _persistedCategory = '';
+    var _searchTimer = null;
 
     // Load persisted preferences on init.
     (function _loadPrefs() {
@@ -1888,10 +1488,62 @@
         + '<button type="button" class="wg-place-opt' + (wOn ? ' wg-place-active' : '') + '" data-place="workspace" data-widget="' + widgetId + '" title="Show on active trip workspace">🗺️ Work</button>';
     }
 
-    // ── Preview overlay modal ──────────────────────────────────────
+    // ── Real widget preview mount ───────────────────────────────────
+    // Attempts to mount the actual widget (with dummy data) into the
+    // preview modal so users see the real widget, not a static mockup.
+    // Falls back to the static _buildRealisticPreview() on any error.
+
+    var _WIDGET_MOUNT_MAP = {
+      'slot-conditions': { mount: window.mountConditionsWidget, unmount: window.unmountConditionsWidget },
+      'slot-last-adventure': { mount: window.mountLastAdventureWidget, unmount: window.unmountLastAdventureWidget },
+      'slot-stats': { mount: window.mountLifetimeStatsWidget, unmount: window.unmountLifetimeStatsWidget },
+      'slot-inspiration': { mount: window.mountInspirationWidget, unmount: window.unmountInspirationWidget },
+      'slot-tips': { mount: window.mountTipsWidget, unmount: window.unmountTipsWidget },
+      'slot-trip-prep': { mount: window.mountTripPrepWidget, unmount: window.unmountTripPrepWidget },
+      'slot-trip-quick': { mount: window.mountTripQuickWidget, unmount: window.unmountTripQuickWidget },
+      'slot-favourites-rotor': { mount: window.mountFavouritesRotorWidget, unmount: window.unmountFavouritesRotorWidget },
+      'slot-history': { mount: window.mountTripHistoryWidget, unmount: window.unmountTripHistoryWidget },
+      'slot-lunar-phase': { mount: window.mountLunarPhaseWidget, unmount: window.unmountLunarPhaseWidget },
+      'slot-gear-checklist': { mount: window.mountGearChecklistWidget, unmount: window.unmountGearChecklistWidget },
+      'slot-gear-closet': { mount: window.mountGearClosetWidget, unmount: window.unmountGearClosetWidget },
+      'slot-mission-tips': { mount: window.mountMissionTipsWidget, unmount: window.unmountMissionTipsWidget },
+      'slot-discovery-rotor': { mount: window.mountDiscoveryRotorWidget, unmount: window.unmountDiscoveryRotorWidget },
+      'slot-sponsor': { mount: window.mountSponsorWidget, unmount: window.unmountSponsorWidget },
+      'slot-user-location': { mount: window.mountUserLocationWidget, unmount: window.unmountUserLocationWidget },
+      'floating-dashboard-trip-summary-card': { mount: null, unmount: null },
+      'floating-status-checklist-widget': { mount: null, unmount: null },
+      'floating-gear-checklist-widget': { mount: null, unmount: null },
+      'floating-weather-widget': { mount: window.mountWeatherWidget, unmount: window.unmountWeatherWidget },
+      'floating-lunar-phase-widget': { mount: window.mountCelestialWidget, unmount: window.unmountCelestialWidget },
+      'floating-recent-locations-widget': { mount: null, unmount: null },
+      'floating-favourite-locations-widget': { mount: null, unmount: null },
+      'floating-recent-activities-widget': { mount: null, unmount: null },
+      'floating-nearest-astro-widget': { mount: null, unmount: null },
+      'floating-lifetime-metrics': { mount: window.mountLifetimeStatsWidget, unmount: window.unmountLifetimeStatsWidget },
+      'floating-quick-actions': { mount: null, unmount: null },
+      'floating-mission-tips': { mount: window.mountMissionTipsWidget, unmount: window.unmountMissionTipsWidget },
+      'floating-gear-closet-prompt': { mount: null, unmount: null },
+      'floating-inspiration': { mount: window.mountInspirationWidget, unmount: window.unmountInspirationWidget },
+      'floating-suggestions': { mount: null, unmount: null },
+      'sponsor-slideshow-widget': { mount: window.mountSponsorWidget, unmount: window.unmountSponsorWidget },
+    };
+
+    var _WIDGET_DUMMY_DATA = {
+      'slot-stats': { totalDistance: 1247, totalElevation: 18500, longestTrip: 185, avgBaseWeight: 4.2, level: 'Scout', trendDistance: 14, trendElevation: 22, trendLongest: 0, trendWeight: -4 },
+      'slot-lunar-phase': { phaseName: 'Waxing Gibbous', illumination: 78, nextPhase: 'Full Moon', nextPhaseDate: '2026-08-12', peakDate: '2026-08-12' },
+      'slot-gear-checklist': { packed: 8, total: 12, baseWeight: 2.4, items: [{ name: 'Tent', packed: true }, { name: 'Bag', packed: true }, { name: 'Stove', packed: false }] },
+      'slot-inspiration': { title: 'Pacific Crest Trail', subtitle: 'Section J — 180 km', image: null, distance: '180 km', difficulty: 'Moderate', description: 'A stunning section through the Sierra Nevada with alpine lakes and granite peaks.' },
+      'slot-conditions': { temp: 22, wind: 12, rain: 5, humidity: 45, uv: 3, feelsLike: 21, description: 'Partly cloudy', icon: '⛅' },
+      'floating-weather-widget': { temp: 19, wind: 8, rain: 0, humidity: 50, uv: 2, sunrise: '06:12', sunset: '20:45', description: 'Clear skies' },
+      'floating-lifetime-metrics': { totalDistance: 1247, totalElevation: 18500, longestTrip: 185, avgBaseWeight: 4.2, level: 'Scout' },
+      'floating-gear-checklist-widget': { packed: 5, total: 10, baseWeight: 2.1 },
+    };
 
     var _previewOverlayEl = null;
     var _pinnedWidget = null;
+    var _previewMountFn = null;
+    var _previewUnmountFn = null;
+    var _previewOriginalServices = {};
 
     function _buildPreviewOverlay() {
       if (!_previewOverlayEl) {
@@ -1908,7 +1560,14 @@
           + '<div class="wg-preview-modal-meta" id="wg-pv-modal-meta"></div>'
           + '</div>'
           + '</div>'
-          + '<div class="wg-preview-modal-body" id="wg-pv-modal-body"></div>'
+          + '<div class="wg-preview-modal-body" id="wg-pv-modal-body" style="min-height:120px;">'
+          + '<div class="wg-pv-loading" id="wg-pv-loading" style="display:none;text-align:center;padding:32px 0;">'
+          + '<div class="wg-pv-spinner" style="width:24px;height:24px;border:3px solid rgba(255,255,255,0.1);border-top-color:var(--accent,#06b6d4);border-radius:50%;animation:wg-spin 0.7s linear infinite;margin:0 auto 12px;"></div>'
+          + '<div style="font-size:11px;color:var(--text-tertiary,#64748b);">Loading widget…</div>'
+          + '</div>'
+          + '<div class="wg-pv-real" id="wg-pv-real" style="display:none;"></div>'
+          + '<div class="wg-pv-fallback" id="wg-pv-fallback" style="display:none;"></div>'
+          + '</div>'
           + '<div class="wg-preview-modal-hint" id="wg-pv-modal-hint"></div>'
           + '</div>';
         document.body.appendChild(_previewOverlayEl);
@@ -1923,6 +1582,133 @@
       return _previewOverlayEl;
     }
 
+    function _injectDummyServices() {
+      _previewOriginalServices = {};
+
+      _previewOriginalServices.UserStatsRepository = window.UserStatsRepository;
+      window.UserStatsRepository = {
+        get: function () { return _WIDGET_DUMMY_DATA['slot-stats']; }
+      };
+
+      _previewOriginalServices.ClimateTrendsRepository = window.ClimateTrendsRepository;
+      window.ClimateTrendsRepository = {
+        get: function () { return Promise.resolve({ region: 'Sierra Nevada', windowPct: 90, years: [{ year: 2020, delta: 0.5 }, { year: 2021, delta: 0.8 }, { year: 2022, delta: 1.1 }, { year: 2023, delta: 0.6 }, { year: 2024, delta: 1.4 }, { year: 2025, delta: 0.9 }], source: 'Simulated climate data' }); }
+      };
+
+      _previewOriginalServices.AchievementRepository = window.AchievementRepository;
+      window.AchievementRepository = {
+        getAll: function () { return [{ id: 'a1', name: 'First Trip', earned: true }, { id: 'a2', name: 'Century', earned: false, progress: 65 }]; },
+        BADGE_RULES: null
+      };
+
+      _previewOriginalServices.AchievementsService = window.AchievementsService;
+      window.AchievementsService = {
+        list: function () { return window.AchievementRepository.getAll(); }
+      };
+
+      _previewOriginalServices.__tdWeatherService = window.__tdWeatherService;
+      window.__tdWeatherService = {
+        getWeatherData: function (loc, detail, source) {
+          var base = _WIDGET_DUMMY_DATA['slot-conditions'];
+          if (detail === 'detail') {
+            return { current: base, hourly: [{ time: 'Now', temp: base.temp, icon: base.icon }, { time: '14:00', temp: 23, icon: '☀️' }, { time: '17:00', temp: 18, icon: '🌤️' }], alerts: [] };
+          }
+          return base;
+        }
+      };
+
+      _previewOriginalServices.API = window.API;
+      window.API = {
+        rpc: function (method, args, mode, cache) {
+          if (method === 'getCurrentWeather') return _WIDGET_DUMMY_DATA['slot-conditions'];
+          if (method === 'reverseGeocode') return 'Sierra Nevada, CA';
+          return null;
+        }
+      };
+
+      _previewOriginalServices.GearRepository = window.GearRepository;
+      window.GearRepository = {
+        getAll: function () { return [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }]; }
+      };
+    }
+
+    function _restoreOriginalServices() {
+      var keys = ['UserStatsRepository', 'ClimateTrendsRepository', 'AchievementRepository', 'AchievementsService', '__tdWeatherService', 'API', 'GearRepository'];
+      for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        if (_previewOriginalServices[key] !== undefined) {
+          window[key] = _previewOriginalServices[key];
+        } else if (window[key]) {
+          delete window[key];
+        }
+      }
+      _previewOriginalServices = {};
+    }
+
+    function _mountRealWidget(widget) {
+      return new Promise(function (resolve, reject) {
+        var loading = document.getElementById('wg-pv-loading');
+        var realEl = document.getElementById('wg-pv-real');
+        var fallbackEl = document.getElementById('wg-pv-fallback');
+
+        if (loading) loading.style.display = 'none';
+        if (realEl) realEl.style.display = 'none';
+        if (fallbackEl) fallbackEl.style.display = 'none';
+
+        var entry = _WIDGET_MOUNT_MAP[widget.id];
+        if (!entry || typeof entry.mount !== 'function') {
+          reject(new Error('No mount function for ' + widget.id));
+          return;
+        }
+
+        // Create sandbox container
+        var sandbox = document.createElement('div');
+        sandbox.style.cssText = 'background:transparent;border:0;padding:0;margin:0;min-height:80px;';
+        if (realEl) {
+          realEl.style.display = 'block';
+          realEl.appendChild(sandbox);
+        }
+
+        // Inject dummy services before mount
+        _injectDummyServices();
+
+        // Build props
+        var props = { locale: 'en' };
+        var dummy = _WIDGET_DUMMY_DATA[widget.id];
+        if (dummy) props.data = dummy;
+
+        // Timeout fallback for slow mounts
+        var timeout = setTimeout(function () {
+          reject(new Error('Mount timeout for ' + widget.id));
+        }, 800);
+
+        try {
+          entry.mount(sandbox, props);
+          clearTimeout(timeout);
+          _previewMountFn = entry.mount;
+          _previewUnmountFn = entry.unmount;
+          resolve(sandbox);
+        } catch (err) {
+          clearTimeout(timeout);
+          reject(err);
+        }
+      });
+    }
+
+    function _unmountPreviewWidget() {
+      if (_previewUnmountFn) {
+        try { _previewUnmountFn(null); } catch (_) {}
+        _previewUnmountFn = null;
+      }
+      _previewMountFn = null;
+      _restoreOriginalServices();
+
+      var realEl = document.getElementById('wg-pv-real');
+      if (realEl) realEl.innerHTML = '';
+      var fallbackEl = document.getElementById('wg-pv-fallback');
+      if (fallbackEl) fallbackEl.style.display = 'none';
+    }
+
     function _openPreviewModal(widget) {
       if (!widget || !_previewOverlayEl) return;
       var icon = _previewOverlayEl.querySelector('#wg-pv-modal-icon');
@@ -1930,6 +1716,7 @@
       var meta = _previewOverlayEl.querySelector('#wg-pv-modal-meta');
       var body = _previewOverlayEl.querySelector('#wg-pv-modal-body');
       var hint = _previewOverlayEl.querySelector('#wg-pv-modal-hint');
+      var loading = document.getElementById('wg-pv-loading');
 
       if (icon) icon.style.background = widget.accent + '15';
       if (icon) icon.style.color = widget.accent;
@@ -1939,8 +1726,9 @@
       var pluginLabel = PLUGIN_LABELS[widget.pluginId] || (widget.pluginId ? widget.pluginId.charAt(0).toUpperCase() + widget.pluginId.slice(1) : 'Standalone');
       if (meta) meta.textContent = (CAT_LABELS[widget.category] || widget.category) + ' · ' + pluginLabel + ' · ' + widget.type;
 
-      var bodyHtml = _buildRealisticPreview(widget);
-      if (body) body.innerHTML = bodyHtml;
+      // Reset state
+      _unmountPreviewWidget();
+      if (loading) loading.style.display = 'block';
 
       var vis = _loadVis()[widget.id];
       var place = _loadPlace()[widget.id] || { dashboard: true, workspace: false };
@@ -1948,13 +1736,28 @@
       if (place.dashboard) placeHint.push('Dashboard');
       if (place.workspace) placeHint.push('Workspace');
       if (!placeHint.length) placeHint.push('Hidden');
-      if (hint) hint.textContent = (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden');
+
+      // Attempt real mount, fall back to static preview
+      _mountRealWidget(widget).then(function () {
+        if (hint) hint.textContent = (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden') + ' · Real widget mounted';
+      }).catch(function () {
+        var fallbackEl = document.getElementById('wg-pv-fallback');
+        var realEl = document.getElementById('wg-pv-real');
+        if (loading) loading.style.display = 'none';
+        if (realEl) realEl.style.display = 'none';
+        if (fallbackEl) {
+          fallbackEl.style.display = 'block';
+          fallbackEl.innerHTML = _buildRealisticPreview(widget);
+        }
+        if (hint) hint.textContent = (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden') + ' · Preview';
+      });
 
       _previewOverlayEl.classList.add('active');
     }
 
     function _closePreviewModal() {
       if (_previewOverlayEl) _previewOverlayEl.classList.remove('active');
+      _unmountPreviewWidget();
       _pinnedWidget = null;
     }
 
@@ -2139,7 +1942,16 @@
       if (searchEl) {
         searchEl.addEventListener('input', function () {
           opts.filter = searchEl.value;
-          _render(container, opts);
+          clearTimeout(_searchTimer);
+          _searchTimer = setTimeout(function () {
+            _render(container, opts);
+            var newSearch = container.querySelector('#wg-search');
+            if (newSearch) {
+              newSearch.focus();
+              var len = newSearch.value.length;
+              newSearch.setSelectionRange(len, len);
+            }
+          }, 200);
         });
       }
 
