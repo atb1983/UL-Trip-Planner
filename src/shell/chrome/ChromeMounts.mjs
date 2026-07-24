@@ -185,7 +185,6 @@ function globalRefreshTopbarData(cfg) {
           else if (ago < 3600) syncSpan.textContent = Math.round(ago / 60) + 'm';
           else if (ago < 86400) syncSpan.textContent = Math.round(ago / 3600) + 'h';
           else syncSpan.textContent = Math.round(ago / 86400) + 'd';
-          syncSpan.title = 'Last synced ' + ago + ' seconds ago';
         }
       }
     }
@@ -605,10 +604,12 @@ function globalMountTopbar(container) {
       </div>
       <div class="topbar-right">
          <button type="button" class="topbar-weather-pill" id="topbar-weather" title="View weather details" style="display:none">
+          <span aria-hidden="true" style="margin-right:2px;">${window.UL_ICONS.sun}</span>
           <span id="tw-sunrise">--:--</span>
           <span class="tw-sep" aria-hidden="true"></span>
           <span id="tw-sunset">--:--</span>
           <span class="tw-sep-dot" aria-hidden="true">·</span>
+          <span aria-hidden="true" style="margin-right:1px;">${window.UL_ICONS.temp}</span>
           <span id="tw-temp">—°</span>
           <span class="tw-sep-dot" aria-hidden="true">·</span>
           <span id="tw-sync">---</span>
