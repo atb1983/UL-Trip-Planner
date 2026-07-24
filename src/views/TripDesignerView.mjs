@@ -161,16 +161,19 @@ function tdRestorePresetsBannerState(canvasEl) {
     </div>
     <div class="td-section-body">
       <div class="td-route-pills-row">
-        <div class="td-location-pill" id="td-pill-origin" data-field="origin">
+        <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location">
           <span class="td-pill-ico" aria-hidden="true">📍</span>
-          <input type="text" id="td-origin" class="td-pill-input" data-field="origin" placeholder="Starting point" autocomplete="off" />
+          <span class="td-pill-text" id="td-pill-origin-text">Set starting point</span>
         </div>
         <div class="td-route-arrow" aria-hidden="true">➔</div>
-        <div class="td-location-pill" id="td-pill-dest" data-field="destination">
+        <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set destination location">
           <span class="td-pill-ico" aria-hidden="true">🏁</span>
-          <input type="text" id="td-dest" class="td-pill-input" data-field="destination" placeholder="Destination (optional)" autocomplete="off" />
+          <span class="td-pill-text" id="td-pill-dest-text">Add destination (optional)</span>
         </div>
       </div>
+      <!-- Hidden inputs for backward JS compat with tdSetField etc. -->
+      <input type="hidden" id="td-origin" data-field="origin">
+      <input type="hidden" id="td-dest" data-field="destination">
     </div>
   </section>
   `;
@@ -611,6 +614,11 @@ var LOCATION_PICKER_TEMPLATE = `
     </div>
   </div>
 </div>
+
+    <footer class="td-custom-pack-actions">
+      <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-picker-cancel">Cancel</button>
+      <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-picker-save">✓ Apply</button>
+    </footer>
 </aside>
 `;
 
@@ -2037,12 +2045,39 @@ function tdWireHeader(canvasEl) {
 function tdOpenLocationPicker(canvasEl, field) {
   if (!canvasEl) return;
   _tdPickerField = field;
+  _tdPendingLocation = null;
   var panel = document.getElementById('td-picker-panel');
-  var backdrop = document.getElementById('td-picker-backdrop');
-  if (!panel || !backdrop) return;
+  if (!panel) return;
+
+  // Clear any previous selected state.
+  var allItems = panel.querySelectorAll('.td-picker-item, .td-picker-result-item');
+  for (var ii = 0; ii < allItems.length; ii++) {
+    allItems[ii].classList.remove('selected');
+  }
+
+  // Wire Save/Cancel buttons once.
+  if (!panel.dataset._tdPickerWired) {
+    panel.dataset._tdPickerWired = '1';
+    var saveBtn = panel.querySelector('#td-picker-save');
+    var cancelBtn = panel.querySelector('#td-picker-cancel');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', function () {
+        if (_tdPendingLocation) {
+          tdSetField(canvasEl, _tdPickerField || 'origin', _tdPendingLocation);
+          _tdPendingLocation = null;
+          tdCloseLocationPicker();
+        }
+      });
+    }
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        _tdPendingLocation = null;
+        tdCloseLocationPicker();
+      });
+    }
+  }
 
   panel.hidden = false;
-  backdrop.hidden = false;
   // Trigger CSS transition by forcing layout then adding .open.
   void panel.offsetWidth;
   panel.classList.add('open');
@@ -2060,9 +2095,7 @@ function tdOpenLocationPicker(canvasEl, field) {
 /** Close the picker panel. */
 function tdCloseLocationPicker() {
   var panel = document.getElementById('td-picker-panel');
-  var backdrop = document.getElementById('td-picker-backdrop');
   if (panel) { panel.classList.remove('open'); }
-  if (backdrop) { backdrop.hidden = true; }
   // Remove panel after transition completes.
   setTimeout(function () {
     if (panel && !panel.classList.contains('open')) { panel.hidden = true; }
@@ -2076,37 +2109,36 @@ function tdRenderLocationPills(canvasEl, state) {
   if (!canvasEl || !state) return;
   var pillOrigin = canvasEl.querySelector('#td-pill-origin');
   var pillDest = canvasEl.querySelector('#td-pill-dest');
-  var originInput = canvasEl.querySelector('#td-origin');
-  var destInput = canvasEl.querySelector('#td-dest');
-
-  if (pillOrigin && originInput) {
-    var val = state.origin || originInput.value || '';
+  var originText = canvasEl.querySelector('#td-pill-origin-text');
+  var destText = canvasEl.querySelector('#td-pill-dest-text');
+  if (pillOrigin && originText) {
+    var val = state.origin || '';
     var display = '';
     if (state.originName && !tdLooksLikeCoords(state.originName)) display = state.originName;
     else if (val && !tdLooksLikeCoords(val)) display = val;
     else if (val) display = 'My Location';  // coords only – show friendly fallback
 
     if (display && display.length > 0) {
-      originInput.value = display.length > 28 ? display.substring(0, 27) + '…' : display;
+      originText.textContent = display.length > 28 ? display.substring(0, 27) + '…' : display;
       pillOrigin.classList.add('filled');
     } else {
-      originInput.value = '';
+      originText.textContent = 'Set starting point';
       pillOrigin.classList.remove('filled');
     }
   }
 
-  if (pillDest && destInput) {
-    var dVal = state.destination || destInput.value || '';
+  if (pillDest && destText) {
+    var dVal = state.destination || '';
     var dDisplay = '';
     if (state.destinationName && !tdLooksLikeCoords(state.destinationName)) dDisplay = state.destinationName;
     else if (dVal && !tdLooksLikeCoords(dVal)) dDisplay = dVal;
     else if (dVal) dDisplay = 'Pinned location';  // coords only – show friendly fallback
 
     if (dDisplay && dDisplay.length > 0) {
-      destInput.value = dDisplay.length > 28 ? dDisplay.substring(0, 27) + '…' : dDisplay;
+      destText.textContent = dDisplay.length > 28 ? dDisplay.substring(0, 27) + '…' : dDisplay;
       pillDest.classList.add('filled');
     } else {
-      destInput.value = '';
+      destText.textContent = 'Add destination (optional)';
       pillDest.classList.remove('filled');
     }
   }
@@ -2237,16 +2269,18 @@ function tdHandlePickerSearch(canvasEl) {
 /** Wire the picker panel's close buttons, backdrop, search, accordion, and action buttons. */
 /* ── P2 — Extracted sub-handlers from tdWirePickerPanel ─────────── */
 function tdWirePickerClose() {
-  var backdrop = document.getElementById('td-picker-backdrop');
   var closeBtn = document.getElementById('td-picker-close');
   var backBtn = document.getElementById('td-picker-back');
-  if (backdrop) backdrop.addEventListener('click', tdCloseLocationPicker);
-  if (closeBtn) closeBtn.addEventListener('click', tdCloseLocationPicker);
-  if (backBtn) backBtn.addEventListener('click', tdCloseLocationPicker);
+  if (closeBtn) {
+    closeBtn.addEventListener('click', function () { _tdPendingLocation = null; tdCloseLocationPicker(); });
+  }
+  if (backBtn) {
+    backBtn.addEventListener('click', function () { _tdPendingLocation = null; tdCloseLocationPicker(); });
+  }
   // Escape key closes the panel.
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && _tdPickerField) tdCloseLocationPicker();
+      if (ev.key === 'Escape' && _tdPickerField) { _tdPendingLocation = null; tdCloseLocationPicker(); }
     });
   }
 }
@@ -2407,27 +2441,36 @@ function tdRenumberExtraDestinations(canvasEl) {
 /* ── P2 — Extracted sub-handlers from tdWireWhere ──────────────── */
 function tdWireLocationPills(canvasEl) {
   if (!canvasEl) return;
-  // Wire input change events so typing a location name updates state.
-  var originInput = canvasEl.querySelector('#td-origin');
-  var destInput = canvasEl.querySelector('#td-dest');
-  if (originInput) {
-    originInput.addEventListener('input', function () {
-      var val = originInput.value.trim();
-      var state = tdGetState();
-      state.origin = val;
-      state.originName = val;
-      tdSetField(canvasEl, 'origin', val);
+  var state = tdGetState();
+
+  // Origin pill: tap to open picker.
+  var originPill = canvasEl.querySelector('#td-pill-origin');
+  if (originPill) {
+    originPill.addEventListener('click', function () {
+      if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'origin');
+    });
+    originPill.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'origin');
+      }
     });
   }
-  if (destInput) {
-    destInput.addEventListener('input', function () {
-      var val = destInput.value.trim();
-      var state = tdGetState();
-      state.destination = val;
-      state.destinationName = val;
-      tdSetField(canvasEl, 'destination', val);
+
+  // Destination pill: tap to open picker.
+  var destPill = canvasEl.querySelector('#td-pill-dest');
+  if (destPill) {
+    destPill.addEventListener('click', function () {
+      if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
+    });
+    destPill.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
+      }
     });
   }
+
   // Render initial state from any pre-populated values.
   tdRenderLocationPills(canvasEl, tdGetState());
 }

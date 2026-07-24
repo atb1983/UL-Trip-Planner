@@ -488,29 +488,46 @@
   }
 
   /* Conditions widget — temperature + 4-cell grid */
-  .conditions-temp-row {
+  .conditions-hero {
     display: flex;
-    align-items: baseline;
-    gap: 6px;
+    align-items: center;
+    gap: 10px;
     margin: 0 0 8px;
   }
 
-  .cond-temp {
-    font-family: 'Sora', sans-serif;
-    font-weight: 850;
-    font-size: 24px;
-    line-height: 1.1;
+  .conditions-emoji {
+    font-size: 32px;
+    line-height: 1;
+    flex-shrink: 0;
   }
 
-  .conditions-feels {
-    font-size: 11px;
-    color: var(--text-secondary, #94a3b8);
+  .conditions-temp-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .cond-temp {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 26px;
+    line-height: 1.1;
   }
 
   .conditions-condition {
     font-size: 12px;
     color: var(--text-secondary, #94a3b8);
     font-weight: 600;
+  }
+
+  .conditions-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 10px;
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
   }
 
   .conditions-range {
@@ -520,39 +537,42 @@
 
   .cond-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: auto;
   }
 
   .cond-cell {
-    background: rgba(255, 255, 255, var(--alpha-border-soft, 0.02));
-    border: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 8px;
-    padding: 6px 8px;
+    padding: 7px 6px;
+    text-align: center;
   }
 
   .cond-cell .k {
     font-size: 8.5px;
     color: var(--text-tertiary, #64748b);
     font-weight: 800;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.5px;
     text-transform: uppercase;
+    margin-bottom: 2px;
   }
 
   .cond-cell .v {
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--text-primary, #f8fafc);
-    margin-top: 2px;
-    /* Tabular numeric width stability (parity with .stat-row .val strong
-       + .qa-widget-stat strong) — values like "12 km/h" and "5 km/h"
-       render at the same width so the 4-cell weather grid doesn't jitter
-       as live weather updates refresh. font-variant-numeric is the
-       modern property; font-feature-settings is the legacy Safari < 14
-       form (declared together for cross-browser coverage). */
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' on;
+  }
+
+  .conditions-footer {
+    margin-top: 8px;
+    font-size: 9px;
+    color: var(--text-tertiary, #64748b);
+    text-align: right;
   }
 
   .conditions-empty-body {
