@@ -62,7 +62,11 @@
  *   - ARCHITECTURE.md §11.1 Phase 101 PR-N row (this script)
  *
  * Run standalone:  `node scripts/audit-dashboard-ux.mjs`
- * Run in CI:       `npm test` (test chain) + `npm run check:all` (full sweep)
+ * Run tests:       `npm test` (audit-dashboard-ux.tests.js — 25 pure-function tests)
+ * CI:              REMOVED from `npm run check:all` as of 2026-07-24.
+ *                  The target file is decommissioned legacy code
+ *                  (`_legacy/new_onboarding/Onboarding_Home.html`) —
+ *                  the audit adds zero signal. Kept as reference.
  *
  * Exits 0 on all-pass, 1 on any defect, 2 on missing input file.
  *
@@ -100,8 +104,14 @@ const projectRoot = resolve(fileURLToPath(import.meta.url), '..', '..');
 // walks pick up false positives in the .html chunks in public/fragments
 // that ship via the fragmentsEmitPlugin and the ~30 setup-wizard files
 // that don't carry dashboard chrome).
+// Phase 105 PR-N shell decommission moved the old dashboard to _legacy/.
+// The patterns this audit guards (db-user-pill, status-badge hit-area
+// expanders, --db-text-muted token definition, and the 3 status-badge
+// tooltips with data-i18n) are all in the legacy file. The new workspace
+// shell (src/shell/) replaced the old dashboard entirely — if/when the
+// new shell ships equivalent patterns, extend this list.
 const TARGET_FILES = [
-  'src/new_onboarding/Onboarding_Home.html',
+  '_legacy/new_onboarding/Onboarding_Home.html',
 ];
 
 // ---------------------------------------------------------------------------
@@ -445,7 +455,7 @@ if (IS_CLI_INVOCATION) {
 
 async function runCli() {
   console.log('════════════════════════════════════════════════════════════════');
-  console.log('  Phase 101 PR-N — Dashboard UX audit');
+  console.log('  Phase 101 PR-N — Dashboard UX audit (LEGACY — guards decommissioned code)');
   console.log('════════════════════════════════════════════════════════════════');
   console.log('');
   let totalFailures = 0;
