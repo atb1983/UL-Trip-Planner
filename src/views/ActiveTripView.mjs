@@ -348,6 +348,7 @@ var AT_OVERVIEW_TEMPLATE = `
         <span class="ov-hstep-v" data-bind="at-ov-step-summary">Pending</span>
       </span>
     </button>
+  </div>
   <div class="ov-hero-warn" id="at-ov-hero-warn" hidden aria-hidden="true" role="button" tabindex="0">
     <span class="warn-ic" aria-hidden="true">🚩</span>
     <div class="warn-body">
@@ -356,7 +357,7 @@ var AT_OVERVIEW_TEMPLATE = `
     <span class="warn-count"><span class="high" data-bind="at-ov-warn-high">0</span> · <span class="med" data-bind="at-ov-warn-med">0</span></span>
     <span class="warn-arrow" aria-hidden="true">Review →</span>
   </div>
-  </div>  <button id="at-deploy-btn" class="deploy-btn ov-deploy-btn pre-deploy" type="button">
+  <button id="at-deploy-btn" class="deploy-btn ov-deploy-btn pre-deploy" type="button">
     <span class="deploy-icon" aria-hidden="true">🚀</span>
     <span class="deploy-label">DEPLOY MISSION</span>
   </button>
@@ -434,6 +435,9 @@ function atToggleBriefingCard(cardOrId, forceOpen) {
   const isExpanded = card.classList.contains('expanded');
   const nextExpanded = (typeof forceOpen === 'boolean') ? forceOpen : !isExpanded;
   if (nextExpanded === isExpanded) return;
+  // Preserve scroll position across the height change.
+  var scrollY = (typeof window !== 'undefined') ? window.scrollY : 0;
+  var cardRect = card.getBoundingClientRect();
   // Update DOM.
   if (nextExpanded) {
     card.classList.add('expanded');
@@ -452,6 +456,15 @@ function atToggleBriefingCard(cardOrId, forceOpen) {
     var label = cardId || 'card';
     live.textContent = (nextExpanded ? 'Expanded' : 'Collapsed') + ' ' + label + ' card';
   }
+  // Restore focus/scroll: keep the card in view after layout shift.
+  try {
+    var newRect = card.getBoundingClientRect();
+    var delta = newRect.top - cardRect.top;
+    if (delta && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: scrollY + delta, behavior: 'instant' });
+    }
+    card.focus({ preventScroll: true });
+  } catch (_) {}
 }
 
 /**
@@ -1193,9 +1206,7 @@ function atHydrateOverview(canvas, draft) {
   if (!canvas) return;
   if (!draft) draft = atReadTripDraft();
   if (!draft) return;
-  // Guard: partial drafts (tests pass minimal objects) — tolerate missing fields.
-  if (!draft.origin && !draft.activity && !draft.crew) return;
-  // Title: "Mt Whitney · Aug 14–17 · 4 days"
+  // Hydrate whatever fields are available; missing fields fall back to defaults.
   var originName = atFormatLocation(draft.origin, 'Adventure');
   var durationDays = (typeof draft.durationDays === 'number') ? draft.durationDays : 1;
   var titleStr = originName + ' · ' + durationDays + ' ' + (durationDays === 1 ? 'day' : 'days');
@@ -1229,26 +1240,44 @@ function atHydrateOverview(canvas, draft) {
   var wxIcons = { low: '☀️', mod: '⛅', high: '🌬️' };
   var wxIcon = wxIcons[intensity] || '⛅';
   // AT-7 preview: populate warning teaser from advisory data.
+  atUpdateWarningTeaser(canvas, draft);
+}
+
+// ── AT-7: Warning teaser helper ──────────────────────────────────────
+// Consolidated from `atHydrateOverview` + `globalUpdateTripUI` to avoid
+// duplicated advisory-counting logic. Shows/hides the `.ov-hero-warn`
+// bar and writes the title/count bindings.
+function atUpdateWarningTeaser(canvas, draft) {
+  if (!canvas) return;
+  if (!draft) draft = atReadTripDraft();
+  var warnEl = canvas.querySelector('#at-ov-hero-warn');
+  if (!warnEl) return;
   try {
     var advisories = atDeriveAdvisories(draft);
+    var highCnt = 0, medCnt = 0;
     if (advisories && advisories.length) {
-      var highCount = 0, medCount = 0;
-      var firstTitle = '';
-      for (var ai = 0; ai < advisories.length; ai++) {
-        var a = advisories[ai];
-        if (a.severity === 'high' || a.icon.indexOf('🚩') !== -1) highCount++;
-        else medCount++;
-        if (!firstTitle && a.title) firstTitle = a.title;
-      }
-      if (highCount || medCount) {
-        atSetBind(canvas, 'at-ov-warn-title', firstTitle || (highCount + ' HIGH · ' + medCount + ' MED advisory'));
-        atSetBind(canvas, 'at-ov-warn-high', highCount + ' HIGH');
-        atSetBind(canvas, 'at-ov-warn-med', medCount + ' MED');
-        var warnEl = canvas.querySelector('#at-ov-hero-warn');
-        if (warnEl) { warnEl.removeAttribute('hidden'); warnEl.setAttribute('aria-hidden', 'false'); }
+      for (var k = 0; k < advisories.length; k++) {
+        if (advisories[k].severity === 'high') highCnt++;
+        else if (advisories[k].severity === 'med') medCnt++;
       }
     }
-  } catch (_) { /* advisory derivation not critical for overview */ }
+    if (highCnt || medCnt) {
+      if (warnEl.style) warnEl.style.display = 'flex';
+      if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('hidden');
+      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'false');
+      atSetBind(canvas, 'at-ov-warn-title', (advisories && advisories[0] && advisories[0].title) || 'Advisories found');
+      atSetBind(canvas, 'at-ov-warn-high', String(highCnt));
+      atSetBind(canvas, 'at-ov-warn-med', String(medCnt));
+    } else {
+      if (warnEl.style) warnEl.style.display = 'none';
+      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
+      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
+    }
+  } catch (_) {
+    if (warnEl.style) warnEl.style.display = 'none';
+    if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
+    if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
+  }
 }
 
 // ─── PR-AT.2: Rail tab switching ──────────────────────────────────────
@@ -1533,6 +1562,21 @@ function atBootstrapPitchPool() {
   ];
 }
 
+// ── P4.4: Haversine distance helper ──────────────────────────────────
+// Replaces the previous flat-earth approximation for pitch ranking.
+// Returns great-circle distance in kilometres.
+function atHaversineKm(lat1, lon1, lat2, lon2) {
+  var R = 6371;
+  var toRad = function (deg) { return deg * Math.PI / 180; };
+  var dLat = toRad(lat2 - lat1);
+  var dLon = toRad(lon2 - lon1);
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+          Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
 function atGetPitchPool() {
   return AT_PITCH_POOL;
 }
@@ -1572,9 +1616,7 @@ function atDerivePitches(draft) {
 
     var distScore = 0.5; // neutral when no origin coords
     if (originLat != null && originLon != null && typeof p.lat === 'number' && typeof p.lon === 'number') {
-      var dLat = (p.lat - originLat) * 111.32; // km per degree latitude
-      var dLon = (p.lon - originLon) * (111.32 * Math.cos(originLat * Math.PI / 180));
-      var distKm = Math.sqrt(dLat * dLat + dLon * dLon);
+      var distKm = atHaversineKm(originLat, originLon, p.lat, p.lon);
       distScore = 1 - Math.min(distKm / maxDistKm, 1); // 0..1, closer = higher
     }
 
@@ -1673,13 +1715,17 @@ function atWireJournalSidebar() {
   // Guard: disable when there's no valid trip draft.
   var draft = atReadTripDraft();
   if (!draft) {
-    input.setAttribute('disabled', 'disabled');
-    input.setAttribute('aria-disabled', 'true');
-    addBtn.setAttribute('disabled', 'disabled');
-    addBtn.setAttribute('aria-disabled', 'true');
-    return;
+    if (typeof input.setAttribute === 'function') {
+      input.setAttribute('disabled', 'disabled');
+      input.setAttribute('aria-disabled', 'true');
+    }
+    if (typeof addBtn.setAttribute === 'function') {
+      addBtn.setAttribute('disabled', 'disabled');
+      addBtn.setAttribute('aria-disabled', 'true');
+    }
   }
   function saveNote() {
+    if (!atReadTripDraft()) return;
     const text = input.value.trim();
     if (!text) return;
     const notes = atReadJournalNotes();
@@ -1791,19 +1837,37 @@ function atWireStepper(canvas) {
   var stepper = canvas.querySelector('#at-ov-stepper');
   if (!stepper || stepper.getAttribute('data-wired-stepper') !== null) return;
   stepper.setAttribute('data-wired-stepper', '');
-  var stepActions = {
-    weather: function () { atToggleBriefingCard('weather', true); },
-    gear: function () { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear'); },
-    start: function () { if (typeof window.globalDeployMission === 'function') window.globalDeployMission(); },
-    trail: null,
-    summary: function () { if (typeof window.globalHandleDebriefStep === 'function') window.globalHandleDebriefStep(); }
-  };
   var buttons = stepper.querySelectorAll('.ov-hstep[data-at-step]');
   for (var i = 0; i < buttons.length; i++) {
     buttons[i].addEventListener('click', function (ev) {
       var step = this.getAttribute('data-at-step');
-      var action = stepActions[step];
-      if (action) { try { action(); } catch (_) {} }
+      try {
+        if (step === 'weather') {
+          atToggleBriefingCard('weather', true);
+        } else if (step === 'gear') {
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear');
+        } else if (step === 'start') {
+          var st = atDeriveTripState();
+          var cs = tdTripConfirmState || atLoadConfirmState();
+          if (st === 'pre-deploy') {
+            if (!cs.weatherConfirmed && (cs.tripWarnings || {}).high > 0) {
+              atToggleBriefingCard('advisory', true);
+            } else if (!cs.weatherConfirmed) {
+              if (typeof window.globalConfirmWeather === 'function') window.globalConfirmWeather();
+            } else if (!cs.packedComplete) {
+              if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear');
+            } else {
+              if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
+            }
+          } else if (st === 'active') {
+            if (typeof window.globalDeployMission === 'function') window.globalDeployMission();
+          }
+        } else if (step === 'trail') {
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('map');
+        } else if (step === 'summary') {
+          if (typeof window.globalHandleDebriefStep === 'function') window.globalHandleDebriefStep();
+        }
+      } catch (_) {}
     });
   }
 }
@@ -1892,7 +1956,8 @@ function atWireDeployBtn(canvas) {
     var state = atDeriveTripState();
     var cs = tdTripConfirmState || atLoadConfirmState();
     if (state === 'active') {
-      // Active → finish trip.
+      // Active → finish trip (require confirmation).
+      if (typeof window.confirm === 'function' && !window.confirm('Mark this trip as complete? You can review your trip log afterward.')) return;
       if (typeof window.globalFinishMission === 'function') {
         try { window.globalFinishMission(); } catch (_) {}
       }
@@ -2983,7 +3048,18 @@ function globalMountActiveTripView(canvasEl, props) {
   // the helper module isn't loaded yet in a partial bootstrap state.
   try { window.globalClearShellHeader(); } catch (_) { /* best-effort */ }
 
-  try { window.globalShellMode.set('deployed'); } catch (_) {}
+  // Mount contract: the actual canvas/inspector mount happens in the
+  // `globalShellMode.onChange('deployed')` listener registered at init.
+  // We only flip the mode here; the listener is the single mount path.
+  // Guard against redundant flips if the caller runs twice.
+  try {
+    var current = (typeof window.globalShellMode.check === 'function')
+      ? window.globalShellMode.check()
+      : null;
+    if (current !== 'deployed') {
+      window.globalShellMode.set('deployed');
+    }
+  } catch (_) { window.globalShellMode.set('deployed'); }
 }
 
 /**
@@ -3182,40 +3258,7 @@ function globalUpdateTripUI(canvas) {
   if (dayBadge) dayBadge.textContent = 'Day ' + dayNum;
 
   // Warning bar visibility + content (only show when advisories exist).
-  var warnEl = canvas.querySelector('#at-ov-hero-warn');
-  if (warnEl) {
-    try {
-      var warnDraft = atReadTripDraft();
-      var warnAdv = atDeriveAdvisories(warnDraft);
-      if (warnAdv && warnAdv.length) {
-        var highCnt = 0, medCnt = 0;
-        for (var k = 0; k < warnAdv.length; k++) {
-          if (warnAdv[k].severity === 'high') highCnt++;
-          else if (warnAdv[k].severity === 'med') medCnt++;
-        }
-        if (highCnt || medCnt) {
-          if (warnEl.style) warnEl.style.display = 'flex';
-          if (typeof warnEl.removeAttribute === 'function') warnEl.removeAttribute('hidden');
-          if (typeof warnEl.removeAttribute === 'function') warnEl.setAttribute('aria-hidden', 'false');
-          atSetBind(canvas, 'at-ov-warn-title', warnAdv[0].title || 'Advisories found');
-          atSetBind(canvas, 'at-ov-warn-high', String(highCnt));
-          atSetBind(canvas, 'at-ov-warn-med', String(medCnt));
-        } else {
-          if (warnEl.style) warnEl.style.display = 'none';
-          if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
-          if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
-        }
-      } else {
-        if (warnEl.style) warnEl.style.display = 'none';
-        if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
-        if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
-      }
-    } catch (_) {
-      if (warnEl.style) warnEl.style.display = 'none';
-      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('hidden', '');
-      if (typeof warnEl.setAttribute === 'function') warnEl.setAttribute('aria-hidden', 'true');
-    }
-  }
+  atUpdateWarningTeaser(canvas);
 }
 
 
@@ -3226,7 +3269,7 @@ function globalUpdateTripUI(canvas) {
 // each call (not a cached panelRegistry) to stay robust across
 // inspector re-mounts.
 function globalShowPanel(panelName) {
-  var inspector = document.querySelector('.inspector');
+  var inspector = document.querySelector('.inspector, #at-inspector-panels, [data-panel-name]');
   if (!inspector) return;
 
   // Discover panels dynamically via [data-panel-name].
@@ -3340,7 +3383,6 @@ if (typeof window !== 'undefined') {
   window.atRenderLatestNote = atRenderLatestNote;
   // window.atHydrateInspectorPanels removed — hydration moved to *FullWidget mount functions.
   // AT-35: Toast + quick-add exposure
-  window.globalShowToast = globalShowToast;
   window.globalQuickAddNote = globalQuickAddNote;
   atInit();
 }
