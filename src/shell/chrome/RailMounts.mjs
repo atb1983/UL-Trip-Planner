@@ -145,11 +145,8 @@ const _ICON_FOR_TAB = {
 };
 
 const DESIGNING_TABS = [
-  { id: 'favourites',     icon: '⭐', label: 'Favourites' },
-  { id: 'gear-optimizer', icon: '⚖️', label: 'Gear Closet' },
-  { id: 'crew',           icon: '👥', label: 'Crew' },
   { id: 'td-back',        icon: '⬅️', label: 'Back to Dashboard',
-    separator: true, cmd: 'back-to-dashboard' },
+    cmd: 'back-to-dashboard' },
 ];
 
 const DEPLOYED_TABS = [

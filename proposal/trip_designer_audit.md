@@ -39,7 +39,7 @@ The implementation is solid but has UI clutter, duplicated CTAs, placeholder sid
 │         │  │ [Surprise][Custom][...]    │  │  │ (Leaflet)   │ │
 │         │  ├────────────────────────────┤  │  └────────────┘ │
 │         │  │ Where (pills)              │  │                  │
-│         │  │ What (activity grid)       │  │                  │
+│         │  │ What (activity grid)       │  │        Conditions Preview          │
 │         │  │ Who (crew avatars)         │  │                  │
 │         │  │ When (chips + timing)      │  │                  │
 │         │ │ Details (collapsed)        │  │                  │
@@ -81,6 +81,8 @@ State mutations go through `tdSetField()` / `tdSetDuration()` which update state
 | 4 | **No mid-form draft auto-save** — draft only persists on CREATE TRIP click. Refresh mid-form loses everything. | `TripDesignerView.mjs:1919` | Data loss |
 | 5 | **Left rail is irrelevant** — Favourites, Gear Closet, Crew in rail duplicate functionality already in the form or inspector. | `RailMounts.mjs:147-153` | Distraction |
 
+We do need to add a back button to teh trip designer hero banner
+
 ### 3.2 Medium Priority
 
 | # | Issue | Location | Impact |
@@ -113,7 +115,6 @@ State mutations go through `tdSetField()` / `tdSetDuration()` which update state
 
 ### 4.2 What Hurts
 - **Header density** — title + subtitle + trip preview + 5 quick-action buttons + CREATE TRIP in one row
-- **6 required fields feels like a lot** — even though 4-5 are pre-filled, the "5/5 REQ'D" messaging is intimidating
 - **4 sidebar cards is too many** — Trip Summary + Map Preview + Forecast + Weight cramp a 420px column
 - **No visual hierarchy between "tweak this" and "must fill"** — all sections look equally weighted
 
@@ -208,9 +209,10 @@ State mutations go through `tdSetField()` / `tdSetDuration()` which update state
 3. Form fills: origin = home or Yosemite Valley, destination = Trailhead Vista, activity = hike, duration = 2d, crew = alex, distance = 8, tripName = "Weekend Escape".
 4. If user has trip history, top activity overrides preset activity.
 5. If user has saved crew, top crew overrides preset crew.
-6. All 4 form sections collapse (Where/What/Who/When).
+6. All 4 form sections collapse (Where/What/Who/When).t
+the 4 form section are dynamic, they could be hidden if a plugin associated with it is disabled
 7. Canvas grid switches to `preset-active` mode (forms column collapses to 0, side panel spans full width).
-8. Trip Summary + Map Preview + Environment Preview show in 2-column grid.
+8. Trip Summary + Map Preview + Environment Preview 
 9. CREATE TRIP sticky button remains visible at bottom.
 10. User taps "Custom" to go back to full form → sections expand, grid reverts.
 
@@ -588,3 +590,5 @@ globalMountTripDesignerView(canvasEl)
 ---
 
 *End of document.*
+
+theere is still an issue with the .td-picker-panel . if I enable or disabple the ´display´ property using the browser web developer tools. it shows and hide a 20 or 30px black gradient overlay over teh whole trip designer view. can we remove this? 
