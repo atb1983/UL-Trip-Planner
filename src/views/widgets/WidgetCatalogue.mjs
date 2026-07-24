@@ -147,9 +147,9 @@
   });
 
   WR.registerMeta('DashboardMap', {
-    label: 'Dashboard Map', icon: '🗺️', accent: '#10b981',
-    category: 'activity', type: 'grid',
-    desc: 'Interactive topographic map preview with route polyline.',
+    label: 'Location Info', icon: '📍', accent: '#10b981',
+    category: 'cond', type: 'grid',
+    desc: 'Compact location info with Wikipedia summary and photo.',
     pluginId: 'map'
   });
 

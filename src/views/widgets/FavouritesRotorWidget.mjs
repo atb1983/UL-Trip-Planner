@@ -175,6 +175,10 @@
     + '.fav-rotor-empty-ico{font-size:40px;margin-bottom:10px;opacity:0.5}'
     + '.fav-rotor-empty-title{font-family:\'Outfit\',sans-serif;font-weight:800;font-size:16px;color:var(--text-primary,#f8fafc);margin-bottom:6px}'
     + '.fav-rotor-empty-sub{font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.5;max-width:320px;margin:0 auto}'
+    // CTA button
+    + '.fav-rotor-cta{display:block;width:100%;text-align:center;padding:8px 0;margin-top:4px;font-size:10.5px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.2);border-radius:8px;cursor:pointer;font-family:inherit;transition:all 0.15s ease}'
+    + '.fav-rotor-cta:hover{background:rgba(6,182,212,0.20);border-color:rgba(6,182,212,0.35)}'
+    + '.fav-rotor-cta-empty{margin-top:14px}'
     // Nav arrows
     + '.fav-rotor-nav{width:28px;height:28px;border-radius:50%;border:1px solid var(--border-strong,rgba(255,255,255,0.12));background:var(--glass,rgba(15,23,42,0.55));color:var(--text-secondary,#94a3b8);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s ease}'
     + '.fav-rotor-nav:hover{background:var(--glass-strong,rgba(7,10,19,0.75));color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.22)}'
@@ -204,6 +208,7 @@
         + '<div class="fav-rotor-empty-ico">⭐</div>'
         + '<div class="fav-rotor-empty-title">No favourites yet</div>'
         + '<p class="fav-rotor-empty-sub">Save locations from the map or trip planner to see them here.</p>'
+        + '<button type="button" class="fav-rotor-cta fav-rotor-cta-empty" id="fav-rotor-empty-cta">Open Favourites Panel</button>'
         + '</div></div>';
     }
 
@@ -237,6 +242,9 @@
       }
       html += '</div>';
     }
+
+    // Browse all CTA
+    html += '<button type="button" class="fav-rotor-cta" id="fav-rotor-browse-cta">Browse all favourites  ↳</button>';
 
     html += '</div>';
     return html;
@@ -344,6 +352,21 @@
       });
     });
 
+    // ── Browse all CTA button → open the Favourites panel ──
+    var ctaBtn = slotEl.querySelector('#fav-rotor-browse-cta');
+    if (ctaBtn) {
+      ctaBtn.addEventListener('click', function () {
+        _openFavouritesPanel();
+      });
+    }
+
+    var emptyCta = slotEl.querySelector('#fav-rotor-empty-cta');
+    if (emptyCta) {
+      emptyCta.addEventListener('click', function () {
+        _openFavouritesPanel();
+      });
+    }
+
     // ── Click on slide → open the Favourites panel ──
     slotEl.querySelectorAll('.fav-rotor-slide').forEach(function (slide) {
       slide.addEventListener('click', function () {
@@ -358,6 +381,17 @@
       // Make slides keyboard-navigable
       if (!slide.hasAttribute('tabindex')) slide.setAttribute('tabindex', '0');
     });
+
+    // ── Helper to open the favourites panel ──
+    function _openFavouritesPanel() {
+      try {
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('favourites');
+        } else if (typeof window.globalShowPanel === 'function') {
+          window.globalShowPanel('favourites');
+        }
+      } catch (_) { /* best-effort */ }
+    }
 
     // ── Start auto-rotation ──
     _startAutoRotate(slidesContainer, total);

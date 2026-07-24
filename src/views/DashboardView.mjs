@@ -318,7 +318,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-discovery-rotor" data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
-      <div id="slot-map" data-widget="DashboardMap" class="grid-span-2" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
+      <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="cond" data-widget-tint="cyan"></div>
       <div id="slot-user-location" data-widget="UserLocation" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
     </div>
   </div>

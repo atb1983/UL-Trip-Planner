@@ -204,70 +204,19 @@
     var locale = props.locale || detectLocale();
 
     var emptyTemplate =
-      '<div class="widget pitch-widget-empty" role="region" aria-labelledby="pitch-widget-title">' +
+      '<div class="widget pitch-widget" role="region" aria-labelledby="pitch-widget-title">' +
         '<div class="w-h">' +
           '<span class="w-emoji" aria-hidden="true">🏕️</span>' +
           '<span class="w-title" id="pitch-widget-title" data-i18n="dashboard.widget.pitch.emptyTitle">Pitch Guide</span>' +
         '</div>' +
-        '<div class="widget-empty-state" style="padding:10px 0;">' +
+        '<div class="widget-body" style="text-align:center;padding:24px 16px;">' +
+          '<div style="font-size:32px;margin-bottom:10px;opacity:0.6;">⛺</div>' +
+          '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">No location set</div>' +
           '<p style="font-size:11px;color:var(--text-secondary,#94a3b8);margin:0;">' + T.setLocation + '</p>' +
         '</div>' +
       '</div>';
 
-    var mainTemplate =
-      '<details class="widget pitch-widget-main" role="region" aria-labelledby="pitch-widget-title">' +
-        '<summary class="w-h" style="cursor:pointer;list-style:none;user-select:none;">' +
-          // Keep data-bind="pitch-hero-icon" on a div (regex match expects <div ...>...</div>)
-          // but apply the standardized .w-emoji class alongside the severity-tinted chip styles.
-          '<div data-bind="pitch-hero-icon" class="w-emoji" aria-hidden="true" style="width:36px;height:36px;border-radius:10px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.25);">🏕️</div>' +
-          '<div style="display:flex;flex-direction:column;gap:1px;min-width:0;">' +
-            '<span class="w-title" id="pitch-widget-title" data-i18n="dashboard.widget.pitch.title">Pitch Guide</span>' +
-            // Keep data-bind="pitch-pitch-type" on a div (regex match expects <div ...>...</div>)
-            '<div data-bind="pitch-pitch-type" style="font-size:10px;font-weight:600;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.5px;">--</div>' +
-          '</div>' +
-          '<span class="w-meta" style="display:inline-flex;align-items:center;gap:6px;">' +
-            '<span data-bind="pitch-severity" class="pitch-severity-dot" role="img" aria-label="Stable" title="Stable" style="width:8px;height:8px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px rgba(16,185,129,0.5);"></span>' +
-          '</span>' +
-          '<span class="widget-actions">' +
-            '<svg width="12" height="12" viewBox="0 0 12 12" style="opacity:0.4;transition:transform 0.3s ease;" aria-hidden="true"><path d="M3 2l3 4 3-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' +
-          '</span>' +
-        '</summary>' +
-        '<div class="pitch-body" style="border-top:1px solid rgba(255,255,255,0.06);">' +
-
-          '<div style="padding:12px 16px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;">' +
-            '<div data-bind="pitch-wind" class="pitch-stat-chip" style="flex:1;min-width:70px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px;text-align:center;">' +
-              '<div style="font-size:16px;margin-bottom:2px;">💨</div>' +
-              '<div data-bind="pitch-wind-val" style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">--</div>' +
-              '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;">Wind</div>' +
-            '</div>' +
-            '<div data-bind="pitch-temp" class="pitch-stat-chip" style="flex:1;min-width:70px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px;text-align:center;">' +
-              '<div style="font-size:16px;margin-bottom:2px;">🌡️</div>' +
-              '<div data-bind="pitch-temp-val" style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">--</div>' +
-              '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;">Temp</div>' +
-            '</div>' +
-            '<div data-bind="pitch-rain" class="pitch-stat-chip" style="flex:1;min-width:70px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px;text-align:center;">' +
-              '<div style="font-size:16px;margin-bottom:2px;">💧</div>' +
-              '<div data-bind="pitch-rain-val" style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">--</div>' +
-              '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;">Rain</div>' +
-            '</div>' +
-            '<div data-bind="pitch-humidity" class="pitch-stat-chip" style="flex:1;min-width:70px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px;text-align:center;">' +
-              '<div style="font-size:16px;margin-bottom:2px;">💨</div>' +
-              '<div data-bind="pitch-humidity-val" style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">--</div>' +
-              '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;">Humidity</div>' +
-            '</div>' +
-          '</div>' +
-
-          '<div data-bind="pitch-advice" style="padding:0 16px 12px;display:flex;flex-direction:column;gap:6px;">' +
-            '<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px dashed rgba(255,255,255,0.05);margin-top:2px;">' +
-              '<span style="font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.8px;">Advice</span>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-      '</details>';
-
     slotEl.innerHTML = applyI18n(emptyTemplate, locale);
-
-    var metaEl = slotEl.querySelector('[data-bind="pitch-meta"]');
 
     function render(w) {
       if (!w) {
@@ -285,51 +234,136 @@
       var items = generateAdvice(w);
       var weatherIcon = renderWeatherIcon(w);
 
-      var statChips = [
-        { bind: 'pitch-wind', valBind: 'pitch-wind-val', val: Math.round(wind) + ' km/h', icon: '💨' },
-        { bind: 'pitch-temp', valBind: 'pitch-temp-val', val: Math.round(temp) + '°', icon: '🌡️' },
-        { bind: 'pitch-rain', valBind: 'pitch-rain-val', val: Math.round(rain) + '%', icon: '💧' },
-        { bind: 'pitch-humidity', valBind: 'pitch-humidity-val', val: Math.round(humidity) + '%', icon: '💨' },
-      ];
+      var severityLabel = severity.charAt(0).toUpperCase() + severity.slice(1);
 
+      // Gauge fill percentages (clamped 0-100)
+      var windPct = Math.min(100, Math.round(wind / 40 * 100));
+      var tempPct = Math.min(100, Math.round(temp / 40 * 100));
+      var rainPct = Math.min(100, Math.round(rain / 80 * 100));
+      var humPct = Math.min(100, Math.round(humidity));
+
+      // Stat values
+      var windVal = Math.round(wind) + ' km/h';
+      var tempVal = Math.round(temp) + '°';
+      var rainVal = Math.round(rain) + '%';
+      var humVal = Math.round(humidity) + '%';
+
+      // ── Build advice items with visual styling ──
       var adviceHtml = items.map(function (item) {
-        var isHighlight = item.type === 'pitch';
-        return '<div style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;' + (isHighlight ? '' : 'border-top:1px solid rgba(255,255,255,0.04);') + '">' +
-               '<span aria-hidden="true" style="font-size:14px;flex-shrink:0;margin-top:1px;">' + item.icon + '</span>' +
+        var isPitch = item.type === 'pitch';
+        var borderColor = isPitch ? severityColor.border : 'rgba(255,255,255,0.04)';
+        var bgColor = isPitch ? severityColor.bg : 'transparent';
+        var leftAccent = isPitch ? '3px solid ' + severityColor.text : 'none';
+        var paddingLeft = isPitch ? '10px' : '0';
+        return '<div style="display:flex;align-items:flex-start;gap:8px;padding:7px ' + paddingLeft + ';border-left:' + leftAccent + ';border-bottom:1px solid ' + borderColor + ';background:' + bgColor + ';border-radius:' + (isPitch ? '8px' : '0') + ';' + (isPitch ? 'margin:2px 0;' : '') + '">' +
+               '<span aria-hidden="true" style="font-size:16px;flex-shrink:0;margin-top:0;">' + item.icon + '</span>' +
                '<div style="flex:1;min-width:0;">' +
-                 '<div style="font-size:11px;font-weight:600;color:var(--text-primary,#f8fafc);line-height:1.3;">' + item.label + '</div>' +
-                 (item.detail ? '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + item.detail + '</div>' : '') +
+                 '<div style="font-size:11px;font-weight:' + (isPitch ? '800' : '600') + ';color:var(--text-primary,#f8fafc);line-height:1.3;">' + item.label + '</div>' +
+                 (item.detail ? '<div style="font-size:9.5px;color:var(--text-secondary,#94a3b8);margin-top:2px;line-height:1.35;">' + item.detail + '</div>' : '') +
                '</div>' +
              '</div>';
       }).join('');
 
-      var html = applyI18n(mainTemplate, locale);
+      // ── Assemble HTML ──
+      // Header
+      var header = '<div class="pitch-toggle" id="pitch-toggle" role="button" tabindex="0" aria-expanded="true" style="display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;padding:2px 0 4px;">' +
+        '<div style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:' + severityColor.bg + ';border:1px solid ' + severityColor.border + ';flex-shrink:0;">' + weatherIcon.icon + '</div>' +
+        '<div style="flex:1;min-width:0;">' +
+          '<div style="display:flex;align-items:center;gap:8px;">' +
+            '<span class="w-title" id="pitch-widget-title" data-i18n="dashboard.widget.pitch.title">Pitch Guide</span>' +
+            '<span style="display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:800;padding:2px 8px;border-radius:20px;letter-spacing:0.4px;text-transform:uppercase;background:' + severityColor.bg + ';color:' + severityColor.text + ';border:1px solid ' + severityColor.border + ';">' + severityColor.icon + ' ' + severityLabel + '</span>' +
+          '</div>' +
+          '<div style="font-size:10px;font-weight:600;color:' + severityColor.text + ';margin-top:1px;">' + pitchType + '</div>' +
+        '</div>' +
+        '<span class="widget-actions" style="flex-shrink:0;">' +
+          '<span id="pitch-chevron" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);transition:transform 0.2s ease;">▾</span>' +
+        '</span>' +
+      '</div>';
 
-      var heroIcon = html.match(/data-bind="pitch-hero-icon"[^>]*>.*?<\/div>/s);
-      if (heroIcon) {
-        html = html.replace(heroIcon[0], '<div data-bind="pitch-hero-icon" class="w-emoji" aria-hidden="true" style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:' + severityColor.bg + ';border:1px solid ' + severityColor.border + ';">' + weatherIcon.icon + '</div>');
-      }
+      // Stats row with gauge fills
+      var stats =
+        '<div style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 6px;">' +
+          '<div class="pitch-gauge" style="flex:1;min-width:64px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px 6px;text-align:center;">' +
+            '<div style="font-size:18px;margin-bottom:1px;line-height:1;">💨</div>' +
+            '<div style="font-family:\'Outfit\',sans-serif;font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);">' + windVal + '</div>' +
+            '<div class="pitch-gauge-track" style="width:100%;height:3px;background:rgba(255,255,255,0.08);border-radius:99px;margin:3px 0 1px;overflow:hidden;">' +
+              '<div style="width:' + windPct + '%;height:100%;border-radius:99px;background:var(--accent,#06b6d4);transition:width 0.4s ease;"></div>' +
+            '</div>' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.4px;font-weight:700;">Wind</div>' +
+          '</div>' +
+          '<div class="pitch-gauge" style="flex:1;min-width:64px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px 6px;text-align:center;">' +
+            '<div style="font-size:18px;margin-bottom:1px;line-height:1;">🌡️</div>' +
+            '<div style="font-family:\'Outfit\',sans-serif;font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);">' + tempVal + '</div>' +
+            '<div class="pitch-gauge-track" style="width:100%;height:3px;background:rgba(255,255,255,0.08);border-radius:99px;margin:3px 0 1px;overflow:hidden;">' +
+              '<div style="width:' + tempPct + '%;height:100%;border-radius:99px;background:var(--warning,#f59e0b);transition:width 0.4s ease;"></div>' +
+            '</div>' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.4px;font-weight:700;">Temp</div>' +
+          '</div>' +
+          '<div class="pitch-gauge" style="flex:1;min-width:64px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px 6px;text-align:center;">' +
+            '<div style="font-size:18px;margin-bottom:1px;line-height:1;">💧</div>' +
+            '<div style="font-family:\'Outfit\',sans-serif;font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);">' + rainVal + '</div>' +
+            '<div class="pitch-gauge-track" style="width:100%;height:3px;background:rgba(255,255,255,0.08);border-radius:99px;margin:3px 0 1px;overflow:hidden;">' +
+              '<div style="width:' + rainPct + '%;height:100%;border-radius:99px;background:#3b82f6;transition:width 0.4s ease;"></div>' +
+            '</div>' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.4px;font-weight:700;">Rain</div>' +
+          '</div>' +
+          '<div class="pitch-gauge" style="flex:1;min-width:64px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:8px 6px;text-align:center;">' +
+            '<div style="font-size:18px;margin-bottom:1px;line-height:1;">💨</div>' +
+            '<div style="font-family:\'Outfit\',sans-serif;font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);">' + humVal + '</div>' +
+            '<div class="pitch-gauge-track" style="width:100%;height:3px;background:rgba(255,255,255,0.08);border-radius:99px;margin:3px 0 1px;overflow:hidden;">' +
+              '<div style="width:' + humPct + '%;height:100%;border-radius:99px;background:#a78bfa;transition:width 0.4s ease;"></div>' +
+            '</div>' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.4px;font-weight:700;">Humidity</div>' +
+          '</div>' +
+        '</div>';
 
-      var pitchTypeEl = html.match(/data-bind="pitch-pitch-type"[^>]*>.*?<\/div>/);
-      if (pitchTypeEl) {
-        html = html.replace(pitchTypeEl[0], '<div data-bind="pitch-pitch-type" style="font-size:10px;font-weight:600;color:' + severityColor.text + ';text-transform:uppercase;letter-spacing:0.5px;margin-top:1px;">' + pitchType + '</div>');
-      }
+      // Advice container with items
+      var adviceSection = '<div style="display:flex;flex-direction:column;gap:4px;padding:6px 0 0;">' +
+        '<div style="display:flex;align-items:center;gap:6px;padding:4px 0 2px;">' +
+          '<span style="font-size:8px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.8px;">Recommendations</span>' +
+          '<span style="flex:1;height:1px;background:rgba(255,255,255,0.05);"></span>' +
+        '</div>' +
+        adviceHtml +
+      '</div>';
 
-      var severityDot = html.match(/data-bind="pitch-severity"[^>]*>/);
-      if (severityDot) {
-        var severityLabel = severity.charAt(0).toUpperCase() + severity.slice(1);
-      html = html.replace(severityDot[0], '<span data-bind="pitch-severity" class="pitch-severity-dot" role="img" aria-label="' + severityLabel + '" title="' + severityLabel + '" style="width:8px;height:8px;border-radius:50%;background:' + severityColor.text + ';box-shadow:0 0 8px ' + severityColor.border + ';"></span>');
-      }
+      // Body wrapper (collapsible)
+      var body = '<div id="pitch-body" style="overflow:hidden;transition:max-height 0.3s ease,opacity 0.25s ease;max-height:600px;opacity:1;">' +
+        stats + adviceSection +
+      '</div>';
 
-      statChips.forEach(function (chip) {
-        var re = new RegExp('data-bind="' + chip.valBind + '"[^>]*>.*?<\\/div>', 's');
-        html = html.replace(re, '<div data-bind="' + chip.valBind + '" style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">' + chip.val + '</div>');
-      });
-
-      var adviceRe = /data-bind="pitch-advice"[^>]*>.*?<\/div>/s;
-      html = html.replace(adviceRe, 'data-bind="pitch-advice" style="padding:0 16px 12px;display:flex;flex-direction:column;gap:6px;">' + adviceHtml + '</div>');
+      var html = applyI18n('<div class="widget pitch-widget" role="region" aria-labelledby="pitch-widget-title">' + header + body + '</div>', locale);
 
       slotEl.innerHTML = html;
+
+      // ── Wire toggle ──
+      var toggle = slotEl.querySelector('#pitch-toggle');
+      var bodyEl = slotEl.querySelector('#pitch-body');
+      var chevron = slotEl.querySelector('#pitch-chevron');
+      var _bodyVisible = true;
+
+      function toggleBody() {
+        _bodyVisible = !_bodyVisible;
+        if (_bodyVisible) {
+          bodyEl.style.maxHeight = '600px';
+          bodyEl.style.opacity = '1';
+          if (chevron) chevron.style.transform = 'rotate(0deg)';
+        } else {
+          bodyEl.style.maxHeight = '0';
+          bodyEl.style.opacity = '0';
+          if (chevron) chevron.style.transform = 'rotate(-90deg)';
+        }
+        toggle.setAttribute('aria-expanded', String(_bodyVisible));
+      }
+
+      if (toggle) {
+        toggle.addEventListener('click', toggleBody);
+        toggle.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleBody();
+          }
+        });
+      }
     }
 
     var weather = props.weather;

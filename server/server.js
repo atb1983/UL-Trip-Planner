@@ -3138,8 +3138,63 @@ try {
       console.log(`Server is running at http://localhost:${port}`);
     });
   } catch (error) {
-    console.error("Failed to start server:", error);
+    // ── Friendly error diagnosis for common MongoDB connection failures ──
+    var errMsg = error && (error.message || String(error));
+    var helpText = '';
+    // Detection order: most specific first.
+    if (/tlsv1\s+alert|SSL\s+routines|ssl3_read_bytes|alert\s+internal\s+error/i.test(errMsg)) {
+      helpText = '\n\n  🔒 MongoDB Atlas rejected the connection — your IP address is likely not whitelisted.\n' +
+        '  📋 Go to: https://cloud.mongodb.com → Network Access → Add IP Address\n' +
+        '  💡 Add your current IP (' + getCurrentIpHint() + ') or add 0.0.0.0/0 (allows any IP — use only for development).\n';
+    } else if (/Authentication\s+failed|auth\s+failed|bad\s+auth/i.test(errMsg)) {
+      helpText = '\n\n  🔑 MongoDB Atlas rejected the credentials. Check your MONGO_URI — the username/password may be wrong.\n' +
+        '  📋 Go to: https://cloud.mongodb.com → Database Access to reset credentials.\n';
+    } else if (/ENOTFOUND|getaddrinfo|EAI_AGAIN/i.test(errMsg)) {
+      helpText = '\n\n  🌐 Could not resolve the MongoDB Atlas hostname. Check your MONGO_URI for typos or verify your DNS.\n' +
+        '  🔍 The URI starts with: ' + (uri ? uri.substring(0, 30) + '...' : '(missing)') + '\n';
+    } else if (/ETIMEDOUT|timed.?out|timeout|ECONNREFUSED/i.test(errMsg)) {
+      helpText = '\n\n  ⏱️  Connection to MongoDB Atlas timed out. This could be a network issue or a firewall blocking port 27017.\n' +
+        '  🔍 Check your internet connection and that your network allows outbound connections on port 27017.\n';
+    }
+    console.error('');
+    console.error('╔══════════════════════════════════════════════════════════╗');
+    console.error('║          ❌  SERVER STARTUP FAILED  ❌                  ║');
+    console.error('╚══════════════════════════════════════════════════════════╝');
+    console.error('');
+    bootLog('DB', 'Failed to connect to MongoDB — server cannot start without a database connection.', 'error');
+    if (helpText) {
+      console.error(helpText);
+    }
+    console.error('');
+    console.error('── Raw error ──────────────────────────────────────────────');
+    console.error(errMsg);
+    console.error('────────────────────────────────────────────────────────────');
+    if (error && error.stack) {
+      console.error(error.stack.split('\n').slice(0, 8).join('\n'));
+    }
     process.exit(1);
+  }
+
+  /**
+   * Attempt to discover the current machine's public IP (best-effort)
+   * for the Atlas whitelist hint. Falls back to a generic suggestion.
+   */
+  function getCurrentIpHint() {
+    try {
+      var interfaces = require('os').networkInterfaces();
+      for (var name in interfaces) {
+        var addrs = interfaces[name];
+        if (addrs) {
+          for (var i = 0; i < addrs.length; i++) {
+            var a = addrs[i];
+            if (!a.internal && a.family === 'IPv4') {
+              return a.address + ' (your local IP — your public IP may differ; check with \'curl ifconfig.me\')';
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return 'your current public IP (check with \'curl ifconfig.me\')';
   }
 }
 
