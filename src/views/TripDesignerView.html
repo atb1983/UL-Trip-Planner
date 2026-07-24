@@ -1844,6 +1844,17 @@
     box-shadow: -10px 0 40px rgba(0, 0, 0, 0.6);
   }
 
+  /* ── Timing panel mode toggles (start-only / duration-only) ──────── */
+  /* Default (no mode): both sections visible. */
+  .td-timing-start,
+  .td-timing-duration { display: block; }
+
+  /* mode-start: only the start-date section is visible. */
+  .mode-start .td-timing-duration { display: none; }
+
+  /* mode-duration: only the duration section is visible. */
+  .mode-duration .td-timing-start { display: none; }
+
   /* ── Custom Pack Right Panel ─────────────────────────────────────── */
   .td-custom-pack-panel {
     background: rgba(10, 15, 30, 0.94);
@@ -2285,6 +2296,72 @@
     font-family: 'Sora', sans-serif;
     font-size: 13.5px;
     font-weight: 600;
+  }
+
+  /* ── Time chips for start time selection ────────────────────────── */
+  .td-time-chips {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .td-time-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--td-text-secondary, #94a3b8);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    outline: none;
+    white-space: nowrap;
+  }
+
+  .td-time-chip:hover {
+    background: rgba(6, 182, 212, 0.08);
+    border-color: rgba(6, 182, 212, 0.3);
+    color: var(--td-text-primary);
+  }
+
+  .td-time-chip.active,
+  .td-time-chip[aria-checked="true"] {
+    background: rgba(6, 182, 212, 0.15);
+    border-color: rgba(6, 182, 212, 0.5);
+    color: #67e8f9;
+    box-shadow: 0 0 10px rgba(6, 182, 212, 0.18);
+  }
+
+  .td-time-chip:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .td-time-custom-wrap {
+    margin-top: 6px;
+  }
+
+  .td-time-custom-wrap .td-datetime-input {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--td-text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    width: 160px;
+  }
+
+  .td-time-custom-wrap .td-datetime-input:focus {
+    border-color: var(--td-accent, #06b6d4);
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
   }
 
   .td-daylight-glance {
@@ -3077,6 +3154,20 @@
     color: var(--td-text-primary);
     white-space: nowrap;
   }
+
+  .td-activity-opt .al {
+    font-family: 'Sora', sans-serif;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    margin-top: -2px;
+  }
+
+  .td-activity-opt .al.low  { color: #34d399; }
+  .td-activity-opt .al.mod  { color: #fbbf24; }
+  .td-activity-opt .al.high { color: #f87171; }
 
 
   .al.low {
@@ -4597,7 +4688,7 @@
     'designer.action.reset': { en: '↺ Reset', es: '↺ Reiniciar' },
     'designer.action.reset.confirm': { en: '⚠ Click again to confirm', es: '⚠ Pulsa otra vez para confirmar' },
     'designer.action.create': { en: '🚀 CREATE TRIP', es: '🚀 CREAR VIAJE' },
-    'designer.action.back':   { en: '← Back',          es: '← Volver' },
+    'designer.action.back':   { en: '← Dashboard',    es: '← Panel' },
 
     // ── Canvas-side Map Preview placeholder (P3.x) ──────────────
     'designer.canvas.map.title': { en: 'Trip Map Preview', es: 'Vista previa del mapa' },
