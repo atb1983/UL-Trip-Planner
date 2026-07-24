@@ -151,12 +151,14 @@ function tdRestorePresetsBannerState(canvasEl) {
         <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Pick origin location">
           <span class="td-pill-ico" aria-hidden="true">📍</span>
           <span class="td-pill-text" id="td-pill-origin-text">Starting point</span>
+          <span class="td-pill-chevron" aria-hidden="true">▸</span>
           <input type="hidden" id="td-origin" data-field="origin" />
         </div>
         <div class="td-route-arrow" aria-hidden="true">➔</div>
         <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Pick destination">
           <span class="td-pill-ico" aria-hidden="true">🏁</span>
           <span class="td-pill-text" id="td-pill-dest-text">Destination</span>
+          <span class="td-pill-chevron" aria-hidden="true">▸</span>
           <input type="hidden" id="td-dest" data-field="destination" />
         </div>
       </div>
@@ -253,6 +255,7 @@ var WHO_TEMPLATE = `
   <span class="td-when-duration" data-bind="when-duration">—</span>
   <span class="td-when-sep">·</span>
   <span class="td-when-relative" data-bind="when-relative">—</span>
+  <span class="td-pill-chevron" aria-hidden="true">▸</span>
 </div>
     </div>
   </section>
@@ -265,7 +268,7 @@ var WHO_TEMPLATE = `
       <span class="num">5</span>
       <span class="title" id="td-details-title" data-i18n="designer.details.title">Details</span>
       <span class="sec-sub-label">— Optional</span>
-      <span class="badge" data-badge="details"></span>
+      <span class="badge" data-badge="details">✓ Set</span>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="td-section-body">
@@ -305,7 +308,7 @@ var WHO_TEMPLATE = `
 
   // Timing panel — single-scroll right drawer for date + duration customization.
   var TIMING_PANEL_TEMPLATE = `
-  <aside id="td-timing-panel" class="td-picker-panel" aria-hidden="true">
+  <aside id="td-timing-panel" class="td-picker-panel" aria-hidden="true" hidden>
     <header class="td-picker-head">
       <span class="td-picker-title">Trip Timing</span>
     </header>
@@ -634,7 +637,6 @@ var ENVIRONMENT_PREVIEW_TEMPLATE = `
 
 // ─── Location picker panel ───────────────────────────────────────────────
 var LOCATION_PICKER_TEMPLATE = `
-<div class="td-picker-backdrop" id="td-picker-backdrop" hidden></div>
 <aside class="td-picker-panel td-location-picker-redesigned" id="td-picker-panel" aria-label="Pick a location" hidden>
   <header class="td-picker-head">
     <button type="button" class="td-picker-back-btn" id="td-picker-back" aria-label="Close picker">← Pick Location</button>
@@ -694,7 +696,6 @@ var LOCATION_PICKER_TEMPLATE = `
 
 // ─── Custom activity pack panel (right-side drawer) ───────────────────────
 var CUSTOM_PACK_PANEL_TEMPLATE = `
-<div class="td-picker-backdrop" id="td-custom-pack-backdrop" hidden></div>
 <aside id="td-custom-pack-panel" class="td-picker-panel td-custom-pack-panel" aria-label="Custom Activity Pack" hidden>
   <header class="td-picker-head">
     <div class="td-custom-head-title">
@@ -706,8 +707,10 @@ var CUSTOM_PACK_PANEL_TEMPLATE = `
     <div class="td-custom-pack-card">
       <div class="td-custom-field-group">
         <label class="td-field-label" for="td-custom-name-input" data-i18n="designer.what.customName">Activity Name</label>
-        <span class="td-custom-input-icon" aria-hidden="true">🎯</span>
-        <input type="text" class="td-form-input td-custom-name-input" id="td-custom-name-input" placeholder="e.g. Kayaking, Trail Running, Skiing" autocomplete="off" />
+        <div class="td-custom-input-wrapper">
+          <span class="td-custom-input-icon" aria-hidden="true">🎯</span>
+          <input type="text" class="td-form-input td-custom-name-input" id="td-custom-name-input" placeholder="e.g. Kayaking, Trail Running, Skiing" autocomplete="off" />
+        </div>
       </div>
       <div class="td-custom-field-group">
         <label class="td-field-label" data-i18n="designer.what.customIntensity">Target Intensity</label>
@@ -752,14 +755,18 @@ var CREW_PACK_PANEL_TEMPLATE = `
     <div class="td-custom-pack-card">
       <div class="td-custom-field-group">
         <label class="td-field-label" for="td-crew-name-input">Explorer Name</label>
-        <span class="td-custom-input-icon" aria-hidden="true">👤</span>
-        <input type="text" class="td-form-input" id="td-crew-name-input" placeholder="e.g. Maya, Alex, Buddy" autocomplete="off" />
+        <div class="td-custom-input-wrapper">
+          <span class="td-custom-input-icon" aria-hidden="true">👤</span>
+          <input type="text" class="td-form-input" id="td-crew-name-input" placeholder="e.g. Maya, Alex, Buddy" autocomplete="off" />
+        </div>
       </div>
 
       <div class="td-custom-field-group">
         <label class="td-field-label" for="td-crew-weight-input">Body Weight (kg)</label>
-        <span class="td-custom-input-icon" aria-hidden="true">⚖️</span>
-        <input type="number" class="td-form-input" id="td-crew-weight-input" min="5" max="250" value="70" placeholder="70" />
+        <div class="td-custom-input-wrapper">
+          <span class="td-custom-input-icon" aria-hidden="true">⚖️</span>
+          <input type="number" class="td-form-input" id="td-crew-weight-input" min="5" max="250" value="70" placeholder="70" />
+        </div>
       </div>
 
       <div class="td-custom-field-group">
@@ -3209,6 +3216,8 @@ function tdOpenTimingPanel(canvasEl) {
   tdRefreshDaylight(canvasEl);
   var panel = canvasEl.querySelector('#td-timing-panel');
   if (panel) {
+    panel.hidden = false;
+    void panel.offsetWidth;
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
   }
@@ -3220,6 +3229,9 @@ function tdCloseTimingPanel(canvasEl) {
   if (panel) {
     panel.classList.remove('open');
     panel.setAttribute('aria-hidden', 'true');
+    setTimeout(function () {
+      if (panel && !panel.classList.contains('open')) { panel.hidden = true; }
+    }, 350);
   }
 }
 
@@ -3818,6 +3830,91 @@ function tdRefreshTripPreview(canvasEl, state) {
   el.style.animation = '';
 }
 
+/**
+ * Auto-generate a trip name when the trip name input is empty, based on
+ * the characteristics of the selected fields (activity, intensity, duration,
+ * location). Only writes to the DOM if the input is blank — user-typed
+ * names are never overwritten.
+ */
+function tdAutoGenerateTripName(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var nameInput = canvasEl.querySelector('#td-trip-name');
+  if (!nameInput) return;
+  // Never override a user-typed name.
+  if (nameInput.value.trim().length > 0) return;
+
+  var parts = [];
+
+  // Activity-based naming
+  var activityLabels = {
+    walk:  { adj: 'Leisurely', name: 'Walk' },
+    hike:  { adj: 'Scenic',    name: 'Hike' },
+    run:   { adj: 'Trail',     name: 'Run' },
+    cycle: { adj: 'Cycle',     name: 'Ride' },
+  };
+  var act = state.activity;
+  var actInfo = act ? activityLabels[act] : null;
+  // For custom activities, use intensity to build a label
+  if (!actInfo && act === 'custom' && typeof tdIntensityFor === 'function') {
+    var customIntensity = tdIntensityFor(state);
+    var intensityAdj = { low: 'Casual', mod: 'Adventure', high: 'Intensive' };
+    actInfo = { adj: intensityAdj[customIntensity] || 'Custom', name: 'Activity' };
+  }
+
+  // Location — use origin or destination (first part before comma)
+  // Filter out generic "My Location" placeholder to avoid awkward names
+  var loc = state.origin || state.destination || '';
+  if (loc === 'My Location' || loc === 'My Location, ' || loc === 'Current Location') {
+    loc = '';
+  }
+  var locShort = loc.split(',')[0].trim();
+
+  // Duration label
+  var durLabel = '';
+  if (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN) {
+    if (state.durationDays < 1) {
+      durLabel = 'Outing';
+    } else if (state.durationDays <= 1) {
+      durLabel = 'Day Trip';
+    } else if (state.durationDays <= 3) {
+      durLabel = 'Weekend';
+    } else {
+      durLabel = 'Expedition';
+    }
+  }
+
+  // Build name from available signals
+  // Priority: location + activity > location + duration > activity + duration > activity
+  if (locShort && actInfo) {
+    // "Yosemite Hike" or "Central Park Trail Run"
+    var actName = (actInfo.adj + ' ' + actInfo.name).trim();
+    parts.push(locShort, actName);
+  } else if (locShort && durLabel) {
+    // "Yosemite Weekend"
+    parts.push(locShort, durLabel);
+  } else if (actInfo && durLabel) {
+    // "Hike Expedition"
+    parts.push(actInfo.name, durLabel);
+  } else if (actInfo) {
+    parts.push(actInfo.adj, actInfo.name);
+  } else if (locShort) {
+    parts.push(locShort, 'Adventure');
+  } else if (durLabel) {
+    parts.push(durLabel);
+  } else {
+    parts.push('My', 'Adventure');
+  }
+
+  var generatedName = parts.join(' ');
+  // Cap at 60 chars (matches maxlength on the input)
+  if (generatedName.length > 60) {
+    generatedName = generatedName.substring(0, 57) + '...';
+  }
+
+  nameInput.value = generatedName;
+  state.tripName = generatedName;
+}
+
 function tdRefreshCompletion(canvasEl, state) {
   if (!canvasEl || !state) return;
   tdRefreshTrendsAndChips(canvasEl, state);
@@ -3931,6 +4028,8 @@ function tdRefreshCompletion(canvasEl, state) {
       else { stickyBtn.setAttribute('aria-disabled', 'true'); stickyBtn.disabled = true; }
     }
   }
+  // Auto-generate trip name when empty (activity, duration, location)
+  tdAutoGenerateTripName(canvasEl, state);
 }
 
 // Best-effort i18n lookup for JS-driven badge text (not data-i18n, set at runtime).

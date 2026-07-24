@@ -32,9 +32,7 @@
 
 // ─── Inline helpers (replaces undefined GAS-time globals) ─────────────
 
-import path from 'node:path';
 import { FavoritePlacesRepository } from './src/repositories/FavoritePlacesRepository.mjs';
-import { loadJson5Config } from './server/config-loader.mjs';
 
 // Lazily-instantiated per-module cache of the FavoritePlacesRepository.
 // The class is also mirrored onto globalThis by server.js, but we
@@ -152,31 +150,7 @@ export const InspirationComponent = {
         return { ...pick, ...globalEnrichLocationMetadata(pick.name) };
       }
 
-      // Fallback: Iconic hand-picked destinations for new users — read from
-      // the canonical fixtures/curated-locations.json5 SOT (Phase 6a §2.3
-      // extension). Server-side read via the shared config-loader.mjs
-      // helper. This is intentionally Node-only because nothing in the
-      // browser consumes this fixture directly (no inlineCuratedLocationsConfig
-      // step in build-legacy-pipeline.js — see that file's comment header).
-      // `import.meta.dirname` resolves to the project root where this .mjs
-      // sits, so `path.join(import.meta.dirname, 'fixtures', X)` gives the
-      // absolute SOT path config-loader expects.
-      const curatedPath = path.join(import.meta.dirname, 'fixtures', 'curated-locations.json5');
-      let curatedJson;
-      try {
-        ({ parsed: curatedJson } = loadJson5Config(curatedPath));
-      } catch (e) {
-        // Per selectLocation()'s caller contract, null return signals
-        // "no idea to suggest" and the caller falls through to its own
-        // no-idea UI. A missing/broken SOT should surface loudly (the
-        // error is re-thrown to the caller) but the SOT read itself
-        // shouldn't crash the inspiration card slot.
-        console.warn('> [INSPIRATION] curated-locations.json5 read failed:', e.message);
-        return null;
-      }
-      const curatedList = (curatedJson && Array.isArray(curatedJson.locations)) ? curatedJson.locations : [];
-      if (curatedList.length === 0) return null;
-      return curatedList[Math.floor(Math.random() * curatedList.length)];
+      return null;
     } catch (e) {
       console.warn("> [INSPIRATION] Location selection failed:", e.message);
     }

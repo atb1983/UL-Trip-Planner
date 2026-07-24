@@ -1,0 +1,432 @@
+# Dashboard Audit
+**File:** `src/views/DashboardView.mjs` + `src/views/DashboardView.html`
+**Reference:** `proposal/dashboard_mockup.html`
+**Date:** 2026-07-24
+
+---
+
+## 1. Architecture & Flow
+
+### 1.1 Mount Contract
+`globalMountDashboardView(canvasEl, props)` fills `canvasEl.innerHTML` with the concatenated `DASHBOARD_TEMPLATE` (hero + canvas head + widget grid + welcome container). It then mutates the post-render DOM to apply time-of-day gradients, hero stats, active-trip context, and wires all interactive elements.
+
+### 1.2 Dashboard Profiles
+Three profiles determine which widgets appear in the Focus section:
+
+| Profile | Trigger | Focus Widgets |
+|---|---|---|
+| `at-dashboard-welcome` | 0 trips, no active draft | Conditions + Inspiration |
+| `at-dashboard-returning` | >0 trips, no active draft | Conditions + Inspiration + LastAdventure + LifetimeStats + Tips + TripHistory |
+| `at-dashboard-active` | active draft exists | Conditions + LastAdventure + LifetimeStats + Inspiration + Tips + TripHistory + TripPrep + TripQuick + Skyline + UserLocation + Map + Pitch |
+
+Profile registration reads `WIDGET_FOCUS_MAP` (generated from `fixtures/plugin-surfaces.json5`) via `_registerDashboardProfiles()` at module init. Widgets not in the profile are cleared from the DOM and moved to the "Everything else" secondary grid.
+
+### 1.3 Hero States
+The hero adapts to three contexts:
+- **Welcome** (new user): "GOOD MORNING/SCOUT" + new-user chip + "Plan Your First Trip" CTA
+- **Returning**: time-of-day gradient greeting + last-trip chip + completed count + "Plan New Trip" CTA
+- **Active trip**: "DAY X OF Y · DESTINATION" + active-trip chips (duration, gear) + "Resume Trip" + warning-styled "Plan New Trip"
+
+### 1.4 Widget Orchestration
+1. `mountProfile(focusGrid, profileName)` — mounts only profile widgets into the focus grid
+2. `mountSlots(focusGrid)` + `mountSlots(secGrid)` — mounts ALL widget slots
+3. `globalArrangeDashboardWidgets()` — moves non-focus widgets to secondary grid, applies visibility overrides, wires collapse handlers, counts widgets
+
+### 1.5 Data Flow
+- Hero stats: `UserStatsRepository.get()` → `{tripsCount, totalKm, level}`
+- Active trip detection: `globalGetDesignerDraft()` reads `localStorage.td_shell_designer_draft`
+- Last trip chip: reads `localStorage.trip_dialed_pastLogs_cache` directly
+- Widget data: each widget self-fetches via its own mount function
+
+---
+
+## 2. Bugs & Issues
+
+### B1: Duplicate Customize Button Wiring (cosmetic)
+**Files:** `DashboardView.mjs:1084-1110` and `DashboardView.mjs:1848-1874`
+Both `globalUpdateCanvasTools()` and `globalMountDashboardView()` wire the `#dashboard-btn-customize` click handler. The second is guarded by `getAttribute('data-dw-customize-wired')` and the first by `dataset.dwCustomizeWired` — both check the same underlying attribute, so the second is a no-op. Not a functional bug, but dead code that should be removed.
+
+### B2: Double `mountProfile` Call (performance + potential double-mount)
+**File:** `DashboardView.mjs:1809` and `DashboardView.mjs:562`
+`mountProfile()` is called in `globalMountDashboardView()` (line 1809) AND again in `globalArrangeDashboardWidgets()` (line 562). The second call runs `unmount` + clears `innerHTML` for non-profile widgets, then re-mounts profile widgets. This means profile widgets may be mounted twice on initial load, wasting CPU and potentially causing duplicate event listeners or flicker.
+
+**Fix:** Remove the `mountProfile` call from `globalMountDashboardView()` and let `globalArrangeDashboardWidgets()` handle it exclusively.
+
+### B3: Section Counts Don't Reflect Collapse State
+**File:** `DashboardView.mjs:651-663`
+The Focus/Everything else count badges (`dw-focus-count`, `dw-secondary-count`) are computed by `_slotHasVisibleWidget()` which only checks if the slot has a `.widget` child and it's not `display:none`. When a widget is collapsed (`data-widget-state="mini"`), its `.widget` element is still present and visible (only children are hidden), so it still counts. The counts should decrease when widgets are collapsed.
+
+### B4: Filter Pills Don't Update Section Counts
+**File:** `DashboardView.mjs:1128-1158`
+When a filter pill is clicked, slots are hidden via `display:none` but the section count badges are not recalculated. The counts remain showing the pre-filter totals, which is misleading.
+
+### B5: Resume CTA Click Handler Uses Wrong Variable (cosmetic)
+**File:** `DashboardView.mjs:1674-1677`
+```js
+const resumeCta2 = heroRoot.querySelector('#dashboard-btn-resume-trip');
+if (resumeCta2 && typeof resumeCta2.addEventListener === 'function') {
+  resumeCta.addEventListener('click', function () {  // BUG: uses resumeCta, not resumeCta2
+```
+Both variables reference the same element, so it works by coincidence, but the code is confusing and fragile.
+
+### B6: `buildActiveTripHero` Sunrise Calculation Has Dead Code
+**File:** `DashboardView.mjs:209`
+```js
+const until = (sr - nowMin) <= nowMin + (1440 - ss) ? (sr - nowMin) : (sr - nowMin);
+```
+Both branches return the same value. The condition is meaningless.
+
+### B7: No `aria-live` for Dynamic Hero Updates
+**File:** `DashboardView.mjs:1445-1597`
+When the hero switches between states (welcome → returning → active), the greeting, chips, and CTAs change dynamically. There's no `aria-live` region to announce these changes to screen readers. A user navigating with a screen reader won't know the primary CTA changed from "Plan New Trip" to "Resume Trip".
+
+### B8: `globalRefreshDashboardView` Loses All UI State
+**File:** `DashboardView.mjs:1981-2001`
+A full re-mount clears `innerHTML`, which destroys:
+- Collapsed section state (visual only; collapse state is restored from localStorage after)
+- Scroll position (resets to top)
+- Any open dropdowns/modals
+- Filter pill state (reset to "All")
+
+### B9: Draft Staleness Not Checked
+**File:** `DashboardView.mjs:54-62`
+`globalGetDesignerDraft()` returns any draft with `origin` or `activity` fields, regardless of age. A draft from 6 months ago will still trigger active-trip mode, showing "DAY X OF Y" with a stale start date.
+
+### B10: `globalGetDesignerDraft` Rejects Valid Drafts
+**File:** `DashboardView.mjs:60`
+```js
+return (draft && typeof draft === 'object' && (draft.origin || draft.activity)) ? draft : null;
+```
+A draft with only `destination` or `durationDays` (no origin/activity) is rejected. This could drop legitimate drafts.
+
+### B11: `applyI18n` Regex is Fragile
+**File:** `DashboardView.mjs:1290-1306`
+The i18n regex `<([a-z0-9]+)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi` only matches lowercase tag names. If a widget uses uppercase tags (e.g., `<SPAN>`), i18n won't apply. The self-closing fallback regex could also match non-self-closing spans.
+
+### B12: No Empty State for Fully-Depleted Dashboard
+When all widgets are hidden (all plugins disabled + all user-hidden), the canvas shows only the hero and an empty "Dashboard" title. There's no helpful message like "Enable widgets in Preferences to see them here."
+
+### B13: Widget Action Menu Attached to Hidden Widgets
+**File:** `DashboardView.mjs:1816-1831`
+`widgetActionMenu.attach()` is called for ALL `[data-widget]` elements, including those that will be hidden (plugin-disabled or user-hidden). This attaches unnecessary ⋯ buttons and event listeners to hidden widgets.
+
+---
+
+## 3. UX Issues
+
+### UX1: Hero CTA Duplication Confusion
+The hero shows three CTAs: "Plan New Trip", "Plan Your First Trip", and "Resume Trip". Only one is visible at a time, but the presence of three buttons in the template (with `hidden` toggling) is visually noisy in the DOM and could confuse developers maintaining the code.
+
+### UX2: "Everything else" Section Always Visible
+Even when empty, the "📂 Everything else" section header takes up vertical space. The `dw-section-empty` class hides it (`display:none`), but the section is only empty on first-time user profiles. Returning and active users always have widgets in "Everything else", so the section is always visible.
+
+### UX3: Section Collapse Not Visually Obvious
+The chevron rotation and `display:none` on the grid are subtle cues. There's no explicit "Collapsed" label or count indicator showing how many widgets are hidden.
+
+### UX4: Filter Pills Rebuild on Every Render
+`globalUpdateCanvasTools()` rebuilds all filter pills from scratch on every call (lines 1066-1081). This destroys and recreates DOM nodes, which can cause focus loss if a user is interacting with the pills.
+
+### UX5: No "Reset Filters" Button
+Once a user filters by category, there's no explicit "Show All" button except the "All" pill. If the "All" pill is removed (edge case), the user is stuck.
+
+### UX6: Widget Mini State Hidden Behind Hover
+The collapse/expand chevron button (`.wam-collapse-btn`) only appears on widget hover or focus-within (lines 1345-1349). On touch devices without hover, users may not discover this feature.
+
+### UX7: Canvas Title "Dashboard" Redundant with Page Title
+The canvas head shows `<h2 class="canvas-title">Dashboard</h2>` but the page already has the hero greeting. The title adds visual noise without adding information.
+
+### UX8: Active Trip Hero Overwrites Time-of-Day Gradient
+When a trip is active, `buildActiveTripHero` sets `h1.className = ''` (line 1478), stripping the time-of-day gradient class. The active-trip hero loses the nice morning/afternoon/evening gradient effect.
+
+### UX9: "Resume Draft" Dropdown Item Hidden Until First Click
+The D.10 IIFE's `open()` function hides the "Resume Draft" item if no draft exists (line 888). But the button is always visible in the dropdown, so users see "Resume Draft" in the menu, click it, and nothing happens (it's hidden after the click). This is a discoverability issue.
+
+### UX10: New User Sub-Quote Hardcoded in i18n
+The new-user sub-quote `"Your dashboard will fill up as you plan trips and log adventures."` is set in JS (lines 1513-1520) rather than being the default `data-i18n` value in the template. This makes the template harder to read and maintain.
+
+---
+
+## 4. Info Density Problems
+
+### D1: Hero Takes ~30% of Viewport Height
+The hero card has `padding: 22px 24px` plus 5px top accent, plus meta chips row, plus actions row. On a 1080p screen, this pushes the widget grid below the fold, requiring scroll to see any content.
+
+### D2: 3-Column Grid Cramps on Standard Laptops
+The widget grid uses `grid-template-columns: repeat(3, 1fr)` with `gap: 12px`. On a 1440px-wide screen with the 56px rail, the canvas is ~1384px, giving each widget ~450px. This is workable but tight for widgets with 4-cell weather grids or stat rows.
+
+### D3: Widget Chrome Overhead
+Every widget has a `.widget` wrapper with `.w-h` header (emoji + title + meta + action buttons). For compact widgets like Conditions (which only shows 4 data cells), the header takes up ~40% of the widget height.
+
+### D4: Secondary Grid Opacity Reduces Readability
+`#dw-secondary-grid` has `opacity: 0.72` (line 440). This makes "Everything else" widgets harder to read, especially for users with visual impairments. The hover-to-full-opacity (`:hover` → `opacity: 1`) helps, but the default state is suboptimal.
+
+### D5: Chip Row Wraps on Narrow Screens
+`flex-wrap: wrap` on `.dashboard-hero-meta` (line 155) means chips wrap to multiple rows on narrow screens, increasing hero height further.
+
+### D6: Canvas Tools Row Consumes Horizontal Space
+The "Dashboard" title + 4 filter pills + Customize button in the canvas head take up ~400px of horizontal space. On narrow screens, this row wraps or truncates.
+
+---
+
+## 5. Widget System Analysis
+
+### 5.1 Widget Registration
+Widgets register via `WidgetRegistry.register(name, {mount, unmount, onStateChange})`. The registry also supports convention fallback: `window['mount' + name + 'Widget']`. 60+ widget files exist in `src/views/widgets/`, but not all are registered or wired to dashboard slots.
+
+### 5.2 Widget Focus Map
+The focus map is generated from `fixtures/plugin-surfaces.json5` → `WIDGET_FOCUS_MAP` by `scripts/build-plugin-catalog.mjs`. The map defines which widgets appear in Focus for each profile context (`first-time`, `returning`, `active`).
+
+Current focus assignments from plugin-surfaces.json5:
+- **first-time**: Conditions, Inspiration
+- **returning**: Conditions, Inspiration, LastAdventure, Stats, Tips, History
+- **active**: Conditions, Inspiration, LastAdventure, Stats, Tips, History, TripPrep, TripQuick, Skyline, UserLocation, Map, Pitch
+
+Widgets with empty `focus: []` never appear in Focus: LunarPhase, GearChecklist, GearCloset, MissionTips, FavouritesRotor, DiscoveryRotor, Sponsor, Achievements.
+
+### 5.3 Widget Lifecycle
+1. `mountSlots(parentEl)` scans `[data-widget]` and calls `mount(slotEl, props)`
+2. Widgets set `slotEl.innerHTML` to their template
+3. `setWidgetState(slotEl, 'mini')` hides children except `.w-h` header
+4. `unmountSlots(parentEl)` calls `unmount(slotEl)` then clears `innerHTML`
+
+### 5.4 Plugin-Driven Visibility
+Widgets whose plugin is disabled (`localStorage.plugin_<id> === 'false'`) get `innerHTML = ''` + `style.display = 'none'`. Pro-tier widgets are hidden for non-pro users via `globalGetUserTier()`.
+
+---
+
+## 6. Use Cases & Test Scenarios
+
+### 6.1 First-Time User (0 trips, no active draft)
+**Flow:**
+1. User signs in for the first time
+2. Dashboard mounts with `at-dashboard-welcome` profile
+3. Hero shows "GOOD MORNING, SCOUT" + new-user chip + "Plan Your First Trip" CTA
+4. Focus grid: Conditions + Inspiration (span 2)
+5. Everything else: empty (section hidden)
+
+**Test scenarios:**
+- [ ] Hero greeting matches time-of-day gradient class
+- [ ] "Plan Your First Trip" CTA is visible, "Plan New Trip" and "Resume Trip" are hidden
+- [ ] New-user chip visible, last-trip chip hidden, completed chip hidden
+- [ ] Focus grid contains exactly Conditions + Inspiration
+- [ ] Everything else section is hidden (`dw-section-empty`)
+- [ ] Conditions widget shows empty state (no home location)
+- [ ] Inspiration widget shows curated fallback (no favourites yet)
+- [ ] Clicking "Plan Your First Trip" switches to Trip Designer
+
+### 6.2 Returning User (>0 trips, no active draft)
+**Flow:**
+1. User has logged trips in `trip_dialed_pastLogs_cache`
+2. Dashboard mounts with `at-dashboard-returning` profile
+3. Hero shows time-of-day greeting + stats (trips count, total km)
+4. Last-trip chip populated with most recent trip name
+5. Completed chip shows "N trips logged"
+6. Focus grid: Conditions + Inspiration + LastAdventure + LifetimeStats + Tips + TripHistory
+7. Everything else: all remaining widgets
+
+**Test scenarios:**
+- [ ] Hero greeting shows correct time-of-day gradient
+- [ ] Last-trip chip populated from `trip_dialed_pastLogs_cache`
+- [ ] Completed chip shows correct trip count
+- [ ] Focus grid contains 6 widgets
+- [ ] LastAdventure widget shows most recent trip summary
+- [ ] LifetimeStats widget shows correct totals from UserStatsRepository
+- [ ] Tips widget shows onboarding tips
+- [ ] TripHistory widget shows timeline of completed trips
+- [ ] Clicking "Plan New Trip" switches to Trip Designer
+
+### 6.3 Active Trip User (draft exists)
+**Flow:**
+1. User has `td_shell_designer_draft` in localStorage
+2. Dashboard mounts with `at-dashboard-active` profile
+3. Hero shows "DAY X OF Y · DESTINATION" + active-trip chips
+4. "Resume Trip" + warning-styled "Plan New Trip" CTAs visible
+5. Focus grid: 12 widgets including TripPrep + TripQuick + Skyline + UserLocation + Map + Pitch
+6. Everything else: GearChecklist, GearCloset, MissionTips, FavouritesRotor, DiscoveryRotor, Sponsor, Achievements, LunarPhase
+
+**Test scenarios:**
+- [ ] Hero greeting shows "DAY X OF Y · DESTINATION" format
+- [ ] Active-trip chips visible (duration, gear)
+- [ ] Distance chip, new-user chip, starter chip hidden
+- [ ] "Resume Trip" CTA visible, "Plan New Trip" has warn class + warning icon
+- [ ] Focus grid contains 12 widgets
+- [ ] TripPrep widget shows trip progress/status
+- [ ] TripQuick widget shows quick-action tiles
+- [ ] Clicking "Resume Trip" switches to deployed mode
+- [ ] Clicking warning "Plan New Trip" shows confirmation dialog
+
+### 6.4 Widget Interaction
+**Test scenarios:**
+- [ ] Clicking widget card (not interactive elements) opens Full panel in right inspector
+- [ ] Clicking widget action menu (⋯) shows Hide/Collapse/Settings options
+- [ ] Collapsing widget shows mini state with preview content
+- [ ] Expanding widget restores full content
+- [ ] Hiding widget via action menu persists across re-mounts
+- [ ] Widget click opens correct dedicated inspector panel (Weather → weather panel, GearCloset → gear-closet panel)
+- [ ] Widget with Full variant (Achievements → AchievementsFull) opens as temporary inspector panel
+
+### 6.5 Filtering
+**Test scenarios:**
+- [ ] "All" pill shows all visible widgets in both grids
+- [ ] "Conditions" pill shows only widgets with `data-widget-cat` containing "cond"
+- [ ] "Gear" pill shows only widgets with `data-widget-cat` containing "gear"
+- [ ] "Activity" pill shows only widgets with `data-widget-cat` containing "activity"
+- [ ] Hidden widgets (user override or plugin-disabled) stay hidden regardless of filter
+- [ ] Filter pill active state updates correctly
+- [ ] Category count badges update when filter changes
+
+### 6.6 Section Collapse
+**Test scenarios:**
+- [ ] Clicking section header toggles collapsed class
+- [ ] Collapsed section hides widget grid
+- [ ] Chevron rotates -90deg when collapsed
+- [ ] Collapse state persists across re-mounts (localStorage)
+- [ ] Both Focus and Everything else sections can be independently collapsed
+- [ ] Count badges update when section is expanded/collapsed
+
+### 6.7 Plugin Toggle
+**Test scenarios:**
+- [ ] Disabling weather plugin hides Conditions widget completely (innerHTML cleared)
+- [ ] Re-enabling plugin shows widget again on next mount
+- [ ] Pro-tier widgets hidden for non-pro users
+- [ ] Plugin-disabled widgets don't appear in filter counts
+- [ ] Disabled plugin widgets don't appear in "Everything else"
+
+### 6.8 i18n Switching
+**Test scenarios:**
+- [ ] Switching locale to 'es' updates hero greeting
+- [ ] Switching locale to 'es' updates all widget titles and content
+- [ ] Switching locale to 'es' updates canvas tools (filter pills)
+- [ ] Switching locale to 'es' updates action menu items
+- [ ] i18n regex handles nested elements correctly
+
+### 6.9 Time-of-Day Transitions
+**Test scenarios:**
+- [ ] 05:00-11:59 → morning gradient + ☀️ emoji
+- [ ] 12:00-17:59 → afternoon gradient + 🌤️ emoji
+- [ ] 18:00-04:59 → evening gradient + 🌙 emoji
+- [ ] Hero emoji updates based on weather condition (when weather data available)
+- [ ] `resolveTimeOfDay` handles edge cases (hour=0, hour=23)
+
+### 6.10 Resume Draft Flow
+**Test scenarios:**
+- [ ] "Resume Draft" menu item hidden when no draft exists
+- [ ] "Resume Draft" menu item visible when draft exists
+- [ ] Clicking "Resume Draft" populates Trip Designer form with draft data
+- [ ] Clicking "Resume Draft" switches to designing mode
+- [ ] Toast notification confirms resume action
+- [ ] Draft with only destination (no origin/activity) is handled gracefully
+
+---
+
+## 7. Comparison with Mockup
+
+### 7.1 Implemented
+- Hero card with time-of-day gradient + meta chips + CTAs ✓
+- 3-column widget grid with Focus/Everything else sections ✓
+- Conditions widget (temp, wind, rain, UV, sunset) ✓
+- LastAdventure widget (image placeholder + trip summary) ✓
+- Inspiration widget (gradient hero card, span 2) ✓
+- LifetimeStats widget (4 stat rows) ✓
+- TripHistory widget (timeline) ✓
+- Tips widget (onboarding cards) ✓
+- Sponsor widget ✓
+- Widget action menu (⋯) with Hide/Collapse/Settings ✓
+- Canvas tools (filter pills + Customize button) ✓
+- Section collapse with persistence ✓
+- Profile-based widget arrangement ✓
+
+### 7.2 Missing from Mockup
+- **Quick Actions widget**: Mockup shows 3 action tiles (Plan, Navigate, Log) but not implemented in current widget grid
+- **Recent Activity widget**: Mockup shows activity feed but implementation uses TripHistory instead
+- **Widget drag-and-drop reordering**: Mockup implies customizable layout but current implementation only supports hide/show + section assignment
+- **Inline widget editing**: Mockup suggests some widgets are editable inline (e.g., stats targets)
+
+### 7.3 Divergences
+- Mockup shows hero CTAs in a different arrangement (dropdown for secondary actions vs inline)
+- Mockup doesn't show the "Everything else" secondary section concept
+- Mockup has a more compact hero design; current implementation hero is taller
+
+---
+
+## 8. Recommendations
+
+### R1: Remove Duplicate `mountProfile` Call
+Remove lines 1805-1811 from `globalMountDashboardView()` — `globalArrangeDashboardWidgets()` already handles profile mounting.
+
+### R2: Fix Section Counts to Exclude Collapsed Widgets
+Update `_slotHasVisibleWidget()` or the count logic to exclude widgets in `data-widget-state="mini"`.
+
+### R3: Add `aria-live` for Hero State Changes
+Wrap the hero greeting/chips/CTAs in an `aria-live="polite"` region so screen readers announce state transitions.
+
+### R4: Preserve Scroll Position on Refresh
+In `globalRefreshDashboardView()`, capture `window.scrollY` before re-mount and restore after.
+
+### R5: Add Draft Staleness Check
+In `globalGetDesignerDraft()`, reject drafts older than 30 days (or make the threshold configurable).
+
+### R6: Fix Resume CTA Variable Name
+Use `resumeCta2` consistently in the click handler (line 1677) or remove the redundant `resumeCta2` variable.
+
+### R7: Remove Dead Code in Sunrise Calculation
+Fix line 209 in `buildActiveTripHero` — the ternary has identical branches.
+
+### R8: Add Empty State for Fully-Depleted Dashboard
+When no widgets are visible, show a message directing users to Preferences to enable widgets.
+
+### R9: Consolidate Customize Button Wiring
+Remove the duplicate wiring in `globalMountDashboardView()` — the one in `globalUpdateCanvasTools()` is sufficient.
+
+### R10: Make Filter Pills Update Counts
+After filtering, recalculate section counts to reflect visible (not hidden) widgets.
+
+### R11: Add Debounce to `globalRefreshDashboardView`
+Prevent multiple rapid refreshes from causing repeated full re-mounts.
+
+### R12: Attach Widget Action Menu Only to Visible Widgets
+In the `widgetActionMenu.attach` loop, skip widgets that are hidden (plugin-disabled or user-hidden).
+
+---
+
+## 9. Test Coverage Gaps
+
+### Current Coverage
+- Mount/unmount cycle
+- Time-of-day gradient resolution
+- Locale folding (en/es)
+- Source check (no ESM imports/exports)
+- i18n key count verification
+
+### Missing Coverage
+- Profile switching (welcome → returning → active)
+- Active-trip hero text generation
+- Hero CTA visibility logic (all 3 states)
+- Widget arrangement (Focus ↔ Everything else)
+- Section collapse persistence
+- Filter pill functionality
+- Widget action menu wiring
+- Plugin-driven widget hiding
+- User visibility override persistence
+- Resume Draft flow (form population + mode switch)
+- Plan New Trip confirmation dialog
+- `globalRefreshDashboardView` behavior
+- `globalClearShellHeader` behavior
+- `globalUpdateCanvasTools` dynamic pill generation
+- `_slotHasVisibleWidget` edge cases (mini state, hidden widgets)
+- `determineDashboardProfile` edge cases (stale draft, malformed draft)
+
+---
+
+## 10. Key Files
+
+| File | Lines | Role |
+|---|---|---|
+| `src/views/DashboardView.mjs` | 2100 | Main orchestrator: mount, unmount, hero, widgets, CTAs |
+| `src/views/DashboardView.html` | 2040 | Scoped CSS + i18n dictionary |
+| `src/views/widgets/WidgetRegistry.mjs` | 635 | Widget slot dispatcher + profile system |
+| `src/views/widgets/WidgetCatalogue.mjs` | 440 | Widget metadata registration |
+| `fixtures/plugin-surfaces.json5` | 841 | Widget focus map source of truth |
+| `src/views/widgets/ConditionsWidget.mjs` | 430 | Weather widget implementation |
+| `src/views/widgets/InspirationWidget.mjs` | 459 | Featured gradient card widget |
+| `src/views/DashboardView.tests.js` | 1519 | Unit tests (mount, locale, time-of-day) |

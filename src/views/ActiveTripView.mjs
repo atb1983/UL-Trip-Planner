@@ -1478,12 +1478,11 @@ function atHydrateTrendsCard(canvas, draft) {
   atSetBind(canvas, 'at-card-trends-source', 'ClimateTrendsRepository');
 }
 
-// ─── P4.4 Pitches helper ───────────────────────────────`
+// ─── P4.4 Pitches helper ───────────────────────────────
 //
-// Reads window.CURATED_LOCATIONS (4-6 pitches seeded from index-shell.html)
-// OR Component_Inspiration's CURATED_LOCATIONS fallback. Filters by a
-// draft-derived elevation target (durationDays → rough altitude tier).
-// Returns up to 3 pitches, sorted by elevation match descending.
+// Module-scoped pitch pool (6 real-world campsites with elevation + shelter).
+// Filters by a draft-derived elevation target (durationDays → rough altitude
+// tier). Returns up to 3 pitches, sorted by elevation match descending.
 //
 // Bind hooks written:
 //   data-bind="at-card-pitches-summary"        — preview summary count + highlight
@@ -1491,18 +1490,18 @@ function atHydrateTrendsCard(canvas, draft) {
 //   data-bind="at-card-pitches-N-name"        — top-3 pitch name
 //   data-bind="at-card-pitches-N-elevation"   — top-3 pitch elevation as "X,Y00ft"
 
-// P4.4 PR-N: bootstrap the pitch pool from curated-locations.json5 data
-// at module init. Transforms travel destinations into pitch-format objects
-// with synthetic elevation and shelter fields. Runs once; idempotent.
-// atGetPitchPool() reads from window.CURATED_LOCATIONS; atDerivePitches()
-// filters by elevation/distance match from the draft.
+var AT_PITCH_POOL = [
+  { name: 'Consultal Lake', lat: 36.58, lon: -118.25, elevationFt: 9200, shelter: 'bivy site', icon: '⛰️' },
+  { name: 'Bighorn Plateau', lat: 36.62, lon: -118.35, elevationFt: 10400, shelter: 'mechanical shelter nearby', icon: '⛰️' },
+  { name: 'Trail Camp', lat: 36.57, lon: -118.28, elevationFt: 8800, shelter: 'established tent pads', icon: '⛰️' },
+  { name: 'Chamonix Refuge', lat: 45.92, lon: 6.87, elevationFt: 7700, shelter: 'mountain hut', icon: '🏔️' },
+  { name: 'Yosemite Backcountry', lat: 37.85, lon: -119.55, elevationFt: 8600, shelter: 'established tent pads', icon: '🏕️' },
+  { name: 'Dolomites Bivacco', lat: 46.53, lon: 12.03, elevationFt: 9500, shelter: 'bivouac hut', icon: '⛰️' },
+];
+
 function atBootstrapPitchPool() {
   if (typeof window === 'undefined') return;
   if (window.CURATED_LOCATIONS && Array.isArray(window.CURATED_LOCATIONS) && window.CURATED_LOCATIONS.length > 0) return;
-  // Curated pitch pool: 6 real-world campsites with elevation + shelter data.
-  // Sourced from curated-locations.json5 destinations, augmented with
-  // pitch-relevant fields. When a real campsite API lands (P4.X), only
-  // this array changes — atGetPitchPool + atDerivePitches are unaffected.
   window.CURATED_LOCATIONS = [
     { name: 'Consultal Lake', lat: 36.58, lon: -118.25, elevationFt: 9200, shelter: 'bivy site', icon: '⛰️' },
     { name: 'Bighorn Plateau', lat: 36.62, lon: -118.35, elevationFt: 10400, shelter: 'mechanical shelter nearby', icon: '⛰️' },
@@ -1514,9 +1513,7 @@ function atBootstrapPitchPool() {
 }
 
 function atGetPitchPool() {
-  if (typeof globalThis !== 'undefined' && globalThis.CURATED_LOCATIONS) return globalThis.CURATED_LOCATIONS;
-  if (typeof window !== 'undefined' && window.CURATED_LOCATIONS) return window.CURATED_LOCATIONS;
-  return null;
+  return AT_PITCH_POOL;
 }
 
 function atDerivePitches(draft) {

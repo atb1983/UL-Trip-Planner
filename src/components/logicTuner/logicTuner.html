@@ -190,7 +190,12 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
       ? window.parent.openLogicTunerModal
       : window.openLogicTunerModal;
     if (!tunerFn) { try { if (window.top && typeof window.top.openLogicTunerModal === 'function') tunerFn = window.top.openLogicTunerModal; } catch (_) {} }
-    tunerFn(logicKey, logicType, currentItem, lastApiResult[logicSection], lastApiResult.gearRange, logicSection);
+    if (tunerFn) {
+      tunerFn(logicKey, logicType, currentItem, lastApiResult[logicSection], lastApiResult.gearRange, logicSection);
+    } else {
+      if (window.globalShowToast) window.globalShowToast("Logic Tuner unavailable in this view", "error");
+      console.warn("[LogicTuner] openLogicTunerModal not found");
+    }
   }
 
 
@@ -432,7 +437,12 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
         const currentValue = currentClothingObject[layerKey] || rule[layerKey] || "-";
         // Route through parent window so it opens above the Gear Manager dialog/iframe
         const tunerFn = (window !== window.parent && window.parent.openLogicTunerModal) ? window.parent.openLogicTunerModal : window.openLogicTunerModal;
-        tunerFn(rule.key, layerKey, currentValue, currentClothingObject, rule.temp, isSleep ? 'sleep' : 'clothing', rule.activity);
+        if (tunerFn) {
+          tunerFn(rule.key, layerKey, currentValue, currentClothingObject, rule.temp, isSleep ? 'sleep' : 'clothing', rule.activity);
+        } else {
+          if (window.globalShowToast) window.globalShowToast("Logic Tuner unavailable in this view", "error");
+          console.warn("[LogicTuner] openLogicTunerModal not found");
+        }
       } else {
         const closeFn = (window !== window.parent && window.parent.globalCloseLogicTunerModal) ? window.parent.globalCloseLogicTunerModal : window.globalCloseLogicTunerModal;
         if (closeFn) closeFn();
