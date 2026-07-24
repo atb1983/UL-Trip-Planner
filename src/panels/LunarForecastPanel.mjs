@@ -4,18 +4,18 @@
  *
  * Renders the moon forecast into the inspector slot, mirroring the dashboard
  * mockup's #sheet-lunar:
- *   - Condensed: current-phase card (icon, phase + illumination%, moonrise/set
- *     hint) + a 10-night illumination strip + best dark-sky windows.
- *   - Full: same current-phase card + a 20-day phase calendar strip + a
- *     dark-sky callout listing the next New-Moon windows.
+ *   - Condensed: hero moon phase card (large animated glyph, illumination, phase
+ *     name, next full moon, dark-sky hint) + next-10-nights illumination strip
+ *     + best dark-sky window pills.
+ *   - Full: hero phase card + 30-day lunar cycle grid with hover animations +
+ *     dark-sky callout cards.
  *
  * All values are derived from a synodic-month model (reference new moon
  * 2024-01-11T11:57Z, period 29.53059 days) so the panel is self-contained and
- * needs no server round-trip — the full dialog (globalOpenLunarForecastInline)
- * provides the location-accurate moonrise/moonset times.
+ * needs no server round-trip.
  *
- * P.1: Removed auto-call to globalOpenLunarForecastInline (opens in the
- * permanently hidden #setup-view). Content now renders in the inspector slot.
+ * P.1: Removed auto-call to globalOpenLunarForecastInline. Content now renders
+ * in the inspector slot using the CSS dual-pane pattern.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
@@ -318,11 +318,6 @@ function lunarForecastPanelMount(slotEl, props) {
     cta.addEventListener('click', function () {
       var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
       if (wrapper) wrapper.classList.add('fullscreen');
-      try {
-        if (typeof window.globalOpenLunarForecastInline === 'function') {
-          window.globalOpenLunarForecastInline();
-        }
-      } catch (err) { console.warn('[LunarForecastPanel] open-full click threw:', err); }
     });
   }
 
