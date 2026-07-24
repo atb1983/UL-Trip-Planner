@@ -3138,23 +3138,39 @@ try {
       console.log(`Server is running at http://localhost:${port}`);
     });
   } catch (error) {
+    // Attempt to discover local IP for the Atlas whitelist hint.
+    var _localIp = '';
+    try {
+      var _ifaces = require('os').networkInterfaces();
+      for (var _name in _ifaces) {
+        var _addrs = _ifaces[_name];
+        if (_addrs) {
+          for (var _i = 0; _i < _addrs.length; _i++) {
+            var _a = _addrs[_i];
+            if (!_a.internal && _a.family === 'IPv4') { _localIp = _a.address; break; }
+          }
+        }
+        if (_localIp) break;
+      }
+    } catch (_) {}
+
     // ── Friendly error diagnosis for common MongoDB connection failures ──
     var errMsg = error && (error.message || String(error));
     var helpText = '';
     // Detection order: most specific first.
     if (/tlsv1\s+alert|SSL\s+routines|ssl3_read_bytes|alert\s+internal\s+error/i.test(errMsg)) {
-      helpText = '\n\n  🔒 MongoDB Atlas rejected the connection — your IP address is likely not whitelisted.\n' +
-        '  📋 Go to: https://cloud.mongodb.com → Network Access → Add IP Address\n' +
-        '  💡 Add your current IP (' + getCurrentIpHint() + ') or add 0.0.0.0/0 (allows any IP — use only for development).\n';
+      helpText = '\n\n  🔒 MongoDB Atlas rejected the connection — your IP is likely not whitelisted.\n' +
+        '  📋 Add your IP at: https://cloud.mongodb.com/v2#/security/network/accessList\n' +
+        '  💡 Add ' + (_localIp || 'your current IP') + ' (or 0.0.0.0/0 for dev — allows any IP).\n';
     } else if (/Authentication\s+failed|auth\s+failed|bad\s+auth/i.test(errMsg)) {
-      helpText = '\n\n  🔑 MongoDB Atlas rejected the credentials. Check your MONGO_URI — the username/password may be wrong.\n' +
-        '  📋 Go to: https://cloud.mongodb.com → Database Access to reset credentials.\n';
+      helpText = '\n\n  🔑 MongoDB Atlas rejected the credentials. Check your MONGO_URI — username/password may be wrong.\n' +
+        '  📋 Reset credentials at: https://cloud.mongodb.com/v2#/security/database/users\n';
     } else if (/ENOTFOUND|getaddrinfo|EAI_AGAIN/i.test(errMsg)) {
-      helpText = '\n\n  🌐 Could not resolve the MongoDB Atlas hostname. Check your MONGO_URI for typos or verify your DNS.\n' +
-        '  🔍 The URI starts with: ' + (uri ? uri.substring(0, 30) + '...' : '(missing)') + '\n';
+      helpText = '\n\n  🌐 Could not resolve the MongoDB Atlas hostname. Check MONGO_URI for typos or DNS.\n' +
+        '  🔍 URI starts with: ' + (uri ? uri.substring(0, 30) + '...' : '(missing)') + '\n';
     } else if (/ETIMEDOUT|timed.?out|timeout|ECONNREFUSED/i.test(errMsg)) {
-      helpText = '\n\n  ⏱️  Connection to MongoDB Atlas timed out. This could be a network issue or a firewall blocking port 27017.\n' +
-        '  🔍 Check your internet connection and that your network allows outbound connections on port 27017.\n';
+      helpText = '\n\n  ⏱️  Connection to MongoDB Atlas timed out. Network issue or firewall blocking port 27017.\n' +
+        '  🔍 Check your internet connection and that outbound port 27017 is allowed.\n';
     }
     console.error('');
     console.error('╔══════════════════════════════════════════════════════════╗');
@@ -3173,28 +3189,6 @@ try {
       console.error(error.stack.split('\n').slice(0, 8).join('\n'));
     }
     process.exit(1);
-  }
-
-  /**
-   * Attempt to discover the current machine's public IP (best-effort)
-   * for the Atlas whitelist hint. Falls back to a generic suggestion.
-   */
-  function getCurrentIpHint() {
-    try {
-      var interfaces = require('os').networkInterfaces();
-      for (var name in interfaces) {
-        var addrs = interfaces[name];
-        if (addrs) {
-          for (var i = 0; i < addrs.length; i++) {
-            var a = addrs[i];
-            if (!a.internal && a.family === 'IPv4') {
-              return a.address + ' (your local IP — your public IP may differ; check with \'curl ifconfig.me\')';
-            }
-          }
-        }
-      }
-    } catch (_) {}
-    return 'your current public IP (check with \'curl ifconfig.me\')';
   }
 }
 
