@@ -161,18 +161,14 @@ function tdRestorePresetsBannerState(canvasEl) {
     </div>
     <div class="td-section-body">
       <div class="td-route-pills-row">
-        <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Pick origin location">
+        <div class="td-location-pill" id="td-pill-origin" data-field="origin">
           <span class="td-pill-ico" aria-hidden="true">📍</span>
-          <span class="td-pill-text" id="td-pill-origin-text">Starting point</span>
-          <span class="td-pill-chevron" aria-hidden="true">▸</span>
-          <input type="hidden" id="td-origin" data-field="origin" />
+          <input type="text" id="td-origin" class="td-pill-input" data-field="origin" placeholder="Starting point" autocomplete="off" />
         </div>
         <div class="td-route-arrow" aria-hidden="true">➔</div>
-        <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Pick destination">
+        <div class="td-location-pill" id="td-pill-dest" data-field="destination">
           <span class="td-pill-ico" aria-hidden="true">🏁</span>
-          <span class="td-pill-text" id="td-pill-dest-text">Destination</span>
-          <span class="td-pill-chevron" aria-hidden="true">▸</span>
-          <input type="hidden" id="td-dest" data-field="destination" />
+          <input type="text" id="td-dest" class="td-pill-input" data-field="destination" placeholder="Destination (optional)" autocomplete="off" />
         </div>
       </div>
     </div>
@@ -196,16 +192,16 @@ var WHAT_TEMPLATE = `
       </button>
       <span class="td-activity-sep" aria-hidden="true"></span>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="walk" data-intensity="low">
-        <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div>
+        <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al low" data-i18n="designer.what.intensity.low">Low</div>
       </button>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="hike" data-intensity="mod">
-        <div class="ai" aria-hidden="true">🏔️</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div>
+        <div class="ai" aria-hidden="true">🏔️</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
       </button>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="run" data-intensity="high">
-        <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.run">Run</div>
+        <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.run">Run</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
       </button>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="cycle" data-intensity="high">
-        <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div>
+        <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
       </button>
     </div>
   </div>
@@ -245,21 +241,23 @@ var WHO_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label">Trip Start</div>
         <div class="td-when-segments" role="group" aria-label="Quick start">
+          <button type="button" class="td-when-chip" data-start-segment="custom" aria-pressed="false">⚙️ CUSTOM</button>
+          <span class="td-activity-sep" aria-hidden="true"></span>
           <button type="button" class="td-when-chip" data-start-segment="now" aria-pressed="false">⚡ NOW</button>
           <button type="button" class="td-when-chip" data-start-segment="today" aria-pressed="false">☀️ TODAY</button>
           <button type="button" class="td-when-chip" data-start-segment="tomorrow" aria-pressed="false">🌅 TOMORROW</button>
           <button type="button" class="td-when-chip" data-start-segment="+2" aria-pressed="false">📅 +2d</button>
-          <button type="button" class="td-when-chip" data-start-segment="custom" aria-pressed="false">⚙️ CUSTOM</button>
         </div>
       </div>
       <div class="td-when-group">
         <div class="td-when-group-label">Trip Duration</div>
         <div class="td-when-segments" role="group" aria-label="Quick duration">
+          <button type="button" class="td-when-chip" data-duration-days="custom" aria-pressed="false">⚙️ CUSTOM</button>
+          <span class="td-activity-sep" aria-hidden="true"></span>
           <button type="button" class="td-when-chip" data-duration-days="0.25" aria-pressed="false">⚡ Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false">🥾 Day Trip</button>
           <button type="button" class="td-when-chip" data-duration-days="2" aria-pressed="false">⛺ Weekend</button>
           <button type="button" class="td-when-chip" data-duration-days="3" aria-pressed="false">🏔️ 3-Day</button>
-          <button type="button" class="td-when-chip" data-duration-days="custom" aria-pressed="false">⚙️ CUSTOM</button>
         </div>
       </div>          <div class="td-when-summary" data-open-timing>
   <span class="td-when-start" data-bind="when-start">—</span>
@@ -326,10 +324,28 @@ var WHO_TEMPLATE = `
     </header>
 
     <div class="td-picker-body">
-      <label class="td-field-label" for="td-panel-start">Start Date & Time</label>
-      <div class="td-datetime-wrap">
-        <span class="cal-ico">📅</span>
-        <input type="datetime-local" id="td-panel-start" class="td-form-input td-datetime-input">
+      <div class="td-timing-start">
+        <label class="td-field-label">Start Date</label>
+        <div class="td-datetime-wrap">
+          <span class="cal-ico">📅</span>
+          <input type="date" id="td-panel-start-date" class="td-form-input td-datetime-input">
+        </div>
+
+        <label class="td-field-label">Start Time</label>
+        <div class="td-time-chips" id="td-time-chips" role="radiogroup" aria-label="Start time">
+          <button type="button" class="td-time-chip" data-time="06:00" role="radio" aria-checked="false">🌅 Dawn</button>
+          <button type="button" class="td-time-chip active" data-time="08:00" role="radio" aria-checked="true">☀️ Morning</button>
+          <button type="button" class="td-time-chip" data-time="12:00" role="radio" aria-checked="false">🌞 Midday</button>
+          <button type="button" class="td-time-chip" data-time="15:00" role="radio" aria-checked="false">🌇 Afternoon</button>
+          <button type="button" class="td-time-chip" data-time="18:00" role="radio" aria-checked="false">🌆 Sunset</button>
+          <button type="button" class="td-time-chip td-time-custom" data-time="custom" role="radio" aria-checked="false">⌨️ Custom</button>
+        </div>
+        <div class="td-time-custom-wrap" id="td-time-custom-wrap" hidden>
+          <input type="time" id="td-panel-start-time" class="td-form-input td-datetime-input" step="900" value="08:00">
+        </div>
+
+        <!-- Hidden combined ISO input for backward JS compat -->
+        <input type="hidden" id="td-panel-start">
       </div>
 
       <div class="td-daylight-glance">
@@ -341,7 +357,8 @@ var WHO_TEMPLATE = `
         </div>
       </div>
 
-      <label class="td-field-label" for="td-panel-slider-range">Duration</label>
+      <div class="td-timing-duration">
+        <label class="td-field-label" for="td-panel-slider-range">Duration</label>
         <div class="td-slider-box">
           <div class="td-slider-row">
             <span class="td-duration-hero-val" id="td-panel-duration-val">4d</span>
@@ -362,11 +379,17 @@ var WHO_TEMPLATE = `
             <span class="tick" data-val="3">3d</span>
             <span class="tick" data-val="5">5d</span>
             <span class="tick" data-val="7">7d</span>
-            <span class="tick" data-val="14">14d</span>  </div>
-</div>
-</div>
-</div>
-</aside>
+            <span class="tick" data-val="14">14d</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="td-custom-pack-actions">
+      <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-timing-cancel">Cancel</button>
+      <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-timing-save">✓ Apply</button>
+    </footer>
+  </aside>
 `;
 
 
@@ -1658,14 +1681,19 @@ function globalMountTripDesignerView(canvasEl, props) {
   if (whoSection) {
     whoSection.style.display = adventureTeamPluginOn ? '' : 'none';
   }
-  if (!activitiesPluginOn && state) {
-    state.activity = 'hike';
-    state.intensity = tdIntensityFor('hike');
+  // Ensure one activity is always selected — default to 'walk'.
+  if (state && !state.activity) {
+    state.activity = 'walk';
+    state.intensity = tdIntensityFor('walk');
+  }
+  if (state && state.activity) {
     var activityOpts = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
-    activityOpts.forEach(function (opt) {
-      var act = opt.getAttribute('data-activity');
-      opt.setAttribute('aria-checked', String(act === 'hike'));
-    });
+    for (var ai = 0; ai < activityOpts.length; ai++) {
+      var act = activityOpts[ai].getAttribute('data-activity');
+      var isMatch = act === state.activity;
+      activityOpts[ai].setAttribute('aria-checked', isMatch ? 'true' : 'false');
+      activityOpts[ai].classList.toggle('active', isMatch);
+    }
   }
   if (!adventureTeamPluginOn && state) {
     state.crew = 'solo';
@@ -2048,12 +2076,10 @@ function tdRenderLocationPills(canvasEl, state) {
   if (!canvasEl || !state) return;
   var pillOrigin = canvasEl.querySelector('#td-pill-origin');
   var pillDest = canvasEl.querySelector('#td-pill-dest');
-  var originText = canvasEl.querySelector('#td-pill-origin-text');
-  var destText = canvasEl.querySelector('#td-pill-dest-text');
   var originInput = canvasEl.querySelector('#td-origin');
   var destInput = canvasEl.querySelector('#td-dest');
 
-  if (pillOrigin && originText && originInput) {
+  if (pillOrigin && originInput) {
     var val = state.origin || originInput.value || '';
     var display = '';
     if (state.originName && !tdLooksLikeCoords(state.originName)) display = state.originName;
@@ -2061,15 +2087,15 @@ function tdRenderLocationPills(canvasEl, state) {
     else if (val) display = 'My Location';  // coords only – show friendly fallback
 
     if (display && display.length > 0) {
-      originText.textContent = display.length > 28 ? display.substring(0, 27) + '…' : display;
+      originInput.value = display.length > 28 ? display.substring(0, 27) + '…' : display;
       pillOrigin.classList.add('filled');
     } else {
-      originText.textContent = 'Add your starting point';
+      originInput.value = '';
       pillOrigin.classList.remove('filled');
     }
   }
 
-  if (pillDest && destText && destInput) {
+  if (pillDest && destInput) {
     var dVal = state.destination || destInput.value || '';
     var dDisplay = '';
     if (state.destinationName && !tdLooksLikeCoords(state.destinationName)) dDisplay = state.destinationName;
@@ -2077,10 +2103,10 @@ function tdRenderLocationPills(canvasEl, state) {
     else if (dVal) dDisplay = 'Pinned location';  // coords only – show friendly fallback
 
     if (dDisplay && dDisplay.length > 0) {
-      destText.textContent = dDisplay.length > 28 ? dDisplay.substring(0, 27) + '…' : dDisplay;
+      destInput.value = dDisplay.length > 28 ? dDisplay.substring(0, 27) + '…' : dDisplay;
       pillDest.classList.add('filled');
     } else {
-      destText.textContent = 'Add a destination to compute route';
+      destInput.value = '';
       pillDest.classList.remove('filled');
     }
   }
@@ -2380,23 +2406,29 @@ function tdRenumberExtraDestinations(canvasEl) {
 }
 /* ── P2 — Extracted sub-handlers from tdWireWhere ──────────────── */
 function tdWireLocationPills(canvasEl) {
-  var pills = canvasEl.querySelectorAll('.td-location-pill[data-field]');
-  for (var i = 0; i < pills.length; i++) {
-    (function (pill) {
-      pill.addEventListener('click', function () {
-        var field = pill.getAttribute('data-field');
-        tdOpenLocationPicker(canvasEl, field);
-      });
-      pill.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          var field = pill.getAttribute('data-field');
-          tdOpenLocationPicker(canvasEl, field);
-        }
-      });
-    })(pills[i]);
+  if (!canvasEl) return;
+  // Wire input change events so typing a location name updates state.
+  var originInput = canvasEl.querySelector('#td-origin');
+  var destInput = canvasEl.querySelector('#td-dest');
+  if (originInput) {
+    originInput.addEventListener('input', function () {
+      var val = originInput.value.trim();
+      var state = tdGetState();
+      state.origin = val;
+      state.originName = val;
+      tdSetField(canvasEl, 'origin', val);
+    });
   }
-  // Render initial pill state from any pre-populated values.
+  if (destInput) {
+    destInput.addEventListener('input', function () {
+      var val = destInput.value.trim();
+      var state = tdGetState();
+      state.destination = val;
+      state.destinationName = val;
+      tdSetField(canvasEl, 'destination', val);
+    });
+  }
+  // Render initial state from any pre-populated values.
   tdRenderLocationPills(canvasEl, tdGetState());
 }
 
@@ -3041,7 +3073,7 @@ function tdSetStartSegment(canvasEl, segment) {
     state.startDate = tdStartISOForSegment(segment);
     tdSyncPanelFromState(canvasEl);
   } else {
-    tdOpenTimingPanel(canvasEl);
+    tdOpenTimingPanel(canvasEl, 'start');
     return;
   }
 
@@ -3120,16 +3152,31 @@ function tdRefreshDaylight(canvasEl) {
   if (durEl) durEl.textContent = hrs + 'h ' + mins + 'm';
 }
 
-function tdOpenTimingPanel(canvasEl) {
+function tdOpenTimingPanel(canvasEl, mode) {
   if (!canvasEl) return;
   tdSyncPanelFromState(canvasEl);
   tdRefreshDaylight(canvasEl);
   var panel = canvasEl.querySelector('#td-timing-panel');
   if (panel) {
+    // Clear any previous mode classes.
+    panel.classList.remove('mode-start', 'mode-duration');
+    // Apply the requested mode (show/hide sections via CSS).
+    if (mode === 'start') panel.classList.add('mode-start');
+    else if (mode === 'duration') panel.classList.add('mode-duration');
+
     panel.hidden = false;
     void panel.offsetWidth;
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
+
+    // Wire Save / Cancel buttons once.
+    if (!panel.dataset._tdTimingWired) {
+      panel.dataset._tdTimingWired = '1';
+      var saveBtn = panel.querySelector('#td-timing-save');
+      var cancelBtn = panel.querySelector('#td-timing-cancel');
+      if (saveBtn) saveBtn.addEventListener('click', function () { tdSaveTimingPanel(canvasEl); });
+      if (cancelBtn) cancelBtn.addEventListener('click', function () { tdCloseTimingPanel(canvasEl); });
+    }
   }
 }
 
@@ -3137,7 +3184,7 @@ function tdCloseTimingPanel(canvasEl) {
   if (!canvasEl) return;
   var panel = canvasEl.querySelector('#td-timing-panel');
   if (panel) {
-    panel.classList.remove('open');
+    panel.classList.remove('open', 'mode-start', 'mode-duration');
     panel.setAttribute('aria-hidden', 'true');
     setTimeout(function () {
       if (panel && !panel.classList.contains('open')) { panel.hidden = true; }
@@ -3145,11 +3192,97 @@ function tdCloseTimingPanel(canvasEl) {
   }
 }
 
+/**
+ * Save the timing panel — read date + duration from panel inputs,
+ * apply them to state, refresh the form, then close the panel.
+ */
+function tdSaveTimingPanel(canvasEl) {
+  if (!canvasEl) return;
+  var state = tdGetState();
+  var panel = canvasEl.querySelector('#td-timing-panel');
+  if (!panel) return;
+  var isStartMode = panel.classList.contains('mode-start');
+  var isDurationMode = panel.classList.contains('mode-duration');
+  var saveAll = !isStartMode && !isDurationMode;
+
+  // Read start date from the datetime-local input (start mode or full mode).
+  if (saveAll || isStartMode) {
+    var startInput = panel.querySelector('#td-panel-start');
+    if (startInput && startInput.value) {
+      tdSetField(canvasEl, 'startDate', startInput.value);
+      // Deactivate all preset start chips — user chose a custom date.
+      var startChips = canvasEl.querySelectorAll('[data-start-segment]');
+      for (var i = 0; i < startChips.length; i++) {
+        startChips[i].setAttribute('aria-pressed', 'false');
+      }
+      var customChip = canvasEl.querySelector('[data-start-segment="custom"]');
+      if (customChip) customChip.setAttribute('aria-pressed', 'true');
+    }
+  }
+
+  // Read duration from the slider (duration mode or full mode).
+  if (saveAll || isDurationMode) {
+    var durSlider = panel.querySelector('#td-panel-slider-range');
+    if (durSlider) {
+      var dur = parseFloat(durSlider.value);
+      if (!isNaN(dur) && dur >= DURATION_MIN) {
+        tdSetDuration(canvasEl, dur);
+      }
+    }
+  }
+
+  // Refresh the form and close.
+  tdRefreshCompletion(canvasEl, state);
+  tdRefreshWhenSummary(canvasEl);
+  tdScheduleInspectorRefresh(canvasEl);
+  tdCloseTimingPanel(canvasEl);
+}
+
 function tdSyncPanelFromState(canvasEl) {
   if (!canvasEl) return;
   var state = tdGetState();
+  // Sync split date + time inputs from state ISO string.
   var startInput = canvasEl.querySelector('#td-panel-start');
-  if (startInput && state.startDate) startInput.value = state.startDate;
+  var dateInput = canvasEl.querySelector('#td-panel-start-date');
+  var timeInput = canvasEl.querySelector('#td-panel-start-time');
+  var timeChips = canvasEl.querySelectorAll('#td-time-chips .td-time-chip');
+  if (state.startDate) {
+    // ISO string like "2026-07-24T08:00" or "2026-07-24T06:00:00"
+    var parts = state.startDate.split('T');
+    var dateVal = parts[0] || '';
+    var timeVal = parts[1] ? parts[1].substring(0, 5) : '08:00';
+    if (dateInput) dateInput.value = dateVal;
+    if (startInput) startInput.value = state.startDate;
+    // Activate the matching time chip or custom.
+    var matched = false;
+    for (var t = 0; t < timeChips.length; t++) {
+      var chipTime = timeChips[t].getAttribute('data-time');
+      var isMatch = chipTime === timeVal;
+      timeChips[t].setAttribute('aria-checked', isMatch ? 'true' : 'false');
+      timeChips[t].classList.toggle('active', isMatch);
+      if (isMatch) matched = true;
+    }
+    // Show custom time input if no preset matches.
+    var customWrap = canvasEl.querySelector('#td-time-custom-wrap');
+    if (customWrap) {
+      if (matched) {
+        customWrap.hidden = true;
+      } else {
+        customWrap.hidden = false;
+        if (timeInput) timeInput.value = timeVal;
+      }
+    }
+  } else {
+    if (dateInput) dateInput.value = '';
+    if (startInput) startInput.value = '';
+    // Reset to default Morning chip.
+    for (var t2 = 0; t2 < timeChips.length; t2++) {
+      timeChips[t2].setAttribute('aria-checked', timeChips[t2].getAttribute('data-time') === '08:00' ? 'true' : 'false');
+      timeChips[t2].classList.toggle('active', timeChips[t2].getAttribute('data-time') === '08:00');
+    }
+    var cw = canvasEl.querySelector('#td-time-custom-wrap');
+    if (cw) cw.hidden = true;
+  }
 
   var valEl = canvasEl.querySelector('#td-panel-duration-val');
   var lblEl = canvasEl.querySelector('#td-panel-duration-lbl');
@@ -3206,7 +3339,13 @@ function tdWireTimingPanel(canvasEl) {
 
   function applyDateSegment(seg) {
     var iso = tdStartISOForSegment(seg);
+    // Update the hidden combined input + visible split inputs.
     if (startInput) startInput.value = iso;
+    var dateInput = canvasEl.querySelector('#td-panel-start-date');
+    if (dateInput && iso) {
+      var dParts = iso.split('T');
+      dateInput.value = dParts[0] || '';
+    }
     var state = tdGetState();
     state.startDate = iso;
     tdRefreshWhenSummary(canvasEl);
@@ -3244,15 +3383,77 @@ function tdWireTimingPanel(canvasEl) {
     chevron.addEventListener('click', function () { tdOpenTimingPanel(canvasEl); });
   }
 
-  if (startInput) {
-    startInput.addEventListener('change', function () {
-      var state = tdGetState();
-      state.startDate = startInput.value;
-      tdRefreshWhenSummary(canvasEl);
-      tdRefreshDaylight(canvasEl);
-      tdRefreshCompletion(canvasEl, state);
-      tdScheduleInspectorRefresh(canvasEl);
-      tdSetStartSegment(canvasEl, 'custom');
+  // Helper: combine date + time into ISO string, update state and hidden input.
+  function tdSyncDateInputs() {
+    var dateInput = canvasEl.querySelector('#td-panel-start-date');
+    var timeInput = canvasEl.querySelector('#td-panel-start-time');
+    var activeChip = canvasEl.querySelector('#td-time-chips .td-time-chip[aria-checked="true"]');
+    if (!startInput || !dateInput) return;
+    var dateVal = dateInput.value;
+    if (!dateVal) { startInput.value = ''; return; }
+    var timeVal = activeChip ? activeChip.getAttribute('data-time') : '08:00';
+    if (timeVal === 'custom' || !timeVal) timeVal = timeInput ? timeInput.value : '08:00';
+    if (!timeVal) timeVal = '08:00';
+    var iso = dateVal + 'T' + timeVal + ':00';
+    if (startInput) startInput.value = iso;
+    var state = tdGetState();
+    state.startDate = iso;
+    tdRefreshWhenSummary(canvasEl);
+    tdRefreshDaylight(canvasEl);
+    tdRefreshCompletion(canvasEl, state);
+    tdScheduleInspectorRefresh(canvasEl);
+    tdSetStartSegment(canvasEl, 'custom');
+  }
+
+  // Wire the date input change.
+  var dateInput = canvasEl.querySelector('#td-panel-start-date');
+  if (dateInput) {
+    dateInput.addEventListener('change', tdSyncDateInputs);
+  }
+
+  // Wire time chips.
+  var timeChips = canvasEl.querySelectorAll('#td-time-chips .td-time-chip');
+  for (var tc = 0; tc < timeChips.length; tc++) {
+    (function (chip) {
+      chip.addEventListener('click', function () {
+        // Deactivate all chips.
+        for (var tci = 0; tci < timeChips.length; tci++) {
+          timeChips[tci].setAttribute('aria-checked', 'false');
+          timeChips[tci].classList.remove('active');
+        }
+        // Activate clicked chip.
+        chip.setAttribute('aria-checked', 'true');
+        chip.classList.add('active');
+        // Show/hide custom time input.
+        var customWrap = canvasEl.querySelector('#td-time-custom-wrap');
+        var timeInput = canvasEl.querySelector('#td-panel-start-time');
+        if (chip.classList.contains('td-time-custom')) {
+          if (customWrap) customWrap.hidden = false;
+          if (timeInput) timeInput.focus();
+        } else {
+          if (customWrap) customWrap.hidden = true;
+        }
+        // Sync the combined input.
+        if (typeof tdSyncDateInputs === 'function') tdSyncDateInputs();
+      });
+    })(timeChips[tc]);
+  }
+
+  // Wire the custom time input change.
+  var timeInput = canvasEl.querySelector('#td-panel-start-time');
+  if (timeInput) {
+    timeInput.addEventListener('change', function () {
+      // Ensure Custom chip is active when manual time is entered.
+      for (var tci = 0; tci < timeChips.length; tci++) {
+        timeChips[tci].setAttribute('aria-checked', 'false');
+        timeChips[tci].classList.remove('active');
+      }
+      var customChip = canvasEl.querySelector('#td-time-chips .td-time-custom');
+      if (customChip) {
+        customChip.setAttribute('aria-checked', 'true');
+        customChip.classList.add('active');
+      }
+      tdSyncDateInputs();
     });
   }
 
@@ -3355,7 +3556,7 @@ function tdWireWhen(canvasEl) {
         var daysAttr = btn.getAttribute('data-duration-days');
         if (daysAttr === 'custom') {
           btn.setAttribute('aria-pressed', 'true');
-          tdOpenTimingPanel(canvasEl);
+          tdOpenTimingPanel(canvasEl, 'duration');
           return;
         }
         var days = parseFloat(daysAttr);
@@ -3850,15 +4051,29 @@ function tdAutoGenerateTripName(canvasEl, state) {
     var customIntensity = tdIntensityFor(state);
     var intensityAdj = { low: 'Casual', mod: 'Adventure', high: 'Intensive' };
     actInfo = { adj: intensityAdj[customIntensity] || 'Custom', name: 'Activity' };
-  }
+  }   // Location — prefer the human-readable name from reverse geocoding,
+   // fall back to origin/destination raw value, but filter out coordinate-looking
+   // strings and generic placeholders.
+   var loc = '';
+   var originName = state.originName || '';
+   var destName = state.destinationName || '';
+   var originRaw = state.origin || '';
+   var destRaw = state.destination || '';
 
-  // Location — use origin or destination (first part before comma)
-  // Filter out generic "My Location" placeholder to avoid awkward names
-  var loc = state.origin || state.destination || '';
-  if (loc === 'My Location' || loc === 'My Location, ' || loc === 'Current Location') {
-    loc = '';
-  }
-  var locShort = loc.split(',')[0].trim();
+   // Best effort: use the first named location available.
+   if (originName && !tdLooksLikeCoords(originName)) {
+     loc = originName;
+   } else if (destName && !tdLooksLikeCoords(destName)) {
+     loc = destName;
+   } else if (originRaw && !tdLooksLikeCoords(originRaw) && originRaw !== 'My Location' && originRaw !== 'Current Location') {
+     loc = originRaw;
+   } else if (destRaw && !tdLooksLikeCoords(destRaw) && destRaw !== 'My Location' && destRaw !== 'Current Location') {
+     loc = destRaw;
+   }
+   // Extract first segment before comma/colon/dash for a clean short name.
+   var locShort = loc ? loc.split(/[,:;\-–—]/)[0].trim() : '';
+   // If locShort still looks like a number (raw lat/lon), discard it.
+   if (locShort && /^-?\d+\.?\d*$/.test(locShort)) locShort = '';
 
   // Duration label
   var durLabel = '';
@@ -3872,29 +4087,28 @@ function tdAutoGenerateTripName(canvasEl, state) {
     } else {
       durLabel = 'Expedition';
     }
-  }
-
-  // Build name from available signals
-  // Priority: location + activity > location + duration > activity + duration > activity
-  if (locShort && actInfo) {
-    // "Yosemite Hike" or "Central Park Trail Run"
-    var actName = (actInfo.adj + ' ' + actInfo.name).trim();
-    parts.push(locShort, actName);
-  } else if (locShort && durLabel) {
-    // "Yosemite Weekend"
-    parts.push(locShort, durLabel);
-  } else if (actInfo && durLabel) {
-    // "Hike Expedition"
-    parts.push(actInfo.name, durLabel);
-  } else if (actInfo) {
-    parts.push(actInfo.adj, actInfo.name);
-  } else if (locShort) {
-    parts.push(locShort, 'Adventure');
-  } else if (durLabel) {
-    parts.push(durLabel);
-  } else {
-    parts.push('My', 'Adventure');
-  }
+  }   // Build name from available signals — prefer natural language patterns.
+   // Priority: "{adj} {activity} in {location}" > "{duration} in {location}" >
+   //            "{adj} {activity} {duration}" > "{adj} {activity}" > fallbacks
+   if (locShort && actInfo) {
+     // "Scenic Hike in Yosemite" or "Casual Activity in Ciudad Real"
+     var actName = (actInfo.adj + ' ' + actInfo.name).trim();
+     parts.push(actName, 'in', locShort);
+   } else if (locShort && durLabel) {
+     // "Weekend in Yosemite"
+     parts.push(durLabel, 'in', locShort);
+   } else if (actInfo && durLabel) {
+     // "Hike Day Trip"
+     parts.push(actInfo.name, durLabel);
+   } else if (actInfo) {
+     parts.push(actInfo.adj, actInfo.name);
+   } else if (locShort) {
+     parts.push(locShort, 'Adventure');
+   } else if (durLabel) {
+     parts.push(durLabel);
+   } else {
+     parts.push('My', 'Adventure');
+   }
 
   var generatedName = parts.join(' ');
   // Cap at 60 chars (matches maxlength on the input)
@@ -4439,12 +4653,27 @@ function tdRefreshTripSummary(rootEl, state) {
     var destLon = state.destinationLon;
     if (typeof originLat !== 'number' || typeof originLon !== 'number'
         || typeof destLat !== 'number' || typeof destLon !== 'number') {
-      // Try parsing from string values.
-      if (state.origin && typeof state.origin === 'string') {
+      // Try originObj / destinationObj first (set when place names are resolved).
+      if (typeof originLat !== 'number') {
+        var originObj = state.originObj;
+        if (originObj && typeof originObj.lat === 'number' && typeof originObj.lon === 'number') {
+          originLat = originObj.lat;
+          originLon = originObj.lon;
+        }
+      }
+      if (typeof destLat !== 'number') {
+        var destObj = state.destinationObj;
+        if (destObj && typeof destObj.lat === 'number' && typeof destObj.lon === 'number') {
+          destLat = destObj.lat;
+          destLon = destObj.lon;
+        }
+      }
+      // Fallback: parse from raw coordinate strings.
+      if (typeof originLat !== 'number' && state.origin && typeof state.origin === 'string') {
         var om = state.origin.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
         if (om) { originLat = parseFloat(om[1]); originLon = parseFloat(om[2]); }
       }
-      if (state.destination && typeof state.destination === 'string') {
+      if (typeof destLat !== 'number' && state.destination && typeof state.destination === 'string') {
         var dm = state.destination.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
         if (dm) { destLat = parseFloat(dm[1]); destLon = parseFloat(dm[2]); }
       }

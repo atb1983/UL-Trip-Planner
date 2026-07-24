@@ -286,7 +286,7 @@ function _celestialPanelBuildBodyHtml(props) {
     +     '<button type="button" class="btn cel-view-btn active" id="cel-btn-grid" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;">🧩 Grid</button>'
     +     '<button type="button" class="btn cel-view-btn" id="cel-btn-table" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">📋 Table</button>'
     +     '<button type="button" class="btn" id="cel-btn-group" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">📂 Group</button>'
-    +     '<button type="button" class="btn" id="cel-btn-calendar" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;">📅 Add to Calendar</button>'
+    +     '<button type="button" class="btn" id="cel-btn-calendar" style="padding:5px 10px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;flex-shrink:0;">📅 Export</button>'
     +     '<button type="button" class="btn" id="cel-panel-sync-btn" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">🔄 Refresh</button>'
     +   '</div>'
     + '</div>';
@@ -380,7 +380,7 @@ function _openCelestialEventDetail(eventObj) {
     +   '<p><strong style="color:var(--text-primary,#f8fafc)">Dark-Sky Recommendation:</strong> Best viewed in Bortle 1–4 zones away from city light pollution. Peak viewing between midnight and twilight.</p>'
     +   (eventObj.zhr ? '<p><strong style="color:var(--text-primary,#f8fafc)">Zenithal Hourly Rate (ZHR):</strong> Approx. ' + eventObj.zhr + ' meteors per hour at peak under clear skies.</p>' : '')
     + '</div>'
-    + '<button type="button" id="cel-detail-add-cal" style="width:100%;margin-top:20px;padding:12px;border-radius:var(--radius-sm,8px);background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;">📅 Export to Calendar (.ics)</button>'
+    + '<button type="button" id="cel-detail-add-cal" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" style="width:100%;margin-top:20px;padding:12px;border-radius:var(--radius-sm,8px);background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;">📅 Export to Calendar (.ics)</button>'
     + '</div>';
 
   if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
@@ -417,6 +417,10 @@ function _exportCelestialICS(events) {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+}
+
+if (typeof window !== 'undefined') {
+  window._exportCelestialICS = _exportCelestialICS;
 }
 
 /**
@@ -508,6 +512,22 @@ function celestialPanelMount(slotEl, props) {
   if (calBtn) {
     calBtn.addEventListener('click', function () {
       _exportCelestialICS(events);
+    });
+  }
+
+  // Wire detail subpanel calendar button
+  var detailCalBtn = slotEl.querySelector('#cel-detail-add-cal');
+  if (detailCalBtn) {
+    detailCalBtn.addEventListener('click', function () {
+      var name = detailCalBtn.getAttribute('data-event-name');
+      var type = detailCalBtn.getAttribute('data-event-type');
+      var dateTs = detailCalBtn.getAttribute('data-event-date');
+      var evObj = {
+        name: name || 'Celestial Event',
+        type: type || 'meteor',
+        date: dateTs ? new Date(parseInt(dateTs, 10)) : new Date()
+      };
+      _exportCelestialICS([evObj]);
     });
   }
 
