@@ -470,8 +470,8 @@ var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
 // `.td-insp-summary-row` styles, but mounts in the canvas where the
 // user sees it without depending on the shell-inspector slot firing.
 // Row classes (.incomplete default; JS flips to .complete per row as
-// the form fills), data-attrs (data-field for completion bookkeeping,
-// data-bind="canvas-summary-*" for inline value writes), and i18n hooks
+// the form fills), data-attrs (data-field for completion bookkeeping),
+// and i18n hooks
 
 // Environment preview card — sunlight, temperature, and conditions at a glance.
 // Mounts in .td-canvas-side between the Trip Summary and Map Preview cards.
@@ -672,15 +672,15 @@ var CREW_PACK_PANEL_TEMPLATE = `
 </aside>
 `;
 
-var TRIPDESIGNER_TEMPLATE =
-  '<div class="tripdesigner-view" id="tripdesigner-view">' +
-    '<div class="canvas-head"><h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>'
-    + '<div class="canvas-tools" id="td-canvas-tools">'
-    + '</div></div>' +
-    HEADER_TEMPLATE +
-    PRESETS_BANNER_TEMPLATE +
-    '<div class="td-canvas-grid">' +
-      '<div class="td-canvas-forms">' +
+var    TRIPDESIGNER_TEMPLATE =
+      '<div class="tripdesigner-view" id="tripdesigner-view">' +
+        '<div class="canvas-head"><h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>'
+        + '<div class="canvas-tools" id="td-canvas-tools">'
+        + '</div></div>' +
+        HEADER_TEMPLATE +
+        '<div class="td-canvas-grid">' +
+          PRESETS_BANNER_TEMPLATE +
+          '<div class="td-canvas-forms">' +
         WHERE_TEMPLATE +
         WHAT_TEMPLATE +
         WHO_TEMPLATE +
@@ -1739,8 +1739,8 @@ function globalMountTripDesignerView(canvasEl, props) {
       }
     }
 
-    // Canvas-side mirror of the trip summary
-    tdRefreshCanvasSummary(canvasEl);
+    // Refresh inspector (handles canvas-side map + env preview)
+    tdScheduleInspectorRefresh(canvasEl);
   }, 0);
 }
 
@@ -3941,18 +3941,12 @@ function tdInspectorOpen() {
   if (insp.isOpen) return; // already open
   insp.setContent(TD_INSPECTOR_TEMPLATE);
   insp.open();
-  // Hide the canvas-side summary card when inspector is open.
-  var canvasSummary = document.getElementById('td-canvas-summary');
-  if (canvasSummary) { canvasSummary.style.display = 'none'; }
 }
 
 /** Close the inspector panel. */
 function tdInspectorClose() {
   if (typeof window === 'undefined' || !window.globalRightInspector) return;
   window.globalRightInspector.close();
-  // Restore the canvas-side summary card when inspector closes.
-  var canvasSummary = document.getElementById('td-canvas-summary');
-  if (canvasSummary) { canvasSummary.style.display = ''; }
 }
 
 /** Schedule a debounced inspector refresh. Called from every form-change point. */
@@ -3960,11 +3954,11 @@ function tdScheduleInspectorRefresh(canvasEl) {
   if (_tdInspectorTimer) clearTimeout(_tdInspectorTimer);
   _tdInspectorTimer = setTimeout(function () {
     _tdInspectorTimer = null;
-    // Canvas-side mirror — fires alongside the inspector refresh so users
-    // see the trip summary update on the canvas-side card regardless of
-    // whether the shell-inspector slot is mounted.
-    tdRefreshCanvasSummary(canvasEl);
-    tdRefreshTripPreview(canvasEl, tdGetState());
+    var state = tdGetState();
+    tdTryInitLeafletMap(canvasEl, state);
+    tdRefreshCanvasMapPreview(canvasEl, state);
+    tdRefreshEnvironmentPreview(canvasEl, state);
+    tdRefreshTripPreview(canvasEl, state);
   }, INSPECTOR_DEBOUNCE_MS);
 }
 
@@ -3992,99 +3986,6 @@ function tdRefreshCanvasMapPreview(canvasEl, state) {
     if (coords) coords.textContent = '—';
     if (hint) hint.textContent = 'Set your origin to see your trip on the map.';
   }
-}
-
-/**
- * PR-TD.4: Update the readiness ring conic-gradient in the canvas-side
- * Trip Summary card. Sets --ring-pct and --ring-color CSS variables
- * on the .td-ring element based on required-field completion.
- *
- * Ring color thresholds matching mockup:
- *   0%     → gray (#64748b)
- *   1-49%  → amber (#f59e0b)
- *   50-84% → blue (#3b82f6)
- *   85-99% → green (#10b981)
- *   100%   → green (#10b981) with stronger glow
- */
-function tdRefreshReadinessRing(canvasEl, state) {
-  if (!canvasEl || !state) return;
-  // Query via canvasEl (not ring) — mock DOM in tests has no querySelector on child nodes.
-  var ring = canvasEl.querySelector('#td-readiness-ring');
-  if (!ring) return;
-  var ringEl = canvasEl.querySelector('#td-readiness-ring .td-ring');
-  var countEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-count"]');
-  var labelEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-label"]');
-  var leadEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-lead"]');
-  var subEl = canvasEl.querySelector('#td-readiness-ring [data-bind="canvas-ring-sub"]');
-
-  var total = tdGetActiveRequiredFields().length; // dynamic
-  var complete = tdRequiredComplete(state);
-  var pct = Math.round((complete / total) * 100);
-
-  // Determine color based on completion thresholds.
-  // Resolve locale-aware lead/sub text from i18n dict (fallback to English).
-  var locale = (typeof window !== 'undefined' && window.__tripDesignerLocale) || 'en';
-  function tdRingTxt(key) {
-    try {
-      if (window.i18nDict && window.i18nDict[key]) {
-        var d = window.i18nDict[key];
-        return d[locale] || d.en || '';
-      }
-    } catch (_) {}
-    return '';
-  }
-  var color, lead, sub, leadColor;
-  if (pct >= 100) {
-    color = '#10b981'; lead = tdRingTxt('designer.ring.lead.allSet'); sub = tdRingTxt('designer.ring.sub.allSet'); leadColor = 'var(--td-success)';
-  } else if (pct >= 83) {
-    color = '#10b981'; lead = tdRingTxt('designer.ring.lead.almostReady'); sub = tdRingTxt('designer.ring.sub.almostReady'); leadColor = 'var(--td-success)';
-  } else if (pct >= 50) {
-    color = '#3b82f6'; lead = tdRingTxt('designer.ring.lead.halfway'); sub = tdRingTxt('designer.ring.sub.halfway'); leadColor = 'var(--td-accent-blue)';
-  } else if (pct >= 1) {
-    color = '#f59e0b'; lead = tdRingTxt('designer.ring.lead.started'); sub = tdRingTxt('designer.ring.sub.started'); leadColor = 'var(--td-warning)';
-  } else {
-    color = '#64748b'; lead = tdRingTxt('designer.ring.lead.getStarted'); sub = tdRingTxt('designer.ring.sub.getStarted'); leadColor = 'var(--td-text-tertiary)';
-  }
-
-  if (ringEl) {
-    ringEl.style.setProperty('--ring-pct', String(pct));
-    ringEl.style.setProperty('--ring-color', color);
-    ringEl.style.filter = pct >= 100
-      ? 'drop-shadow(0 0 14px rgba(16,185,129,0.5))'
-      : 'drop-shadow(0 0 10px rgba(100,116,139,0.3))';
-  }
-  if (countEl) countEl.textContent = String(complete);
-  if (labelEl) labelEl.textContent = '/ ' + total + ' set';
-  if (leadEl) { leadEl.textContent = lead; leadEl.style.color = leadColor; }
-  if (subEl) subEl.textContent = sub;
-}
-
-/**
- * Refresh the canvas-side Trip Summary card (TRIP_SUMMARY_CANVAS_PLACEHOLDER).
- * No-op when the canvas surface is absent (sandboxed / pre-mount case).
- * Called from globalMountTripDesignerView on initial render + from
- * tdScheduleInspectorRefresh on every debounced state change.
- */
-function tdRefreshCanvasSummary(canvasEl) {
-  if (!canvasEl) return;
-  if (typeof canvasEl.querySelector !== 'function') return;
-  // Hide canvas-side summary when the inspector panel is open.
-  var canvasSummary = canvasEl.querySelector('#td-canvas-summary');
-  if (canvasSummary) {
-    var inspOpen = (typeof window !== 'undefined' && window.globalRightInspector && window.globalRightInspector.isOpen);
-    canvasSummary.style.display = inspOpen ? 'none' : '';
-  }
-  if (!canvasSummary) return;
-  var state = tdGetState();
-  tdRefreshTripSummary(canvasEl, state, 'canvas-summary-');
-  // PR-TD.4: update readiness ring conic-gradient from completion state.
-  tdRefreshReadinessRing(canvasEl, state);
-  // T.8/T.9: init real Leaflet map in the canvas-side map preview.
-  tdTryInitLeafletMap(canvasEl, state);
-  // PR-TD.2: update canvas-side map preview (pin, pill, coords, hint).
-  tdRefreshCanvasMapPreview(canvasEl, state);
-  // Update environment preview (sunlight, temp) when start date or location changes.
-  tdRefreshEnvironmentPreview(canvasEl, state);
 }
 
 /**
@@ -4158,9 +4059,6 @@ function tdWireSummaryRowClicks(canvasEl) {
       })(rowList[i]);
     }
   };
-
-  // Canvas-side Trip Summary (sidebar card).
-  wireRows(canvasEl.querySelectorAll('#td-canvas-summary .td-insp-summary-row[data-field]'));
 
   // Inspector-side Trip Summary (right panel).
   if (typeof document !== 'undefined') {
@@ -4279,13 +4177,11 @@ function tdRefreshInspector(canvasEl) {
   // Trip Summary — refresh every row on the inspector-side root (using
   // the 'insp-sum-' prefix that SUMMARY_TEMPLATE uses for its data-bind
   // selectors). The canvas-side mirror is updated separately via
-  // tdRefreshCanvasSummary(canvasEl) — called from the same debounced
+  // tdRefreshInspector — called from the same debounced
   // path AND on mount, so it works in test sandboxes where the
   // inspector slot isn't mounted.
   if (inspRoot) {
-    tdRefreshTripSummary(inspRoot, state, 'insp-sum-');
-    // Summary counter pill is already set inside tdRefreshTripSummary
-    // (which computes the same counter via the prefix-derived key).
+    tdRefreshTripSummary(inspRoot, state);
   }
 
   // NOTE: canvas-side mirror is NOT called here because this function
@@ -4342,29 +4238,19 @@ function tdRefreshInspector(canvasEl) {
   tdInspRefreshWeight(inspRoot, state);
 }
 /**
- * Refresh every trip-summary row in a given DOM root using a configurable
- * data-bind prefix. Mirrors the inspector-side SUMMARY_TEMPLATE rows onto
- * the canvas-side TRIP_SUMMARY_CANVAS_PLACEHOLDER so both surfaces show the
- * same live values as the user fills the form. The per-field formatter is
- * shared so both roots render identical text.
- *
- * Supported prefixes:
- *   - 'insp-sum-'        — inspector-side SUMMARY_TEMPLATE (hidden when
- *                          #shell-inspector width:0; visible after open())
- *   - 'canvas-summary-'  — canvas-side TRIP_SUMMARY_CANVAS_PLACEHOLDER
- *                          (always visible next to the 4 form sections)
+ * Refresh every trip-summary row in the inspector-side SUMMARY_TEMPLATE.
+ * The per-field formatter is shared so both roots render identical text.
  *
  * Each row uses `data-field` for completion accounting and
- * `[data-bind="<prefix><field>"]` for the value text. Flips the parent
+ * `[data-bind="insp-sum-<field>"]` for the value text. Flips the parent
  * `.td-insp-summary-row` class between `.complete` and `.incomplete` so the
  * green/dashed-border styling matches the live state.
- *
- * @param {Element} rootEl   - either #shell-inspector or #shell-canvas wrapper
- * @param {object}  state    - current __tripDesignerState snapshot
- * @param {string}  prefix   - 'insp-sum-' for inspector, 'canvas-summary-' for canvas
- */
-function tdRefreshTripSummary(rootEl, state, prefix) {
-  if (!rootEl || !state || !prefix) return;
+  *
+  * @param {Element} rootEl   - #shell-inspector wrapper
+  * @param {object}  state    - current __tripDesignerState snapshot
+  */
+function tdRefreshTripSummary(rootEl, state) {
+  if (!rootEl || !state) return;
   var filled = {
     origin: !!state.origin,
     destination: !!state.destination,
@@ -4475,6 +4361,7 @@ function tdRefreshTripSummary(rootEl, state, prefix) {
     { key: 'duration',    val: fmtDuration(),                      optional: false },
     { key: 'forecast',    val: fmtForecast(),                      optional: false },
   ];
+  var prefix = 'insp-sum-';
   for (var i = 0; i < fields.length; i++) {
     var field = fields[i];
     if (hiddenFields.indexOf(field.key) !== -1) {
@@ -4497,8 +4384,7 @@ function tdRefreshTripSummary(rootEl, state, prefix) {
     el.textContent = text;
   }
   // Counter pill at the top of the summary card.
-  var counterKey = prefix === 'insp-sum-' ? 'insp-summary-counter' : 'canvas-summary-counter';
-  var counterEl = rootEl.querySelector('[data-bind="' + counterKey + '"]');
+  var counterEl = rootEl.querySelector('[data-bind="insp-summary-counter"]');
   if (counterEl) {
     var done = tdRequiredComplete(state);
     var totalReq = tdGetActiveRequiredFields().length;
@@ -4960,7 +4846,7 @@ function resetDraft(canvasEl) {
   }
   var st = typeof tdGetState === 'function' ? tdGetState() : null;
   if (st && typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, st);
-  if (typeof tdRefreshCanvasSummary === 'function') tdRefreshCanvasSummary(canvasEl);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
   if (typeof tdApplyI18n === 'function') tdApplyI18n(canvasEl);
   if (typeof window !== 'undefined') {
     window.__tdIsMounted = true;

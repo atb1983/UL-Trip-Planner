@@ -4,7 +4,7 @@
 
 > **Note:** This section is generic boilerplate from the original AGENTS.md template (reformatted to clean markdown after a copy-paste artefact). The project-specific rules live in the `## CRITICAL — Never edit files under public/` section below.
 
-## 1. Introduction & The Monolithic Single-File Misconception
+## 1. Introduction & The Monolithic Single-File Misconption
 
 In modern web development, putting all technical layers — HTML markup, CSS styling, Internationalization (i18n) data, Theme configuration, Area layouts, and JavaScript logic — into a single file is strongly discouraged for production systems. While some generation environments claim this maximizes speed by reducing network request overhead, it introduces severe bottlenecks in caching efficiency, scale, maintenance, and crawl budgeting.
 
@@ -130,7 +130,7 @@ grep -c '<your-edit-marker>' public/index.html # confirm the change landed
 state-machine walker that is **blind to string contexts**. When a `https://` URL is
 on the same line as a `<` element (e.g., the footer bmc.badge on Landing.html line 2216),
 the pre-processor treats the `//` as a JS line comment, enters `jsLine` mode, and
-escapes all subsequent `<` to `&lt;` until the next newline. The browser then renders
+escapes all subsequent `<` to `<` until the next newline. The browser then renders
 the literal escaped text instead of the element.**Workaround:** Break the line so the `https://` URL and the `<` element are on separate
 lines. The systemic fix (making the walker track string contexts via a proper parser)
 is deferred — see ARCHITECTURE.md §17.6 for the bug context.
@@ -316,10 +316,82 @@ zoom is scaled up to 200% within browser settings.
 * [ ] Reduced Motion Respect: Autoplay animations, video clips, and complex parallax
 transitions automatically disabled using the @media (prefers-reduced-motion: reduce) media
 query.
+
+---
+
+### 7. UI/UX Code Quality Standards (Mandatory for AI Agents)
+
+**Enforcement Strategy:** This project uses AI agents for code generation. Traditional
+linting tools (ESLint auto-fix, IDE extensions) are NOT useful because AI agents generate
+code in bulk without human save/commit hooks. **The enforcement mechanism is:**
+post-generation audit scripts + self-correction loops.
+
+#### ABSOLUTE PROHIBITIONS
+
+* [ ] **NO inline styles** — Ever. Use CSS classes from `_primitives.css` or component
+scoped styles. Exception: `data-bind` attributes allowed.
+* [ ] **NO prompt/confirm/alert** — These are banned. Use `ulForm()`, custom modals, or
+toast notifications.
+* [ ] **NO files over 1000 lines** — Split into modules: `state/`, `components/`,
+`services/`, `utils/`. God files are unmaintainable.
+* [ ] **NO hardcoded colors** — Use design tokens: `var(--accent)`, `var(--success)`,
+`var(--critical)`. Never `#3498db`, `#2ecc71`, `#f1c40f`.
+* [ ] **NO global window pollution** — Use module exports. Exceptions: `window.API`,
+`window.i18nDict`, `window.global*` (documented globals only).
+
+#### MANDATORY PATTERNS
+
+* [ ] **Forms must use `ulForm()`** — All forms use the UL Form Pattern helper with
+built-in validation, loading states, and feedback. See `form_patterns_and_standards.md`.
+* [ ] **Async data uses `ulAsyncState()`** — All data-fetching UI shows loading, empty,
+and error states. No blank screens during fetches.
+* [ ] **Buttons use `.ul-btn` classes** — From `_primitives.css`. Don't reinvent buttons.
+* [ ] **Cards use `.ul-card` class** — From `_primitives.css`. Don't invent card styles.
+* [ ] **Accessibility required** — All clickable elements need `tabindex` + `keydown`
+handlers. Icon-only buttons need `aria-label`. Focus rings use `:focus-visible`.
+
+#### AI AGENT WORKFLOW (MANDATORY)
+
+Before outputting ANY UI code, AI agents MUST:
+
+1. **READ** `proposal/form_patterns_and_standards.md` (this is required reading)
+2. **GENERATE** code using `.ul-*` classes, `ulForm()`, `ulAsyncState()`
+3. **VALIDATE** by running: `node scripts/ai-validate.mjs [file-you-wrote]`
+4. **CHECK** exit code:
+   - Exit 0 → Code is clean, proceed
+   - Exit 1 → Read violations, fix them, retry validation
+5. **REPEAT** until validation passes
+
+**Golden Rule:** If you're about to write `style=""` or `prompt()`, STOP.
+There's always a better pattern. Use it.
+
+#### VALIDATION SCRIPT
+
+```bash
+# Run after generating ANY UI code
+node scripts/ai-validate.mjs src/panels/YourNewPanel.mjs
+
+# Run full audit suite
+npm run audit:all
+```
+
+If validation fails, the output tells you:
+- Which rule was violated
+- File and line count
+- How to fix it
+
+**Fix the violations and re-run. No exceptions.**
+
+#### REFERENCE FILES (AI must read these)
+
+* `proposal/form_patterns_and_standards.md` — Complete pattern library (PRIMARY)
+* `src/styles/styles/_primitives.css` — Available CSS classes
+* `proposal/ai_agent_enforcement_strategy.md` — Enforcement details
+
 ---
 ## AI Generation Prompting Standards & Constraints
 
-7
+8
 
 ### 1. Source Code Architecture (Dev Environment)
 * [ ] Enforce Separation of Concerns: Output separate, isolated code blocks for HTML, CSS,
@@ -342,6 +414,7 @@ explicit relative paths.
 fetch locale data via isolated asynchronously loaded JSON structures.
 * [ ] Layout Shift Prevention: Enforce explicit width/height dimensions for media and the
 use of font-display: swap in style declarations.
+
 ---
 ## Self-check before commit
 Before declaring work done, run through this checklist. It covers what tooling
@@ -371,9 +444,19 @@ the note below).
   `i18nDict` literal (flat keys like `'auth.signin.cta'`), NOT in externalized
   JSON. Externalized i18n is a deferred Phase 6e plan — see ARCHITECTURE.md §4.
 - [ ] **No Known Gotcha triggered.** Didn't put any `https://` URL on the same
-  line as a `<` element (the build-pipeline `//` trap escapes the `<` to `&lt;`
+  line as a `<` element (the build-pipeline `//` trap escapes the `<` to `<`
   and the browser renders literal text instead of the element). When in doubt,
   break the line so the URL and the element are on separate lines.
+
+#### **UI/UX Standards Checklist** (for AI-generated code)
+
+* [ ] **Zero inline styles** — Ran `grep 'style="' src/your-file.mjs` → 0 matches.
+* [ ] **Zero prompt/confirm/alert** — Ran `grep -E 'prompt\(|confirm\(|alert\(' src/your-file.mjs` → 0 matches.
+* [ ] **File length < 1000 lines** — Checked with `wc -l src/your-file.mjs`.
+* [ ] **Forms use `ulForm()`** — If file has forms, confirmed `ulForm(` is present.
+* [ ] **Validation passed** — Ran `node scripts/ai-validate.mjs src/your-file.mjs` → exit 0.
+* [ ] **Uses design tokens** — Colors are `var(--token)`, not hex values.
+* [ ] **Accessible** — Clickable elements have keyboard handlers + ARIA labels.
 
 ---
 
@@ -381,3 +464,54 @@ the note below).
 When you ask a question or request a small change, the default behaviour is: Do the work,
 write the code, ship. Match the user's prose density and stick to structural updates
 without re-auditing.
+
+---
+
+## Quick Reference: UI/UX Standards at a Glance
+
+### The 7 Rules
+
+1. **No inline styles** → Use CSS classes
+2. **No prompt/confirm/alert** → Use `ulForm()`/modals
+3. **Files < 1000 lines** → Split into modules
+4. **Forms use `ulForm()`** → With validation + feedback
+5. **All states present** → Loading + empty + error
+6. **Accessible** → Keyboard + ARIA
+7. **Design tokens** → No hardcoded colors
+
+### The 3-Tool AI Toolkit
+
+```bash
+# 1. Validate after generating
+node scripts/ai-validate.mjs [file]
+
+# 2. Full audit suite
+npm run audit:all
+
+# 3. Read the rules
+proposal/form_patterns_and_standards.md
+```
+
+### Common Violations (from 8-panel audit)
+
+| Issue | Frequency | Fix |
+|-------|-----------|-----|
+| Inline styles | 100% (8/8 files) | Extract to CSS classes |
+| prompt()/confirm() | 75% (6/8 files) | Use `ulForm()` |
+| No loading state | 87% (7/8 files) | Use `ulAsyncState()` |
+| God files (>1000 lines) | 37% (3/8 files) | Split into modules |
+| No accessibility | 100% (8/8 files) | Add keyboard + ARIA |
+
+### Enforcement for AI Agents
+
+**Traditional tools (ESLint auto-fix, pre-commit hooks) are NOT useful for AI agents.**
+AI agents write code in bulk without IDE save events or human commits.
+
+**Instead:**
+1. AI reads `form_patterns_and_standards.md` BEFORE generating
+2. AI generates code using patterns (`.ul-*`, `ulForm()`, etc.)
+3. AI runs `node scripts/ai-validate.mjs` on output
+4. If fails → AI reads violations → fixes → retries
+5. If passes → commit
+
+See `proposal/ai_agent_enforcement_strategy.md` for complete strategy.

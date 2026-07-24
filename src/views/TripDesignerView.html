@@ -72,18 +72,6 @@
     color: var(--text-secondary, #94a3b8);
     margin: 0;
   }
-  /* Mirror of the inspector-side summary card mounted in the
-     .td-canvas-side column. Same column-fill behavior as map card. */
-  .td-canvas-summary-card {
-    max-width: 420px;
-  }
-
-  @media (max-width: 1180px) {
-    .td-canvas-summary-card {
-      max-width: 100%;
-    }
-  }
-
   /* ── Environment preview card (.td-canvas-env-card) ─────────────── */
   .td-canvas-env-card {
     max-width: 420px;
@@ -203,8 +191,7 @@
     max-width: none;
   }
 
-  .td-canvas-grid.preset-active .td-canvas-summary-card,
-  .td-canvas-grid.preset-active .td-canvas-env-card {
+   .td-canvas-grid.preset-active .td-canvas-env-card {
     max-width: none;
   }
 
@@ -304,6 +291,22 @@
   }
 
   /* ── Presets banner — collapsible with title + toggle ── */
+  /* When the banner sits inside .td-canvas-grid (above the 2-col form +
+     side layout), span both columns so it reads as a banner above the
+     split layout. Without this, grid auto-flow would shrink the banner
+     to the 1fr column and push the form section into the 420px side
+     slot. The 16px gap of the parent grid handles vertical spacing, so
+     margin-bottom is reset here. */
+  .td-canvas-grid > .presets-banner {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+  }
+  /* preset-active collapses the grid gap to 0 and the forms column to
+     width:0 — restore breathing room below the banner before the side
+     row. Otherwise the banner sits flush against the side panel. */
+  .td-canvas-grid.preset-active > .presets-banner {
+    margin-bottom: 14px;
+  }
   .presets-banner {
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
