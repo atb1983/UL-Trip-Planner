@@ -1,24 +1,9 @@
 /**
  * GearChecklistFullWidget.mjs — Extended Gear Checklist inspector panel.
- * Shows full gear inventory with categories, weights, and packed status.
+ * Visual reskin with clean card layout.
  */
 (function () {
   'use strict';
-  var TEMPLATE =
-    '<div class="at-insp-panel" data-panel-name="gear-checklist" id="at-insp-gear-checklist" role="region" aria-labelledby="at-insp-gear-checklist-title">' +
-      '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon" aria-hidden="true">\uD83C\uDF92</span>' +
-        '<span class="at-insp-panel-title" id="at-insp-gear-checklist-title">Gear Inventory</span>' +
-        '<span class="at-insp-panel-badge" data-bind="at-insp-gear-checklist-badge">--/--</span>' +
-      '</div>' +
-      '<div class="at-insp-gear-checklist-summary">' +
-        '<div class="at-insp-gear-checklist-stat"><span class="k">Total Items</span><span class="v" data-bind="at-insp-gear-checklist-total">--</span></div>' +
-        '<div class="at-insp-gear-checklist-stat"><span class="k">Packed</span><span class="v" data-bind="at-insp-gear-checklist-packed">--</span></div>' +
-        '<div class="at-insp-gear-checklist-stat"><span class="k">Total Weight</span><span class="v" data-bind="at-insp-gear-checklist-weight">--</span></div>' +
-        '<div class="at-insp-gear-checklist-stat"><span class="k">Categories</span><span class="v" data-bind="at-insp-gear-checklist-cats">--</span></div>' +
-      '</div>' +
-      '<div class="at-insp-gear-checklist-categories" id="at-insp-gear-checklist-categories"></div>' +
-    '</div>';
 
   function setBind(slotEl, key, value) {
     if (!slotEl || !key || value == null) return;
@@ -28,23 +13,59 @@
   function mountGearChecklistFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
-    slotEl.innerHTML = TEMPLATE;
+
+    var html =
+      '<div style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
+        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
+          '<span style="font-size:20px;">🎒</span>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Gear Inventory</div>' +
+            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="cfw-location">📦 --</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:14px;">' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Total Items</div>' +
+            '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-total">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Packed</div>' +
+            '<div style="font-size:16px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;" data-bind="cfw-packed">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Total Weight</div>' +
+            '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-weight">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Categories</div>' +
+            '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-cats">--</div>' +
+          '</div>' +
+        '</div>' +
+        '<div>' +
+          '<div style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">By Category</div>' +
+          '<div id="cfw-categories" style="display:flex;flex-direction:column;gap:6px;"></div>' +
+        '</div>' +
+      '</div>';
+
+    slotEl.innerHTML = html;
+
     var gearList = null;
     try {
       if (typeof window !== 'undefined' && window.appDataStore && window.appDataStore.getGearList) {
         gearList = window.appDataStore.getGearList();
       }
     } catch (_) {}
-    var catsEl = slotEl.querySelector('#at-insp-gear-checklist-categories');
+
+    var catsEl = slotEl.querySelector('#cfw-categories');
     if (!gearList || !gearList.length) {
-      setBind(slotEl, 'at-insp-gear-checklist-badge', '0/0');
-      setBind(slotEl, 'at-insp-gear-checklist-total', '0');
-      setBind(slotEl, 'at-insp-gear-checklist-packed', '0');
-      setBind(slotEl, 'at-insp-gear-checklist-weight', '0 g');
-      setBind(slotEl, 'at-insp-gear-checklist-cats', '0');
-      if (catsEl) catsEl.innerHTML = '<div class="at-insp-gear-checklist-empty">No gear items loaded. Add gear in the Gear Closet.</div>';
+      setBind(slotEl, 'cfw-total', '0');
+      setBind(slotEl, 'cfw-packed', '0');
+      setBind(slotEl, 'cfw-weight', '0 g');
+      setBind(slotEl, 'cfw-cats', '0');
+      if (catsEl) catsEl.innerHTML = '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">No gear items loaded. Add gear in the Gear Closet.</div>';
       return;
     }
+
     var total = gearList.length;
     var packed = 0;
     var totalWeight = 0;
@@ -57,11 +78,12 @@
       if (!cats[cat]) cats[cat] = [];
       cats[cat].push(g);
     }
-    setBind(slotEl, 'at-insp-gear-checklist-badge', packed + '/' + total);
-    setBind(slotEl, 'at-insp-gear-checklist-total', String(total));
-    setBind(slotEl, 'at-insp-gear-checklist-packed', String(packed));
-    setBind(slotEl, 'at-insp-gear-checklist-weight', totalWeight > 0 ? totalWeight + ' g' : '0 g');
-    setBind(slotEl, 'at-insp-gear-checklist-cats', String(Object.keys(cats).length));
+
+    setBind(slotEl, 'cfw-total', String(total));
+    setBind(slotEl, 'cfw-packed', String(packed));
+    setBind(slotEl, 'cfw-weight', totalWeight > 0 ? totalWeight + ' g' : '0 g');
+    setBind(slotEl, 'cfw-cats', String(Object.keys(cats).length));
+
     if (catsEl) {
       var ch = '';
       var catNames = Object.keys(cats).sort();
@@ -74,17 +96,16 @@
           if (items[ii].packed) catPacked++;
           if (items[ii].weight != null) catWt += Number(items[ii].weight);
         }
-        ch += '<details class="at-insp-gear-checklist-category" ' + (catPacked === items.length ? 'open' : '') + '>' +
-          '<summary><span class="gc-name">' + cn + '</span><span class="gc-count">' + catPacked + '/' + items.length + '</span><span class="gc-wt">' + catWt + ' g</span></summary>';
-        for (var ji = 0; ji < items.length; ji++) {
-          var gi = items[ji];
-          ch += '<div class="at-insp-gear-checklist-item' + (gi.packed ? ' packed' : '') + '">' +
-            '<span class="gi-check">' + (gi.packed ? '\u2713' : '\u25CB') + '</span>' +
-            '<span class="gi-name">' + (gi.name || 'Item') + '</span>' +
-            '<span class="gi-wt">' + (gi.weight != null ? gi.weight + ' g' : '--') + '</span>' +
-          '</div>';
-        }
-        ch += '</details>';
+        var pct = items.length > 0 ? Math.round((catPacked / items.length) * 100) : 0;
+        ch += '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px 10px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">' +
+            '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + cn + '</span>' +
+            '<span style="font-size:9px;color:var(--text-secondary,#94a3b8);">' + catPacked + '/' + items.length + ' · ' + catWt + 'g</span>' +
+          '</div>' +
+          '<div style="height:4px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;">' +
+            '<div style="height:100%;width:' + pct + '%;border-radius:99px;background:linear-gradient(90deg,#10b981,#06b6d4);transition:width 0.4s ease;"></div>' +
+          '</div>' +
+        '</div>';
       }
       catsEl.innerHTML = ch;
     }
@@ -95,7 +116,7 @@
   }
 
   if (typeof window !== 'undefined') {
-    window.GearChecklistFullTemplate = TEMPLATE;
+    window.GearChecklistFullTemplate = null;
     window.mountGearChecklistFull = mountGearChecklistFull;
     window.unmountGearChecklistFull = unmountGearChecklistFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {

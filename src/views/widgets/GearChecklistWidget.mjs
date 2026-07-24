@@ -1,7 +1,6 @@
 /**
  * GearChecklistWidget.mjs — reskinned dashboard Gear Checklist widget.
  * ======================================================================
- *
  * Two-mode design using app design tokens:
  *   ACTIVE TRIP — 6 essential items + progress bar + "Open Gear Closet" CTA.
  *   NO TRIP     — packing essentials overview + tip card + "Plan a Trip" CTA.
@@ -25,14 +24,13 @@
 (function () {
   'use strict';
 
-  // ─── Constants ─────────────────────────────────────────────────────────
   var DEFAULT_ITEMS = [
-    { id: 'tent', label: 'Shelter / Tent', emoji: '\uD83C\uDFD5\uFE0F' },
-    { id: 'pack', label: 'Backpack', emoji: '\uD83C\uDF92' },
-    { id: 'sleep', label: 'Sleep System', emoji: '\uD83D\uDECC' },
-    { id: 'cook', label: 'Cook System', emoji: '\uD83C\uDF73' },
-    { id: 'water', label: 'Water Filter', emoji: '\uD83D\uDCA7' },
-    { id: 'firstaid', label: 'First Aid Kit', emoji: '\uD83E\uDE79' },
+    { id: 'tent', label: 'Shelter / Tent', emoji: '⛺' },
+    { id: 'pack', label: 'Backpack', emoji: '🎒' },
+    { id: 'sleep', label: 'Sleep System', emoji: '🛌' },
+    { id: 'cook', label: 'Cook System', emoji: '🍳' },
+    { id: 'water', label: 'Water Filter', emoji: '💧' },
+    { id: 'firstaid', label: 'First Aid Kit', emoji: '🩹' },
   ];
 
   var PACKING_TIPS = [
@@ -48,7 +46,6 @@
     'Ditch the stuff sacks: let your gear nest freely in the pack.',
   ];
 
-  // ─── Helpers ────────────────────────────────────────────────────────────
   function detectLocale() {
     if (typeof window === 'undefined') return 'en';
     try {
@@ -95,13 +92,12 @@
     return PACKING_TIPS[Math.floor(Math.random() * PACKING_TIPS.length)];
   }
 
-  // ─── i18n walker ──────────────────────────────────────────────────────
   function applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
     if (typeof window === 'undefined' || !window.i18nDict) return rootHtml;
     var dict = window.i18nDict;
     return rootHtml.replace(
-      /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n=\"([^\"]+)\"([^>]*)>([\s\S]*?)<\/\1>/gi,
+      /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
       function (_m, tag, b, key, a, inner) {
         var value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
         return '<' + tag + b + a + '>' + value + '</' + tag + '>';
@@ -109,7 +105,6 @@
     );
   }
 
-  // ─── Build active-trip checklist items HTML ────────────────────────────
   function buildItemsHtml(checklist) {
     var html = '';
     for (var i = 0; i < DEFAULT_ITEMS.length; i++) {
@@ -132,16 +127,15 @@
     return html;
   }
 
-  // ─── Build idle-mode gear category cards ──────────────────────────────
   function buildCategoryGrid() {
     var html = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">';
     var categories = [
-      { emoji: '\uD83C\uDFD5\uFE0F', label: 'Shelter', color: '#3b82f6' },
-      { emoji: '\uD83C\uDF92', label: 'Pack', color: '#a78bfa' },
-      { emoji: '\uD83D\uDECC', label: 'Sleep', color: '#06b6d4' },
-      { emoji: '\uD83C\uDF73', label: 'Cook', color: '#f59e0b' },
-      { emoji: '\uD83D\uDCA7', label: 'Water', color: '#10b981' },
-      { emoji: '\uD83E\uDE79', label: 'First Aid', color: '#ef4444' },
+      { emoji: '⛺', label: 'Shelter', color: '#3b82f6' },
+      { emoji: '🎒', label: 'Pack', color: '#a78bfa' },
+      { emoji: '🛌', label: 'Sleep', color: '#06b6d4' },
+      { emoji: '🍳', label: 'Cook', color: '#f59e0b' },
+      { emoji: '💧', label: 'Water', color: '#10b981' },
+      { emoji: '🩹', label: 'First Aid', color: '#ef4444' },
     ];
     for (var i = 0; i < categories.length; i++) {
       var c = categories[i];
@@ -166,7 +160,6 @@
     return r + ',' + g + ',' + b;
   }
 
-  // ─── Main mount function ──────────────────────────────────────────────
   function mountGearChecklistWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -175,15 +168,13 @@
       ? !!props.hasActiveTrip : isActiveTrip();
     var checklist = loadChecklist();
 
-    // Count checked items
     var checkedCount = 0;
     for (var ci = 0; ci < DEFAULT_ITEMS.length; ci++) {
       if (checklist[DEFAULT_ITEMS[ci].id] === true) checkedCount++;
     }
 
-    // ── Decide mode ──
     var title = hasActiveTrip ? 'Gear Checklist' : 'Packing Essentials';
-    var emoji = hasActiveTrip ? '\uD83C\uDF92' : '\uD83D\uDCCB';
+    var emoji = hasActiveTrip ? '🎒' : '📋';
     var metaHtml;
     if (hasActiveTrip) {
       metaHtml = '<span class="w-meta" style="background:linear-gradient(135deg,rgba(16,185,129,0.15),rgba(5,150,105,0.10));border:1px solid rgba(16,185,129,0.25);color:var(--accent-green,#10b981);">' +
@@ -195,14 +186,11 @@
 
     var headerHtml = window.BaseWidget.header(emoji, title, null, { metaHtml: metaHtml });
 
-    // ── Build body ──
     var body = '';
 
     if (hasActiveTrip) {
-      // ── ACTIVE TRIP MODE ──
       var pct = Math.round((checkedCount / DEFAULT_ITEMS.length) * 100);
 
-      // Progress bar
       body +=
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:0 2px;">' +
           '<div style="flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden;">' +
@@ -213,60 +201,51 @@
           '</span>' +
         '</div>';
 
-      // Checklist items
       body +=
         '<div class="gcl-list" data-bind="gcl-list" style="background:rgba(255,255,255,0.02);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);padding:4px 0;margin-bottom:4px;">' +
           buildItemsHtml(checklist) +
         '</div>';
 
-      // CTA
       body +=
         '<button type="button" id="gcl-action-btn" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;margin-top:6px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(5,150,105,0.06));border:1px solid rgba(16,185,129,0.25);color:var(--accent-green,#10b981);font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s ease;"' +
           ' onmouseover="this.style.background=\'linear-gradient(135deg,rgba(16,185,129,0.18),rgba(5,150,105,0.10))\';this.style.borderColor=\'rgba(16,185,129,0.35)\';this.style.transform=\'translateY(-1px)\'"' +
           ' onmouseout="this.style.background=\'linear-gradient(135deg,rgba(16,185,129,0.12),rgba(5,150,105,0.06))\';this.style.borderColor=\'rgba(16,185,129,0.25)\';this.style.transform=\'none\'"' +
         '>' +
-          '\uD83D\uDCE6 <span>Open Gear Closet</span>' +
+          '📦 <span>Open Gear Closet</span>' +
         '</button>';
 
     } else {
-      // ── IDLE MODE (no active trip) ──
-      // Intro text
       body +=
         '<div style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin-bottom:10px;padding:0 2px;">' +
           'These <strong style="color:var(--text-primary,#f8fafc);">6 core categories</strong> form the foundation of every ultralight packing list. Tick them off before every trip.' +
         '</div>';
 
-      // Category grid
       body += buildCategoryGrid();
 
-      // Tip card
       var tip = pickRandomTip();
       body +=
         '<div style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;margin-bottom:8px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(59,130,246,0.04));border:1px solid rgba(6,182,212,0.15);">' +
-          '<span style="font-size:14px;line-height:1.3;flex-shrink:0;">\uD83D\uDCA1</span>' +
+          '<span style="font-size:14px;line-height:1.3;flex-shrink:0;">💡</span>' +
           '<div style="flex:1;min-width:0;">' +
             '<div style="font-size:8px;font-weight:700;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px;">Pro Tip</div>' +
             '<div style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.45;">' + _esc(tip) + '</div>' +
           '</div>' +
         '</div>';
 
-      // CTA
       body +=
         '<button type="button" id="gcl-action-btn" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.25);color:var(--accent,#06b6d4);font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s ease;"' +
           ' onmouseover="this.style.background=\'linear-gradient(135deg,rgba(6,182,212,0.18),rgba(8,145,178,0.10))\';this.style.borderColor=\'rgba(6,182,212,0.35)\';this.style.transform=\'translateY(-1px)\'"' +
           ' onmouseout="this.style.background=\'linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06))\';this.style.borderColor=\'rgba(6,182,212,0.25)\';this.style.transform=\'none\'"' +
         '>' +
-          '\uD83D\uDE80 <span>Plan a Trip</span>' +
+          '🚀 <span>Plan a Trip</span>' +
         '</button>';
     }
 
-    // ── Assemble widget ──
     slotEl.innerHTML = applyI18n(
       window.BaseWidget.container(headerHtml + '<div class="widget-body" style="padding:2px 0 0;">' + body + '</div>', 'gear-checklist-widget'),
       locale
     );
 
-    // ── Wire checkbox changes (active trip mode only) ──
     if (hasActiveTrip) {
       var listEl = slotEl.querySelector('[data-bind="gcl-list"]');
       var fillEl = slotEl.querySelector('[data-bind="gcl-fill"]');
@@ -280,7 +259,6 @@
         var pct = Math.round((count / DEFAULT_ITEMS.length) * 100);
         if (fillEl) fillEl.style.width = pct + '%';
         if (textEl) textEl.textContent = count + '/' + DEFAULT_ITEMS.length;
-        // Update label styling + checkmark
         for (var jj = 0; jj < cbs.length; jj++) {
           var itemRow = cbs[jj].closest ? cbs[jj].closest('.gcl-item') : null;
           if (itemRow) {
@@ -293,7 +271,7 @@
               if (!checkSpan) {
                 var cs = document.createElement('span');
                 cs.style.cssText = 'font-size:9px;color:var(--success,#10b981);font-weight:800;';
-                cs.textContent = '\u2713';
+                cs.textContent = '✓';
                 itemRow.appendChild(cs);
               }
             } else {
@@ -319,7 +297,6 @@
       }
     }
 
-    // ── Wire CTA ──
     var cta = slotEl.querySelector('#gcl-action-btn');
     if (cta && typeof cta.addEventListener === 'function') {
       cta.addEventListener('click', function () {
@@ -345,7 +322,6 @@
     if (slotEl) slotEl.innerHTML = '';
   }
 
-  // ─── Window-attachment ────────────────────────────────────────────────
   if (typeof window !== 'undefined') {
     window.mountGearChecklistWidget = mountGearChecklistWidget;
     window.unmountGearChecklistWidget = unmountGearChecklistWidget;
