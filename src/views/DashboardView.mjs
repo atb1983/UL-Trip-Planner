@@ -57,7 +57,7 @@ function globalGetDesignerDraft() {
     const raw = window.localStorage.getItem('td_shell_designer_draft');
     if (!raw) return null;
     const draft = JSON.parse(raw);
-    return (draft && typeof draft === 'object' && (draft.origin || draft.activity)) ? draft : null;
+    return (draft && typeof draft === 'object' && (draft.origin || draft.activity || draft.destination || draft.durationDays)) ? draft : null;
   } catch (_) { return null; }
 }
 
@@ -206,7 +206,7 @@ function _computeDaylight(lat, lon, now) {
       return { phase: 'day', daylightLeft: fmt(ss - nowMin), until: fmt(ss - nowMin) };
     } else if (nowMin < sr) {
       // minutes until sunrise (wraps through midnight if needed)
-      const until = (sr - nowMin) <= nowMin + (1440 - ss) ? (sr - nowMin) : (sr - nowMin);
+      var until = sr - nowMin;
       return { phase: 'pre-dawn', daylightLeft: fmt(ss - sr), until: fmt(sr - nowMin) };
     }
     return { phase: 'night', daylightLeft: fmt(sr + 1440 - ss), until: fmt(sr + 1440 - nowMin) };
@@ -214,7 +214,7 @@ function _computeDaylight(lat, lon, now) {
 }
 
 var HERO_TEMPLATE = `
-<section class="dashboard-hero" aria-labelledby="dashboard-hero-heading">
+<section class="dashboard-hero" aria-labelledby="dashboard-hero-heading" aria-live="polite">
   <div class="dashboard-hero-card">
     <div class="dashboard-hero-greeting">
       <div class="dashboard-hero-header-row">
@@ -536,6 +536,9 @@ function _slotHasVisibleWidget(el) {
   var widgetEl = el.querySelector(':scope > .widget');
   if (!widgetEl) return false;
   if (widgetEl.style.display === 'none') return false;
+  // Collapsed widgets (data-widget-state="mini") should not count
+  // toward section totals — their content is hidden.
+  if (widgetEl.getAttribute && widgetEl.getAttribute('data-widget-state') === 'mini') return false;
   return true;
 }
 // on the current dashboard profile. Uses mountProfile() to mount profile
@@ -1081,9 +1084,13 @@ function globalUpdateCanvasTools() {
   }
 
   // ── Wire the customize button to open the Widget Panel ──
+  // Note: the button is also wired in globalMountDashboardView via
+  // heroRoot.querySelector for mock DOM compatibility. This path is
+  // a fallback for when globalUpdateCanvasTools is called standalone
+  // (e.g. from WidgetsPanel.softToggle via globalArrangeDashboardWidgets).
   var customizeBtn = document.getElementById('dashboard-btn-customize');
-  if (customizeBtn && !customizeBtn.dataset.dwCustomizeWired) {
-    customizeBtn.dataset.dwCustomizeWired = 'true';
+  if (customizeBtn && typeof customizeBtn.getAttribute === 'function' && customizeBtn.getAttribute('data-dw-customize-wired') !== 'true') {
+    if (typeof customizeBtn.setAttribute === 'function') customizeBtn.setAttribute('data-dw-customize-wired', 'true');
     customizeBtn.addEventListener('click', function () {
       try {
         var opened = false;
@@ -1155,6 +1162,25 @@ function globalUpdateCanvasTools() {
           }
         }
       }
+
+      // Recalculate section counts to reflect filtered widget state.
+      var fCountAfter = 0, sCountAfter = 0;
+      var focusGridAfter = document.getElementById('dw-focus-grid');
+      var secGridAfter = document.getElementById('dw-secondary-grid');
+      if (focusGridAfter) {
+        focusGridAfter.querySelectorAll('[data-widget-cat]').forEach(function (el) {
+          if (_slotHasVisibleWidget(el)) fCountAfter++;
+        });
+      }
+      if (secGridAfter) {
+        secGridAfter.querySelectorAll('[data-widget-cat]').forEach(function (el) {
+          if (_slotHasVisibleWidget(el)) sCountAfter++;
+        });
+      }
+      var fcAfter = document.getElementById('dw-focus-count');
+      if (fcAfter) fcAfter.textContent = String(fCountAfter);
+      var scAfter = document.getElementById('dw-secondary-count');
+      if (scAfter) scAfter.textContent = String(sCountAfter);
     });
   }
 }
@@ -1475,7 +1501,7 @@ function globalMountDashboardView(canvasEl, props) {
       const h1El = heroRoot.querySelector('#dashboard-hero-heading');
       if (h1El && hero.greeting) {
         h1El.textContent = hero.greeting;
-        h1El.className = '';
+        // Preserve time-of-day gradient class set during initial greet.
       }
       const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
       if (subEl && hero.sub) subEl.textContent = hero.sub;
@@ -1673,7 +1699,7 @@ function globalMountDashboardView(canvasEl, props) {
   // Resume Trip → jump straight back into the active trip (deployed mode).
   const resumeCta2 = heroRoot.querySelector('#dashboard-btn-resume-trip');
   if (resumeCta2 && typeof resumeCta2.addEventListener === 'function') {
-    resumeCta.addEventListener('click', function () {
+    resumeCta2.addEventListener('click', function () {
       try {
         if (typeof window !== 'undefined' && window.globalShellMode &&
             typeof window.globalShellMode.set === 'function') {
@@ -1801,15 +1827,6 @@ function globalMountDashboardView(canvasEl, props) {
   // every widget; per-slot overrides via data-widget-props JSON attribute.
   // Scope to the focus grid only so widgets destined for Everything Else
   // don't get unmounted on initial mount (they move in globalArrangeDashboardWidgets).
-  var profileName = determineDashboardProfile();
-  if (typeof window.WidgetRegistry === 'object' &&
-      typeof window.WidgetRegistry.mountProfile === 'function') {
-    var focusGridEl = document.getElementById('dw-focus-grid');
-    if (focusGridEl) {
-      window.WidgetRegistry.mountProfile(focusGridEl, profileName, { locale: locale });
-    }
-  }
-
   // ── Attach ⋯ action menu to each widget slot ────────────────────
   // Provides hide, collapse/expand, and settings actions per widget.
   // Must run AFTER WidgetRegistry mounts so slots have innerHTML.
@@ -1840,38 +1857,6 @@ function globalMountDashboardView(canvasEl, props) {
   // the Widget Panel. Called from globalMountDashboardView AND from
   // globalArrangeDashboardWidgets() so pills always reflect reality.
   try { globalUpdateCanvasTools(); } catch (_) { /* swallow — non-blocking */ }
-
-  // Also wire the customize button directly via heroRoot.querySelector
-  // (robust against test environments where document.getElementById
-  // may not resolve the button element). Uses getAttribute/setAttribute
-  // instead of .dataset for compatibility with mock DOM in tests.
-  var custBtn = heroRoot.querySelector('#dashboard-btn-customize');
-  if (custBtn && typeof custBtn.getAttribute === 'function' && custBtn.getAttribute('data-dw-customize-wired') !== 'true') {
-    custBtn.setAttribute('data-dw-customize-wired', 'true');
-    custBtn.addEventListener('click', function () {
-      try {
-        var opened = false;
-        if (typeof window !== 'undefined' && window.globalRightInspector &&
-            typeof window.globalRightInspector.mountPanel === 'function') {
-          opened = window.globalRightInspector.mountPanel('widgets');
-        }
-        if (!opened && typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel('widgets');
-          opened = true;
-        }
-        if (!opened && typeof window !== 'undefined' && typeof window.globalRenderWidgetGallery === 'function') {
-          var container = document.getElementById('widgets-inline-container');
-          if (container) {
-            window.globalRenderWidgetGallery(container, { view: container.dataset.view || 'grid', category: container.dataset.category || 'all' });
-            opened = true;
-          }
-        }
-        if (!opened && typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Widgets', 'Widget panel is not available right now.', { variant: 'warning', duration: 3000 });
-        }
-      } catch (_) { /* best-effort */ }
-    });
-  }
 
   // PR-S.2 — General [data-sheet] trigger wiring for elements in the canvas
   try {
