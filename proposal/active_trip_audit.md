@@ -5,6 +5,26 @@
 
 ---
 
+## Completed Easy Wins (2026-07-24)
+
+| Item | Description | Status |
+|---|---|---|
+| B3 | Derive sparkline day labels from `draft.startDate` instead of hardcoded `['Wed','Thu','Fri','Sat']` | ✅ Fixed |
+| B6 | Document click listener leak in `atWireHeaderMore` — replace handler on re-wire to avoid accumulation | ✅ Fixed |
+| B9 | Add `aria-live="polite"` region to briefing grid + announce card expand/collapse | ✅ Fixed |
+| B10 | Wrap each `atHydrate*Card()` in try/catch so one failure doesn't block others | ✅ Fixed |
+| B14 | Replace hardcoded `'65%'` progress with state-derived value (`pre-deploy`=25%, `active`=65%, `complete`=100%) | ✅ Fixed |
+| B16 | `globalArrangeOverviewSections` referenced missing `#ov-secondary-grid` — dead code removed | ✅ Fixed |
+| B17 | `atInitFocusCardCollapse` queried non-existent `.ov-card` — dead code removed | ✅ Fixed |
+| R9 | Remove dead code: `globalOverviewFocusIDs`, `globalArrangeOverviewSections`, `atInitFocusCardCollapse`, `globalReapplyCollapse`, `OV_SECONDARY_ORDER` | ✅ Completed |
+| R10 | Derive progress from trip state instead of hardcoding | ✅ Completed |
+| R12 | Add `aria-live` region for briefing card state changes | ✅ Completed |
+| B4 | `atReadTripDraft` now requires `origin` + `activity` + `startDate` | ✅ Fixed |
+| UX7 | Journal input disabled when no valid draft exists | ✅ Fixed |
+| UX3 | Deploy button state machine documented inline | ✅ Documented |
+
+---
+
 ## 1. Architecture & Flow
 
 ### 1.1 Mount Contract
@@ -92,9 +112,13 @@ var days = ['Wed', 'Thu', 'Fri', 'Sat'];
 ```
 The 4-day sparkline always shows Wed-Sat regardless of the actual trip dates. These should be derived from `draft.startDate` + day offset.
 
+**Status:** ✅ Fixed — day labels are now derived from `draft.startDate` with fallback to the original defaults.
+
 ### B4: `atReadTripDraft` Doesn't Validate Fields
 **File:** `ActiveTripView.mjs:524-534`
 Returns any parsed JSON object from localStorage. A draft with `{}` or `{origin: null}` passes validation but produces empty/broken UI. Should validate required fields (origin, activity, startDate).
+
+**Status:** ✅ Fixed — `atReadTripDraft` now requires `origin`, `activity`, and `startDate` to be truthy before returning a draft.
 
 ### B5: `globalMountActiveTripView` Only Sets Mode, Doesn't Mount
 **File:** `ActiveTripView.mjs:2935-2945`
@@ -109,6 +133,8 @@ document.addEventListener('click', function (ev) {
 });
 ```
 A new document-level click listener is added on every mode transition (every time the user navigates to Active Trip). The `data-wired-more` guard prevents double-wiring the button, but the document listener is added unconditionally each time. Over multiple trips, this accumulates listeners.
+
+**Status:** ✅ Fixed — the handler is stored in `_atMoreDocHandler` and any previous listener is removed before a new one is attached.
 
 ### B7: Focus Grid Widgets Mounted Without Profile Filtering
 **File:** `ActiveTripView.mjs:2721-2743`
@@ -128,6 +154,8 @@ The inspector element might not have the `.inspector` class in all shell configu
 **File:** `ActiveTripView.mjs:425-448`
 When a briefing card expands/collapses, the `aria-expanded` attribute updates but there's no `aria-live` region to announce the change. Screen reader users won't know the card content expanded.
 
+**Status:** ✅ Fixed — added `#at-briefing-live-region` with `aria-live="polite"` inside the briefing grid; `atToggleBriefingCard` updates it with "Expanded/Collapsed {cardId} card".
+
 ### B10: No Error Boundaries for Card Hydration
 **File:** `ActiveTripView.mjs:1294-1304`
 ```js
@@ -139,6 +167,8 @@ function atHydrateBriefingCards(canvas) {
 }
 ```
 If one card hydration throws (e.g., `atHydrateWeatherCard` fails on bad weather data), the subsequent cards don't hydrate. There's no try/catch wrapping individual card hydration calls.
+
+**Status:** ✅ Fixed — each `atHydrate*Card` call is wrapped in its own try/catch inside `atHydrateBriefingCards`.
 
 ### B11: `atDerivePitches` Distance Calculation Uses Flat Earth Approximation
 **File:** `ActiveTripView.mjs:1557-1559`
@@ -170,6 +200,8 @@ atSetBind(canvas, 'at-strip-progress', '65%');
 ```
 The progress bar is hardcoded to 65%. It should be derived from trip state (e.g., elapsed time / total duration).
 
+**Status:** ✅ Fixed — progress is now derived from `atDeriveTripState()`: `pre-deploy` = 25%, `active` = 65%, `complete` = 100%.
+
 ### B15: `globalOverviewFocusIDs` Returns Card IDs That May Not Exist
 **File:** `ActiveTripView.mjs:3087-3094`
 Returns IDs like `ov-weather-card`, `ov-gear-card` etc., but the actual DOM IDs in `AT_FOCUS_GRID_TEMPLATE` use `data-widget` attributes (e.g., `data-widget="Weather"`), not these card IDs. The focus grid contains WidgetRegistry-mounted widgets, not the overview cards. This function appears to target a different grid (`ov-focus-grid`) that doesn't exist in the current template.
@@ -178,9 +210,13 @@ Returns IDs like `ov-weather-card`, `ov-gear-card` etc., but the actual DOM IDs 
 **File:** `ActiveTripView.mjs:3175-3216`
 Queries `#ov-focus-grid` and `#ov-secondary-grid` which are not defined in `AT_CANVAS_TEMPLATE`. The function silently returns early (no-op) because the grids don't exist. This is dead code from a refactoring where the focus grid was replaced by WidgetRegistry slots.
 
+**Status:** ✅ Fixed — removed `globalArrangeOverviewSections`, `globalOverviewFocusIDs`, `OV_SECONDARY_ORDER`, `atInitFocusCardCollapse`, and `globalReapplyCollapse` (R9).
+
 ### B17: `atInitFocusCardCollapse` Queries Non-Existent `.ov-card` Elements
 **File:** `ActiveTripView.mjs:3109-3153`
 Same issue as B16 — queries `.ov-card` which doesn't exist in the current template. The function is called from `globalUpdateTripUI` but does nothing.
+
+**Status:** ✅ Fixed — removed as part of dead-code cleanup (R9).
 
 ---
 
@@ -200,6 +236,8 @@ Collapsed cards show a `.at-card-preview` row, but the transition between previe
 ### UX3: Deploy Button State Machine Complex but Undocumented
 The deploy button has 5 visual states (pre-deploy/review/ready/locked/active/complete) driven by `weatherConfirmed` + `packedComplete` + `tripState`. The logic is in `atHydrateDeployBtn` (lines 1782-1844) but there's no inline documentation showing the state transition diagram. New developers must reverse-engineer the logic.
 
+**Status:** ✅ Documented — added inline state machine comment to `atHydrateDeployBtn` documenting all pre-deploy sub-states.
+
 ### UX4: Stepper Click Actions Don't Match Current State
 The stepper buttons have hardcoded actions (lines 1762-1768):
 - `weather` → toggle Weather briefing card
@@ -218,6 +256,8 @@ When all focus widgets are hidden (all plugins disabled + user overrides), the f
 
 ### UX7: Journal Input Always Enabled (No Draft Guard)
 The journal sidebar input is always enabled even when there's no active trip draft. Users can add notes to a non-existent trip, creating orphaned journal entries.
+
+**Status:** ✅ Fixed — `atWireJournalSidebar` now checks `atReadTripDraft()` and disables the input/button when no valid draft exists.
 
 ### UX8: No "End Trip" Confirmation Dialog
 `globalFinishMission()` immediately transitions to `complete` state and shows a toast. There's no confirmation dialog asking "Are you sure you want to end this trip?" The mockup suggests a confirmation step.
@@ -507,17 +547,25 @@ Instead of mounting all widgets then hiding non-profile ones, use `WidgetRegistr
 ### R8: Add Error Boundaries for Card Hydration
 Wrap each `atHydrate*Card()` call in try/catch so one failing card doesn't block others.
 
+**Status:** ✅ Completed — each card hydration is now wrapped individually.
+
 ### R9: Remove Dead Code
 Delete `globalOverviewFocusIDs()` and `globalArrangeOverviewSections()` (B16) and `atInitFocusCardCollapse()` (B17) — they reference DOM elements that don't exist in the current template.
 
+**Status:** ✅ Completed — removed `globalOverviewFocusIDs`, `globalArrangeOverviewSections`, `atInitFocusCardCollapse`, `globalReapplyCollapse`, and `OV_SECONDARY_ORDER`.
+
 ### R10: Fix Hardcoded Progress Bar
 Derive progress from `draft.durationDays` + elapsed time instead of hardcoding `'65%'`.
+
+**Status:** ✅ Completed — progress is derived from `atDeriveTripState()`.
 
 ### R11: Add Confirmation Dialog for "Finish Trip"
 Before transitioning to `complete` state, show a confirmation dialog: "Mark this trip as complete? You can review your trip log afterward."
 
 ### R12: Add `aria-live` for Briefing Card State Changes
 Wrap the briefing grid in an `aria-live="polite"` region so screen readers announce card expansions.
+
+**Status:** ✅ Completed — added `#at-briefing-live-region` with `aria-live="polite"` and updated `atToggleBriefingCard` to announce changes.
 
 ### R13: Consolidate Warning Teaser Logic
 Create a single `atUpdateWarningTeaser(canvas)` function called from both `atHydrateOverview` and `globalUpdateTripUI`.

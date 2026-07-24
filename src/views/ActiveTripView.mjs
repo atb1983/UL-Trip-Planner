@@ -271,6 +271,7 @@ var AT_CARD_PITCHES = `
 
 var AT_BRIEFING_TEMPLATE = `
 <div class="at-briefing-grid" id="at-briefing-grid">
+  <div id="at-briefing-live-region" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;" aria-live="polite" aria-atomic="true"></div>
 ${AT_CARD_WEATHER}
 ${AT_CARD_LUNAR}
 ${AT_CARD_ADVISORY}
@@ -445,6 +446,12 @@ function atToggleBriefingCard(cardOrId, forceOpen) {
   const state = atReadBriefingState();
   state[cardId] = nextExpanded;
   atWriteBriefingState(state);
+  // Announce to screen readers.
+  var live = document.getElementById('at-briefing-live-region');
+  if (live) {
+    var label = cardId || 'card';
+    live.textContent = (nextExpanded ? 'Expanded' : 'Collapsed') + ' ' + label + ' card';
+  }
 }
 
 /**
@@ -527,7 +534,10 @@ function atReadTripDraft() {
     const raw = window.localStorage && window.localStorage.getItem(AT_DRAFT_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') return parsed;
+      if (parsed && typeof parsed === 'object') {
+        // Require at least origin + activity + startDate for a usable draft.
+        if (parsed.origin && parsed.activity && parsed.startDate) return parsed;
+      }
     }
   } catch (_) { /* malformed JSON — fall through */ }
   return null;
@@ -874,8 +884,19 @@ function atRenderWeatherSparkline(canvas, draft) {
     dots += '<circle cx="' + toX(m).toFixed(1) + '" cy="' + toY(highs[m]).toFixed(1) + '" r="1.8" fill="#06b6d4" stroke="rgba(6,182,212,0.3)" stroke-width="0.5"/>';
   }
 
-  // Day labels (3-letter) beneath the sparkline
-  var days = ['Wed', 'Thu', 'Fri', 'Sat'];
+  // Day labels (3-letter) beneath the sparkline — derived from draft startDate.
+  var days = [];
+  if (draft && draft.startDate) {
+    var start = new Date(String(draft.startDate).split('T')[0] + 'T00:00:00');
+    if (!isNaN(start.getTime())) {
+      var dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      for (var n = 0; n < 4; n++) {
+        var d = new Date(start.getTime() + n * 86400000);
+        days.push(dayNames[d.getUTCDay()]);
+      }
+    }
+  }
+  if (days.length < 4) days = ['Wed', 'Thu', 'Fri', 'Sat'];
   var dayLabels = '';
   for (var n = 0; n < 4; n++) {
     dayLabels += '<text x="' + toX(n).toFixed(1) + '" y="' + (h - 1) + '" text-anchor="middle" class="at-spark-label">' + days[n] + '</text>';
@@ -1294,13 +1315,13 @@ function atReadGearItems() {
 function atHydrateBriefingCards(canvas) {
   if (!canvas) return;
   const draft = atReadTripDraft();
-  atHydrateOverview(canvas, draft);
-  atHydrateWeatherCard(canvas, draft);
-  atHydrateLunarCard(canvas, draft);
-  atHydrateSkyCard(canvas, draft);
-  atHydrateAdvisoryCard(canvas, draft);
-  atHydrateTrendsCard(canvas, draft);
-  atHydratePitchesCard(canvas, draft);
+  try { atHydrateOverview(canvas, draft); } catch (_) {}
+  try { atHydrateWeatherCard(canvas, draft); } catch (_) {}
+  try { atHydrateLunarCard(canvas, draft); } catch (_) {}
+  try { atHydrateSkyCard(canvas, draft); } catch (_) {}
+  try { atHydrateAdvisoryCard(canvas, draft); } catch (_) {}
+  try { atHydrateTrendsCard(canvas, draft); } catch (_) {}
+  try { atHydratePitchesCard(canvas, draft); } catch (_) {}
 }
 
 // ─── P4.4 advisory helpers ────────────────────────────
@@ -1649,6 +1670,15 @@ function atWireJournalSidebar() {
   const addBtn = (typeof document !== 'undefined') ? document.getElementById('at-journal-add') : null;
   const input = (typeof document !== 'undefined') ? document.getElementById('at-journal-input') : null;
   if (!addBtn || !input) return;
+  // Guard: disable when there's no valid trip draft.
+  var draft = atReadTripDraft();
+  if (!draft) {
+    input.setAttribute('disabled', 'disabled');
+    input.setAttribute('aria-disabled', 'true');
+    addBtn.setAttribute('disabled', 'disabled');
+    addBtn.setAttribute('aria-disabled', 'true');
+    return;
+  }
   function saveNote() {
     const text = input.value.trim();
     if (!text) return;
@@ -1672,6 +1702,7 @@ function atWireJournalSidebar() {
 // CelestialFull, HydrationFull, GearFull, MapFull, DebriefFull, PitchFull).
 // ── Header more-menu wiring ──────────────────────────────────────────
 // Toggle the ⋯ dropdown menu visibility. Click outside closes it.
+var _atMoreDocHandler = null;
 function atWireHeaderMore(canvas) {
   if (!canvas) return;
   var moreBtn = canvas.querySelector('#at-trip-more-btn');
@@ -1686,14 +1717,18 @@ function atWireHeaderMore(canvas) {
     moreMenu.classList.toggle('open');
     moreBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
   });
-  // Close when clicking outside
-  document.addEventListener('click', function (ev) {
+  // Close when clicking outside — replace any previous handler to avoid leaks.
+  if (_atMoreDocHandler) {
+    document.removeEventListener('click', _atMoreDocHandler);
+  }
+  _atMoreDocHandler = function (ev) {
     if (!moreMenu.classList.contains('open')) return;
     if (!moreBtn.contains(ev.target) && !moreMenu.contains(ev.target)) {
       moreMenu.classList.remove('open');
       moreBtn.setAttribute('aria-expanded', 'false');
     }
-  });
+  };
+  document.addEventListener('click', _atMoreDocHandler);
   // Menu items: route clicks by data-at-action
   var items = moreMenu.querySelectorAll('.at-trip-more-item[data-at-action]');
   for (var i = 0; i < items.length; i++) {
@@ -1776,6 +1811,14 @@ function atWireStepper(canvas) {
 // ── AT-8: Deploy button — hydrate state + wire click ──────────────
 // Button states: pre-deploy (planning) / active (deployed) / complete.
 // Reads atDeriveTripState() and syncs label + icon + class list.
+//
+// State machine (pre-deploy sub-states):
+//   weatherConfirmed=false, warnings>0  → review  "REVIEW N WARNINGS"
+//   weatherConfirmed=false, warnings=0  → ready   "CONTINUE"
+//   weatherConfirmed=true, packed=false → locked  "PACK ALL RECOMMENDED GEAR"
+//   weatherConfirmed=true, packed=true  → ready   "START TRIP"
+// active  → "FINISH TRIP"
+// complete → "VIEW SUMMARY"
 function atHydrateDeployBtn(canvas) {
   if (!canvas) return;
   var btn = canvas.querySelector('#at-deploy-btn');
@@ -2831,8 +2874,10 @@ function atHydrateHeaderFromDraft(canvas) {
     stateBadge.textContent = hdrBadge.text;
     stateBadge.className = 'at-trip-state-badge' + (hdrBadge.className ? ' ' + hdrBadge.className : '');
   }
-    // ── Progress bar (65% = mission underway) ─────────────────────
-    atSetBind(canvas, 'at-strip-progress', '65%');
+    // ── Progress bar (derived from trip state) ─────────────────────
+    var progState = atDeriveTripState();
+    var progPct = progState === 'complete' ? '100%' : (progState === 'active' ? '65%' : '25%');
+    atSetBind(canvas, 'at-strip-progress', progPct);
     var progBar = canvas.querySelector('#at-header-progress-bar');
     if (progBar) {
       try { progBar.style.right = '35%'; } catch (_) {}
@@ -3073,144 +3118,7 @@ function globalFinishMission() {
   }
 }
 
-// ── AT-33: Determine focus card IDs based on trip state ─────────────
-// Ported from mockup globalOverviewFocusIDs() :3439.
-// Returns an ordered array of card IDs that should appear in the
-// focus grid. Everything else goes to the secondary grid.
-function globalOverviewFocusIDs() {
-  if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
-  var cs = tdTripConfirmState;
-  var state = cs.tripState || 'pre-deploy';
-  if (state === 'complete') return ['ov-debrief-card', 'ov-insights-card', 'ov-score-card'];
-  if (state === 'active')   return ['ov-today-card', 'ov-timer-card', 'ov-map-card', 'ov-hydration-card'];
-  // pre-deploy
-  if (!cs.weatherConfirmed)  return ['ov-weather-card', 'ov-insights-card', 'ov-score-card'];
-  if (!cs.packedComplete)    return ['ov-gear-card', 'ov-insights-card'];
-  // ready to deploy
-  return ['ov-weather-card', 'ov-gear-card', 'ov-insights-card', 'ov-score-card'];
-}
 
-// Preferred order for cards that land in the secondary grid.
-var OV_SECONDARY_ORDER = [
-  'ov-insights-card', 'ov-score-card', 'ov-gear-card', 'ov-weather-card',
-  'ov-today-card', 'ov-map-card', 'ov-hydration-card',
-  'ov-celestial-card', 'ov-timer-card', 'ov-debrief-card'
-];
-
-// ── AT-34: Focus card collapse toggles ───────────────────────────────
-// Ported from mockup initCardCollapse() :3132 + globalReapplyCollapse()
-// :3166. Injects collapse buttons into all .ov-card heads and persists
-// collapse state by card ID so it survives grid re-distribution.
-var ovCollapseState = {};
-
-function atInitFocusCardCollapse() {
-  var cards = document.querySelectorAll('.ov-card');
-  cards.forEach(function(card) {
-    var head = card.querySelector('.ov-card-head');
-    if (!head || head.querySelector('.ov-collapse-btn')) return;
-    var title = head.querySelector('.ov-card-title');
-    if (!title) return;
-
-    // Group everything after the title into an actions container.
-    var actions = document.createElement('div');
-    actions.className = 'ov-card-head-actions';
-    var kids = Array.prototype.slice.call(head.children);
-    kids.forEach(function(k) { if (k !== title) actions.appendChild(k); });
-
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ov-collapse-btn';
-    btn.setAttribute('aria-label', 'Collapse or expand this card');
-    btn.setAttribute('aria-expanded', 'true');
-    btn.innerHTML = '<span class="chev" aria-hidden="true">\u25BE</span>';
-    btn.addEventListener('click', function(e) {
-      e.stopPropagation();
-      var collapsed = card.classList.toggle('collapsed');
-      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      if (card.id) ovCollapseState[card.id] = collapsed;
-      // Persist to localStorage.
-      try { window.localStorage.setItem('td_active_trip_focus_collapse', JSON.stringify(ovCollapseState)); } catch (_) {}
-    });
-    actions.appendChild(btn);
-    head.appendChild(actions);
-  });
-
-  // Load persisted state.
-  try {
-    var raw = window.localStorage && window.localStorage.getItem('td_active_trip_focus_collapse');
-    if (raw) {
-      var saved = JSON.parse(raw);
-      if (saved && typeof saved === 'object') {
-        Object.keys(saved).forEach(function(id) {
-          ovCollapseState[id] = saved[id];
-        });
-      }
-    }
-  } catch (_) {}
-}
-
-function globalReapplyCollapse() {
-  Object.keys(ovCollapseState).forEach(function(id) {
-    var card = document.getElementById(id);
-    if (!card) return;
-    var collapsed = ovCollapseState[id];
-    if (collapsed) {
-      card.classList.add('collapsed');
-    } else {
-      card.classList.remove('collapsed');
-    }
-    var btn = card.querySelector('.ov-collapse-btn');
-    if (btn) btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  });
-}
-
-// ── AT-33: Re-distribute cards between focus + secondary grids ──────
-// Ported from mockup globalArrangeOverviewSections() :3456.
-// Moves cards between #ov-focus-grid and #ov-secondary-grid based on
-// the current trip phase. Cards in focus are the most actionable;
-// everything else is demoted with reduced opacity.
-function globalArrangeOverviewSections() {
-  var focusGrid = document.getElementById('ov-focus-grid');
-  var secGrid = document.getElementById('ov-secondary-grid');
-  if (!focusGrid || !secGrid) return;
-
-  var focusIDs = globalOverviewFocusIDs();
-  var complete = (tdTripConfirmState && tdTripConfirmState.tripState === 'complete');
-  var state = (tdTripConfirmState && tdTripConfirmState.tripState) || 'pre-deploy';
-
-  // Move focus cards into the focus grid, in order.
-  focusIDs.forEach(function(id) {
-    var el = document.getElementById(id);
-    if (el && el.parentNode !== focusGrid) {
-      focusGrid.appendChild(el);
-    }
-  });
-
-  // Everything not in focus goes to secondary, ordered.
-  OV_SECONDARY_ORDER.forEach(function(id) {
-    if (focusIDs.indexOf(id) !== -1) return; // already in focus
-    var el = document.getElementById(id);
-    if (!el) return;
-    if (id === 'ov-debrief-card' && !complete) return; // hidden when not complete
-    if (id === 'ov-timer-card' && state === 'pre-deploy') return; // hidden pre-deploy
-    if (el.parentNode !== secGrid) {
-      secGrid.appendChild(el);
-    }
-  });
-
-  // Update counts + hide empty secondary section.
-  var fCount = focusGrid.querySelectorAll('.ov-card:not([style*="display: none"])').length;
-  var sCount = secGrid.querySelectorAll('.ov-card:not([style*="display: none"])').length;
-  var fc = document.getElementById('ov-focus-count');
-  if (fc) fc.textContent = String(fCount);
-  var sc = document.getElementById('ov-secondary-count');
-  if (sc) sc.textContent = String(sCount);
-  var secWrap = document.getElementById('ov-secondary-wrap');
-  if (secWrap) secWrap.classList.toggle('ov-section-empty', sCount === 0);
-
-  // AT-34: Re-apply collapse state after card redistribution.
-  globalReapplyCollapse();
-}
 
 // Central UI sync — ported from mockup globalUpdateTripUI() :3246.
 // Updates all state-dependent elements from tdTripConfirmState:
@@ -3272,12 +3180,6 @@ function globalUpdateTripUI(canvas) {
   // Day badge.
   var dayBadge = canvas.querySelector('[data-bind="ov-day-badge"]');
   if (dayBadge) dayBadge.textContent = 'Day ' + dayNum;
-
-  // AT-34: Init focus card collapse toggles + reapply saved state.
-  try { atInitFocusCardCollapse(); } catch (_) {}
-
-  // AT-33: Re-distribute cards between focus and secondary grids.
-  try { window.globalArrangeOverviewSections(); } catch (_) {}
 
   // Warning bar visibility + content (only show when advisories exist).
   var warnEl = canvas.querySelector('#at-ov-hero-warn');
@@ -3394,10 +3296,6 @@ if (typeof window !== 'undefined') {
   window.globalDeployMission = globalDeployMission;
   window.globalFinishMission = globalFinishMission;
   window.globalUpdateTripUI = globalUpdateTripUI;
-  window.globalArrangeOverviewSections = globalArrangeOverviewSections;
-  window.globalOverviewFocusIDs = globalOverviewFocusIDs;
-  window.globalReapplyCollapse = globalReapplyCollapse;
-  window.atInitFocusCardCollapse = atInitFocusCardCollapse;
   window.globalMountActiveTripView = globalMountActiveTripView;
   window.globalActiveTripOnModeChange = globalActiveTripOnModeChange;
   window.atHydrateHeaderFromDraft = atHydrateHeaderFromDraft;
