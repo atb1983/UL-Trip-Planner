@@ -1105,7 +1105,8 @@
         own inner <style> block. The orchestrator .mjs is included in the
         type=module <script> block below. Test surface:
         src/views/ActiveTripView.tests.js. -->
-  <?!= include('src/views/ActiveTripView'); ?>
+     <?!= include('src/views/ActiveTripView'); ?>
+    <?!= include('src/components/WidgetsPanel'); ?>
 
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
@@ -1159,6 +1160,7 @@
         if (window.SkytimePanel) window.globalRightInspector.registerPanel('skytime', window.SkytimePanel);
         if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
         if (window.SetLocationPanel) window.globalRightInspector.registerPanel('set-location', window.SetLocationPanel);
+        if (window.WeatherPanel) window.globalRightInspector.registerPanel('weather', window.WeatherPanel);
         if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
         if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
         if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
@@ -1196,6 +1198,7 @@
         so the profile registration at module init finds window.WidgetRegistry.
         BaseWidget + WidgetActionMenu follow before individual widgets. */
     <?!= include('src/views/widgets/WidgetRegistry.mjs'); ?>
+    <?!= include('src/views/widgets/WidgetCatalogue.mjs'); ?>
     /* P2.1: BaseWidget helper — loaded BEFORE any widget that uses it
        so window.BaseWidget is available at mount time. */ <?!= include('src/views/widgets/BaseWidget.mjs'); ?>
     <?!= include('src/views/widgets/WidgetActionMenu.mjs'); ?>
@@ -1224,13 +1227,13 @@
     <?!= include('src/views/widgets/InsightsWidget.mjs'); ?>
     <?!= include('src/views/widgets/ScoreWidget.mjs'); ?>
     <?!= include('src/views/widgets/TodayWidget.mjs'); ?>
-    <?!= include('src/views/widgets/TimerWidget.mjs'); ?>
-    <?!= include('src/views/widgets/WeatherWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearWidget.mjs'); ?>
-    <?!= include('src/views/widgets/HydrationWidget.mjs'); ?>
-    <?!= include('src/views/widgets/CelestialWidget.mjs'); ?>
-    <?!= include('src/views/widgets/DebriefWidget.mjs'); ?>
-    <?!= include('src/views/widgets/WeatherFullWidget.mjs'); ?>
+    <?!= include('src/views/widgets/TimerWidget.mjs'); ?>        <?!= include('src/views/widgets/WeatherWidget.mjs'); ?>
+        <?!= include('src/views/widgets/GearWidget.mjs'); ?>
+        <?!= include('src/views/widgets/HydrationWidget.mjs'); ?>
+        <?!= include('src/views/widgets/CelestialWidget.mjs'); ?>
+        <?!= include('src/views/widgets/DebriefWidget.mjs'); ?>
+        <?!= include('src/views/widgets/WeatherFullWidget.mjs'); ?>
+        <?!= include('src/panels/WeatherPanel.mjs'); ?>
     <?!= include('src/views/widgets/InsightsFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/ScoreFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/TodayFullWidget.mjs'); ?>

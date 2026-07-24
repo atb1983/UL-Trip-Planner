@@ -130,8 +130,8 @@ function _isWeatherPluginEnabled() {
  */
 function _applyWeatherChipVisibility(chipId, optForceShow) {
   var weatherOn = _isWeatherPluginEnabled();
-  var ids = chipId ? [chipId] : ['topbar-temp', 'topbar-sunrise', 'topbar-sunset', 'topbar-sync'];
-  var SERVER_DATA = { 'topbar-temp': true, 'topbar-sync': true };
+  var ids = chipId ? [chipId] : ['topbar-weather'];
+  var SERVER_DATA = {};
   for (var i = 0; i < ids.length; i++) {
     var el = document.getElementById(ids[i]);
     if (!el) continue;
@@ -157,12 +157,8 @@ function globalRefreshTopbarData(cfg) {
   try {
     if (cfg.temperature != null) {
       var weatherOn = _isWeatherPluginEnabled();
-      _applyWeatherChipVisibility('topbar-temp', true);
-
       if (weatherOn) {
-        // Temperature is shown only on the dedicated #topbar-temp chip.
-        // It is intentionally NOT mirrored onto the location badge.
-        var tempEl = document.querySelector('#topbar-temp span:last-child');
+        var tempEl = document.querySelector('#topbar-weather #tw-temp');
         if (tempEl) tempEl.textContent = cfg.temperature;
       }
     }
@@ -170,12 +166,10 @@ function globalRefreshTopbarData(cfg) {
       window.__topbarLastSync = cfg.syncTime;
     }
     // Refresh the relative sync label from persisted or in-memory timestamp.
-    // Hide the sync chip when the weather plugin is disabled — "synced" implies
-    // weather data was fetched, which doesn't happen when the plugin is off.
+    // Sync is now shown as part of the #topbar-weather pill.
     var weatherOn = _isWeatherPluginEnabled();
-    _applyWeatherChipVisibility('topbar-sync', true);
     if (weatherOn) {
-      var syncSpan = document.querySelector('#topbar-sync span:last-child');
+      var syncSpan = document.querySelector('#topbar-weather #tw-sync');
       if (syncSpan) {
         var lastSync = window.__topbarLastSync || 0;
         // Persist to localStorage so returning users see a real value
@@ -187,10 +181,10 @@ function globalRefreshTopbarData(cfg) {
         }
         if (lastSync) {
           var ago = Math.round((Date.now() - lastSync) / 1000);
-          if (ago < 60) syncSpan.textContent = 'just now';
-          else if (ago < 3600) syncSpan.textContent = Math.round(ago / 60) + 'm ago';
-          else if (ago < 86400) syncSpan.textContent = Math.round(ago / 3600) + 'h ago';
-          else syncSpan.textContent = Math.round(ago / 86400) + 'd ago';
+          if (ago < 60) syncSpan.textContent = 'synced just now';
+          else if (ago < 3600) syncSpan.textContent = 'synced ' + Math.round(ago / 60) + 'm ago';
+          else if (ago < 86400) syncSpan.textContent = 'synced ' + Math.round(ago / 3600) + 'h ago';
+          else syncSpan.textContent = 'synced ' + Math.round(ago / 86400) + 'd ago';
         }
       }
     }
@@ -609,15 +603,17 @@ function globalMountTopbar(container) {
         </span>
       </div>
       <div class="topbar-right">
-         <span class="topbar-context-chip" id="topbar-sunrise" title="Sunrise time" style="display:none">
-          <span aria-hidden="true">${window.UL_ICONS.sun}</span> <span data-i18n="shell.topbar.sunrise">--:--</span>
-        </span>
-        <span class="topbar-context-chip" id="topbar-sunset" title="Sunset time" style="display:none">
-          <span aria-hidden="true">${window.UL_ICONS.sunrise}</span> <span data-i18n="shell.topbar.sunset">--:--</span>
-        </span>
-        <span class="topbar-context-chip" id="topbar-temp" title="Temperature" style="display:none">
-          <span aria-hidden="true">${window.UL_ICONS.temp}</span> <span data-i18n="shell.topbar.temp">—°</span>
-        </span>
+         <button type="button" class="topbar-weather-pill" id="topbar-weather" title="View weather details" style="display:none">
+          <span aria-hidden="true">${window.UL_ICONS.sun}</span>
+          <span id="tw-sunrise">--:--</span>
+          <span class="tw-sep" aria-hidden="true">/</span>
+          <span id="tw-sunset">--:--</span>
+          <span class="tw-sep-dot" aria-hidden="true">·</span>
+          <span aria-hidden="true">${window.UL_ICONS.temp}</span>
+          <span id="tw-temp">—°</span>
+          <span class="tw-sep-dot" aria-hidden="true">·</span>
+          <span id="tw-sync">synced just now</span>
+        </button>
         <button type="button" class="topbar-loc-badge" id="topbar-location" title="Set home base" aria-label="Set home base" style="display:none">
           <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
         </button>
@@ -625,9 +621,7 @@ function globalMountTopbar(container) {
           <span class="topbar-notif-bell" aria-hidden="true">🔔</span>
           <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
         </button>
-        <span class="topbar-sync" id="topbar-sync" title="Last sync" style="display:none">
-          <span data-i18n="shell.topbar.synced">synced</span> <span data-i18n="shell.topbar.justNow">just now</span>
-        </span>
+        <!-- Sync status merged into #topbar-weather pill -->
         <span class="topbar-user-pill" id="topbar-user" title="User profile">
           <span class="topbar-user-avatar" aria-hidden="true"><span class="topbar-user-avatar-initial">?</span></span>
           <span class="topbar-user-name">User</span>
@@ -670,17 +664,13 @@ function globalMountTopbar(container) {
       // call (which never fired for users without OpenWeather key). Computing
       // directly here keeps the chips in sync with whatever canonical location
       // the user has set, even on cold-start.
-      const sunEl = container.querySelector('#topbar-sunrise');
-      const setEl = container.querySelector('#topbar-sunset');
-      if (sunEl && times.sunrise) {
-        const span = sunEl.querySelector('span:last-child');
-        if (span) span.textContent = times.sunrise;
-        sunEl.style.display = weatherOn ? '' : 'none';
-      }
-      if (setEl && times.sunset) {
-        const span = setEl.querySelector('span:last-child');
-        if (span) span.textContent = times.sunset;
-        setEl.style.display = weatherOn ? '' : 'none';
+      const weatherPill = container.querySelector('#topbar-weather');
+      if (weatherPill) {
+        var srEl = weatherPill.querySelector('#tw-sunrise');
+        var ssEl = weatherPill.querySelector('#tw-sunset');
+        if (srEl && times.sunrise) srEl.textContent = times.sunrise;
+        if (ssEl && times.sunset) ssEl.textContent = times.sunset;
+        weatherPill.style.display = weatherOn ? '' : 'none';
       }
       // Ensure all weather chips reflect the current plugin state now.
       _applyWeatherChipVisibility();
@@ -702,10 +692,14 @@ function globalMountTopbar(container) {
           try {
             var weatherOn = _isWeatherPluginEnabled();
             var times = _computeSunTimes(lat, lon);
-            var sunEl = container.querySelector('#topbar-sunrise');
-            var setEl = container.querySelector('#topbar-sunset');
-            if (sunEl && times.sunrise) { var s = sunEl.querySelector('span:last-child'); if (s) s.textContent = times.sunrise; sunEl.style.display = weatherOn ? '' : 'none'; }
-            if (setEl && times.sunset) { var s2 = setEl.querySelector('span:last-child'); if (s2) s2.textContent = times.sunset; setEl.style.display = weatherOn ? '' : 'none'; }
+            var weatherPill = container.querySelector('#topbar-weather');
+            if (weatherPill) {
+              var srEl = weatherPill.querySelector('#tw-sunrise');
+              var ssEl = weatherPill.querySelector('#tw-sunset');
+              if (srEl && times.sunrise) srEl.textContent = times.sunrise;
+              if (ssEl && times.sunset) ssEl.textContent = times.sunset;
+              weatherPill.style.display = weatherOn ? '' : 'none';
+            }
           } catch (_) {}
         }
         var locEl = container.querySelector('#topbar-location');
@@ -783,8 +777,8 @@ function globalMountTopbar(container) {
         } catch (_) { /* best-effort */ }
 
       // Location badge shows ONLY the place name (city, country). Weather
-      // temperature is intentionally NOT appended here — the dedicated
-      // temperature chip (#topbar-temp) carries that, and mirroring it onto
+      // temperature + sunrise/sunset live in the dedicated
+      // #topbar-weather pill, and mirroring them onto
       // the badge made the label noisy.
       if (loc) {
         locEl.setAttribute('data-td-loc-set', 'true');
@@ -829,17 +823,30 @@ function globalMountTopbar(container) {
       } catch (_) { /* best-effort */ }
     }
   } catch (_) { /* swallow */ }
+  // ── Weather pill — click opens the weather detail panel ─────────────
+  // Matches the location badge + user pill click pattern: taps into
+  // globalRightInspector.mountPanel to open the WeatherFull inspector.
   try {
-    const syncEl = container.querySelector('#topbar-sync');
-    if (syncEl) {
-      var weatherOn = _isWeatherPluginEnabled();
-      _applyWeatherChipVisibility('topbar-sync');
-      if (weatherOn) {
-        const span = syncEl.querySelector('span:last-child');
-        if (span) span.textContent = 'just now';
-      }
+    var weatherBtn = container.querySelector('#topbar-weather');
+    if (weatherBtn && weatherBtn.getAttribute('data-td-weather-wired') !== 'true') {
+      var _openWeatherPanel = function () {
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('weather');
+            return;
+          }
+        } catch (_) { /* fall through */ }
+      };
+      weatherBtn.addEventListener('click', _openWeatherPanel);
+      weatherBtn.addEventListener('keydown', function (ev) {
+        if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        ev.preventDefault();
+        _openWeatherPanel();
+      });
+      weatherBtn.setAttribute('data-td-weather-wired', 'true');
     }
-  } catch (_) { /* swallow */ }
+  } catch (_) { /* best-effort */ }
+
   // D.2 PR-N — Real user identity wiring. Tries multiple sources in
   // priority order and renders the avatar image + initial letter +
   // Pro/Dev pills into the topbar user pill. Also subscribes to
@@ -1235,8 +1242,8 @@ function globalMountKeyboardShortcuts() {
 }
 
 /**
- * Reactive observer — update all weather-dependent topbar chips
- * (#topbar-temp, #topbar-sunrise, #topbar-sunset, #topbar-sync) in
+ * Reactive observer — update weather-dependent topbar chips
+ * (#topbar-weather) in
  * real-time when the weather plugin is toggled in Preferences, without
  * needing a page reload or a globalRefreshTopbarData call.
  *
@@ -1258,8 +1265,8 @@ function globalMountKeyboardShortcuts() {
 
     // First call: cache the value but DO NOT write to the DOM. The mount
     // and refresh paths already set the correct initial display based on
-    // real data availability (e.g. #topbar-temp stays hidden until real
-    // temperature data arrives via cfg.temperature). This observer is
+    // real data availability (e.g. the temp span inside #topbar-weather
+    // stays at '—°' until real temperature data arrives via cfg.temperature). This observer is
     // purely reactive — it only updates DOM when the plugin toggle state
     // *changes* from its initial value.
     if (!_initialized) {
@@ -1271,7 +1278,7 @@ function globalMountKeyboardShortcuts() {
     if (weatherOn === _cachedWeatherOn) return;  // no change
     _cachedWeatherOn = weatherOn;
 
-    _applyWeatherChipVisibility(); // applies to all 4 weather chips
+    _applyWeatherChipVisibility(); // applies to all weather chips
   }
 
   // Cross-tab: native storage event fires in OTHER tabs when

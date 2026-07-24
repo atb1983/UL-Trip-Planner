@@ -78,7 +78,7 @@ var PRESETS_BANNER_TEMPLATE = `
 <section class="presets-banner" aria-label="Quick trip presets" id="td-presets-banner">
   <div class="presets-banner-h" id="td-presets-toggle" role="button" tabindex="0" aria-expanded="true" aria-label="Toggle quick presets">
     <span class="presets-banner-title">⚡ Quick Presets</span>
-    <span class="presets-banner-chevron" aria-hidden="true">▾</span>
+    <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-presets" role="group" aria-label="Quick trip presets" id="td-presets">
     <!-- dayhike, quickfix, weekend, backcountry, thruhike presets removed per user request -->
@@ -110,8 +110,7 @@ function tdTogglePresetsBanner(canvasEl) {
   var nextExpanded = !isExpanded;
   toggle.setAttribute('aria-expanded', nextExpanded ? 'true' : 'false');
   banner.classList.toggle('collapsed', !nextExpanded);
-  var chevron = toggle.querySelector('.presets-banner-chevron');
-  if (chevron) chevron.textContent = nextExpanded ? '▾' : '▸';
+  // CSS rotation on .collapsed handles the visual toggle
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('td_presets_collapsed', nextExpanded ? '' : 'true');
@@ -130,8 +129,7 @@ function tdRestorePresetsBannerState(canvasEl) {
       if (banner && toggle) {
         toggle.setAttribute('aria-expanded', 'false');
         banner.classList.add('collapsed');
-        var chevron = toggle.querySelector('.presets-banner-chevron');
-        if (chevron) chevron.textContent = '▸';
+        // CSS rotation on .collapsed handles the visual toggle
       }
     }
   } catch (_) {}
