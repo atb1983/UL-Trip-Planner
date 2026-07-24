@@ -144,10 +144,9 @@ const _ICON_FOR_TAB = {
   'gear-checklist': '✅',
 };
 
-const DESIGNING_TABS = [
-  { id: 'td-back',        icon: '⬅️', label: 'Back to Dashboard',
-    cmd: 'back-to-dashboard' },
-];
+// Empty — the back button now lives in the TripDesignerView canvas header.
+// The rail column is collapsed to 0 via CSS (.shell-mode-designing).
+const DESIGNING_TABS = [];
 
 const DEPLOYED_TABS = [
   { id: 'journal',        icon: '📓', label: 'Journal'             },

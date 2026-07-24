@@ -494,6 +494,99 @@
     line-height: 1.4;
   }
 
+  /* ── Hero context chips (below trip-preview) ───────────────── */
+  .td-hero-chips {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+
+  .td-hero-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--td-text-secondary);
+    white-space: nowrap;
+    transition: all 0.2s ease;
+  }
+
+  .td-hero-chip-ico {
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .td-hero-chip-txt {
+    font-family: 'Inter', system-ui, sans-serif;
+    letter-spacing: 0.2px;
+  }
+
+  /* ── Hero completion ring ──────────────────────────────────── */
+  .td-hero-ring {
+    position: relative;
+    width: 88px;
+    height: 88px;
+    flex-shrink: 0;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .td-hero-ring-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .td-hero-ring-fill {
+    transition: stroke-dashoffset 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .td-hero-ring.complete .td-hero-ring-fill {
+    stroke: var(--td-success);
+    filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.55));
+  }
+
+  .td-hero-ring-num {
+    position: relative;
+    z-index: 1;
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 30px;
+    color: var(--td-text-primary);
+    line-height: 1;
+  }
+
+  .td-hero-ring-total {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--td-text-tertiary);
+  }
+
+  /* ── Hero ring label (tiny, below the number) ──────────────── */
+  .td-hero-ring-label {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--td-text-tertiary);
+    white-space: nowrap;
+  }
+
   .designer-card .quick-acts {
     margin-left: auto;
     display: flex;
@@ -1948,9 +2041,9 @@
     display: flex;
     flex-direction: row;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: space-between;
     gap: 10px;
-    padding: 16px 18px;
+    padding: 12px 18px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(7, 10, 19, 0.8);
     flex-shrink: 0;
@@ -2897,34 +2990,64 @@
     background: rgba(255, 255, 255, 0.06);
   }
 
-  /* ── Activity picker (.td-activity-grid / .td-activity-opt) ──── */
-  .td-activity-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
-    width: 100%;
-  }
-
-  .td-activity-opt {
+  /* ── Activity picker — horizontal scrollable chip row ──── */
+  /* Matches .presets-banner .td-presets: scrollable flex row of
+     compact pills with Custom first, a separator, then activities. */
+  .td-activity-scroll {
     display: flex;
     flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+    padding-bottom: 2px;
+  }
+
+  .td-activity-scroll::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  .td-activity-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+  }
+
+  /* Separator between Custom and preset activities */
+  .td-activity-sep {
+    flex: 0 0 auto;
+    width: 1px;
+    align-self: stretch;
+    background: rgba(255, 255, 255, 0.10);
+    margin: 4px 2px;
+  }
+
+  /* ── Activity option pills — match .td-preset chip style ──── */
+  .td-activity-opt {
+    flex: 0 0 auto;
+    min-width: 90px;
+    max-width: 130px;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 12px;
-    padding: 16px 10px;
+    padding: 10px 8px;
     cursor: pointer;
     transition: all 0.18s ease;
     color: var(--td-text-primary);
-    overflow: hidden;
+    text-align: center;
+    white-space: nowrap;
   }
 
   .td-activity-opt:hover {
-    border-color: rgba(255, 255, 255, 0.22);
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(6, 182, 212, 0.08);
+    border-color: rgba(6, 182, 212, 0.3);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 6px 18px rgba(6, 182, 212, 0.1);
   }
 
   .td-activity-opt:focus-visible {
@@ -2933,14 +3056,15 @@
   }
 
   .td-activity-opt[aria-checked="true"] {
-    background: rgba(6, 182, 212, 0.12);
-    border-color: rgba(6, 182, 212, 0.55);
-    box-shadow: 0 0 0 1px rgba(6, 182, 212, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.06), 0 4px 14px rgba(6, 182, 212, 0.1);
+    background: rgba(6, 182, 212, 0.15) !important;
+    border-color: rgba(6, 182, 212, 0.5) !important;
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.25) !important;
     transform: translateY(-1px);
   }
 
   .td-activity-opt .ai {
     font-size: 18px;
+    line-height: 1;
     flex-shrink: 0;
   }
 
@@ -2948,19 +3072,12 @@
     font-family: 'Sora', sans-serif;
     font-weight: 800;
     font-size: 10px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
     color: var(--td-text-primary);
-    letter-spacing: 0.3px;
     white-space: nowrap;
   }
 
-  .td-activity-opt .al {
-    font-family: 'Sora', sans-serif;
-    font-size: 8px;
-    font-weight: 800;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
 
   .al.low {
     color: #34d399;
@@ -3457,10 +3574,6 @@
     color: var(--td-text-secondary);
     font-weight: 700;
   }
-    .td-activity-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-
     .td-crew-grid {
       grid-template-columns: 1fr;
     }
@@ -4330,6 +4443,9 @@
      but muted so it reads as "navigate back", not "primary action". */
     .td-qa-btn-back {
       color: var(--td-text-secondary);
+      padding: 4px 8px;
+      font-size: 9px;
+      min-width: auto;
     }
 
     .td-qa-btn-back:hover {
