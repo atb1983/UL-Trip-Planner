@@ -79,7 +79,7 @@ State mutations go through `tdSetField()` / `tdSetDuration()` which update state
 | 2 | **Inspector placeholder cards** — Forecast Glance + Est. Carry Weight always show "—" until weather/gear APIs wire up. They're dead weight. | `TripDesignerView.mjs:429-485` | Noise |
 | 3 | **Canvas-side Trip Summary duplicates inspector** — when inspector is open, canvas summary hides. When closed, both show the same data. | `TripDesignerView.mjs:541-592`, `:4056-4068` | Redundancy |
 | 4 | **No mid-form draft auto-save** — draft only persists on CREATE TRIP click. Refresh mid-form loses everything. | `TripDesignerView.mjs:1919` | Data loss |
-| 5 | **Left rail is irrelevant** — Favourites, Gear Closet, Crew in rail duplicate functionality already in the form or inspector. | `RailMounts.mjs:147-153` | Distraction |
+| 5 | **Left rail is irrelevant** — Favourites, Gear Closet, Crew in rail duplicate functionality already in the form or inspector. | `RailMounts.mjs:147-153` | ✅ Fixed — rail column collapses to 0 in designing mode; back button lives in canvas header |
 
 We do need to add a back button to teh trip designer hero banner
 
@@ -595,6 +595,7 @@ globalMountTripDesignerView(canvasEl)
 
 | Item | Description | Status |
 |---|---|---|
+| B5 | Left rail removed in designing mode — `DESIGNING_TABS` emptied, rail column collapses to 0 via CSS. Back button lives in the Trip Designer canvas header. | ✅ Fixed |
 | B10 | Timing panel overlay bug — `#td-timing-panel` lacked `hidden` attribute, causing right-side gradient artifact | ✅ Fixed |
 | Picker panel shadow | `.td-picker-panel` had `box-shadow` in its closed state, causing a 20–30px black gradient strip along the right edge when toggling `display` in dev tools. Moved shadow to `.td-picker-panel.open` only; removed from closed-state overrides. | ✅ Fixed |
 

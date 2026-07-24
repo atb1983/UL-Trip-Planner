@@ -63,6 +63,22 @@ var HEADER_TEMPLATE = `
         <span data-i18n="designer.header.sub">Tell us where, when, and how — we will dial in the rest.</span>
       </div>
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
+      <div class="td-hero-chips" id="td-hero-chips" aria-label="Trip summary chips">
+        <span class="td-hero-chip" data-chip="activity" hidden aria-hidden="true"><span class="td-hero-chip-ico">🏔️</span><span class="td-hero-chip-txt"></span></span>
+        <span class="td-hero-chip" data-chip="crew" hidden aria-hidden="true"><span class="td-hero-chip-ico">👤</span><span class="td-hero-chip-txt"></span></span>
+        <span class="td-hero-chip" data-chip="start" hidden aria-hidden="true"><span class="td-hero-chip-ico">📅</span><span class="td-hero-chip-txt"></span></span>
+        <span class="td-hero-chip" data-chip="duration" hidden aria-hidden="true"><span class="td-hero-chip-ico">⏱</span><span class="td-hero-chip-txt"></span></span>
+      </div>
+    </div>
+    <div class="td-hero-ring" id="td-hero-ring" aria-label="Completion progress" title="0 of 5 required fields complete">
+      <svg viewBox="0 0 100 100" class="td-hero-ring-svg" aria-hidden="true">
+        <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="7" />
+        <circle cx="50" cy="50" r="40" fill="none" stroke="var(--td-accent)" stroke-width="7" stroke-linecap="round"
+          stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345"
+          class="td-hero-ring-fill" id="td-hero-ring-fill" transform="rotate(-90 50 50)" />
+      </svg>
+      <div class="td-hero-ring-num" id="td-hero-ring-num">0<span class="td-hero-ring-total">/5</span></div>
+      <div class="td-hero-ring-label">required</div>
     </div>
   </div>
 </section>
@@ -174,24 +190,23 @@ var WHAT_TEMPLATE = `
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-section-body">
-    <div>
-      <div class="td-activity-grid" role="radiogroup" aria-label="Activity and intensity" id="td-activity-grid">
-        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="walk" data-intensity="low">
-          <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al low" data-i18n="designer.what.intensity.low">Low</div>
-        </button>
-        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="hike" data-intensity="mod">
-          <div class="ai" aria-hidden="true">🏔️</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
-        </button>
-        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="run" data-intensity="high">
-          <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.run">Run</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
-        </button>
-        <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="cycle" data-intensity="high">
-          <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
-        </button>
-        <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="">
-          <div class="ai" aria-hidden="true">✏️</div><div class="an" data-i18n="designer.what.activity.custom">Custom</div><div class="al" aria-hidden="true" title="No fixed intensity — pick below">—</div>
-        </button>
-      </div>
+    <div class="td-activity-scroll" role="radiogroup" aria-label="Activity and intensity" id="td-activity-grid">
+      <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="">
+        <div class="ai" aria-hidden="true">✏️</div><div class="an" data-i18n="designer.what.activity.custom">Custom</div>
+      </button>
+      <span class="td-activity-sep" aria-hidden="true"></span>
+      <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="walk" data-intensity="low">
+        <div class="ai" aria-hidden="true">🚶</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div>
+      </button>
+      <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="hike" data-intensity="mod">
+        <div class="ai" aria-hidden="true">🏔️</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div>
+      </button>
+      <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="run" data-intensity="high">
+        <div class="ai" aria-hidden="true">🏃</div><div class="an" data-i18n="designer.what.activity.run">Run</div>
+      </button>
+      <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="cycle" data-intensity="high">
+        <div class="ai" aria-hidden="true">🚴</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div>
+      </button>
     </div>
   </div>
 </section>
@@ -620,7 +635,6 @@ var CUSTOM_PACK_PANEL_TEMPLATE = `
   <footer class="td-custom-pack-actions">
     <button type="button" class="td-qa-btn td-custom-cancel-btn" id="td-custom-pack-cancel">Cancel</button>
     <button type="button" class="td-qa-btn td-qa-primary td-custom-save-btn" id="td-custom-pack-save">✨ Save Activity</button>
-    <button type="button" class="td-custom-pack-close-btn" id="td-custom-pack-close" aria-label="Close custom activity pack">✕</button>
   </footer>
 </aside>
 `;
@@ -674,9 +688,9 @@ var CREW_PACK_PANEL_TEMPLATE = `
 
 var    TRIPDESIGNER_TEMPLATE =
       '<div class="tripdesigner-view" id="tripdesigner-view">' +
-        '<div class="canvas-head"><h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>'
+        '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back" aria-label="Back to Dashboard" data-i18n="designer.action.back">← Dashboard</button>'
+        + '<h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>'
         + '<div class="canvas-tools" id="td-canvas-tools">'
-        + '<button type="button" id="td-btn-back" class="td-qa-btn" aria-label="Back to Dashboard" data-i18n="designer.action.back">← Back</button>'
         + '</div></div>' +
         HEADER_TEMPLATE +
         '<div class="td-canvas-grid">' +
@@ -3727,6 +3741,87 @@ function tdRefreshTripPreview(canvasEl, state) {
 }
 
 /**
+ * Update the hero card chips showing at-a-glance context (activity · crew ·
+ * start · duration). Each chip is hidden when its value is unset.
+ */
+function tdRefreshHeroChips(canvasEl, state) {
+  if (!canvasEl || !state) return;
+  var container = canvasEl.querySelector('#td-hero-chips');
+  if (!container) return;
+
+  // ── Activity chip ────────────────────────────────────────────
+  var actChip = container.querySelector('[data-chip="activity"]');
+  if (actChip) {
+    if (state.activity) {
+      var displayName = (ACTIVITY_DISPLAY_NAMES && ACTIVITY_DISPLAY_NAMES[state.activity]) ? ACTIVITY_DISPLAY_NAMES[state.activity] : state.activity;
+      if (state.activity === 'custom' && state.customActivityName) displayName = state.customActivityName;
+      var actTxt = actChip.querySelector('.td-hero-chip-txt');
+      if (actTxt) actTxt.textContent = displayName;
+      actChip.hidden = false;
+    } else {
+      actChip.hidden = true;
+    }
+  }
+
+  // ── Crew chip ────────────────────────────────────────────────
+  var crewChip = container.querySelector('[data-chip="crew"]');
+  if (crewChip) {
+    if (state.crew) {
+      var crewIds = String(state.crew).split(',').filter(function (s) { return s.trim(); });
+      var crewCount = crewIds.length;
+      var crewLabel = crewCount === 1 ? 'solo' : (crewCount + ' people');
+      var crewIco = crewChip.querySelector('.td-hero-chip-ico');
+      if (crewIco) crewIco.textContent = crewCount === 1 ? '👤' : '👥';
+      var crewTxt = crewChip.querySelector('.td-hero-chip-txt');
+      if (crewTxt) crewTxt.textContent = crewLabel;
+      crewChip.hidden = false;
+    } else {
+      crewChip.hidden = true;
+    }
+  }
+
+  // ── Start chip ───────────────────────────────────────────────
+  var startChip = container.querySelector('[data-chip="start"]');
+  if (startChip) {
+    if (state.startDate) {
+      try {
+        var d = new Date(state.startDate);
+        var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        var startLabel = months[d.getMonth()] + ' ' + d.getDate();
+        var startTxt = startChip.querySelector('.td-hero-chip-txt');
+        if (startTxt) startTxt.textContent = startLabel;
+        startChip.hidden = false;
+      } catch (_) { startChip.hidden = true; }
+    } else {
+      startChip.hidden = true;
+    }
+  }
+
+  // ── Duration chip ────────────────────────────────────────────
+  var durChip = container.querySelector('[data-chip="duration"]');
+  if (durChip) {
+    if (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN) {
+      var durLabel = state.durationDays < 1
+        ? Math.round(state.durationDays * 24) + 'h'
+        : state.durationDays + 'd';
+      var durTxt = durChip.querySelector('.td-hero-chip-txt');
+      if (durTxt) durTxt.textContent = durLabel;
+      durChip.hidden = false;
+    } else {
+      durChip.hidden = true;
+    }
+  }
+
+  // Hide the whole chip row if every chip is hidden.
+  var anyVisible = false;
+  var chips = container.querySelectorAll('.td-hero-chip');
+  for (var i = 0; i < chips.length; i++) {
+    if (!chips[i].hidden) { anyVisible = true; break; }
+  }
+  container.style.display = anyVisible ? '' : 'none';
+}
+
+/**
  * Auto-generate a trip name when the trip name input is empty, based on
  * the characteristics of the selected fields (activity, intensity, duration,
  * location). Only writes to the DOM if the input is blank — user-typed
@@ -3873,6 +3968,24 @@ function tdRefreshCompletion(canvasEl, state) {
   const allDone = complete >= total;
   const bar = canvasEl.querySelector('#td-progress-bar');
   if (bar) bar.style.width = pct + '%';
+
+  // ── Hero completion ring ──────────────────────────────────────
+  var ringFill = canvasEl.querySelector('#td-hero-ring-fill');
+  var ringNum = canvasEl.querySelector('#td-hero-ring-num');
+  var ring = canvasEl.querySelector('#td-hero-ring');
+  if (ringFill && ringNum) {
+    var circumference = 251.32741228718345; // 2*PI*40
+    var offset = circumference - (complete / total) * circumference;
+    ringFill.style.strokeDashoffset = offset;
+    ringNum.innerHTML = String(complete) + '<span class="td-hero-ring-total">/' + String(total) + '</span>';
+  }
+  if (ring) {
+    ring.title = String(complete) + ' of ' + String(total) + ' required fields complete';
+    ring.classList.toggle('complete', allDone);
+  }
+
+  // ── Hero context chips ─────────────────────────────────────────
+  tdRefreshHeroChips(canvasEl, state);
   // Counter pill — keeps the leading "X/Y" prefix so the legacy test
   // assert (TripDesignerView.tests.js Group 5 ~line 411) still passes
   // regardless of the suffix length.
