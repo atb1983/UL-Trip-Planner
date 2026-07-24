@@ -181,10 +181,11 @@ function globalRefreshTopbarData(cfg) {
         }
         if (lastSync) {
           var ago = Math.round((Date.now() - lastSync) / 1000);
-          if (ago < 60) syncSpan.textContent = 'synced just now';
-          else if (ago < 3600) syncSpan.textContent = 'synced ' + Math.round(ago / 60) + 'm ago';
-          else if (ago < 86400) syncSpan.textContent = 'synced ' + Math.round(ago / 3600) + 'h ago';
-          else syncSpan.textContent = 'synced ' + Math.round(ago / 86400) + 'd ago';
+          if (ago < 60) syncSpan.textContent = 'now';
+          else if (ago < 3600) syncSpan.textContent = Math.round(ago / 60) + 'm';
+          else if (ago < 86400) syncSpan.textContent = Math.round(ago / 3600) + 'h';
+          else syncSpan.textContent = Math.round(ago / 86400) + 'd';
+          syncSpan.title = 'Last synced ' + ago + ' seconds ago';
         }
       }
     }
@@ -604,15 +605,13 @@ function globalMountTopbar(container) {
       </div>
       <div class="topbar-right">
          <button type="button" class="topbar-weather-pill" id="topbar-weather" title="View weather details" style="display:none">
-          <span aria-hidden="true">${window.UL_ICONS.sun}</span>
           <span id="tw-sunrise">--:--</span>
-          <span class="tw-sep" aria-hidden="true">/</span>
+          <span class="tw-sep" aria-hidden="true"></span>
           <span id="tw-sunset">--:--</span>
           <span class="tw-sep-dot" aria-hidden="true">·</span>
-          <span aria-hidden="true">${window.UL_ICONS.temp}</span>
           <span id="tw-temp">—°</span>
           <span class="tw-sep-dot" aria-hidden="true">·</span>
-          <span id="tw-sync">synced just now</span>
+          <span id="tw-sync">---</span>
         </button>
         <button type="button" class="topbar-loc-badge" id="topbar-location" title="Set home base" aria-label="Set home base" style="display:none">
           <span aria-hidden="true">${window.UL_ICONS.pin}</span> <span data-i18n="shell.topbar.location">Location</span>
@@ -668,8 +667,16 @@ function globalMountTopbar(container) {
       if (weatherPill) {
         var srEl = weatherPill.querySelector('#tw-sunrise');
         var ssEl = weatherPill.querySelector('#tw-sunset');
-        if (srEl && times.sunrise) srEl.textContent = times.sunrise;
-        if (ssEl && times.sunset) ssEl.textContent = times.sunset;
+        if (srEl && times.sunrise) {
+          var srShort = times.sunrise.replace(/\s*(AM|PM)/i, '').trim();
+          srEl.textContent = '↑' + srShort;
+          srEl.title = 'Sunrise ' + times.sunrise;
+        }
+        if (ssEl && times.sunset) {
+          var ssShort = times.sunset.replace(/\s*(AM|PM)/i, '').trim();
+          ssEl.textContent = '↓' + ssShort;
+          ssEl.title = 'Sunset ' + times.sunset;
+        }
         weatherPill.style.display = weatherOn ? '' : 'none';
       }
       // Ensure all weather chips reflect the current plugin state now.

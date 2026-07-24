@@ -706,8 +706,141 @@ function globalArrangeDashboardWidgets() {
     }
   }
 
+  // ── Widget click → Full panel wiring ──────────────────────────
+  // After mounting, attach one delegated click handler on each widget grid
+  // so clicking a widget card (not its interactive children) opens its
+  // "Full" version in the right inspector panel.
+  _wireWidgetFullPanelClicks();
+
   // Refresh canvas tools to reflect current widget visibility.
   try { globalUpdateCanvasTools(); } catch (_) { /* best-effort */ }
+}
+
+/**
+ * Wire delegated click handlers on widget grid containers so clicking a
+ * widget card (background, not interactive elements) opens its "Full"
+ * version in the right inspector panel.
+ * Idempotent — uses a data attribute to prevent double-wiring.
+ */
+function _wireWidgetFullPanelClicks() {
+  if (typeof document === 'undefined') return;
+  var grids = document.querySelectorAll('.dashboard-widget-grid');
+  for (var gi = 0; gi < grids.length; gi++) {
+    var grid = grids[gi];
+    if (grid.getAttribute('data-dw-fp-wired') === 'true') continue;
+    grid.setAttribute('data-dw-fp-wired', 'true');
+    grid.addEventListener('click', function (ev) {
+      // Walk up from the click target to find a [data-widget] ancestor
+      // (the widget slot). If none found, ignore.
+      var target = ev && ev.target;
+      if (!target) return;
+      var slot = target.closest ? target.closest('[data-widget]') : null;
+      if (!slot) return;
+
+      // Ignore clicks on interactive elements inside the widget
+      // (buttons, inputs, labels, links, selects, textareas, checkboxes).
+      // We intentionally do NOT check [role=button] here because some widgets
+      // (e.g. Achievements) use role="button" on their card for accessibility,
+      // and we still want the click-to-open-Full-panel behavior for those.
+      var interactive = target.closest ? target.closest('button, input, label, a, select, textarea, [class*=btn], [class*=cta], [class*=checkbox]') : null;
+      if (interactive) return;
+
+      var widgetName = slot.getAttribute('data-widget');
+      if (!widgetName) return;
+
+      // Open the Full panel (best-effort).
+      try {
+        globalOpenWidgetFullPanel(widgetName);
+      } catch (_) { /* best-effort */ }
+    });
+  }
+}
+
+/**
+ * Open the "Full" version of a dashboard widget in the right inspector panel.
+ *
+ * Resolution priority:
+ *   1. Dedicated inspector panel (e.g. 'weather' for Conditions,
+ *      'gear-closet' for GearCloset) — uses known mapping.
+ *   2. WidgetRegistry Full variant (e.g. 'AchievementsFull') — mounts the
+ *      Full widget as a temporary inspector panel.
+ *   3. No Full variant found — no-op (widget keeps existing behavior).
+ *
+ * @param {string} widgetName — the data-widget name (e.g. "Conditions", "Achievements")
+ * @returns {boolean} — true if a panel was opened
+ */
+function globalOpenWidgetFullPanel(widgetName) {
+  if (!widgetName || typeof window === 'undefined') return false;
+
+  // ── Step 1: known dedicated inspector panels ────────────────
+  var PANEL_MAP = {
+    'Weather': 'weather',
+    'GearCloset': 'gear-closet',
+    'Map': 'map',
+    'LunarPhase': 'lunar',
+    'FavouritesRotor': 'favourites',
+    'DiscoveryRotor': 'discovery',
+    'TripHistory': 'trip-history',
+    'UserLocation': 'set-location',
+  };
+  var panelId = PANEL_MAP[widgetName];
+  if (panelId && window.globalRightInspector &&
+      typeof window.globalRightInspector.mountPanel === 'function') {
+    var registered = window.globalRightInspector.getPanel(panelId);
+    if (registered) {
+      return window.globalRightInspector.mountPanel(panelId);
+    }
+  }
+
+  // ── Step 2: WidgetRegistry Full variant ─────────────────────
+  var fullName = widgetName + 'Full';
+  if (window.WidgetRegistry && typeof window.WidgetRegistry.hasMeta === 'function' &&
+      window.WidgetRegistry.hasMeta(fullName)) {
+    var fullWidget = window.WidgetRegistry.get(fullName);
+    if (fullWidget && typeof fullWidget.mount === 'function' &&
+        window.globalRightInspector &&
+        typeof window.globalRightInspector.registerPanel === 'function' &&
+        typeof window.globalRightInspector.mountPanel === 'function') {
+      // Register a temporary panel adapter if not already registered.
+      if (!window.globalRightInspector.getPanel(fullName)) {
+        window.globalRightInspector.registerPanel(fullName, {
+          mount: function (slotEl, props) {
+            fullWidget.mount(slotEl, props || {});
+          },
+          unmount: function (slotEl) {
+            if (typeof fullWidget.unmount === 'function') {
+              fullWidget.unmount(slotEl);
+            }
+          }
+        });
+      }
+      return window.globalRightInspector.mountPanel(fullName);
+    }
+  }
+
+  // ── Step 3: convention-based mount function ─────────────────
+  var mountFn = window['mount' + widgetName + 'Full'];
+  if (typeof mountFn === 'function' && window.globalRightInspector &&
+      typeof window.globalRightInspector.registerPanel === 'function') {
+    if (!window.globalRightInspector.getPanel(fullName)) {
+      window.globalRightInspector.registerPanel(fullName, {
+        mount: function (slotEl, props) {
+          mountFn(slotEl, props || {});
+        },
+        unmount: function (slotEl) {
+          var unmountFn = window['unmount' + widgetName + 'Full'];
+          if (typeof unmountFn === 'function') unmountFn(slotEl);
+        }
+      });
+    }
+    return window.globalRightInspector.mountPanel(fullName);
+  }
+
+  return false;
+}
+
+if (typeof window !== 'undefined') {
+  window.globalOpenWidgetFullPanel = globalOpenWidgetFullPanel;
 }
 
 // DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE (concatenated at
