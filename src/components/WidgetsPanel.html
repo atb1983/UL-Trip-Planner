@@ -422,9 +422,17 @@
     font-size: 12px;
   }
 
+  .wg-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: rgba(15, 23, 42, 0.95);
+    backdrop-filter: blur(8px);
+  }
+
   .wg-table th {
     text-align: left;
-    padding: 8px 12px;
+    padding: 10px 12px;
     font-size: 10px;
     font-weight: 700;
     color: var(--text-tertiary, #64748b);
@@ -477,20 +485,25 @@
     font-size: 18px;
     width: 36px;
     text-align: center;
+    vertical-align: middle;
   }
 
   .wg-table .wg-td-cat {
     font-size: 10px;
-    padding: 3px 8px;
+    padding: 4px 10px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.04);
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     font-weight: 600;
+    vertical-align: middle;
+    line-height: 1.4;
   }
 
   .wg-table .wg-card-toggle {
     width: 44px;
     height: 24px;
+    vertical-align: middle;
   }
 
   .wg-table .wg-card-toggle::after {
@@ -506,6 +519,34 @@
     display: none;
   }
 
+  .wg-table .wg-plugin-label {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+  }
+
+  .wg-table .wg-size-badge {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+  }
+
+  .wg-table .wg-placement {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+  }
+
+  .wg-table .wg-place-opt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+  }
+
   /* Table group headers */
   .wg-group-head td {
     padding: 14px 12px 6px;
@@ -519,6 +560,7 @@
     cursor: pointer;
     user-select: none;
     transition: opacity 0.15s;
+    vertical-align: middle;
   }
 
   .wg-group-head td:hover {
@@ -528,6 +570,7 @@
   .wg-group-head .wg-group-ico {
     font-size: 14px;
     margin-right: 6px;
+    vertical-align: middle;
   }
 
   .wg-group-head .wg-group-cnt {
@@ -536,13 +579,17 @@
     font-weight: 600;
     margin-left: 6px;
     letter-spacing: 0;
+    vertical-align: middle;
   }
 
   .wg-group-head .wg-group-chevron {
-    float: right;
+    display: inline-block;
+    margin-left: auto;
     font-size: 11px;
     transition: transform 0.2s;
     opacity: 0.5;
+    vertical-align: middle;
+    float: right;
   }
 
   .wg-group-head.collapsed .wg-group-chevron {
@@ -1619,13 +1666,15 @@
       + (view === 'table' ? itemsHtml : '<div class="wg-grid" id="wg-grid">' + itemsHtml + '</div>')
       + '</div>'
       + '</div>'
-      + _buildPreviewOverlay()
-        // ── Footer ──
+      // ── Footer ──
         + '<div class="wg-footer">'
         + '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + WIDGETS.length + ' visible</span>'
         + '<span class="wg-save-badge" id="wg-save-badge">✓ Saved</span>'
         + '</div>'
-        + '</div>';
+         + '</div>';
+
+      // Ensure preview overlay exists in DOM (outside container).
+      _buildPreviewOverlay();
 
       _bindEvents(container, opts);
       _animateCards(container);

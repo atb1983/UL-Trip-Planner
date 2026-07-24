@@ -18,6 +18,15 @@
 | B7 | Added `aria-live="polite"` to the dashboard hero `<section>` for screen reader state announcements | ✅ Fixed |
 | B10 | `globalGetDesignerDraft` now accepts drafts with `destination` or `durationDays` (not just `origin`/`activity`) | ✅ Fixed |
 | UX8 | Active trip hero no longer strips time-of-day gradient class — preserves the morning/afternoon/evening gradient | ✅ Fixed |
+| B9 | Draft staleness: `globalGetDesignerDraft()` now rejects drafts where the trip ended more than 30 days ago (B9 closure) | ✅ Fixed (2026-07-24) |
+| B11 | `applyI18n` regex made case-insensitive: `[a-z0-9]+` → `[a-zA-Z][a-zA-Z0-9]*` in DashboardView.mjs + all 16 widget files | ✅ Fixed (2026-07-24) |
+| B13 | Widget action menu attach loop now skips hidden/empty slots (`display:none` or empty `innerHTML`) | ✅ Fixed (2026-07-24) |
+| UX10 | New-user sub-quote moved from hardcoded JS to template default via `data-i18n`; JS setter only overrides when dict value is non-empty | ✅ Fixed (2026-07-24) |
+| UX9 | Resume Draft dropdown item `hidden` state pre-computed at IIFE init (not just on `open()`) — no discoverability gap | ✅ Fixed (2026-07-24) |
+| UX6 | `@media (hover: none)` rule added for `.wam-trigger` + `.wam-collapse-btn` — controls always visible on touch devices | ✅ Fixed (2026-07-24) |
+| UX7 | Canvas title changed from empty (redundant "Dashboard") to contextual "Overview" | ✅ Fixed (2026-07-24) |
+| B12 | Empty state added for fully-depleted dashboard — shows `📭` + message + "Manage Widgets" button when all widgets hidden | ✅ Fixed (2026-07-24) |
+| B8 | `globalRefreshDashboardView` now preserves `scrollY` via `requestAnimationFrame` restore after re-mount | ✅ Fixed (2026-07-24) |
 | B11 | CI audit script `scripts/audit-dashboard-ux.mjs` TARGET_FILES referenced stale path `src/new_onboarding/Onboarding_Home.html` (file moved to `_legacy/` during Phase 105 shell decommission). Updated to `_legacy/new_onboarding/Onboarding_Home.html` — audit now passes all 3 checks. | ✅ Fixed (2026-07-24) |
 
 ---
@@ -112,16 +121,16 @@ When the hero switches between states (welcome → returning → active), the gr
 **Status:** ✅ Fixed — added `aria-live="polite"` to the `<section class="dashboard-hero">` element so screen readers announce state transitions.
 
 ### B8: `globalRefreshDashboardView` Loses All UI State
-**File:** `DashboardView.mjs:1981-2001`
+**File:** `DashboardView.mjs:1966-1987`
 A full re-mount clears `innerHTML`, which destroys:
 - Collapsed section state (visual only; collapse state is restored from localStorage after)
-- Scroll position (resets to top)
+- Scroll position (resets to top) — **FIXED:** scrollY captured and restored via rAF
 - Any open dropdowns/modals
 - Filter pill state (reset to "All")
 
 ### B9: Draft Staleness Not Checked
 **File:** `DashboardView.mjs:54-62`
-`globalGetDesignerDraft()` returns any draft with `origin` or `activity` fields, regardless of age. A draft from 6 months ago will still trigger active-trip mode, showing "DAY X OF Y" with a stale start date.
+~~`globalGetDesignerDraft()` returns any draft with `origin` or `activity` fields, regardless of age.~~ **FIXED:** Now rejects drafts where `startDate + durationDays + 30d < now`. Drafts without `startDate`/`durationDays` are kept (can't determine staleness).
 
 ### B10: `globalGetDesignerDraft` Rejects Valid Drafts
 **File:** `DashboardView.mjs:60`
@@ -133,15 +142,18 @@ A draft with only `destination` or `durationDays` (no origin/activity) is reject
 **Status:** ✅ Fixed — `globalGetDesignerDraft` now also accepts drafts with `destination` or `durationDays`.
 
 ### B11: `applyI18n` Regex is Fragile
-**File:** `DashboardView.mjs:1290-1306`
-The i18n regex `<([a-z0-9]+)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi` only matches lowercase tag names. If a widget uses uppercase tags (e.g., `<SPAN>`), i18n won't apply. The self-closing fallback regex could also match non-self-closing spans.
+**File:** `DashboardView.mjs:1290-1306` + all 16 widget files
+
+The i18n regex only matches lowercase tag names. If a widget uses uppercase tags (e.g., `<SPAN>`), i18n won't apply.
+
+**Status:** ✅ Fixed — changed `[a-z0-9]+` → `[a-zA-Z][a-zA-Z0-9]*` in DashboardView.mjs + all 16 widget files. `<([a-z0-9]+)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi` only matches lowercase tag names. If a widget uses uppercase tags (e.g., `<SPAN>`), i18n won't apply. The self-closing fallback regex could also match non-self-closing spans.
 
 ### B12: No Empty State for Fully-Depleted Dashboard
-When all widgets are hidden (all plugins disabled + all user-hidden), the canvas shows only the hero and an empty "Dashboard" title. There's no helpful message like "Enable widgets in Preferences to see them here."
+~~When all widgets are hidden (all plugins disabled + all user-hidden), the canvas shows only the hero and an empty "Dashboard" title.~~ **FIXED:** `globalArrangeDashboardWidgets()` now injects a `dw-empty-state-msg` div with 📭 + i18n message + "Manage Widgets" button when both grids have 0 visible widgets. CSS added in DashboardView.html.
 
 ### B13: Widget Action Menu Attached to Hidden Widgets
 **File:** `DashboardView.mjs:1816-1831`
-`widgetActionMenu.attach()` is called for ALL `[data-widget]` elements, including those that will be hidden (plugin-disabled or user-hidden). This attaches unnecessary ⋯ buttons and event listeners to hidden widgets.
+~~`widgetActionMenu.attach()` is called for ALL `[data-widget]` elements, including those that will be hidden.~~ **FIXED:** The attach loop now skips slots with `display:none` or empty `innerHTML`.
 
 ---
 
@@ -163,10 +175,12 @@ The chevron rotation and `display:none` on the grid are subtle cues. There's no 
 Once a user filters by category, there's no explicit "Show All" button except the "All" pill. If the "All" pill is removed (edge case), the user is stuck.
 
 ### UX6: Widget Mini State Hidden Behind Hover
-The collapse/expand chevron button (`.wam-collapse-btn`) only appears on widget hover or focus-within (lines 1345-1349). On touch devices without hover, users may not discover this feature.
+~~The collapse/expand chevron button (`.wam-collapse-btn`) only appears on widget hover or focus-within.~~ **FIXED:** Added `@media (hover: none)` rule in DashboardView.html that sets `opacity: 1` on both `.wam-trigger` and `.wam-collapse-btn` for touch devices.
 
 ### UX7: Canvas Title "Dashboard" Redundant with Page Title
-The canvas head shows `<h2 class="canvas-title">Dashboard</h2>` but the page already has the hero greeting. The title adds visual noise without adding information.
+The canvas head shows `<h2 class="canvas-title">Dashboard</h2>` but the page already has the hero greeting.
+
+**Status:** ✅ Fixed — changed default to "Overview" (hero greeting carries the "Dashboard" context). `<h2 class="canvas-title">Dashboard</h2>` but the page already has the hero greeting. The title adds visual noise without adding information.
 
 ### UX8: Active Trip Hero Overwrites Time-of-Day Gradient
 When a trip is active, `buildActiveTripHero` sets `h1.className = ''` (line 1478), stripping the time-of-day gradient class. The active-trip hero loses the nice morning/afternoon/evening gradient effect.
@@ -176,8 +190,12 @@ When a trip is active, `buildActiveTripHero` sets `h1.className = ''` (line 1478
 ### UX9: "Resume Draft" Dropdown Item Hidden Until First Click
 The D.10 IIFE's `open()` function hides the "Resume Draft" item if no draft exists (line 888). But the button is always visible in the dropdown, so users see "Resume Draft" in the menu, click it, and nothing happens (it's hidden after the click). This is a discoverability issue.
 
+**Status:** ✅ Fixed — pre-computed at IIFE init: `menuEl.querySelector('#dashboard-btn-resume').hidden = !hasDraft()` runs immediately after `wireDropdown(initialBtn)`.
+
 ### UX10: New User Sub-Quote Hardcoded in i18n
-The new-user sub-quote `"Your dashboard will fill up as you plan trips and log adventures."` is set in JS (lines 1513-1520) rather than being the default `data-i18n` value in the template. This makes the template harder to read and maintain.
+The new-user sub-quote was set in JS (lines 1513-1520) rather than being the default `data-i18n` value in the template. This made the template harder to read and maintain.
+
+**Status:** ✅ Fixed — template now carries the default text via `data-i18n`. JS setter only overrides when the i18n dict has a non-empty locale-specific value. `"Your dashboard will fill up as you plan trips and log adventures."` is set in JS (lines 1513-1520) rather than being the default `data-i18n` value in the template. This makes the template harder to read and maintain.
 
 ---
 
