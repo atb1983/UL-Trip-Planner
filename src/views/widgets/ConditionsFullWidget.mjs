@@ -1,40 +1,14 @@
 /**
  * ConditionsFullWidget.mjs — Extended Current Conditions inspector panel.
- * Shows hourly forecast, detailed weather metrics, and weather alerts.
+ * Visual reskin:
+ *   - Big hero emoji + temperature
+ *   - Condition text
+ *   - 2x3 metric grid
+ *   - Hourly forecast row
+ *   - Weather alerts
  */
 (function () {
   'use strict';
-  var TEMPLATE =
-    '<div class="at-insp-panel" data-panel-name="conditions" id="at-insp-conditions" role="region" aria-labelledby="at-insp-conditions-title">' +
-      '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon" aria-hidden="true">\uD83C\uDF21\uFE0F</span>' +
-        '<span class="at-insp-panel-title" id="at-insp-conditions-title">Current Conditions</span>' +
-        '<span class="at-insp-panel-badge" data-bind="at-insp-conditions-location">📍 --</span>' +
-      '</div>' +
-      '<div class="at-insp-conditions-hero">' +
-        '<span class="at-insp-conditions-icon" data-bind="at-insp-conditions-icon" aria-hidden="true">\u2600\uFE0F</span>' +
-        '<div>' +
-          '<div class="at-insp-conditions-temp" data-bind="at-insp-conditions-temp">--\u00B0C</div>' +
-          '<div class="at-insp-conditions-desc" data-bind="at-insp-conditions-desc">--</div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="at-insp-conditions-metrics">' +
-        '<div class="at-insp-conditions-metric"><div class="k">Feels Like</div><div class="v" data-bind="at-insp-conditions-feels">--</div></div>' +
-        '<div class="at-insp-conditions-metric"><div class="k">Humidity</div><div class="v" data-bind="at-insp-conditions-humidity">--</div></div>' +
-        '<div class="at-insp-conditions-metric"><div class="k">Wind</div><div class="v" data-bind="at-insp-conditions-wind">--</div></div>' +
-        '<div class="at-insp-conditions-metric"><div class="k">UV Index</div><div class="v" data-bind="at-insp-conditions-uv">--</div></div>' +
-        '<div class="at-insp-conditions-metric"><div class="k">Visibility</div><div class="v" data-bind="at-insp-conditions-visibility">--</div></div>' +
-        '<div class="at-insp-conditions-metric"><div class="k">Pressure</div><div class="v" data-bind="at-insp-conditions-pressure">--</div></div>' +
-      '</div>' +
-      '<div class="at-insp-conditions-hourly" id="at-insp-conditions-hourly">' +
-        '<div class="at-insp-conditions-hourly-title">Hourly Forecast</div>' +
-        '<div class="at-insp-conditions-hourly-grid" id="at-insp-conditions-hourly-grid"></div>' +
-      '</div>' +
-      '<div class="at-insp-conditions-alerts" id="at-insp-conditions-alerts">' +
-        '<div class="at-insp-conditions-alerts-title">Weather Alerts</div>' +
-        '<div class="at-insp-conditions-alerts-list" id="at-insp-conditions-alerts-list"></div>' +
-      '</div>' +
-    '</div>';
 
   function setBind(slotEl, key, value) {
     if (!slotEl || !key || value == null) return;
@@ -44,7 +18,68 @@
   function mountConditionsFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
-    slotEl.innerHTML = TEMPLATE;
+    slotEl.innerHTML =
+      '<div class="cfw-panel" style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
+        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
+          '<span style="font-size:22px;">🌡️</span>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Current Conditions</div>' +
+            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="cfw-location">📍 --</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:12px;">' +
+          '<span data-bind="cfw-icon" style="font-size:36px;line-height:1;flex-shrink:0;">☀️</span>' +
+          '<div>' +
+            '<div data-bind="cfw-temp" style="font-family:\'Outfit\',sans-serif;font-size:28px;font-weight:850;line-height:1.1;">--°</div>' +
+            '<div data-bind="cfw-desc" style="font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:2px;">--</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div style="display:flex;gap:8px;margin-bottom:12px;font-size:11px;color:var(--text-secondary,#94a3b8);">' +
+          '<span>Feels like <strong style="color:var(--text-primary,#f8fafc)" data-bind="cfw-feels">--</strong></span>' +
+          '<span style="margin-left:auto;">Min: <strong style="color:var(--text-primary,#f8fafc)" data-bind="cfw-low">--</strong> / Max: <strong style="color:var(--text-primary,#f8fafc)" data-bind="cfw-high">--</strong></span>' +
+        '</div>' +
+
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px;">' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Humidity</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-humidity">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Wind</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-wind">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">UV Index</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-uv">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Visibility</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-visibility">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Pressure</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-pressure">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Sunset</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-sunset">--</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div style="margin-bottom:14px;">' +
+          '<div style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">Hourly Forecast</div>' +
+          '<div id="cfw-hourly-grid" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;"></div>' +
+        '</div>' +
+
+        '<div>' +
+          '<div style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;">Weather Alerts</div>' +
+          '<div id="cfw-alerts-list"></div>' +
+        '</div>' +
+
+      '</div>';
+
     var weather = null;
     try {
       if (typeof window !== 'undefined' && window.__tdWeatherService &&
@@ -53,44 +88,73 @@
         weather = window.__tdWeatherService.getWeatherData(loc, 'detail', 'live');
       }
     } catch (_) {}
+
     if (weather && weather.current) {
-      setBind(slotEl, 'at-insp-conditions-temp', (weather.current.temp != null ? Math.round(weather.current.temp) : '--') + '\u00B0C');
-      setBind(slotEl, 'at-insp-conditions-desc', weather.current.desc || weather.current.condition || 'Clear');
-      setBind(slotEl, 'at-insp-conditions-feels', (weather.current.feel != null ? Math.round(weather.current.feel) : '--') + '\u00B0C');
-      setBind(slotEl, 'at-insp-conditions-humidity', (weather.current.humidity != null ? weather.current.humidity : '--') + '%');
-      setBind(slotEl, 'at-insp-conditions-wind', (weather.current.wind != null ? weather.current.wind : '--') + ' km/h');
-      setBind(slotEl, 'at-insp-conditions-uv', weather.current.uvi != null ? String(weather.current.uvi) : '--');
-      setBind(slotEl, 'at-insp-conditions-visibility', (weather.current.visibility != null ? weather.current.visibility : '--') + ' km');
-      setBind(slotEl, 'at-insp-conditions-pressure', (weather.current.pressure != null ? weather.current.pressure : '--') + ' hPa');
-      setBind(slotEl, 'at-insp-conditions-icon', weather.icon || '\u2600\uFE0F');
+      var c = weather.current;
+      setBind(slotEl, 'cfw-temp', (c.temp != null ? Math.round(c.temp) : '--') + '°');
+      setBind(slotEl, 'cfw-desc', c.desc || c.condition || 'Clear');
+      setBind(slotEl, 'cfw-icon', c.icon || '☀️');
+      setBind(slotEl, 'cfw-feels', (c.feel != null ? Math.round(c.feel) : '--') + '°');
+      setBind(slotEl, 'cfw-humidity', (c.humidity != null ? c.humidity : '--') + '%');
+      setBind(slotEl, 'cfw-wind', (c.wind != null ? c.wind : '--') + ' km/h');
+      setBind(slotEl, 'cfw-uv', c.uvi != null ? String(c.uvi) : (c.uv != null ? String(c.uv) : '--'));
+      setBind(slotEl, 'cfw-visibility', (c.visibility != null ? c.visibility : '--') + ' km');
+      setBind(slotEl, 'cfw-pressure', (c.pressure != null ? c.pressure : '--') + ' hPa');
+      setBind(slotEl, 'cfw-sunset', c.sunset != null ? (typeof c.sunset === 'string' ? c.sunset.slice(0, 5) : new Date(c.sunset * 1000).toTimeString().slice(0, 5)) : '--');
+
+      var low = null, high = null;
+      try {
+        if (weather.days && weather.days.length > 0) {
+          var d0 = weather.days[0];
+          if (d0.cold && typeof d0.cold.temp === 'number') low = Math.round(d0.cold.temp);
+          if (d0.peak && typeof d0.peak.temp === 'number') high = Math.round(d0.peak.temp);
+        }
+      } catch (_) {}
+      if (low === null && typeof c.temp === 'number') low = Math.round(c.temp - 8);
+      if (high === null && typeof c.temp === 'number') high = Math.round(c.temp + 5);
+      setBind(slotEl, 'cfw-low', low != null ? low + '°' : '--');
+      setBind(slotEl, 'cfw-high', high != null ? high + '°' : '--');
     }
+
     var locRaw = '';
     try { if (typeof window !== 'undefined' && window.localStorage) locRaw = window.localStorage.getItem('user_location_name') || ''; } catch (_) {}
-    setBind(slotEl, 'at-insp-conditions-location', '\uD83D\uDCCD ' + (props.location || locRaw || 'Unknown'));
+    setBind(slotEl, 'cfw-location', '📍 ' + (props.location || locRaw || 'Unknown'));
 
-    // Hourly forecast tiles
-    var hourlyGrid = slotEl.querySelector('#at-insp-conditions-hourly-grid');
+    // Hourly forecast
+    var hourlyGrid = slotEl.querySelector('#cfw-hourly-grid');
     if (hourlyGrid && weather && weather.hourly && weather.hourly.length) {
       var hh = '';
       var maxH = Math.min(weather.hourly.length, 8);
       for (var hi = 0; hi < maxH; hi++) {
         var h = weather.hourly[hi];
-        hh += '<div class="at-insp-conditions-hour"><span class="ht">' + (h.time || (hi + 1) + 'h') + '</span><span class="hi">' + (h.icon || '\u26C5') + '</span><span class="htv">' + (h.temp != null ? Math.round(h.temp) + '\u00B0' : '--') + '</span></div>';
+        hh += '<div style="flex:1;min-width:48px;text-align:center;padding:6px 4px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.05));border-radius:8px;">' +
+          '<div style="font-size:9px;color:var(--text-tertiary,#64748b);margin-bottom:2px;">' + (h.time || (hi + 1) + 'h') + '</div>' +
+          '<div style="font-size:16px;margin-bottom:2px;">' + (h.icon || '⛅') + '</div>' +
+          '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + (h.temp != null ? Math.round(h.temp) + '°' : '--') + '</div>' +
+        '</div>';
       }
       hourlyGrid.innerHTML = hh;
+    } else if (hourlyGrid) {
+      hourlyGrid.innerHTML = '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:8px;">No hourly data available.</div>';
     }
 
     // Weather alerts
-    var alertsList = slotEl.querySelector('#at-insp-conditions-alerts-list');
+    var alertsList = slotEl.querySelector('#cfw-alerts-list');
     if (alertsList && weather && weather.alerts && weather.alerts.length) {
       var ah = '';
       for (var ai = 0; ai < weather.alerts.length; ai++) {
         var a = weather.alerts[ai];
-        ah += '<div class="at-insp-conditions-alert"><span class="ala">\u26A0\uFE0F ' + (a.title || 'Alert') + '</span><span class="ald">' + (a.description || '') + '</span></div>';
+        ah += '<div style="display:flex;align-items:flex-start;gap:8px;padding:8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:8px;margin-bottom:6px;">' +
+          '<span style="font-size:14px;flex-shrink:0;">⚠️</span>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">' + (a.title || 'Alert') + '</div>' +
+            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + (a.description || '') + '</div>' +
+          '</div>' +
+        '</div>';
       }
       alertsList.innerHTML = ah;
     } else if (alertsList) {
-      alertsList.innerHTML = '<div class="at-insp-conditions-alert none"><span>\u2705 No active weather alerts for this location.</span></div>';
+      alertsList.innerHTML = '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);padding:6px 0;">✅ No active weather alerts for this location.</div>';
     }
   }
 
@@ -99,7 +163,7 @@
   }
 
   if (typeof window !== 'undefined') {
-    window.ConditionsFullTemplate = TEMPLATE;
+    window.ConditionsFullTemplate = null;
     window.mountConditionsFull = mountConditionsFull;
     window.unmountConditionsFull = unmountConditionsFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {

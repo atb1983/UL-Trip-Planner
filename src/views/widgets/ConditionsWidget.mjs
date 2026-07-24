@@ -1,37 +1,18 @@
 /**
  * ConditionsWidget.mjs — P2.1 PR-N — dashboard Conditions widget.
  * ===============================================================
+ * Visual "Today's Conditions" card:
+ *   - Big emoji + temperature with Outfit font
+ *   - Condition text + feels like + min/max
+ *   - 2x2 metric grid (wind, rain, UV, sunset)
+ *   - Compact, clean, canonical fonts
  *
- * Single Responsibility: render the "Today's Conditions" card showing
- * temperature, feels-like, wind, rain, UV, and sunset time at the
- * user's home location. With an empty state when no home location
- * is set (per Phase 104 PR-N home-location prompt pattern).
+ * Mount contract:
+ *   window.mountConditionsWidget(slotEl, props)
+ *   window.unmountConditionsWidget(slotEl)
+ *   window.refreshConditionsWidget(slotEl, data)
  *
- * Mount contract (SRP, mirrors DashboardView + QuickActionWidget):
- *   window.mountConditionsWidget(slotEl, props) → fills slot.innerHTML
- *     props.weather: override weather data (for tests + manual injection)
- *     props.homeLocation: override {lat, lng} (for tests + manual injection)
- *     props.locale: 'en' | 'es' (default: detectLocale())
- *   window.unmountConditionsWidget(slotEl)        → clears slot
- *   window.refreshConditionsWidget(slotEl, data)  → re-fetches + re-renders
- *
- * Service wiring (defensive):
- *   - Home location: canonical Phase 104 PR-N store —
- *     localStorage.user_location_coords ({lat, lon}) + user_location_name.
- *   - Weather: the server's getCurrentWeather RPC
- *     (window.API.rpc('getCurrentWeather', {lat, lon, name}, 'live', false)),
- *     the same slim payload FloatingWeatherWidget consumes. Falls back to
- *     an empty state (with a CTA to set the home location) when no home
- *     location / key / API bridge is available.
- *
- * Empty state: when homeLocation is missing, the widget renders a friendly
- * CTA pointing at the existing globalHandleLocationBadgeClick (Phase 104
- * PR-N) so the user can establish their base without leaving the dashboard.
- *
- * Conventions (mirrors DashboardView.mjs + QuickActionWidget.mjs + AGENTS.md):
- *   - NO `import` statements (GAS include-pipeline gotcha).
- *   - NO `export` statements (window-attached; tests use vm.runInContext).
- *
+ * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/views/widgets/ConditionsWidget.tests.js
  */
 
@@ -39,13 +20,7 @@
   'use strict';
 
   // ─── Templates ────────────────────────────────────────────────────────
-  // Two states: populated (with weather data) and empty (no home location).
-  // Both use the shared .widget / .w-h classes from DashboardView.html.
-  // The populated template relies on existing .cond-* CSS (cond-cell, .k, .v)
-  // and is deliberately compact — no sparkline SVG, tighter padding.
-  // Added D.x PR-N: refresh button in header + "Updated X ago" footer row.
   const POPULATED_TEMPLATE = (function () {
-    // Meta area = location badge + refresh button (wrapped for right-alignment)
     var metaHtml = '<span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">' +
       '<span data-bind="conditions-location">📍 —</span>' +
       '<button type="button" class="widget-action-btn cond-refresh-btn" id="conditions-refresh-btn" ' +
@@ -55,31 +30,23 @@
       { titleId: 'conditions-widget-title', metaHtml: metaHtml });
     return window.BaseWidget.container(
       h +
-      // Mini-preview — stays visible when widget is collapsed, shows just the temp.
-      '<div class="widget-mini-preview">' +
-        '<span class="cond-temp-preview">' +
-          '<span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span>' +
-          '<span class="cond-temp-val" data-bind="conditions-temp">—</span>' +
-        '</span>' +
+      '<div class="conditions-hero">' +
+        '<span class="conditions-emoji" data-bind="conditions-anim" data-anim="sun">☀️</span>' +
+        '<div class="conditions-temp-block">' +
+          '<span class="cond-temp" data-bind="conditions-temp">—</span>' +
+          '<span class="conditions-condition" data-bind="conditions-condition">—</span>' +
+        '</div>' +
       '</div>' +
-      '<div class="conditions-temp-row">' +
-        '<span class="wx-anim" data-bind="conditions-anim" data-anim="sun">☀️</span>' +
-        '<span class="cond-temp" data-bind="conditions-temp">—</span>' +
-        '<span class="conditions-condition" data-bind="conditions-condition">—</span>' +
+      '<div class="conditions-meta-row">' +
+        '<span data-bind="conditions-feels">Feels like —</span>' +
         '<span class="conditions-range" data-bind="conditions-temp-range">Min: — / Max: —</span>' +
       '</div>' +
-      '<div class="conditions-feels">' +
-        '<span data-bind="conditions-feels">Feels like —</span>' +
-      '</div>' +
       '<div class="cond-grid">' +
-        '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.wind">Wind</div>' +
-          '<div class="v" data-bind="conditions-wind">—</div></div>' +
-        '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.rain">Rain</div>' +
-          '<div class="v" data-bind="conditions-rain" style="color:#60a5fa;">—</div></div>' +
-        '<div class="cond-cell"><div class="k" data-i18n="dashboard.widget.conditions.cell.sun">Sunset</div>' +
-          '<div class="v" data-bind="conditions-sun" style="color:#f97316;">—</div></div>' +
+        '<div class="cond-cell"><div class="k">Wind</div><div class="v" data-bind="conditions-wind">—</div></div>' +
+        '<div class="cond-cell"><div class="k">Rain</div><div class="v" data-bind="conditions-rain">—</div></div>' +
+        '<div class="cond-cell"><div class="k">UV</div><div class="v" data-bind="conditions-uv">—</div></div>' +
+        '<div class="cond-cell"><div class="k">Sunset</div><div class="v" data-bind="conditions-sun">—</div></div>' +
       '</div>' +
-      // Footer row: "Updated X ago" + refresh button
       '<div class="conditions-footer">' +
         '<span class="conditions-updated" data-bind="conditions-updated">—</span>' +
       '</div>',
@@ -104,11 +71,8 @@
     );
   })();
 
-  // ─── Module-level refresh timestamp ─────────────────────────────────
-  // Tracks the most recent weather refresh so we can show "Updated X ago".
   var _conditionsRefreshTs = null;
 
-  // ─── Relative time formatting ─────────────────────────────────────────
   function formatTimeAgo(ts) {
     if (!ts) return '';
     var now = Date.now();
@@ -120,7 +84,6 @@
     return 'Updated ' + Math.round(diff / 86400000) + 'd ago';
   }
 
-  // ─── i18n walker (flat-only, mirrors DashboardView.applyI18n) ──────────
   function applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
     if (typeof window === 'undefined' || !window.i18nDict) return rootHtml;
@@ -149,10 +112,6 @@
     return 'en';
   }
 
-  // ─── Service accessors (defensive) ────────────────────────────────────
-  // Home location lives in the canonical Phase 104 PR-N store:
-  //   localStorage.user_location_coords → {lat, lon}
-  //   localStorage.user_location_name   → string
   function getHomeLocation() {
     if (typeof window === 'undefined') return null;
     try {
@@ -165,15 +124,11 @@
       if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
         return { lat: coords.lat, lon: coords.lon, name: nameRaw || '' };
       }
-      // Name-only fallback (no coords yet).
       if (nameRaw) return { lat: null, lon: null, name: nameRaw };
     } catch (_) { /* fall through */ }
     return null;
   }
 
-  // Fetch current conditions from the server's getCurrentWeather RPC — the
-  // same slim payload FloatingWeatherWidget consumes. Returns a Promise
-  // resolving to the weather object (or null when no key / API bridge).
   function getWeather(loc) {
     if (typeof window === 'undefined' || !loc) return Promise.resolve(null);
     if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function') {
@@ -211,7 +166,6 @@
     return { anim: 'sun', emoji: '☀️' };
   }
 
-  // ─── Render helpers ───────────────────────────────────────────────────
   function formatTemp(t) {
     if (typeof t !== 'number' || !isFinite(t)) return '—';
     return Math.round(t) + '°';
@@ -222,15 +176,12 @@
     return Math.round(p) + '%';
   }
 
-  // Wind is a scalar km/h value (NOT a percentage). Using formatPct here
-  // would render "18% km/h" — kept separate so the two never collide.
   function formatWind(w) {
     if (typeof w !== 'number' || !isFinite(w)) return '—';
     return Math.round(w) + ' km/h';
   }
 
   function formatTime(ts) {
-    // Accept either a UNIX timestamp (seconds or ms) or an "HH:MM" string.
     if (typeof ts === 'string' && /^\d{1,2}:\d{2}/.test(ts)) return ts.slice(0, 5);
     if (typeof ts !== 'number' || !isFinite(ts) || ts <= 0) return '—';
     try {
@@ -243,7 +194,6 @@
     }
   }
 
-  // The getCurrentWeather RPC returns `feel` as a string ("19°C") or number.
   function formatFeel(feel) {
     if (typeof feel === 'number' && isFinite(feel)) return formatTemp(feel);
     if (typeof feel === 'string') {
@@ -276,11 +226,8 @@
     props = props || {};
     const locale = props.locale || detectLocale();
 
-    // Resolve home location (props override defensively).
     const homeLocation = props.homeLocation || getHomeLocation();
 
-    // Empty state when no home location yet (CTA sets it via the
-    // existing Phase 104 PR-N location prompt).
     if (!homeLocation || typeof homeLocation.lat !== 'number' || (typeof homeLocation.lon !== 'number' && typeof homeLocation.lng !== 'number')) {
       slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
       const ctaBtn = slotEl.querySelector('#conditions-set-location-btn');
@@ -295,12 +242,9 @@
       return;
     }
 
-    // Render the populated shell immediately; weather fills in async.
     slotEl.innerHTML = applyI18n(POPULATED_TEMPLATE, locale);
 
     const setText = function (sel, val) {
-      // Use querySelectorAll so both the main body and .widget-mini-preview
-      // elements with the same data-bind attribute get updated simultaneously.
       const els = slotEl.querySelectorAll('[data-bind="' + sel + '"]');
       for (var i = 0; i < els.length; i++) {
         els[i].textContent = String(val);
@@ -356,12 +300,14 @@
 
       setText('conditions-sun', formatTime(weather.sunset));
 
-      // Update refresh timestamp and display "Updated just now"
+      var uv = '—';
+      if (weather.uvi != null) uv = String(weather.uvi);
+      else if (weather.uv != null) uv = String(weather.uv);
+      setText('conditions-uv', uv);
+
       _conditionsRefreshTs = weather.lastUpdatedRaw || Date.now();
       setText('conditions-updated', formatTimeAgo(_conditionsRefreshTs));
 
-      // D.6 PR-N: push real temperature + sync time to the topbar so the
-      // temperature chip and "synced" label show real data.
       try {
         if (typeof window !== 'undefined' && typeof window.globalRefreshTopbarData === 'function') {
           window.globalRefreshTopbarData({
@@ -369,7 +315,7 @@
             syncTime: Date.now(),
           });
         }
-      } catch (_) { /* best-effort — topbar update is non-blocking */ }
+      } catch (_) { /* best-effort */ }
     };
 
     const weather = props.weather;
@@ -382,21 +328,12 @@
       }).catch(function () { /* swallow */ });
     }
 
-    // ── Wire refresh button click handler ──────────────────────
-    // The refresh button is inside the header meta area.
-    // On click, re-fetch weather and re-mount (which replaces the
-    // DOM and re-wires everything, including this handler).
     var refreshBtn = slotEl.querySelector('#conditions-refresh-btn');
     if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
       refreshBtn.addEventListener('click', function () {
-        // Spin the button briefly for visual feedback
         refreshBtn.classList.add('spinning');
         refreshBtn.textContent = '⟳';
-        // Re-fetch by calling mount without weather data
-        var refreshArgs = {
-          homeLocation: homeLocation,
-          locale: locale
-        };
+        var refreshArgs = { homeLocation: homeLocation, locale: locale };
         mountConditionsWidget(slotEl, refreshArgs);
       });
     }
@@ -407,7 +344,6 @@
   }
 
   function refreshConditionsWidget(slotEl, data) {
-    // Live-update: re-fetch weather from the service (or use the passed data).
     if (!slotEl) return;
     const props = {};
     if (data && data.weather) props.weather = data.weather;

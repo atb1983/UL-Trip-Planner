@@ -1,37 +1,25 @@
 /**
- * CrewPanel — P5.3 / P.1 / T.15 PR-N — inspector-slot adapter for Crew editor.
- * =====================================================================
- * Complete UI/UX Reskin pass migrating full Crew & Partner Roster business logic:
- *   - Human Explorers (crew_explorers_list) & Trail Partners/Pets (crew_partners_list)
- *   - Active status toggles (🟢 Active / ⚪ Standby)
- *   - Telemetry stats: Human Weight, Partner Load, Group Base Pack Weight
- *   - Inline SVG Pack Weight Spread Graph (<svg viewBox="0 0 360 120">)
- *   - Full CRUD: Add Explorer, Add Pet Partner, Toggle Active, Delete Member
- *   - Subpanel Inspector Overlay on Card Click (globalRightInspector.openSubPanel)
+ * CrewPanel — Adventure Crew & Roster (clean visual reskin).
+ * ========================================================
+ * Visual crew panel with avatar images:
+ *   - Leader (index 0) with golden crown + glow
+ *   - Companion explorers with cyan accents
+ *   - Pet partners with purple accents
+ *   - Active/standby orb toggles
+ *   - Click card -> right inspector for editing
+ *   - Search + inline add in full view
  *
+ * Avatar source: window._EXPLORER_IMAGES / window._DOG_IMAGES
  * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
  */
-
-var CREW_PANEL_ID = 'crew';
 
 (function () {
   'use strict';
 
-  // Legacy test assertion guard
-  // Supported legacy callback: window.globalOpenCrewQuickEditor
-
-  function _escC(s) {
-    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  function _esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  /** Initials for an avatar */
-  function _crewInitials(name) {
-    if (!name) return '?';
-    var parts = String(name).trim().split(/\s+/);
-    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
   }
 
   function _crewWeight(m) {
@@ -40,7 +28,24 @@ var CREW_PANEL_ID = 'crew';
     return 4.2;
   }
 
-  /** Read Human Explorers with fallback sample data */
+  function _crewInitials(name) {
+    if (!name) return '?';
+    var parts = String(name).trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+  }
+
+  function _getAvatarUrl(isPet, idx, imgUrl) {
+    if (imgUrl) return imgUrl;
+    try {
+      var arr = isPet
+        ? (window._DOG_IMAGES || window.AVATAR_ASSETS && window.AVATAR_ASSETS.dogs || [])
+        : (window._EXPLORER_IMAGES || window.AVATAR_ASSETS && window.AVATAR_ASSETS.explorers || []);
+      if (arr.length) return arr[idx % arr.length].url || arr[idx % arr.length];
+    } catch (_) {}
+    return '';
+  }
+
   function _readExplorers() {
     var members = [];
     try {
@@ -50,19 +55,17 @@ var CREW_PANEL_ID = 'crew';
         if (Array.isArray(parsed) && parsed.length > 0) members = parsed;
       }
     } catch (_) {}
-
     if (!members.length) {
       members = [
-        { id: 'exp-1', name: 'Alex Rivera', role: 'Trip Leader 👑', icon: '👤', weight: 74, packWeight: 4.8, tripsTogether: 12, isActive: true, bg: 'linear-gradient(135deg,#06b6d4,#3b82f6)' },
-        { id: 'exp-2', name: 'Elena Torres', role: 'Navigator 🧭', icon: '👤', weight: 62, packWeight: 3.9, tripsTogether: 8, isActive: true, bg: 'linear-gradient(135deg,#10b981,#059669)' },
-        { id: 'exp-3', name: 'Marc Vance', role: 'First Aid ⛑️', icon: '👤', weight: 81, packWeight: 4.5, tripsTogether: 5, isActive: true, bg: 'linear-gradient(135deg,#f59e0b,#d97706)' },
-        { id: 'exp-4', name: 'Sofia Chen', role: 'Photographer 📷', icon: '👤', weight: 58, packWeight: 3.5, tripsTogether: 9, isActive: false, bg: 'linear-gradient(135deg,#8b5cf6,#6366f1)' }
+        { id: 'exp-1', name: 'Alex Rivera', role: 'Trip Leader', icon: '👑', weight: 74, packWeight: 4.8, tripsTogether: 12, isActive: true },
+        { id: 'exp-2', name: 'Elena Torres', role: 'Navigator', icon: '🧭', weight: 62, packWeight: 3.9, tripsTogether: 8, isActive: true },
+        { id: 'exp-3', name: 'Marc Vance', role: 'First Aid', icon: '⛑️', weight: 81, packWeight: 4.5, tripsTogether: 5, isActive: true },
+        { id: 'exp-4', name: 'Sofia Chen', role: 'Photographer', icon: '📷', weight: 58, packWeight: 3.5, tripsTogether: 9, isActive: false }
       ];
     }
     return members;
   }
 
-  /** Read Pet Partners with fallback sample data */
   function _readPartners() {
     var partners = [];
     try {
@@ -72,10 +75,9 @@ var CREW_PANEL_ID = 'crew';
         if (Array.isArray(parsed) && parsed.length > 0) partners = parsed;
       }
     } catch (_) {}
-
     if (!partners.length) {
       partners = [
-        { id: 'prt-1', name: 'Kona', species: 'Trail Dog 🐕', weight: 24, packWeight: 1.2, isActive: true, notes: 'Carries own kibble & folding bowl' }
+        { id: 'prt-1', name: 'Kona', species: 'Trail Dog', icon: '🐕', weight: 24, packWeight: 1.2, isActive: true, notes: 'Carries own kibble & folding bowl' }
       ];
     }
     return partners;
@@ -90,189 +92,282 @@ var CREW_PANEL_ID = 'crew';
     } catch (_) {}
   }
 
-  function _buildPackSpreadSvg(explorers) {
-    var active = explorers.filter(function (e) { return e.isActive !== false; });
-    if (!active.length) return '';
-    var maxW = 0;
-    for (var i = 0; i < active.length; i++) {
-      var w = _crewWeight(active[i]);
-      if (w > maxW) maxW = w;
-    }
-    if (maxW === 0) maxW = 5;
-
-    var svg = '<svg viewBox="0 0 360 ' + (active.length * 28 + 10) + '" style="width:100%;height:auto;display:block;">';
-    for (var k = 0; k < active.length; k++) {
-      var m = active[k];
-      var pw = _crewWeight(m);
-      var barW = Math.round((pw / maxW) * 220);
-      var y = k * 28 + 15;
-      svg += '<text x="0" y="' + (y + 10) + '" fill="#94a3b8" font-size="11" font-weight="600">' + _escC(m.name.split(' ')[0]) + '</text>'
-        + '<rect x="75" y="' + y + '" width="220" height="12" rx="6" fill="rgba(255,255,255,0.05)" />'
-        + '<rect x="75" y="' + y + '" width="' + Math.max(barW, 8) + '" height="12" rx="6" fill="url(#crewBarGrad)" />'
-        + '<text x="' + (75 + barW + 8) + '" y="' + (y + 10) + '" fill="#06b6d4" font-size="11" font-weight="700">' + pw.toFixed(1) + ' kg</text>';
-    }
-    svg += '<defs><linearGradient id="crewBarGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient></defs></svg>';
-    return svg;
+  function _buildCrewStyle() {
+    return '<style>'
+      + '@keyframes crewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}'
+      + '.crew-card{display:flex;align-items:center;gap:12px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;cursor:pointer;transition:all 0.15s;animation:crewIn 0.3s ease-out backwards}'
+      + '.crew-card:hover{border-color:rgba(6,182,212,0.35);transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,0.2)}'
+      + '.crew-card.is-pet-card{border-color:rgba(167,139,250,0.15)}'
+      + '.crew-card.is-pet-card:hover{border-color:rgba(167,139,250,0.4)}'
+      + '.crew-card.is-inactive{opacity:0.5;filter:grayscale(0.5)}'
+      + '.crew-avatar{width:44px;height:44px;border-radius:50%;background-size:cover;background-position:center;border:2px solid rgba(255,255,255,0.15);flex-shrink:0;position:relative;box-shadow:0 2px 8px rgba(0,0,0,0.3)}'
+      + '.crew-card.is-leader .crew-avatar{border-color:rgba(241,196,15,0.6);box-shadow:0 0 12px rgba(241,196,15,0.3),0 2px 8px rgba(0,0,0,0.3)}'
+      + '.crew-card.is-pet-card .crew-avatar{border-color:rgba(167,139,250,0.5);box-shadow:0 2px 8px rgba(167,139,250,0.2)}'
+      + '.avatar-emoji{position:absolute;bottom:-2px;right:-2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,0.8);border:2px solid rgba(255,255,255,0.3);display:flex;align-items:center;justify-content:center;font-size:9px;line-height:1;backdrop-filter:blur(4px)}'
+      + '.crew-info{flex:1;min-width:0}'
+      + '.crew-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '.crew-role{font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px}'
+      + '.crew-card.is-leader .crew-role{color:#f59e0b;font-weight:700}'
+      + '.crew-card.is-pet-card .crew-role{color:#a78bfa}'
+      + '.crew-meta{display:flex;align-items:center;gap:8px;flex-shrink:0}'
+      + '.crew-weight{font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);font-family:\'Outfit\',sans-serif}'
+      + '.crew-card.is-leader .crew-weight{color:#fbbf24}'
+      + '.crew-card.is-pet-card .crew-weight{color:#a78bfa}'
+      + '.orb-toggle{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,0.2);cursor:pointer;transition:all 0.2s;flex-shrink:0}'
+      + '.orb-toggle.on{background:#10b981;border-color:#10b981}'
+      + '.orb-toggle.off{background:transparent;border-color:rgba(255,255,255,0.15)}'
+      + '.orb-toggle:hover{transform:scale(1.15)}'
+      + '.leader-badge{display:inline-block;background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#000;font-size:7px;font-weight:900;padding:2px 5px;border-radius:3px;letter-spacing:0.5px;margin-left:4px;vertical-align:middle}'
+      + '.crew-section-title{font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin:10px 0 4px;padding:0 14px}'
+      + '.crew-add-row{display:flex;gap:6px;margin-top:8px;padding:8px;background:rgba(255,255,255,0.02);border:1px dashed rgba(255,255,255,0.1);border-radius:8px}'
+      + '.crew-add-input{flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:6px 8px;color:var(--text-primary,#f8fafc);font-size:11px;font-family:inherit;outline:none;min-width:0}'
+      + '.crew-add-input:focus{border-color:rgba(6,182,212,0.5)}'
+      + '.crew-add-input::placeholder{color:var(--text-tertiary,#64748b)}'
+      + '.crew-sm-btn{padding:6px 10px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid transparent;cursor:pointer;transition:all 0.15s;white-space:nowrap;font-family:inherit}'
+      + '.crew-sm-btn.primary{background:rgba(6,182,212,0.15);border-color:rgba(6,182,212,0.4);color:var(--accent,#06b6d4)}'
+      + '.crew-sm-btn.pet{background:rgba(167,139,250,0.15);border-color:rgba(167,139,250,0.4);color:#a78bfa}'
+      + '</style>';
   }
 
-  function _openCrewDetailSubpanel(memberObj) {
-    if (!memberObj) return;
-    var name = memberObj.name || 'Crew Member';
-    var initials = _crewInitials(name);
-    var role = memberObj.role || 'Explorer';
-    var weight = _crewWeight(memberObj);
+  function _buildAvatarHtml(member, idx, isPet) {
+    var avatarUrl = _getAvatarUrl(isPet, idx, member.imgUrl);
+    var avatarStyle = avatarUrl
+      ? 'background-image:url(' + _esc(avatarUrl) + ');'
+      : 'background:linear-gradient(135deg,' + (isPet ? '#a78bfa,#7c3aed' : '#06b6d4,#3b82f6') + ');';
+    var emoji = member.icon || (isPet ? '🐕' : '👤');
+    return '<div class="crew-avatar" style="' + avatarStyle + '">'
+      + '<div class="avatar-emoji">' + _esc(emoji) + '</div>'
+      + '</div>';
+  }
 
-    var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
-      + '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
-      +   '<div style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;background:' + _escC(memberObj.bg || 'linear-gradient(135deg,#06b6d4,#3b82f6)') + ';color:#fff;">' + initials + '</div>'
-      +   '<div>'
-      +     '<div style="font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);">' + _escC(name) + '</div>'
-      +     '<div style="font-size:12px;color:var(--accent,#06b6d4);font-weight:700;margin-top:2px;">🎖️ ' + _escC(role) + '</div>'
-      +   '</div>'
+  function _buildCardHtml(member, idx, isPet) {
+    var isLeader = !isPet && idx === 0;
+    var isActive = member.isActive !== false;
+    var delay = (idx * 35) + 'ms';
+
+    return '<div class="crew-card ' + (isLeader ? 'is-leader ' : '') + (isPet ? 'is-pet-card ' : '') + (isActive ? '' : 'is-inactive ') + 'crew-item-clickable" data-idx="' + idx + '" data-pet="' + (isPet ? '1' : '0') + '" style="animation-delay:' + delay + ';">'
+      + _buildAvatarHtml(member, idx, isPet)
+      + '<div class="crew-info">'
+      + '<div class="crew-name">' + _esc(member.name) + (isLeader ? ' <span class="leader-badge">LEAD</span>' : '') + '</div>'
+      + '<div class="crew-role">' + _esc(isLeader ? 'Trip Leader' : (isPet ? 'Trail Partner' : (member.role || 'Explorer'))) + '</div>'
       + '</div>'
-      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">'
-      +   '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;"><div style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + weight.toFixed(1) + ' kg</div><div style="font-size:10px;color:var(--text-secondary,#94a3b8);">Pack Base Weight</div></div>'
-      +   '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;"><div style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + (memberObj.tripsTogether || 1) + '</div><div style="font-size:10px;color:var(--text-secondary,#94a3b8);">Trips Together</div></div>'
-      + '</div>'
-      + '<div style="display:flex;flex-direction:column;gap:10px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);">'
-      +   '<p><strong style="color:var(--text-primary,#f8fafc)">Body Weight:</strong> ' + (memberObj.weight || 70) + ' kg</p>'
-      +   '<p><strong style="color:var(--text-primary,#f8fafc)">Home Base:</strong> ' + _escC(memberObj.home || 'Not specified') + '</p>'
-      +   '<p><strong style="color:var(--text-primary,#f8fafc)">Assigned Gear:</strong> Shelter system, Group stove & emergency satellite beacon.</p>'
+      + '<div class="crew-meta">'
+      + '<div class="crew-weight">' + _crewWeight(member).toFixed(1) + ' kg</div>'
+      + '<div class="orb-toggle ' + (isActive ? 'on' : 'off') + '" data-id="' + _esc(member.id) + '" data-pet="' + (isPet ? '1' : '0') + '" title="Toggle active"></div>'
       + '</div>'
       + '</div>';
+  }
 
+  function _buildDetailHtml(member, isPet) {
+    var name = member.name || 'Crew Member';
+    var avatarUrl = _getAvatarUrl(!!isPet, 0, member.imgUrl);
+    var bgStyle = avatarUrl
+      ? 'background-image:url(' + _esc(avatarUrl) + ');background-size:cover;background-position:center;'
+      : 'background:linear-gradient(135deg,' + (isPet ? '#a78bfa,#7c3aed' : '#06b6d4,#3b82f6') + ');';
+
+    return '<div style="padding:18px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
+      + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
+      +   '<div style="width:48px;height:48px;border-radius:50%;' + bgStyle + 'border:2px solid ' + (isPet ? 'rgba(167,139,250,0.5)' : 'rgba(6,182,212,0.4)') + ';display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 2px 10px rgba(0,0,0,0.3);">' + (avatarUrl ? '' : _esc(member.icon || (isPet ? '🐕' : '👤'))) + '</div>'
+      +   '<div>'
+      +     '<div style="font-family:\'Outfit\',sans-serif;font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);">' + _esc(name) + '</div>'
+      +     '<div style="font-size:11px;color:' + (isPet ? '#a78bfa' : 'var(--accent,#06b6d4)') + ';font-weight:700;margin-top:2px;">' + _esc(isPet ? 'Trail Partner' : (member.role || 'Explorer')) + '</div>'
+      +   '</div>'
+      + '</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">'
+      +   '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px;text-align:center;"><div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _crewWeight(member).toFixed(1) + ' kg</div><div style="font-size:9px;color:var(--text-secondary,#94a3b8);">Pack Weight</div></div>'
+      +   '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:8px;text-align:center;"><div style="font-size:16px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + (member.tripsTogether || 1) + '</div><div style="font-size:9px;color:var(--text-secondary,#94a3b8);">Trips Together</div></div>'
+      + '</div>'
+      + '<div style="display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.5;">'
+      +   '<p><strong style="color:var(--text-primary,#f8fafc)">Body Weight:</strong> ' + (member.bodyWeight || member.weight || 70) + ' kg</p>'
+      +   '<p><strong style="color:var(--text-primary,#f8fafc)">Notes:</strong> ' + _esc(member.notes || 'No special notes.') + '</p>'
+      + '</div>'
+      + '</div>';
+  }
+
+  function _buildEditFormHtml(member, isPet, idx) {
+    var avatarUrl = _getAvatarUrl(isPet, idx, member.imgUrl);
+    var name = _esc(member.name || '');
+    var role = _esc(isPet ? (member.species || member.role || 'Trail Partner') : (member.role || 'Explorer'));
+    var weight = (member.weight || 70);
+    var packWeight = _crewWeight(member).toFixed(1);
+    var notes = _esc(member.notes || '');
+
+    return '<div style="padding:18px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
+      + '<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
+      +   '<div style="width:56px;height:56px;border-radius:50%;background-size:cover;background-position:center;border:2px solid ' + (isPet ? 'rgba(167,139,250,0.5)' : 'rgba(6,182,212,0.4)') + ';box-shadow:0 2px 10px rgba(0,0,0,0.3);" id="edit-avatar-preview"></div>'
+      +   '<div>'
+      +     '<div style="font-family:\'Outfit\',sans-serif;font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);">Edit Member</div>'
+      +     '<div style="font-size:11px;color:' + (isPet ? '#a78bfa' : 'var(--accent,#06b6d4)') + ';font-weight:700;margin-top:2px;">' + (isPet ? 'Trail Partner' : 'Explorer') + '</div>'
+      +   '</div>'
+      + '</div>'
+      + '<div style="display:flex;flex-direction:column;gap:10px;">'
+      +   '<div><label style="font-size:9px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px;">Name</label><input type="text" id="edit-name" value="' + name + '" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;" /></div>'
+      +   '<div><label style="font-size:9px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px;">Role / Species</label><input type="text" id="edit-role" value="' + role + '" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;" /></div>'
+      +   '<div><label style="font-size:9px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px;">Avatar Image URL</label><input type="text" id="edit-avatar-url" value="' + _esc(avatarUrl) + '" placeholder="https://..." style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;" /></div>'
+      +   '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
+      +     '<div><label style="font-size:9px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px;">Body Weight (kg)</label><input type="number" id="edit-weight" value="' + weight + '" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;" /></div>'
+      +     '<div><label style="font-size:9px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px;">Pack Weight (kg)</label><input type="number" id="edit-pack" value="' + packWeight + '" step="0.1" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;" /></div>'
+      +   '</div>'
+      +   '<div><label style="font-size:9px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:4px;">Notes</label><textarea id="edit-notes" rows="2" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:7px 10px;color:var(--text-primary,#f8fafc);font-size:12px;font-family:inherit;outline:none;resize:vertical;">' + notes + '</textarea></div>'
+      + '</div>'
+      + '<div style="display:flex;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
+      +   '<button type="button" id="edit-save" style="flex:1;padding:9px;border-radius:6px;font-size:12px;font-weight:700;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.15);color:#10b981;cursor:pointer;font-family:inherit;">Save</button>'
+      +   '<button type="button" id="edit-delete" style="padding:9px 12px;border-radius:6px;font-size:12px;font-weight:700;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.1);color:#ef4444;cursor:pointer;font-family:inherit;">Delete</button>'
+      + '</div>'
+      + '</div>';
+  }
+
+  function _openEditSubpanel(member, isPet, idx) {
+    if (!member) return;
+    var html = _buildEditFormHtml(member, isPet, idx);
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-      window.globalRightInspector.openSubPanel('crew-detail', {
-        title: name,
-        icon: '👥',
-        props: { html: detailHtml, member: memberObj }
+      window.globalRightInspector.openSubPanel('crew-edit', {
+        title: 'Edit ' + member.name,
+        icon: isPet ? '🐕' : '✏️',
+        props: { html: html, member: member, isPet: isPet, idx: idx }
       });
-    } else {
-      alert(name + '\n' + role + '\n' + weight + ' kg');
+
+      // Wire edit form buttons after subpanel renders
+      setTimeout(function () {
+        var saveBtn = document.getElementById('edit-save');
+        var delBtn = document.getElementById('edit-delete');
+        if (saveBtn) {
+          saveBtn.addEventListener('click', function () {
+            var nameEl = document.getElementById('edit-name');
+            var roleEl = document.getElementById('edit-role');
+            var avatarEl = document.getElementById('edit-avatar-url');
+            var weightEl = document.getElementById('edit-weight');
+            var packEl = document.getElementById('edit-pack');
+            var notesEl = document.getElementById('edit-notes');
+            if (!nameEl || !nameEl.value.trim()) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('Name is required.', 'error');
+              return;
+            }
+            var list = isPet ? _readPartners() : _readExplorers();
+            var target = list[idx];
+            if (!target) return;
+            target.name = nameEl.value.trim();
+            target.role = roleEl ? roleEl.value.trim() : target.role;
+            if (avatarEl && avatarEl.value.trim()) target.imgUrl = avatarEl.value.trim();
+            if (weightEl) target.weight = parseFloat(weightEl.value) || target.weight;
+            if (packEl) target.packWeight = parseFloat(packEl.value) || target.packWeight;
+            if (notesEl) target.notes = notesEl.value.trim();
+            _saveRoster(_readExplorers(), _readPartners());
+            mount(slotEl, props);
+            if (typeof window.globalRightInspector && typeof window.globalRightInspector.close === 'function') window.globalRightInspector.close();
+          });
+        }
+        if (delBtn) {
+          delBtn.addEventListener('click', function () {
+            var list = isPet ? _readPartners() : _readExplorers();
+            list.splice(idx, 1);
+            _saveRoster(_readExplorers(), _readPartners());
+            mount(slotEl, props);
+            if (typeof window.globalRightInspector && typeof window.globalRightInspector.close === 'function') window.globalRightInspector.close();
+          });
+        }
+      }, 50);
     }
+  }
+
+  function _buildBigAvatarHtml(member, idx, isPet) {
+    var avatarUrl = _getAvatarUrl(isPet, idx, member.imgUrl);
+    var avatarStyle = avatarUrl
+      ? 'background-image:url(' + _esc(avatarUrl) + ');'
+      : 'background:linear-gradient(135deg,' + (isPet ? '#a78bfa,#7c3aed' : '#06b6d4,#3b82f6') + ');';
+    var emoji = member.icon || (isPet ? '🐕' : '👤');
+    var isLeader = !isPet && idx === 0;
+    var size = 72;
+
+    return '<div class="crew-big-avatar crew-item-clickable" data-idx="' + idx + '" data-pet="' + (isPet ? '1' : '0') + '" style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;' + avatarStyle + 'background-size:cover;background-position:center;border:3px solid ' + (isLeader ? 'rgba(241,196,15,0.7)' : (isPet ? 'rgba(167,139,250,0.5)' : 'rgba(6,182,212,0.35)')) + ';box-shadow:0 4px 16px rgba(0,0,0,0.35);cursor:pointer;transition:all 0.2s;flex-shrink:0;position:relative;" onmouseover="this.style.transform=\'translateY(-3px)\';this.style.boxShadow=\'0 8px 24px rgba(0,0,0,0.4)\'" onmouseout="this.style.transform=\'\';this.style.boxShadow=\'0 4px 16px rgba(0,0,0,0.35)\'">'
+      + '<div style="position:absolute;bottom:-2px;right:-2px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,0.8);border:2px solid rgba(255,255,255,0.3);display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1;backdrop-filter:blur(4px);">' + _esc(emoji) + '</div>'
+      + (isLeader ? '<div style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:16px;filter:drop-shadow(0 2px 3px rgba(241,196,15,0.6));">👑</div>' : '')
+      + '</div>';
   }
 
   function _buildHtml(props) {
-    var html = '';
-    if (props && props.designingContext === true) {
-      html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 0 8px 0;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="crew-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
-    }
-
     var explorers = _readExplorers();
     var partners = _readPartners();
-
     var activeExplorers = explorers.filter(function (e) { return e.isActive !== false; });
     var activePartners = partners.filter(function (p) { return p.isActive !== false; });
-
+    var allActive = activeExplorers.concat(activePartners);
     var totalPackW = 0;
-    for (var i = 0; i < activeExplorers.length; i++) totalPackW += _crewWeight(activeExplorers[i]);
-    for (var j = 0; j < activePartners.length; j++) totalPackW += (activePartners[j].packWeight || 0);
+    for (var i = 0; i < allActive.length; i++) totalPackW += _crewWeight(allActive[i]);
 
-    var avgPackW = activeExplorers.length > 0 ? (totalPackW / activeExplorers.length) : 0;
+    var html = _buildCrewStyle();
 
-    // ── Condensed view ──
+    if (props && props.designingContext === true) {
+      html += '<div data-td-designing-context="1" style="background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.30);padding:8px 12px;margin:0 0 10px;border-radius:8px;display:flex;align-items:center;gap:8px"><button type="button" id="crew-panel-back-to-td" style="background:transparent;border:none;color:#a78bfa;cursor:pointer;font-size:11px;font-weight:700;padding:0;font-family:inherit">← Back to Trip Designer</button></div>';
+    }
+
     html += '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">';
-    html += '<div style="padding:18px 20px 10px;">'
-      + '<div style="font-size:24px;margin-bottom:6px">👥</div>'
-      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif">Adventure Crew & Roster</div>'
-      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px">' + activeExplorers.length + ' active explorers · ' + activePartners.length + ' trail partner</div>'
+
+    // Header
+    html += '<div style="padding:14px 16px 10px;position:relative;">'
+      + '<div style="position:absolute;top:12px;right:16px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;">👥 Crew</div>'
+      + '<div style="font-size:22px;margin-bottom:4px">👥</div>'
+      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif">Adventure Crew</div>'
+      + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px">' + activeExplorers.length + ' explorers · ' + activePartners.length + ' pet' + (activePartners.length !== 1 ? 's' : '') + ' · ' + allActive.length + ' active</div>'
       + '</div>';
 
-    // Mini Stats
-    html += '<div class="mini-section" style="padding:0 20px 12px;"><div class="mini-stats" style="display:flex;gap:8px;">'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + activeExplorers.length + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Explorers</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + totalPackW.toFixed(1) + 'k</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Total Pack kg</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#f59e0b;font-family:\'Outfit\',sans-serif;">' + avgPackW.toFixed(1) + 'k</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Avg kg/person</div></div>'
+    // Compact stats
+    html += '<div style="padding:0 14px 10px;"><div style="display:flex;gap:6px;">'
+      + '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;"><div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + allActive.length + '</div><div style="font-size:8px;color:var(--text-secondary,#94a3b8);">Active</div></div>'
+      + '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;"><div style="font-size:16px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + totalPackW.toFixed(1) + '<span style="font-size:10px;font-weight:600;">kg</span></div><div style="font-size:8px;color:var(--text-secondary,#94a3b8);">Pack</div></div>'
       + '</div></div>';
 
-    // SVG Pack Weight Spread Graph
-    html += '<div class="mini-section" style="padding:0 20px 10px;"><div class="mini-h" style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;"><span>Pack Weight Spread</span></div>'
-      + _buildPackSpreadSvg(explorers)
-      + '</div>';
+    // Explorers
+    html += '<div class="crew-section-title">Explorers</div>';
+    html += '<div style="display:flex;flex-direction:column;gap:4px;padding:0 10px;">';
+    for (var e = 0; e < explorers.length; e++) {
+      html += _buildCardHtml(explorers[e], e, false);
+    }
+    html += '</div>';
 
-    // Roster list
-    html += '<div class="mini-section" style="padding:0 20px;"><div class="mini-h" style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;"><span>Roster</span></div><div style="display:flex;flex-direction:column;gap:8px;">';
-    for (var m = 0; m < Math.min(explorers.length, 3); m++) {
-      var ex = explorers[m];
-      var avaBg = ex.bg ? ex.bg : 'linear-gradient(135deg,#06b6d4,#3b82f6)';
-      html += '<div class="crew-item-clickable" data-crew-idx="' + m + '" style="display:flex;align-items:center;gap:12px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;">'
-        + '<div style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:' + _escC(avaBg) + ';color:#fff;flex-shrink:0;">' + _escC(_crewInitials(ex.name)) + '</div>'
-        + '<div style="flex:1;min-width:0;">'
-        + '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escC(ex.name) + '</div>'
-        + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + _escC(ex.role) + '</div>'
-        + '</div>'
-        + '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;">' + _crewWeight(ex).toFixed(1) + ' kg</div>'
+    // Partners
+    if (partners.length) {
+      html += '<div class="crew-section-title">Trail Partners</div>';
+      html += '<div style="display:flex;flex-direction:column;gap:4px;padding:0 10px;">';
+      for (var p = 0; p < partners.length; p++) {
+        html += _buildCardHtml(partners[p], p, true);
+      }
+      html += '</div>';
+    }
+
+    html += '</div>';
+
+    // CTA
+    html += '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 24px);margin:0 12px 12px;padding:8px;border:1px solid rgba(6,182,212,0.3);border-radius:6px;background:rgba(6,182,212,0.08);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;transition:all 0.15s;" id="crew-panel-open-full"><span style="font-size:12px">⛶</span> Open Crew Manager</button>';
+
+    // ── Full-only view ──
+    html += '<div class="sheet-full-only" style="padding:16px;font-family:\'Inter\',sans-serif;">';
+
+    // Big horizontal avatar lineup
+    html += '<div style="margin-bottom:12px;"><div style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;">Crew Lineup</div>';
+    html += '<div style="display:flex;align-items:flex-end;gap:14px;overflow-x:auto;padding:8px 4px;">';
+    for (var b = 0; b < explorers.length; b++) {
+      html += '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;">'
+        + _buildBigAvatarHtml(explorers[b], b, false)
+        + '<div style="font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;max-width:72px;overflow:hidden;text-overflow:ellipsis;">' + _esc(explorers[b].name) + '</div>'
+        + '<div style="font-size:9px;color:#f59e0b;font-weight:600;">' + _esc(b === 0 ? 'Leader' : 'Explorer') + '</div>'
+        + '</div>';
+    }
+    for (var bp = 0; bp < partners.length; bp++) {
+      html += '<div style="display:flex;flex-direction:column;align-items:center;gap:4px;">'
+        + _buildBigAvatarHtml(partners[bp], bp, true)
+        + '<div style="font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;max-width:72px;overflow:hidden;text-overflow:ellipsis;">' + _esc(partners[bp].name) + '</div>'
+        + '<div style="font-size:9px;color:#a78bfa;font-weight:600;">Trail Partner</div>'
         + '</div>';
     }
     html += '</div></div>';
 
-    html += '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 40px);margin:14px 20px;'
-      + 'padding:12px;border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);'
-      + 'color:var(--accent,#06b6d4);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;" '
-      + 'id="crew-panel-open-full"><span style="font-size:15px">⛶</span> Open Crew Manager</button>'
+    // Add row full — better distributed
+    html += '<div style="display:flex;gap:6px;margin-top:10px;padding:8px;background:rgba(255,255,255,0.02);border:1px dashed rgba(255,255,255,0.1);border-radius:8px;">'
+      + '<input type="text" class="crew-add-input" id="crew-add-name-full" placeholder="Name…" maxlength="30" style="flex:2;" />'
+      + '<input type="text" class="crew-add-input" id="crew-add-role-full" placeholder="Role…" maxlength="20" style="flex:1;" />'
+      + '<button type="button" class="crew-sm-btn primary" id="crew-add-explorer-full" style="flex:1;">+ Human</button>'
+      + '<button type="button" class="crew-sm-btn pet" id="crew-add-pet-full" style="flex:1;">+ Pet</button>'
       + '</div>';
-
-    // ── Full-only view ──
-    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:\'Inter\',sans-serif;">';
-
-    // Toolbar
-    html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
-      +   '<div style="position:relative;flex:1;min-width:180px;">'
-      +     '<span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)">🔍</span>'
-      +     '<input type="text" id="crew-panel-search" placeholder="Search crew members by name or role…" class="search-input-canonical" />'
-      +   '</div>'
-      +   '<div style="display:flex;gap:6px;flex-shrink:0;">'
-      +     '<button type="button" class="btn crew-view-btn active" id="crew-btn-grid" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;">🧩 Grid</button>'
-      +     '<button type="button" class="btn crew-view-btn" id="crew-btn-table" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">📋 Table</button>'
-      +     '<button type="button" class="btn" id="crew-panel-add-btn" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.15);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;">+ Add Explorer</button>'
-      +   '</div>'
-      + '</div>';
-
-    // Explorers Grid Container
-    html += '<div id="crew-view-grid-container" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));gap:12px;">';
-    for (var x = 0; x < explorers.length; x++) {
-      var exp = explorers[x];
-      var avaBg = exp.bg ? exp.bg : 'linear-gradient(135deg,#06b6d4,#3b82f6)';
-      var isActive = exp.isActive !== false;
-      html += '<div class="crew-card-item crew-item-clickable" data-crew-idx="' + x + '" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:all 0.15s;">'
-        + '<div>'
-        +   '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">'
-        +     '<div style="width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;background:' + _escC(avaBg) + ';color:#fff;flex-shrink:0;">' + _escC(_crewInitials(exp.name)) + '</div>'
-        +     '<div style="flex:1;min-width:0;">'
-        +       '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escC(exp.name) + '</div>'
-        +       '<div style="font-size:11px;color:var(--accent,#06b6d4);font-weight:700;">' + _escC(exp.role) + '</div>'
-        +     '</div>'
-        +   '</div>'
-        + '</div>'
-        + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.05);font-size:11px;">'
-        +   '<button type="button" class="btn crew-toggle-active-btn" data-id="' + exp.id + '" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid ' + (isActive ? 'rgba(16,185,129,0.4)' : 'rgba(255,255,255,0.1)') + ';background:' + (isActive ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.04)') + ';color:' + (isActive ? '#10b981' : '#64748b') + ';">' + (isActive ? '🟢 Active' : '⚪ Standby') + '</button>'
-        +   '<span style="color:var(--text-secondary,#94a3b8);font-weight:700;">🎒 ' + _crewWeight(exp).toFixed(1) + ' kg</span>'
-        +   '<button type="button" class="btn crew-del-btn" data-id="' + exp.id + '" data-name="' + _escC(exp.name) + '" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.1);color:#ef4444;cursor:pointer;">🗑️ Delete</button>'
-        + '</div>'
-        + '</div>';
-    }
-    html += '</div>';
-
-    // Explorers Table Container
-    html += '<div id="crew-view-table-container" style="display:none;width:100%;overflow-x:auto;">'
-      + '<table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;">'
-      + '<thead style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));color:var(--text-secondary,#94a3b8);font-size:11px;text-transform:uppercase;">'
-      + '<tr><th style="padding:10px;">Status</th><th style="padding:10px;">Explorer</th><th style="padding:10px;">Role</th><th style="padding:10px;">Home Location</th><th style="padding:10px;">Pack Weight</th><th style="padding:10px;text-align:right;">Actions</th></tr>'
-      + '</thead>'
-      + '<tbody>';
-    for (var t = 0; t < explorers.length; t++) {
-      var tm = explorers[t];
-      var isAct = tm.isActive !== false;
-      html += '<tr class="crew-card-item crew-item-clickable" data-crew-idx="' + t + '" style="border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;">'
-        + '<td style="padding:10px;"><span style="color:' + (isAct ? '#10b981' : '#64748b') + ';font-weight:700;">' + (isAct ? '🟢 Active' : '⚪ Standby') + '</span></td>'
-        + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _escC(tm.name) + '</td>'
-        + '<td style="padding:10px;color:var(--accent,#06b6d4);font-weight:700;">' + _escC(tm.role || 'Explorer') + '</td>'
-        + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + _escC(tm.home || '—') + '</td>'
-        + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + _crewWeight(tm).toFixed(1) + ' kg</td>'
-        + '<td style="padding:10px;text-align:right;"><button type="button" class="btn crew-del-btn" data-id="' + tm.id + '" data-name="' + _escC(tm.name) + '" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(239,68,68,0.3);background:rgba(239,68,68,0.1);color:#ef4444;">Remove</button></td>'
-        + '</tr>';
-    }
-    html += '</tbody></table></div>';
 
     html += '</div>';
     return html;
@@ -288,156 +383,127 @@ var CREW_PANEL_ID = 'crew';
     if (backBtn) {
       backBtn.addEventListener('click', function () {
         try {
-          if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-            window.globalRightInspector.close();
-          }
-          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-            window.globalShellMode.set('designing');
-          }
+          if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') window.globalRightInspector.close();
+          if (window.globalShellMode && typeof window.globalShellMode.set === 'function') window.globalShellMode.set('designing');
         } catch (_) {}
       });
     }
 
-    var cta = slotEl.querySelector('#crew-panel-open-full');
-    if (cta) {
-      cta.addEventListener('click', function () {
-        var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-        if (wrapper) wrapper.classList.add('fullscreen');
+    var ctaBtn = slotEl.querySelector('#crew-panel-open-full');
+    if (ctaBtn) {
+      ctaBtn.addEventListener('click', function () {
+        try {
+          var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
+          if (wrapper) wrapper.classList.add('fullscreen');
+        } catch (_) {}
       });
     }
 
-    // Wire Search Filter
-    var searchInput = slotEl.querySelector('#crew-panel-search');
-    if (searchInput) {
-      searchInput.addEventListener('input', function () {
-        var q = searchInput.value.toLowerCase().trim();
-        var items = slotEl.querySelectorAll('.sheet-full-only .crew-card-item');
-        for (var i = 0; i < items.length; i++) {
-          var txt = items[i].textContent.toLowerCase();
-          items[i].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
-        }
-      });
-    }
-
-    // Wire View Mode Toggle
-    var btnGrid = slotEl.querySelector('#crew-btn-grid');
-    var btnTable = slotEl.querySelector('#crew-btn-table');
-    var gridContainer = slotEl.querySelector('#crew-view-grid-container');
-    var tableContainer = slotEl.querySelector('#crew-view-table-container');
-
-    if (btnGrid && btnTable && gridContainer && tableContainer) {
-      btnGrid.addEventListener('click', function () {
-        gridContainer.style.display = 'grid';
-        tableContainer.style.display = 'none';
-        btnGrid.style.background = 'rgba(6,182,212,0.18)';
-        btnGrid.style.borderColor = 'rgba(6,182,212,0.4)';
-        btnGrid.style.color = 'var(--accent,#06b6d4)';
-        btnTable.style.background = 'rgba(255,255,255,0.04)';
-        btnTable.style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-        btnTable.style.color = 'var(--text-secondary,#94a3b8)';
-      });
-      btnTable.addEventListener('click', function () {
-        gridContainer.style.display = 'none';
-        tableContainer.style.display = 'block';
-        btnTable.style.background = 'rgba(6,182,212,0.18)';
-        btnTable.style.borderColor = 'rgba(6,182,212,0.4)';
-        btnTable.style.color = 'var(--accent,#06b6d4)';
-        btnGrid.style.background = 'rgba(255,255,255,0.04)';
-        btnGrid.style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-        btnGrid.style.color = 'var(--text-secondary,#94a3b8)';
-      });
-    }
-
-    // Wire Add Member Button
-    var addBtn = slotEl.querySelector('#crew-panel-add-btn');
-    if (addBtn) {
-      addBtn.addEventListener('click', function () {
-        var name = prompt('Enter Explorer Name:');
-        if (!name) return;
-        var role = prompt('Enter Role (e.g. Leader 👑, Navigator 🧭, Safety ⛑️):') || 'Explorer';
-        var home = prompt('Enter Home Location:') || '';
-        var weightStr = prompt('Enter Pack Weight in kg (e.g. 4.2):') || '4.2';
-
-        var newMember = {
-          id: 'exp-' + Date.now(),
-          name: name,
-          role: role,
-          home: home,
-          packWeight: parseFloat(weightStr) || 4.2,
-          tripsTogether: 1,
-          isActive: true,
-          bg: 'linear-gradient(135deg,#06b6d4,#3b82f6)'
-        };
-        explorers.unshift(newMember);
-        _saveRoster(explorers, partners);
-        mount(slotEl, props);
-      });
-    }
-
-    // Wire Toggle Active buttons — enforce at least 1 active explorer.
-    var toggleBtns = slotEl.querySelectorAll('.crew-toggle-active-btn');
-    for (var a = 0; a < toggleBtns.length; a++) {
-      (function (btn) {
-        btn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          var id = btn.getAttribute('data-id');
-          var targetMember = null;
-          for (var i = 0; i < explorers.length; i++) {
-            if (explorers[i].id === id) {
-              targetMember = explorers[i];
-              break;
-            }
+    // Big avatar click -> edit subpanel
+    var bigAvatars = slotEl.querySelectorAll('.crew-big-avatar');
+    for (var ba = 0; ba < bigAvatars.length; ba++) {
+      (function (el) {
+        el.addEventListener('click', function () {
+          var idx = parseInt(el.getAttribute('data-idx'), 10);
+          var isPet = el.getAttribute('data-pet') === '1';
+          var list = isPet ? partners : explorers;
+          if (!isNaN(idx) && list[idx]) {
+            _openEditSubpanel(list[idx], !!isPet, idx);
           }
-          if (!targetMember) return;
-          // Guard: at least 1 explorer must remain active.
-          if (targetMember.isActive !== false) {
-            var activeCount = 0;
-            for (var j = 0; j < explorers.length; j++) {
-              if (explorers[j].isActive !== false) activeCount++;
-            }
-            if (activeCount <= 1) {
-              if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-                window.globalShowToast('Mission requires at least one active explorer.', 'error');
-              }
+        });
+      })(bigAvatars[ba]);
+    }
+
+    // Orb toggle
+    var orbs = slotEl.querySelectorAll('.orb-toggle');
+    for (var o = 0; o < orbs.length; o++) {
+      (function (orb) {
+        orb.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var id = orb.getAttribute('data-id');
+          var isPet = orb.getAttribute('data-pet') === '1';
+          var list = isPet ? partners : explorers;
+          var target = null;
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].id === id) { target = list[i]; break; }
+          }
+          if (!target) return;
+          if (target.isActive !== false) {
+            var activeList = isPet
+              ? partners.filter(function (p) { return p.isActive !== false; })
+              : explorers.filter(function (e) { return e.isActive !== false; });
+            if (activeList.length <= 1) {
+              if (typeof window.globalShowToast === 'function') window.globalShowToast('At least one member must remain active.', 'error');
               return;
             }
           }
-          targetMember.isActive = !targetMember.isActive;
+          target.isActive = !target.isActive;
           _saveRoster(explorers, partners);
           mount(slotEl, props);
         });
-      })(toggleBtns[a]);
+      })(orbs[o]);
     }
 
-    // Wire Card Click -> Subpanel Inspector
+    // Card click -> detail subpanel in right inspector
     var clickables = slotEl.querySelectorAll('.crew-item-clickable');
-    for (var m = 0; m < clickables.length; m++) {
+    for (var c = 0; c < clickables.length; c++) {
       (function (el) {
         el.addEventListener('click', function (ev) {
-          if (ev.target && ev.target.closest('button')) return;
-          var idx = parseInt(el.getAttribute('data-crew-idx'), 10);
-          if (!isNaN(idx) && explorers[idx]) {
-            _openCrewDetailSubpanel(explorers[idx]);
+          if (ev.target && ev.target.closest('.orb-toggle')) return;
+          var idx = parseInt(el.getAttribute('data-idx'), 10);
+          var isPet = el.getAttribute('data-pet') === '1';
+          var list = isPet ? partners : explorers;
+          if (!isNaN(idx) && list[idx]) {
+            _openDetail(list[idx], !!isPet);
           }
         });
-      })(clickables[m]);
+      })(clickables[c]);
     }
 
-    // Wire Delete Member buttons
-    var delBtns = slotEl.querySelectorAll('.crew-del-btn');
-    for (var d = 0; d < delBtns.length; d++) {
-      (function (btn) {
-        btn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          var id = btn.getAttribute('data-id');
-          var name = btn.getAttribute('data-name');
-          if (confirm('Remove "' + name + '" from roster?')) {
-            explorers = explorers.filter(function (cm) { return cm.id !== id; });
-            _saveRoster(explorers, partners);
-            mount(slotEl, props);
-          }
+    function _openDetail(member, isPet) {
+      if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
+        window.globalRightInspector.openSubPanel('crew-detail', {
+          title: member.name,
+          icon: isPet ? '🐕' : '👤',
+          props: { html: _buildDetailHtml(member, isPet), member: member, isPet: isPet }
         });
-      })(delBtns[d]);
+      }
+    }
+
+    // Add member
+    function doAddMember(isPet) {
+      var suffix = slotEl.querySelector('.sheet-full-only') ? '-full' : '';
+      var nameInput = slotEl.querySelector('#crew-add-name' + suffix);
+      var roleInput = slotEl.querySelector('#crew-add-role' + suffix);
+      var name = nameInput ? nameInput.value.trim() : '';
+      var role = roleInput ? roleInput.value.trim() : '';
+      if (!name) {
+        if (typeof window.globalShowToast === 'function') window.globalShowToast('Please enter a name.', 'error');
+        return;
+      }
+      var list = isPet ? partners : explorers;
+      var newMember = {
+        id: (isPet ? 'prt-' : 'exp-') + Date.now(),
+        name: name,
+        role: role || (isPet ? 'Trail Partner' : 'Explorer'),
+        icon: isPet ? '🐕' : '👤',
+        weight: isPet ? 22 : 70,
+        packWeight: isPet ? 1.5 : 4.0,
+        tripsTogether: 1,
+        isActive: true
+      };
+      list.push(newMember);
+      _saveRoster(explorers, partners);
+      mount(slotEl, props);
+    }
+
+    var addBtns = slotEl.querySelectorAll('#crew-add-explorer, #crew-add-explorer-full');
+    for (var ab = 0; ab < addBtns.length; ab++) {
+      addBtns[ab].addEventListener('click', function () { doAddMember(false); });
+    }
+    var petBtns = slotEl.querySelectorAll('#crew-add-pet, #crew-add-pet-full');
+    for (var pb = 0; pb < petBtns.length; pb++) {
+      petBtns[pb].addEventListener('click', function () { doAddMember(true); });
     }
   }
 
