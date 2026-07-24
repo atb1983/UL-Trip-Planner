@@ -1116,7 +1116,13 @@ function globalUpdateCanvasTools() {
 
   var catContainer = document.getElementById('dw-cat-pills');
   if (catContainer) {
-    catContainer.innerHTML = pillsHtml;
+    // UX4: Avoid destructive pill rebuild on every render. If the pill
+    // HTML hasn't changed (same categories, same counts), skip the
+    // innerHTML assignment — preserves focus for keyboard users and
+    // avoids unnecessary DOM thrash.
+    if (catContainer.innerHTML !== pillsHtml) {
+      catContainer.innerHTML = pillsHtml;
+    }
   }
 
   // ── Wire the customize button to open the Widget Panel ──
@@ -2005,7 +2011,29 @@ function globalUnmountDashboardView(canvasEl) {
 ///   - data.trip: most recent trip log (for LastAdventureWidget refresh)
 ///   - data.weather: weather data (for ConditionsWidget refresh)
 ///
+/// R11: Debounced at 300ms to coalesce rapid successive calls (e.g.
+///      from multiple widget refresh hooks) into a single re-mount.
+///      The immediate path is `_globalRefreshDashboardViewImmediate`.
+///
+var _dashboardRefreshTimer = null;
+var _DASHBOARD_REFRESH_DEBOUNCE_MS = 300;
+
 function globalRefreshDashboardView(data) {
+  if (typeof window === 'undefined') return;
+
+  // R11: Debounce rapid successive calls into a single re-mount.
+  // Each call resets the timer, so only the last call within the
+  // window actually triggers the full DOM rebuild.
+  if (_dashboardRefreshTimer !== null) {
+    clearTimeout(_dashboardRefreshTimer);
+  }
+  _dashboardRefreshTimer = setTimeout(function () {
+    _dashboardRefreshTimer = null;
+    _globalRefreshDashboardViewImmediate(data);
+  }, _DASHBOARD_REFRESH_DEBOUNCE_MS);
+}
+
+function _globalRefreshDashboardViewImmediate(data) {
   if (typeof window === 'undefined') return;
   const canvasEl = (window.document && window.document.getElementById)
     ? window.document.getElementById('shell-canvas')
