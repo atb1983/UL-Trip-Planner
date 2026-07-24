@@ -18,6 +18,7 @@
 | B7 | Added `aria-live="polite"` to the dashboard hero `<section>` for screen reader state announcements | ✅ Fixed |
 | B10 | `globalGetDesignerDraft` now accepts drafts with `destination` or `durationDays` (not just `origin`/`activity`) | ✅ Fixed |
 | UX8 | Active trip hero no longer strips time-of-day gradient class — preserves the morning/afternoon/evening gradient | ✅ Fixed |
+| B11 | CI audit script `scripts/audit-dashboard-ux.mjs` TARGET_FILES referenced stale path `src/new_onboarding/Onboarding_Home.html` (file moved to `_legacy/` during Phase 105 shell decommission). Updated to `_legacy/new_onboarding/Onboarding_Home.html` — audit now passes all 3 checks. | ✅ Fixed (2026-07-24) |
 
 ---
 
