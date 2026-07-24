@@ -27,7 +27,8 @@
 | UX7 | Canvas title changed from empty (redundant "Dashboard") to contextual "Overview" | ✅ Fixed (2026-07-24) |
 | B12 | Empty state added for fully-depleted dashboard — shows `📭` + message + "Manage Widgets" button when all widgets hidden | ✅ Fixed (2026-07-24) |
 | B8 | `globalRefreshDashboardView` now preserves `scrollY` via `requestAnimationFrame` restore after re-mount | ✅ Fixed (2026-07-24) |
-| B11 | CI audit script `scripts/audit-dashboard-ux.mjs` TARGET_FILES referenced stale path `src/new_onboarding/Onboarding_Home.html` (file moved to `_legacy/` during Phase 105 shell decommission). Updated to `_legacy/new_onboarding/Onboarding_Home.html` — audit now passes all 3 checks. | ✅ Fixed (2026-07-24) |
+| B11 | CI audit script `scripts/audit-dashboard-ux.mjs` TARGET_FILES referenced stale path. Fixed path; later **fully ported** to guard the new workspace shell (src/shell/) with 3 new a11y/palette checks (Phase 106 PR-N shell-port). Removed from then **re-added** to `npm run check:all`. | ✅ Fixed (2026-07-24) |
+| Phase 106 PR-N | Audit script fully ported to the new workspace shell. 3 new checks: (1) no orphan `outline:none` without `:focus-visible`, (2) rail tabs maintain 44×44px, (3) no legacy flat-UI palette in shell chrome. Scans `src/shell/chrome/{Shell,Topbar,Rail,Footer}.html`. 15 new unit tests. | ✅ Fixed (2026-07-24) |
 
 ---
 
@@ -146,7 +147,7 @@ A draft with only `destination` or `durationDays` (no origin/activity) is reject
 
 The i18n regex only matches lowercase tag names. If a widget uses uppercase tags (e.g., `<SPAN>`), i18n won't apply.
 
-**Status:** ✅ Fixed — changed `[a-z0-9]+` → `[a-zA-Z][a-zA-Z0-9]*` in DashboardView.mjs + all 16 widget files. `<([a-z0-9]+)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi` only matches lowercase tag names. If a widget uses uppercase tags (e.g., `<SPAN>`), i18n won't apply. The self-closing fallback regex could also match non-self-closing spans.
+**Status:** ✅ Fixed — changed `[a-z0-9]+` → `[a-zA-Z][a-zA-Z0-9]*` in DashboardView.mjs + all 16 widget files.
 
 ### B12: No Empty State for Fully-Depleted Dashboard
 ~~When all widgets are hidden (all plugins disabled + all user-hidden), the canvas shows only the hero and an empty "Dashboard" title.~~ **FIXED:** `globalArrangeDashboardWidgets()` now injects a `dw-empty-state-msg` div with 📭 + i18n message + "Manage Widgets" button when both grids have 0 visible widgets. CSS added in DashboardView.html.
@@ -178,9 +179,9 @@ Once a user filters by category, there's no explicit "Show All" button except th
 ~~The collapse/expand chevron button (`.wam-collapse-btn`) only appears on widget hover or focus-within.~~ **FIXED:** Added `@media (hover: none)` rule in DashboardView.html that sets `opacity: 1` on both `.wam-trigger` and `.wam-collapse-btn` for touch devices.
 
 ### UX7: Canvas Title "Dashboard" Redundant with Page Title
-The canvas head shows `<h2 class="canvas-title">Dashboard</h2>` but the page already has the hero greeting.
+The canvas head shows `<h2 class="canvas-title">Dashboard</h2>` but the page already has the hero greeting. The title adds visual noise without adding information.
 
-**Status:** ✅ Fixed — changed default to "Overview" (hero greeting carries the "Dashboard" context). `<h2 class="canvas-title">Dashboard</h2>` but the page already has the hero greeting. The title adds visual noise without adding information.
+**Status:** ✅ Fixed — changed default to "Overview" (hero greeting carries the "Dashboard" context).
 
 ### UX8: Active Trip Hero Overwrites Time-of-Day Gradient
 When a trip is active, `buildActiveTripHero` sets `h1.className = ''` (line 1478), stripping the time-of-day gradient class. The active-trip hero loses the nice morning/afternoon/evening gradient effect.
@@ -195,7 +196,7 @@ The D.10 IIFE's `open()` function hides the "Resume Draft" item if no draft exis
 ### UX10: New User Sub-Quote Hardcoded in i18n
 The new-user sub-quote was set in JS (lines 1513-1520) rather than being the default `data-i18n` value in the template. This made the template harder to read and maintain.
 
-**Status:** ✅ Fixed — template now carries the default text via `data-i18n`. JS setter only overrides when the i18n dict has a non-empty locale-specific value. `"Your dashboard will fill up as you plan trips and log adventures."` is set in JS (lines 1513-1520) rather than being the default `data-i18n` value in the template. This makes the template harder to read and maintain.
+**Status:** ✅ Fixed — template now carries the default text via `data-i18n`. JS setter only overrides when the i18n dict has a non-empty locale-specific value.
 
 ---
 
@@ -483,3 +484,51 @@ In the `widgetActionMenu.attach` loop, skip widgets that are hidden (plugin-disa
 | `src/views/widgets/ConditionsWidget.mjs` | 430 | Weather widget implementation |
 | `src/views/widgets/InspirationWidget.mjs` | 459 | Featured gradient card widget |
 | `src/views/DashboardView.tests.js` | 1519 | Unit tests (mount, locale, time-of-day) |
+
+---
+
+## 11. Shell-Chrome CI Audit (Phase 106 PR-N)
+
+The original `scripts/audit-dashboard-ux.mjs` guarded the legacy dashboard
+(`_legacy/new_onboarding/Onboarding_Home.html`). After the Phase 105 shell
+decommission, the legacy checks scanned frozen code with zero signal. On
+2026-07-24, the script was completely rewritten to guard the ACTIVE workspace
+shell (`src/shell/chrome/`).
+
+### 11.1 New Checks
+
+| Check | Description | Scans |
+|---|---|---|
+| **CHECK 1 — A11y** | No orphan `outline: none` without a corresponding `:focus-visible` rule for the same base selector | All 4 shell chrome files |
+| **CHECK 2 — Touch** | `.rail-tab` maintains `min-width: 44px` + `min-height: 44px` (WCAG 2.5.5) | Rail.html only |
+| **CHECK 3 — Palette** | No legacy flat-UI hex colors (`#3498db`, `#e74c3c`, `#5dade2`, `#00f2fe`, `#f39c12`) in shell chrome. Whitelists: `#2ecc71`/`#9b59b6` in `var()` fallbacks, `#f1c40f`/`#e67e22` in Pro badge gradient, `#9b59b6`/`#6c5ce7` in Dev badge gradient | All 4 shell chrome files |
+
+### 11.2 Key Files
+
+| File | Role |
+|---|---|
+| `scripts/audit-dashboard-ux.mjs` | Rewritten: 3 new detector functions, runs on `npm run check:all` |
+| `scripts/audit-dashboard-ux.tests.js` | 15 unit tests for the new checks |
+
+### 11.3 Remaining Open
+
+The following issues from the original audit remain open (lower priority,
+not addressed in the 2026-07-24 batch):
+
+**UX issues:**
+- UX1: Hero CTA duplication confusion (3 buttons in template, 1 visible)
+- UX2: "Everything else" section always visible on returning/active profiles
+- UX3: Section collapse not visually obvious (no count indicator)
+- UX4: Filter pills rebuild on every render (focus loss risk)
+- UX5: No explicit "Reset Filters" button (though "All" pill serves this)
+
+**Info density:**
+- D1: Hero takes ~30% of viewport height
+- D2: 3-column grid cramps on standard laptops
+- D3: Widget chrome overhead (~40% of widget height for compact widgets)
+- D4: Secondary grid opacity (0.72) reduces readability
+- D5: Chip row wraps on narrow screens
+- D6: Canvas tools row consumes horizontal space
+
+**Recommendations:**
+- R11: Add debounce to `globalRefreshDashboardView`
