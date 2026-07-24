@@ -64,9 +64,6 @@ var HEADER_TEMPLATE = `
       </div>
       <div class="trip-preview" id="trip-preview" aria-live="polite"></div>
     </div>
-    <div class="quick-acts">
-      <button type="button" class="td-qa-btn td-qa-primary" id="td-btn-create" aria-disabled="true" data-i18n="designer.action.create">🚀 CREATE TRIP</button>
-    </div>
   </div>
 </section>
 `;
@@ -495,8 +492,6 @@ var TD_INSPECTOR_TEMPLATE =
   '<div class="td-inspector">' +
     SUMMARY_TEMPLATE +
     MAP_PREVIEW_TEMPLATE +
-    FORECAST_GLANCE_TEMPLATE +
-    WEIGHT_TEMPLATE +
   '</div>';
 
 // P3.x placeholder — canvas-side Trip Map Preview card. Reuses the
@@ -1437,7 +1432,7 @@ function tdSaveDraft(state, keyChanged, valChanged) {
     } catch (err) {
       console.warn('[TripDesigner] ⚠️ Auto-save draft failed:', err);
     }
-  }, 250);
+  }, 1000);
 }
 
 function _createTdStateStore() {
@@ -1508,7 +1503,11 @@ function _createTdStateStore() {
     },
     set: function (key, value) {
       _ensureInitialized();
+      var prev = _raw[key];
       _raw[key] = value;
+      if (prev !== value && typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        tdSaveDraft(_raw, key, value);
+      }
       _emit();
     },
     batch: function (updates) {
@@ -1517,6 +1516,9 @@ function _createTdStateStore() {
         if (Object.prototype.hasOwnProperty.call(updates, k)) {
           _raw[k] = updates[k];  // direct write, bypasses Proxy → no intermediate emissions
         }
+      }
+      if (typeof window !== 'undefined' && window.__tdIsMounted && window.__tdAutoSaveDraft) {
+        tdSaveDraft(_raw);
       }
       _emit();  // single emission after all updates
     },
@@ -1789,6 +1791,7 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Mark as mounted synchronously — the DOM is wired and ready.
   if (typeof window !== 'undefined') {
     window.__tdIsMounted = true;
+    window.__tdAutoSaveDraft = true;
     window.__tdDraftJustSaved = false;
   }
 
@@ -1886,61 +1889,62 @@ function tdWireHeader(canvasEl) {
     });
   }
   // CREATE TRIP — P3.2: stores a trip draft + shows success toast.
+  var createHandler = function () {
+    const state = tdGetState();
+    if (!tdAllRequiredComplete(state)) return; // disabled guard
+    // Store trip as a draft in localStorage.
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        var draft = {
+          origin: state.origin,
+          originName: state.originName || '',
+          destination: state.destination || '',
+          destinationName: state.destinationName || '',
+          destinations: state.destinations || [],
+          activity: state.activity,
+          intensity: state.intensity || '',
+          // Custom activity sidecar fields — only meaningful when
+          // activity === 'custom', but always included for shape
+          // stability so consumers can check draft.customActivityName
+          // without an `in` check.
+          customActivityName: state.customActivityName || '',
+          customIntensity: state.customIntensity || '',
+          crew: state.crew,
+          startDate: state.startDate,
+          durationDays: state.durationDays,
+          forecastSource: state.forecastSource,
+          savedAt: new Date().toISOString(),
+        };
+        window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
+        // PR-TD.4: Show draft pill after save with descriptive content.
+        window.__tdDraftJustSaved = true;
+        tdRefreshDraftPill(canvasEl);
+      } catch (_) { /* quota exceeded — non-critical */ }
+    }
+    // A.9 PR-N — notify the topbar Draft pill (ChromeMounts.mjs polls this).
+    try { window.__tdDraftLastSavedAt = Date.now(); } catch (_) {}
+    // Show success toast if available.
+    if (typeof window !== 'undefined' && window.globalShowToast &&
+        typeof window.globalShowToast === 'function') {
+      try {
+        window.globalShowToast('Trip created! ' + (state.activity || 'Adventure') + ' in ' + (state.origin || 'the wild') + ' — ' + state.durationDays + 'd', 'success');
+      } catch (_) {}
+    }
+    // Flip to deployed mode (cyan).
+    if (typeof window !== 'undefined' && window.globalShellMode &&
+        typeof window.globalShellMode.set === 'function') {
+      try { window.globalShellMode.set('deployed'); } catch (_) {}
+    }
+  };
+
   const createBtn = canvasEl.querySelector('#td-btn-create');
   if (createBtn && typeof createBtn.addEventListener === 'function') {
-    var createHandler = function () {
-      const state = tdGetState();
-      if (!tdAllRequiredComplete(state)) return; // disabled guard
-      // Store trip as a draft in localStorage.
-      if (typeof window !== 'undefined' && window.localStorage) {
-        try {
-          var draft = {
-            origin: state.origin,
-            originName: state.originName || '',
-            destination: state.destination || '',
-            destinationName: state.destinationName || '',
-            destinations: state.destinations || [],
-            activity: state.activity,
-            intensity: state.intensity || '',
-            // Custom activity sidecar fields — only meaningful when
-            // activity === 'custom', but always included for shape
-            // stability so consumers can check draft.customActivityName
-            // without an `in` check.
-            customActivityName: state.customActivityName || '',
-            customIntensity: state.customIntensity || '',
-            crew: state.crew,
-            startDate: state.startDate,
-            durationDays: state.durationDays,
-            forecastSource: state.forecastSource,
-            savedAt: new Date().toISOString(),
-          };
-          window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
-          // PR-TD.4: Show draft pill after save with descriptive content.
-          window.__tdDraftJustSaved = true;
-          tdRefreshDraftPill(canvasEl);
-        } catch (_) { /* quota exceeded — non-critical */ }
-      }
-      // A.9 PR-N — notify the topbar Draft pill (ChromeMounts.mjs polls this).
-      try { window.__tdDraftLastSavedAt = Date.now(); } catch (_) {}
-      // Show success toast if available.
-      if (typeof window !== 'undefined' && window.globalShowToast &&
-          typeof window.globalShowToast === 'function') {
-        try {
-          window.globalShowToast('Trip created! ' + (state.activity || 'Adventure') + ' in ' + (state.origin || 'the wild') + ' — ' + state.durationDays + 'd', 'success');
-        } catch (_) {}
-      }
-      // Flip to deployed mode (cyan).
-      if (typeof window !== 'undefined' && window.globalShellMode &&
-          typeof window.globalShellMode.set === 'function') {
-        try { window.globalShellMode.set('deployed'); } catch (_) {}
-      }
-    };
     createBtn.addEventListener('click', createHandler);
-    // Wire sticky deploy button to the same handler.
-    var stickyBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
-    if (stickyBtn && typeof stickyBtn.addEventListener === 'function') {
-      stickyBtn.addEventListener('click', createHandler);
-    }
+  }
+  // Wire sticky deploy button to the same handler.
+  var stickyBtn = canvasEl.querySelector('#td-btn-deploy-sticky');
+  if (stickyBtn && typeof stickyBtn.addEventListener === 'function') {
+    stickyBtn.addEventListener('click', createHandler);
   }
   // ── P5.0: More-menu items — wired to the same handlers as the old individual buttons ──
   const moreFav = canvasEl.querySelector('#td-more-favourites');
@@ -4451,7 +4455,6 @@ function tdRefreshInspector(canvasEl) {
   // ── Est. Carry Weight ─────────────────────────────────────────────
   tdInspRefreshWeight(inspRoot, state);
 }
-
 /**
  * Refresh every trip-summary row in a given DOM root using a configurable
  * data-bind prefix. Mirrors the inspector-side SUMMARY_TEMPLATE rows onto
