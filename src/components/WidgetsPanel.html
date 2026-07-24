@@ -851,6 +851,33 @@
     margin-top: 8px;
   }
 
+  /* Dashboard-like widget slot inside preview modal */
+  .wg-preview-dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: dense;
+    gap: 12px;
+    padding: 8px 4px 12px;
+  }
+
+  .wg-preview-dashboard-grid .grid-span-1 {
+    grid-column: span 1;
+  }
+
+  .wg-preview-dashboard-grid .grid-span-2 {
+    grid-column: span 2;
+  }
+
+  .wg-preview-slot {
+    min-height: 80px;
+  }
+
+  @media (max-width: 1180px) {
+    .wg-preview-dashboard-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
   /* ── Plugin group header (I2 / I7) ────────────────────────────── */
   .wg-plugin-group-head td,
   .wg-plugin-group-label {
@@ -1502,61 +1529,59 @@
         + '<button type="button" class="wg-place-opt' + (wOn ? ' wg-place-active' : '') + '" data-place="workspace" data-widget="' + widgetId + '" title="Show on active trip workspace">🗺️ Work</button>';
     }
 
-    // ── Real widget preview mount ───────────────────────────────────
-    // Attempts to mount the actual widget (with dummy data) into the
-    // preview modal so users see the real widget, not a static mockup.
-    // Falls back to the static _buildRealisticPreview() on any error.
+    // ── Real widget preview mount via WidgetRegistry ─────────────────
+    // Uses the SAME mount path as the dashboard (WidgetRegistry.mountSlots)
+    // so the preview looks exactly like the live widget, just with dummy data.
+    // Falls back to static _buildRealisticPreview() on any error.
 
-    var _WIDGET_MOUNT_MAP = {
-      'slot-conditions': { mount: window.mountConditionsWidget, unmount: window.unmountConditionsWidget },
-      'slot-last-adventure': { mount: window.mountLastAdventureWidget, unmount: window.unmountLastAdventureWidget },
-      'slot-stats': { mount: window.mountLifetimeStatsWidget, unmount: window.unmountLifetimeStatsWidget },
-      'slot-inspiration': { mount: window.mountInspirationWidget, unmount: window.unmountInspirationWidget },
-      'slot-tips': { mount: window.mountTipsWidget, unmount: window.unmountTipsWidget },
-      'slot-trip-prep': { mount: window.mountTripPrepWidget, unmount: window.unmountTripPrepWidget },
-      'slot-trip-quick': { mount: window.mountTripQuickWidget, unmount: window.unmountTripQuickWidget },
-      'slot-favourites-rotor': { mount: window.mountFavouritesRotorWidget, unmount: window.unmountFavouritesRotorWidget },
-      'slot-history': { mount: window.mountTripHistoryWidget, unmount: window.unmountTripHistoryWidget },
-      'slot-lunar-phase': { mount: window.mountLunarPhaseWidget, unmount: window.unmountLunarPhaseWidget },
-      'slot-gear-checklist': { mount: window.mountGearChecklistWidget, unmount: window.unmountGearChecklistWidget },
-      'slot-gear-closet': { mount: window.mountGearClosetWidget, unmount: window.unmountGearClosetWidget },
-      'slot-mission-tips': { mount: window.mountMissionTipsWidget, unmount: window.unmountMissionTipsWidget },
-      'slot-discovery-rotor': { mount: window.mountDiscoveryRotorWidget, unmount: window.unmountDiscoveryRotorWidget },
-      'slot-sponsor': { mount: window.mountSponsorWidget, unmount: window.unmountSponsorWidget },
-      'slot-user-location': { mount: window.mountUserLocationWidget, unmount: window.unmountUserLocationWidget },
-      'floating-dashboard-trip-summary-card': { mount: null, unmount: null },
-      'floating-status-checklist-widget': { mount: null, unmount: null },
-      'floating-gear-checklist-widget': { mount: null, unmount: null },
-      'floating-weather-widget': { mount: window.mountWeatherWidget, unmount: window.unmountWeatherWidget },
-      'floating-lunar-phase-widget': { mount: window.mountCelestialWidget, unmount: window.unmountCelestialWidget },
-      'floating-recent-locations-widget': { mount: null, unmount: null },
-      'floating-favourite-locations-widget': { mount: null, unmount: null },
-      'floating-recent-activities-widget': { mount: null, unmount: null },
-      'floating-nearest-astro-widget': { mount: null, unmount: null },
-      'floating-lifetime-metrics': { mount: window.mountLifetimeStatsWidget, unmount: window.unmountLifetimeStatsWidget },
-      'floating-quick-actions': { mount: null, unmount: null },
-      'floating-mission-tips': { mount: window.mountMissionTipsWidget, unmount: window.unmountMissionTipsWidget },
-      'floating-gear-closet-prompt': { mount: null, unmount: null },
-      'floating-inspiration': { mount: window.mountInspirationWidget, unmount: window.unmountInspirationWidget },
-      'floating-suggestions': { mount: null, unmount: null },
-      'sponsor-slideshow-widget': { mount: window.mountSponsorWidget, unmount: window.unmountSponsorWidget },
+    var _SLOT_TO_WIDGET_NAME = {
+      'slot-conditions': 'Conditions',
+      'slot-skyline': 'Skyline',
+      'slot-last-adventure': 'LastAdventure',
+      'slot-stats': 'LifetimeStats',
+      'slot-inspiration': 'Inspiration',
+      'slot-tips': 'Tips',
+      'slot-trip-prep': 'TripPrep',
+      'slot-trip-quick': 'TripQuick',
+      'slot-history': 'TripHistory',
+      'slot-lunar-phase': 'LunarPhase',
+      'slot-gear-checklist': 'GearChecklist',
+      'slot-gear-closet': 'GearCloset',
+      'slot-mission-tips': 'MissionTips',
+      'slot-pitch': 'Pitch',
+      'slot-favourites-rotor': 'FavouritesRotor',
+      'slot-discovery-rotor': 'DiscoveryRotor',
+      'slot-sponsor': 'Sponsor',
+      'slot-achievements': 'Achievements',
+      'slot-map': 'DashboardMap',
+      'slot-user-location': 'UserLocation',
     };
 
-    var _WIDGET_DUMMY_DATA = {
-      'slot-stats': { totalDistance: 1247, totalElevation: 18500, longestTrip: 185, avgBaseWeight: 4.2, level: 'Scout', trendDistance: 14, trendElevation: 22, trendLongest: 0, trendWeight: -4 },
+    var _WIDGET_DUMMY_PROPS = {
+      'slot-conditions': { weather: { temp: 22, wind: 12, rain: 5, humidity: 45, uv: 3, feelsLike: 21, description: 'Partly cloudy', icon: '⛅' }, homeLocation: { lat: 36.5, lon: -118.5 } },
+      'slot-skyline': { data: { condition: 'Clear', quality: 'Excellent', description: 'Perfect stargazing conditions tonight.' } },
+      'slot-last-adventure': { items: [{ title: 'PCT Section J', date: '2026-07-15', distance: 42, elevation: 1200, activity: 'Hiking' }] },
+      'slot-stats': { data: { totalDistance: 1247, totalElevation: 18500, longestTrip: 185, avgBaseWeight: 4.2, level: 'Scout', trendDistance: 14, trendElevation: 22, trendLongest: 0, trendWeight: -4 } },
+      'slot-inspiration': { data: { title: 'Pacific Crest Trail', subtitle: 'Section J — 180 km', image: null, distance: '180 km', difficulty: 'Moderate', description: 'A stunning section through the Sierra Nevada with alpine lakes and granite peaks.' } },
+      'slot-tips': { data: { tips: ['Pack light, stay safe', 'Check weather before departure', 'Leave no trace'] } },
+      'slot-trip-prep': { data: { progress: 60, days: '3 / 5', gear: '12 kg' } },
+      'slot-trip-quick': { data: { actions: ['Navigate', 'Log', 'Pin'] } },
+      'slot-history': { items: [{ title: 'Sierra Nevada', date: '2026-07-10', distance: 35, elevation: 900, activity: 'Hiking' }, { title: 'PCT Section J', date: '2026-07-15', distance: 42, elevation: 1200, activity: 'Hiking' }] },
       'slot-lunar-phase': { phaseName: 'Waxing Gibbous', illumination: 78, nextPhase: 'Full Moon', nextPhaseDate: '2026-08-12', peakDate: '2026-08-12' },
       'slot-gear-checklist': { packed: 8, total: 12, baseWeight: 2.4, items: [{ name: 'Tent', packed: true }, { name: 'Bag', packed: true }, { name: 'Stove', packed: false }] },
-      'slot-inspiration': { title: 'Pacific Crest Trail', subtitle: 'Section J — 180 km', image: null, distance: '180 km', difficulty: 'Moderate', description: 'A stunning section through the Sierra Nevada with alpine lakes and granite peaks.' },
-      'slot-conditions': { temp: 22, wind: 12, rain: 5, humidity: 45, uv: 3, feelsLike: 21, description: 'Partly cloudy', icon: '⛅' },
-      'floating-weather-widget': { temp: 19, wind: 8, rain: 0, humidity: 50, uv: 2, sunrise: '06:12', sunset: '20:45', description: 'Clear skies' },
-      'floating-lifetime-metrics': { totalDistance: 1247, totalElevation: 18500, longestTrip: 185, avgBaseWeight: 4.2, level: 'Scout' },
-      'floating-gear-checklist-widget': { packed: 5, total: 10, baseWeight: 2.1 },
+      'slot-gear-closet': { items: [{ name: 'Tent', weight: 1200 }, { name: 'Bag', weight: 900 }, { name: 'Stove', weight: 300 }] },
+      'slot-mission-tips': { data: { tips: ['Check trail conditions', 'Pack extra water', 'Tell someone your plan'] } },
+      'slot-pitch': { data: { name: 'Bighorn Plateau', elevation: 10400, distance: 58, difficulty: 'Moderate' } },
+      'slot-favourites-rotor': { data: { locations: [{ name: 'Mt. Whitney', distance: '12 km' }, { name: 'Yosemite', distance: '45 km' }] } },
+      'slot-discovery-rotor': { data: { locations: [{ name: 'Muir Pass', distance: '8 km', type: 'featured' }] } },
+      'slot-sponsor': { data: { items: [{ name: 'Ultralight Tent', price: '$299', image: null }] } },
+      'slot-achievements': { data: { achievements: [{ id: 'a1', name: 'First Trip', earned: true }, { id: 'a2', name: 'Century', earned: false, progress: 65 }] } },
+      'slot-map': { data: { center: { lat: 36.5, lon: -118.5 }, zoom: 10 } },
+      'slot-user-location': { data: { name: 'Sierra Nevada, CA', coords: { lat: 36.5, lon: -118.5 } } },
     };
 
     var _previewOverlayEl = null;
     var _pinnedWidget = null;
-    var _previewMountFn = null;
-    var _previewUnmountFn = null;
     var _previewOriginalServices = {};
 
     function _buildPreviewOverlay() {
@@ -1579,7 +1604,7 @@
           + '<div class="wg-pv-spinner" style="width:24px;height:24px;border:3px solid rgba(255,255,255,0.1);border-top-color:var(--accent,#06b6d4);border-radius:50%;animation:wg-spin 0.7s linear infinite;margin:0 auto 12px;"></div>'
           + '<div style="font-size:11px;color:var(--text-tertiary,#64748b);">Loading widget…</div>'
           + '</div>'
-          + '<div class="wg-pv-real" id="wg-pv-real" style="display:none;"></div>'
+          + '<div class="wg-preview-dashboard-grid" id="wg-pv-grid" style="display:none;"></div>'
           + '<div class="wg-pv-fallback" id="wg-pv-fallback" style="display:none;"></div>'
           + '</div>'
           + '<div class="wg-preview-modal-hint" id="wg-pv-modal-hint"></div>'
@@ -1601,7 +1626,7 @@
 
       _previewOriginalServices.UserStatsRepository = window.UserStatsRepository;
       window.UserStatsRepository = {
-        get: function () { return _WIDGET_DUMMY_DATA['slot-stats']; }
+        get: function () { return { totalDistance: 1247, totalElevation: 18500, longestTrip: 185, avgBaseWeight: 4.2, level: 'Scout', trendDistance: 14, trendElevation: 22, trendLongest: 0, trendWeight: -4 }; }
       };
 
       _previewOriginalServices.ClimateTrendsRepository = window.ClimateTrendsRepository;
@@ -1623,7 +1648,7 @@
       _previewOriginalServices.__tdWeatherService = window.__tdWeatherService;
       window.__tdWeatherService = {
         getWeatherData: function (loc, detail, source) {
-          var base = _WIDGET_DUMMY_DATA['slot-conditions'];
+          var base = { temp: 22, wind: 12, rain: 5, humidity: 45, uv: 3, feelsLike: 21, description: 'Partly cloudy', icon: '⛅' };
           if (detail === 'detail') {
             return { current: base, hourly: [{ time: 'Now', temp: base.temp, icon: base.icon }, { time: '14:00', temp: 23, icon: '☀️' }, { time: '17:00', temp: 18, icon: '🌤️' }], alerts: [] };
           }
@@ -1634,7 +1659,7 @@
       _previewOriginalServices.API = window.API;
       window.API = {
         rpc: function (method, args, mode, cache) {
-          if (method === 'getCurrentWeather') return _WIDGET_DUMMY_DATA['slot-conditions'];
+          if (method === 'getCurrentWeather') return { temp: 22, wind: 12, rain: 5, humidity: 45, uv: 3, feelsLike: 21, description: 'Partly cloudy', icon: '⛅' };
           if (method === 'reverseGeocode') return 'Sierra Nevada, CA';
           return null;
         }
@@ -1659,49 +1684,69 @@
       _previewOriginalServices = {};
     }
 
+    function _buildSlotElement(widgetId) {
+      var widgetName = _SLOT_TO_WIDGET_NAME[widgetId];
+      if (!widgetName) return null;
+      var dummyProps = _WIDGET_DUMMY_PROPS[widgetId] || {};
+      var slot = document.createElement('div');
+      slot.id = 'pv-slot-' + widgetId;
+      slot.className = 'wg-preview-slot grid-span-1';
+      if (widgetId === 'slot-inspiration') slot.className = 'wg-preview-slot grid-span-2';
+      slot.setAttribute('data-widget', widgetName);
+      slot.setAttribute('data-widget-cat', 'preview');
+      slot.setAttribute('data-widget-tint', 'blue');
+      if (Object.keys(dummyProps).length > 0) {
+        var propsPayload = { locale: 'en' };
+        for (var k in dummyProps) {
+          if (dummyProps.hasOwnProperty(k)) propsPayload[k] = dummyProps[k];
+        }
+        slot.setAttribute('data-widget-props', JSON.stringify(propsPayload));
+      }
+      return slot;
+    }
+
     function _mountRealWidget(widget) {
       return new Promise(function (resolve, reject) {
         var loading = document.getElementById('wg-pv-loading');
-        var realEl = document.getElementById('wg-pv-real');
+        var gridEl = document.getElementById('wg-pv-grid');
         var fallbackEl = document.getElementById('wg-pv-fallback');
 
         if (loading) loading.style.display = 'none';
-        if (realEl) realEl.style.display = 'none';
+        if (gridEl) gridEl.style.display = 'none';
         if (fallbackEl) fallbackEl.style.display = 'none';
 
-        var entry = _WIDGET_MOUNT_MAP[widget.id];
-        if (!entry || typeof entry.mount !== 'function') {
-          reject(new Error('No mount function for ' + widget.id));
+        var slot = _buildSlotElement(widget.id);
+        if (!slot) {
+          reject(new Error('No dashboard slot mapping for ' + widget.id));
+          return;
+        }
+        if (gridEl) {
+          gridEl.style.display = 'grid';
+          gridEl.appendChild(slot);
+        } else {
+          reject(new Error('No modal body for preview'));
           return;
         }
 
-        // Create sandbox container
-        var sandbox = document.createElement('div');
-        sandbox.style.cssText = 'background:transparent;border:0;padding:0;margin:0;min-height:80px;';
-        if (realEl) {
-          realEl.style.display = 'block';
-          realEl.appendChild(sandbox);
-        }
-
-        // Inject dummy services before mount
         _injectDummyServices();
 
-        // Build props
-        var props = { locale: 'en' };
-        var dummy = _WIDGET_DUMMY_DATA[widget.id];
-        if (dummy) props.data = dummy;
-
-        // Timeout fallback for slow mounts
         var timeout = setTimeout(function () {
           reject(new Error('Mount timeout for ' + widget.id));
         }, 800);
 
         try {
-          entry.mount(sandbox, props);
-          clearTimeout(timeout);
-          _previewMountFn = entry.mount;
-          _previewUnmountFn = entry.unmount;
-          resolve(sandbox);
+          if (typeof window.WidgetRegistry === 'object' && typeof window.WidgetRegistry.mountSlots === 'function') {
+            var result = window.WidgetRegistry.mountSlots(gridEl, { locale: 'en' });
+            clearTimeout(timeout);
+            if (result.errored && result.errored.length > 0) {
+              reject(result.errored[0].err);
+            } else {
+              resolve(slot);
+            }
+          } else {
+            clearTimeout(timeout);
+            reject(new Error('WidgetRegistry not available'));
+          }
         } catch (err) {
           clearTimeout(timeout);
           reject(err);
@@ -1710,15 +1755,12 @@
     }
 
     function _unmountPreviewWidget() {
-      if (_previewUnmountFn) {
-        try { _previewUnmountFn(null); } catch (_) {}
-        _previewUnmountFn = null;
+      var gridEl = document.getElementById('wg-pv-grid');
+      if (gridEl && typeof window.WidgetRegistry === 'object' && typeof window.WidgetRegistry.unmountSlots === 'function') {
+        try { window.WidgetRegistry.unmountSlots(gridEl); } catch (_) {}
       }
-      _previewMountFn = null;
       _restoreOriginalServices();
-
-      var realEl = document.getElementById('wg-pv-real');
-      if (realEl) realEl.innerHTML = '';
+      if (gridEl) gridEl.innerHTML = '';
       var fallbackEl = document.getElementById('wg-pv-fallback');
       if (fallbackEl) fallbackEl.style.display = 'none';
     }
@@ -1755,10 +1797,10 @@
       _mountRealWidget(widget).then(function () {
         if (hint) hint.textContent = (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden') + ' · Real widget mounted';
       }).catch(function () {
+        var gridEl = document.getElementById('wg-pv-grid');
         var fallbackEl = document.getElementById('wg-pv-fallback');
-        var realEl = document.getElementById('wg-pv-real');
         if (loading) loading.style.display = 'none';
-        if (realEl) realEl.style.display = 'none';
+        if (gridEl) gridEl.style.display = 'none';
         if (fallbackEl) {
           fallbackEl.style.display = 'block';
           fallbackEl.innerHTML = _buildRealisticPreview(widget);

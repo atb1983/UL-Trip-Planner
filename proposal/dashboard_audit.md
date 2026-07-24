@@ -163,17 +163,27 @@ The i18n regex only matches lowercase tag names. If a widget uses uppercase tags
 ### UX1: Hero CTA Duplication Confusion
 The hero shows three CTAs: "Plan New Trip", "Plan Your First Trip", and "Resume Trip". Only one is visible at a time, but the presence of three buttons in the template (with `hidden` toggling) is visually noisy in the DOM and could confuse developers maintaining the code.
 
+**Status:** ✅ Fixed (2026-07-24) — Consolidated from 3 buttons to 2. The `#dashboard-btn-plan-first` button was removed; `#dashboard-btn-plan-new` handles both new-user and returning profiles (the greeting copy already differentiates). CTA visibility simplified from 3 branches to 2 (active / else).
+
 ### UX2: "Everything else" Section Always Visible
 Even when empty, the "📂 Everything else" section header takes up vertical space. The `dw-section-empty` class hides it (`display:none`), but the section is only empty on first-time user profiles. Returning and active users always have widgets in "Everything else", so the section is always visible.
+
+**Status:** ✅ Fixed (2026-07-24) — Added `dw-section-empty` class to the static template so the section starts hidden before JS runs. `globalArrangeDashboardWidgets()` removes it when widgets are present.
 
 ### UX3: Section Collapse Not Visually Obvious
 The chevron rotation and `display:none` on the grid are subtle cues. There's no explicit "Collapsed" label or count indicator showing how many widgets are hidden.
 
+**Status:** ✅ Fixed (2026-07-24) — Added `aria-expanded` on both section wrappers + dynamic `title` on section heads ("N widgets hidden — click to expand" / "Click to collapse this section"). Collapsed count badges now visually mute (opacity 0.45, muted bg/color) to distinguish from expanded state.
+
 ### UX4: Filter Pills Rebuild on Every Render
 `globalUpdateCanvasTools()` rebuilds all filter pills from scratch on every call (lines 1066-1081). This destroys and recreates DOM nodes, which can cause focus loss if a user is interacting with the pills.
 
+**Status:** ✅ Fixed (2026-07-24) — Added diff-check before `innerHTML` assignment. If `pillsHtml` matches current innerHTML, the rebuild is skipped, preserving keyboard focus and avoiding DOM thrash.
+
 ### UX5: No "Reset Filters" Button
 Once a user filters by category, there's no explicit "Show All" button except the "All" pill. If the "All" pill is removed (edge case), the user is stuck.
+
+**Status:** ✅ Verified (2026-07-24) — The "All" pill is already present in the static canvas tools template (`data-filter="all"`) with proper i18n key (`dashboard.canvas.filter.all`). It survives the dynamic pill rebuild (outside `dw-cat-pills` span). No additional fix needed.
 
 ### UX6: Widget Mini State Hidden Behind Hover
 ~~The collapse/expand chevron button (`.wam-collapse-btn`) only appears on widget hover or focus-within.~~ **FIXED:** Added `@media (hover: none)` rule in DashboardView.html that sets `opacity: 1` on both `.wam-trigger` and `.wam-collapse-btn` for touch devices.
@@ -205,20 +215,32 @@ The new-user sub-quote was set in JS (lines 1513-1520) rather than being the def
 ### D1: Hero Takes ~30% of Viewport Height
 The hero card has `padding: 22px 24px` plus 5px top accent, plus meta chips row, plus actions row. On a 1080p screen, this pushes the widget grid below the fold, requiring scroll to see any content.
 
+**Status:** ✅ Fixed (2026-07-24) — Reduced hero padding (14→10px outer, 22→16px card), h1 font (26→23px), sub (13→12px), emoji (36→32px), gap (20→14px), meta margin (12→8px), chip padding (5px/10.5px → 4px/10px). Combined ~25-30px vertical savings.
+
 ### D2: 3-Column Grid Cramps on Standard Laptops
 The widget grid uses `grid-template-columns: repeat(3, 1fr)` with `gap: 12px`. On a 1440px-wide screen with the 56px rail, the canvas is ~1384px, giving each widget ~450px. This is workable but tight for widgets with 4-cell weather grids or stat rows.
+
+**Status:** ✅ Fixed (2026-07-24) — Added intermediate `@media (max-width: 1340px)` breakpoint switching to 2 columns before the existing 1180px breakpoint. Smoother 3→2→1 transition.
 
 ### D3: Widget Chrome Overhead
 Every widget has a `.widget` wrapper with `.w-h` header (emoji + title + meta + action buttons). For compact widgets like Conditions (which only shows 4 data cells), the header takes up ~40% of the widget height.
 
+**Status:** ✅ Fixed (2026-07-24) — Reduced `.widget` padding (16px→14px), `.w-h` gap (8→6px), padding-bottom (10→8px), margin-bottom (12→10px). ~10-15% chrome height reduction.
+
 ### D4: Secondary Grid Opacity Reduces Readability
 `#dw-secondary-grid` has `opacity: 0.72` (line 440). This makes "Everything else" widgets harder to read, especially for users with visual impairments. The hover-to-full-opacity (`:hover` → `opacity: 1`) helps, but the default state is suboptimal.
+
+**Status:** ✅ Fixed (2026-07-24) — Bumped from 0.72 to 0.88 for better readability while maintaining visual hierarchy.
 
 ### D5: Chip Row Wraps on Narrow Screens
 `flex-wrap: wrap` on `.dashboard-hero-meta` (line 155) means chips wrap to multiple rows on narrow screens, increasing hero height further.
 
+**Status:** ✅ Fixed (2026-07-24) — Reduced chip padding (5px/10.5px → 4px/10px) and gap (5→4px). Combined with hero height reductions, chips are less likely to wrap.
+
 ### D6: Canvas Tools Row Consumes Horizontal Space
 The "Dashboard" title + 4 filter pills + Customize button in the canvas head take up ~400px of horizontal space. On narrow screens, this row wraps or truncates.
+
+**Status:** ✅ Fixed (2026-07-24) — Tightened canvas-head padding (12→8px), title font (12→10px), tools/filters/pills gaps (6→4px), pill padding (4px/9.5px→3px/9.5px), pill-customize margin (6→4px). Combined ~30-50px horizontal savings.
 
 ---
 
@@ -438,6 +460,8 @@ After filtering, recalculate section counts to reflect visible (not hidden) widg
 ### R11: Add Debounce to `globalRefreshDashboardView`
 Prevent multiple rapid refreshes from causing repeated full re-mounts.
 
+**Status:** ✅ Fixed (2026-07-24) — Added 300ms debounce via module-level `_dashboardRefreshTimer`. Rapid successive calls coalesce into a single re-mount. Original body is now `_globalRefreshDashboardViewImmediate`, also exported on window for testability.
+
 ### R12: Attach Widget Action Menu Only to Visible Widgets
 In the `widgetActionMenu.attach` loop, skip widgets that are hidden (plugin-disabled or user-hidden).
 
@@ -512,23 +536,11 @@ shell (`src/shell/chrome/`).
 
 ### 11.3 Remaining Open
 
-The following issues from the original audit remain open (lower priority,
-not addressed in the 2026-07-24 batch):
-
-**UX issues:**
-- UX1: Hero CTA duplication confusion (3 buttons in template, 1 visible)
-- UX2: "Everything else" section always visible on returning/active profiles
-- UX3: Section collapse not visually obvious (no count indicator)
-- UX4: Filter pills rebuild on every render (focus loss risk)
-- UX5: No explicit "Reset Filters" button (though "All" pill serves this)
+The following issues from the original audit remain open (lower priority):
 
 **Info density:**
 - D1: Hero takes ~30% of viewport height
 - D2: 3-column grid cramps on standard laptops
 - D3: Widget chrome overhead (~40% of widget height for compact widgets)
-- D4: Secondary grid opacity (0.72) reduces readability
 - D5: Chip row wraps on narrow screens
 - D6: Canvas tools row consumes horizontal space
-
-**Recommendations:**
-- R11: Add debounce to `globalRefreshDashboardView`

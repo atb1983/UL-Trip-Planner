@@ -589,6 +589,15 @@ globalMountTripDesignerView(canvasEl)
 
 ---
 
-*End of document.*
+---
 
-theere is still an issue with the .td-picker-panel . if I enable or disabple the ´display´ property using the browser web developer tools. it shows and hide a 20 or 30px black gradient overlay over teh whole trip designer view. can we remove this? 
+## Completed Fixes (2026-07-24)
+
+| Item | Description | Status |
+|---|---|---|
+| B10 | Timing panel overlay bug — `#td-timing-panel` lacked `hidden` attribute, causing right-side gradient artifact | ✅ Fixed |
+| Picker panel shadow | `.td-picker-panel` had `box-shadow` in its closed state, causing a 20–30px black gradient strip along the right edge when toggling `display` in dev tools. Moved shadow to `.td-picker-panel.open` only; removed from closed-state overrides. | ✅ Fixed |
+
+---
+
+*End of document.*

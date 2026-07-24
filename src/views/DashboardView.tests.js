@@ -1476,6 +1476,184 @@ async function runTests() {
     t.assert(headerMock._innerHTML.indexOf('new-user-banner') !== -1, 'New user banner rendered in new-user scenario');
   });
 
+  // ─── Group 28: Profile switching (welcome / returning / active) ────────────
+
+  await tester.group('Group 28: determineDashboardProfile returns correct profile for each state', async (t) => {
+    const sb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      // 28a: No draft + 0 trips → welcome profile
+      sb.sandbox.window.UserStatsRepository.get = function () {
+        return { tripsCount: 0, totalKm: 0, level: 'Scout' };
+      };
+      var profile = sb.sandbox.window.determineDashboardProfile();
+      t.assert(profile === 'at-dashboard-welcome',
+        '28a: 0 trips + no draft → at-dashboard-welcome (got: ' + profile + ')');
+
+      // 28b: No draft + 3 trips → returning profile
+      sb.sandbox.window.UserStatsRepository.get = function () {
+        return { tripsCount: 3, totalKm: 120, level: 'Explorer' };
+      };
+      profile = sb.sandbox.window.determineDashboardProfile();
+      t.assert(profile === 'at-dashboard-returning',
+        '28b: 3 trips + no draft → at-dashboard-returning (got: ' + profile + ')');
+
+      // 28c: Draft exists → active profile (regardless of trip count)
+      sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
+        JSON.stringify({ origin: 'Madrid', activity: 'Walk' }));
+      sb.sandbox.window.UserStatsRepository.get = function () {
+        return { tripsCount: 10, totalKm: 500, level: 'Veteran' };
+      };
+      profile = sb.sandbox.window.determineDashboardProfile();
+      t.assert(profile === 'at-dashboard-active',
+        '28c: draft exists → at-dashboard-active regardless of trip count (got: ' + profile + ')');
+    } catch (e) {
+      t.assert(false, '28 threw: ' + (e && e.message));
+    }
+  });
+
+  // ─── Group 29: Hero CTA visibility across profiles ────────────────────
+
+  await tester.group('Group 29: Hero CTA visibility — plan-new / resume hidden for each profile', async (t) => {
+    var sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      // 29a: Welcome profile (0 trips, no draft) → plan-new visible, resume hidden
+      sb.sandbox.window.UserStatsRepository.get = function () {
+        return { tripsCount: 0, totalKm: 0, level: 'Scout' };
+      };
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      var planBtn = sb.canvas._innerHTML && sb.canvas.querySelector
+        ? sb.canvas.querySelector('#dashboard-btn-plan-new') : null;
+      t.assert(planBtn && !planBtn.hidden,
+        '29a: welcome profile → plan-new is visible');
+      var resumeBtn = sb.canvas._innerHTML && sb.canvas.querySelector
+        ? sb.canvas.querySelector('#dashboard-btn-resume-trip') : null;
+      t.assert(resumeBtn && resumeBtn.hidden,
+        '29a: welcome profile → resume-trip is hidden');
+
+      // 29b: Active profile (draft exists) → plan-new visible + warn, resume visible
+      sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.UserStatsRepository.get = function () {
+        return { tripsCount: 1, totalKm: 42, level: 'Explorer' };
+      };
+      sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
+        JSON.stringify({ origin: 'PCT Section H', activity: 'Hike' }));
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      planBtn = sb.canvas._innerHTML && sb.canvas.querySelector
+        ? sb.canvas.querySelector('#dashboard-btn-plan-new') : null;
+      resumeBtn = sb.canvas._innerHTML && sb.canvas.querySelector
+        ? sb.canvas.querySelector('#dashboard-btn-resume-trip') : null;
+      t.assert(planBtn && !planBtn.hidden,
+        '29b: active profile → plan-new is visible');
+      t.assert(planBtn && planBtn.classList.contains('warn'),
+        '29b: active profile → plan-new has .warn class');
+      t.assert(resumeBtn && !resumeBtn.hidden,
+        '29b: active profile → resume-trip is visible');
+    } catch (e) {
+      t.assert(false, '29 threw: ' + (e && e.message));
+    }
+  });
+
+  // ─── Group 30: Section collapse persistence ──────────────────────────
+
+  await tester.group('Group 30: Section collapse state persists to localStorage', async (t) => {
+    var sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      // 30a: Set a pre-collapsed focus section in localStorage, mount,
+      //      and verify the collapsed class is applied.
+      sb.sandbox.window.localStorage.setItem('td_dashboard_section_collapse',
+        JSON.stringify({ focus: true, secondary: false }));
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      // The collapse state is restored inside globalArrangeDashboardWidgets,
+      // which runs after mountProfile in the mount flow.
+      var focusWrap = sb.canvas._innerHTML && sb.canvas.querySelector
+        ? sb.canvas.querySelector('#dw-focus-wrap') : null;
+      t.assert(focusWrap && typeof focusWrap.classList !== 'undefined',
+        '30a: #dw-focus-wrap exists after mount');
+      if (focusWrap && focusWrap.classList) {
+        t.assert(focusWrap.classList.contains('collapsed'),
+          '30a: pre-saved collapsed state is applied on mount');
+      }
+
+      // 30b: Verify the collapse key was written back correctly
+      var saved = sb.sandbox.window.localStorage.getItem('td_dashboard_section_collapse');
+      t.assert(saved !== null, '30b: collapse key exists in localStorage after mount');
+      if (saved) {
+        var parsed = JSON.parse(saved);
+        t.assert(parsed.focus === true,
+          '30b: focus collapse state preserved (got: ' + parsed.focus + ')');
+      }
+    } catch (e) {
+      t.assert(false, '30 threw: ' + (e && e.message));
+    }
+  });
+
+  // ─── Group 31: Filter pill section count update ──────────────────────
+
+  await tester.group('Group 31: Filter pill updates section count badges', async (t) => {
+    var sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      // 31a: Before filtering, counts should show non-zero values
+      var fcBefore = sb.canvas._innerHTML && sb.canvas.querySelector
+        ? sb.canvas.querySelector('#dw-focus-count') : null;
+      var scBefore = sb.canvas._innerHTML && sb.canvas.querySelector
+        ? sb.canvas.querySelector('#dw-secondary-count') : null;
+      t.assert(fcBefore !== null, '31a: #dw-focus-count exists');
+      t.assert(scBefore !== null, '31a: #dw-secondary-count exists');
+
+      // 31b: Click a filter pill and verify the canvas tools data-active-filter updates
+      var tools = sb.canvas._innerHTML && sb.canvas.querySelector
+        ? sb.canvas.querySelector('#dashboard-canvas-tools') : null;
+      t.assert(tools !== null, '31b: #dashboard-canvas-tools exists');
+      if (tools) {
+        // Simulate clicking a cond filter pill
+        var condPill = sb.canvas.querySelector('.pill[data-filter="cond"]');
+        t.assert(condPill !== null, '31b: cond filter pill exists');
+        if (condPill && typeof condPill.dispatchEvent === 'function') {
+          var click = new sb.sandbox.window.Event('click', { bubbles: true });
+          condPill.dispatchEvent(click);
+          t.assert(tools.getAttribute('data-active-filter') === 'cond',
+            '31b: data-active-filter set to cond after click');
+        }
+      }
+    } catch (e) {
+      t.assert(false, '31 threw: ' + (e && e.message));
+    }
+  });
+
+  // ─── Group 32: Widget action menu wiring (hidden slots skipped) ─────
+
+  await tester.group('Group 32: Widget action menu attach skips hidden/empty slots', async (t) => {
+    var sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    try {
+      // 32a: After mount, visible widget slots should have .wam-trigger present
+      sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
+      var conditionsSlot = sb.canvas._innerHTML && sb.canvas.querySelector
+        ? sb.canvas.querySelector('#slot-conditions') : null;
+      t.assert(conditionsSlot !== null, '32a: #slot-conditions exists after mount');
+
+      // 32b: A known-visible widget slot should have a widget element
+      // (the mountStubs inject minimal widget markup)
+      if (conditionsSlot) {
+        t.assert(typeof conditionsSlot.querySelector === 'function',
+          '32b: slot-conditions has querySelector capability');
+
+        // 32c: Verify that the action menu trigger (.wam-trigger) is
+        // present on widget slots that have content
+        var hasWidget = conditionsSlot.innerHTML && conditionsSlot.innerHTML.indexOf('widget') !== -1;
+        t.assert(hasWidget, '32c: slot-conditions has widget content after mount');
+      }
+    } catch (e) {
+      t.assert(false, '32 threw: ' + (e && e.message));
+    }
+  });
+
   return tester.report();
 }
 

@@ -147,7 +147,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // `bmc.aria` strings are borrowed from src/auth/Login.html (line 1311)
     // + src/auth/ResetPassword.html + src/auth/ForgotPassword.html (same key,
     // same translation). `bmc.badge` is the inner "Buy me a coffee"
-    // text introduced in src/new_onboarding/Onboarding_Home.html:535
+    // text introduced in src/views/DashboardView.html (was Onboarding_Home.html)
     // (data-i18n="bmc.badge"). Without these keys, the i18n walker
     // silently falls back to the HTML textContent (English only),
     // leaving Spanish users with an un-translated badge — a minor
@@ -213,7 +213,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'floatingWidget.collapse': 'Collapse to header bar',
     'floatingWidget.restore': 'Restore full widget',
     // Phase 107 PR-N: notification center panel (globalOpenNotificationCenter
-    // in src/new_onboarding/Onboarding_Home.html). The bell badge opens a
+    // in src/views/DashboardView.html (was Onboarding_Home.html). The bell badge opens a
     // shared-modal showing browser notification history with dismiss controls.
     'notificationCenter.title': 'NOTIFICATION CENTER',
     'notificationCenter.emptyTitle': 'No notifications yet',
