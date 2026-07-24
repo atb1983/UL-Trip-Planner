@@ -381,6 +381,7 @@
   /* ── Trip-state selector ───────────────────────────────────────── */
   .wg-placement {
     display: flex;
+    align-items: center;
     gap: 3px;
     margin-top: 10px;
     padding-top: 10px;
@@ -389,6 +390,9 @@
 
   .wg-place-opt {
     flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 5px 2px;
     border-radius: 6px;
     text-align: center;
@@ -402,6 +406,7 @@
     transition: all 0.15s;
     white-space: nowrap;
     line-height: 1.2;
+    vertical-align: middle;
   }
 
   .wg-place-opt:hover {
@@ -896,6 +901,11 @@
     background: rgba(255, 255, 255, 0.06);
     color: var(--text-tertiary, #64748b);
   }
+
+  .wg-more-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary, #f8fafc);
+  }
 </style>
 
 <script>
@@ -1247,15 +1257,18 @@
         + '<input type="text" class="wg-search" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
         + '</div>'
         + '<div class="wg-actions">'
-        + '<select id="wg-group-by" style="height:36px;padding:0 12px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--glass,rgba(15,23,42,0.85));color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;font-family:inherit;box-sizing:border-box;">'
+        + '<select id="wg-group-by" style="height:36px;padding:0 10px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--glass,rgba(15,23,42,0.85));color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;font-family:inherit;box-sizing:border-box;">'
         + '<option value="category">Group: Category</option>'
         + '<option value="plugin">Group: Plugin</option>'
         + '<option value="none">Group: None</option>'
         + '</select>'
-        + '<button type="button" class="wg-btn wg-btn-primary" id="wg-show-all" title="Show all widgets">👁 Show All</button>'
-        + '<button type="button" class="wg-btn wg-btn-danger" id="wg-hide-all" title="Hide all widgets">🙈 Hide All</button>'
-        + '<button type="button" class="wg-btn" id="wg-reset" title="Reset to defaults">↩ Reset</button>'
         + '<button type="button" class="wg-btn wg-btn-view" id="wg-view-toggle" title="' + (view === 'grid' ? 'Switch to table view' : 'Switch to grid view') + '">' + (view === 'grid' ? '☰' : '⊞') + '</button>'
+        + '<button type="button" class="wg-btn" id="wg-more-toggle" title="More actions" style="font-weight:700;font-size:16px;line-height:1;">⋯</button>'
+        + '<div class="wg-more-menu" id="wg-more-menu" style="display:none;position:absolute;top:100%;right:0;margin-top:6px;min-width:180px;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:var(--radius,12px);padding:6px;box-shadow:0 12px 40px rgba(0,0,0,0.5);z-index:50;backdrop-filter:blur(12px);">'
+        + '<button type="button" class="wg-more-item" id="wg-show-all" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border:none;background:transparent;color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer;border-radius:var(--radius-sm,8px);font-family:inherit;text-align:left;">👁 Show All</button>'
+        + '<button type="button" class="wg-more-item" id="wg-hide-all" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border:none;background:transparent;color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer;border-radius:var(--radius-sm,8px);font-family:inherit;text-align:left;">🙈 Hide All</button>'
+        + '<button type="button" class="wg-more-item" id="wg-reset" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border:none;background:transparent;color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer;border-radius:var(--radius-sm,8px);font-family:inherit;text-align:left;">↩ Reset</button>'
+        + '</div>'
         + '</div>'
         + '</div>'
         // ── Categories ──
@@ -1287,6 +1300,7 @@
       if (activeCat !== 'all') {
         return _buildGridCards(widgets, visState, placeState);
       }
+
       var groups = [];
       var groupMap = {};
 
@@ -1295,7 +1309,7 @@
           var key = w.pluginId || 'standalone';
           var label = PLUGIN_LABELS[key] || (key.charAt(0).toUpperCase() + key.slice(1));
           if (!groupMap[key]) {
-            groupMap[key] = { cat: key, label: '🔌 ' + label, icon: '🔌', widgets: [] };
+            groupMap[key] = { cat: key, label: label, icon: '🔌', widgets: [] };
             groups.push(groupMap[key]);
           }
           groupMap[key].widgets.push(w);
@@ -1385,7 +1399,7 @@
           var key = w.pluginId || 'standalone';
           var label = PLUGIN_LABELS[key] || (key.charAt(0).toUpperCase() + key.slice(1));
           if (!groupMap[key]) {
-            groupMap[key] = { cat: key, label: '🔌 ' + label, icon: '🔌', widgets: [] };
+            groupMap[key] = { cat: key, label: label, icon: '🔌', widgets: [] };
             groups.push(groupMap[key]);
           }
           groupMap[key].widgets.push(w);
@@ -2104,6 +2118,46 @@
         groupBySelect.addEventListener('change', function () {
           window._wgGroupBy = groupBySelect.value;
           _render(container, opts);
+        });
+      }
+
+      // More actions dropdown
+      var moreToggle = container.querySelector('#wg-more-toggle');
+      var moreMenu = container.querySelector('#wg-more-menu');
+      if (moreToggle && moreMenu) {
+        moreToggle.addEventListener('click', function (e) {
+          e.stopPropagation();
+          moreMenu.style.display = moreMenu.style.display === 'none' ? 'block' : 'none';
+        });
+        document.addEventListener('click', function () {
+          moreMenu.style.display = 'none';
+        });
+      }
+
+      // Bulk actions (now inside dropdown menu)
+      var showAllBtn = container.querySelector('#wg-show-all');
+      if (showAllBtn) {
+        showAllBtn.addEventListener('click', function () {
+          var vis = _loadVis();
+          WIDGETS.forEach(function (w) { vis[w.id] = true; });
+          _saveVis(vis);
+          _applyFloatingVis(vis);
+          _syncDashboard();
+          _render(container, opts);
+          if (moreMenu) moreMenu.style.display = 'none';
+        });
+      }
+
+      var hideAllBtn = container.querySelector('#wg-hide-all');
+      if (hideAllBtn) {
+        hideAllBtn.addEventListener('click', function () {
+          var vis = _loadVis();
+          WIDGETS.forEach(function (w) { vis[w.id] = false; });
+          _saveVis(vis);
+          _applyFloatingVis(vis);
+          _syncDashboard();
+          _render(container, opts);
+          if (moreMenu) moreMenu.style.display = 'none';
         });
       }
 

@@ -1770,9 +1770,13 @@ async function runTests() {
     const projectRoot40 = path40.join(__dirname, '..');
     const compSrc = fs40.readFileSync(path40.join(projectRoot40, 'src/components/LastAdventure.html'), 'utf8');
     const cmsSrc = fs40.readFileSync(path40.join(projectRoot40, 'src', 'onboarding', 'Client_Onboarding.html'), 'utf8');
-    const dashPath = fs40.existsSync(path40.join(projectRoot40, 'src/new_onboarding/Onboarding_Home.html'))
-      ? path40.join(projectRoot40, 'src/new_onboarding/Onboarding_Home.html')
-      : path40.join(projectRoot40, '_legacy/new_onboarding/Onboarding_Home.html');
+    // Phase 105 shell decommission: Onboarding_Home.html retired.
+    // The old dashboard is now src/views/DashboardView.html + src/shell/.
+    const dashPath = path40.join(projectRoot40, 'src/new_onboarding/Onboarding_Home.html');
+    if (!fs40.existsSync(dashPath)) {
+      t.assert(true, 'Onboarding_Home.html retired (Phase 105) — LastAdventure include is now in the shell ChromeMounts');
+      return;
+    }
     const dashSrc = fs40.readFileSync(dashPath, 'utf8');
 
     // A. File exists + parses cleanly.

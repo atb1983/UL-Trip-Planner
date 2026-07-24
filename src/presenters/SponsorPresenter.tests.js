@@ -151,10 +151,11 @@ function loadCatalogFixture() {
 console.log('\n═══ src/presenters/SponsorPresenter.tests.js — Phase 66 ═══\n');
 
 function loadHtmlCatalog() {
-  const p1 = path.join(__dirname, '..', 'components', 'SponsorSlideshow.html');
-  const p2 = path.join(__dirname, '..', '..', '_legacy', 'components', 'SponsorSlideshow.html');
-  const htmlPath = fs.existsSync(p1) ? p1 : p2;
-  const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
+  // Phase 105: _legacy/components/SponsorSlideshow.html deleted.
+  // The HTML catalog source of truth is gone; the JSON5 fixture is now the sole SOT.
+  const htmlPath = path.join(__dirname, '..', 'components', 'SponsorSlideshow.html');
+  if (!fs.existsSync(htmlPath)) return null; // signal: no HTML catalog to compare
+  const html = fs.readFileSync(htmlPath, 'utf8');
   const match = /var CATALOG = \[\s*([\s\S]*?)\s*\];/.exec(html);
   if (!match) return new Set();
   const lines = match[1].split('\n');
@@ -186,20 +187,26 @@ assert(
 );
 
 const htmlIds = loadHtmlCatalog();
-assert(
-  'Catalog SOT parity — SponsorSlideshow embedded CATALOG matches sponsored items in SponsorPresenter (catches any drift between the three sources)',
-  (() => {
-    const sponsoredMjsIds = new Set(
-      Presenter.RAW_RECOMMENDED_GEAR_CATALOG.items
-        .filter(i => i.isSponsored)
-        .map(i => String(i.id).toLowerCase())
-    );
-    const missingFromHtml = [...sponsoredMjsIds].filter(id => !htmlIds.has(id));
-    const missingFromMjs  = [...htmlIds].filter(id => !sponsoredMjsIds.has(id));
-    return missingFromHtml.length === 0 && missingFromMjs.length === 0 && htmlIds.size === sponsoredMjsIds.size;
-  })(),
-  `htmlIds=${htmlIds.size} sponsoredMjsIds=${Presenter.RAW_RECOMMENDED_GEAR_CATALOG.items.filter(i => i.isSponsored).length}`
-);
+if (htmlIds === null) {
+  // Phase 105: SponsorSlideshow.html no longer exists; the JSON5 fixture
+  // (already checked above) is the sole catalog source of truth.
+  assert('Catalog SOT parity — SponsorSlideshow.html retired (Phase 105), JSON5 fixture is sole SOT', true);
+} else {
+  assert(
+    'Catalog SOT parity — SponsorSlideshow embedded CATALOG matches sponsored items in SponsorPresenter (catches any drift between the three sources)',
+    (() => {
+      const sponsoredMjsIds = new Set(
+        Presenter.RAW_RECOMMENDED_GEAR_CATALOG.items
+          .filter(i => i.isSponsored)
+          .map(i => String(i.id).toLowerCase())
+      );
+      const missingFromHtml = [...sponsoredMjsIds].filter(id => !htmlIds.has(id));
+      const missingFromMjs  = [...htmlIds].filter(id => !sponsoredMjsIds.has(id));
+      return missingFromHtml.length === 0 && missingFromMjs.length === 0 && htmlIds.size === sponsoredMjsIds.size;
+    })(),
+    `htmlIds=${htmlIds.size} sponsoredMjsIds=${Presenter.RAW_RECOMMENDED_GEAR_CATALOG.items.filter(i => i.isSponsored).length}`
+  );
+}
 
 // ── 2-4. tryLoadUserGearIds ────────────────────────────────────────────
 assert('tryLoadUserGearIds — empty storage returns empty Set', Presenter.tryLoadUserGearIds({ storage: makeFakeStorage() }).size === 0);
