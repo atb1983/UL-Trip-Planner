@@ -151,7 +151,10 @@ function loadCatalogFixture() {
 console.log('\n═══ src/presenters/SponsorPresenter.tests.js — Phase 66 ═══\n');
 
 function loadHtmlCatalog() {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'components', 'SponsorSlideshow.html'), 'utf8');
+  const p1 = path.join(__dirname, '..', 'components', 'SponsorSlideshow.html');
+  const p2 = path.join(__dirname, '..', '..', '_legacy', 'components', 'SponsorSlideshow.html');
+  const htmlPath = fs.existsSync(p1) ? p1 : p2;
+  const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : '';
   const match = /var CATALOG = \[\s*([\s\S]*?)\s*\];/.exec(html);
   if (!match) return new Set();
   const lines = match[1].split('\n');

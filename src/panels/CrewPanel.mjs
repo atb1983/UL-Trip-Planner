@@ -374,19 +374,35 @@ var CREW_PANEL_ID = 'crew';
       });
     }
 
-    // Wire Toggle Active buttons
+    // Wire Toggle Active buttons — enforce at least 1 active explorer.
     var toggleBtns = slotEl.querySelectorAll('.crew-toggle-active-btn');
     for (var a = 0; a < toggleBtns.length; a++) {
       (function (btn) {
         btn.addEventListener('click', function (ev) {
           ev.stopPropagation();
           var id = btn.getAttribute('data-id');
+          var targetMember = null;
           for (var i = 0; i < explorers.length; i++) {
             if (explorers[i].id === id) {
-              explorers[i].isActive = !explorers[i].isActive;
+              targetMember = explorers[i];
               break;
             }
           }
+          if (!targetMember) return;
+          // Guard: at least 1 explorer must remain active.
+          if (targetMember.isActive !== false) {
+            var activeCount = 0;
+            for (var j = 0; j < explorers.length; j++) {
+              if (explorers[j].isActive !== false) activeCount++;
+            }
+            if (activeCount <= 1) {
+              if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+                window.globalShowToast('Mission requires at least one active explorer.', 'error');
+              }
+              return;
+            }
+          }
+          targetMember.isActive = !targetMember.isActive;
           _saveRoster(explorers, partners);
           mount(slotEl, props);
         });

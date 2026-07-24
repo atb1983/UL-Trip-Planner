@@ -65,7 +65,7 @@
     {
       name: "Yosemite, US",
       details: "Vast wilderness and granite monoliths. A must-do for any hiker.",
-      img: "https://images.unsplash.com/photo-1533094689290-30a24b1e4524?w=600",
+      img: "https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?w=600",
       lat: 37.8651,
       lon: -119.5383,
     },

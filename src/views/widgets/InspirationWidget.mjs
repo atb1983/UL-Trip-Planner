@@ -36,35 +36,6 @@
 (function () {
   'use strict';
 
-  // ─── Curated fallback destinations (inline — mirrors curated-locations.json5) ──
-  // These 3 iconic destinations are shown to users with no saved favourites.
-  // Byte-faithful copy of fixtures/curated-locations.json5 locations array.
-  var CURATED_FALLBACKS = [
-    {
-      name: 'Chamonix, FR',
-      region: 'French Alps',
-      details: 'The heart of the French Alps. Iconic trails and high-alpine views.',
-      img: 'https://images.unsplash.com/photo-1535443274868-756b0f070b6e?w=600',
-      lat: 45.9237,
-      lon: 6.8694,
-    },
-    {
-      name: 'Yosemite, US',
-      region: 'California',
-      details: 'Vast wilderness and granite monoliths. A must-do for any hiker.',
-      img: 'https://images.unsplash.com/photo-1533094689290-30a24b1e4524?w=600',
-      lat: 37.8651,
-      lon: -119.5383,
-    },
-    {
-      name: 'Dolomites, IT',
-      region: 'Italian Alps',
-      details: 'Sharp limestone peaks and perfect alpine meadows.',
-      img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600',
-      lat: 46.41,
-      lon: 11.84,
-    },
-  ];
 
   // ─── Template ────────────────────────────────────────────────────────
   // Single template (no empty state). The w-h header + w-emoji are at the
@@ -166,8 +137,9 @@
       }
     } catch (_) { /* fall through */ }
 
-    // Priority 3: Inline curated fallbacks (no saved favourites).
-    return CURATED_FALLBACKS;
+    // Priority 3: No saved favourites — return empty, the widget
+    // gracefully shows its empty/loading state.
+    return [];
   }
 
   /**
@@ -356,7 +328,13 @@
     if (!slotEl) return;
     props = props || {};
     const locale = props.locale || detectLocale();
-    const data = props.data || getFeatured();
+    const rawData = props.data || getFeatured();
+    const data = rawData || {
+      tag: '✨ Daily inspiration',
+      title: 'Explore Favourites',
+      sub: 'Save places to see personalized trip inspiration here.',
+      image: ''
+    };
 
     const localized = applyI18n(TEMPLATE, locale);
     slotEl.innerHTML = localized;
