@@ -691,6 +691,7 @@ var    TRIPDESIGNER_TEMPLATE =
         '</div>' +
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
+        SUMMARY_TEMPLATE +
         ENVIRONMENT_PREVIEW_TEMPLATE +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
@@ -1510,6 +1511,10 @@ function globalMountTripDesignerView(canvasEl, props) {
     props = props || {};
     if (!canvasEl) return;
     _tdCanvasEl = canvasEl;
+
+    // Hide the left sidebar rail while the trip designer is active.
+    var shellRail = document.getElementById('shell-rail');
+    if (shellRail) shellRail.style.display = 'none';
 
     if (typeof window !== 'undefined') {
         window.__tdIsMounted = false;
@@ -3958,6 +3963,7 @@ function tdScheduleInspectorRefresh(canvasEl) {
     tdTryInitLeafletMap(canvasEl, state);
     tdRefreshCanvasMapPreview(canvasEl, state);
     tdRefreshEnvironmentPreview(canvasEl, state);
+    tdRefreshTripSummary(canvasEl, state);
     tdRefreshTripPreview(canvasEl, state);
   }, INSPECTOR_DEBOUNCE_MS);
 }
@@ -4066,6 +4072,12 @@ function tdWireSummaryRowClicks(canvasEl) {
     if (inspRoot) {
       wireRows(inspRoot.querySelectorAll('.td-insp-summary-row[data-field]'));
     }
+  }
+
+  // Canvas-side Trip Summary (side panel).
+  var sideSummary = canvasEl.querySelector('.td-canvas-side .td-insp-summary');
+  if (sideSummary) {
+    wireRows(sideSummary.querySelectorAll('.td-insp-summary-row[data-field]'));
   }
 }
 
@@ -5243,6 +5255,9 @@ function globalUnmountTripDesignerView(canvasEl) {
   } catch (_) {}
   // P3.2: Close the inspector when the view unmounts.
   tdInspectorClose();
+  // Restore the left sidebar rail.
+  var shellRail = document.getElementById('shell-rail');
+  if (shellRail) shellRail.style.display = '';
   // Clear shared state via the store (resets _raw, drops stale Proxy).
   try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
 }
