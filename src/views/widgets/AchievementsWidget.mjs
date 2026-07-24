@@ -158,7 +158,26 @@
 
     var nearest = findNearestUnlock(badges, stats);
 
-    // Build the nearest-unlock HTML
+    // ── Sort badges: unearned with highest progress first, then unearned
+    // without thresholds, then already-earned last — so the grid shows
+    // what's closest to unlocking next.
+    var sortedBadges = badges.slice().sort(function (a, b) {
+      function score(badge) {
+        if (badge.earned) return -1; // Already done — lowest priority
+        var t = THRESHOLDS[badge.id];
+        if (!t) return 0; // No threshold data
+        var progress = 0;
+        if (t.type === 'trips') {
+          progress = Math.min(stats.tripsCount / t.target, 0.999);
+        } else if (t.type === 'km') {
+          progress = Math.min(stats.totalDistance / t.target, 0.999);
+        }
+        return progress;
+      }
+      return score(b) - score(a); // Higher progress = first
+    });
+
+    // ── Nearest unlock card ──
     var nearestHtml = '';
     if (nearest && earnedCount < totalCount) {
       var remaining = 0;
@@ -167,77 +186,108 @@
       } else {
         remaining = Math.max(0, nearest.threshold.target - nearest.statsDist);
       }
-      var label = remaining + ' ' + (nearest.threshold.type === 'trips' ? 'more trip' + (remaining !== 1 ? 's' : '') : 'more km') + ' to unlock ' + (nearest.badge.name || nearest.badge.id);
+      var label = remaining + ' ' + (nearest.threshold.type === 'trips'
+        ? 'more trip' + (remaining !== 1 ? 's' : '')
+        : 'more km') + ' to unlock';
       var pct = Math.min(99, Math.round(nearest.progress * 100));
-      nearestHtml = '<div class="aw-nearest" style="background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:10px 14px;margin:0 0 10px;">'
-        + '<div style="font-size:10px;font-weight:700;color:#67e8f9;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:3px;">🔜 Next Achievement</div>'
-        + '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(label) + '</div>'
-        + '<div style="margin-top:5px;height:4px;border-radius:2px;background:rgba(255,255,255,0.08);overflow:hidden;">'
-        +   '<div style="height:100%;width:' + pct + '%;border-radius:2px;background:linear-gradient(90deg,#06b6d4,#67e8f9);transition:width 0.4s;"></div>'
+      nearestHtml =
+        '<div style="background:linear-gradient(135deg,rgba(245,158,11,0.12) 0%,rgba(251,191,36,0.06) 100%);border:1px solid rgba(245,158,11,0.2);border-radius:12px;padding:10px 12px;margin:0 0 10px;">'
+        + '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">'
+        +   '<span style="font-size:12px;">🔜</span>'
+        +   '<span style="font-size:9px;font-weight:700;color:#fbbf24;text-transform:uppercase;letter-spacing:0.6px;">Next Achievement</span>'
+        + '</div>'
+        + '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(nearest.badge.name || nearest.badge.id) + '</div>'
+        + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin:1px 0 6px;">' + _esc(label) + '</div>'
+        + '<div style="display:flex;align-items:center;gap:8px;">'
+        +   '<div style="flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;">'
+        +     '<div style="height:100%;width:' + pct + '%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#fbbf24);transition:width 0.4s ease;"></div>'
+        +   '</div>'
+        +   '<span style="font-size:10px;font-weight:800;color:#fbbf24;font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + pct + '%</span>'
         + '</div>'
         + '</div>';
     } else if (stats.tripsCount === 0 && earnedCount === 0) {
-      nearestHtml = '<div class="aw-empty" style="text-align:center;color:var(--text-secondary,#94a3b8);font-size:11px;padding:6px 0 10px;">'
-        + '<div style="font-size:22px;margin-bottom:4px;">🗺️</div>'
-        + '<div style="font-weight:700;color:var(--text-primary,#f8fafc);">Log your first trip to unlock achievements</div>'
+      nearestHtml =
+        '<div style="text-align:center;padding:8px 0 10px;">'
+        + '<div style="font-size:28px;margin-bottom:6px;opacity:0.6;">🗺️</div>'
+        + '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">No achievements yet</div>'
+        + '<div style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.4;">Log your first trip to start earning badges.</div>'
         + '</div>';
     }
 
-    // Badge mini-grid (top 4)
-    var badgesHtml = '';
-    for (var j = 0; j < Math.min(badges.length, 4); j++) {
-      var b = badges[j];
-      badgesHtml += '<div style="width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;'
-        + 'background:' + (b.earned ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.03)') + ';'
-        + 'border:1px solid ' + (b.earned ? 'rgba(245,158,11,0.3)' : 'rgba(255,255,255,0.06)') + ';'
-        + '" title="' + _esc(b.name || b.id) + '">'
-        + (b.earned ? (BADGE_META[b.id] ? BADGE_META[b.id].emoji : b.emoji) : '🔒')
+    // ── Conic donut + tier info ──
+    var tier = stats.level || 'Trailblazer';
+    var donutHtml =
+      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">'
+      + '<div style="width:50px;height:50px;flex-shrink:0;border-radius:50%;position:relative;'
+        + 'background:conic-gradient(#f59e0b 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);'
+        + 'display:flex;align-items:center;justify-content:center;">'
+        + '<div style="width:38px;height:38px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,0.75));display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,0.04);">'
+        +   '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + percent + '%</span>'
+        + '</div>'
+      + '</div>'
+      + '<div style="flex:1;min-width:0;">'
+        + '<div style="display:flex;align-items:center;gap:6px;">'
+        +   '<span style="font-size:12px;">🏆</span>'
+        +   '<span style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(tier) + ' Tier</span>'
+        + '</div>'
+        + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + earnedCount + ' of ' + totalCount + ' badges earned</div>'
+      + '</div>'
+      + '</div>';
+
+    // ── Badge grid (first 6, 3 columns × 2 rows, sorted by unlock progress) ──
+    var badgeGridHtml = '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;">';
+    var displayCount = Math.min(sortedBadges.length, 6);
+    for (var j = 0; j < displayCount; j++) {
+      var b = sortedBadges[j];
+      var meta2 = BADGE_META[b.id] || {};
+      var earned = b.earned;
+      var emoji = earned ? (meta2.emoji || b.emoji || '🏆') : '🔒';
+      var bgColor = earned ? 'rgba(245,158,11,0.12)' : 'rgba(255,255,255,0.02)';
+      var borderColor = earned ? 'rgba(245,158,11,0.3)' : 'rgba(255,255,255,0.05)';
+      var labelColor = earned ? 'var(--text-primary,#f8fafc)' : 'var(--text-tertiary,#64748b)';
+      badgeGridHtml +=
+        '<div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:8px;background:' + bgColor + ';border:1px solid ' + borderColor + ';" title="' + _esc(b.name || b.id) + '">'
+        + '<span style="font-size:18px;line-height:1;">' + emoji + '</span>'
+        + '<span style="font-size:7.5px;font-weight:700;color:' + labelColor + ';text-align:center;text-transform:uppercase;letter-spacing:0.3px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc((b.name || b.id).substring(0, 12)) + '</span>'
         + '</div>';
     }
+    badgeGridHtml += '</div>';
 
-    return '<div class="widget achievements-widget" role="region" aria-labelledby="achievements-widget-title" '
-      + 'style="background:var(--glass,rgba(15,23,42,0.55));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));'
-      + 'border-radius:12px;padding:14px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);'
-      + 'cursor:pointer;transition:all 0.2s;" '
-      + 'onclick="window.globalShowPanel && window.globalShowPanel(\'stats\')">'
+    // ── Full widget assembly ──
+    var html =
+      '<div class="widget achievements-widget" role="button" tabindex="0" aria-labelledby="achievements-widget-title" style="position:relative;overflow:hidden;cursor:pointer;" onclick="window.globalShowPanel && window.globalShowPanel(\'stats\')">'
+
+      // Top accent bar — gold gradient
+      + '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#f59e0b,#fbbf24,#f59e0b);opacity:0.9;"></div>'
 
       // Header
-      + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'
-      +   '<div style="display:flex;align-items:center;gap:8px;">'
-      +     '<span aria-hidden="true" style="font-size:16px;">🏆</span>'
-      +     '<span id="achievements-widget-title" style="color:var(--text-primary,#f8fafc);font-size:12px;font-weight:800;">Achievements</span>'
-      +   '</div>'
-      +   '<span style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 7px;border-radius:999px;">'
-      +     earnedCount + '/' + totalCount + '</span>'
+      + '<div class="w-h" style="padding-top:4px;">'
+      +   '<span class="w-emoji" aria-hidden="true" style="font-size:16px;">🏆</span>'
+      +   '<span class="w-title" id="achievements-widget-title">Achievements</span>'
+      +   '<span class="w-meta" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:#fbbf24;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">' + earnedCount + '<span style="opacity:0.5;">/</span>' + totalCount + '</span>'
       + '</div>'
 
-      // Nearest unlock or empty state
+      // Body
+      + '<div class="widget-body" style="padding:2px 0 0;">'
+
+      // Nearest unlock or empty
       + nearestHtml
 
-      // Conic donut row
-      + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">'
-      +   '<div style="width:44px;height:44px;flex-shrink:0;border-radius:50%;'
-      +     'background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.08) ' + percent + '% 100%);'
-      +     'display:flex;align-items:center;justify-content:center;">'
-      +     '<div style="width:34px;height:34px;border-radius:50%;background:#090a0f;display:flex;align-items:center;justify-content:center;">'
-      +       '<span style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + percent + '%</span>'
-      +     '</div>'
-      +   '</div>'
-      +   '<div style="flex:1;min-width:0;">'
-      +     '<div style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">'
-      +       (stats.level || 'Trailblazer') + ' Tier</div>'
-      +     '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">'
-      +       earnedCount + ' of ' + totalCount + ' unlocked</div>'
-      +   '</div>'
+      // Donut + tier + badge grid in a flex row for compactness
+      + '<div style="display:flex;gap:10px;">'
+      +   '<div style="flex:0 0 auto;">' + donutHtml + '</div>'
+      +   '<div style="flex:1;min-width:0;">' + badgeGridHtml + '</div>'
       + '</div>'
 
-      // Badge strip (wrapped in parens for correct ternary precedence)
-      + (badgesHtml ? '<div style="display:flex;gap:6px;flex-wrap:wrap;">' + badgesHtml + '</div>' : '')
+      // Footer CTA
+      + '<div style="margin-top:8px;padding:6px 0 2px;text-align:center;font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);letter-spacing:0.3px;border-top:1px solid rgba(255,255,255,0.04);">'
+      +   'View all achievements <span style="font-size:7px;">↳</span>'
+      + '</div>'
 
-      // Footer hint
-      + '<div style="margin-top:8px;font-size:9px;color:var(--text-tertiary,#64748b);text-align:center;">Click to view all achievements</div>'
+      + '</div>' // end body
+      + '</div>'; // end widget
 
-      + '</div>';
+    return html;
   }
 
   // ─── i18n walker (flat-only, mirrors sibling widgets) ────────────────
@@ -247,7 +297,7 @@
     var dict = window.i18nDict;
     var out = rootHtml;
     out = out.replace(
-      /<([a-z0-9]+)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
+      /<([a-z0-9]+)([^>]*?)data-i18n=\"([^\"]+)\"([^>]*)>([\s\S]*?)<\/\1>/gi,
       function (_match, tag, attrsBefore, key, attrsAfter, inner) {
         var value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
         return '<' + tag + attrsBefore + attrsAfter + '>' + value + '</' + tag + '>';
