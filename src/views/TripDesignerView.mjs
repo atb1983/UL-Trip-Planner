@@ -423,66 +423,7 @@ var SUMMARY_TEMPLATE = `
 </div>
 `;
 
-var FORECAST_GLANCE_TEMPLATE = `
-<div class="td-insp-card">
-  <div class="td-insp-head">
-    <div class="h">
-      <span class="emoji" aria-hidden="true">🌡</span>
-      <span class="title" data-i18n="designer.insp.forecast.title">Forecast Glance</span>
-    </div>
-    <span class="ic" data-bind="insp-fc-source">No source</span>
-  </div>
-  <div class="td-insp-fc-grid">
-    <div class="td-insp-fc-cell">
-      <div class="fc-k" data-i18n="designer.insp.forecast.high">High</div>
-      <div class="fc-v" data-bind="insp-fc-high">—<span class="fc-u">°C</span></div>
-    </div>
-    <div class="td-insp-fc-cell">
-      <div class="fc-k" data-i18n="designer.insp.forecast.low">Low</div>
-      <div class="fc-v" data-bind="insp-fc-low">—<span class="fc-u">°C</span></div>
-    </div>
-    <div class="td-insp-fc-cell">
-      <div class="fc-k" data-i18n="designer.insp.forecast.wind">Wind</div>
-      <div class="fc-v" data-bind="insp-fc-wind">—<span class="fc-u">km/h</span></div>
-    </div>
-    <div class="td-insp-fc-cell">
-      <div class="fc-k" data-i18n="designer.insp.forecast.rain">Rain</div>
-      <div class="fc-v" data-bind="insp-fc-rain">—<span class="fc-u">%</span></div>
-    </div>
-    <div class="td-insp-fc-cell">
-      <div class="fc-k" data-i18n="designer.insp.forecast.sunrise">Sunrise</div>
-      <div class="fc-v fc-v-sm" data-bind="insp-fc-sunrise">—</div>
-    </div>
-    <div class="td-insp-fc-cell">
-      <div class="fc-k" data-i18n="designer.insp.forecast.sunset">Sunset</div>
-      <div class="fc-v fc-v-sm" data-bind="insp-fc-sunset">—</div>
-    </div>
-  </div>
-</div>
-`;
-
-var WEIGHT_TEMPLATE = `
-<div class="td-insp-card">
-  <div class="td-insp-head">
-    <div class="h">
-      <span class="emoji" aria-hidden="true">⚖</span>
-      <span class="title" data-i18n="designer.insp.weight.title">Est. Carry Weight</span>
-    </div>
-    <span class="ic accent" data-bind="insp-wt-val">— kg</span>
-  </div>
-  <div class="td-insp-weight-text" data-bind="insp-wt-text">Fill your trip profile to see an estimate.</div>
-  <div class="td-insp-wt-bar">
-    <div class="fill" data-bind="insp-wt-bar-fill" style="width: 100%;"></div>
-  </div>
-  <div class="td-insp-wt-labels">
-    <span data-i18n="designer.insp.weight.base">Base</span>
-    <span data-i18n="designer.insp.weight.ul">UL 5kg</span>
-    <span data-i18n="designer.insp.weight.heavy">Heavy</span>
-  </div>
-</div>
-`;
-
-// Inspector root template — 4 cards in a scrollable column.
+// Inspector root template — 2 cards in a scrollable column.
 // Scoped name (TD_*) avoids `var TD_INSPECTOR_TEMPLATE` collision with the
 // same-named `var DASH_INSPECTOR_TEMPLATE` declared in DashboardView.mjs.
 // Vite's minifier rewrites both `var`s to `const` in public/index.html,
@@ -531,60 +472,6 @@ var MAP_PREVIEW_CANVAS_PLACEHOLDER = `
 // Row classes (.incomplete default; JS flips to .complete per row as
 // the form fills), data-attrs (data-field for completion bookkeeping,
 // data-bind="canvas-summary-*" for inline value writes), and i18n hooks
-// (data-i18n="designer.insp.summary.*") all match the inspector-side
-// TD_INSPECTOR_TEMPLATE pattern so a future PR can dedupe both.
-var TRIP_SUMMARY_CANVAS_PLACEHOLDER = `
-<div class="td-insp-card td-canvas-summary-card" id="td-canvas-summary" aria-label="Trip summary placeholder">
-  <div class="td-insp-head">
-    <div class="h">
-      <span class="emoji" aria-hidden="true">📋</span>
-      <span class="title" data-i18n="designer.insp.summary.title">Trip Summary</span>
-    </div>
-    <span class="ic" data-bind="canvas-summary-counter">0/5 required</span>
-  </div>
-  <div class="td-readiness" id="td-readiness-ring">
-    <div class="td-ring"><span class="rv"><b data-bind="canvas-ring-count">0</b><span class="rl" data-bind="canvas-ring-label">/ 5 set</span></span></div>
-    <div>
-      <div class="td-lead" data-bind="canvas-ring-lead">Get started</div>
-      <div class="td-sub" data-bind="canvas-ring-sub">Fill the form to unlock CREATE TRIP.</div>
-    </div>
-  </div>
-  <div class="td-insp-summary">
-    <div class="td-insp-summary-row incomplete" data-field="origin">
-      <span class="sr-l"><span class="sr-ico" aria-hidden="true">📍</span><span class="sr-name" data-i18n="designer.insp.summary.origin">Origin</span></span>
-      <span class="sr-val" data-bind="canvas-summary-origin" data-i18n="designer.insp.summary.pending">Pending</span>
-    </div>
-    <div class="td-insp-summary-row incomplete" data-field="destination">
-      <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏁</span><span class="sr-name" data-i18n="designer.insp.summary.dest">Destination</span></span>
-      <span class="sr-status" data-bind="canvas-summary-dest" data-i18n="designer.insp.summary.optional">Optional</span>
-    </div>
-    <div class="td-insp-summary-row incomplete" data-field="activity">
-      <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏔️</span><span class="sr-name" data-i18n="designer.insp.summary.activity">Activity</span></span>
-      <span class="sr-val" data-bind="canvas-summary-activity" data-i18n="designer.insp.summary.pending">Pending</span>
-    </div>
-    <div class="td-insp-summary-row incomplete" data-field="crew">
-      <span class="sr-l"><span class="sr-ico" aria-hidden="true">👤</span><span class="sr-name" data-i18n="designer.insp.summary.crew">Crew</span></span>
-      <span class="sr-val" data-bind="canvas-summary-crew" data-i18n="designer.insp.summary.pending">Pending</span>
-    </div>
-    <div class="td-insp-summary-row incomplete" data-field="start">
-      <span class="sr-l"><span class="sr-ico" aria-hidden="true">📅</span><span class="sr-name" data-i18n="designer.insp.summary.start">Start</span></span>
-      <span class="sr-val" data-bind="canvas-summary-start" data-i18n="designer.insp.summary.pending">Pending</span>
-    </div>
-    <div class="td-insp-summary-row incomplete" data-field="duration">
-      <span class="sr-l"><span class="sr-ico" aria-hidden="true">⏱️</span><span class="sr-name" data-i18n="designer.insp.summary.duration">Duration</span></span>
-      <span class="sr-val" data-bind="canvas-summary-duration" data-i18n="designer.insp.summary.pending">Pending</span>
-    </div>
-    <div class="td-insp-summary-row incomplete" data-field="tripName">
-      <span class="sr-l"><span class="sr-ico" aria-hidden="true">🏷️</span><span class="sr-name" data-i18n="designer.insp.summary.name">Name</span></span>
-      <span class="sr-val" data-bind="canvas-summary-tripName" data-i18n="designer.insp.summary.optional">Optional</span>
-    </div>
-    <div class="td-insp-summary-row incomplete" data-field="distance">
-      <span class="sr-l"><span class="sr-ico" aria-hidden="true">📏</span><span class="sr-name" data-i18n="designer.insp.summary.distance">Distance</span></span>
-      <span class="sr-val" data-bind="canvas-summary-distance" data-i18n="designer.insp.summary.pending">Pending</span>
-    </div>
-  </div>
-</div>
-`;
 
 // Environment preview card — sunlight, temperature, and conditions at a glance.
 // Mounts in .td-canvas-side between the Trip Summary and Map Preview cards.
@@ -804,7 +691,6 @@ var TRIPDESIGNER_TEMPLATE =
         '</div>' +
       '</div>' +
       '<aside class="td-canvas-side" aria-label="Trip preview side panel">' +
-        TRIP_SUMMARY_CANVAS_PLACEHOLDER +
         ENVIRONMENT_PREVIEW_TEMPLATE +
         MAP_PREVIEW_CANVAS_PLACEHOLDER +
       '</aside>' +
@@ -2048,7 +1934,7 @@ function tdWireHeader(canvasEl) {
   tdSetupAiModal(canvasEl);
   // Clear all (in the ⋯ menu) — wired to the same 2-step confirm UX.
   // Add key hint — opens Preferences → Integrations if the global
-  // handler exists (defined in src/new_onboarding/Onboarding_Home.html).
+  // handler exists (defined in src/views/DashboardView.html).
   const addKey = canvasEl.querySelector('#td-add-key');
   if (addKey && typeof addKey.addEventListener === 'function') {
     addKey.addEventListener('click', function () {
