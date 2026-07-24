@@ -1,20 +1,16 @@
 /**
- * TipsWidget.mjs — dashboard "Today's Tips" widget.
- * ===================================================
+ * TipsWidget.mjs — dashboard Today's Tips widget.
+ * ==============================================
+ * Visual tip cards with clean layout:
+ *   - 3 tip cards with icon + title + subtitle
+ *   - Hover effect
+ *   - Canonical fonts and spacing
  *
- * Shows context-aware tip cards to help the user get started.
- * Mirrors the mockup's "Today's Tips" widget with 3 tip cards
- * (preset tip, home base tip, API key tip).
+ * Mount contract:
+ *   window.mountTipsWidget(slotEl, props)
+ *   window.unmountTipsWidget(slotEl)
  *
- * Mount contract (SRP, mirrors sibling widgets):
- *   window.mountTipsWidget(slotEl, props) → fills slot.innerHTML
- *     props.locale: 'en' | 'es' (default: detectLocale())
- *     props.items: override tip items (for tests)
- *   window.unmountTipsWidget(slotEl) → clears slot
- *
- * Conventions (mirrors sibling widgets + AGENTS.md):
- *   - NO `import` / `export` statements (GAS include-pipeline gotcha).
- *   - Window-attached; tests use vm.runInContext.
+ * NO `import` statements — GAS include-pipeline gotcha.
  */
 
 (function () {
@@ -25,26 +21,26 @@
       { titleId: 'tips-widget-title',
         metaHtml: '<span class="w-meta" data-bind="tips-meta" style="color:#f59e0b;background:rgba(245,158,11,0.1);">3 Tips</span>' });
     return window.BaseWidget.container(
-      h + '<div class="tips-list" data-bind="tips-list">'+
-        '<div class="tips-card" data-bind="tips-card-0">'+
-          '<span class="tips-card-ico" aria-hidden="true">📋</span>'+
-          '<div class="tips-card-body">'+
-            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card1Title">Try a Quick Preset</div>'+
-            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card1Sub">Load a pre-built trip template to get started in seconds.</div>'+
+      h + '<div class="tips-list" data-bind="tips-list" style="display:flex;flex-direction:column;gap:6px;">'+
+        '<div class="tips-card" data-bind="tips-card-0" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;cursor:default;transition:all 0.15s;">'+
+          '<span class="tips-card-ico" aria-hidden="true" style="width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;background:rgba(255,255,255,0.03);border-radius:8px;">📋</span>'+
+          '<div class="tips-card-body" style="flex:1;min-width:0;">'+
+            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card1Title" style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px;">Try a Quick Preset</div>'+
+            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card1Sub" style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;">Load a pre-built trip template to get started in seconds.</div>'+
           '</div>'+
         '</div>'+
-        '<div class="tips-card" data-bind="tips-card-1">'+
-          '<span class="tips-card-ico" aria-hidden="true">📍</span>'+
-          '<div class="tips-card-body">'+
-            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card2Title">Set Your Home Base</div>'+
-            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card2Sub">Enable live weather & distance calculations.</div>'+
+        '<div class="tips-card" data-bind="tips-card-1" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;cursor:default;transition:all 0.15s;">'+
+          '<span class="tips-card-ico" aria-hidden="true" style="width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;background:rgba(255,255,255,0.03);border-radius:8px;">📍</span>'+
+          '<div class="tips-card-body" style="flex:1;min-width:0;">'+
+            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card2Title" style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px;">Set Your Home Base</div>'+
+            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card2Sub" style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;">Enable live weather & distance calculations.</div>'+
           '</div>'+
         '</div>'+
-        '<div class="tips-card" data-bind="tips-card-2">'+
-          '<span class="tips-card-ico" aria-hidden="true">🔑</span>'+
-          '<div class="tips-card-body">'+
-            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card3Title">Connect API Key</div>'+
-            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card3Sub">Unlock live weather, astronomy & route data.</div>'+
+        '<div class="tips-card" data-bind="tips-card-2" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;cursor:default;transition:all 0.15s;">'+
+          '<span class="tips-card-ico" aria-hidden="true" style="width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;background:rgba(255,255,255,0.03);border-radius:8px;">🔑</span>'+
+          '<div class="tips-card-body" style="flex:1;min-width:0;">'+
+            '<div class="tips-card-title" data-i18n="dashboard.widget.tips.card3Title" style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px;">Connect API Key</div>'+
+            '<div class="tips-card-sub" data-i18n="dashboard.widget.tips.card3Sub" style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;">Unlock live weather, astronomy & route data.</div>'+
           '</div>'+
         '</div>',
       'tips-widget',
@@ -84,7 +80,6 @@
     var locale = props.locale || detectLocale();
     slotEl.innerHTML = applyI18n(TEMPLATE, locale);
 
-    // Update meta label (tip count)
     var metaEl = slotEl.querySelector('[data-bind="tips-meta"]');
     if (metaEl) metaEl.textContent = '3 tips';
   }

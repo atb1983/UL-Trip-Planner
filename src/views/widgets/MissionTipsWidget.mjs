@@ -1,18 +1,16 @@
 /**
- * MissionTipsWidget.mjs — dashboard Mission Tips widget.
- * ========================================================
- *
- * Shows rotating ultralight backpacking tips with auto-rotate.
- * Users can pause on hover and click for the next tip.
+ * MissionTipsWidget.mjs — dashboard Trail Tips widget.
+ * ===================================================
+ * Visual rotating tips with clean card layout:
+ *   - Big emoji + title + body text
+ *   - Dot indicators
+ *   - Auto-rotate with pause on hover
  *
  * Mount contract:
- *   window.mountMissionTipsWidget(slotEl, props) → fills slot.innerHTML
- *     props.locale: 'en' | 'es' (default: detectLocale())
- *   window.unmountMissionTipsWidget(slotEl) → clears slot
+ *   window.mountMissionTipsWidget(slotEl, props)
+ *   window.unmountMissionTipsWidget(slotEl)
  *
- * Conventions:
- *   - NO `import` / `export` statements
- *   - Window-attached; tests use vm.runInContext
+ * NO `import` statements — GAS include-pipeline gotcha.
  */
 
 (function () {
@@ -23,12 +21,12 @@
     { emoji: '💧', title: 'Hydrate Smart', body: 'Drink before you feel thirsty. Carry at least 1L per 5 km of hiking.' },
     { emoji: '🥾', title: 'Break In Boots', body: 'Never hike a new route in untested footwear. 50 km of break-in minimum.' },
     { emoji: '🌡️', title: 'Layer Up', body: 'Merino base + fleece mid + wind shell covers 90% of three-season conditions.' },
-    { emoji: '🍫', title: 'Calorie Density', body: 'Aim for 125\u2013150 cal/oz. Nuts, nut butters, and olive oil are your friends.' },
-    { emoji: '🔋', title: 'Power Management', body: 'Keep devices in airplane mode. A 10,000 mAh pack lasts 5\u20137 days for GPS + phone.' },
+    { emoji: '🍫', title: 'Calorie Density', body: 'Aim for 125–150 cal/oz. Nuts, nut butters, and olive oil are your friends.' },
+    { emoji: '🔋', title: 'Power Management', body: 'Keep devices in airplane mode. A 10,000 mAh pack lasts 5–7 days for GPS + phone.' },
     { emoji: '🧭', title: 'Know Your Route', body: 'Download offline maps before you leave. Cell service is unreliable in the backcountry.' },
     { emoji: '🌙', title: 'Sleep Warm', body: 'A pad with R-value over 4.0 and a quilt rated 10F below expected temps.' },
     { emoji: '💉', title: 'First Aid Basics', body: 'Carry blister care, ibuprofen, antihistamines, and an emergency blanket.' },
-    { emoji: '🌄', title: 'Start Early', body: 'Dawn is the best time to hike \u2014 cooler temps, better light, fewer bugs.' },
+    { emoji: '🌄', title: 'Start Early', body: 'Dawn is the best time to hike — cooler temps, better light, fewer bugs.' },
   ];
 
   var TEMPLATE =
@@ -38,11 +36,13 @@
         '<span class="w-title" id="mt-widget-title" data-i18n="dashboard.widget.missionTips.title">Trail Tips</span>'+
         '<span class="w-meta" data-bind="mt-counter">1 / 10</span>'+
       '</div>'+
-      '<div class="mt-body" data-bind="mt-body" style="display:flex;gap:10px;align-items:flex-start;min-height:60px;">'+
-        '<span class="mt-emoji" data-bind="mt-emoji" style="font-size:28px;flex-shrink:0;line-height:1.2;">🎒</span>'+
-        '<div style="flex:1;min-width:0;">'+
-          '<div class="mt-title" data-bind="mt-title" style="font-family:\'Outfit\',sans-serif;font-weight:700;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">Pack Light</div>'+
-          '<div class="mt-body-text" data-bind="mt-body-text" style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;">Every gram counts. Aim for a base weight under 4.5 kg.</div>'+
+      '<div class="mt-body" data-bind="mt-body" style="padding:2px 0 0;">'+
+        '<div class="mt-card" data-bind="mt-card" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">'+
+          '<span class="mt-emoji" data-bind="mt-emoji" style="font-size:24px;line-height:1;flex-shrink:0;">🎒</span>'+
+          '<div style="flex:1;min-width:0;">'+
+            '<div class="mt-title" data-bind="mt-title" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">Pack Light</div>'+
+            '<div class="mt-body-text" data-bind="mt-body-text" style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;">Every gram counts. Aim for a base weight under 4.5 kg.</div>'+
+          '</div>'+
         '</div>'+
       '</div>'+
       '<div class="mt-dots" data-bind="mt-dots" style="display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px;"></div>'+
@@ -53,7 +53,7 @@
     if (typeof window === 'undefined' || !window.i18nDict) return rootHtml;
     var dict = window.i18nDict;
     return rootHtml.replace(
-      /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n=\"([^\"]+)\"([^>]*)>([\s\S]*?)<\/\1>/gi,
+      /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
       function (_m, tag, b, key, a, inner) {
         var value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
         return '<' + tag + b + a + '>' + value + '</' + tag + '>';
@@ -74,7 +74,6 @@
     return 'en';
   }
 
-  // Fisher-Yates shuffle — returns a copy
   function shuffle(arr) {
     var a = arr.slice();
     for (var i = a.length - 1; i > 0; i--) {
@@ -100,7 +99,7 @@
     var bodyEl = slotEl.querySelector('[data-bind="mt-body-text"]');
     var dotsEl = slotEl.querySelector('[data-bind="mt-dots"]');
     var counterEl = slotEl.querySelector('[data-bind="mt-counter"]');
-    var container = slotEl.querySelector('.mt-body');
+    var cardEl = slotEl.querySelector('[data-bind="mt-card"]');
 
     function showTip(idx) {
       idx = ((idx % tips.length) + tips.length) % tips.length;
@@ -108,10 +107,8 @@
       var tip = tips[idx];
       if (emojiEl) emojiEl.textContent = tip.emoji;
       if (titleEl) titleEl.textContent = tip.title;
-      if (bodyEl) bodyEl.innerHTML = tip.body;
-      // Update the w-meta counter badge (standardized header pattern)
+      if (bodyEl) bodyEl.textContent = tip.body;
       if (counterEl) counterEl.textContent = (idx + 1) + ' / ' + tips.length;
-      // Update dots
       if (dotsEl) {
         var dotsHtml = '';
         for (var d = 0; d < tips.length; d++) {
@@ -127,17 +124,14 @@
       if (!paused) showTip(currentIdx + 1);
     }
 
-    // Start auto-rotate
     showTip(0);
     intervalId = setInterval(nextTip, 8000);
 
-    // Pause on hover
-    if (container) {
-      container.addEventListener('mouseenter', function () { paused = true; });
-      container.addEventListener('mouseleave', function () { paused = false; });
+    if (cardEl) {
+      cardEl.addEventListener('mouseenter', function () { paused = true; });
+      cardEl.addEventListener('mouseleave', function () { paused = false; });
     }
 
-    // Clean up interval on unmount by storing ref
     slotEl.__mtInterval = intervalId;
   }
 
