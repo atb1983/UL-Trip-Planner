@@ -5,6 +5,22 @@
 
 ---
 
+## Completed Easy Wins (2026-07-24)
+
+| Item | Description | Status |
+|---|---|---|
+| B1 | Removed duplicate Customize button wiring in `globalMountDashboardView` — `globalUpdateCanvasTools` already wires it | ✅ Fixed |
+| B2 | Removed duplicate `mountProfile` call from `globalMountDashboardView` — `globalArrangeDashboardWidgets` handles it | ✅ Fixed |
+| B3 | `_slotHasVisibleWidget` now excludes collapsed widgets (`data-widget-state="mini"`) from section counts | ✅ Fixed |
+| B4 | Filter pill click handler now recalculates section count badges after filtering | ✅ Fixed |
+| B5 | Fixed `resumeCta` → `resumeCta2` variable reference in Resume CTA click handler | ✅ Fixed |
+| B6 | Removed dead ternary in sunrise calculation — both branches returned identical values | ✅ Fixed |
+| B7 | Added `aria-live="polite"` to the dashboard hero `<section>` for screen reader state announcements | ✅ Fixed |
+| B10 | `globalGetDesignerDraft` now accepts drafts with `destination` or `durationDays` (not just `origin`/`activity`) | ✅ Fixed |
+| UX8 | Active trip hero no longer strips time-of-day gradient class — preserves the morning/afternoon/evening gradient | ✅ Fixed |
+
+---
+
 ## 1. Architecture & Flow
 
 ### 1.1 Mount Contract
@@ -46,19 +62,27 @@ The hero adapts to three contexts:
 **Files:** `DashboardView.mjs:1084-1110` and `DashboardView.mjs:1848-1874`
 Both `globalUpdateCanvasTools()` and `globalMountDashboardView()` wire the `#dashboard-btn-customize` click handler. The second is guarded by `getAttribute('data-dw-customize-wired')` and the first by `dataset.dwCustomizeWired` — both check the same underlying attribute, so the second is a no-op. Not a functional bug, but dead code that should be removed.
 
+**Status:** ✅ Fixed — duplicate Customize button wiring removed from `globalMountDashboardView`; the wiring in `globalUpdateCanvasTools` (lines 1085-1086) is the single canonical path.
+
 ### B2: Double `mountProfile` Call (performance + potential double-mount)
 **File:** `DashboardView.mjs:1809` and `DashboardView.mjs:562`
 `mountProfile()` is called in `globalMountDashboardView()` (line 1809) AND again in `globalArrangeDashboardWidgets()` (line 562). The second call runs `unmount` + clears `innerHTML` for non-profile widgets, then re-mounts profile widgets. This means profile widgets may be mounted twice on initial load, wasting CPU and potentially causing duplicate event listeners or flicker.
 
 **Fix:** Remove the `mountProfile` call from `globalMountDashboardView()` and let `globalArrangeDashboardWidgets()` handle it exclusively.
 
+**Status:** ✅ Fixed — duplicate `mountProfile` call removed from `globalMountDashboardView`; `globalArrangeDashboardWidgets` is the single canonical mounting path.
+
 ### B3: Section Counts Don't Reflect Collapse State
 **File:** `DashboardView.mjs:651-663`
 The Focus/Everything else count badges (`dw-focus-count`, `dw-secondary-count`) are computed by `_slotHasVisibleWidget()` which only checks if the slot has a `.widget` child and it's not `display:none`. When a widget is collapsed (`data-widget-state="mini"`), its `.widget` element is still present and visible (only children are hidden), so it still counts. The counts should decrease when widgets are collapsed.
 
+**Status:** ✅ Fixed — `_slotHasVisibleWidget` now checks `data-widget-state="mini"` on the `.widget` element; collapsed widgets are excluded from section counts.
+
 ### B4: Filter Pills Don't Update Section Counts
 **File:** `DashboardView.mjs:1128-1158`
 When a filter pill is clicked, slots are hidden via `display:none` but the section count badges are not recalculated. The counts remain showing the pre-filter totals, which is misleading.
+
+**Status:** ✅ Fixed — filter pill click handler now recalculates `dw-focus-count` and `dw-secondary-count` after applying the filter.
 
 ### B5: Resume CTA Click Handler Uses Wrong Variable (cosmetic)
 **File:** `DashboardView.mjs:1674-1677`
@@ -69,6 +93,8 @@ if (resumeCta2 && typeof resumeCta2.addEventListener === 'function') {
 ```
 Both variables reference the same element, so it works by coincidence, but the code is confusing and fragile.
 
+**Status:** ✅ Fixed — changed `resumeCta.addEventListener` to `resumeCta2.addEventListener`.
+
 ### B6: `buildActiveTripHero` Sunrise Calculation Has Dead Code
 **File:** `DashboardView.mjs:209`
 ```js
@@ -76,9 +102,13 @@ const until = (sr - nowMin) <= nowMin + (1440 - ss) ? (sr - nowMin) : (sr - nowM
 ```
 Both branches return the same value. The condition is meaningless.
 
+**Status:** ✅ Fixed — removed the dead ternary; simplified to `var until = sr - nowMin;`.
+
 ### B7: No `aria-live` for Dynamic Hero Updates
 **File:** `DashboardView.mjs:1445-1597`
 When the hero switches between states (welcome → returning → active), the greeting, chips, and CTAs change dynamically. There's no `aria-live` region to announce these changes to screen readers. A user navigating with a screen reader won't know the primary CTA changed from "Plan New Trip" to "Resume Trip".
+
+**Status:** ✅ Fixed — added `aria-live="polite"` to the `<section class="dashboard-hero">` element so screen readers announce state transitions.
 
 ### B8: `globalRefreshDashboardView` Loses All UI State
 **File:** `DashboardView.mjs:1981-2001`
@@ -98,6 +128,8 @@ A full re-mount clears `innerHTML`, which destroys:
 return (draft && typeof draft === 'object' && (draft.origin || draft.activity)) ? draft : null;
 ```
 A draft with only `destination` or `durationDays` (no origin/activity) is rejected. This could drop legitimate drafts.
+
+**Status:** ✅ Fixed — `globalGetDesignerDraft` now also accepts drafts with `destination` or `durationDays`.
 
 ### B11: `applyI18n` Regex is Fragile
 **File:** `DashboardView.mjs:1290-1306`
@@ -137,6 +169,8 @@ The canvas head shows `<h2 class="canvas-title">Dashboard</h2>` but the page alr
 
 ### UX8: Active Trip Hero Overwrites Time-of-Day Gradient
 When a trip is active, `buildActiveTripHero` sets `h1.className = ''` (line 1478), stripping the time-of-day gradient class. The active-trip hero loses the nice morning/afternoon/evening gradient effect.
+
+**Status:** ✅ Fixed — removed the `h1El.className = ''` line; the time-of-day gradient class from the initial greeting is preserved.
 
 ### UX9: "Resume Draft" Dropdown Item Hidden Until First Click
 The D.10 IIFE's `open()` function hides the "Resume Draft" item if no draft exists (line 888). But the button is always visible in the dropdown, so users see "Resume Draft" in the menu, click it, and nothing happens (it's hidden after the click). This is a discoverability issue.
