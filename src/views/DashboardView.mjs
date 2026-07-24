@@ -709,7 +709,7 @@ function globalArrangeDashboardWidgets() {
         emptyDiv.id = 'dw-empty-state-msg';
         emptyDiv.className = 'dw-empty-state';
         emptyDiv.setAttribute('role', 'status');
-        emptyDiv.innerHTML = '<div class="dw-empty-icon">📭</div><p class="dw-empty-text" data-i18n="dashboard.empty.allHidden">No widgets are visible. Enable widgets in Preferences or Widgets panel to see them here.</p><button type="button" class="dw-empty-cta" onclick="(window.globalRightInspector||{}).mountPanel&&window.globalRightInspector.mountPanel(\'widgets\')">⚙ Manage Widgets</button>';
+        emptyDiv.innerHTML = '<div class="dw-empty-icon">📭</div><p class="dw-empty-text" data-i18n="dashboard.empty.allHidden">No widgets are visible. Enable widgets in Preferences or Widgets panel to see them here.</p><button type="button" class="dw-empty-cta" onclick="if(typeof window.globalRightInspector===\'object\'&&typeof window.globalRightInspector.mountPanel===\'function\')window.globalRightInspector.mountPanel(\'widgets\')">⚙ Manage Widgets</button>';
         dwZone.appendChild(emptyDiv);
       }
     } else if (existingEmpty) {
