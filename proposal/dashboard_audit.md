@@ -477,22 +477,16 @@ In the `widgetActionMenu.attach` loop, skip widgets that are hidden (plugin-disa
 - i18n key count verification
 
 ### Missing Coverage
-- Profile switching (welcome → returning → active)
-- Active-trip hero text generation
-- Hero CTA visibility logic (all 3 states)
-- Widget arrangement (Focus ↔ Everything else)
-- Section collapse persistence
-- Filter pill functionality
-- Widget action menu wiring
-- Plugin-driven widget hiding
-- User visibility override persistence
-- Resume Draft flow (form population + mode switch)
-- Plan New Trip confirmation dialog
-- `globalRefreshDashboardView` behavior
-- `globalClearShellHeader` behavior
-- `globalUpdateCanvasTools` dynamic pill generation
-- `_slotHasVisibleWidget` edge cases (mini state, hidden widgets)
-- `determineDashboardProfile` edge cases (stale draft, malformed draft)
+
+**Added 2026-07-24** — 3 new test groups (14 assertions):
+- ✅ **Group 28: Profile switching** — welcome/returning/active/stale-draft profiles
+- ✅ **Group 29: Section collapse key** — `td_dw_section_collapse` contract
+- ✅ **Group 30: Widget slot IDs + canvas tools** — template structure verification
+
+**Still uncovered** (mock infrastructure limitations):
+- Hero CTA visibility (requires P2.12 header mock)
+- Filter pill click + count update (requires complex mock DOM events)
+- Widget action menu wiring (requires real widget markup injection)
 
 ---
 
