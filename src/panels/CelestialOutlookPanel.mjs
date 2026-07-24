@@ -434,11 +434,6 @@ function celestialPanelMount(slotEl, props) {
     cta.addEventListener('click', function () {
       var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
       if (wrapper) wrapper.classList.add('fullscreen');
-      try {
-        if (typeof window.globalOpenAstroEventsInline === 'function') {
-          window.globalOpenAstroEventsInline();
-        }
-      } catch (err) { console.warn('[CelestialOutlookPanel] open-full click threw:', err); }
     });
   }
 

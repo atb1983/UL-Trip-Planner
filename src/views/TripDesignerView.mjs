@@ -676,6 +676,7 @@ var    TRIPDESIGNER_TEMPLATE =
       '<div class="tripdesigner-view" id="tripdesigner-view">' +
         '<div class="canvas-head"><h2 class="canvas-title" data-i18n="designer.canvas.title">Trip Designer</h2>'
         + '<div class="canvas-tools" id="td-canvas-tools">'
+        + '<button type="button" id="td-btn-back" class="td-qa-btn" aria-label="Back to Dashboard" data-i18n="designer.action.back">← Back</button>'
         + '</div></div>' +
         HEADER_TEMPLATE +
         '<div class="td-canvas-grid">' +
@@ -4670,6 +4671,17 @@ function tdInspRefreshWeight(inspRoot, state) {
 // origin coordinates are available. Falls back gracefully when Leaflet is
 // not loaded (async dependency). Caches the map instance on the container
 // element so repeated calls just update the marker + view.
+/** Parse destination coords from state when set. Returns [lat, lon] or null. */
+function _resolveDestCoords(state) {
+  if (!state || !state.destination || typeof state.destination !== 'string') return null;
+  var m = state.destination.match(/^(\-?\d+\.?\d*)\s*[,;\s]\s*(\-?\d+\.?\d*)$/);
+  if (!m) return null;
+  var lat = parseFloat(m[1]);
+  var lon = parseFloat(m[2]);
+  if (isNaN(lat) || isNaN(lon)) return null;
+  return [lat, lon];
+}
+
 function tdTryInitLeafletMap(rootEl, state) {
   if (!rootEl || typeof window === "undefined") return;
   // Need Leaflet + origin with coordinates.
@@ -4692,6 +4704,20 @@ function tdTryInitLeafletMap(rootEl, state) {
       } else {
         mapContainer._leafletMarker = window.L.marker([lat, lon]).addTo(mapContainer._leafletMap);
       }
+      // Update destination marker + polyline on existing map.
+      var destCoords = _resolveDestCoords(state);
+      if (destCoords) {
+        if (mapContainer._leafletDestMarker) mapContainer._leafletDestMarker.remove();
+        if (mapContainer._leafletPolyline) mapContainer._leafletPolyline.remove();
+        mapContainer._leafletDestMarker = window.L.marker(destCoords, {
+          icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24,24], iconAnchor: [12,12] })
+        }).addTo(mapContainer._leafletMap);
+        var _updBounds = window.L.latLngBounds([[lat, lon], destCoords]);
+        mapContainer._leafletMap.fitBounds(_updBounds, { padding: [30, 30] });
+        mapContainer._leafletPolyline = window.L.polyline([[lat, lon], destCoords], {
+          color: '#06b6d4', weight: 2, dashArray: '6 8', opacity: 0.8
+        }).addTo(mapContainer._leafletMap);
+      }
       return;
     }
     // First init — clear the decorative overlay content and create the map.
@@ -4705,8 +4731,26 @@ function tdTryInitLeafletMap(rootEl, state) {
     map.setView([lat, lon], 10);
     window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18
-    }).addTo(map);
-    var marker = window.L.marker([lat, lon]).addTo(map);
+    }).addTo(map);    var marker = window.L.marker([lat, lon]).addTo(map);
+
+    // Draw route preview line when both origin and destination have coords.
+    var destCoords = _resolveDestCoords(state);
+    if (destCoords) {
+      // Clean up stale destination marker + polyline from previous renders.
+      if (mapContainer._leafletDestMarker) { mapContainer._leafletDestMarker.remove(); }
+      if (mapContainer._leafletPolyline) { mapContainer._leafletPolyline.remove(); }
+      mapContainer._leafletDestMarker = window.L.marker(destCoords, {
+        icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 12] })
+      }).addTo(map);
+      // Fit bounds to show both markers.
+      var bounds = window.L.latLngBounds([[lat, lon], destCoords]);
+      map.fitBounds(bounds, { padding: [30, 30] });
+      // Dashed route line.
+      mapContainer._leafletPolyline = window.L.polyline([[lat, lon], destCoords], {
+        color: '#06b6d4', weight: 2, dashArray: '6 8', opacity: 0.8
+      }).addTo(map);
+    }
+
     mapContainer._leafletMap = map;
     mapContainer._leafletMarker = marker;
   } catch (_) { /* Leaflet may not be loaded — best-effort */ }
