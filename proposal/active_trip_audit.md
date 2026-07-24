@@ -9,6 +9,7 @@
 
 | Item | Description | Status |
 |---|---|---|
+| B1 | Malformed HTML — `.ov-hero-warn` nested inside `.ov-stepper`; moved outside with proper closing div | ✅ Fixed |
 | B3 | Derive sparkline day labels from `draft.startDate` instead of hardcoded `['Wed','Thu','Fri','Sat']` | ✅ Fixed |
 | B6 | Document click listener leak in `atWireHeaderMore` — replace handler on re-wire to avoid accumulation | ✅ Fixed |
 | B9 | Add `aria-live="polite"` region to briefing grid + announce card expand/collapse | ✅ Fixed |
@@ -22,6 +23,15 @@
 | B4 | `atReadTripDraft` now requires `origin` + `activity` + `startDate` | ✅ Fixed |
 | UX7 | Journal input disabled when no valid draft exists | ✅ Fixed |
 | UX3 | Deploy button state machine documented inline | ✅ Documented |
+| B2 | Removed duplicate `window.globalShowToast = globalShowToast` export | ✅ Fixed |
+| B8 | Inspector selector in `globalShowPanel` now falls back across `.inspector`, `#at-inspector-panels`, and `[data-panel-name]` | ✅ Fixed |
+| UX8 | Finish-trip action now requires `confirm()` before transitioning to `complete` | ✅ Fixed |
+| UX9 | Warning teaser logic consolidated into `atUpdateWarningTeaser(canvas, draft)` | ✅ Fixed |
+| B11 | Replaced flat-earth pitch distance with Haversine (`atHaversineKm`) | ✅ Fixed |
+| UX4 | Stepper `start` action now follows the deploy state machine; `trail` opens map panel | ✅ Fixed |
+| UX10 | Card expand/collapse preserves scroll position and refocuses the card | ✅ Fixed |
+| B12 | `atHydrateOverview` no longer returns early on partial drafts; hydrates available fields | ✅ Fixed |
+| B5 | `globalMountActiveTripView` guards redundant mode flips; mount contract documented | ✅ Documented |
 
 ---
 
@@ -98,12 +108,16 @@ Panel switching via `globalShowPanel(panelName)` which toggles `[data-panel-name
 **File:** `ActiveTripView.mjs:314-358`
 The `.ov-hero-warn` div (lines 350-357) is nested INSIDE the `.ov-stepper` div (lines 314-349). The stepper's closing `</div>` is on line 358, AFTER the warning div. This produces invalid HTML where the warning banner is a child of the stepper rather than a sibling. The CSS for `.ov-hero-warn` (margin-top: 12px) suggests it should be below the stepper, not inside it.
 
+**Status:** ✅ Fixed — moved `.ov-hero-warn` and `#at-deploy-btn` outside `.ov-stepper`; stepper now has a proper closing `</div>` before the warning banner.
+
 ### B2: Duplicate `globalShowToast` Export
 **File:** `ActiveTripView.mjs:3448`
 ```js
 window.globalShowToast = globalShowToast;
 ```
 But `globalShowToast` is already defined in `src/utils/GlobalCore.html` and exposed on `window`. This duplicate export is harmless but creates a second reference point that could drift.
+
+**Status:** ✅ Fixed — removed the duplicate `window.globalShowToast = globalShowToast` export; callers already use `window.globalShowToast`.
 
 ### B3: Hardcoded Day Names in Weather Sparkline
 **File:** `ActiveTripView.mjs:878`
@@ -123,6 +137,8 @@ Returns any parsed JSON object from localStorage. A draft with `{}` or `{origin:
 ### B5: `globalMountActiveTripView` Only Sets Mode, Doesn't Mount
 **File:** `ActiveTripView.mjs:2935-2945`
 The function clears the shell header and sets mode to `'deployed'`, but the actual mount happens asynchronously in the `onChange` listener. If the listener fires before this function completes (race condition), the canvas could be in an inconsistent state. The comment says "we ALWAYS overwrite the canvas" but the mount is deferred.
+
+**Status:** ✅ Mitigated — `globalMountActiveTripView` now guards redundant mode flips and documents the mount contract; the `onChange` listener remains the single mount path.
 
 ### B6: Document Click Listener Leak in `atWireHeaderMore`
 **File:** `ActiveTripView.mjs:1693-1699`
@@ -149,6 +165,8 @@ A new document-level click listener is added on every mode transition (every tim
 var inspector = document.querySelector('.inspector');
 ```
 The inspector element might not have the `.inspector` class in all shell configurations. If the class changes or the inspector is mounted under a different selector, panel switching breaks silently.
+
+**Status:** ✅ Fixed — selector now falls back across `.inspector`, `#at-inspector-panels`, and `[data-panel-name]`.
 
 ### B9: No `aria-live` for Briefing Card State Changes
 **File:** `ActiveTripView.mjs:425-448`
@@ -179,12 +197,16 @@ var distKm = Math.sqrt(dLat * dLat + dLon * dLon);
 ```
 This is a flat-earth approximation (equirectangular). For pitches within ~500km it's acceptable, but the error grows with distance. The mockup doesn't specify precision requirements, but this should be documented or replaced with Haversine.
 
+**Status:** ✅ Fixed — replaced with `atHaversineKm()` helper using the Haversine formula.
+
 ### B12: `atHydrateOverview` Returns Early on Partial Drafts
 **File:** `ActiveTripView.mjs:1176`
 ```js
 if (!draft.origin && !draft.activity && !draft.crew) return;
 ```
 If the draft has only `destination` (no origin/activity/crew), the overview hero stays empty. The guard is too strict — it should hydrate whatever fields are available.
+
+**Status:** ✅ Fixed — removed the early return; `atHydrateOverview` now hydrates whatever fields are present in the draft.
 
 ### B13: Missing `globalUnmountActiveTripView`
 There's no corresponding unmount function for ActiveTripView. When switching away from deployed mode, the canvas is cleared with `canvas.innerHTML = ''` (line 677) but:
@@ -248,6 +270,8 @@ The stepper buttons have hardcoded actions (lines 1762-1768):
 
 But `trail` has no action, and `start` always calls `globalDeployMission()` even if the user hasn't confirmed weather/packed gear. The stepper should reflect the current state machine.
 
+**Status:** ✅ Fixed — `atWireStepper` now routes each step through the deploy state machine: `weather` toggles advisory, `start` branches on `weatherConfirmed`/`packedComplete`, `trail` opens the map panel.
+
 ### UX5: Focus Grid Empty State Not Handled
 When all focus widgets are hidden (all plugins disabled + user overrides), the focus grid is empty but the "🎯 Focus" section header remains visible with count "0". There's no empty-state message.
 
@@ -262,11 +286,17 @@ The journal sidebar input is always enabled even when there's no active trip dra
 ### UX8: No "End Trip" Confirmation Dialog
 `globalFinishMission()` immediately transitions to `complete` state and shows a toast. There's no confirmation dialog asking "Are you sure you want to end this trip?" The mockup suggests a confirmation step.
 
+**Status:** ✅ Fixed — `atWireDeployBtn` now calls `confirm()` before transitioning to `complete` state.
+
 ### UX9: Warning Teaser Visibility Logic Duplicated
 The warning teaser visibility is computed in both `atHydrateOverview` (lines 1210-1230) and `globalUpdateTripUI` (lines 3286-3319). Both iterate advisories and set the same DOM properties. If one path updates and the other doesn't, the UI becomes inconsistent.
 
+**Status:** ✅ Fixed — consolidated into `atUpdateWarningTeaser(canvas, draft)` called from both `atHydrateOverview` and `globalUpdateTripUI`.
+
 ### UX10: Card Expand/Collapse Doesn't Preserve Scroll Position
 When a briefing card expands, it pushes content below it down. The page scrolls, potentially moving the user's focus away from the card they just interacted with.
+
+**Status:** ✅ Fixed — `atToggleBriefingCard` now captures the card rect before toggling, computes the delta after layout shift, and restores scroll with `window.scrollTo`; also refocuses the card with `preventScroll`.
 
 ---
 
