@@ -104,8 +104,66 @@
     animation: shell-version-pulse 3s ease-in-out infinite !important;
   }
 
+  /* Weather pill — tappable button for sun/temp/sync. Click opens the
+     weather detail inspector panel. Styled like the location badge:
+     compact bordered pill with hover/focus states.
+     Shows ☀️ 6:45 AM / 8:12 PM · 🌡️ 72° · synced just now. */
+  #shell-topbar .topbar-weather-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+    margin: 0 !important;
+    padding: 2px 8px !important;
+    height: 20px !important;
+    box-sizing: border-box !important;
+    vertical-align: middle !important;
+    border-radius: 6px !important;
+    font-family: inherit !important;
+    font-size: 9px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.7)) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    cursor: pointer !important;
+    transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease !important;
+    outline: none !important;
+  }
+
+  #shell-topbar .topbar-weather-pill:hover,
+  #shell-topbar .topbar-weather-pill:focus-visible {
+    color: #f8fafc !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+  }
+
+  #shell-topbar .topbar-weather-pill .tw-sep {
+    opacity: 0.4 !important;
+    margin: 0 1px !important;
+  }
+
+  #shell-topbar .topbar-weather-pill .tw-sep-dot {
+    opacity: 0.3 !important;
+    margin: 0 2px !important;
+  }
+
+  #shell-topbar .topbar-weather-pill > span:first-child {
+    margin-right: 2px !important;
+  }
+
+  /* Sync label inside the weather pill — muted text, smaller */
+  #shell-topbar .topbar-weather-pill #tw-sync {
+    font-size: 8.5px !important;
+    font-weight: 600 !important;
+    color: rgba(248, 250, 252, 0.45) !important;
+    white-space: nowrap !important;
+  }
+
   /* Context chips — compact inline text (no pill bg) matching mockup.
-     P2.10: added to close the mockup gap (topbar contextual info). */
+     P2.10: added to close the mockup gap (topbar contextual info).
+     No longer used for weather data; kept for any future bare-text chips. */
   #shell-topbar .topbar-context-chip {
     display: inline-flex !important;
     align-items: center !important;
@@ -186,14 +244,7 @@
     background: rgba(251, 191, 36, 0.16) !important;
   }
 
-  /* Sync status — small muted text. */
-  #shell-topbar .topbar-sync {
-    font-size: 9px !important;
-    font-weight: 600 !important;
-    color: rgba(248, 250, 252, var(--alpha-text-muted, 0.5)) !important;
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
-  }
+  /* Sync status — merged into #topbar-weather pill via #tw-sync */
 
   /* User pill — avatar circle + name.
      UX fix: was a near-invisible gray alpha-white bg on dark that

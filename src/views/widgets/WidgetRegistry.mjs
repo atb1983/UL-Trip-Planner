@@ -50,6 +50,13 @@
     this._widgets = {};
     /** @type {Object<string, string[]>} */
     this._profiles = {};
+    /**
+     * Metadata store — each entry: { label, icon, accent, category, type, desc, pluginId }
+     * Populated via registerMeta() so the gallery / inspector can read the canonical
+     * catalogue from the registry instead of a hardcoded array.
+     * @type {Object<string, Object>}
+     */
+    this._meta = {};
   }
 
   /**
@@ -121,6 +128,87 @@
    */
   WidgetRegistry.prototype.list = function () {
     return Object.keys(this._widgets);
+  };
+
+  // ── Metadata methods — canonical catalogue source ──────────
+
+  /**
+   * Register metadata for a widget. Does NOT require the widget to already be
+   * registered via register() — metadata can be registered independently so the
+   * gallery/inspector catalogue can be populated at init time before any widget
+   * file has mounted.
+   *
+   * @param {string} name — matches the value of `data-widget="..."` in HTML
+   * @param {Object} meta
+   * @param {string} meta.label — Display name (e.g. "Conditions")
+   * @param {string} meta.icon — Emoji icon (e.g. "🌡️")
+   * @param {string} meta.accent — Accent hex colour (e.g. "#3b82f6")
+   * @param {string} meta.category — Category code (e.g. "cond", "gear", "activity", "trip", "system")
+   * @param {string} meta.type — "grid" or "floating"
+   * @param {string} [meta.desc] — Short description
+   * @param {string} [meta.pluginId] — Owning plugin (e.g. "weather", "map")
+   * @param {boolean} [meta.hideDefault] — Starts hidden if true
+   */
+  WidgetRegistry.prototype.registerMeta = function (name, meta) {
+    if (typeof name !== 'string' || !name) {
+      throw new Error('WidgetRegistry.registerMeta: name must be a non-empty string');
+    }
+    if (!meta || typeof meta !== 'object') {
+      throw new Error('WidgetRegistry.registerMeta("' + name + '"): meta must be an object');
+    }
+    this._meta[name] = meta;
+  };
+
+  /**
+   * Get metadata for a specific widget.
+   * @param {string} name
+   * @returns {Object|undefined}
+   */
+  WidgetRegistry.prototype.getMeta = function (name) {
+    return this._meta[name] || undefined;
+  };
+
+  /**
+   * Get metadata for all registered widgets.
+   * Returns an array sorted by label for consistent UI ordering.
+   * @returns {Array<{name: string, label: string, icon: string, accent: string, category: string, type: string, desc?: string, pluginId?: string, hideDefault?: boolean}>}
+   */
+  WidgetRegistry.prototype.getAllMeta = function () {
+    var result = [];
+    for (var name in this._meta) {
+      if (this._meta.hasOwnProperty(name)) {
+        var m = this._meta[name];
+        result.push({
+          name: name,
+          label: m.label || name,
+          icon: m.icon || '🧩',
+          accent: m.accent || '#94a3b8',
+          category: m.category || 'system',
+          type: m.type || 'grid',
+          desc: m.desc || '',
+          pluginId: m.pluginId || null,
+          hideDefault: !!m.hideDefault
+        });
+      }
+    }
+    // Sort by label for consistent UI ordering.
+    result.sort(function (a, b) {
+      var la = a.label.toLowerCase();
+      var lb = b.label.toLowerCase();
+      if (la < lb) return -1;
+      if (la > lb) return 1;
+      return 0;
+    });
+    return result;
+  };
+
+  /**
+   * Check if a widget has registered metadata.
+   * @param {string} name
+   * @returns {boolean}
+   */
+  WidgetRegistry.prototype.hasMeta = function (name) {
+    return !!this._meta[name];
   };
 
   // ── Convention fallback helpers ─────────────────────────────

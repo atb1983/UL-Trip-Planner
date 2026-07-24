@@ -96,10 +96,11 @@
   var TRIGGER_HTML = '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options">' +
     '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
 
-  // ── Collapse/expand toggle HTML ─────────────────────────────
-  // Dedicated one-click button for collapsing/expanding the widget.
-  // Positioned just left of the ⋯ trigger. Icon changes based on state.
-  var COLLAPSE_HTML = '<button type="button" class="wam-collapse-btn" aria-label="Collapse widget">−</button>';
+  // ── Collapse/expand toggle HTML — canonical td-sec-chevron style ──
+  // Circular cyan-tinted button with ▾ chevron. CSS rotation
+  // (data-widget-state="mini" → rotate(-90deg)) handles the visual
+  // collapse state. Positioned just left of the ⋯ trigger.
+  var COLLAPSE_HTML = '<button type="button" class="wam-collapse-btn" aria-label="Collapse widget">▾</button>';
 
   // ── Action handlers ───────────────────────────────────────
   // Store the detected locale so action handlers use it for labels.
@@ -134,10 +135,9 @@
       }
     }
 
-    // Update collapse button icon
+    // Update collapse button aria-label (CSS rotation handles the visual)
     var collapseBtn = slotEl.querySelector('.wam-collapse-btn');
-    if (collapseBtn && typeof collapseBtn.textContent !== 'undefined') {
-      collapseBtn.textContent = newState === 'mini' ? '+' : '−';
+    if (collapseBtn && typeof collapseBtn.setAttribute === 'function') {
       collapseBtn.setAttribute('aria-label',
         newState === 'mini' ? 'Expand widget' : 'Collapse widget');
     }
@@ -326,9 +326,8 @@
       var state = readState();
       if (state[widgetName] === 'mini') {
         slotEl.setAttribute('data-widget-state', 'mini');
-        // Update collapse button icon for persisted mini state
+        // CSS rotation handles the visual; just set the aria-label
         if (collapseBtn) {
-          collapseBtn.textContent = '+';
           collapseBtn.setAttribute('aria-label', 'Expand widget');
         }
         // Notify WidgetRegistry
