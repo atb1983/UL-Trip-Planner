@@ -57,7 +57,16 @@ function globalGetDesignerDraft() {
     const raw = window.localStorage.getItem('td_shell_designer_draft');
     if (!raw) return null;
     const draft = JSON.parse(raw);
-    return (draft && typeof draft === 'object' && (draft.origin || draft.activity || draft.destination || draft.durationDays)) ? draft : null;
+    if (!draft || typeof draft !== 'object') return null;
+    if (!(draft.origin || draft.activity || draft.destination || draft.durationDays)) return null;
+    // B9 — Draft staleness: reject drafts whose trip ended more than 30 days ago.
+    // A draft with no startDate/durationDays is kept (can't determine staleness).
+    if (draft.startDate && draft.durationDays > 0) {
+      var endMs = new Date(draft.startDate).getTime() + (draft.durationDays * 86400000);
+      var nowMs = Date.now();
+      if (!isNaN(endMs) && (nowMs - endMs) > (30 * 86400000)) return null;
+    }
+    return draft;
   } catch (_) { return null; }
 }
 
@@ -221,7 +230,7 @@ var HERO_TEMPLATE = `
         <div class="dashboard-hero-emoji" data-bind="hero-emoji">☀️</div>
         <h1 id="dashboard-hero-heading" data-bind="hero-greeting" data-i18n-key="dashboard.hero.greeting.placeholder">GOOD DAY, SCOUT</h1>
       </div>
-      <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard"></p>
+      <p class="dashboard-hero-sub" data-bind="hero-sub" data-i18n="dashboard.hero.subquote.standard">Your dashboard will fill up as you plan trips and log adventures.</p>
         <div class="dashboard-hero-meta" role="group" aria-label="Trip status chips">
           <span class="dashboard-chip dashboard-trip-chip" hidden>
             <span class="dot"></span>
@@ -689,6 +698,24 @@ function globalArrangeDashboardWidgets() {
     });
   }
 
+  // B12: Show empty state when all widgets are hidden
+  // (all plugins disabled + all user-hidden).
+  var dwZone = document.getElementById('dashboard-widget-zone');
+  if (dwZone) {
+    var existingEmpty = document.getElementById('dw-empty-state-msg');
+    if (fCount === 0 && sCount === 0) {
+      if (!existingEmpty) {
+        var emptyDiv = document.createElement('div');
+        emptyDiv.id = 'dw-empty-state-msg';
+        emptyDiv.className = 'dw-empty-state';
+        emptyDiv.setAttribute('role', 'status');
+        emptyDiv.innerHTML = '<div class="dw-empty-icon">📭</div><p class="dw-empty-text" data-i18n="dashboard.empty.allHidden">No widgets are visible. Enable widgets in Preferences or Widgets panel to see them here.</p><button type="button" class="dw-empty-cta" onclick="(window.globalRightInspector||{}).mountPanel&&window.globalRightInspector.mountPanel(\'widgets\')">⚙ Manage Widgets</button>';
+        dwZone.appendChild(emptyDiv);
+      }
+    } else if (existingEmpty) {
+      existingEmpty.remove();
+    }
+  }
   // Apply persisted collapse state (after widgets are arranged).
   var focusWrap = document.getElementById('dw-focus-wrap');
   if (_dwCollapsed.focus && focusWrap) focusWrap.classList.add('collapsed');
@@ -846,7 +873,9 @@ if (typeof window !== 'undefined') {
   window.globalOpenWidgetFullPanel = globalOpenWidgetFullPanel;
 }
 
-// DASHBOARD_TEMPLATE = HERO_TEMPLATE + WIDGET_GRID_TEMPLATE (concatenated at
+// UX7: Canvas title default changed from empty to "Overview" — the hero
+// greeting already carries the "Dashboard" context, so the canvas head
+// title adds horizontal rhythm without repeating the obvious.
 // mount time). Kept as separate consts so the hero test surface remains
 // stable + widget slot IDs are visibly anchored in their own block.
 
@@ -940,6 +969,13 @@ if (typeof window !== 'undefined') {
   // Initial pass (in case dashboard is already mounted when IIFE runs).
   var initialBtn = getBtn();
   if (initialBtn) wireDropdown(initialBtn);
+  // UX9: Pre-set Resume Draft hidden state at init so the dropdown
+  // item reflects draft existence before first ⋯ click.
+  var menuEl = getMenu();
+  if (menuEl) {
+    var resumeItem = menuEl.querySelector('#dashboard-btn-resume');
+    if (resumeItem) resumeItem.hidden = !hasDraft();
+  }
   // Document-level listeners — attached ONCE per page load via the
   // document.__d10DocWired flag. Prevents HMR / re-include stacking.
   // Each fire re-queries the latest btn/menu refs so SPA view swaps
@@ -997,7 +1033,7 @@ if (typeof window !== 'undefined') {
       if (attempts > 50) clearInterval(interval);
     }, 100);
   }
-})();var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title"></h2>'
+})();var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title">Overview</h2>'
   + '<div class="canvas-tools" id="dashboard-canvas-tools">'
   + '<span class="canvas-filters">'
   + '<button type="button" class="pill on" data-filter="all" aria-pressed="true" data-i18n="dashboard.canvas.filter.all"></button>'
@@ -1314,7 +1350,7 @@ function applyI18n(rootHtml, locale) {
   let out = rootHtml;
   // [data-i18n="key"] pattern.
   out = out.replace(
-    /<([a-z0-9]+)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
+    /<([a-zA-Z][a-zA-Z0-9]*)([^>]*?)data-i18n="([^"]+)"([^>]*)>([\s\S]*?)<\/\1>/gi,
     function (_match, tag, attrsBefore, key, attrsAfter, inner) {
       const value = (dict[key] && (dict[key][locale] || dict[key].en)) || inner || '';
       return '<' + tag + attrsBefore + ' data-i18n="' + key + '"' + attrsAfter + '>' + value + '</' + tag + '>';
@@ -1540,7 +1576,10 @@ function globalMountDashboardView(canvasEl, props) {
       try {
         const dict = window.i18nDict;
         if (dict && dict['dashboard.hero.subquote.newuser']) {
-          subEl.textContent = dict['dashboard.hero.subquote.newuser'][locale] || dict['dashboard.hero.subquote.newuser'].en || '';
+          // UX10: Template now carries the default text via data-i18n;
+          // this setter only overrides when the i18n dict has a value.
+          var i18nValue = dict['dashboard.hero.subquote.newuser'][locale];
+          if (i18nValue) subEl.textContent = i18nValue;
         }
       } catch (_) { /* best-effort */ }
     }
@@ -1836,6 +1875,9 @@ function globalMountDashboardView(canvasEl, props) {
     var dyn = _resolveDynamicWidgetSurfaces();
     for (var mi = 0; mi < menuSlots.length; mi++) {
       var ms = menuSlots[mi];
+      // B13: Skip hidden widgets — don't attach action menu to
+      // plugin-disabled or user-hidden slots (no innerHTML = empty).
+      if (ms.style.display === 'none' || !ms.innerHTML.trim()) continue;
       var widgetName = ms.getAttribute('data-widget');
       if (widgetName) {
         // Derive plugin ID from dynamic map (falls back to static WIDGET_NAME_TO_PLUGIN).
@@ -1979,7 +2021,19 @@ function globalRefreshDashboardView(data) {
   // Re-mount the hero (stats will refresh from data.stats || UserStatsRepository).
   const props = {};
   if (data && data.stats) props.stats = data.stats;
+        // B8: Preserve scroll position before re-mount (innerHTML reset
+  // destroys the DOM, which resets scroll to top). Capture scrollY first,
+  // then restore after the mount completes.
+  var savedScrollY = (typeof window !== 'undefined' && typeof window.scrollY === 'number') ? window.scrollY : 0;
   globalMountDashboardView(canvasEl, props);
+  // Restore scroll after the browser has laid out the new content.
+  if (savedScrollY > 0) {
+    try {
+      window.requestAnimationFrame(function () {
+        window.scrollTo(0, savedScrollY);
+      });
+    } catch (_) { /* best-effort */ }
+  }
   // Push data to widgets via their own refresh hooks (defensive).
   if (data && data.weather && typeof window.refreshConditionsWidget === 'function') {
     try { window.refreshConditionsWidget(canvasEl.querySelector('#slot-conditions'), { weather: data.weather }); } catch (_) {}

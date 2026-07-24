@@ -40,7 +40,7 @@
   .wg-card-name,
   .wg-td-name,
   .wg-group-label {
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
   }
 
@@ -102,7 +102,8 @@
   }
 
   .wg-btn {
-    padding: 7px 12px;
+    height: 36px;
+    padding: 0 12px;
     border-radius: var(--radius-sm, 8px);
     font-size: 11px;
     font-weight: 600;
@@ -115,7 +116,9 @@
     white-space: nowrap;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
+    box-sizing: border-box;
   }
 
   .wg-btn:hover {
@@ -144,8 +147,10 @@
   }
 
   .wg-btn-view {
-    font-size: 15px;
-    padding: 5px 10px;
+    height: 36px;
+    width: 36px;
+    padding: 0;
+    font-size: 16px;
     line-height: 1;
   }
 
@@ -292,15 +297,54 @@
 
   .wg-card-toggle {
     position: relative;
-    width: 36px;
-    height: 20px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.08);
-    cursor: pointer;
+    width: 44px;
+    height: 24px;
+    border-radius: 999px;
+    padding: 0;
+    margin: 0;
     flex-shrink: 0;
-    border: none;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    cursor: pointer;
     outline: none;
-    transition: background 0.2s;
+    transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
+  }
+
+  .wg-card-toggle:hover {
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .wg-card-toggle::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--text-tertiary, #64748b);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s, box-shadow 0.25s;
+    pointer-events: none;
+  }
+
+  .wg-card-toggle[aria-checked="true"] {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(16, 185, 129, 0.6);
+  }
+
+  .wg-card-toggle[aria-checked="true"]::after {
+    background: #10b981;
+    transform: translateX(20px);
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+    content: '✓';
+    color: #0f1225;
+    font-size: 13px;
+    font-weight: 900;
+    line-height: 18px;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .wg-card-toggle:focus-visible {
@@ -308,24 +352,8 @@
     outline-offset: 2px;
   }
 
-  .wg-card-toggle.on {
-    background: var(--success, #10b981);
-  }
-
   .wg-card-toggle-dot {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--text-tertiary, #64748b);
-    transition: all 0.2s;
-  }
-
-  .wg-card-toggle.on .wg-card-toggle-dot {
-    left: 18px;
-    background: #fff;
+    display: none;
   }
 
   /* Type badge */
@@ -461,24 +489,28 @@
   }
 
   .wg-table .wg-card-toggle {
-    width: 32px;
+    width: 44px;
+    height: 24px;
+  }
+
+  .wg-table .wg-card-toggle::after {
+    width: 18px;
     height: 18px;
   }
 
-  .wg-table .wg-card-toggle-dot {
-    width: 14px;
-    height: 14px;
+  .wg-table .wg-card-toggle[aria-checked="true"]::after {
+    transform: translateX(20px);
   }
 
-  .wg-table .wg-card-toggle.on .wg-card-toggle-dot {
-    left: 16px;
+  .wg-table .wg-card-toggle-dot {
+    display: none;
   }
 
   /* Table group headers */
   .wg-group-head td {
     padding: 14px 12px 6px;
     border-bottom: none;
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 11px;
     letter-spacing: 0.5px;
@@ -573,7 +605,7 @@
   }
 
   .wg-empty-title {
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 14px;
     color: var(--text-primary, #f8fafc);
@@ -704,7 +736,7 @@
   }
 
   .wg-preview-name {
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 13px;
     color: var(--text-primary, #f8fafc);
@@ -743,7 +775,7 @@
 
   /* Conditions-style: temp + 2x2 grid */
   .wg-pv-temp {
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 850;
     font-size: 20px;
     line-height: 1;
@@ -773,7 +805,7 @@
 
   .wg-pv-cell .v {
     display: block;
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 12px;
     color: var(--text-primary, #f8fafc);
@@ -795,7 +827,7 @@
   }
 
   .wg-pv-stat-row .v {
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 13px;
   }
@@ -821,7 +853,7 @@
   }
 
   .wg-pv-progress .pct {
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 13px;
   }
@@ -843,7 +875,7 @@
   }
 
   .wg-pv-hero-card .title {
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 12px;
     color: var(--text-primary, #f8fafc);
@@ -950,7 +982,7 @@
     align-items: center;
     gap: 8px;
     padding: 0 0 8px 2px;
-    font-family: 'Sora', sans-serif;
+    font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 11px;
     letter-spacing: 0.5px;
@@ -1037,6 +1069,187 @@
     opacity: 0;
     transform: translateY(8px);
   }
+
+  /* ── Visual card enhancements (I3) ────────────────────────────── */
+  .wg-card {
+    border-top: 3px solid var(--card-accent, rgba(255, 255, 255, 0.08));
+  }
+
+  .wg-card:hover {
+    box-shadow: var(--shadow-hover, 0 4px 20px rgba(0, 0, 0, 0.2)), 0 0 0 1px var(--card-accent, rgba(255, 255, 255, 0.12));
+  }
+
+  .wg-card-icon {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  }
+
+  /* ── Preview overlay modal (I4) ───────────────────────────────── */
+  .wg-preview-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .wg-preview-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .wg-preview-modal {
+    background: var(--glass-strong, rgba(7, 10, 19, 0.92));
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    border-radius: var(--radius-lg, 16px);
+    padding: 24px;
+    max-width: 420px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    transform: translateY(12px) scale(0.97);
+    transition: transform 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+
+  .wg-preview-overlay.active .wg-preview-modal {
+    transform: translateY(0) scale(1);
+  }
+
+  .wg-preview-modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+
+  .wg-preview-modal-close:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  .wg-preview-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .wg-preview-modal-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: var(--radius, 12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    flex-shrink: 0;
+  }
+
+  .wg-preview-modal-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.3;
+  }
+
+  .wg-preview-modal-meta {
+    font-size: 11px;
+    color: var(--accent, #06b6d4);
+    font-weight: 700;
+    margin-top: 3px;
+  }
+
+  .wg-preview-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .wg-preview-modal-desc {
+    font-size: 13px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.6;
+  }
+
+  .wg-preview-modal-hint {
+    font-size: 11px;
+    color: var(--text-tertiary, #64748b);
+    text-align: center;
+    font-style: italic;
+    margin-top: 8px;
+  }
+
+  /* ── Plugin group header (I2 / I7) ────────────────────────────── */
+  .wg-plugin-group-head td,
+  .wg-plugin-group-label {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--accent, #67e8f9);
+  }
+
+  .wg-plugin-group-head td {
+    padding: 12px 12px 6px;
+    border-bottom: none;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .wg-plugin-group-head td:hover {
+    opacity: 0.85;
+  }
+
+  .wg-plugin-group-head .wg-group-cnt {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 600;
+    margin-left: 6px;
+    letter-spacing: 0;
+  }
+
+  .wg-size-badge {
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 700;
+    display: inline-block;
+    vertical-align: middle;
+    margin-left: 4px;
+    letter-spacing: 0.3px;
+  }
+
+  .wg-size-full {
+    background: rgba(245, 158, 11, 0.15);
+    color: var(--warning, #f59e0b);
+  }
+
+  .wg-size-mini {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-tertiary, #64748b);
+  }
 </style>
 
 <script>
@@ -1056,44 +1269,62 @@
     // multi-cat matching at the grid level.
     var WIDGETS = [
       // ── Dashboard grid widgets ──
-      { id: 'slot-conditions', label: 'Conditions', icon: '🌡️', accent: '#3b82f6', category: 'cond', type: 'grid', desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
-      { id: 'slot-last-adventure', label: 'Last Adventure', icon: '🏔️', accent: '#10b981', category: 'activity', type: 'grid', desc: 'Summary card of your most recent completed trip.' },
-      { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
-      { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f59e0b', category: 'activity', type: 'grid', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
-      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#14b8a6', category: 'activity', type: 'grid', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
-      { id: 'slot-trip-prep', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1', category: 'activity', type: 'grid', desc: 'Pre-trip checklist, packing summary, and route overview.', hideDefault: true },
-      { id: 'slot-trip-quick', label: 'Trip Quick', icon: '⚡', accent: '#059669', category: 'activity', type: 'grid', desc: 'One-tap actions: plan, navigate, log — always at hand.', hideDefault: true },
-      { id: 'slot-favourites-rotor', label: 'Favourites Rotor', icon: '⭐', accent: '#06b6d4', category: 'activity', type: 'grid', desc: 'Rotating showcase of your starred locations, sorted by distance.' },
-      { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#94a3b8', category: 'activity', type: 'grid', desc: 'Timeline of completed trips with activity, distance, and stats.' },
-      { id: 'slot-lunar-phase', label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6', category: 'activity', type: 'grid', desc: 'Current moon phase, illumination, and next phase transition.' },
-      { id: 'slot-gear-checklist', label: 'Gear Checklist', icon: '✅', accent: '#059669', category: 'gear', type: 'grid', desc: 'Essential gear checklist with check/uncheck tracking.' },
-      { id: 'slot-gear-closet', label: 'Gear Closet', icon: '🎒', accent: '#a78bfa', category: 'gear', type: 'grid', desc: 'Your personal gear catalog and pack weight tracker.' },
-      { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#f59e0b', category: 'activity', type: 'grid', desc: 'Rotating ultralight backpacking tips and advice.' },
-      { id: 'slot-discovery-rotor', label: 'Discovery Rotor', icon: '🧭', accent: '#f59e0b', category: 'activity', type: 'grid', desc: 'Nearest-first rotating showcase of saved locations with rich previews.' },
-      { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'activity', type: 'grid', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
-      { id: 'slot-user-location', label: 'My Location', icon: '📍', accent: '#3b82f6', category: 'cond', type: 'grid', desc: 'Your saved home location with quick-set CTA.' },
+      { id: 'slot-conditions', label: 'Conditions', icon: '🌡️', accent: '#3b82f6', category: 'cond', type: 'grid', pluginId: 'weather', desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
+      { id: 'slot-last-adventure', label: 'Last Adventure', icon: '🏔️', accent: '#10b981', category: 'activity', type: 'grid', pluginId: 'history', desc: 'Summary card of your most recent completed trip.' },
+      { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'lifetime', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
+      { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'inspiration', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
+      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#14b8a6', category: 'activity', type: 'grid', pluginId: 'missionTips', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
+      { id: 'slot-trip-prep', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1', category: 'activity', type: 'grid', pluginId: 'tripPrep', desc: 'Pre-trip checklist, packing summary, and route overview.', hideDefault: true },
+      { id: 'slot-trip-quick', label: 'Trip Quick', icon: '⚡', accent: '#059669', category: 'activity', type: 'grid', pluginId: 'tripQuick', desc: 'One-tap actions: plan, navigate, log — always at hand.', hideDefault: true },
+      { id: 'slot-favourites-rotor', label: 'Favourites Rotor', icon: '⭐', accent: '#06b6d4', category: 'activity', type: 'grid', pluginId: 'locations', desc: 'Rotating showcase of your starred locations, sorted by distance.' },
+      { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#94a3b8', category: 'activity', type: 'grid', pluginId: 'history', desc: 'Timeline of completed trips with activity, distance, and stats.' },
+      { id: 'slot-lunar-phase', label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6', category: 'activity', type: 'grid', pluginId: 'celestial', desc: 'Current moon phase, illumination, and next phase transition.' },
+      { id: 'slot-gear-checklist', label: 'Gear Checklist', icon: '✅', accent: '#059669', category: 'gear', type: 'grid', pluginId: 'gearInventory', desc: 'Essential gear checklist with check/uncheck tracking.' },
+      { id: 'slot-gear-closet', label: 'Gear Closet', icon: '🎒', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'gearInventory', desc: 'Your personal gear catalog and pack weight tracker.' },
+      { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'missionTips', desc: 'Rotating ultralight backpacking tips and advice.' },
+      { id: 'slot-discovery-rotor', label: 'Discovery Rotor', icon: '🧭', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'locations', desc: 'Nearest-first rotating showcase of saved locations with rich previews.' },
+      { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'activity', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
+      { id: 'slot-user-location', label: 'My Location', icon: '📍', accent: '#3b82f6', category: 'cond', type: 'grid', pluginId: 'map', desc: 'Your saved home location with quick-set CTA.' },
 
       // ── Floating widgets ──
-      { id: 'floating-dashboard-trip-summary-card', label: 'Current Trip Summary', icon: '📊', accent: '#06b6d4', category: 'trip', type: 'floating', desc: 'Trip distance, elevation, duration, and gear weight at a glance.' },
-      { id: 'floating-status-checklist-widget', label: 'Status Checklist', icon: '📍', accent: '#10b981', category: 'trip', type: 'floating', desc: 'Trailhead registration, gear config, water plan — one timeline.' },
-      { id: 'floating-gear-checklist-widget', label: 'Gear Checklist', icon: '🎒', accent: '#06b6d4', category: 'gear', type: 'floating', desc: 'Packed / ready progress for every gear item.' },
-      { id: 'floating-weather-widget', label: 'Weather Outlook', icon: '☀️', accent: '#3b82f6', category: 'cond', type: 'floating', desc: 'Live local forecast with sunrise, sunset, and conditions.' },
-      { id: 'floating-lunar-phase-widget', label: 'Today\'s Moon', icon: '🌙', accent: '#a78bfa', category: 'cond', type: 'floating', desc: 'Current moon phase, illumination %, and rise/set times.' },
-      { id: 'floating-recent-locations-widget', label: 'Recent Locations', icon: '📍', accent: '#3b82f6', category: 'trip', type: 'floating', desc: 'Quick-access chips for recently used locations.' },
-      { id: 'floating-favourite-locations-widget', label: 'Favourite Locations', icon: '⭐', accent: '#f59e0b', category: 'trip', type: 'floating', desc: 'Starred places with one-tap plan-trip actions.' },
-      { id: 'floating-recent-activities-widget', label: 'Recent Activities', icon: '⏱️', accent: '#f59e0b', category: 'trip', type: 'floating', desc: 'Timeline of active trips, past logs, and completions.' },
-      { id: 'floating-nearest-astro-widget', label: 'Nearest Astro Event', icon: '🔭', accent: '#a78bfa', category: 'cond', type: 'floating', desc: 'Next pass, ISS, Iridium flares, and dark-sky windows.' },
-      { id: 'floating-lifetime-metrics', label: 'Lifetime Metrics', icon: '🏆', accent: '#3b82f6', category: 'trip', type: 'floating', desc: 'Total trips, distance, and elevation across all time.' },
-      { id: 'floating-quick-actions', label: 'Quick Actions', icon: '⚡', accent: '#06b6d4', category: 'system', type: 'floating', desc: 'One-tap shortcuts for common trip workflows.' },
-      { id: 'floating-mission-tips', label: 'Mission Tips', icon: '💡', accent: '#f59e0b', category: 'system', type: 'floating', desc: 'Contextual advice based on current conditions and gear.' },
-      { id: 'floating-gear-closet-prompt', label: 'Gear Closet Prompt', icon: '🧥', accent: '#a78bfa', category: 'gear', type: 'floating', desc: 'Progressive gear-closet onboarding and completion hints.' },
-      { id: 'floating-inspiration', label: 'Adventure Inspiration', icon: '🌄', accent: '#10b981', category: 'trip', type: 'floating', desc: 'Curated routes, destinations, and seasonal ideas.' },
-      { id: 'floating-suggestions', label: 'Suggestions', icon: '💬', accent: '#94a3b8', category: 'system', type: 'floating', desc: 'Smart suggestions derived from trip history and preferences.' },
-      { id: 'sponsor-slideshow-widget', label: 'Sponsored Gear', icon: '💎', accent: '#ec4899', category: 'gear', type: 'floating', desc: 'Curated sponsor gear carousel with shop links.' },
+      { id: 'floating-dashboard-trip-summary-card', label: 'Current Trip Summary', icon: '📊', accent: '#06b6d4', category: 'trip', type: 'floating', pluginId: 'tripSummary', desc: 'Trip distance, elevation, duration, and gear weight at a glance.' },
+      { id: 'floating-status-checklist-widget', label: 'Status Checklist', icon: '📍', accent: '#10b981', category: 'trip', type: 'floating', pluginId: 'statusChecklist', desc: 'Trailhead registration, gear config, water plan — one timeline.' },
+      { id: 'floating-gear-checklist-widget', label: 'Gear Checklist', icon: '🎒', accent: '#06b6d4', category: 'gear', type: 'floating', pluginId: 'gearInventory', desc: 'Packed / ready progress for every gear item.' },
+      { id: 'floating-weather-widget', label: 'Weather Outlook', icon: '☀️', accent: '#3b82f6', category: 'cond', type: 'floating', pluginId: 'weather', desc: 'Live local forecast with sunrise, sunset, and conditions.' },
+      { id: 'floating-lunar-phase-widget', label: 'Today\'s Moon', icon: '🌙', accent: '#a78bfa', category: 'cond', type: 'floating', pluginId: 'celestial', desc: 'Current moon phase, illumination %, and rise/set times.' },
+      { id: 'floating-recent-locations-widget', label: 'Recent Locations', icon: '📍', accent: '#3b82f6', category: 'trip', type: 'floating', pluginId: 'map', desc: 'Quick-access chips for recently used locations.' },
+      { id: 'floating-favourite-locations-widget', label: 'Favourite Locations', icon: '⭐', accent: '#f59e0b', category: 'trip', type: 'floating', pluginId: 'locations', desc: 'Starred places with one-tap plan-trip actions.' },
+      { id: 'floating-recent-activities-widget', label: 'Recent Activities', icon: '⏱️', accent: '#f59e0b', category: 'trip', type: 'floating', pluginId: 'history', desc: 'Timeline of active trips, past logs, and completions.' },
+      { id: 'floating-nearest-astro-widget', label: 'Nearest Astro Event', icon: '🔭', accent: '#a78bfa', category: 'cond', type: 'floating', pluginId: 'celestial', desc: 'Next pass, ISS, Iridium flares, and dark-sky windows.' },
+      { id: 'floating-lifetime-metrics', label: 'Lifetime Metrics', icon: '🏆', accent: '#3b82f6', category: 'trip', type: 'floating', pluginId: 'lifetime', desc: 'Total trips, distance, and elevation across all time.' },
+      { id: 'floating-quick-actions', label: 'Quick Actions', icon: '⚡', accent: '#06b6d4', category: 'system', type: 'floating', pluginId: 'system', desc: 'One-tap shortcuts for common trip workflows.' },
+      { id: 'floating-mission-tips', label: 'Mission Tips', icon: '💡', accent: '#f59e0b', category: 'system', type: 'floating', pluginId: 'missionTips', desc: 'Contextual advice based on current conditions and gear.' },
+      { id: 'floating-gear-closet-prompt', label: 'Gear Closet Prompt', icon: '🧥', accent: '#a78bfa', category: 'gear', type: 'floating', pluginId: 'gearInventory', desc: 'Progressive gear-closet onboarding and completion hints.' },
+      { id: 'floating-inspiration', label: 'Adventure Inspiration', icon: '🌄', accent: '#10b981', category: 'trip', type: 'floating', pluginId: 'inspiration', desc: 'Curated routes, destinations, and seasonal ideas.' },
+      { id: 'floating-suggestions', label: 'Suggestions', icon: '💬', accent: '#94a3b8', category: 'system', type: 'floating', pluginId: 'system', desc: 'Smart suggestions derived from trip history and preferences.' },
+      { id: 'sponsor-slideshow-widget', label: 'Sponsored Gear', icon: '💎', accent: '#ec4899', category: 'gear', type: 'floating', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links.' },
     ];
 
     var CAT_LABELS = { all: 'All', cond: 'Conditions', gear: 'Gear', activity: 'Activity', trip: 'Trip', system: 'System' };
     var CAT_ICONS = { all: '▦', cond: '🌡️', gear: '🎒', activity: '🏔️', trip: '🧭', system: '⚙️' };
+
+    var PLUGIN_LABELS = {
+      'weather': 'Weather',
+      'history': 'History',
+      'lifetime': 'Lifetime Stats',
+      'inspiration': 'Inspiration',
+      'missionTips': 'Mission Tips',
+      'tripPrep': 'Trip Prep',
+      'tripQuick': 'Trip Quick',
+      'locations': 'Locations',
+      'celestial': 'Celestial',
+      'gearInventory': 'Gear Inventory',
+      'sponsorslideshow': 'Sponsor Slider',
+      'map': 'Map',
+      'tripSummary': 'Trip Summary',
+      'statusChecklist': 'Status Checklist',
+      'system': 'System',
+    };
 
     // ── Module-level state (fixes closure staleness in bulk actions) ──
 
@@ -1295,6 +1526,9 @@
         if (field === 'category') {
           va = (CAT_LABELS[a.category] || a.category).toLowerCase();
           vb = (CAT_LABELS[b.category] || b.category).toLowerCase();
+        } else if (field === 'pluginId') {
+          va = (PLUGIN_LABELS[a.pluginId] || a.pluginId || '').toLowerCase();
+          vb = (PLUGIN_LABELS[b.pluginId] || b.pluginId || '').toLowerCase();
         } else {
           va = a.label.toLowerCase();
           vb = b.label.toLowerCase();
@@ -1321,6 +1555,8 @@
       var filter = (opts.filter || '').toLowerCase();
       var view = opts.view || _persistedView || 'grid';
       var activeCat = opts.category || _persistedCategory || 'all';
+      var groupBy = opts.groupBy || window._wgGroupBy || 'category';
+      window._wgGroupBy = groupBy;
       var categories = _buildCategories();
 
       // Filter
@@ -1348,9 +1584,9 @@
       if (filtered.length === 0) {
         itemsHtml = _buildEmptyState(activeCat, filter);
       } else if (view === 'table') {
-        itemsHtml = _buildTableView(filtered, visState, placeState, activeCat);
+        itemsHtml = _buildTableView(filtered, visState, placeState, activeCat, groupBy);
       } else {
-        itemsHtml = _buildGridView(filtered, visState, placeState, activeCat);
+        itemsHtml = _buildGridView(filtered, visState, placeState, activeCat, groupBy);
       }
 
       var visibleCount = WIDGETS.filter(function (w) { return !!visState[w.id]; }).length;
@@ -1364,6 +1600,11 @@
         + '<input type="text" class="wg-search" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
         + '</div>'
         + '<div class="wg-actions">'
+        + '<select id="wg-group-by" style="height:36px;padding:0 12px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--glass,rgba(15,23,42,0.85));color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;font-family:inherit;box-sizing:border-box;">'
+        + '<option value="category">Group: Category</option>'
+        + '<option value="plugin">Group: Plugin</option>'
+        + '<option value="none">Group: None</option>'
+        + '</select>'
         + '<button type="button" class="wg-btn wg-btn-primary" id="wg-show-all" title="Show all widgets">👁 Show All</button>'
         + '<button type="button" class="wg-btn wg-btn-danger" id="wg-hide-all" title="Hide all widgets">🙈 Hide All</button>'
         + '<button type="button" class="wg-btn" id="wg-reset" title="Reset to defaults">↩ Reset</button>'
@@ -1372,13 +1613,13 @@
         + '</div>'
         // ── Categories ──
         + '<div class="wg-categories" id="wg-categories">' + catChipsHtml + '</div>'
-        // ── Body (flex: gallery main + preview sidebar) ──
-        + '<div class="wg-body">'
-        + '<div class="wg-body-main">'
-        + (view === 'table' ? itemsHtml : '<div class="wg-grid" id="wg-grid">' + itemsHtml + '</div>')
-        + '</div>'
-        + _buildPreviewSidebar()
-        + '</div>'
+      // ── Body (flex: gallery main + preview overlay) ──
+      + '<div class="wg-body">'
+      + '<div class="wg-body-main">'
+      + (view === 'table' ? itemsHtml : '<div class="wg-grid" id="wg-grid">' + itemsHtml + '</div>')
+      + '</div>'
+      + '</div>'
+      + _buildPreviewOverlay()
         // ── Footer ──
         + '<div class="wg-footer">'
         + '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + WIDGETS.length + ' visible</span>'
@@ -1392,23 +1633,34 @@
 
     // ── Grid view builder (grouped by category) ────────────────────
 
-    function _buildGridView(widgets, visState, placeState, activeCat) {
+    function _buildGridView(widgets, visState, placeState, activeCat, groupBy) {
       // When a specific category is active, no grouping needed
       if (activeCat !== 'all') {
         return _buildGridCards(widgets, visState, placeState);
       }
-
-      // Group by category
       var groups = [];
       var groupMap = {};
-      widgets.forEach(function (w) {
-        var cat = w.category;
-        if (!groupMap[cat]) {
-          groupMap[cat] = { cat: cat, label: CAT_LABELS[cat] || cat, icon: CAT_ICONS[cat] || '▦', widgets: [] };
-          groups.push(groupMap[cat]);
-        }
-        groupMap[cat].widgets.push(w);
-      });
+
+      if (groupBy === 'plugin') {
+        widgets.forEach(function (w) {
+          var key = w.pluginId || 'standalone';
+          var label = PLUGIN_LABELS[key] || (key.charAt(0).toUpperCase() + key.slice(1));
+          if (!groupMap[key]) {
+            groupMap[key] = { cat: key, label: '🔌 ' + label, icon: '🔌', widgets: [] };
+            groups.push(groupMap[key]);
+          }
+          groupMap[key].widgets.push(w);
+        });
+      } else {
+        widgets.forEach(function (w) {
+          var cat = w.category;
+          if (!groupMap[cat]) {
+            groupMap[cat] = { cat: cat, label: CAT_LABELS[cat] || cat, icon: CAT_ICONS[cat] || '▦', widgets: [] };
+            groups.push(groupMap[cat]);
+          }
+          groupMap[cat].widgets.push(w);
+        });
+      }
 
       var html = '';
       groups.forEach(function (grp) {
@@ -1435,7 +1687,7 @@
         var typeCls = w.type === 'grid' ? 'wg-type-grid' : 'wg-type-floating';
         var typeLabel = w.type === 'grid' ? 'grid' : 'float';
 
-        return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="animation-delay:' + (i * 40) + 'ms">'
+        return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 40) + 'ms">'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="background:' + w.accent + '15;color:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
@@ -1448,7 +1700,6 @@
           + '</div>'
           + '<div class="wg-placement" data-placement-group="' + w.id + '">'
           + _buildPlaceOpts(w.id, place)
-          + '<button type="button" class="wg-inspect-btn" data-inspect="' + w.id + '" title="Inspect widget details" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);cursor:pointer;margin-left:4px;white-space:nowrap;">🔍 Inspect</button>'
           + '</div>'
           + '</div>';
       }).join('');
@@ -1457,48 +1708,71 @@
     // ── Table view builder (grouped by category, sortable) ────────
 
     function _buildTableView(widgets, visState, placeState, activeCat) {
-      var nameArrow = '', catArrow = '';
+      var nameArrow = '', catArrow = '', pluginArrow = '';
       if (_sortField === 'name') nameArrow = _sortDir === 'asc' ? ' ▲' : ' ▼';
       if (_sortField === 'category') catArrow = _sortDir === 'asc' ? ' ▲' : ' ▼';
+
+      var groupBy = window._wgGroupBy || 'category';
+      var showPluginCol = true;
+      var showSizeCol = true;
 
       // When a specific category is active, don't group (already filtered to one cat)
       if (activeCat !== 'all') {
         return '<table class="wg-table"><thead><tr>'
           + '<th style="width:36px"></th>'
           + '<th class="wg-sortable' + (_sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
-          + '<th class="wg-sortable' + (_sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">Category<span class="wg-sort-arrow">' + catArrow + '</span></th>'
+          + (showPluginCol ? '<th class="wg-sortable' + (_sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
+          + '<th>Category</th>'
+          + (showSizeCol ? '<th>Size</th>' : '')
           + '<th>Show when</th><th style="width:50px">On</th>'
           + '</tr></thead><tbody>' + _buildTableRows(widgets, visState, placeState) + '</tbody></table>';
       }
 
-      // Group by category
       var groups = [];
       var groupMap = {};
-      widgets.forEach(function (w) {
-        var cat = w.category;
-        if (!groupMap[cat]) {
-          groupMap[cat] = { cat: cat, label: CAT_LABELS[cat] || cat, icon: CAT_ICONS[cat] || '▦', widgets: [] };
-          groups.push(groupMap[cat]);
-        }
-        groupMap[cat].widgets.push(w);
-      });
+
+      if (groupBy === 'plugin') {
+        widgets.forEach(function (w) {
+          var key = w.pluginId || 'standalone';
+          var label = PLUGIN_LABELS[key] || (key.charAt(0).toUpperCase() + key.slice(1));
+          if (!groupMap[key]) {
+            groupMap[key] = { cat: key, label: '🔌 ' + label, icon: '🔌', widgets: [] };
+            groups.push(groupMap[key]);
+          }
+          groupMap[key].widgets.push(w);
+        });
+      } else {
+        widgets.forEach(function (w) {
+          var cat = w.category;
+          if (!groupMap[cat]) {
+            groupMap[cat] = { cat: cat, label: CAT_LABELS[cat] || cat, icon: CAT_ICONS[cat] || '▦', widgets: [] };
+            groups.push(groupMap[cat]);
+          }
+          groupMap[cat].widgets.push(w);
+        });
+      }
 
       var html = '<table class="wg-table"><thead><tr>'
         + '<th style="width:36px"></th>'
         + '<th class="wg-sortable' + (_sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
+        + (showPluginCol ? '<th class="wg-sortable' + (_sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
         + '<th class="wg-sortable' + (_sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">Category<span class="wg-sort-arrow">' + catArrow + '</span></th>'
+        + (showSizeCol ? '<th>Size</th>' : '')
         + '<th>Show when</th><th style="width:50px">On</th>'
         + '</tr></thead><tbody>';
 
+      var rowCls = groupBy !== 'category' && activeCat === 'all' ? ' wg-plugin-group-row' : ' wg-group-row';
       groups.forEach(function (grp) {
-        html += '<tr class="wg-group-head" data-group="' + grp.cat + '">'
-          + '<td colspan="5">'
-          + '<span class="wg-group-ico">' + grp.icon + '</span>'
-          + '<span class="wg-group-label">' + grp.label + '</span>'
-          + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
-          + '<span class="wg-group-chevron">▾</span>'
-          + '</td></tr>';
-        html += _buildTableRows(grp.widgets, visState, placeState, ' wg-group-row', grp.cat);
+        if (groupBy !== 'category' || activeCat === 'all') {
+          html += '<tr class="wg-group-head' + (groupBy === 'plugin' ? ' wg-plugin-group-head' : '') + '" data-group="' + grp.cat + '">'
+            + '<td colspan="' + (5 + (showPluginCol ? 1 : 0) + (showSizeCol ? 1 : 0)) + '">'
+            + '<span class="wg-group-ico">' + grp.icon + '</span>'
+            + '<span class="wg-plugin-group-label wg-group-label">' + grp.label + '</span>'
+            + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
+            + '<span class="wg-group-chevron">▾</span>'
+            + '</td></tr>';
+        }
+        html += _buildTableRows(grp.widgets, visState, placeState, rowCls, grp.cat);
       });
 
       html += '</tbody></table>';
@@ -1509,10 +1783,15 @@
       return widgets.map(function (w) {
         var on = !!visState[w.id];
         var place = placeState[w.id];
+        var pluginLabel = PLUGIN_LABELS[w.pluginId] || (w.pluginId ? w.pluginId.charAt(0).toUpperCase() + w.pluginId.slice(1) : '—');
+        var sizeLabel = w.type === 'grid' ? 'Full' : 'Mini';
+        var sizeCls = w.type === 'grid' ? 'wg-size-full' : 'wg-size-mini';
         return '<tr data-widget-id="' + w.id + '"' + (rowCls ? ' class="' + rowCls.trim() + '"' : '') + (groupCat ? ' data-group="' + groupCat + '"' : '') + '>'
           + '<td class="wg-td-icon" style="color:' + w.accent + '">' + w.icon + '</td>'
           + '<td class="wg-td-name">' + w.label + '</td>'
+          + '<td><span style="font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600;">' + _escHtml(pluginLabel) + '</span></td>'
           + '<td><span class="wg-td-cat">' + (CAT_LABELS[w.category] || w.category) + '</span></td>'
+          + '<td><span class="wg-size-badge ' + sizeCls + '">' + sizeLabel + '</span></td>'
           + '<td><div class="wg-placement" data-placement-group="' + w.id + '" style="margin:0;padding:0;border:0;gap:2px">' + _buildPlaceOpts(w.id, place) + '</div></td>'
           + '<td>'
           + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + '" role="switch" aria-checked="' + on + '">'
@@ -1560,83 +1839,114 @@
         + '<button type="button" class="wg-place-opt' + (wOn ? ' wg-place-active' : '') + '" data-place="workspace" data-widget="' + widgetId + '" title="Show on active trip workspace">🗺️ Work</button>';
     }
 
-    // ── Preview sidebar ────────────────────────────────────────────
+    // ── Preview overlay modal ──────────────────────────────────────
 
-    var _previewTimer = null;
+    var _previewOverlayEl = null;
     var _pinnedWidget = null;
 
-    function _buildPreviewSidebar() {
-      return '<div class="wg-preview wg-preview-loading" id="wg-preview">'
-        + '<div class="wg-preview-placeholder">'
-        + '<div class="ph-icon">👆</div>'
-        + '<div class="ph-text">Hover or click a widget to preview it here</div>'
-        + '</div>'
-        + '<div class="wg-preview-content" id="wg-preview-content"></div>'
-        + '</div>';
+    function _buildPreviewOverlay() {
+      if (!_previewOverlayEl) {
+        _previewOverlayEl = document.createElement('div');
+        _previewOverlayEl.className = 'wg-preview-overlay';
+        _previewOverlayEl.setAttribute('role', 'dialog');
+        _previewOverlayEl.setAttribute('aria-label', 'Widget preview');
+        _previewOverlayEl.innerHTML = '<div class="wg-preview-modal" style="position:relative;">'
+          + '<button type="button" class="wg-preview-modal-close" aria-label="Close preview">✕</button>'
+          + '<div class="wg-preview-modal-header">'
+          + '<div class="wg-preview-modal-icon" id="wg-pv-modal-icon"></div>'
+          + '<div>'
+          + '<div class="wg-preview-modal-title" id="wg-pv-modal-title"></div>'
+          + '<div class="wg-preview-modal-meta" id="wg-pv-modal-meta"></div>'
+          + '</div>'
+          + '</div>'
+          + '<div class="wg-preview-modal-body" id="wg-pv-modal-body"></div>'
+          + '<div class="wg-preview-modal-hint" id="wg-pv-modal-hint"></div>'
+          + '</div>';
+        document.body.appendChild(_previewOverlayEl);
+
+        _previewOverlayEl.addEventListener('click', function (e) {
+          if (e.target === _previewOverlayEl) _closePreviewModal();
+        });
+        _previewOverlayEl.querySelector('.wg-preview-modal-close').addEventListener('click', function () {
+          _closePreviewModal();
+        });
+      }
+      return _previewOverlayEl;
     }
 
-    /** Populate the preview sidebar with a realistic mini-render of the widget. */
-    function _renderPreview(container, widget) {
-      var panel = container.querySelector('#wg-preview');
-      var content = container.querySelector('#wg-preview-content');
-      if (!panel || !content) return;
+    function _openPreviewModal(widget) {
+      if (!widget || !_previewOverlayEl) return;
+      var icon = _previewOverlayEl.querySelector('#wg-pv-modal-icon');
+      var title = _previewOverlayEl.querySelector('#wg-pv-modal-title');
+      var meta = _previewOverlayEl.querySelector('#wg-pv-modal-meta');
+      var body = _previewOverlayEl.querySelector('#wg-pv-modal-body');
+      var hint = _previewOverlayEl.querySelector('#wg-pv-modal-hint');
 
-      if (!widget) {
-        _clearPreview(container);
-        return;
-      }
+      if (icon) icon.style.background = widget.accent + '15';
+      if (icon) icon.style.color = widget.accent;
+      if (icon) icon.textContent = widget.icon;
+      if (title) title.textContent = widget.label;
 
-      var place = _loadPlace()[widget.id] || { dashboard: true, workspace: false };
+      var pluginLabel = PLUGIN_LABELS[widget.pluginId] || (widget.pluginId ? widget.pluginId.charAt(0).toUpperCase() + widget.pluginId.slice(1) : 'Standalone');
+      if (meta) meta.textContent = (CAT_LABELS[widget.category] || widget.category) + ' · ' + pluginLabel + ' · ' + widget.type;
+
+      var bodyHtml = _buildRealisticPreview(widget);
+      if (body) body.innerHTML = bodyHtml;
+
       var vis = _loadVis()[widget.id];
-      var catLabel = CAT_LABELS[widget.category] || widget.category;
+      var place = _loadPlace()[widget.id] || { dashboard: true, workspace: false };
       var placeHint = [];
       if (place.dashboard) placeHint.push('Dashboard');
       if (place.workspace) placeHint.push('Workspace');
       if (!placeHint.length) placeHint.push('Hidden');
+      if (hint) hint.textContent = (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden');
 
-      // Build realistic mini-content based on widget type.
-      var bodyHtml = _buildRealisticPreview(widget, vis, catLabel);
-
-      content.innerHTML =
-        '<div class="wg-preview-hero">'
-        + '<div class="wg-preview-icon" style="background:' + widget.accent + '15;color:' + widget.accent + '">' + widget.icon + '</div>'
-        + '<div class="wg-preview-name">' + widget.label + '</div>'
-        + '<span class="wg-preview-cat">' + catLabel + '</span>'
-        + '</div>'
-        + bodyHtml
-        + '<div class="wg-preview-hint">' + (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden') + '</div>';
-
-      panel.classList.remove('wg-preview-loading');
-      panel.classList.add('wg-preview-ready', 'wg-preview-active');
+      _previewOverlayEl.classList.add('active');
     }
 
-    /** Build a realistic mini-render based on widget type/category. */
-    function _buildRealisticPreview(w, vis, catLabel) {
-      // ── Conditions-type widgets ──
+    function _closePreviewModal() {
+      if (_previewOverlayEl) _previewOverlayEl.classList.remove('active');
+      _pinnedWidget = null;
+    }
+
+    function _togglePreviewModal(container, widgetId) {
+      var w = WIDGETS.find(function (d) { return d.id === widgetId; });
+      if (!w) return;
+      if (_pinnedWidget === widgetId && _previewOverlayEl && _previewOverlayEl.classList.contains('active')) {
+        _closePreviewModal();
+      } else {
+        _pinnedWidget = widgetId;
+        _openPreviewModal(w);
+      }
+    }
+
+    /** Build a realistic mini-render based on widget data. */
+    function _buildRealisticPreview(w) {
+      // ── Per-widget dummy data previews (I1) ──
+      var preview = _WIDGET_PREVIEWS[w.id];
+      if (preview) return preview(w);
+
+      // ── Fallback by category ──
       if (w.category === 'cond' || w.id.indexOf('weather') >= 0 || w.id.indexOf('lunar') >= 0 || w.id.indexOf('astro') >= 0) {
         return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' —°C</div>'
+          + '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' 22°C</div>'
           + '<div class="wg-pv-grid">'
-          + '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">-- km/h</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">-- mm</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">UV</span><span class="v">--</span></div>'
-          + '<div class="wg-pv-cell"><span class="k">Sun</span><span class="v">--:--</span></div>'
-          + '</div>'
-          + '<div class="wg-pv-desc">' + _escHtml(w.desc) + '</div>'
-          + '</div>';
+          + '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">12 km/h</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">5%</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">UV</span><span class="v">3</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Humidity</span><span class="v">45%</span></div>'
+          + '</div></div>';
       }
 
-      // ── Stats-type widgets ──
       if (w.category === 'gear' || w.id.indexOf('stats') >= 0 || w.id.indexOf('lifetime') >= 0) {
         return '<div class="wg-pv-real">'
-          + '<div class="wg-pv-stat-row"><span class="l">Distance</span><span class="v" style="color:' + w.accent + '">0 km</span></div>'
-          + '<div class="wg-pv-stat-row"><span class="l">Elevation</span><span class="v" style="color:' + w.accent + '">0 m</span></div>'
-          + '<div class="wg-pv-stat-row"><span class="l">Longest</span><span class="v" style="color:' + w.accent + '">-- km</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Distance</span><span class="v" style="color:' + w.accent + '">1,247 km</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Elevation</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Trips</span><span class="v" style="color:' + w.accent + '">42</span></div>'
           + '<div class="wg-pv-desc" style="margin-top:8px">' + _escHtml(w.desc) + '</div>'
           + '</div>';
       }
 
-      // ── Trip Prep / Trip Quick ──
       if (w.id.indexOf('trip-prep') >= 0 || w.id.indexOf('trip-quick') >= 0) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:60%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">60%</span></div>'
@@ -1648,7 +1958,6 @@
           + '</div>';
       }
 
-      // ── Inspiration & discovery widgets ──
       if (w.id.indexOf('inspiration') >= 0 || w.id.indexOf('discovery') >= 0) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
@@ -1660,7 +1969,6 @@
           + '</div>';
       }
 
-      // ── Rotor / carousel widgets ──
       if (w.id.indexOf('rotor') >= 0 || w.id.indexOf('slideshow') >= 0 || w.id.indexOf('sponsor') >= 0) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-carousel">'
@@ -1671,7 +1979,6 @@
           + '</div>';
       }
 
-      // ── Activity / trip / history widgets ──
       if (w.category === 'activity' || w.id.indexOf('history') >= 0 || w.id.indexOf('adventure') >= 0) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-activity">'
@@ -1682,7 +1989,7 @@
           + '</div>';
       }
 
-      // ── Default: realistic card with accent & content lines ──
+      // Default
       return '<div class="wg-pv-real">'
         + '<div class="wg-pv-card" style="border-left:3px solid ' + w.accent + ';background:' + w.accent + '08">'
         + '<span class="line w" style="width:70%"></span>'
@@ -1693,47 +2000,87 @@
         + '</div>';
     }
 
-    /** Clear the preview sidebar back to placeholder. */
-    function _clearPreview(container) {
-      var panel = container.querySelector('#wg-preview');
-      if (!panel) return;
-      panel.classList.remove('wg-preview-ready', 'wg-preview-active');
-      panel.classList.add('wg-preview-loading');
-    }
-
-    /** Handle hover on a widget card/row — debounced preview render. */
-    function _onWidgetHover(container, widgetId) {
-      if (_pinnedWidget) return; // don't override a pinned preview
-      clearTimeout(_previewTimer);
-      _previewTimer = setTimeout(function () {
-        var w = WIDGETS.find(function (d) { return d.id === widgetId; });
-        _renderPreview(container, w || null);
-      }, 280);
-    }
-
-    /** Handle mouse leave — clear preview unless pinned. */
-    function _onWidgetLeave(container) {
-      clearTimeout(_previewTimer);
-      if (!_pinnedWidget) {
-        _previewTimer = setTimeout(function () {
-          _clearPreview(container);
-        }, 120);
-      }
-    }
-
-    /** Handle click — pin/unpin a widget preview. */
-    function _onWidgetClick(container, widgetId) {
-      clearTimeout(_previewTimer);
-      if (_pinnedWidget === widgetId) {
-        // Unpin
-        _pinnedWidget = null;
-        _clearPreview(container);
-      } else {
-        _pinnedWidget = widgetId;
-        var w = WIDGETS.find(function (d) { return d.id === widgetId; });
-        _renderPreview(container, w || null);
-      }
-    }
+    // Per-widget preview renderers (I1)
+    var _WIDGET_PREVIEWS = {
+      'slot-conditions': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' 22°C</div>'
+          + '<div class="wg-pv-grid">'
+          + '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">12 km/h</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">5%</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">UV</span><span class="v">3</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Humidity</span><span class="v">45%</span></div>'
+          + '</div></div>';
+      },
+      'slot-stats': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-stat-row"><span class="l">Distance</span><span class="v" style="color:' + w.accent + '">1,247 km</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Elevation</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Trips</span><span class="v" style="color:' + w.accent + '">42</span></div>'
+          + '</div>';
+      },
+      'slot-gear-checklist': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:66%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">8 / 12</span></div>'
+          + '<div class="wg-pv-desc" style="margin-top:6px">Base weight: 2.4 kg</div>'
+          + '</div>';
+      },
+      'slot-inspiration': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-hero-card" style="background:linear-gradient(135deg,' + w.accent + '15 0%,' + w.accent + '05 100%);border:1px solid ' + w.accent + '22">'
+          + '<span class="tag" style="color:' + w.accent + '">FEATURED</span>'
+          + '<span class="title">Pacific Crest Trail</span>'
+          + '<span class="sub">Section J — 180 km</span>'
+          + '</div></div>';
+      },
+      'slot-history': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-activity">'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🏔️</span><span class="name">Sierra Nevada</span><span class="time">2d ago</span></div>'
+          + '<div class="item"><span class="ico" style="color:' + w.accent + '">🥾</span><span class="name">PCT Section J</span><span class="time">5d ago</span></div>'
+          + '</div></div>';
+      },
+      'slot-trip-prep': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:60%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">60%</span></div>'
+          + '<div class="wg-pv-grid" style="grid-template-columns:1fr 1fr">'
+          + '<div class="wg-pv-cell"><span class="k">Days</span><span class="v">3 / 5</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Gear</span><span class="v">12 kg</span></div>'
+          + '</div></div>';
+      },
+      'slot-trip-quick': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div style="display:flex;gap:6px;flex-wrap:wrap;">'
+          + '<span style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;background:' + w.accent + '15;color:' + w.accent + ';border:1px solid ' + w.accent + '33">🧭 Navigate</span>'
+          + '<span style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;background:' + w.accent + '15;color:' + w.accent + ';border:1px solid ' + w.accent + '33">📝 Log</span>'
+          + '<span style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;background:' + w.accent + '15;color:' + w.accent + ';border:1px solid ' + w.accent + '33">📍 Pin</span>'
+          + '</div></div>';
+      },
+      'floating-weather-widget': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-temp" style="color:' + w.accent + '">' + w.icon + ' 19°C</div>'
+          + '<div class="wg-pv-grid">'
+          + '<div class="wg-pv-cell"><span class="k">Wind</span><span class="v">8 km/h</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Rain</span><span class="v">0%</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Sunrise</span><span class="v">06:12</span></div>'
+          + '<div class="wg-pv-cell"><span class="k">Sunset</span><span class="v">20:45</span></div>'
+          + '</div></div>';
+      },
+      'floating-lifetime-metrics': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-stat-row"><span class="l">Total Distance</span><span class="v" style="color:' + w.accent + '">1,247 km</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Elevation Gain</span><span class="v" style="color:' + w.accent + '">18,500 m</span></div>'
+          + '<div class="wg-pv-stat-row"><span class="l">Trips</span><span class="v" style="color:' + w.accent + '">42</span></div>'
+          + '</div>';
+      },
+      'sponsor-slideshow-widget': function (w) {
+        return '<div class="wg-pv-real">'
+          + '<div class="wg-pv-carousel">'
+          + '<div class="slide" style="background:' + w.accent + '10;border:1px solid ' + w.accent + '22"><span style="font-size:20px">' + w.icon + '</span></div>'
+          + '<div class="dots"><span class="dot active" style="background:' + w.accent + '"></span><span class="dot"></span><span class="dot"></span></div>'
+          + '</div></div>';
+      },
+    };
 
     // ── Event binding ───────────────────────────────────────────────
 
@@ -1807,47 +2154,34 @@
         });
       });
 
-      // ── Preview sidebar: hover + click on widget cards/rows ──
+      // ── Preview overlay: click on widget cards/rows opens modal ──
 
       container.querySelectorAll('.wg-card[data-widget-id]').forEach(function (card) {
         var widgetId = card.getAttribute('data-widget-id');
-        card.addEventListener('mouseenter', function () { _onWidgetHover(container, widgetId); });
-        card.addEventListener('mouseleave', function () { _onWidgetLeave(container); });
         card.addEventListener('click', function (e) {
-          // Don't pin when clicking toggle or placement buttons
+          // Don't open preview when clicking toggle or placement buttons
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-place-opt')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-place-opt') || e.target.closest('.wg-inspect-btn')) return;
           }
-          _onWidgetClick(container, widgetId);
+          _togglePreviewModal(container, widgetId);
         });
       });
 
       container.querySelectorAll('tr[data-widget-id]').forEach(function (row) {
         var widgetId = row.getAttribute('data-widget-id');
-        row.addEventListener('mouseenter', function () { _onWidgetHover(container, widgetId); });
-        row.addEventListener('mouseleave', function () { _onWidgetLeave(container); });
         row.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-place-opt')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-place-opt') || e.target.closest('.wg-inspect-btn')) return;
           }
-          _onWidgetClick(container, widgetId);
+          _togglePreviewModal(container, widgetId);
         });
       });
-
-      // Preview sidebar fades in after mount (slow-mount).
-      var panel = container.querySelector('#wg-preview');
-      if (panel) {
-        setTimeout(function () {
-          panel.classList.remove('wg-preview-loading');
-        }, 150);
-      }
 
       // Re-apply pinned widget preview after re-render (search, category
       // change, view toggle, bulk action rebuild the DOM).
       if (_pinnedWidget) {
         var pw = WIDGETS.find(function (d) { return d.id === _pinnedWidget; });
-        if (pw) _renderPreview(container, pw);
-        else _pinnedWidget = null; // widget no longer exists
+        if (!pw) _pinnedWidget = null; // widget no longer exists
       }
 
       // ── Bulk actions ──────────────────────────────────────────
@@ -1898,6 +2232,16 @@
           opts.view = opts.view === 'grid' ? 'table' : 'grid';
           _persistedView = opts.view;
           try { localStorage.setItem(VIEW_KEY, opts.view); } catch (_) { }
+          _render(container, opts);
+        });
+      }
+
+      // Group-by select
+      var groupBySelect = container.querySelector('#wg-group-by');
+      if (groupBySelect) {
+        groupBySelect.value = window._wgGroupBy || 'category';
+        groupBySelect.addEventListener('change', function () {
+          window._wgGroupBy = groupBySelect.value;
           _render(container, opts);
         });
       }
