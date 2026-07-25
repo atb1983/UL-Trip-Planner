@@ -277,10 +277,7 @@ function _historyPanelBuildBodyHtml(props) {
   }
   html += '</div></div>';
 
-  html += '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 40px);margin:14px 20px;'
-    + 'padding:12px;border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);'
-    + 'color:var(--accent,#06b6d4);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;" '
-    + 'id="hist-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Trip History</button>'
+  html += '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Trip History</button>'
     + '</div>';
 
   // ── Full-only view (expanded sheet) ──

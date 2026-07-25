@@ -187,6 +187,39 @@
     z-index: 1;
   }
 
+  .wg-search-clear {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    z-index: 1;
+    transition: all 0.15s;
+  }
+
+  .wg-search-clear:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-primary, #f8fafc);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.2));
+  }
+
+  .wg-search-clear:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
   .wg-actions {
     display: flex;
     gap: 8px;
@@ -209,7 +242,7 @@
     color: var(--text-secondary, #94a3b8);
     transition: all 0.15s;
     white-space: nowrap;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
@@ -264,7 +297,7 @@
     box-sizing: border-box;
     transition: all 0.15s;
     white-space: nowrap;
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     gap: 5px;
@@ -483,6 +516,39 @@
     background: rgba(255, 255, 255, 0.06);
   }
 
+  .wg-sec-chevron {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--accent, #06b6d4);
+    transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(6, 182, 212, 0.12);
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    flex-shrink: 0;
+    line-height: 1;
+  }
+
+  .wg-grid-section-head:hover .wg-sec-chevron {
+    background: rgba(6, 182, 212, 0.25);
+  }
+
+  .wg-grid-section.collapsed .wg-sec-chevron {
+    transform: rotate(-90deg);
+    color: var(--text-tertiary, #64748b);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .wg-grid-section.collapsed .wg-grid-section-cards {
+    display: none;
+  }
+
   .gs-ico {
     font-size: 15px;
     line-height: 1;
@@ -509,24 +575,6 @@
     min-width: 20px;
     text-align: center;
     flex-shrink: 0;
-  }
-
-  .gs-chevron {
-    font-size: 10px;
-    color: var(--text-tertiary, #64748b);
-    opacity: 0.6;
-    transition: transform 0.2s;
-    flex-shrink: 0;
-    margin-left: 2px;
-    line-height: 1;
-  }
-
-  .wg-grid-section.collapsed .gs-chevron {
-    transform: rotate(-90deg);
-  }
-
-  .wg-grid-section.collapsed .wg-grid-section-cards {
-    display: none;
   }
 
   /* ── Grid view ─────────────────────────────────────────────────── */
@@ -879,18 +927,33 @@
     vertical-align: middle;
   }
 
-  .wg-group-head .wg-group-chevron {
-    display: inline-block;
-    margin-left: auto;
+  .wg-group-head .wg-sec-chevron {
     font-size: 11px;
-    transition: transform 0.2s;
-    opacity: 0.5;
+    font-weight: 800;
+    color: var(--accent, #06b6d4);
+    transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(6, 182, 212, 0.12);
+    border: 1px solid rgba(6, 182, 212, 0.3);
     vertical-align: middle;
-    float: right;
+    line-height: 1;
   }
 
-  .wg-group-head.collapsed .wg-group-chevron {
+  .wg-group-head:hover .wg-sec-chevron {
+    background: rgba(6, 182, 212, 0.25);
+  }
+
+  .wg-group-head.collapsed .wg-sec-chevron {
     transform: rotate(-90deg);
+    color: var(--text-tertiary, #64748b);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
   }
 
   .wg-group-row.hidden {
@@ -1424,6 +1487,40 @@
       'system': 'System',
     };
 
+    var PLUGIN_ICONS = {
+      'system': '🔧',
+      'weather': '🌤️',
+      'celestial': '🔭',
+      'lunar': '🌙',
+      'sky': '🌌',
+      'geolocation': '📍',
+      'locations': '🌟',
+      'map': '🗺️',
+      'gearInventory': '📦',
+      'logicManager': '⚡',
+      'mock': '🧪',
+      'insights': '🛡️',
+      'inspiration': '🚀',
+      'tips': '💡',
+      'pitch': '🏕️',
+      'adventureTeam': '👥',
+      'activities': '🏃‍♂️',
+      'nutrition': '🍎',
+      'lifetime': '📊',
+      'lastAdventure': '🏔️',
+      'history': '📜',
+      'network': '📡',
+      'notifications': '🔔',
+      'sponsorslideshow': '💎',
+      'missionTips': '💡',
+      'tripPrep': '🗺️',
+      'tripQuick': '⚡',
+      'donate': '☕',
+      'statusBar': '📶',
+      'ultralight': '🪶',
+      'trends': '📈',
+    };
+
     // ── Module-level state (fixes closure staleness in bulk actions) ──
 
     /** Load visibility from localStorage with widget defaults. */
@@ -1438,6 +1535,14 @@
 
     function _saveVis(state) {
       try { localStorage.setItem(VIS_KEY, JSON.stringify(state)); } catch (_) { }
+    }
+
+    function _scrollGalleryToTop(container) {
+      try {
+        var body = container.querySelector('.wg-body');
+        if (body) body.scrollTop = 0;
+        container.scrollTop = 0;
+      } catch (_) { }
     }
 
     // ── Soft-refresh helpers (DOM-only updates, no full re-render) ──
@@ -1652,10 +1757,11 @@
         + '<div class="wg-search-wrap">'
         + '<span class="wg-search-icon">🔍</span>'
         + '<input type="text" class="wg-search" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
+        + '<button type="button" class="wg-search-clear" id="wg-search-clear" aria-label="Clear search" style="display:none">✕</button>'
         + '</div>'
         + '<div class="wg-actions">'
-        + '<button type="button" class="wg-group-btn" id="wg-group-btn" title="Switch grouping">📂 Category</button>'
-        + '<button type="button" class="wg-btn wg-btn-view" id="wg-view-toggle" title="' + (view === 'grid' ? 'Switch to table view' : 'Switch to grid view') + '">' + (view === 'grid' ? '☰' : '⊞') + '</button>'
+        + '<button type="button" class="wg-group-btn" id="wg-group-btn" title="Switch grouping" aria-pressed="false">📂 Category</button>'
+        + '<button type="button" class="wg-btn wg-btn-view" id="wg-view-toggle" title="' + (view === 'grid' ? 'Switch to table view' : 'Switch to grid view') + '" aria-pressed="false">' + (view === 'grid' ? '☰' : '⊞') + '</button>'
         + '</div>'
         + '</div>'
         // ── Categories ──
@@ -1697,7 +1803,7 @@
           var key = w.pluginId || 'standalone';
           var label = PLUGIN_LABELS[key] || (key.charAt(0).toUpperCase() + key.slice(1));
           if (!groupMap[key]) {
-            groupMap[key] = { cat: key, label: label, icon: '🔌', widgets: [] };
+            groupMap[key] = { cat: key, label: label, icon: PLUGIN_ICONS[key] || '🔌', widgets: [] };
             groups.push(groupMap[key]);
           }
           groupMap[key].widgets.push(w);
@@ -1713,15 +1819,15 @@
         });
       }
 
-      var html = '';
+        var html = '';
       groups.forEach(function (grp) {
-        var collapsed = _collapsedGroups[grp.cat];
+        var collapsed = !!_collapsedGroups[grp.cat];
         html += '<div class="wg-grid-section' + (collapsed ? ' collapsed' : '') + '" data-grid-group="' + grp.cat + '">'
           + '<div class="wg-grid-section-head" data-grid-group-head="' + grp.cat + '">'
           + '<span class="gs-ico">' + grp.icon + '</span>'
           + '<span class="gs-label">' + grp.label + '</span>'
           + '<span class="gs-cnt">' + grp.widgets.length + '</span>'
-          + '<span class="gs-chevron">▾</span>'
+          + '<span class="wg-sec-chevron" aria-hidden="true">▾</span>'
           + '</div>'
           + '<div class="wg-grid-section-cards">'
           + _buildGridCards(grp.widgets, visState)
@@ -1779,7 +1885,7 @@
           var key = w.pluginId || 'standalone';
           var label = PLUGIN_LABELS[key] || (key.charAt(0).toUpperCase() + key.slice(1));
           if (!groupMap[key]) {
-            groupMap[key] = { cat: key, label: label, icon: '🔌', widgets: [] };
+            groupMap[key] = { cat: key, label: label, icon: PLUGIN_ICONS[key] || '🔌', widgets: [] };
             groups.push(groupMap[key]);
           }
           groupMap[key].widgets.push(w);
@@ -1806,13 +1912,14 @@
       var rowCls = groupBy !== 'category' && activeCat === 'all' ? ' wg-plugin-group-row' : ' wg-group-row';
       var groupColspan = 4 + (showPluginCol ? 1 : 0);
       groups.forEach(function (grp) {
+        var collapsed = !!_collapsedGroups[grp.cat];
         if (groupBy !== 'category' || activeCat === 'all') {
-          html += '<tr class="wg-group-head' + (groupBy === 'plugin' ? ' wg-plugin-group-head' : '') + '" data-group="' + grp.cat + '">'
+            html += '<tr class="wg-group-head' + (groupBy === 'plugin' ? ' wg-plugin-group-head' : '') + '" data-group="' + grp.cat + '">'
             + '<td colspan="' + groupColspan + '">'
             + '<span class="wg-group-ico">' + grp.icon + '</span>'
             + '<span class="wg-plugin-group-label wg-group-label">' + grp.label + '</span>'
             + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
-            + '<span class="wg-group-chevron">▾</span>'
+            + '<span class="wg-sec-chevron" aria-hidden="true">▾</span>'
             + '</td></tr>';
         }
         html += _buildTableRows(grp.widgets, visState, rowCls, grp.cat);
@@ -2526,9 +2633,11 @@
     function _bindEvents(container, opts) {
       // Search
       var searchEl = container.querySelector('#wg-search');
+      var searchClear = container.querySelector('#wg-search-clear');
       if (searchEl) {
         searchEl.addEventListener('input', function () {
           opts.filter = searchEl.value;
+          if (searchClear) searchClear.style.display = searchEl.value ? 'inline-flex' : 'none';
           clearTimeout(_searchTimer);
           _searchTimer = setTimeout(function () {
             _render(container, opts);
@@ -2541,6 +2650,14 @@
           }, 200);
         });
       }
+      if (searchClear) {
+        searchClear.addEventListener('click', function () {
+          opts.filter = '';
+          _render(container, opts);
+          var newSearch = container.querySelector('#wg-search');
+          if (newSearch) newSearch.focus();
+        });
+      }
 
       // Category chips
       container.querySelectorAll('.wg-cat-chip').forEach(function (chip) {
@@ -2549,6 +2666,7 @@
           _persistedCategory = opts.category;
           try { localStorage.setItem(CATEGORY_KEY, opts.category); } catch (_) { }
           _render(container, opts);
+          _scrollGalleryToTop(container);
         });
       });
 
@@ -2560,6 +2678,7 @@
           _persistedCategory = 'all';
           try { localStorage.setItem(CATEGORY_KEY, 'all'); } catch (_) { }
           _render(container, opts);
+          _scrollGalleryToTop(container);
         });
       }
 
@@ -2709,11 +2828,13 @@
       // Grid/table toggle
       var viewToggle = container.querySelector('#wg-view-toggle');
       if (viewToggle) {
+        viewToggle.setAttribute('aria-pressed', view === 'table' ? 'true' : 'false');
         viewToggle.addEventListener('click', function () {
           opts.view = opts.view === 'grid' ? 'table' : 'grid';
           _persistedView = opts.view;
           try { localStorage.setItem(VIEW_KEY, opts.view); } catch (_) { }
           _render(container, opts);
+          _scrollGalleryToTop(container);
         });
       }
 
@@ -2721,8 +2842,9 @@
       var groupBtn = container.querySelector('#wg-group-btn');
       if (groupBtn) {
         var modes = ['category', 'plugin', 'none'];
-        var glabels = { category: '📂 Cat', plugin: '🔌 Plugin', none: '⊟ Off' };
-        groupBtn.textContent = glabels[window._wgGroupBy || 'category'] || '📂 Cat';
+        var glabels = { category: '📂 Category', plugin: '🔌 Plugin', none: '⊟ Off' };
+        groupBtn.textContent = glabels[window._wgGroupBy || 'category'] || '📂 Category';
+        groupBtn.setAttribute('aria-pressed', window._wgGroupBy !== 'category' ? 'true' : 'false');
         groupBtn.addEventListener('click', function () {
           var cur = window._wgGroupBy || 'category';
           var idx = modes.indexOf(cur);
@@ -2730,7 +2852,9 @@
           var next = modes[(idx + 1) % modes.length];
           window._wgGroupBy = next;
           groupBtn.textContent = glabels[next];
+          groupBtn.setAttribute('aria-pressed', next !== 'category' ? 'true' : 'false');
           _render(container, opts);
+          _scrollGalleryToTop(container);
         });
       }
 
@@ -2767,6 +2891,10 @@
           _collapsedGroups[groupCat] = section && section.classList.contains('collapsed');
           _saveCollapsePref();
         });
+        if (_collapsedGroups[groupCat]) {
+          var section = head.closest('.wg-grid-section');
+          if (section) section.classList.add('collapsed');
+        }
       });
 
       _applyCollapsedState(container);
@@ -2794,6 +2922,10 @@
         if (!_collapsedGroups[groupCat]) return;
         var rows = container.querySelectorAll('[data-group="' + groupCat + '"]');
         rows.forEach(function (row) { row.classList.add('hidden'); });
+        var head = container.querySelector('.wg-group-head[data-group="' + groupCat + '"]');
+        if (head) head.classList.add('collapsed');
+        var section = container.querySelector('.wg-grid-section[data-grid-group="' + groupCat + '"]');
+        if (section) section.classList.add('collapsed');
       });
     }
 

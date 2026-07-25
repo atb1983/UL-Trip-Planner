@@ -220,10 +220,7 @@
     }
 
     // CTA
-    html += '<button type="button" style="display:block;width:calc(100% - 40px);margin:12px 20px;'
-      + 'padding:10px;border:1px solid rgba(6,182,212,.3);border-radius:var(--radius-sm,8px);background:rgba(6,182,212,.08);'
-      + 'color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;text-align:center;font-family:inherit;" '
-      + 'id="gear-closet-panel-open-full">Open Full Gear Closet</button>'
+html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Gear Closet</button>'
       + '</div>';
 
     // ── Full-only view ──

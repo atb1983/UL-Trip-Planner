@@ -216,7 +216,7 @@ var WIDGET_PANEL_ID = 'widgets';
     }
     html += '</div></div>';
 
-    html += '<button type="button" class="wp-cta-open" id="widget-panel-open-full">'
+    html += '<button type="button" class="panel-open-full-btn" id="widget-panel-open-full">'
       + '<span style="font-size:15px">⛶</span> Open Full Widget Gallery (' + totalCount + ')'
       + '</button>'
       + '</div>';

@@ -101,7 +101,7 @@ function globalDraw(r, targetTab = 'briefing') { // Global function
     const notifPrefs = (typeof window.globalGetNotificationPrefs === 'function') ? window.globalGetNotificationPrefs() : { celestialNearby: true };
     const isCelestialNotifEnabled = isPro && (notifPrefs.celestialNearby ?? true);
     if (isCelestialNotifEnabled && r.weather?.coord && window.NotificationCenter && window.API?.rpc) {
-      window.API.rpc('getFavoritePlaces', null, null, 'title')
+      window.cachedRpc('getFavoritePlaces', null, null, 'title', { ttl: 21600 })
         .then(places => {
           if (!places || !Array.isArray(places)) return;
           const lat1 = r.weather.coord.lat;

@@ -337,7 +337,7 @@
     html += '</div>';
 
     // CTA
-    html += '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 24px);margin:0 12px 12px;padding:8px;border:1px solid rgba(6,182,212,0.3);border-radius:6px;background:rgba(6,182,212,0.08);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;transition:all 0.15s;" id="crew-panel-open-full"><span style="font-size:12px">⛶</span> Open Crew Manager</button>';
+    html += '<button type="button" class="panel-open-full-btn" id="crew-panel-open-full"><span style="font-size:15px">⛶</span> Open Crew Manager</button>';
 
     // ── Full-only view ──
     html += '<div class="sheet-full-only" style="padding:16px;font-family:\'Inter\',sans-serif;">';

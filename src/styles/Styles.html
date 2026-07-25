@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-25T09:37:54.562Z
+  Generated: 2026-07-25T11:11:41.885Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -700,6 +700,53 @@
     letter-spacing: 1px;
     cursor: pointer;
     width: 100%;
+  }
+
+  /* ── Canonical "Open Full" panel button ──────────────────────────────
+     Used by LunarForecastPanel, CelestialOutlookPanel, and any other
+     inspector-slot panel that exposes a full/detail view button.
+     Apply with: class="panel-open-full-btn" -- no extra inline styles needed.
+     Features: accent gradient, hover lift, cyan glow shadow, shine animation. */
+  .panel-open-full-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: calc(100% - 40px);
+    margin: 16px 20px;
+    padding: 14px;
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    border-radius: var(--radius-sm, 8px);
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.10), rgba(6, 182, 212, 0.05));
+    color: var(--accent, #06b6d4);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+  .panel-open-full-btn::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.15), transparent);
+    transition: left 0.5s;
+  }
+  .panel-open-full-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(6, 182, 212, 0.2);
+    border-color: rgba(6, 182, 212, 0.5);
+  }
+  .panel-open-full-btn:hover::before {
+    left: 100%;
+  }
+  .panel-open-full-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 </style>
 
@@ -4440,6 +4487,95 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     background: rgba(6, 182, 212, 0.1);
     border-color: rgba(6, 182, 212, 0.25);
     color: var(--accent, #06b6d4);
+}
+
+/* ── Inspiration widget ────────────────────────────────────────── */
+.insp-widget .insp-w-h {
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    margin-bottom: 0;
+}
+
+.insp-widget .insp-w-actions {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px;
+}
+
+.insp-widget .insp-hero {
+    margin: 0;
+    border-radius: 0;
+}
+
+.insp-widget .insp-content {
+    position: relative;
+    z-index: 1;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.insp-widget .insp-tag {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--accent, #06b6d4);
+    background: rgba(6, 182, 212, 0.12);
+    border: 1px solid rgba(6, 182, 212, 0.25);
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    align-self: flex-start;
+}
+
+.insp-widget .insp-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.2;
+    margin: 0;
+}
+
+.insp-widget .insp-sub {
+    font-size: 10.5px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.5;
+    margin: 0;
+}
+
+.insp-widget .insp-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm, 8px);
+    background: linear-gradient(135deg, #06b6d4, #0891b2);
+    border: none;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+    box-shadow: 0 2px 8px rgba(6, 182, 212, 0.25);
+    margin-top: 4px;
+}
+
+.insp-widget .insp-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.35);
+}
+
+.insp-widget .insp-cta:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
 }
 </style>
 

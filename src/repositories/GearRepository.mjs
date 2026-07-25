@@ -103,6 +103,26 @@ export default class GearRepository {
     this._cache.delete(key);
   }
 
+  /**
+   * Invalidate gear cache for one or all sheets. Called via the
+   * `invalidateGearCache` RPC after gear import/update to ensure
+   * the client-side gear cache is coherent with the server.
+   * @param {string} [sheetName] — optional sheet name to invalidate.
+   *        If omitted, all known gear sheets are invalidated.
+   * @returns {{ invalidated: boolean, sheets?: string[] }}
+   */
+  invalidateCache(sheetName) {
+    if (sheetName) {
+      this._cacheRemove(this._getCacheKey(sheetName));
+      return { invalidated: true, sheets: [sheetName] };
+    }
+    // Clear all known gear sheets
+    Object.values(SHEETS).forEach(function (s) {
+      this._cacheRemove(this._getCacheKey(s));
+    }, this);
+    return { invalidated: true, sheets: Object.values(SHEETS) };
+  }
+
   // ── Read primitives ─────────────────────────────────────────
   async _getValues(sheetName) {
     const cacheKey = this._getCacheKey(sheetName);

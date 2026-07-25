@@ -178,7 +178,7 @@
     }
 
     // ── CTA button ──
-    body += '<button type="button" class="gc-cta gc-cta-open" id="gc-open-btn" style="width:100%;padding:8px 14px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px;"><span data-i18n="dashboard.widget.gearCloset.cta">📦 Open Gear Closet</span></button>';
+    body += '<button type="button" class="panel-open-full-btn" id="gc-open-btn"><span data-i18n="dashboard.widget.gearCloset.cta">📦 Open Gear Closet</span></button>';
 
     return window.BaseWidget.container(h + body);
   }

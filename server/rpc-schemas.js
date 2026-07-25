@@ -75,6 +75,7 @@ const saveMultipleFavoritePlaces = z.tuple([z.array(looseObj)]);
 const getEnrichedRecentLocations = z.tuple([]);
 
 // Gear library
+const invalidateGearCache = z.tuple([z.string().optional()]);
 const getAllGearHtml = z.tuple([z.string(), z.string()]);
 const getGearLibraryFull = z.tuple([]);
 const seedCategoryServer = z.tuple([stringKey, z.array(z.any())]);
@@ -177,6 +178,7 @@ const rpcSchemas = {
   getEnrichedRecentLocations,
 
   // ── gear library ────────────────────────────────────────────────────
+  invalidateGearCache,
   getAllGearHtml,
   getGearLibraryFull,
   seedCategoryServer,
