@@ -714,3 +714,31 @@
   max-width: 400px;
   line-height: 1.5;
 }
+
+/* P5.9 — canvas-filters-bar wrapper added alongside the CANVAS_FILTERS_BAR_TEMPLATE
+   re-positioning (filters moved below the dashboard hero). Keeps the
+   filter pills on a single line and right-aligned under the hero. */
+.canvas-filters-bar {
+  display: flex;
+  flex-wrap: nowrap;          /* show filters + container on a single line */
+  justify-content: flex-end;  /* right-align under the dashboard hero */
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+/* P5.13 — Per the secondary-section "starts collapsed" default (DashboardView.mjs
+   #_loadDwCollapse), the JS loader sets `.collapsed` on #dw-secondary-wrap on
+   first visit. Without this rule the class toggle has no visual effect and the
+   widgets remain visible below the section header anyway. Mirrors the
+   dashboard-chip-toggle / caret chevron-rotation pattern above. */
+.dw-section.collapsed .dashboard-widget-grid { display: none; }
+.dw-section[aria-expanded="true"] .dw-chevron {
+  transform: rotate(0deg);
+  transition: transform 0.2s ease;
+}
+.dw-section[aria-expanded="false"] .dw-chevron,
+.dw-section.collapsed .dw-chevron {
+  transform: rotate(-90deg);
+  transition: transform 0.2s ease;
+}

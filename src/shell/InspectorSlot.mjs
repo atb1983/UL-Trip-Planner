@@ -313,6 +313,70 @@ export class InspectorSlot {
   }
 
   /**
+   * Self-registration helper used by sidecar .mjs panels (Celestial, Widgets,
+   * any future `src/panels/*.mjs`). The canonical pattern is:
+   *
+   *   globalRightInspector.registerIfReady('widgets', function () { return window.WidgetPanel; });
+   *
+   * Handles three concerns the sidecar files would otherwise reimplement:
+   *   1. Wait for `globalRightInspector` to be on `window` (load-order race
+   *      safe — the panels' IIFE-include order vs the InspectorSlot module
+   *      include order isn't guaranteed).
+   *   2. Idempotent: skip if a registration already covers this panelId.
+   *   3. `panelLoader()` may return null on first call (the panel IIFE that
+   *      assigns `window.WidgetPanel` may not have run yet). Resolves by
+   *      re-running the loader on the next DOMContentLoaded tick (or
+   *      synchronously if the document is already past the loading phase).
+   *
+   * @param {string} panelId
+   * @param {() => { mount: Function, ... } | null} [panelLoader] — lazy
+   *   panel-object resolver. Used when the panel object itself is attached
+   *   to `window` by another IIFE that may not have run yet.
+   */
+  registerIfReady(panelId, panelLoader) {
+    if (!panelId) return;
+    var self = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+    if (self !== this || typeof this.registerPanel !== 'function') {
+      // InspectorSlot not on window yet (load-order race). Schedule a retry
+      // on the next loading→interactive handoff if the document is still
+      // parsing; otherwise invoke immediately so we don't lose the tick.
+      if (typeof document === 'undefined') return;
+      var retrySelf = function () {
+        if (window.globalRightInspector && typeof window.globalRightInspector.registerIfReady === 'function') {
+          window.globalRightInspector.registerIfReady(panelId, panelLoader);
+        }
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', retrySelf);
+      } else {
+        retrySelf();
+      }
+      return;
+    }
+    // Idempotent guard: if some other path already registered, leave it.
+    if (typeof this.getPanel === 'function' && this.getPanel(panelId)) return;
+
+    var panel = typeof panelLoader === 'function' ? panelLoader() : panelLoader;
+    if (!panel || typeof panel.mount !== 'function') {
+      // Panel object not ready (e.g. `window.WidgetPanel` not yet assigned).
+      // Re-run the loader on the next tick.
+      if (typeof document === 'undefined') return;
+      var retryPanel = function () {
+        if (window.globalRightInspector && typeof window.globalRightInspector.registerIfReady === 'function') {
+          window.globalRightInspector.registerIfReady(panelId, panelLoader);
+        }
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', retryPanel);
+      } else {
+        retryPanel();
+      }
+      return;
+    }
+    this.registerPanel(panelId, panel);
+  }
+
+  /**
    * Open a registered panel as a NESTED sub-panel OVER the currently-mounted
    * inspector sheet (e.g. Preferences). The inspector slot only holds one
    * primary sheet at a time, so this renders the panel into a second, stacked
@@ -503,4 +567,27 @@ if (typeof window !== 'undefined') {
       });
     } catch (_) { /* best-effort */ }
   };
+
+  // P5.12 — Drain the pending-registration queue. Sidecar panels
+  // (src/panels/WidgetPanel.mjs, CelestialOutlookPanel.mjs, any future
+  // src/panels/*.mjs) append {id, loader} into window.__pendingRegistrations
+  // whenever they evaluate BEFORE InspectorSlot is on window — typical
+  // when both files load as separate <script type="module"> whose
+  // evaluation order isn't guaranteed (no DOMContentLoaded retry trigger
+  // is then available). This block drains the queue as soon as
+  // InspectorSlot is live. Sidecar `_wgTryRegister`/`_celTryRegister`
+  // push their entries to the same queue; registerIfReady is internally
+  // idempotent against repeats so draining once is enough.
+  window.__pendingRegistrations = window.__pendingRegistrations || [];
+  if (window.__pendingRegistrations.length > 0) {
+    var __inspPending = window.__pendingRegistrations.slice();
+    window.__pendingRegistrations = [];
+    for (var __inspI = 0; __inspI < __inspPending.length; __inspI++) {
+      var __inspItem = __inspPending[__inspI];
+      if (!__inspItem || !__inspItem.id) continue;
+      try {
+        window.globalRightInspector.registerIfReady(__inspItem.id, __inspItem.loader);
+      } catch (_) { /* best-effort — registerIfReady is idempotent */ }
+    }
+  }
 }

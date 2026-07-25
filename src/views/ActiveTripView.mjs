@@ -375,17 +375,16 @@ var AT_FOCUS_GRID_TEMPLATE = `
   </div>
   <div class="ov-grid" id="ov-focus-grid">
     <!-- Cards populated by WidgetRegistry → data-widget attributes -->
-    <div data-widget="Insights"></div>
-    <div data-widget="Score"></div>
-    <div data-widget="Today"></div>
-    <div data-widget="Timer"></div>
-    <div data-widget="Weather"></div>
-    <div data-widget="Gear"></div>
-    <div data-widget="Pitch"></div>
-    <div data-widget="Hydration"></div>
-    <div data-widget="Map" style="display:none"></div>
-    <div data-widget="Celestial" style="display:none"></div>
-    <div data-widget="Debrief" style="display:none"></div>
+    <div id="slot-insights-at" data-widget="Insights"></div>
+    <div id="slot-score-at" data-widget="Score"></div>
+    <div id="slot-today-at" data-widget="Today"></div>
+    <div id="slot-timer-at" data-widget="Timer"></div>
+    <div id="slot-weather-at" data-widget="Weather"></div>
+    <div id="slot-pitch-at" data-widget="Pitch"></div>
+    <div id="slot-hydration-at" data-widget="Hydration"></div>
+    <div id="slot-map-at" data-widget="Map" style="display:none"></div>
+    <div id="slot-celestial-at" data-widget="Celestial" style="display:none"></div>
+    <div id="slot-debrief-at" data-widget="Debrief" style="display:none"></div>
   </div>
   <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
     <span class="ov-empty-ic" aria-hidden="true">🎯</span>
@@ -2845,6 +2844,50 @@ function globalActiveTripOnModeChange(mode) {
     } else {
       wr.mountSlots(canvas);
     }
+
+    // ── P5.7 — Attach the canonical widget-action-menu (⋯ hide / collapse /
+    // settings) onto every AT widget slot so the AT chrome matches the
+    // dashboard. Pass slotId tagged 'at-' so AT hide keys stay namespaced
+    // away from the dashboard slot IDs (e.g. 'slot-conditions').
+    // pluginId=null disables the Settings action — appropriate for AT widgets
+    // which don't link back to a single owning plugin.
+    //
+    // RE-MOUNT CORRECTNESS: each widget's mount() overwrites slotEl.innerHTML,
+    // which wipes the ⋯ / ▾ buttons the previous attach() injected. The
+    // data-wam-wired guard survives the wipe on the slot ELEMENT, so a naive
+    // attach() would short-circuit and leave the slot button-less. Strip the
+    // guard before each attach so the buttons come back cleanly on every
+    // mode change (pre-deploy → active → complete). detach() below also
+    // clears the guard, so this is defensive against both call orderings.
+    // slotId source-of-truth is the template-declared `id` on each AT widget
+    // slot (`slot-…-at`, see AT_CANVAS_TEMPLATE). Reading slotEl.id keeps
+    // localStorage hide keys keyed by slot, not by widget name, so Dashboard's
+    // `slot-conditions` and AT's `slot-conditions-at` can coexist.
+    if (typeof window !== 'undefined' && window.widgetActionMenu &&
+        typeof window.widgetActionMenu.attach === 'function') {
+      var atSlots = canvas.querySelectorAll('[data-widget]');
+      for (var ai = 0; ai < atSlots.length; ai++) {
+        var atSlotEl = atSlots[ai];
+        var atWidgetName = atSlotEl.getAttribute('data-widget');
+        if (!atWidgetName) continue;
+        if (!atSlotEl.id) {
+          // Template-declared id is required (= localStorage hide-key source-of-truth).
+          // Skip + warn so a future template edit that drops an id surfaces as a DevTools
+          // signal rather than silently producing a widget with no ⋯ menu.
+          console.warn('AT widget slot missing id (skipped):', atWidgetName);
+          continue;
+        }
+        try {
+          atSlotEl.removeAttribute('data-wam-wired');  // clear stale guard so attach re-injects ⋯ buttons after innerHTML wipe
+          window.widgetActionMenu.attach(
+            atSlotEl,
+            atWidgetName,
+            null,    // pluginId — disable Settings action in AT
+            atSlotEl.id
+          );
+        } catch (_) { /* best-effort — never break the mount step */ }
+      }
+    }
   }
   else {
     // Legacy fallback for smoke tests that may not have WidgetRegistry.
@@ -2853,7 +2896,6 @@ function globalActiveTripOnModeChange(mode) {
     try { canvas.querySelector('[data-widget="Today"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Timer"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Weather"]').innerHTML = '…'; } catch (_) {}
-    try { canvas.querySelector('[data-widget="Gear"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Hydration"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Pitch"]').innerHTML = '…'; } catch (_) {}
   }
@@ -3061,6 +3103,17 @@ function globalUnmountActiveTripView() {
   if (typeof window.WidgetRegistry === 'object' &&
       typeof window.WidgetRegistry.unmountSlots === 'function') {
     try { window.WidgetRegistry.unmountSlots(canvas); } catch (_) {}
+    // ── P5.7 — Detach the widget-action-menu from every AT slot that was
+    // wired on mount. widgetActionMenu.detach is safe to call on slots
+    // that were never attached (no-ops). Mirrors the dashboard's cleanup
+    // pattern so re-mounts start from a clean chrome state.
+    if (typeof window !== 'undefined' && window.widgetActionMenu &&
+        typeof window.widgetActionMenu.detach === 'function') {
+      var atSlotted = canvas.querySelectorAll('[data-widget]');
+      for (var di = 0; di < atSlotted.length; di++) {
+        try { window.widgetActionMenu.detach(atSlotted[di]); } catch (_) {}
+      }
+    }
   }
   // Reset trip confirm state so the next mount starts fresh.
   tdTripConfirmState = null;

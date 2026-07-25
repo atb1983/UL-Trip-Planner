@@ -996,7 +996,22 @@
     align-items: center;
     /* D6: reduced from 4px → 3px */
     gap: 3px;
+    /* P5.14 — fix the "icon and title stack vertically" symptom: the
+       invisible space between 🧭 and "Discovery" is normal whitespace,
+       so without this rule the anonymous text-node flex item is allowed
+       to break at that space and present the emoji + word on separate
+       visual lines. white-space:nowrap keeps the run on a single line.
+       overflow:hidden + text-overflow:ellipsis are the graceful fallback
+       for narrow viewports where ALL labels would otherwise overflow the
+       right-aligned .canvas-filters bar — they truncate to "Disc…" instead
+       of breaking the layout. (Earlier draft also added flex-direction:row
+       + flex-wrap:nowrap, but those are W3C flex defaults — they don't
+       override any cascade and were removed in the reviewer pass.) */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     line-height: 1;
+  }
   }
 
   .pill:hover {
