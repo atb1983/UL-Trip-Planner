@@ -334,6 +334,7 @@ function globalMountRail(container) {
       >
         <span aria-hidden="true">${tab.icon}</span>
         <span class="rail-tab-label">${tab.label}</span>
+        <span class="rail-badge" data-badge-for="${tab.id}" style="display:none">0</span>
       </button>
     </li>
   `;
@@ -522,9 +523,10 @@ function globalMountRail(container) {
     }
   }
 
-  // Initial render.
+  // Initial render + badge refresh.
   const mode = railMode();
   renderRail(tabsForMode(mode), mode);
+  refreshAllBadges();
 
   // Subscribe to mode changes so the rail re-renders on mode flip.
   if (typeof window !== 'undefined' && window.globalShellMode &&
@@ -532,6 +534,7 @@ function globalMountRail(container) {
     try {
       window.globalShellMode.onChange(function (newMode) {
         renderRail(tabsForMode(newMode), newMode);
+        setTimeout(refreshAllBadges, 0);
       });
     } catch (_) { /* best-effort */ }
   }
@@ -541,6 +544,7 @@ function globalMountRail(container) {
   window.globalRefreshSidebar = function () {
     const currentMode = railMode();
     renderRail(tabsForMode(currentMode), currentMode);
+    setTimeout(refreshAllBadges, 0);
   };
 
   window.globalSetSidebarItemVisibility = function (tabId, visible) {
@@ -596,6 +600,76 @@ function wireDeployedKeyboardNav(container, tabList) {
   });
 }
 
+// ── Badge counter system ────────────────────────────────────────────
+// Each sidebar tab can show a small numeric badge (e.g. "4" for number
+// of favourites). BADGE_SOURCES maps tab IDs to a function that returns
+// the current count. Add new entries as more tabs need counters.
+// Functions are called lazily — only when the tab button with the
+// matching data-badge-for attribute is in the DOM.
+const BADGE_SOURCES = {
+  'favourites': function () {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getFavourites === 'function') {
+        var favs = window.appDataStore.getFavourites();
+        return Array.isArray(favs) ? favs.length : 0;
+      }
+    } catch (_) { /* appDataStore or connection may be unavailable */ }
+    return 0;
+  },
+  'gear': function () {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getGearList === 'function') {
+        var list = window.appDataStore.getGearList();
+        return Array.isArray(list) ? list.length : 0;
+      }
+    } catch (_) { /* appDataStore may be unavailable */ }
+    return 0;
+  },
+  'gear-closet': function () {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getGearList === 'function') {
+        var list = window.appDataStore.getGearList();
+        return Array.isArray(list) ? list.length : 0;
+      }
+    } catch (_) { /* appDataStore may be unavailable */ }
+    return 0;
+  },
+};
+
+/**
+ * Update a single tab's badge count. Finds the badge element by
+ * data-badge-for="tabId" and sets its text + visibility.
+ * Exposed globally as globalUpdateSidebarBadge(tabId, count) so
+ * any part of the app can refresh a badge when data changes.
+ * @param {string} tabId - the tab id (e.g. 'favourites')
+ * @param {number} count - the count to display (0 hides the badge)
+ */
+function updateBadge(tabId, count) {
+  if (!tabId || typeof document === 'undefined') return;
+  var badge = document.querySelector('.rail-badge[data-badge-for="' + tabId + '"]');
+  if (!badge) return;
+  var n = typeof count === 'number' ? count : 0;
+  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.style.display = n > 0 ? '' : 'none';
+}
+
+/**
+ * Refresh all sidebar badges by calling each BADGE_SOURCE function
+ * and updating the corresponding badge element. Called automatically
+ * after each renderRail() call. Safe to call externally (tear-out).
+ */
+function refreshAllBadges() {
+  for (var tabId in BADGE_SOURCES) {
+    if (Object.prototype.hasOwnProperty.call(BADGE_SOURCES, tabId)) {
+      var count = BADGE_SOURCES[tabId]();
+      updateBadge(tabId, count);
+    }
+  }
+}
+
 // Auto-register with the shell registry when this module evaluates.
 // Anything that registered first (e.g., a test fixture using `has()`
 // + `unregister()` to swap implementations) still wins per the
@@ -605,6 +679,8 @@ if (typeof window !== 'undefined') {
     window.globalShellRegistry.register('rail', globalMountRail);
   }
   window.globalMountRail = globalMountRail;
+  window.globalUpdateSidebarBadge = updateBadge;
+  window.globalRefreshSidebarBadges = refreshAllBadges;
   // Expose the tab catalogue so canvas-mount phases (P2.1 / P3.1 / P4.1)
   // can iterate the same source of truth without re-declaring it.
   window.RAIL_TABS = RAIL_TABS;
