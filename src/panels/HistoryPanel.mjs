@@ -155,16 +155,7 @@ function _historyPanelReadTrips() {
     } catch (_) { /* fall through */ }
   }
 
-  // Dynamic sample trip history fallback so the user always sees real past trips
-  if (!trips.length) {
-    var now = Date.now();
-    trips = [
-      { id: 'trip-1', name: 'Picos de Europa Circuit', locationName: 'Picos de Europa, ES', km: 48, elevationGain: 2850, durationHrs: 18, date: now - 14 * 86400000, crew: 2, notes: 'Stunning alpine ridge traverse with crystal clear skies and overnight bivy.' },
-      { id: 'trip-2', name: 'Sierra de Gredos Ridge Walk', locationName: 'Circo de Gredos, ES', km: 32, elevationGain: 1940, durationHrs: 12, date: now - 45 * 86400000, crew: 1, notes: 'Solo fast and light push to Almanzor peak under full moonlight.' },
-      { id: 'trip-3', name: 'GR221 Serra de Tramuntana', locationName: 'Mallorca, ES', km: 92, elevationGain: 4200, durationHrs: 36, date: now - 110 * 86400000, crew: 3, notes: 'Multi-day thru-hike across the limestone spires of Mallorca.' },
-      { id: 'trip-4', name: 'Sierra Nevada Summit Traverse', locationName: 'Mulhacén, ES', km: 41, elevationGain: 2600, durationHrs: 16, date: now - 210 * 86400000, crew: 2, notes: 'High altitude ascent in Sierra Nevada with lightpack gear setup.' }
-    ];
-  }
+  // No sample fallback — return empty array when no real trips exist
   return trips;
 }
 
