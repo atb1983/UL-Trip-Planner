@@ -159,31 +159,6 @@ function _historyPanelReadTrips() {
   return trips;
 }
 
-/** Export trips to CSV file. */
-function _exportTripsCSV(trips) {
-  if (!trips || !trips.length) return;
-  var lines = ['Date,Trip Name,Location,Distance (km),Elevation Gain (m),Duration (hrs),Crew'];
-  for (var i = 0; i < trips.length; i++) {
-    var f = _historyPanelTripFields(trips[i]);
-    lines.push([
-      '"' + f.month + ' ' + f.day + '"',
-      '"' + f.name.replace(/"/g, '""') + '"',
-      '"' + (trips[i].locationName || '').replace(/"/g, '""') + '"',
-      trips[i].km || 0,
-      trips[i].elevationGain || 0,
-      trips[i].durationHrs || 0,
-      '"' + (trips[i].crew || 1) + '"'
-    ].join(','));
-  }
-  var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  var link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.setAttribute('download', 'trip_history_logs.csv');
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-}
-
 /** Open detail subpanel overlay for a selected trip log. */
 function _openTripDetailSubpanel(tripObj) {
   if (!tripObj) return;
@@ -243,7 +218,14 @@ function _historyPanelBuildBodyHtml(props) {
     + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + stats.trips + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Trips</div></div>'
     + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + stats.km + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Distance km</div></div>'
     + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#f59e0b;font-family:\'Outfit\',sans-serif;">' + (stats.elevation / 1000).toFixed(1) + 'k</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Elev km</div></div>'
-    + '</div></div>';
+    + '</div></div>'
+
+  // Empty state — no trips logged yet
+  + (!hasTrips ? '<div style="text-align:center;padding:32px 20px 20px;">'
+    + '<div style="font-size:48px;margin-bottom:12px;opacity:0.6;">🥾</div>'
+    + '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);margin-bottom:6px;">No trips yet</div>'
+    + '<div style="font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.5;max-width:260px;margin:0 auto;">Your completed adventures will appear here. Plan and finish a trip to start building your history.</div>'
+    + '</div>' : '');
 
   // Distance by year
   if (years.length) {
@@ -277,11 +259,16 @@ function _historyPanelBuildBodyHtml(props) {
   }
   html += '</div></div>';
 
-  html += '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Trip History</button>'
+  html += (!hasTrips ? '' : '<button type="button" class="panel-open-full-btn" id="hist-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Trip History</button>')
     + '</div>';
 
   // ── Full-only view (expanded sheet) ──
-  html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">';
+  html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">'
+    + (!hasTrips ? '<div style="text-align:center;padding:48px 20px;">'
+      + '<div style="font-size:56px;margin-bottom:14px;opacity:0.5;">🥾</div>'
+      + '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:17px;color:var(--text-primary,#f8fafc);margin-bottom:8px;">No trips yet</div>'
+      + '<div style="font-size:13px;color:var(--text-secondary,#94a3b8);line-height:1.5;max-width:320px;margin:0 auto;">Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.</div>'
+      + '</div>' : '');
 
   // Single-Row Controls Toolbar (Search, View Mode & Export CSV on 1 row)
   html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
@@ -292,7 +279,7 @@ function _historyPanelBuildBodyHtml(props) {
     +   '<div style="display:flex;gap:6px;align-items:center;flex-shrink:0;white-space:nowrap;">'
     +     '<button type="button" class="btn hist-view-btn active" id="hist-btn-grid" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;white-space:nowrap;font-family:inherit;">🧩 Trip Cards</button>'
     +     '<button type="button" class="btn hist-view-btn" id="hist-btn-table" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;font-family:inherit;">📋 Log Table</button>'
-    +     '<button type="button" class="btn" id="hist-btn-csv" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;font-family:inherit;">📤 Export CSV</button>'
+    
     +   '</div>'
     + '</div>';
 
@@ -446,14 +433,6 @@ function historyPanelMount(slotEl, props) {
       btnGrid.style.background = 'rgba(255,255,255,0.04)';
       btnGrid.style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
       btnGrid.style.color = 'var(--text-secondary,#94a3b8)';
-    });
-  }
-
-  // Wire CSV Export button
-  var csvBtn = slotEl.querySelector('#hist-btn-csv');
-  if (csvBtn) {
-    csvBtn.addEventListener('click', function () {
-      _exportTripsCSV(trips);
     });
   }
 

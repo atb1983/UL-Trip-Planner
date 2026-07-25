@@ -442,7 +442,16 @@ function globalMountRail(container) {
           if (PANEL_TABS.indexOf(tab.id) >= 0) {
             if (typeof window !== 'undefined' && window.globalRightInspector &&
                 typeof window.globalRightInspector.mountPanel === 'function') {
-              try { window.globalRightInspector.mountPanel(tab.id); } catch (_) { /* best-effort */ }
+              try {
+                var _result = window.globalRightInspector.mountPanel(tab.id);
+                if (_result !== true) {
+                  console.warn('[Sidebar] mountPanel(' + tab.id + ') returned', _result, '— panel may not be registered');
+                }
+              } catch (_e) {
+                console.warn('[Sidebar] mountPanel(' + tab.id + ') threw:', _e);
+              }
+            } else {
+              console.warn('[Sidebar] globalRightInspector.mountPanel not available for', tab.id);
             }
             return;
           }

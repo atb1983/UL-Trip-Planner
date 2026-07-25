@@ -82,14 +82,7 @@ var FAVOURITES_PANEL_ID = 'favourites';
       } catch (_) {}
     }
 
-    if (!Array.isArray(places) || !places.length) {
-      places = [
-        { id: 'fav-1', name: 'Bulnes Alpine Village', category: 'Peak', lat: 43.2505, lon: -4.8251, region: 'Picos de Europa, ES', notes: 'High mountain valley base camp' },
-        { id: 'fav-2', name: 'Ibón de Plan Lake', category: 'Lake', lat: 42.5421, lon: 0.3421, region: 'Pyrenees, ES', notes: 'Glacial tarn surrounded by pine forest' },
-        { id: 'fav-3', name: 'Circo de Gredos Refuge', category: 'Camp', lat: 40.2520, lon: -5.2630, region: 'Sierra de Gredos, ES', notes: 'Granite basin bivy site' },
-        { id: 'fav-4', name: 'Cabo de Gata Coastal Trail', category: 'Beach', lat: 36.7211, lon: -2.1944, region: 'Almería, ES', notes: 'Volcanic coastal track with sea caves' }
-      ];
-    }
+
 
     var home = _readHomeLocation();
     for (var i = 0; i < places.length; i++) {
