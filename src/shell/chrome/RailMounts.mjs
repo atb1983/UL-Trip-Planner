@@ -117,6 +117,20 @@ function buildDashboardTabs() {
   // Priority-based sorting (ascending numerical order: lower number = higher priority)
   dynamic.sort((a, b) => a.priority - b.priority);
 
+  // Always include core app tabs that aren't plugin-driven (widgets
+  // panel). These are app-level panels, not plugin-specific features.
+  // Deduplicate by id in case a plugin already declares the same tab.
+  const CORE_TABS = [
+    { id: 'widgets', icon: '🧩', label: 'Widgets', priority: 200 },
+  ];
+  for (var ci = 0; ci < CORE_TABS.length; ci++) {
+    var ct = CORE_TABS[ci];
+    if (!seen.has(ct.id)) {
+      seen.add(ct.id);
+      dynamic.push(ct);
+    }
+  }
+
   return [...PINNED_TOP, ...dynamic, ...PINNED_BOTTOM];
 }
 

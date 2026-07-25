@@ -75,10 +75,7 @@ var MAP_PANEL_ID = 'map';
       + '</div>'
       + '</div>'
 
-      + '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;'
-      + 'padding:11px;border:1px solid rgba(6,182,212,0.4);border-radius:10px;background:linear-gradient(135deg, rgba(6,182,212,0.15), rgba(59,130,246,0.1));'
-      + 'color:var(--accent,#06b6d4);font-size:12px;font-weight:800;cursor:pointer;transition:all 0.15s;font-family:\'Outfit\',sans-serif;" '
-      + 'id="map-panel-open-full">Open Full Canvas ⛶</button>'
+      + '<button type="button" class="panel-open-full-btn" id="map-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Canvas</button>'
       + '</div>'
 
       // ── Full-only view ──

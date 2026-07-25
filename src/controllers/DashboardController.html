@@ -313,8 +313,12 @@ window.addEventListener('load', function() {
       clearInterval(tipCycle);
       clearInterval(bootInterval);
 
-      // Pre-fetch logic rules and master gear list while app loads
-      if (typeof window.preFetchGearLogicData === 'function') window.preFetchGearLogicData();
+      // Pre-fetch logic rules and master gear list while app loads (fire-and-forget with error boundary)
+      if (typeof window.preFetchGearLogicData === 'function') {
+        window.preFetchGearLogicData()['catch'](function (err) {
+          console.warn('[BOOT] preFetchGearLogicData failed:', err);
+        });
+      }
 
       const loader = document.getElementById('loader');
       const setupView = document.getElementById('setup-view');
@@ -1386,6 +1390,11 @@ function updateActiveMissionSummaryCard(r) {
  * Refreshes the new Management Grid and Featured Content on the Dashboard.
  */
 function globalRefreshDashboardExtras() {
+  // Deduplication guard — this function is called from multiple boot paths
+  // (up to 5× on a single boot). Skip redundant calls after first execution.
+  if (window._dashboardExtrasRefreshed) return;
+  window._dashboardExtrasRefreshed = true;
+
   const mgmtGrid = document.getElementById('dashboard-mgmt-grid');
   const statsLabel = document.getElementById('mgmt-stats-label');
   const featuredContainer = document.getElementById('dashboard-featured-card');
@@ -1725,7 +1734,7 @@ window.globalHandleLocationBadgeClick = function(event, el) {
  *     gets a precise GPS fix, not a coarse network triangulation)
  *   - 4 distinct error messages keyed to GeolocationPositionError.code:
  *     1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
- *   - Reverse geocoding via the existing window.API.rpc('reverseGeocode')
+ *   - Reverse geocoding via the existing window.cachedRpc('reverseGeocode', null, { ttl: 21600 })
  *     contract (if available) so the dashboard greeting shows the city
  *     name; falls back to a "lat, lon" formatted string if the RPC
  *     fails or returns no name (the greeting already handles null name)

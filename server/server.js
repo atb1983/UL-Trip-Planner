@@ -1187,6 +1187,17 @@ async function startServer() {
   context.GearRepositoryInstance = gearRepository;      globalThis.GearRepositoryInstance = gearRepository;
       context.dao = { gear: gearRepository };
 
+  // Register invalidateGearCache RPC — clears the server-side gear
+  // cache for a specific sheet (or all sheets) after import/update.
+  // Used by GearDataImporter client-side to keep caches coherent.
+  context.invalidateGearCache = async function invalidateGearCache(sheetName) {
+    var repo = context.GearRepositoryInstance || globalThis.GearRepositoryInstance;
+    if (!repo || typeof repo.invalidateCache !== 'function') {
+      return { invalidated: false, reason: 'GearRepository not available' };
+    }
+    return repo.invalidateCache(sheetName);
+  };
+
     // Phase 18: Bridge a minimal `ServiceRegistry` onto the VM context.
     // Boot-crash chain that this fixes:
     //   1. GearLogicService.js is a CLASSIC SCRIPT (still on disk in its

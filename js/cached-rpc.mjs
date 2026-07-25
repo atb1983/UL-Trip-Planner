@@ -39,6 +39,30 @@
   var DEFAULT_TTL = 10800; // 3 hours (10800s)
   var OPTS_KEYS = ['forceRefresh', 'ttl'];
 
+  // ── Unified cache TTL registry (single source of truth) ──
+  // Override DEFAULT_TTL per-method. Keys are RPC method names.
+  // Values are TTL in seconds. 0 = never cache.
+  var METHOD_TTLS = {
+    getCurrentWeather:   900,    // 15m — weather changes fast
+    getAstroEventsData: 43200,  // 12h — celestial events are stable
+    reverseGeocode:     21600,  // 6h — location names rarely change
+    getGearLibraryFull:  3600,  // 1h — gear library is admin-controlled
+    getFavoritePlaces:  21600,  // 6h — favorite places are user-managed
+    getIpLocation:      21600,  // 6h — IP location rarely changes
+    getLunarForecastData: 43200, // 12h — lunar data is stable
+    getLastMissionState:     0, // never cache (always fresh)
+    hasUserGearData:        0, // never cache
+    getGearData:            0, // never cache (user-specific, heavy)
+    searchUnsplash:       3600,  // 1h — Unsplash API is rate-limited (50 req/h free)
+  };
+
+  /** Log cache telemetry when __cacheLog is available. */
+  function _cacheLog(eventType, method, detail) {
+    if (typeof window !== 'undefined' && typeof window.__cacheLog === 'function') {
+      window.__cacheLog(eventType, 'cachedRpc', method, detail);
+    }
+  }
+
   /**
    * Check if a value looks like an opts object (has known option keys).
    */
@@ -69,19 +93,28 @@
     }
 
     var forceRefresh = opts.forceRefresh === true;
-    var ttl = (typeof opts.ttl === 'number' && opts.ttl > 0) ? opts.ttl : DEFAULT_TTL;
+    // Resolve TTL: explicit opts.ttl > method-specific default > global default
+    var ttl = (typeof opts.ttl === 'number' && opts.ttl > 0)
+      ? opts.ttl
+      : (METHOD_TTLS.hasOwnProperty(method) && METHOD_TTLS[method] > 0
+          ? METHOD_TTLS[method]
+          : DEFAULT_TTL);
+    var neverCache = METHOD_TTLS.hasOwnProperty(method) && METHOD_TTLS[method] === 0;
 
     // The cache key is based on method + the first param (typically the
     // data-fetching params object, not 'live'/'detail' strings).
     var params = extraArgs.length > 0 ? extraArgs[0] : null;
 
-    // Check cache first (unless force-refresh)
-    if (!forceRefresh && typeof window.AppCache !== 'undefined') {
+    // Check cache first (unless force-refresh or never-cache method)
+    if (!forceRefresh && !neverCache && typeof window.AppCache !== 'undefined') {
       var cached = window.AppCache.get(method, params);
       if (cached !== null) {
+        _cacheLog('HIT', method, 'ttl=' + ttl + 's');
         return Promise.resolve(cached);
       }
     }
+
+    _cacheLog(neverCache ? 'SKIP' : 'MISS', method, 'forceRefresh=' + forceRefresh);
 
     // No cache hit — call the real API with all extra args forwarded
     return new Promise(function (resolve, reject) {
@@ -94,12 +127,13 @@
       var rpcPromise = window.API.rpc.apply(window.API, [method].concat(extraArgs));
 
       rpcPromise.then(function (data) {
-        // Store in cache
-        if (typeof window.AppCache !== 'undefined') {
+        // Store in cache (only if this method is cacheable)
+        if (!neverCache && typeof window.AppCache !== 'undefined') {
           window.AppCache.put(method, params, data, ttl);
         }
         resolve(data);
       }).catch(function (err) {
+        _cacheLog('FAIL', method, err.message);
         reject(err);
       });
     });

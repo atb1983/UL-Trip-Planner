@@ -151,8 +151,7 @@
       + '.sky-stat{flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:6px;text-align:center;min-width:0}'
       + '.sky-stat .v{font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
       + '.sky-stat .l{font-size:8px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;margin-top:1px}'
-      + '.sky-open-full-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 32px);margin:10px 16px 14px;padding:10px;border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;transition:all 0.15s}'
-      + '.sky-open-full-btn:hover{background:rgba(6,182,212,0.12)}'
+
       + '</style>';
   }
 
@@ -407,7 +406,7 @@
       + '<div class="sky-ev" data-evt-title="Sunset" data-evt-time="' + _esc(sky.sunset) + '" data-evt-desc="Sun disk below horizon." style="display:flex;justify-content:space-between;"><span>🌇 Sunset</span><span style="color:#f59e0b;font-weight:700;">' + _esc(sky.sunset) + '</span></div>'
       + '</div></div>';
 
-    html += '<button type="button" class="sky-open-full-btn" id="skytime-panel-open-full"><span style="font-size:13px">⛶</span> Open Full Skyline</button>'
+    html += '<button type="button" class="panel-open-full-btn" id="skytime-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Skyline</button>'
       + '</div>';
 
     // ── Full-only view ──

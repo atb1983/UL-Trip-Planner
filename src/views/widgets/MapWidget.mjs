@@ -112,11 +112,11 @@
    * @returns {Promise<string>} — image URL or empty string
    */
   function _fetchUnsplash(query) {
-    if (!query || typeof window === 'undefined' || typeof window.API !== 'object' ||
-        typeof window.API.rpc !== 'function') {
+    if (!query) return Promise.resolve('');
+    if (typeof window === 'undefined' || typeof window.cachedRpc !== 'function') {
       return Promise.resolve('');
     }
-    return window.API.rpc('searchUnsplash', query)
+    return window.cachedRpc('searchUnsplash', query)
       .then(function (url) { return typeof url === 'string' ? url : ''; })
       .catch(function () { return ''; });
   }

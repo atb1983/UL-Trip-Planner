@@ -26,6 +26,24 @@
 (function () {
   'use strict';
 
+  // ── Cache telemetry bus ──
+  // Logs structured cache events so developers can see HIT/MISS/STORE/FAIL
+  // in the console. Inert when no consumer is listening.
+  // window.__cacheLog(type, component, method, detail)
+  //   type: 'HIT' | 'MISS' | 'STORE' | 'SKIP' | 'FAIL'
+  //   component: 'AppCache' | 'cachedRpc'
+  //   method: RPC method name
+  //   detail: additional info string
+  if (typeof window !== 'undefined' && typeof window.__cacheLog !== 'function') {
+    window.__cacheLog = function (type, component, method, detail) {
+      try {
+        if (typeof window.__bootLog === 'function') {
+          window.__bootLog('CACHE', type + ' ' + component + ' ' + method + ' ' + (detail || ''));
+        }
+      } catch (_) { /* best-effort */ }
+    };
+  }
+
   var STORAGE_KEY = '__app_cache';
   var DEFAULT_TTL = 10800; // 3 hours in seconds
 
@@ -81,6 +99,13 @@
     return store;
   }
 
+  /** Log cache telemetry when __cacheLog is available. */
+  function _cacheLog(eventType, method, detail) {
+    if (typeof window !== 'undefined' && typeof window.__cacheLog === 'function') {
+      window.__cacheLog(eventType, 'AppCache', method, detail);
+    }
+  }
+
   var AppCache = {
     /**
      * Get a cached value.
@@ -89,32 +114,38 @@
      * @returns {*|null} — cached data, or null if not found / expired
      */
     get: function (method, params) {
-      var key = _buildKey(method, params);
-      var store = _readStore();
-      _purgeExpired(store); // keep the store lean on every read
-      var entry = store[key];
-      if (!entry) return null;
-      return entry.data;
-    },
+    var key = _buildKey(method, params);
+    var store = _readStore();
+    _purgeExpired(store); // keep the store lean on every read
+    var entry = store[key];
+    if (!entry) {
+      _cacheLog('MISS', method, key);
+      return null;
+    }
+    _cacheLog('HIT', method, key);
+    return entry.data;
+  },
 
-    /**
-     * Store a value in the cache.
-     * @param {string} method — RPC method name
-     * @param {object} [params] — RPC params object
-     * @param {*} data — data to cache
-     * @param {number} [ttlSeconds] — TTL in seconds (default 3h)
-     */
-    put: function (method, params, data, ttlSeconds) {
-      var key = _buildKey(method, params);
-      var store = _readStore();
-      store[key] = {
-        data: data,
-        ts: Date.now(),
-        ttl: (typeof ttlSeconds === 'number' && ttlSeconds > 0) ? ttlSeconds : DEFAULT_TTL
-      };
-      _purgeExpired(store);
-      _writeStore(store);
-    },
+  /**
+   * Store a value in the cache.
+   * @param {string} method — RPC method name
+   * @param {object} [params] — RPC params object
+   * @param {*} data — data to cache
+   * @param {number} [ttlSeconds] — TTL in seconds (default 3h)
+   */
+  put: function (method, params, data, ttlSeconds) {
+    var key = _buildKey(method, params);
+    var store = _readStore();
+    var ttl = (typeof ttlSeconds === 'number' && ttlSeconds > 0) ? ttlSeconds : DEFAULT_TTL;
+    store[key] = {
+      data: data,
+      ts: Date.now(),
+      ttl: ttl
+    };
+    _purgeExpired(store);
+    _writeStore(store);
+    _cacheLog('STORE', method, key + ' ttl=' + ttl + 's');
+  },
 
     /**
      * Check if a cached value exists and is still fresh.

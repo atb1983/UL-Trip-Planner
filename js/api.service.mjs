@@ -103,17 +103,30 @@ export async function rpc(method, ...args) {
     throw new Error('API.rpc: method name must be a non-empty string');
   }
 
+  const requestTimeout = 60000; // 60s timeout
+  const controller = new AbortController();
+  const timeoutId = setTimeout(function () {
+    controller.abort();
+  }, requestTimeout);
+
   let response;
   try {
     response = await fetch('/api/rpc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ method, args })
+      body: JSON.stringify({ method, args }),
+      signal: controller.signal
     });
+    clearTimeout(timeoutId);
   } catch (err) {
+    clearTimeout(timeoutId);
     // Network failure (offline, DNS, blocked by browser, etc).
     // The polyfill routes this through `.withFailureHandler(err)`.
+    if (err.name === 'AbortError') {
+      console.warn(`[API.rpc] request timed out after ${requestTimeout}ms for ${method}`);
+      throw new Error(`API.rpc: ${method} timed out after ${requestTimeout}ms`);
+    }
     console.warn(`[API.rpc] network failure for ${method}:`, err);
     throw err;
   }

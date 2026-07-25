@@ -39,3 +39,50 @@
     cursor: pointer;
     width: 100%;
   }
+
+  /* ── Canonical "Open Full" panel button ──────────────────────────────
+     Used by LunarForecastPanel, CelestialOutlookPanel, and any other
+     inspector-slot panel that exposes a full/detail view button.
+     Apply with: class="panel-open-full-btn" -- no extra inline styles needed.
+     Features: accent gradient, hover lift, cyan glow shadow, shine animation. */
+  .panel-open-full-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: calc(100% - 40px);
+    margin: 16px 20px;
+    padding: 14px;
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    border-radius: var(--radius-sm, 8px);
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.10), rgba(6, 182, 212, 0.05));
+    color: var(--accent, #06b6d4);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+  .panel-open-full-btn::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.15), transparent);
+    transition: left 0.5s;
+  }
+  .panel-open-full-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(6, 182, 212, 0.2);
+    border-color: rgba(6, 182, 212, 0.5);
+  }
+  .panel-open-full-btn:hover::before {
+    left: 100%;
+  }
+  .panel-open-full-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }

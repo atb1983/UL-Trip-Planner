@@ -2248,7 +2248,7 @@ function tdHandlePickerSearch(canvasEl) {
 
     // Reverse geocode the search query as a location name.
     if (window.API && typeof window.API.rpc === 'function') {
-      window.API.rpc('reverseGeocode', { query: q })
+      window.cachedRpc('reverseGeocode', { query: q }, { ttl: 21600 })
         .then(function (name) {
           var html = name && typeof name === 'string'
             ? '<div class="td-picker-result-item" data-place="' + tdEscapeHtml(name) + '">📍 ' + tdEscapeHtml(name) + '</div>'
@@ -2353,7 +2353,7 @@ function tdValidateCurrentPill(canvasEl) {
   var val = (input && input.value) ? input.value : tdGetState()[field];
   if (!val) return;
   if (window.API && typeof window.API.rpc === 'function') {
-    window.API.rpc('reverseGeocode', { query: val })
+    window.cachedRpc('reverseGeocode', { query: val }, { ttl: 21600 })
       .then(function (name) {
         if (name && typeof name === 'string' && !tdLooksLikeCoords(name)) {
           if (typeof window.globalShowToast === 'function') window.globalShowToast('✓ ' + name, 'success');
@@ -2551,7 +2551,7 @@ function tdValidateManualLocation(canvasEl, field, rawValue) {
     if (!isNaN(lat) && !isNaN(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180) {
       // Looks like valid coordinates — reverse-geocode to get a display name.
       if (window.API && typeof window.API.rpc === 'function') {
-        window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
+        window.cachedRpc('reverseGeocode', { lat: lat, lon: lon }, { ttl: 21600 })
           .then(function (name) {
             var display = (name && typeof name === 'string') ? name : (lat.toFixed(4) + ', ' + lon.toFixed(4));
             tdSetField(canvasEl, field, display);
@@ -3833,7 +3833,7 @@ function tdSetField(canvasEl, field, value) {
         if (lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
             && window.API && typeof window.API.rpc === 'function') {
           (function (inputEl, fieldName, latVal, lonVal, canvasRef, expectedCoords) {
-            window.API.rpc('reverseGeocode', { lat: latVal, lon: lonVal }).then(function (name) {
+            window.cachedRpc('reverseGeocode', { lat: latVal, lon: lonVal }, { ttl: 21600 }).then(function (name) {
   if (name && typeof name === 'string'
       && inputEl && inputEl.value === expectedCoords) {
     var st = tdGetState();
@@ -4840,7 +4840,7 @@ function tdFetchRealForecast(inspRoot, state) {
     return;
   }
   // Fire the RPC — same signature as FloatingWeatherWidget._fetch().
-  window.API.rpc('getCurrentWeather', state.origin, 'live', false)
+  window.cachedRpc('getCurrentWeather', state.origin, 'live', false, { ttl: 900 })
     .then(function (res) {
       if (res && typeof res === 'object' && !res.error) {
         tdSetRealForecastCells(inspRoot, res);
@@ -5404,7 +5404,7 @@ function tdRequestLocation(canvasEl, field) {
           var lon = pos.coords.longitude;
           // Reverse geocode via the existing RPC contract.
           if (window.API && typeof window.API.rpc === 'function') {
-            window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
+            window.cachedRpc('reverseGeocode', { lat: lat, lon: lon }, { ttl: 21600 })
               .then(function (name) {
                 if (name && typeof name === 'string') {
                   tdSetField(canvasEl, field, name);
@@ -5456,7 +5456,7 @@ function tdOpenMapLocationPicker(canvasEl, field) {
   window.__mapViewOnClose = function (center) {
     if (!center || typeof center.lat !== 'number' || typeof center.lon !== 'number') return;
     if (window.API && typeof window.API.rpc === 'function') {
-      window.API.rpc('reverseGeocode', { lat: center.lat, lon: center.lon })
+      window.cachedRpc('reverseGeocode', { lat: center.lat, lon: center.lon }, { ttl: 21600 })
         .then(function (name) {
           if (name && typeof name === 'string') {
             tdSetField(canvasEl, field, name);

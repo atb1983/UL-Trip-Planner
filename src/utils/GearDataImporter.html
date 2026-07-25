@@ -231,6 +231,10 @@ const GearDataImporter = {
             if (Array.isArray(serverData) && serverData.length > 0) {
               console.log(`> [IMPORTER] Loaded ${dataType} data from server source-of-truth (${serverData.length} items). Mirroring into IndexedDB cache.`);
               try { await this.cacheData(dataType, serverData); } catch (_) { /* best-effort mirror; not fatal */ }
+              // Ensure server-side gear cache is coherent after load
+              if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
+                window.API.rpc('invalidateGearCache').catch(function () { /* best-effort */ });
+              }
               return serverData;
             }
           } catch (serverErr) {

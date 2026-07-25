@@ -177,10 +177,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '.lunar-stat-pill .lunar-stat-icon{font-size:22px;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.2);flex-shrink:0}'
     + '.lunar-stat-pill .lunar-stat-label{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px}'
     + '.lunar-stat-pill .lunar-stat-value{font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif;margin-top:1px}'
-    + '.lunar-open-full-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 40px);margin:16px 20px;padding:14px;border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(6,182,212,0.1),rgba(6,182,212,0.05));color:var(--accent,#06b6d4);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.25s;position:relative;overflow:hidden}'
-    + '.lunar-open-full-btn::before{content:"";position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(6,182,212,0.15),transparent);transition:left 0.5s}'
-    + '.lunar-open-full-btn:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(6,182,212,0.2);border-color:rgba(6,182,212,0.5)}'
-    + '.lunar-open-full-btn:hover::before{left:100%}'
+    
     + '</style>';
 
   function heroPhaseCard(showCalendar) {
@@ -265,7 +262,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '</div>'
     + '</div></div>';
 
-  html += '<button type="button" class="lunar-open-full-btn" id="lunar-panel-open-full" style="margin:10px 16px 16px;"><span style="font-size:15px">⛶</span> Open Full 30-Day Forecast</button>'
+  html += '<button type="button" class="panel-open-full-btn" id="lunar-panel-open-full"><span style="font-size:15px">⛶</span> Open Full 30-Day Forecast</button>'
     + '</div>';
 
   // ── Full-only view ──

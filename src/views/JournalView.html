@@ -451,7 +451,7 @@
     globalShowToast(`📡 Searching Unsplash for "${loc}"...`);
 
     try {
-      const url = await window.API.rpc('searchUnsplash', loc);
+      const url = await window.cachedRpc('searchUnsplash', loc);
       if (url) {
         document.getElementById('trip-photo-url').value = url;
         document.getElementById('trip-photo-url').classList.add('sparkle-prefill');

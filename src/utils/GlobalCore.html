@@ -94,7 +94,7 @@
   })();
 
   // Shared Global State (Declared first to avoid ReferenceErrors in components)
-  let lastApiResult = null;
+  var lastApiResult = null; /* var so it's also window.lastApiResult — prevents dual-binding desync (GlobalCore/JournalView/HydrationService) */
   let isProcessing = false;
   let missionReadyToastFired = false;
   window.isMissionLocked = false;

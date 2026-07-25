@@ -1712,7 +1712,7 @@
         _showError('API unavailable — please refresh the page.');
         return;
       }
-      window.API.rpc('getFavoritePlaces').then(function (data) {
+      window.cachedRpc('getFavoritePlaces', null, { ttl: 21600 }).then(function (data) {
         _favs = (Array.isArray(data)) ? data : [];
         _applyFilterAndSort();
         _renderRows();
