@@ -879,4 +879,36 @@ if (typeof window !== 'undefined') {
       _celTryRegister();
     }
   }
+
+  // P5.16 — Polling fallback (mirrors WidgetPanel.mjs#P5.16). Covers the
+  // residual load-order case where the document is already past 'loading'
+  // AND InspectorSlot hasn't yet exported `globalRightInspector` — neither
+  // pending-queue drain nor DOMContentLoaded retry catches that narrow
+  // case. Self-clears the moment `_celTryRegister` succeeds; console.warns
+  // on the 30×200ms=6s ceiling so the failure mode is loud instead of
+  // silent. The Celestial panel ALSO has a parallel direct-registration
+  // path via index-shell.html lines 1156, so this is mainly belt-and-
+  // suspenders; if BOTH paths fail, this is the last line of defence.
+  var _celAttempts = 0;
+  var _celMaxAttempts = 30;
+  var _celInterval = setInterval(function () {
+    if (_celTryRegister()) {
+      clearInterval(_celInterval);
+      return;
+    }
+    _celAttempts++;
+    if (_celAttempts >= _celMaxAttempts) {
+      clearInterval(_celInterval);
+      if (typeof console !== 'undefined') {
+        console.warn('[CelestialOutlookPanel] failed to register after '
+          + _celMaxAttempts + ' attempts ('
+          + (Math.round(_celMaxAttempts * 200 / 100) / 10)
+          + 's) — sidebar "Celestial" click will not open the panel. '
+          + 'Window has globalRightInspector=' + (typeof window.globalRightInspector)
+          + ' globalRightInspector.registerIfReady='
+          + (typeof (window.globalRightInspector && window.globalRightInspector.registerIfReady))
+          + ' window.CelestialOutlookPanel=' + (typeof window.CelestialOutlookPanel) + '.');
+      }
+    }
+  }, 200);
 }

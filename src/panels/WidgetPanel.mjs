@@ -326,5 +326,40 @@ var WIDGET_PANEL_ID = 'widgets';
         _wgTryRegister();
       }
     }
+
+    // P5.16 — Polling fallback for the load-order case that beats BOTH
+    // the pending-queue/drain (P5.12) AND the DOMContentLoaded retry: the
+    // document is already past 'loading' AND InspectorSlot hasn't yet
+    // exported `globalRightInspector` to window. In that residual case
+    // neither pending-queue push gets drained nor DOMContentLoaded ever
+    // fires, leaving the widgets panel unregistered. The polling loop
+    // self-clears the moment `_wgTryRegister` succeeds (its internal
+    // deduplication keeps subsequent calls idempotent), and on the
+    // ceiling (30 attempts × 200ms = 6s) it console.warns loudly so the
+    // user sees a real diagnostic instead of a silent failure. Costs
+    // nothing once registration succeeds — clearInterval runs on the
+    // first success call.
+    var _wgAttempts = 0;
+    var _wgMaxAttempts = 30;
+    var _wgInterval = setInterval(function () {
+      if (_wgTryRegister()) {
+        clearInterval(_wgInterval);
+        return;
+      }
+      _wgAttempts++;
+      if (_wgAttempts >= _wgMaxAttempts) {
+        clearInterval(_wgInterval);
+        if (typeof console !== 'undefined') {
+          console.warn('[WidgetPanel] failed to register after '
+            + _wgMaxAttempts + ' attempts ('
+            + (Math.round(_wgMaxAttempts * 200 / 100) / 10)
+            + 's) — sidebar "Widgets" click will not open the panel. '
+            + 'Window has globalRightInspector=' + (typeof window.globalRightInspector)
+            + ' globalRightInspector.registerIfReady='
+            + (typeof (window.globalRightInspector && window.globalRightInspector.registerIfReady))
+            + ' window.WidgetPanel=' + (typeof window.WidgetPanel) + '.');
+        }
+      }
+    }, 200);
   }
 })();
