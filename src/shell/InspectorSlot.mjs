@@ -228,9 +228,15 @@ export class InspectorSlot {
     if (panelId === 'history') panelId = 'trip-history';
     if (panelId === 'gear') panelId = 'gear-closet';
     const panel = this._panels.get(panelId);
-    if (!panel) return false;
+    if (!panel) {
+      console.warn('[InspectorSlot] mountPanel("' + panelId + '") — panel not registered. Registered panels:', Array.from(this._panels.keys()).join(', '));
+      return false;
+    }
     const c = this.container;
-    if (!c) return false;
+    if (!c) {
+      console.warn('[InspectorSlot] mountPanel("' + panelId + '") — container #' + this.slotId + ' not found in DOM');
+      return false;
+    }
     // Unmount current panel first (clears container + calls unmount lifecycle).
     this.unmountCurrent();
 
