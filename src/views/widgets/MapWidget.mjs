@@ -1,26 +1,39 @@
 /**
  * MapWidget.mjs — active trip Route Map overview card.
- * ==============================================================
- * Compact version of MapFullWidget. Shows distance, ascent, and days at a glance.
- *
- * Mount contract:
- *   window.mountMapWidget(slotEl, props) → fills slot.innerHTML
- *   window.unmountMapWidget(slotEl) → clears slot
+ * Visual reskin with clean card layout.
  */
 (function () {
   'use strict';
+
   var TEMPLATE =
-    '<div class="ov-card" id="ov-map-card">' +
-      '<div class="ov-card-head">' +
-        '<div class="ov-card-title"><span aria-hidden="true">\uD83D\uDDFA\uFE0F</span> Route</div>' +
-        '<span class="ov-badge accent" data-bind="ov-map-badge">--</span>' +
+    '<div class="widget" id="ov-map-card" role="region" aria-label="Route Map overview">' +
+      '<div class="w-h">' +
+        '<span class="w-emoji" aria-hidden="true">🗺️</span>' +
+        '<span class="w-title">Route</span>' +
+        '<span class="w-meta" data-bind="ov-map-badge" style="background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);color:var(--accent,#06b6d4);">--</span>' +
       '</div>' +
-      '<div class="ov-map-stats">' +
-        '<div class="ov-map-stat"><div class="k">Distance</div><div class="v" data-bind="ov-map-dist">--</div></div>' +
-        '<div class="ov-map-stat"><div class="k">Ascent</div><div class="v" data-bind="ov-map-asc">--</div></div>' +
-        '<div class="ov-map-stat"><div class="k">Duration</div><div class="v" data-bind="ov-map-days">--</div></div>' +
+      '<div class="widget-body" style="padding:2px 0 0;">' +
+        '<div class="ov-map-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;">' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Distance</div>' +
+            '<div style="font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="ov-map-dist">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Ascent</div>' +
+            '<div style="font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="ov-map-asc">--</div>' +
+          '</div>' +
+          '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;padding:8px;text-align:center;">' +
+            '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Duration</div>' +
+            '<div style="font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;" data-bind="ov-map-days">--</div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" id="ov-map-expand" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.25);color:var(--accent,#06b6d4);font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s ease;"' +
+          ' onmouseover="this.style.background=\'linear-gradient(135deg,rgba(6,182,212,0.18),rgba(8,145,178,0.10))\';this.style.borderColor=\'rgba(6,182,212,0.35)\';this.style.transform=\'translateY(-1px)\'"' +
+          ' onmouseout="this.style.background=\'linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06))\';this.style.borderColor=\'rgba(6,182,212,0.25)\';this.style.transform=\'none\'"' +
+        '>' +
+          'Open route detail <span style="font-size:10px;">↳</span>' +
+        '</button>' +
       '</div>' +
-      '<button type="button" class="ov-open-link" id="ov-map-expand">Open route detail <span class="arw" aria-hidden="true">\u2192</span></button>' +
     '</div>';
 
   function setBind(slotEl, key, value) {

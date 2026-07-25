@@ -89,7 +89,7 @@
       )
 
       + '<div style="padding:14px 20px 18px;">'
-      + '<button type="button" id="set-location-open-full" style="'
+      + '<button type="button" id="update-location-btn" style="'
       + 'width:100%;padding:11px;border-radius:10px;border:1px solid rgba(6,182,212,0.32);'
       + 'background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(6,182,212,0.06));'
       + 'color:#06b6d4;font-size:12px;font-weight:700;cursor:pointer;'
@@ -151,7 +151,7 @@
       )
 
       + '<div style="padding:0 24px 24px;">'
-      + '<button type="button" id="set-location-open-full" style="'
+      + '<button type="button" id="update-location-btn" style="'
       + 'width:100%;padding:13px;border-radius:12px;border:1px solid rgba(6,182,212,0.35);'
       + 'background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.06));'
       + 'color:#06b6d4;font-size:13px;font-weight:700;cursor:pointer;'
@@ -178,7 +178,7 @@
                  (slotEl.parentNode && slotEl.parentNode.classList.contains('sheet-full-only'));
     slotEl.innerHTML = isFull ? _fullHtml(props) : _condensedHtml(props);
 
-    var cta = slotEl.querySelector('#set-location-open-full');
+    var cta = slotEl.querySelector('#update-location-btn');
     if (cta) {
       cta.addEventListener('click', function () {
         try {

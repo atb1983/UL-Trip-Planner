@@ -341,7 +341,7 @@
             if (loading) loading.style.display = '';
           }
           var self = this;
-          this.api.rpc('getLunarForecastData', this.config.initialLoc, 'live')
+          window.cachedRpc('getLunarForecastData', this.config.initialLoc, 'live', { ttl: 21600 })
             .then(function (data) {
               var loading = document.getElementById('lunar-fc-loading');
               if (loading) loading.style.display = 'none';

@@ -114,7 +114,7 @@ export async function rpc(method, ...args) {
   } catch (err) {
     // Network failure (offline, DNS, blocked by browser, etc).
     // The polyfill routes this through `.withFailureHandler(err)`.
-    console.error(`[API.rpc] network failure for ${method}:`, err);
+    console.warn(`[API.rpc] network failure for ${method}:`, err);
     throw err;
   }
 

@@ -23,6 +23,12 @@
 
 var LUNAR_FORECAST_PANEL_ID = 'lunar';
 
+function _esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 var _LUNAR_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 var _LUNAR_REF_NEW_MOON = Date.UTC(2024, 0, 11, 11, 57, 0); // 2024-01-11T11:57Z
 var _LUNAR_SYNODIC_MS = 29.53059 * 24 * 3600 * 1000;

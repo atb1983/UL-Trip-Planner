@@ -1,0 +1,468 @@
+/**
+ * Unit tests for `js/app-cache.mjs` — localStorage-backed TTL cache.
+ *
+ * The module is an IIFE that exposes `window.AppCache`. These tests
+ * load it in a vm sandbox with a mocked localStorage so we can pin
+ * the get/put/expiry/TTL contract without hitting real browser storage.
+ *
+ * Run with:    node js/app-cache.tests.js
+ *              npm test
+ *
+ * Uses the same no-deps SimpleTester pattern as js/storage.tests.js
+ * and js/api.service.tests.js.
+ */
+
+'use strict';
+
+const path = require('path');
+const fs = require('fs');
+
+// ─────────────────────────────────────────────────────────────────────────
+// SimpleTester — minimal no-deps test runner (mirrors storage.tests.js)
+// ─────────────────────────────────────────────────────────────────────────
+
+class SimpleTester {
+  constructor() {
+    this.passed = 0;
+    this.failed = 0;
+    this.failures = [];
+  }
+
+  group(name, fn) {
+    console.log(`\n${name}`);
+    const t = new SimpleTester();
+    return Promise.resolve(fn(t)).then(() => {
+      this.passed += t.passed;
+      this.failed += t.failed;
+      this.failures.push(...t.failures);
+    });
+  }
+
+  assert(cond, msg) {
+    if (cond) {
+      this.passed++;
+    } else {
+      this.failed++;
+      this.failures.push(msg);
+      console.log(`  ✗ ${msg}`);
+    }
+  }
+
+  report() {
+    console.log(`\n${this.passed} passed, ${this.failed} failed`);
+    if (this.failed > 0) {
+      this.failures.forEach(f => console.log(`  - ${f}`));
+      return false;
+    }
+    return true;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// localStorage mock — matches the Web Storage API contract so the IIFE
+// runs in a vm sandbox without touching real browser storage.
+// ─────────────────────────────────────────────────────────────────────────
+
+function makeMockLocalStorage() {
+  const store = {};
+  return {
+    getItem: (k) => Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null,
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; },
+    get length() { return Object.keys(store).length; },
+    key: (i) => Object.keys(store)[i] || null,
+    clear: () => { Object.keys(store).forEach(k => delete store[k]); },
+    // Test-only introspection — NOT part of the Web Storage API.
+    _peek:  (k) => store[k],
+    _has:   (k) => Object.prototype.hasOwnProperty.call(store, k),
+    _reset: () => { Object.keys(store).forEach(k => delete store[k]); }
+  };
+}
+
+/**
+ * Build a localStorage mock that throws on every operation — used to
+ * pin the contract that the cache silently degrades when localStorage
+ * is unavailable (private-mode / quota-exceeded).
+ */
+function makeBrokenLocalStorage() {
+  return {
+    getItem:    () => { throw new Error('SecurityError: storage access denied'); },
+    setItem:    () => { throw new Error('QuotaExceededError'); },
+    removeItem: () => { throw new Error('SecurityError: storage access denied'); },
+    get length() { return 0; },
+    key:       () => null,
+    clear:     () => { throw new Error('SecurityError'); }
+  };
+}
+
+/**
+ * Load app-cache.mjs IIFE into a vm sandbox and return window.AppCache.
+ * Every call gets a fresh context so localStorage mutations don't leak.
+ *
+ * The file is a plain .mjs file with an IIFE — we read it verbatim and
+ * runInContext with a minimal { window, localStorage, Date } surface.
+ */
+function loadAppCacheInSandbox(localStorageMock) {
+  const src = fs.readFileSync(path.join(__dirname, 'app-cache.mjs'), 'utf8');
+  var ctx = require('vm').createContext({
+    window: { localStorage: localStorageMock },
+    Date: Date,
+    console: console
+  });
+  require('vm').runInContext(src, ctx);
+  if (!ctx.window.AppCache) throw new Error('app-cache.mjs IIFE did not set window.AppCache');
+  return ctx.window.AppCache;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Tests
+// ─────────────────────────────────────────────────────────────────────────
+
+async function runTests() {
+  const tester = new SimpleTester();
+
+  // 1. Basic get/put round-trip — store a value and retrieve it by
+  //    the same method + params key. Pins the primary code path.
+  await tester.group('AppCache — basic get/put round-trip', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('getCurrentWeather', { lat: 40.41, lon: -3.70, name: 'Madrid' }, { temp: 22, condition: 'Clear' });
+
+    const result = Cache.get('getCurrentWeather', { lat: 40.41, lon: -3.70, name: 'Madrid' });
+    t.assert(result !== null, 'get returns stored data (not null)');
+    t.assert(result && result.temp === 22 && result.condition === 'Clear',
+      'retrieved data matches stored value (temp=22, condition=Clear)');
+  });
+
+  // 2. Missing key returns null — get() on a never-stored key MUST
+  //    return null (not undefined, not a thrown error).
+  await tester.group('AppCache — missing key returns null', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    const result = Cache.get('getCurrentWeather', { lat: 40.41, lon: -3.70 });
+    t.assert(result === null, 'get on never-stored key returns null');
+  });
+
+  // 3. Default TTL expiry — stored data becomes unavailable after the
+  //    TTL passes. We manipulate Date.now() indirectly by advancing
+  //    the cache's internal timestamp via a "long sleep" simulation.
+  //    The default TTL is 10800 seconds (3 hours). We store a value,
+  //    then manually advance the stored timestamp past the TTL window
+  //    by mutating the localStorage entry directly.
+  await tester.group('AppCache — default TTL expiry (3h)', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('getWeather', { lat: 10 }, { temp: 15 });
+
+    // Entry should be fresh immediately.
+    t.assert(Cache.get('getWeather', { lat: 10 }) !== null, 'get returns data immediately after put');
+
+    // Simulate TTL expiry by manually rewriting the timestamp to 4 hours ago.
+    const raw = JSON.parse(ls.getItem('__app_cache'));
+    const keys = Object.keys(raw);
+    t.assert(keys.length === 1, 'exactly 1 cache entry in store');
+    raw[keys[0]].ts = Date.now() - (4 * 3600 * 1000); // 4h ago → past 3h default TTL
+    ls.setItem('__app_cache', JSON.stringify(raw));
+
+    const expired = Cache.get('getWeather', { lat: 10 });
+    t.assert(expired === null, 'get returns null after TTL has elapsed (entry expired)');
+  });
+
+  // 4. Custom TTL — override the default with a shorter TTL, then
+  //    verify the entry expires accordingly.
+  await tester.group('AppCache — custom TTL respected', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    // Store with a 1-second TTL.
+    Cache.put('getWeather', { lat: 20 }, { temp: 18 }, 1);
+
+    // Immediately readable.
+    t.assert(Cache.get('getWeather', { lat: 20 }) !== null, 'get returns data immediately after put with 1s TTL');
+
+    // Manually advance the entry timestamp past the 1-second TTL.
+    const raw = JSON.parse(ls.getItem('__app_cache'));
+    const keys = Object.keys(raw);
+    raw[keys[0]].ts = Date.now() - (2 * 1000); // 2s ago → past 1s TTL
+    ls.setItem('__app_cache', JSON.stringify(raw));
+
+    const expired = Cache.get('getWeather', { lat: 20 });
+    t.assert(expired === null, 'get returns null after custom 1s TTL has elapsed');
+
+    // A second entry with a very long TTL should still be available.
+    Cache.put('getWeather', { lat: 30 }, { temp: 25 }, 99999);
+    t.assert(Cache.get('getWeather', { lat: 30 }) !== null, 'entry with long TTL is still available');
+  });
+
+  // 5. has() — check existence without retrieving the full value.
+  await tester.group('AppCache — has / not-has', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    t.assert(Cache.has('getWeather', { lat: 50 }) === false, 'has returns false for never-stored key');
+
+    Cache.put('getWeather', { lat: 50 }, 'stored');
+    t.assert(Cache.has('getWeather', { lat: 50 }) === true, 'has returns true after put');
+
+    // Expired entry → has returns false.
+    const raw = JSON.parse(ls.getItem('__app_cache'));
+    const keys = Object.keys(raw);
+    raw[keys[0]].ts = Date.now() - (4 * 3600 * 1000);
+    ls.setItem('__app_cache', JSON.stringify(raw));
+    t.assert(Cache.has('getWeather', { lat: 50 }) === false, 'has returns false for expired entry');
+  });
+
+  // 6. delete() — remove a specific entry without affecting others.
+  await tester.group('AppCache — delete specific entry', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('methodA', { id: 1 }, 'dataA');
+    Cache.put('methodB', { id: 2 }, 'dataB');
+
+    t.assert(Cache.has('methodA', { id: 1 }) === true, 'methodA exists before delete');
+    t.assert(Cache.has('methodB', { id: 2 }) === true, 'methodB exists before delete');
+
+    Cache.delete('methodA', { id: 1 });
+
+    t.assert(Cache.has('methodA', { id: 1 }) === false, 'methodA gone after delete');
+    t.assert(Cache.has('methodB', { id: 2 }) === true, 'methodB still exists after delete (unaffected)');
+  });
+
+  // 7. clear() — wipe all cached entries.
+  await tester.group('AppCache — clear all entries', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('methodA', {}, 'dataA');
+    Cache.put('methodB', {}, 'dataB');
+
+    t.assert(ls._has('__app_cache') === true, 'cache key exists in localStorage before clear');
+
+    Cache.clear();
+
+    t.assert(ls._has('__app_cache') === false, 'cache key removed from localStorage after clear');
+    t.assert(Cache.has('methodA', {}) === false, 'methodA gone after clear');
+    t.assert(Cache.has('methodB', {}) === false, 'methodB gone after clear');
+  });
+
+  // 8. getTimestamp() — returns the epoch ms timestamp of when the
+  //    entry was stored, or null for missing/expired entries.
+  await tester.group('AppCache — getTimestamp behavior', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    // Missing key → null.
+    t.assert(Cache.getTimestamp('getWeather', { lat: 99 }) === null,
+      'getTimestamp returns null for never-stored key');
+
+    // Stored key → returns a number (the timestamp).
+    const before = Date.now();
+    Cache.put('getWeather', { lat: 99 }, 'data');
+    const ts = Cache.getTimestamp('getWeather', { lat: 99 });
+    t.assert(typeof ts === 'number', 'getTimestamp returns a number for a stored entry');
+    t.assert(ts >= before && ts <= Date.now(),
+      'getTimestamp is within the expected time window');
+
+    // Expired entry → returns null (and cleans up the entry).
+    const raw = JSON.parse(ls.getItem('__app_cache'));
+    const keys = Object.keys(raw);
+    raw[keys[0]].ts = Date.now() - (4 * 3600 * 1000);
+    ls.setItem('__app_cache', JSON.stringify(raw));
+
+    const expiredTs = Cache.getTimestamp('getWeather', { lat: 99 });
+    t.assert(expiredTs === null, 'getTimestamp returns null for an expired entry');
+    // The expired entry should also be cleaned up from the store.
+    t.assert(Cache.has('getWeather', { lat: 99 }) === false,
+      'expired entry cleaned up after getTimestamp checks it');
+  });
+
+  // 9. Cache key determinism — same method + params (different key
+  //    order) should produce the same cache key.
+  await tester.group('AppCache — cache key determinism (param order independence)', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('getWeather', { lat: 40, lon: -3, name: 'Madrid' }, 'resultA');
+
+    // Read with different key order — should still hit the same entry.
+    const result = Cache.get('getWeather', { lon: -3, name: 'Madrid', lat: 40 });
+    t.assert(result === 'resultA',
+      'get with different param key order returns the same cached result (keys sorted deterministically)');
+  });
+
+  // 10. Null params — method-only calls (no params) should still
+  //     cache and retrieve correctly.
+  await tester.group('AppCache — null / undefined params', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('getIpLocation', null, { ip: '1.2.3.4' });
+    t.assert(Cache.get('getIpLocation', null) && Cache.get('getIpLocation', null).ip === '1.2.3.4',
+      'get with null params returns the cached result (method-only key works)');
+
+    // Different null-like values map to the same key.
+    const resultB = Cache.get('getIpLocation', undefined);
+    t.assert(resultB && resultB.ip === '1.2.3.4',
+      'get with undefined params hits the same entry as null params (both serialise to same string)');
+  });
+
+  // 11. Overwrite existing entry — put() on an existing key replaces
+  //     the value and updates the timestamp.
+  await tester.group('AppCache — overwrite existing entry', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('getWeather', { lat: 10 }, { temp: 15 });
+    const ts1 = Cache.getTimestamp('getWeather', { lat: 10 });
+
+    Cache.put('getWeather', { lat: 10 }, { temp: 25 });
+    const result = Cache.get('getWeather', { lat: 10 });
+    const ts2 = Cache.getTimestamp('getWeather', { lat: 10 });
+
+    t.assert(result && result.temp === 25, 'overwritten entry contains the new value (temp=25)');
+    t.assert(ts2 >= ts1, 'overwritten entry has a newer timestamp');
+  });
+
+  // 12. Quota exceeded — when localStorage.setItem throws, the cache
+  //     should silently recover by clearing and retrying the write.
+  //     A regression that drops the try/catch would throw to callers.
+  await tester.group('AppCache — quota exceeded silently handled', (t) => {
+    const ls = makeMockLocalStorage();
+    // By default our mock works fine. We test the broken-LS path.
+    const brokenLs = makeBrokenLocalStorage();
+    const Cache = loadAppCacheInSandbox(brokenLs);
+
+    let threw = false;
+    try { Cache.put('getWeather', { lat: 1 }, 'data'); } catch (e) { threw = true; }
+    t.assert(!threw, 'put on broken localStorage does not throw (try/catch around setItem)');
+
+    let getResult;
+    threw = false;
+    try { getResult = Cache.get('getWeather', { lat: 1 }); } catch (e) { threw = true; }
+    t.assert(!threw, 'get on broken localStorage does not throw');
+    t.assert(getResult === null, 'get on broken localStorage returns null (no cached data)');
+  });
+
+  // 13. Corrupt data — malformed JSON in localStorage should be
+  //     silently handled (returns empty store, not a thrown error).
+  await tester.group('AppCache — corrupt localStorage data silently handled', (t) => {
+    const ls = makeMockLocalStorage();
+    // Seed the store with garbage JSON.
+    ls.setItem('__app_cache', '{broken json{{{');
+
+    const Cache = loadAppCacheInSandbox(ls);
+
+    let result;
+    let threw = false;
+    try { result = Cache.get('getWeather', { lat: 1 }); } catch (e) { threw = true; }
+    t.assert(!threw, 'get on corrupt localStorage data does not throw');
+    t.assert(result === null, 'get on corrupt localStorage returns null');
+
+    // A put after corrupt data should work (store gets reset).
+    threw = false;
+    try { Cache.put('getWeather', { lat: 1 }, 'fresh'); } catch (e) { threw = true; }
+    t.assert(!threw, 'put after corrupt localStorage does not throw');
+    t.assert(Cache.get('getWeather', { lat: 1 }) === 'fresh',
+      'after put, get returns the fresh value (corrupt data was replaced)');
+  });
+
+  // 14. Multiple entries — independent method/param combos do not
+  //     collide. Pins the key derivation algorithm.
+  await tester.group('AppCache — multiple independent entries', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('getCurrentWeather', { lat: 40.41, lon: -3.70 }, 'madrid-weather');
+    Cache.put('reverseGeocode',  { lat: 40.41, lon: -3.70 }, 'Madrid, Spain');
+    Cache.put('getCurrentWeather', { lat: 48.85, lon: 2.35 }, 'paris-weather');
+
+    t.assert(Cache.get('getCurrentWeather', { lat: 40.41, lon: -3.70 }) === 'madrid-weather',
+      'madrid weather entry is independent');
+    t.assert(Cache.get('reverseGeocode', { lat: 40.41, lon: -3.70 }) === 'Madrid, Spain',
+      'reverseGeocode entry for same coords is independent of weather entry');
+    t.assert(Cache.get('getCurrentWeather', { lat: 48.85, lon: 2.35 }) === 'paris-weather',
+      'paris weather entry is independent of madrid weather');
+    t.assert(Cache.get('getCurrentWeather', { lat: 40.41, lon: 0 }) === null,
+      'different coords return null (no key collision)');
+  });
+
+  // 15. Expired entry filtered in memory — _purgeExpired runs on every
+  //     get() and filters out expired entries from the in-memory store.
+  //     The expired entry is NOT returned, even though the raw localStorage
+  //     still contains it (get() does not write back — that's intentional,
+  //     batch cleanup happens on the next put()).
+  await tester.group('AppCache — expired entry filtered on get(), not returned', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('freshEntry',   {}, 'still-good');
+    Cache.put('staleEntry',   {}, 'should-expire');
+
+    // Manually expire the stale entry in localStorage.
+    const raw = JSON.parse(ls.getItem('__app_cache'));
+    raw['staleEntry::{}'].ts = Date.now() - (4 * 3600 * 1000); // 4h ago
+    ls.setItem('__app_cache', JSON.stringify(raw));
+
+    // Trigger a get on a DIFFERENT key — purges the stale one in memory
+    // but does NOT write back to localStorage (intentional design).
+    Cache.get('freshEntry', {});
+
+    // BEHAVIOR: expired entries are NOT returned to callers.
+    t.assert(Cache.has('staleEntry', {}) === false,
+      'has() returns false for the stale entry (filtered in memory even though localStorage still has it)');
+    t.assert(Cache.get('staleEntry', {}) === null,
+      'get() returns null for the stale entry (_purgeExpired filtered it)');
+
+    // RAW localStorage still has the stale entry (get() does not write back).
+    const afterRaw = JSON.parse(ls.getItem('__app_cache'));
+    t.assert(afterRaw['freshEntry::{}'] !== undefined,
+      'fresh entry is still in raw localStorage');
+    t.assert(afterRaw['staleEntry::{}'] !== undefined,
+      'stale entry is STILL in raw localStorage (get() does not write back — batch cleanup happens on next put())');
+
+    // After a put(), the stale entry IS cleaned up from raw localStorage too.
+    Cache.put('freshEntry', {}, 'updated');
+    const afterPutRaw = JSON.parse(ls.getItem('__app_cache'));
+    t.assert(afterPutRaw['staleEntry::{}'] === undefined,
+      'stale entry is purged from raw localStorage after a put() (write-back triggers _purgeExpired + _writeStore)');
+  });
+
+  // 16. window.AppCache is exposed.
+  await tester.group('AppCache — window.AppCache is exposed', (t) => {
+    const ls = makeMockLocalStorage();
+    const ctx = require('vm').createContext({
+      window: {},
+      localStorage: ls,
+      Date: Date,
+      console: console
+    });
+    require('vm').runInContext(fs.readFileSync(path.join(__dirname, 'app-cache.mjs'), 'utf8'), ctx);
+
+    t.assert(ctx.window.AppCache !== undefined, 'window.AppCache is set after IIFE runs');
+    t.assert(typeof ctx.window.AppCache.get === 'function', 'window.AppCache.get is a function');
+    t.assert(typeof ctx.window.AppCache.put === 'function', 'window.AppCache.put is a function');
+    t.assert(typeof ctx.window.AppCache.has === 'function', 'window.AppCache.has is a function');
+    t.assert(typeof ctx.window.AppCache.delete === 'function', 'window.AppCache.delete is a function');
+    t.assert(typeof ctx.window.AppCache.clear === 'function', 'window.AppCache.clear is a function');
+    t.assert(typeof ctx.window.AppCache.getTimestamp === 'function', 'window.AppCache.getTimestamp is a function');
+  });
+
+  // 17. File-level parse guard — catches orphan-`}` / invalid syntax
+  //     regressions that would blank the page with no console signature.
+  await tester.group('AppCache — app-cache.mjs parses cleanly', (t) => {
+    const src = fs.readFileSync(path.join(__dirname, 'app-cache.mjs'), 'utf8');
+    let parseOk = true;
+    let parseErr = null;
+    try { new Function(src); } catch (e) { parseOk = false; parseErr = e.message; }
+    t.assert(parseOk,
+      'app-cache.mjs parses via new Function() — caught orphan-`}` regressions. Error: ' + (parseErr || 'none'));
+  });
+
+  return tester.report();
+}
+
+runTests().then(ok => process.exit(ok ? 0 : 1));

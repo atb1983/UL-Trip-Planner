@@ -747,7 +747,7 @@
             // chrome during the ~50-500ms RPC.)
 
             if (typeof window.API?.rpc === 'function') {
-              window.API.rpc('reverseGeocode', { lat: res.lat, lon: res.lon }).then(function (rpcOut) {
+              window.cachedRpc('reverseGeocode', { lat: res.lat, lon: res.lon }, { ttl: 21600 }).then(function (rpcOut) {
                 // ── RACE GUARDS (Phase 154 PR-N) ────────────────────────────────
                 if (input.value !== __p154_snapshotValue) return;
                 if (input.dataset.lat !== __p154_snapshotLat) return;

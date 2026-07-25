@@ -968,6 +968,7 @@
       { id: 'slot-discovery-rotor', label: 'Discovery Rotor', icon: '🧭', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'locations', desc: 'Nearest-first rotating showcase of saved locations with rich previews.' },
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'activity', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
       { id: 'slot-user-location', label: 'My Location', icon: '📍', accent: '#3b82f6', category: 'cond', type: 'grid', pluginId: 'map', desc: 'Your saved home location with quick-set CTA.' },
+      { id: 'slot-near-events', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'celestial', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
 
       // ── Floating widgets ──
       { id: 'floating-dashboard-trip-summary-card', label: 'Current Trip Summary', icon: '📊', accent: '#06b6d4', category: 'trip', type: 'floating', pluginId: 'tripSummary', desc: 'Trip distance, elevation, duration, and gear weight at a glance.' },
@@ -1555,6 +1556,7 @@
       'slot-achievements': 'Achievements',
       'slot-map': 'DashboardMap',
       'slot-user-location': 'UserLocation',
+      'slot-near-events': 'NearEvents',
     };
 
     var _WIDGET_DUMMY_PROPS = {
@@ -1578,6 +1580,10 @@
       'slot-achievements': { data: { achievements: [{ id: 'a1', name: 'First Trip', earned: true }, { id: 'a2', name: 'Century', earned: false, progress: 65 }] } },
       'slot-map': { data: { center: { lat: 36.5, lon: -118.5 }, zoom: 10 } },
       'slot-user-location': { data: { name: 'Sierra Nevada, CA', coords: { lat: 36.5, lon: -118.5 } } },
+      'slot-near-events': { data: { events: [
+        { name: 'Sunset', emoji: '🌇', type: 'sun', urgency: 'today', daysUntil: 0, time: '8:42 PM', desc: 'Evening sun sets', detail: 'Sunset at 8:42 PM. Evening golden hour offers warm light.' },
+        { name: 'Perseids Peak', emoji: '🌠', type: 'meteor', urgency: 'future', daysUntil: 3, desc: 'In 3 days', detail: 'ZHR: 100. Best viewing after midnight away from city lights.' }
+      ] } },
     };
 
     var _previewOverlayEl = null;

@@ -1,11 +1,12 @@
 /**
- * WeatherPanel — P5.6 PR-N — inspector-slot adapter for WeatherFullWidget.
+ * WeatherPanel — P5.6 PR-N — inspector-slot adapter for ConditionsFullWidget.
  * =========================================================================
- * Thin wrapper around WeatherFullWidget's mount/unmount so it can be
+ * Thin wrapper around ConditionsFullWidget's mount/unmount so it can be
  * registered with globalRightInspector.registerPanel('weather', ...).
- * The weather detail view renders the same content as the Active Trip
- * View's weather inspector pane — live forecast, 4-day outlook, wind,
- * rain, UV, and warnings.
+ * The weather detail view renders the ConditionsFull widget which shows
+ * current conditions (hero temp, humidity, wind, UV, visibility, pressure,
+ * sunset, hourly forecast, and weather alerts) — this is the wired
+ * conditions panel, not the WeatherFullWidget.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
  */
@@ -15,16 +16,16 @@
 
   function mount(slotEl, props) {
     if (!slotEl) return;
-    if (typeof window.mountWeatherFull === 'function') {
-      window.mountWeatherFull(slotEl, props);
+    if (typeof window.mountConditionsFull === 'function') {
+      window.mountConditionsFull(slotEl, props);
     } else {
-      slotEl.innerHTML = '<div style="padding:20px;color:var(--text-secondary,#94a3b8);font-size:13px;">Weather detail loading…</div>';
+      slotEl.innerHTML = '<div style="padding:20px;color:var(--text-secondary,#94a3b8);font-size:13px;">Current conditions loading…</div>';
     }
   }
 
   function unmount(slotEl) {
-    if (typeof window.unmountWeatherFull === 'function') {
-      window.unmountWeatherFull(slotEl);
+    if (typeof window.unmountConditionsFull === 'function') {
+      window.unmountConditionsFull(slotEl);
     } else if (slotEl) {
       slotEl.innerHTML = '';
     }

@@ -606,7 +606,7 @@
       }
 
       // Cold path: fetch via RPC.
-      api.rpc('getLunarForecastData', initialLoc, weatherMode)
+      window.cachedRpc('getLunarForecastData', initialLoc, weatherMode, { ttl: 21600 })
         .then(data => {
           try {
             var loadingEl2 = document.getElementById('loading');
