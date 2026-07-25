@@ -102,6 +102,13 @@
   '  .sp-next-fill.animated { animation:sp-shimmer 2s ease-in-out infinite; }\n' +
   '  @keyframes sp-shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }\n' +
   '\n' +
+  '  /* ── Focus visible ──────────────────────────────────────── */\n' +
+  '  .sp-badge-slot:focus-visible, .sp-gallery-item:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; border-radius:var(--radius-sm,10px); }\n' +
+  '  /* ── Chart tooltip ──────────────────────────────────────── */\n' +
+  '  .sp-chart-tooltip { position:fixed; pointer-events:none; padding:6px 10px; border-radius:var(--radius-sm,8px); background:var(--glass-strong,rgba(7,10,19,0.92)); border:1px solid var(--border-mockup,rgba(255,255,255,0.10)); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); font-size:11px; font-weight:700; color:var(--text-primary,#f8fafc); white-space:nowrap; z-index:9999; opacity:0; transition:opacity 0.15s ease; }\n' +
+  '  .sp-chart-tooltip.visible { opacity:1; }\n' +
+  '  .sp-chart-tooltip .tt-label { color:var(--text-secondary,#94a3b8); font-size:10px; font-weight:600; }\n' +
+  '  .sp-chart-tooltip .tt-value { font-family:\'Outfit\',sans-serif; font-weight:800; }\n' +
   '  /* ── Badge strips ──────────────────────────────────────────────── */\n' +
   '  .sp-badge-section { padding:0 20px 10px; }\n' +
   '  .sp-badge-label { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px; }\n' +
@@ -129,24 +136,47 @@
   '\n' +
   '  /* ── Full view cards ───────────────────────────────────────────── */\n' +
   '  .sp-full { padding:16px 20px 24px; }\n' +
-  '  .sp-full-header { display:flex; align-items:center; gap:12px; margin-bottom:14px; }\n' +
-  '  .sp-full-icon-box {\n' +
-  '    width:46px; height:46px; border-radius:var(--radius-sm,12px); flex-shrink:0;\n' +
-  '    display:flex; align-items:center; justify-content:center; font-size:24px;\n' +
-  '    background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(245,158,11,0.06));\n' +
-  '    border:1px solid rgba(245,158,11,0.30);\n' +
-  '  }\n' +
-  '  .sp-full-level { font-family:\'Outfit\',sans-serif; font-size:17px; font-weight:850; color:var(--text-primary,#f8fafc); }\n' +
-  '  .sp-full-sub { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:1px; font-weight:600; }\n' +
   '\n' +
   '  .sp-chart-card {\n' +
   '    padding:16px; margin-bottom:14px;\n' +
+  '    animation: spCardIn 0.5s cubic-bezier(0.25,0.8,0.25,1) both;\n' +
   '  }\n' +
+  '  .sp-chart-card:nth-child(2) { animation-delay:0.05s; }\n' +
+  '  .sp-chart-card:nth-child(3) { animation-delay:0.10s; }\n' +
+  '  .sp-chart-card:nth-child(4) { animation-delay:0.15s; }\n' +
+  '\n' +
+  '  @keyframes spCardIn {\n' +
+  '    from { opacity:0; transform:translateY(16px) scale(0.97); }\n' +
+  '    to { opacity:1; transform:translateY(0) scale(1); }\n' +
+  '  }\n' +
+  '  @media (prefers-reduced-motion:reduce) {\n' +
+  '    .sp-chart-card { animation:none; }\n' +
+  '  }\n' +
+  '\n' +
   '  .sp-chart-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }\n' +
   '  .sp-chart-title { font-family:\'Outfit\',sans-serif; font-size:13px; font-weight:800; color:var(--text-primary,#f8fafc); }\n' +
   '  .sp-chart-total { font-size:11px; font-weight:800; letter-spacing:0.2px; }\n' +
   '  .sp-chart-total-cyan { color:var(--accent,#06b6d4); }\n' +
   '  .sp-chart-total-amber { color:var(--warning,#f59e0b); }\n' +
+  '\n' +
+  '  /* ── Stat highlight tiles ――――――――――――――――――――――――――― */\n' +
+  '  .sp-stat-row { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }\n' +
+  '  .sp-stat-tile {\n' +
+  '    padding:14px 10px; text-align:center;\n' +
+  '    border-radius:var(--radius,12px);\n' +
+  '    background:linear-gradient(160deg,rgba(22,32,56,0.55),rgba(10,18,36,0.68));\n' +
+  '    border:1px solid var(--border-mockup,rgba(255,255,255,0.08));\n' +
+  '    position:relative; overflow:hidden;\n' +
+  '    transition:transform 0.2s ease, border-color 0.2s;\n' +
+  '  }\n' +
+  '  .sp-stat-tile::before {\n' +
+  '    content:\'\'; position:absolute; top:0; left:0; right:0; height:2px;\n' +
+  '    border-radius:12px 12px 0 0;\n' +
+  '  }\n' +
+  '  .sp-stat-tile:hover { transform:translateY(-2px); border-color:rgba(255,255,255,0.12); }\n' +
+  '  .sp-stat-icon { font-size:16px; display:block; margin-bottom:4px; }\n' +
+  '  .sp-stat-value { font-family:\'Outfit\',sans-serif; font-size:17px; font-weight:850; line-height:1.2; }\n' +
+  '  .sp-stat-label { font-size:9px; color:var(--text-secondary,#94a3b8); margin-top:1px; font-weight:700; text-transform:uppercase; letter-spacing:0.3px; }\n' +
   '\n' +
   '  /* ── Achievements gallery grid ─────────────────────────────────── */\n' +
   '  .sp-gallery {\n' +
@@ -181,6 +211,19 @@
   '  .sp-gallery-status { font-size:9.5px; font-weight:700; margin-top:4px; }\n' +
   '  .sp-gallery-status-earned { color:var(--success,#10b981); }\n' +
   '  .sp-gallery-status-locked { color:var(--text-secondary,#94a3b8); }\n' +
+  '\n' +
+  '  /* ── Achievements progress bar ─────────────────────────────────── */\n' +
+  '  .sp-ach-progress {\n' +
+  '    padding:12px 16px; margin-bottom:12px;\n' +
+  '    border-radius:var(--radius-sm,10px);\n' +
+  '    background:rgba(6,182,212,0.06);\n' +
+  '    border:1px solid rgba(6,182,212,0.15);\n' +
+  '    display:flex; align-items:center; gap:14px;\n' +
+  '  }\n' +
+  '  .sp-ach-progress-label { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); white-space:nowrap; flex-shrink:0; }\n' +
+  '  .sp-ach-progress-track { flex:1; height:6px; border-radius:999px; background:var(--border-mockup,rgba(255,255,255,0.08)); overflow:hidden; }\n' +
+  '  .sp-ach-progress-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,var(--accent,#06b6d4),var(--warning,#f59e0b)); transition:width 0.6s cubic-bezier(0.4,0,0.2,1); }\n' +
+  '  .sp-ach-pct { font-family:\'Outfit\',sans-serif; font-size:13px; font-weight:850; color:var(--accent,#06b6d4); flex-shrink:0; }\n' +
   '\n' +
   '  /* ── Empty state ───────────────────────────────────────────────── */\n' +
   '  .sp-empty { padding:0 20px 16px; text-align:center; }\n' +
@@ -428,18 +471,21 @@ var BADGE_META = {
     // Data points & Month Labels
     for (var k = 0; k < points.length; k++) {
       var pt = points[k];
-      svg += '<circle cx="' + pt.x + '" cy="' + pt.y + '" r="3.5" fill="#04121a" stroke="var(--accent,#06b6d4)" stroke-width="2" />'
-        + '<text x="' + pt.x + '" y="' + (height - 4) + '" font-size="9" fill="#94a3b8" text-anchor="middle" font-family="Inter,sans-serif">' + pt.label + '</text>';
+      svg += '<circle class="sp-chart-dp" data-month="' + pt.label + '" data-value="' + pt.val + '" cx="' + pt.x + '" cy="' + pt.y + '" r="3.5" fill="var(--card,#111a2e)" stroke="var(--accent,#06b6d4)" stroke-width="2" style="cursor:pointer;transition:r 0.15s ease;" />'
+        + '<text x="' + pt.x + '" y="' + (height - 4) + '" font-size="9" fill="var(--text-secondary,#94a3b8)" text-anchor="middle" font-family="Inter,sans-serif">' + pt.label + '</text>';
     }
     svg += '</svg>';
     return svg;
   }
 
   /** Render SVG Elevation Histogram Bar Chart */
+  var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul'];
+
   function _renderElevationSvgBars(monthlyElev) {
     var data = (monthlyElev && monthlyElev.length) ? monthlyElev : [240, 480, 620, 950, 1100, 1260, 500];
     var maxVal = Math.max.apply(null, data) || 1500;
     var width = 360, height = 100, padLeft = 20, padBottom = 18;
+    var months = MONTHS_SHORT;
     var chartW = width - padLeft - 10, chartH = height - padBottom - 10;
     var barW = (chartW / data.length) - 6;
 
@@ -455,7 +501,7 @@ var BADGE_META = {
       var x = padLeft + i * (barW + 6);
       var barH = (data[i] / maxVal) * chartH;
       var y = (height - padBottom) - barH;
-      svg += '<rect x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH + '" rx="4" fill="url(#elevGrad)"/>'
+      svg += '<rect class="sp-chart-bar" data-month="' + months[i] + '" data-value="' + data[i] + '" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH + '" rx="4" fill="url(#elevGrad)" style="cursor:pointer;transition:opacity 0.15s ease;" opacity="0.9"/>'
         + '<text x="' + (x + barW / 2) + '" y="' + (y - 4) + '" font-size="8" fill="var(--warning,#f59e0b)" font-weight="700" text-anchor="middle" font-family="Inter,sans-serif">' + data[i] + 'm</text>';
     }
     svg += '</svg>';
@@ -571,15 +617,15 @@ var BADGE_META = {
     // Hero header
     html += '<div class="sp-hero">'
       + '<span class="sp-hero-icon" aria-hidden="true">🏆</span>'
-      + '<div class="sp-hero-title">Lifetime Stats & Badges</div>'
-      + '<div class="sp-hero-sub">' + _esc(level) + ' Level · ' + earnedCount + ' of ' + totalCount + ' achievements unlocked</div>'
+      + '<div class="sp-hero-title">' + _t('stats.panel.title') + '</div>'
+      + '<div class="sp-hero-sub">' + _esc(level) + ' ' + _t('stats.panel.level') + ' · ' + earnedCount + ' ' + _t('stats.panel.of') + ' ' + totalCount + ' ' + _t('stats.panel.achievements.unlocked') + '</div>'
       + '</div>';
 
     // Mini Stats (3-across glass tiles)
     html += '<div class="sp-metrics">'
-      + '<div class="sp-card sp-metric sp-metric-spacer"><div class="sp-metric-val" style="color:var(--text-primary,#f8fafc);">' + stats.tripsCount + '</div><div class="sp-metric-lbl">Trips</div></div>'
-      + '<div class="sp-card sp-metric sp-metric-cyan"><div class="sp-metric-val" style="color:var(--accent,#06b6d4);">' + stats.totalDistance + '</div><div class="sp-metric-lbl">Distance km</div></div>'
-      + '<div class="sp-card sp-metric sp-metric-amber"><div class="sp-metric-val" style="color:var(--warning,#f59e0b);">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="sp-metric-lbl">Avg Base kg</div></div>'
+      + '<div class="sp-card sp-metric sp-metric-spacer"><div class="sp-metric-val" style="color:var(--text-primary,#f8fafc);">' + stats.tripsCount + '</div><div class="sp-metric-lbl">' + _t('stats.panel.trips') + '</div></div>'
+      + '<div class="sp-card sp-metric sp-metric-cyan"><div class="sp-metric-val" style="color:var(--accent,#06b6d4);">' + stats.totalDistance + '</div><div class="sp-metric-lbl">' + _t('stats.panel.distance.km') + '</div></div>'
+      + '<div class="sp-card sp-metric sp-metric-amber"><div class="sp-metric-val" style="color:var(--warning,#f59e0b);">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="sp-metric-lbl">' + _t('stats.panel.avg.base.kg') + '</div></div>'
       + '</div>';
 
     // Nearest unlock progress (only if not all badges earned)
@@ -588,7 +634,7 @@ var BADGE_META = {
     } else if (earnedCount === 0 && !stats.hasData) {
       html += '<div class="sp-empty">'
         + '<div class="sp-empty-icon">🗺️</div>'
-        + '<div class="sp-empty-title">No trips logged yet</div>'
+        + '<div class="sp-empty-title">' + _t('stats.panel.no.trips') + '</div>'
         + '<div class="sp-empty-desc">Log your first trip to unlock achievements and see lifetime stats.</div>'
         + '</div>';
     }
@@ -608,7 +654,7 @@ var BADGE_META = {
 
     // Recent Badges Strip
     html += '<div class="sp-badge-section">'
-      + '<div class="sp-badge-label">Recent Badges</div>'
+      + '<div class="sp-badge-label">' + _t('stats.panel.recent.badges') + '</div>'
       + '<div class="sp-badge-strip">';
     for (var j = 0; j < Math.min(badges.length, 6); j++) {
       var b = badges[j];
@@ -622,7 +668,7 @@ var BADGE_META = {
     // CTA
     html += '<div class="sp-cta-row">'
       + '<button type="button" class="panel-open-full-btn" id="stats-panel-open-full">'
-      + '<span style="font-size:15px">⛶</span> Open Lifetime Analytics & Badges'
+      + '<span style="font-size:15px">⛶</span>' + _t('stats.panel.open.full') + ''
       + '</button>'
       + '</div>'
       + '</div>'; // end condensed
@@ -630,19 +676,28 @@ var BADGE_META = {
     // ── Full-only view ──
     html += '<div class="sheet-full-only sp-full">';
 
-    // Header
-    html += '<div class="sp-full-header">'
-      + '<div class="sp-full-icon-box">🏆</div>'
-      + '<div>'
-      +   '<div class="sp-full-level">' + _esc(level) + ' Level</div>'
-      +   '<div class="sp-full-sub">' + earnedCount + ' of ' + totalCount + ' achievements earned</div>'
-      + '</div>'
-      + '</div>';
+    // ── Hero banner ──────────────────────────────────────────────
+    html += '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;padding:16px 18px;background:radial-gradient(ellipse 120% 70% at 0% 50%,rgba(6,182,212,0.06) 0%,transparent 70%),var(--glass,rgba(15,23,42,0.5));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-left:3px solid var(--accent,#06b6d4);border-radius:var(--radius,12px);">'
+    + '<div style="display:flex;align-items:center;gap:10px;">'
+    +   '<div style="width:36px;height:36px;border-radius:var(--radius-sm,8px);display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);flex-shrink:0;">🏆</div>'
+    +   '<div>'
+    +     '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);letter-spacing:0.2px;">' + _esc(level) + ' Level &bull; Lifetime Stats</div>'
+    +     '<div style="font-size:11.5px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Your hiking milestones and achievements at a glance</div>'
+    +   '</div>'
+    + '</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);">'
+    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums;">' + stats.tripsCount + '</span> trips</span>'
+    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums;">' + stats.totalDistance + '</span> km</span>'
+    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--warning,#f59e0b);font-variant-numeric:tabular-nums;">' + (stats.totalElevation / 1000).toFixed(1) + 'k</span> elev</span>'
+    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--success,#10b981);font-variant-numeric:tabular-nums;">' + stats.avgBaseWeight.toFixed(1) + '</span> kg base</span>'
+    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:rgba(167,139,250,1);font-variant-numeric:tabular-nums;">' + earnedCount + '/' + totalCount + '</span> ach.</span>'
+    + '</div>'
+    + '</div>';
 
     // SVG Distance Line Chart Card
     html += '<div class="sp-card sp-chart-card">'
       + '<div class="sp-chart-head">'
-      +   '<div class="sp-chart-title">📈 Monthly Distance Trajectory (km)</div>'
+      +   '<div class="sp-chart-title">' + _t('stats.panel.chart.distance') + '</div>'
       +   '<div class="sp-chart-total sp-chart-total-cyan">' + stats.totalDistance + ' km Total</div>'
       + '</div>'
       + _renderDistanceSvgChart(stats.monthlyDistance)
@@ -651,7 +706,7 @@ var BADGE_META = {
     // SVG Elevation Histogram Card
     html += '<div class="sp-card sp-chart-card">'
       + '<div class="sp-chart-head">'
-      +   '<div class="sp-chart-title">⛰️ Elevation Gain Histogram (m)</div>'
+      +   '<div class="sp-chart-title">' + _t('stats.panel.chart.elevation') + '</div>'
       +   '<div class="sp-chart-total sp-chart-total-amber">' + stats.totalElevation + ' m Climbed</div>'
       + '</div>'
       + _renderElevationSvgBars(stats.monthlyElevation)
@@ -660,7 +715,7 @@ var BADGE_META = {
     // Achievements Gallery Card
     html += '<div class="sp-card sp-chart-card">'
       + '<div class="sp-chart-head">'
-      +   '<div class="sp-chart-title">🏅 Achievements Gallery</div>'
+      +   '<div class="sp-chart-title">' + _t('stats.panel.gallery.title') + '</div>'
       +   '<span class="sp-chart-total" style="color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:700;">' + earnedCount + ' / ' + totalCount + ' unlocked</span>'
       + '</div>'
       + '<div class="sp-gallery">';
@@ -692,6 +747,49 @@ var BADGE_META = {
         if (wrapper) wrapper.classList.add('fullscreen');
       });
     }
+
+    // Chart tooltip logic
+    var tooltip = null;
+    var createTooltip = function () {
+      if (tooltip) return;
+      tooltip = document.createElement('div');
+      tooltip.className = 'sp-chart-tooltip';
+      tooltip.setAttribute('role', 'tooltip');
+      document.body.appendChild(tooltip);
+    };
+    var showTooltip = function (ev, label, value, unit) {
+      createTooltip();
+      tooltip.innerHTML = '<div class="tt-label">' + label + '</div><div class="tt-value">' + value + (unit ? ' ' + unit : '') + '</div>';
+      tooltip.classList.add('visible');
+      var x = (ev.clientX || ev.pageX || 0) + 12;
+      var y = (ev.clientY || ev.pageY || 0) - 40;
+      tooltip.style.left = x + 'px';
+      tooltip.style.top = y + 'px';
+    };
+    var hideTooltip = function () {
+      if (tooltip) tooltip.classList.remove('visible');
+    };
+
+    slotEl.addEventListener('mouseover', function (ev) {
+      var dp = ev.target.closest('.sp-chart-dp');
+      if (dp) {
+        showTooltip(ev, dp.getAttribute('data-month'), dp.getAttribute('data-value'), 'km');
+        return;
+      }
+      var bar = ev.target.closest('.sp-chart-bar');
+      if (bar) {
+        showTooltip(ev, bar.getAttribute('data-month'), bar.getAttribute('data-value'), 'm');
+      }
+    });
+    slotEl.addEventListener('mouseout', function (ev) {
+      if (ev.target.closest('.sp-chart-dp') || ev.target.closest('.sp-chart-bar')) hideTooltip();
+    });
+    slotEl.addEventListener('mousemove', function (ev) {
+      if (tooltip && tooltip.classList.contains('visible')) {
+        tooltip.style.left = (ev.clientX + 12) + 'px';
+        tooltip.style.top = (ev.clientY - 40) + 'px';
+      }
+    });
 
     // Wire badge item click → open detail subpanel
     var clickables = slotEl.querySelectorAll('.stats-badge-clickable');
