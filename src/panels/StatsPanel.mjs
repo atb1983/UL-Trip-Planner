@@ -6,6 +6,9 @@
  * rich SVG line graphs, elevation histograms, circular progress donuts,
  * and interactive achievement subpanels.
  *
+ * Reskin (2026-07-24): Glass-morphism design system with CSS classes,
+ * gradient accents, hover animations, and conic progress rings.
+ *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/panels/panel-content.tests.js
  */
@@ -13,11 +16,232 @@
 (function () {
   'use strict';
 
+  /* ── Reskin CSS: injected once on first mount ─────────────────────── */
+  var _CSS_INJECTED = false;
+  var _SP_CSS =
+  '  /* ── Stats Panel design system (glass-morphism, scoped sp-*) ── */\n' +
+  '  .sp-container { font-family:\'Inter\',sans-serif; }\n' +
+  '\n' +
+  '  /* ── Hero header ──────────────────────────────────────────────── */\n' +
+  '  .sp-hero { padding:20px 20px 8px; }\n' +
+  '  .sp-hero-icon { font-size:28px; margin-bottom:4px; display:block; }\n' +
+  '  .sp-hero-title { font-family:\'Outfit\',sans-serif; font-size:17px; font-weight:850; color:var(--text-primary,#f8fafc); letter-spacing:-0.2px; }\n' +
+  '  .sp-hero-sub { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:2px; font-weight:600; }\n' +
+  '\n' +
+  '  /* ── Glass card base ──────────────────────────────────────────── */\n' +
+  '  .sp-card {\n' +
+  '    background: linear-gradient(160deg, rgba(22,32,56,0.65) 0%, rgba(10,18,36,0.78) 100%);\n' +
+  '    border: 1px solid rgba(255,255,255,0.08);\n' +
+  '    border-radius: var(--radius-lg,14px);\n' +
+  '    box-shadow: 0 8px 28px rgba(0,0,0,0.25);\n' +
+  '    backdrop-filter: blur(12px);\n' +
+  '    -webkit-backdrop-filter: blur(12px);\n' +
+  '    transition: border-color 0.2s ease, box-shadow 0.2s ease;\n' +
+  '  }\n' +
+  '  .sp-card:hover { border-color: rgba(255,255,255,0.14); box-shadow: 0 10px 32px rgba(0,0,0,0.3); }\n' +
+  '\n' +
+  '  /* ── Mini metric tiles (3-across) ─────────────────────────────── */\n' +
+  '  .sp-metrics { display:flex; gap:8px; padding:0 20px 10px; }\n' +
+  '  .sp-metric {\n' +
+  '    flex:1; padding:12px 8px; text-align:center;\n' +
+  '    border-radius: var(--radius-sm,10px);\n' +
+  '    position:relative; overflow:hidden;\n' +
+  '    transition: transform 0.2s ease, box-shadow 0.2s ease;\n' +
+  '  }\n' +
+  '  .sp-metric::before {\n' +
+  '    content:\'\'; position:absolute; top:0; left:0; right:0; height:2px;\n' +
+  '    border-radius:10px 10px 0 0;\n' +
+  '  }\n' +
+  '  .sp-metric-spacer::before { background:linear-gradient(90deg,rgba(6,182,212,0.6),transparent 80%); }\n' +
+  '  .sp-metric-cyan::before { background:linear-gradient(90deg,rgba(6,182,212,0.8),rgba(6,182,212,0.3),transparent 80%); }\n' +
+  '  .sp-metric-amber::before { background:linear-gradient(90deg,rgba(245,158,11,0.8),rgba(245,158,11,0.3),transparent 80%); }\n' +
+  '  .sp-metric-green::before { background:linear-gradient(90deg,rgba(16,185,129,0.8),rgba(16,185,129,0.3),transparent 80%); }\n' +
+  '  .sp-metric-purple::before { background:linear-gradient(90deg,rgba(167,139,250,0.8),rgba(167,139,250,0.3),transparent 80%); }\n' +
+  '  .sp-metric:hover { transform:translateY(-2px); }\n' +
+  '  .sp-metric:hover.sp-metric-cyan { box-shadow:0 4px 16px rgba(6,182,212,0.15); }\n' +
+  '  .sp-metric:hover.sp-metric-amber { box-shadow:0 4px 16px rgba(245,158,11,0.15); }\n' +
+  '  .sp-metric:hover.sp-metric-green { box-shadow:0 4px 16px rgba(16,185,129,0.15); }\n' +
+  '  .sp-metric:hover.sp-metric-purple { box-shadow:0 4px 16px rgba(167,139,250,0.15); }\n' +
+  '  .sp-metric-val { font-family:\'Outfit\',sans-serif; font-size:20px; font-weight:850; line-height:1.1; }\n' +
+  '  .sp-metric-lbl { font-size:9.5px; color:var(--text-secondary,#94a3b8); margin-top:2px; font-weight:700; letter-spacing:0.3px; text-transform:uppercase; }\n' +
+  '\n' +
+  '  /* ── Progress donut ────────────────────────────────────────────── */\n' +
+  '  .sp-donut-row { display:flex; align-items:center; gap:14px; padding:0 20px 12px; }\n' +
+  '  .sp-donut {\n' +
+  '    width:64px; height:64px; border-radius:50%; flex-shrink:0;\n' +
+  '    display:flex; align-items:center; justify-content:center;\n' +
+  '    transition:transform 0.3s ease;\n' +
+  '  }\n' +
+  '  .sp-donut:hover { transform:scale(1.05); }\n' +
+  '  .sp-donut-inner {\n' +
+  '    width:50px; height:50px; border-radius:50%;\n' +
+  '    background:linear-gradient(135deg,#0b0f1a,#131a2e);\n' +
+  '    display:flex; flex-direction:column; align-items:center; justify-content:center;\n' +
+  '  }\n' +
+  '  .sp-donut-pct { font-family:\'Outfit\',sans-serif; font-size:15px; font-weight:850; color:var(--text-primary,#f8fafc); line-height:1; }\n' +
+  '  .sp-donut-info { flex:1; min-width:0; }\n' +
+  '  .sp-donut-tier { font-family:\'Outfit\',sans-serif; font-size:15px; font-weight:800; color:var(--text-primary,#f8fafc); }\n' +
+  '  .sp-donut-sub { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:1px; }\n' +
+  '\n' +
+  '  /* ── Next achievement card ─────────────────────────────────────── */\n' +
+  '  .sp-next-achieve {\n' +
+  '    margin:0 20px 12px; padding:12px 14px;\n' +
+  '    border-radius:var(--radius-sm,10px);\n' +
+  '    background:rgba(6,182,212,0.06);\n' +
+  '    border:1px solid rgba(6,182,212,0.18);\n' +
+  '    transition:border-color 0.2s, background 0.2s;\n' +
+  '  }\n' +
+  '  .sp-next-achieve:hover {\n' +
+  '    background:rgba(6,182,212,0.10);\n' +
+  '    border-color:rgba(6,182,212,0.30);\n' +
+  '  }\n' +
+  '  .sp-next-label { font-size:9.5px; font-weight:800; color:#67e8f9; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:3px; }\n' +
+  '  .sp-next-text { font-family:\'Outfit\',sans-serif; font-size:13px; font-weight:800; color:var(--text-primary,#f8fafc); }\n' +
+  '  .sp-next-bar { margin-top:6px; height:4px; border-radius:2px; background:rgba(255,255,255,0.07); overflow:hidden; }\n' +
+  '  .sp-next-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,#06b6d4,#67e8f9,#06b6d4); background-size:200% 100%; transition:width 0.6s cubic-bezier(0.4,0,0.2,1); }\n' +
+  '  .sp-next-fill.animated { animation:sp-shimmer 2s ease-in-out infinite; }\n' +
+  '  @keyframes sp-shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }\n' +
+  '\n' +
+  '  /* ── Badge strips ──────────────────────────────────────────────── */\n' +
+  '  .sp-badge-section { padding:0 20px 10px; }\n' +
+  '  .sp-badge-label { font-size:10px; font-weight:700; color:var(--text-secondary,#94a3b8); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px; }\n' +
+  '  .sp-badge-strip { display:flex; gap:8px; flex-wrap:wrap; }\n' +
+  '  .sp-badge-slot {\n' +
+  '    width:40px; height:40px; border-radius:var(--radius-sm,10px);\n' +
+  '    display:flex; align-items:center; justify-content:center; font-size:18px;\n' +
+  '    cursor:pointer; transition:all 0.2s ease; position:relative;\n' +
+  '  }\n' +
+  '  .sp-badge-earned {\n' +
+  '    background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(245,158,11,0.08));\n' +
+  '    border:1px solid rgba(245,158,11,0.35);\n' +
+  '    box-shadow:0 0 10px rgba(245,158,11,0.08);\n' +
+  '  }\n' +
+  '  .sp-badge-earned:hover { transform:translateY(-3px) scale(1.08); box-shadow:0 0 16px rgba(245,158,11,0.25); }\n' +
+  '  .sp-badge-locked {\n' +
+  '    background:rgba(255,255,255,0.02);\n' +
+  '    border:1px solid rgba(255,255,255,0.06);\n' +
+  '    opacity:0.5;\n' +
+  '  }\n' +
+  '  .sp-badge-locked:hover { opacity:0.8; background:rgba(255,255,255,0.05); transform:translateY(-1px); }\n' +
+  '\n' +
+  '  /* ── CTA button ────────────────────────────────────────────────── */\n' +
+  '  .sp-cta-row { padding:8px 20px 16px; }\n' +
+  '  .sp-cta-btn {\n' +
+  '    display:flex; align-items:center; justify-content:center; gap:8px;\n' +
+  '    width:100%; padding:12px;\n' +
+  '    border:1px solid rgba(6,182,212,0.30);\n' +
+  '    border-radius:var(--radius-sm,10px);\n' +
+  '    background:linear-gradient(135deg,rgba(6,182,212,0.10),rgba(6,182,212,0.04));\n' +
+  '    color:var(--accent,#06b6d4); font-family:\'Outfit\',sans-serif;\n' +
+  '    font-size:13px; font-weight:800; cursor:pointer;\n' +
+  '    transition:all 0.2s ease; letter-spacing:0.3px;\n' +
+  '  }\n' +
+  '  .sp-cta-btn:hover {\n' +
+  '    background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.08));\n' +
+  '    border-color:rgba(6,182,212,0.55);\n' +
+  '    transform:translateY(-1px);\n' +
+  '    box-shadow:0 6px 20px rgba(6,182,212,0.15);\n' +
+  '  }\n' +
+  '  .sp-cta-btn:focus-visible {\n' +
+  '    outline:2px solid var(--accent,#06b6d4);\n' +
+  '    outline-offset:2px;\n' +
+  '  }\n' +
+  '  .sp-cta-icon { font-size:15px; }\n' +
+  '\n' +
+  '  /* ── Full view cards ───────────────────────────────────────────── */\n' +
+  '  .sp-full { padding:16px 20px 24px; }\n' +
+  '  .sp-full-header { display:flex; align-items:center; gap:12px; margin-bottom:14px; }\n' +
+  '  .sp-full-icon-box {\n' +
+  '    width:46px; height:46px; border-radius:var(--radius-sm,12px); flex-shrink:0;\n' +
+  '    display:flex; align-items:center; justify-content:center; font-size:24px;\n' +
+  '    background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(245,158,11,0.06));\n' +
+  '    border:1px solid rgba(245,158,11,0.30);\n' +
+  '  }\n' +
+  '  .sp-full-level { font-family:\'Outfit\',sans-serif; font-size:17px; font-weight:850; color:var(--text-primary,#f8fafc); }\n' +
+  '  .sp-full-sub { font-size:11px; color:var(--text-secondary,#94a3b8); margin-top:1px; font-weight:600; }\n' +
+  '\n' +
+  '  .sp-chart-card {\n' +
+  '    padding:16px; margin-bottom:14px;\n' +
+  '  }\n' +
+  '  .sp-chart-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }\n' +
+  '  .sp-chart-title { font-family:\'Outfit\',sans-serif; font-size:13px; font-weight:800; color:var(--text-primary,#f8fafc); }\n' +
+  '  .sp-chart-total { font-size:11px; font-weight:800; letter-spacing:0.2px; }\n' +
+  '  .sp-chart-total-cyan { color:var(--accent,#06b6d4); }\n' +
+  '  .sp-chart-total-amber { color:#f59e0b; }\n' +
+  '\n' +
+  '  /* ── Achievements gallery grid ─────────────────────────────────── */\n' +
+  '  .sp-gallery {\n' +
+  '    display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:10px;\n' +
+  '  }\n' +
+  '  .sp-gallery-item {\n' +
+  '    border-radius:var(--radius-sm,10px); padding:14px 10px;\n' +
+  '    display:flex; flex-direction:column; align-items:center; text-align:center;\n' +
+  '    cursor:pointer; transition:all 0.2s ease;\n' +
+  '    position:relative; overflow:hidden;\n' +
+  '  }\n' +
+  '  .sp-gallery-earned {\n' +
+  '    background:linear-gradient(160deg,rgba(245,158,11,0.10),rgba(245,158,11,0.03));\n' +
+  '    border:1px solid rgba(245,158,11,0.25);\n' +
+  '  }\n' +
+  '  .sp-gallery-earned:hover {\n' +
+  '    transform:translateY(-3px);\n' +
+  '    box-shadow:0 8px 24px rgba(245,158,11,0.15);\n' +
+  '    border-color:rgba(245,158,11,0.45);\n' +
+  '  }\n' +
+  '  .sp-gallery-locked {\n' +
+  '    background:rgba(255,255,255,0.02);\n' +
+  '    border:1px solid rgba(255,255,255,0.05);\n' +
+  '  }\n' +
+  '  .sp-gallery-locked:hover {\n' +
+  '    background:rgba(255,255,255,0.05);\n' +
+  '    border-color:rgba(255,255,255,0.12);\n' +
+  '    transform:translateY(-2px);\n' +
+  '  }\n' +
+  '  .sp-gallery-emoji { font-size:26px; margin-bottom:6px; }\n' +
+  '  .sp-gallery-name { font-family:\'Outfit\',sans-serif; font-size:11px; font-weight:800; color:var(--text-primary,#f8fafc); line-height:1.2; }\n' +
+  '  .sp-gallery-status { font-size:9.5px; font-weight:700; margin-top:4px; }\n' +
+  '  .sp-gallery-status-earned { color:var(--success,#10b981); }\n' +
+  '  .sp-gallery-status-locked { color:var(--text-secondary,#94a3b8); }\n' +
+  '\n' +
+  '  /* ── Empty state ───────────────────────────────────────────────── */\n' +
+  '  .sp-empty { padding:0 20px 16px; text-align:center; }\n' +
+  '  .sp-empty-icon { font-size:32px; margin-bottom:8px; }\n' +
+  '  .sp-empty-title { font-family:\'Outfit\',sans-serif; font-size:14px; font-weight:800; color:var(--text-primary,#f8fafc); margin-bottom:4px; }\n' +
+  '  .sp-empty-desc { font-size:12px; color:var(--text-secondary,#94a3b8); line-height:1.5; }\n' +
+  '\n' +
+  '  /* ── Badge detail subpanel ─────────────────────────────────────── */\n' +
+  '  .sp-detail-wrap { padding:20px; }\n' +
+  '  .sp-detail-hero { display:flex; align-items:center; gap:14px; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.07); }\n' +
+  '  .sp-detail-ico {\n' +
+  '    width:56px; height:56px; border-radius:var(--radius-sm,14px); flex-shrink:0;\n' +
+  '    display:flex; align-items:center; justify-content:center; font-size:28px;\n' +
+  '    background:linear-gradient(135deg,rgba(245,158,11,0.18),rgba(245,158,11,0.06));\n' +
+  '    border:1px solid rgba(245,158,11,0.30);\n' +
+  '  }\n' +
+  '  .sp-detail-name { font-family:\'Outfit\',sans-serif; font-size:19px; font-weight:850; color:var(--text-primary,#f8fafc); }\n' +
+  '  .sp-detail-status { font-size:12px; font-weight:700; margin-top:2px; }\n' +
+  '  .sp-detail-status-earned { color:var(--success,#10b981); }\n' +
+  '  .sp-detail-status-locked { color:#f59e0b; }\n' +
+  '  .sp-detail-body { font-size:13px; color:var(--text-secondary,#94a3b8); line-height:1.7; }\n' +
+  '  .sp-detail-body strong { color:var(--text-primary,#f8fafc); }\n' +
+  '</style>\n';
+
   var STATS_PANEL_ID = 'stats';
+
+  /* ── Inject CSS once ────────────────────────────────────────────── */
+  function _injectStyles() {
+    if (_CSS_INJECTED || typeof document === 'undefined') return;
+    if (document.getElementById('sp-styles')) { _CSS_INJECTED = true; return; }
+    var style = document.createElement('style');
+    style.id = 'sp-styles';
+    style.textContent = _SP_CSS;
+    document.head.appendChild(style);
+    _CSS_INJECTED = true;
+  }
 
   function _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
   }
 
   // ─── Badge name/emoji fallback map (for rendering when titleKey isn't resolved) ──
@@ -117,9 +341,6 @@
         }
       } catch (_) {}
     }
-
-    // No fake sample data fallback — when hasData is false, charts render
-    // an empty state. The numbers here are real or zero.
 
     return {
       tripsCount: tripsCount,
@@ -271,11 +492,11 @@
     else remaining = Math.max(0, t.target - (nearest._statsDist || 0));
     var label = remaining + ' ' + (t.type === 'trips' ? 'more trip' + (remaining !== 1 ? 's' : '') : 'more km') + ' to unlock ' + (b.name || b.id);
     var pct = Math.min(99, Math.round(nearest.progress * 100));
-    return '<div style="background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:10px 14px;margin:0 20px 14px;">'
-      + '<div style="font-size:10px;font-weight:700;color:#67e8f9;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;">🔜 Next Achievement</div>'
-      + '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(label) + '</div>'
-      + '<div style="margin-top:6px;height:4px;border-radius:2px;background:rgba(255,255,255,0.08);overflow:hidden;">'
-      +   '<div style="height:100%;width:' + pct + '%;border-radius:2px;background:linear-gradient(90deg,#06b6d4,#67e8f9);transition:width 0.4s;"></div>'
+    return '<div class="sp-next-achieve">'
+      + '<div class="sp-next-label">🔜 Next Achievement</div>'
+      + '<div class="sp-next-text">' + _esc(label) + '</div>'
+      + '<div class="sp-next-bar">'
+      +   '<div class="sp-next-fill animated" style="width:' + pct + '%;"></div>'
       + '</div>'
       + '</div>';
   }
@@ -286,17 +507,18 @@
     var title = badgeObj.name || badgeObj.id;
     var emoji = badgeObj.emoji || '🏅';
     var statusText = badgeObj.earned ? ('Unlocked on ' + (badgeObj.date || badgeObj.earnedAt || '—')) : ('Not yet unlocked');
+    var statusClass = badgeObj.earned ? 'sp-detail-status-earned' : 'sp-detail-status-locked';
 
-    var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
-      + '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
-      +   '<div style="width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:28px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);">' + emoji + '</div>'
+    var detailHtml = '<div class="sp-detail-wrap">'
+      + '<div class="sp-detail-hero">'
+      +   '<div class="sp-detail-ico">' + emoji + '</div>'
       +   '<div>'
-      +     '<div style="font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);">' + _esc(title) + '</div>'
-      +     '<div style="font-size:12px;color:' + (badgeObj.earned ? 'var(--success,#10b981)' : '#f59e0b') + ';font-weight:700;margin-top:2px;">' + statusText + '</div>'
+      +     '<div class="sp-detail-name">' + _esc(title) + '</div>'
+      +     '<div class="sp-detail-status ' + statusClass + '">' + statusText + '</div>'
       +   '</div>'
       + '</div>'
-      + '<div style="display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);">'
-      +   '<p><strong style="color:var(--text-primary,#f8fafc)">Criteria:</strong> ' + _esc(badgeObj.desc || 'Complete trail achievements to unlock.') + '</p>'
+      + '<div class="sp-detail-body">'
+      +   '<p><strong>Criteria:</strong> ' + _esc(badgeObj.desc || 'Complete trail achievements to unlock.') + '</p>'
       + '</div>'
       + '</div>';
 
@@ -307,11 +529,12 @@
         props: { html: detailHtml, badge: badgeObj }
       });
     } else {
-      alert(title + '\n' + statusText + '\n' + (badgeObj.desc || ''));
+      console.warn('[StatsPanel] Inspector subpanel unavailable — showing badge in console:', title, statusText, badgeObj.desc);
     }
   }
 
   function _buildHtml(props) {
+    _injectStyles();
     var stats = _readStats();
     var badges = _readAchievements();
 
@@ -331,117 +554,122 @@
     }
 
     // ── Condensed view ──
-    var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">';
-    html += '<div style="padding:18px 20px 10px;">'
-      + '<div style="font-size:24px;margin-bottom:6px">🏆</div>'
-      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif">Lifetime Stats & Badges</div>'
-      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px">' + level + ' Level · ' + earnedCount + ' of ' + totalCount + ' achievements unlocked</div>'
+    var html = '<div class="sheet-condensed sp-container">';
+
+    // Hero header
+    html += '<div class="sp-hero">'
+      + '<span class="sp-hero-icon" aria-hidden="true">🏆</span>'
+      + '<div class="sp-hero-title">Lifetime Stats & Badges</div>'
+      + '<div class="sp-hero-sub">' + _esc(level) + ' Level · ' + earnedCount + ' of ' + totalCount + ' achievements unlocked</div>'
       + '</div>';
 
-    // Mini Stats
-    html += '<div class="mini-section" style="padding:0 20px 12px;"><div class="mini-stats" style="display:flex;gap:8px;">'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + stats.tripsCount + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Trips</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + stats.totalDistance + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Distance km</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#f59e0b;font-family:\'Outfit\',sans-serif;">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Avg Base kg</div></div>'
-      + '</div></div>';
+    // Mini Stats (3-across glass tiles)
+    html += '<div class="sp-metrics">'
+      + '<div class="sp-card sp-metric sp-metric-spacer"><div class="sp-metric-val" style="color:var(--text-primary,#f8fafc);">' + stats.tripsCount + '</div><div class="sp-metric-lbl">Trips</div></div>'
+      + '<div class="sp-card sp-metric sp-metric-cyan"><div class="sp-metric-val" style="color:var(--accent,#06b6d4);">' + stats.totalDistance + '</div><div class="sp-metric-lbl">Distance km</div></div>'
+      + '<div class="sp-card sp-metric sp-metric-amber"><div class="sp-metric-val" style="color:#f59e0b;">' + stats.avgBaseWeight.toFixed(1) + '</div><div class="sp-metric-lbl">Avg Base kg</div></div>'
+      + '</div>';
 
     // Nearest unlock progress (only if not all badges earned)
     if (nearestUnlock && earnedCount < totalCount) {
       html += _nearestUnlockHtml(nearestUnlock);
     } else if (earnedCount === 0 && !stats.hasData) {
-      html += '<div style="padding:0 20px 14px;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;line-height:1.5;">'
-        +   '<div style="font-size:28px;margin-bottom:6px;">🗺️</div>'
-        +   '<div style="font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:2px;">No trips logged yet</div>'
-        +   '<div>Log your first trip to unlock achievements and see lifetime stats.</div>'
+      html += '<div class="sp-empty">'
+        + '<div class="sp-empty-icon">🗺️</div>'
+        + '<div class="sp-empty-title">No trips logged yet</div>'
+        + '<div class="sp-empty-desc">Log your first trip to unlock achievements and see lifetime stats.</div>'
         + '</div>';
     }
 
     // Achievement Conic Donut Row
-    html += '<div style="padding:0 20px 14px;display:flex;align-items:center;gap:14px;">'
-      + '<div style="width:60px;height:60px;border-radius:50%;background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.08) ' + percent + '% 100%);display:flex;align-items:center;justify-content:center;flex-shrink:0;">'
-      +   '<div style="width:46px;height:46px;border-radius:50%;background:#090a0f;display:flex;flex-direction:column;align-items:center;justify-content:center;">'
-      +     '<div style="font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1;font-family:\'Outfit\',sans-serif;">' + percent + '%</div>'
+    html += '<div class="sp-donut-row">'
+      + '<div class="sp-donut" style="background:conic-gradient(var(--accent,#06b6d4) 0% ' + percent + '%, rgba(255,255,255,0.06) ' + percent + '% 100%);">'
+      +   '<div class="sp-donut-inner">'
+      +     '<div class="sp-donut-pct">' + percent + '%</div>'
       +   '</div>'
       + '</div>'
-      + '<div style="flex:1;min-width:0;">'
-      +   '<div style="font-family:\'Outfit\',sans-serif;font-size:14px;font-weight:800;color:var(--text-primary,#f8fafc);">' + level + ' Tier</div>'
-      +   '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">' + earnedCount + ' of ' + totalCount + ' achievements unlocked</div>'
+      + '<div class="sp-donut-info">'
+      +   '<div class="sp-donut-tier">' + _esc(level) + ' Tier</div>'
+      +   '<div class="sp-donut-sub">' + earnedCount + ' of ' + totalCount + ' achievements unlocked</div>'
       + '</div>'
       + '</div>';
 
     // Recent Badges Strip
-    html += '<div style="padding:0 20px 14px;">'
-      + '<div style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">Recent Badges</div>'
-      + '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
+    html += '<div class="sp-badge-section">'
+      + '<div class="sp-badge-label">Recent Badges</div>'
+      + '<div class="sp-badge-strip">';
     for (var j = 0; j < Math.min(badges.length, 6); j++) {
       var b = badges[j];
-      html += '<div class="stats-badge-clickable" data-badge-idx="' + j + '" style="width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;background:' + (b.earned ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.03)') + ';border:1px solid ' + (b.earned ? 'rgba(245,158,11,0.3)' : 'rgba(255,255,255,0.06)') + ';">'
+      var badgeCls = b.earned ? 'sp-badge-slot sp-badge-earned' : 'sp-badge-slot sp-badge-locked';
+      html += '<div class="stats-badge-clickable ' + badgeCls + '" data-badge-idx="' + j + '" role="button" tabindex="0" aria-label="' + _esc(b.name || b.id) + '">'
         + (b.earned ? b.emoji : '🔒')
         + '</div>';
     }
     html += '</div></div>';
 
-    html += '<button type="button" style="display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 40px);margin:14px 20px;'
-      + 'padding:12px;border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);'
-      + 'color:var(--accent,#06b6d4);font-size:13px;font-weight:700;cursor:pointer;transition:all 0.15s;" '
-      + 'id="stats-panel-open-full"><span style="font-size:15px">⛶</span> Open Lifetime Analytics & Badges</button>'
-      + '</div>';
+    // CTA
+    html += '<div class="sp-cta-row">'
+      + '<button type="button" class="sp-cta-btn" id="stats-panel-open-full">'
+      + '<span class="sp-cta-icon" aria-hidden="true">⛶</span> Open Lifetime Analytics & Badges'
+      + '</button>'
+      + '</div>'
+      + '</div>'; // end condensed
 
     // ── Full-only view ──
-    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:\'Inter\',sans-serif;">';
+    html += '<div class="sheet-full-only sp-full">';
 
-    // Lifetime Header & Overview Tiles
-    html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
-      + '<div style="display:flex;align-items:center;gap:12px;">'
-      +   '<div style="width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);">🏆</div>'
-      +   '<div>'
-      +     '<div style="font-family:\'Outfit\',sans-serif;font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);">' + level + ' Level</div>'
-      +     '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);">' + earnedCount + ' of ' + totalCount + ' achievements earned</div>'
-      +   '</div>'
+    // Header
+    html += '<div class="sp-full-header">'
+      + '<div class="sp-full-icon-box">🏆</div>'
+      + '<div>'
+      +   '<div class="sp-full-level">' + _esc(level) + ' Level</div>'
+      +   '<div class="sp-full-sub">' + earnedCount + ' of ' + totalCount + ' achievements earned</div>'
       + '</div>'
       + '</div>';
 
     // SVG Distance Line Chart Card
-    html += '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:16px;margin-bottom:16px;">'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'
-      +   '<div style="font-family:\'Outfit\',sans-serif;font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);">📈 Monthly Distance Trajectory (km)</div>'
-      +   '<div style="font-size:11px;font-weight:700;color:var(--accent,#06b6d4);">' + stats.totalDistance + ' km Total</div>'
+    html += '<div class="sp-card sp-chart-card">'
+      + '<div class="sp-chart-head">'
+      +   '<div class="sp-chart-title">📈 Monthly Distance Trajectory (km)</div>'
+      +   '<div class="sp-chart-total sp-chart-total-cyan">' + stats.totalDistance + ' km Total</div>'
       + '</div>'
       + _renderDistanceSvgChart(stats.monthlyDistance)
       + '</div>';
 
     // SVG Elevation Histogram Card
-    html += '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:16px;margin-bottom:16px;">'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'
-      +   '<div style="font-family:\'Outfit\',sans-serif;font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);">⛰️ Elevation Gain Histogram (m)</div>'
-      +   '<div style="font-size:11px;font-weight:700;color:#f59e0b;">' + stats.totalElevation + ' m Climbed</div>'
+    html += '<div class="sp-card sp-chart-card">'
+      + '<div class="sp-chart-head">'
+      +   '<div class="sp-chart-title">⛰️ Elevation Gain Histogram (m)</div>'
+      +   '<div class="sp-chart-total sp-chart-total-amber">' + stats.totalElevation + ' m Climbed</div>'
       + '</div>'
       + _renderElevationSvgBars(stats.monthlyElevation)
       + '</div>';
 
-    // Achievements Grid Card
-    html += '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:16px;">'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">'
-      +   '<div style="font-family:\'Outfit\',sans-serif;font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);">🏅 Achievements Gallery</div>'
-      +   '<span style="font-size:11px;color:var(--text-secondary,#94a3b8);">' + earnedCount + ' / ' + totalCount + ' unlocked</span>'
+    // Achievements Gallery Card
+    html += '<div class="sp-card sp-chart-card">'
+      + '<div class="sp-chart-head">'
+      +   '<div class="sp-chart-title">🏅 Achievements Gallery</div>'
+      +   '<span class="sp-chart-total" style="color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:700;">' + earnedCount + ' / ' + totalCount + ' unlocked</span>'
       + '</div>'
-      + '<div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(130px, 1fr));gap:10px;">';
+      + '<div class="sp-gallery">';
     for (var k = 0; k < badges.length; k++) {
       var badge = badges[k];
-      html += '<div class="stats-badge-clickable" data-badge-idx="' + k + '" style="background:rgba(255,255,255,0.02);border:1px solid ' + (badge.earned ? 'rgba(245,158,11,0.3)' : 'rgba(255,255,255,0.06)') + ';border-radius:10px;padding:12px;display:flex;flex-direction:column;align-items:center;text-align:center;cursor:pointer;transition:transform 0.15s;">'
-        + '<div style="font-size:24px;margin-bottom:6px;">' + (badge.earned ? badge.emoji : '🔒') + '</div>'
-        + '<div style="font-family:\'Outfit\',sans-serif;font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.2;">' + _esc(badge.name || badge.id) + '</div>'
-        + '<div style="font-size:10px;color:' + (badge.earned ? 'var(--success,#10b981)' : 'var(--text-secondary,#94a3b8)') + ';margin-top:4px;font-weight:700;">' + (badge.earned ? 'Unlocked' : 'Locked') + '</div>'
+      var gCls = badge.earned ? 'sp-gallery-item sp-gallery-earned stats-badge-clickable' : 'sp-gallery-item sp-gallery-locked stats-badge-clickable';
+      var gStatusCls = badge.earned ? 'sp-gallery-status sp-gallery-status-earned' : 'sp-gallery-status sp-gallery-status-locked';
+      html += '<div class="' + gCls + '" data-badge-idx="' + k + '" role="button" tabindex="0" aria-label="' + _esc(badge.name || badge.id) + '">'
+        + '<div class="sp-gallery-emoji">' + (badge.earned ? badge.emoji : '🔒') + '</div>'
+        + '<div class="sp-gallery-name">' + _esc(badge.name || badge.id) + '</div>'
+        + '<div class="' + gStatusCls + '">' + (badge.earned ? 'Unlocked' : 'Locked') + '</div>'
         + '</div>';
     }
     html += '</div></div>';
-
     html += '</div>';
     return html;
   }
 
   function mount(slotEl, props) {
     if (!slotEl) return;
+    _injectStyles();
     var badges = _readAchievements();
     slotEl.innerHTML = _buildHtml(props);
 
@@ -462,6 +690,16 @@
           var idx = parseInt(el.getAttribute('data-badge-idx'), 10);
           if (!isNaN(idx) && badges[idx]) {
             _openBadgeDetailSubpanel(badges[idx]);
+          }
+        });
+        // Keyboard support
+        el.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            var idx = parseInt(el.getAttribute('data-badge-idx'), 10);
+            if (!isNaN(idx) && badges[idx]) {
+              _openBadgeDetailSubpanel(badges[idx]);
+            }
           }
         });
       })(clickables[m]);

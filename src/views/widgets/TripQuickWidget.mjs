@@ -22,6 +22,18 @@
 (function () {
   'use strict';
 
+  var EMPTY_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('🧭', 'Quick Access', null, { titleId: 'tq-title' });
+    return window.BaseWidget.container(
+      h +
+      '<div class="widget-body" style="text-align:center;padding:10px 4px;">' +
+        '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">Plan a trip to see quick access tiles here.</div>' +
+      '</div>',
+      'trip-quick-widget empty',
+      { labelledBy: 'tq-title' }
+    );
+  })();
+
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('🧭', 'Quick Access',
       '<span data-i18n="dashboard.widget.tripPrep.departs" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.1);white-space:nowrap;">Active Trip</span>',

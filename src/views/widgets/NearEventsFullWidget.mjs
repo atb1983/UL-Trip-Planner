@@ -1,0 +1,245 @@
+/**
+ * NearEventsFullWidget.mjs — Extended Near Events inspector panel.
+ * Shows detailed upcoming events with expanded descriptions.
+ */
+(function () {
+  'use strict';
+
+  function setBind(slotEl, key, value) {
+    if (!slotEl || !key || value == null) return;
+    try { var el = slotEl.querySelector('[data-bind="' + key + '\"]'); if (el) el.textContent = String(value); } catch (_) {}
+  }
+
+  function mountNearEventsFull(slotEl, props) {
+    if (!slotEl) return;
+    props = props || {};
+
+    var html =
+      '<div style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
+        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
+          '<span style="font-size:20px;">🔭</span>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Near Events</div>' +
+            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="nef-sub">Celestial events, sun times, and seasonal markers</div>' +
+          '</div>' +
+        '</div>' +
+        '<div id="nef-list" style="display:flex;flex-direction:column;gap:6px;">' +
+          '<div style="text-align:center;padding:20px 0;font-size:11px;color:var(--text-tertiary,#64748b);">Loading events...</div>' +
+        '</div>' +
+      '</div>';
+
+    slotEl.innerHTML = html;
+
+    var events = [];
+    var now = new Date();
+
+    var season = getSeasonInfo(now);
+    if (season.next) {
+      var days = daysUntil(season.next.date);
+      events.push({
+        name: season.next.name,
+        emoji: season.next.emoji,
+        type: 'season',
+        urgency: days <= 0 ? 'today' : (days === 1 ? 'tomorrow' : 'future'),
+        daysUntil: days,
+        desc: 'In ' + days + ' day' + (days !== 1 ? 's' : ''),
+        detail: 'The ' + season.next.name.toLowerCase() + ' marks a key transition in the solar cycle. Expect changes in daylight duration and weather patterns.'
+      });
+    }
+
+    var weatherPromise = Promise.resolve(null);
+    try {
+      if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
+        var loc = getLocation();
+        weatherPromise = Promise.resolve(
+          window.cachedRpc('getCurrentWeather', { lat: loc.lat, lon: loc.lon, name: loc.name || '' }, 'live', false)
+        ).then(function (res) {
+          if (res === null || typeof res !== 'object' || res.error) return null;
+          return res;
+        }).catch(function () { return null; });
+      }
+    } catch (_) {}
+
+    var astroPromise = Promise.resolve(null);
+    try {
+      if (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function') {
+        var loc2 = getLocation();
+        astroPromise = Promise.resolve(
+          window.cachedRpc('getAstroEventsData', { lat: loc2.lat, lon: loc2.lon, name: loc2.name || '' }, 'live', false)
+        ).then(function (res) {
+          if (res === null || typeof res !== 'object' || res.error) return null;
+          return res;
+        }).catch(function () { return null; });
+      }
+    } catch (_) {}
+
+    Promise.all([weatherPromise, astroPromise]).then(function (results) {
+      var weather = results[0];
+      var astro = results[1];
+
+      if (weather) {
+        if (weather.sunrise) {
+          events.push({
+            name: 'Sunrise',
+            emoji: '🌅',
+            type: 'sun',
+            urgency: 'today',
+            daysUntil: 0,
+            time: formatTime(weather.sunrise),
+            desc: 'Morning sun rises',
+            detail: 'Sunrise at ' + formatTime(weather.sunrise) + '. Golden hour begins shortly after — ideal for photography and wildlife viewing.'
+          });
+        }
+        if (weather.sunset) {
+          events.push({
+            name: 'Sunset',
+            emoji: '🌇',
+            type: 'sun',
+            urgency: 'today',
+            daysUntil: 0,
+            time: formatTime(weather.sunset),
+            desc: 'Evening sun sets',
+            detail: 'Sunset at ' + formatTime(weather.sunset) + '. Evening golden hour offers warm light for landscapes.'
+          });
+        }
+      }
+
+      if (astro && astro.events && Array.isArray(astro.events)) {
+        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        for (var i = 0; i < astro.events.length; i++) {
+          var ev = astro.events[i];
+          var evDate = new Date(ev.date);
+          if (isNaN(evDate.getTime())) continue;
+          var days = Math.ceil((evDate - today) / (1000 * 60 * 60 * 24));
+          if (days < 0 || days > 7) continue;
+
+          var typeEmoji = '✨';
+          if (ev.type === 'meteor') typeEmoji = '🌠';
+          else if (ev.type === 'eclipse') typeEmoji = '🌑';
+          else if (ev.type === 'neo') typeEmoji = '☄️';
+          else if (ev.type === 'planet') typeEmoji = '🪐';
+          else if (ev.type === 'moon') typeEmoji = '🌙';
+
+          var urgency = days === 0 ? 'today' : (days === 1 ? 'tomorrow' : 'future');
+          events.push({
+            name: ev.name,
+            emoji: typeEmoji,
+            type: ev.type,
+            urgency: urgency,
+            daysUntil: days,
+            desc: days === 0 ? 'Today' : 'In ' + days + ' day' + (days !== 1 ? 's' : ''),
+            detail: ev.zhr ? 'ZHR: ' + ev.zhr + '. ' : ''
+          });
+        }
+      }
+
+      events.sort(function (a, b) {
+        var order = { today: 0, tomorrow: 1, future: 2 };
+        var ua = order[a.urgency] || 3;
+        var ub = order[b.urgency] || 3;
+        if (ua !== ub) return ua - ub;
+        return (a.daysUntil || 0) - (b.daysUntil || 0);
+      });
+
+      events = events.slice(0, 8);
+
+      var listEl = slotEl.querySelector('#nef-list');
+      if (listEl) {
+        if (events.length === 0) {
+          listEl.innerHTML = '<div style="text-align:center;padding:20px 0;font-size:11px;color:var(--text-tertiary,#64748b);">No upcoming events</div>';
+        } else {
+          var html = '';
+          for (var j = 0; j < events.length; j++) {
+            var ev = events[j];
+            html += '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
+              '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + ev.emoji + '</span>' +
+              '<div style="flex:1;min-width:0;">' +
+                '<div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">' +
+                  '<span style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(ev.name) + '</span>' +
+                  (ev.time ? '<span style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(ev.time) + '</span>' : '') +
+                '</div>' +
+                '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _esc(ev.desc || '') + '</div>' +
+                (ev.detail ? '<div style="font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.4;margin-top:2px;">' + _esc(ev.detail) + '</div>' : '') +
+              '</div>' +
+              '<span style="font-size:8px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:1px 6px;border-radius:999px;flex-shrink:0;">' + (ev.daysUntil === 0 ? 'Today' : (ev.daysUntil === 1 ? 'Tomorrow' : ev.daysUntil + 'd')) + '</span>' +
+            '</div>';
+          }
+          listEl.innerHTML = html;
+        }
+      }
+    });
+  }
+
+  function unmountNearEventsFull(slotEl) {
+    if (slotEl) slotEl.innerHTML = '';
+  }
+
+  function getLocation() {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore && window.appDataStore.getHomeLocation) {
+        var loc = window.appDataStore.getHomeLocation();
+        if (loc && loc.lat != null && loc.lon != null) return loc;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('user_location_coords');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.lat === 'number' && typeof parsed.lon === 'number') return parsed;
+        }
+      }
+    } catch (_) {}
+    return { lat: 40.41, lon: -3.70, name: 'Current Location' };
+  }
+
+  function getSeasonInfo(date) {
+    var m = date.getMonth();
+    var y = date.getFullYear();
+    var seasons = [
+      { name: 'Spring Equinox', date: new Date(y, 2, 20), emoji: '🌱' },
+      { name: 'Summer Solstice', date: new Date(y, 5, 20), emoji: '☀️' },
+      { name: 'Autumn Equinox', date: new Date(y, 8, 22), emoji: '🍂' },
+      { name: 'Winter Solstice', date: new Date(y, 11, 21), emoji: '❄️' }
+    ];
+    var current = null;
+    var next = null;
+    for (var i = 0; i < seasons.length; i++) {
+      if (seasons[i].date <= date) current = seasons[i];
+      if (!next && seasons[i].date > date) next = seasons[i];
+    }
+    if (!next) next = seasons[0];
+    next.date = new Date(next.date.getFullYear() + 1, next.date.getMonth(), next.date.getDate());
+    return { current: current, next: next };
+  }
+
+  function daysUntil(targetDate) {
+    var now = new Date();
+    now.setHours(0, 0, 0, 0);
+    var target = new Date(targetDate);
+    target.setHours(0, 0, 0, 0);
+    return Math.max(0, Math.ceil((target - now) / (1000 * 60 * 60 * 24)));
+  }
+
+  function formatTime(isoStr) {
+    if (!isoStr) return null;
+    try {
+      var d = new Date(isoStr);
+      if (isNaN(d.getTime())) return null;
+      var h = d.getHours();
+      var m = d.getMinutes();
+      var ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
+    } catch (_) { return null; }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.NearEventsFullTemplate = null;
+    window.mountNearEventsFull = mountNearEventsFull;
+    window.unmountNearEventsFull = unmountNearEventsFull;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('NearEventsFull', { mount: mountNearEventsFull, unmount: unmountNearEventsFull });
+    }
+  }
+})();

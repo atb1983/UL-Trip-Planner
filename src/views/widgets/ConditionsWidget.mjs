@@ -138,7 +138,7 @@
       ? { lat: loc.lat, lon: loc.lon, name: loc.name || '' }
       : (loc.name || loc);
     return Promise.resolve(
-      window.API.rpc('getCurrentWeather', args, 'live', false)
+      window.cachedRpc('getCurrentWeather', args, 'live', false)
     ).then(function (res) {
       if (res === null || typeof res !== 'object' || res.error) return null;
       return res;

@@ -526,7 +526,7 @@
           this.handleSuccess({ events: this.config.initialEvents, location: this.config.initialLoc, coords: this.config.coords || {} });
         } else {
           // Fallback to fetching if no initial events are provided (e.g., opened from menu)
-          this.api.rpc('getAstroEventsData', this.config.initialLoc, this.config.weatherMode)
+          window.cachedRpc('getAstroEventsData', this.config.initialLoc, this.config.weatherMode, { ttl: 21600 })
             .then(data => this.handleSuccess(data))
             .catch(err => this.showError((err && err.message) || String(err)));
         }
@@ -575,7 +575,7 @@
         const loading = document.getElementById('loading');
         if (loading) loading.style.display = 'block';
         document.getElementById('eventList').innerHTML = '';
-        this.api.rpc('getAstroEventsData', this.config.initialLoc, this.config.weatherMode, true)
+        window.cachedRpc('getAstroEventsData', this.config.initialLoc, this.config.weatherMode, true, { ttl: 21600 })
           .then(data => this.handleSuccess(data))
           .catch(err => this.showError((err && err.message) || String(err)));
       },

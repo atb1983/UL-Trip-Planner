@@ -1,57 +1,62 @@
 /**
  * InspirationFullWidget.mjs — Extended Inspiration inspector panel.
- * Shows expanded destination ideas, nearby POIs, and curated suggestions.
+ * Visual reskin with clean layout.
  */
 (function () {
   'use strict';
-  var TEMPLATE =
-    '<div class="at-insp-panel" data-panel-name="inspiration" id="at-insp-inspiration" role="region" aria-labelledby="at-insp-inspiration-title">' +
-      '<div class="at-insp-panel-head">' +
-        '<span class="at-insp-panel-icon" aria-hidden="true">\u2728</span>' +
-        '<span class="at-insp-panel-title" id="at-insp-inspiration-title">Destination Ideas</span>' +
-        '<span class="at-insp-panel-badge" data-bind="at-insp-inspiration-badge">Featured</span>' +
-      '</div>' +
-      '<div class="at-insp-inspiration-hero">' +
-        '<div class="at-insp-inspiration-featured" id="at-insp-inspiration-featured"></div>' +
-      '</div>' +
-      '<div class="at-insp-inspiration-list" id="at-insp-inspiration-list">' +
-        '<div class="at-insp-inspiration-list-title">More Destinations</div>' +
-        '<div class="at-insp-inspiration-items" id="at-insp-inspiration-items"></div>' +
-      '</div>' +
-    '</div>';
+
+  var PLACES = [
+    { name: 'Chamonix, FR', region: 'French Alps', desc: 'The heart of the French Alps. Iconic trails and high-alpine views.', emoji: '🏔️', img: '' },
+    { name: 'Yosemite, US', region: 'California', desc: 'Vast wilderness and granite monoliths. A must-do for any hiker.', emoji: '🌲', img: '' },
+    { name: 'Dolomites, IT', region: 'Italian Alps', desc: 'Sharp limestone peaks and perfect alpine meadows.', emoji: '🏔️', img: '' },
+    { name: 'Patagonia, CL', region: 'Chile', desc: 'Towering peaks, glaciers, and wild Patagonian steppe.', emoji: '🏕️', img: '' },
+    { name: 'Mount Fuji, JP', region: 'Japan', desc: 'Japan\'s iconic peak with ancient shrines and stunning sunrise views.', emoji: '🗻', img: '' },
+  ];
 
   function mountInspirationFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
-    slotEl.innerHTML = TEMPLATE;
-    var places = [
-      { name: 'Chamonix, FR', region: 'French Alps', desc: 'The heart of the French Alps. Iconic trails and high-alpine views.', emoji: '\u26F0\uFE0F', img: 'https://images.unsplash.com/photo-1535443274868-756b0f070b6e?w=600' },
-      { name: 'Yosemite, US', region: 'California', desc: 'Vast wilderness and granite monoliths. A must-do for any hiker.', emoji: '\uD83C\uDF32', img: 'https://images.unsplash.com/photo-1533094689290-30a24b1e4524?w=600' },
-      { name: 'Dolomites, IT', region: 'Italian Alps', desc: 'Sharp limestone peaks and perfect alpine meadows.', emoji: '\uD83C\uDFD4\uFE0F', img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600' },
-      { name: 'Patagonia, CL', region: 'Chile', desc: 'Towering peaks, glaciers, and wild Patagonian steppe.', emoji: '\uD83C\uDFD4\uFE0F', img: '' },
-      { name: 'Mount Fuji, JP', region: 'Japan', desc: 'Japan\'s iconic peak with ancient shrines and stunning sunrise views.', emoji: '\uD83C\uDFFB', img: '' },
-    ];
-    var badgeEl = slotEl.querySelector('[data-bind="at-insp-inspiration-badge"]');
-    if (badgeEl) badgeEl.textContent = places.length + ' destinations';
-    var featuredEl = slotEl.querySelector('#at-insp-inspiration-featured');
-    if (featuredEl) {
-      var f = places[0];
-      featuredEl.innerHTML = '<div class="at-insp-inspiration-featured-card">' +
-        '<span class="ficon">' + f.emoji + '</span>' +
-        '<div class="ftitle">' + f.name + '</div>' +
-        '<div class="fregion">' + f.region + '</div>' +
-        '<div class="fdesc">' + f.desc + '</div>' +
-      '</div>';
+
+    var featured = PLACES[0];
+    var others = PLACES.slice(1);
+
+    var html =
+      '<div style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
+        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
+          '<span style="font-size:20px;">✨</span>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Destination Ideas</div>' +
+            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + PLACES.length + ' curated destinations</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="background:linear-gradient(135deg, rgba(167,139,250,0.15) 0%, rgba(6,182,212,0.15) 100%);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:14px;margin-bottom:14px;">' +
+          '<div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;">' +
+            '<span style="font-size:28px;line-height:1;flex-shrink:0;">' + featured.emoji + '</span>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="font-size:8px;font-weight:800;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px;">Featured</div>' +
+              '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;margin-bottom:2px;">' + featured.name + '</div>' +
+              '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + featured.region + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;padding-left:38px;">' + featured.desc + '</div>' +
+        '</div>' +
+        '<div style="font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px;">More Destinations</div>' +
+        '<div style="display:flex;flex-direction:column;gap:6px;">';
+
+    for (var i = 0; i < others.length; i++) {
+      var p = others[i];
+      html +=
+        '<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">' +
+          '<span style="font-size:18px;line-height:1;flex-shrink:0;">' + p.emoji + '</span>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;margin-bottom:2px;">' + p.name + '</div>' +
+            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + p.desc + '</div>' +
+          '</div>' +
+        '</div>';
     }
-    var itemsEl = slotEl.querySelector('#at-insp-inspiration-items');
-    if (itemsEl) {
-      var ih = '';
-      for (var pi = 1; pi < places.length; pi++) {
-        var p = places[pi];
-        ih += '<div class="at-insp-inspiration-item"><span class="ii-icon">' + p.emoji + '</span><div><span class="ii-name">' + p.name + '</span><span class="ii-region">' + p.region + '</span></div></div>';
-      }
-      itemsEl.innerHTML = ih;
-    }
+
+    html += '</div></div>';
+    slotEl.innerHTML = html;
   }
 
   function unmountInspirationFull(slotEl) {
@@ -59,7 +64,7 @@
   }
 
   if (typeof window !== 'undefined') {
-    window.InspirationFullTemplate = TEMPLATE;
+    window.InspirationFullTemplate = null;
     window.mountInspirationFull = mountInspirationFull;
     window.unmountInspirationFull = unmountInspirationFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {

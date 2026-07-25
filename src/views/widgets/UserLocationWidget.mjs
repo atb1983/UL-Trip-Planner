@@ -84,8 +84,16 @@
   }
 
   function openSetLocationPanel() {
-    if (typeof window === 'undefined' || !window.globalShowPanel) return;
-    try { window.globalShowPanel('set-location'); } catch (_) {}
+    if (typeof window === 'undefined') return;
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('set-location');
+        return;
+      }
+    } catch (_) {}
+    if (typeof window.globalShowPanel === 'function') {
+      try { window.globalShowPanel('set-location'); } catch (_) {}
+    }
   }
 
   function mountUserLocationWidget(slotEl, props) {

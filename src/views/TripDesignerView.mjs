@@ -1840,6 +1840,7 @@ function tdWireHeader(canvasEl) {
         var draft = {
           origin: state.origin,
           originName: state.originName || '',
+          tripName: state.tripName || '',
           destination: state.destination || '',
           destinationName: state.destinationName || '',
           destinations: state.destinations || [],
@@ -2045,7 +2046,7 @@ function tdWireHeader(canvasEl) {
 function tdOpenLocationPicker(canvasEl, field) {
   if (!canvasEl) return;
   _tdPickerField = field;
-  _tdPendingLocation = null;
+  var _tdPendingLocation = null;
   var panel = document.getElementById('td-picker-panel');
   if (!panel) return;
 
@@ -2064,14 +2065,14 @@ function tdOpenLocationPicker(canvasEl, field) {
       saveBtn.addEventListener('click', function () {
         if (_tdPendingLocation) {
           tdSetField(canvasEl, _tdPickerField || 'origin', _tdPendingLocation);
-          _tdPendingLocation = null;
+          var _tdPendingLocation = null;
           tdCloseLocationPicker();
         }
       });
     }
     if (cancelBtn) {
       cancelBtn.addEventListener('click', function () {
-        _tdPendingLocation = null;
+        var _tdPendingLocation = null;
         tdCloseLocationPicker();
       });
     }
@@ -2272,15 +2273,15 @@ function tdWirePickerClose() {
   var closeBtn = document.getElementById('td-picker-close');
   var backBtn = document.getElementById('td-picker-back');
   if (closeBtn) {
-    closeBtn.addEventListener('click', function () { _tdPendingLocation = null; tdCloseLocationPicker(); });
+    closeBtn.addEventListener('click', function () { var _tdPendingLocation = null; tdCloseLocationPicker(); });
   }
   if (backBtn) {
-    backBtn.addEventListener('click', function () { _tdPendingLocation = null; tdCloseLocationPicker(); });
+    backBtn.addEventListener('click', function () { var _tdPendingLocation = null; tdCloseLocationPicker(); });
   }
   // Escape key closes the panel.
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && _tdPickerField) { _tdPendingLocation = null; tdCloseLocationPicker(); }
+      if (ev.key === 'Escape' && _tdPickerField) { var _tdPendingLocation = null; tdCloseLocationPicker(); }
     });
   }
 }

@@ -1446,7 +1446,7 @@
             } else if (cachedCoords && cachedCoords !== "null") {
               try {
                 const c = JSON.parse(cachedCoords);
-                this.api.rpc('reverseGeocode', { lat: c.lat, lon: c.lon }).then(res => {
+                window.cachedRpc('reverseGeocode', { lat: c.lat, lon: c.lon }, { ttl: 21600 }).then(res => {
                   const name = (res && typeof res === 'object') ? res.name : res;
                   if (name) modalInput.value = name;
                 });
@@ -1564,7 +1564,7 @@
         this.state.items = this._loadFromStorage();
 
         if (this.api) {
-          this.api.rpc('getFavoritePlaces', null, null, this.state.sortBy || 'title').then(places => {
+          window.cachedRpc('getFavoritePlaces', null, null, this.state.sortBy || 'title', { ttl: 21600 }).then(places => {
             // The server RPC `getFavoritePlaces` returns `[]` on BOTH
             // "user has no favourites" AND on catch (so the client never
             // crashes on a transient DB error). We can only distinguish
@@ -1804,7 +1804,7 @@
             : null;
 
           if (!formattedCurrent || refInput !== formattedCurrent) {
-            this.api.rpc('reverseGeocode', { name: refInput }).then(res => {
+            window.cachedRpc('reverseGeocode', { name: refInput }, { ttl: 21600 }).then(res => {
               if (res && res.success && typeof res.lat === 'number') {
                 targetCoords = { lat: res.lat, lon: res.lon };
                 this.state.resolvedLocations[refInput] = targetCoords;
@@ -2767,7 +2767,7 @@ this.api.rpc('addFavoritePlaceEnriched', { name: val }).then(res => {
             p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
             () => {
               console.log("> [BUCKET-V2] Precise GPS failed. Falling back to IP-based approximate location.");
-              this.api.rpc('getIpLocation')
+              window.cachedRpc('getIpLocation', null, { ttl: 21600 })
                 .then(res => {
                   if (res) resolve({ lat: parseFloat(res.latitude), lon: parseFloat(res.longitude) });
                   else {

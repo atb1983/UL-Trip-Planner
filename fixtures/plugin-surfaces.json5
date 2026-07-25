@@ -231,7 +231,9 @@
         { mode: 'dashboard', tab: 'celestial',  label: 'Celestial Outlook' },
         { mode: 'deployed',  tab: 'celestial',  label: 'Celestial & Sky' },
       ],
-      widget: [],
+      widget: [
+        { slot: 'slot-near-events', id: 'NearEvents', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'activity', type: 'grid', desc: 'Upcoming celestial events, sun times, and seasonal markers.', focus: ['first-time','returning','active'] },
+      ],
       active: [
         { panel: 'celestial', atRef: 'AT-27', dataPanelName: 'celestial' },
       ],

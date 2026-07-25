@@ -1818,7 +1818,7 @@ window.globalRequestHomeLocation = function() {
       // is the correct fallback behaviour.
       if (window.API && typeof window.API.rpc === 'function') {
         console.log('[REVGEO-CLIENT] calling API.rpc reverseGeocode with lat=' + lat.toFixed(4) + ' lon=' + lon.toFixed(4));
-        window.API.rpc('reverseGeocode', { lat: lat, lon: lon })
+        window.cachedRpc('reverseGeocode', { lat: lat, lon: lon }, { ttl: 21600 })
           .then(function(res) {
             console.log('[REVGEO-CLIENT] RPC resolved, res type=' + typeof res + ', res.name=' + (res && res.name ? res.name : 'MISSING') + ', full res=' + JSON.stringify(res).substring(0, 200));
             const name = (res && typeof res === 'object' && res.name) ? res.name : (typeof res === 'string' ? res : null);

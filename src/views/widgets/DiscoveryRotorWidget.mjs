@@ -190,6 +190,7 @@
       + '<span class="w-meta" id="disc-rotor-counter">1 / ' + count + '</span>';
     if (closestDist != null) html += '<span class="w-meta" style="margin-left:6px;color:var(--warning,#f59e0b)">· ' + closestDist + ' km nearest</span>';
     html += '<div class="widget-actions">'
+      + '<button type="button" class="disc-rotor-open-btn" id="disc-rotor-open-btn" aria-label="Open discovery panel" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s;">↗</button>'
       + '<button type="button" class="disc-rotor-nav disc-rotor-prev" aria-label="Previous destination" data-disc-rotor-prev>‹</button>'
       + '<button type="button" class="disc-rotor-nav disc-rotor-next" aria-label="Next destination" data-disc-rotor-next>›</button></div></div>';
 
@@ -244,8 +245,10 @@
 
     var prevBtn = slotEl.querySelector('[data-disc-rotor-prev]');
     var nextBtn = slotEl.querySelector('[data-disc-rotor-next]');
+    var openBtn = slotEl.querySelector('#disc-rotor-open-btn');
     if (prevBtn) prevBtn.addEventListener('click', function () { _goToSlide(slidesContainer, _currentIndex - 1, total); _startAutoRotate(slidesContainer, total); });
     if (nextBtn) nextBtn.addEventListener('click', function () { _goToSlide(slidesContainer, _currentIndex + 1, total); _startAutoRotate(slidesContainer, total); });
+    if (openBtn) openBtn.addEventListener('click', function (e) { e.stopPropagation(); try { if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') window.globalRightInspector.mountPanel('discovery'); } catch (_) {} });
 
     slotEl.querySelectorAll('[data-disc-rotor-dot]').forEach(function (dot) {
       dot.addEventListener('click', function () { var idx = parseInt(dot.getAttribute('data-disc-rotor-dot'), 10); if (!isNaN(idx)) { _goToSlide(slidesContainer, idx, total); _startAutoRotate(slidesContainer, total); } });

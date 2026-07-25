@@ -682,7 +682,7 @@
 
           var args = [this.config.initialLoc, this.config.weatherMode];
           var self = this;
-          this.api.rpc('getAstroEventsData', args[0], args[1])
+          window.cachedRpc('getAstroEventsData', args[0], args[1], { ttl: 21600 })
             .then(function (data) { self.handleSuccess(data); })
             .catch(function (err) { self._showError((err && err.message) || String(err)); });
         },
