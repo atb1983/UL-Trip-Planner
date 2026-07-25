@@ -12,6 +12,15 @@
  *   window.unmountConditionsWidget(slotEl)
  *   window.refreshConditionsWidget(slotEl, data)
  *
+ * Chrome ownership (P5.21):
+ *   The Refresh + Collapse/Restore actions on this widget live in the
+ *   canonical ⋯ dropdown (src/views/widgets/WidgetActionMenu.mjs). WAM is
+ *   auto-attached by DashboardView/ActiveTripView AFTER this widget's
+ *   mount() returns. WAM detects `window.refreshConditionsWidget` via
+ *   the `window.refresh{WidgetName}Widget` naming convention and renders
+ *   a ⋯ menu Refresh item automatically. ConditionsWidget contributes
+ *   NO inline buttons — it is a pure data-binding consumer.
+ *
  * NO `import` statements — GAS include-pipeline gotcha.
  * Tests: src/views/widgets/ConditionsWidget.tests.js
  */
@@ -35,13 +44,14 @@
       { titleId: 'conditions-widget-title', metaHtml: metaHtml });
     // Action buttons live in .widget-actions (outside .w-h) so the header
     // row stays compact like all other widgets.
-    var actionsHtml = '<div class="widget-actions">' +
-      // The collapse/expand button is injected by WidgetActionMenu (canonical
-      // chrome) — keeps Conditions widget a single-source-of-truth consumer.
-      // Only the refresh control is owned by this widget.
-      '<button type="button" class="widget-action-btn cond-refresh-btn" id="conditions-refresh-btn" ' +
-        'aria-label="Refresh conditions" title="Refresh">🔄</button>' +
-      '</div>';
+    //
+    // Both the collapse/expand toggle AND the refresh item are now owned by
+    // the canonical WidgetActionMenu (the ⋯ dropdown). ConditionsWidget
+    // contributes no bespoke chrome of its own \u2014 making it a pure consumer
+    // of the canonical pattern. WAM detects `window.refreshConditionsWidget`
+    // and auto-renders a Refresh menu item; the click handler lives there
+    // (no inline listener here).
+    var actionsHtml = '';
     // Condensed view shown only when slot has data-widget-state="mini".
     // CSS in src/styles/styles/_widgets.css toggles display:none → display:flex
     // on the [data-widget-state="mini"] selector.
@@ -51,7 +61,7 @@
       '<span class="cond-temp-val" data-bind="conditions-temp">—</span>' +
       '</div>';
     return window.BaseWidget.container(
-      h + actionsHtml + miniPreviewHtml +
+      h + miniPreviewHtml +
       '<div class="conditions-hero">' +
         '<span class="conditions-emoji" data-bind="conditions-anim" data-anim="sun">☀️</span>' +
         '<div class="conditions-temp-block">' +
@@ -352,16 +362,6 @@
         if (w) renderWeather(w);
         else setText('conditions-updated', formatTimeAgo(_conditionsRefreshTs));
       }).catch(function () { /* swallow */ });
-    }
-
-    var refreshBtn = slotEl.querySelector('#conditions-refresh-btn');
-    if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
-      refreshBtn.addEventListener('click', function () {
-        refreshBtn.classList.add('spinning');
-        refreshBtn.textContent = '⟳';
-        var refreshArgs = { homeLocation: homeLocation, locale: locale };
-        mountConditionsWidget(slotEl, refreshArgs);
-      });
     }
   }
 

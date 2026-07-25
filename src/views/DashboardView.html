@@ -1354,29 +1354,35 @@
     position: relative;
   }
 
-  .wam-trigger {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    z-index: 5;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border-radius: 6px;
-    font-size: 16px;
-    line-height: 1;
-    cursor: pointer;
-    color: var(--text-tertiary, #64748b);
-    background: rgba(15, 23, 42, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    opacity: 0;
-    transition: opacity 0.18s ease, background 0.18s ease, color 0.18s ease;
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-  }
+.wam-trigger {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  /* P5.21c — Always fully visible at rest. P5.21b tried opacity 0.35 idle,
+     but real-world testing on the dark widget cards found it still too
+     faint for users to discover the ⋯ menu. Bumping to full opacity
+     makes it the canonical chrome on every widget — matching the user
+     request "maybe make it always visible". Hover styles below still
+     win for background/color pop. */
+  opacity: 1;
+  transition: background 0.18s ease, color 0.18s ease;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
 
   [data-widget]:hover .wam-trigger,
   [data-widget]:focus-within .wam-trigger,

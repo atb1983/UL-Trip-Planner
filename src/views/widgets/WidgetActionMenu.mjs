@@ -4,6 +4,7 @@
  *
  * Mounted on every [data-widget] slot in the dashboard grid. Provides:
  *   - Toggle mini/expanded state   (calls WidgetRegistry.setWidgetState)
+ *   - Refresh (per-widget)         (calls window.refresh{Name}Widget when present; auto-detected)
  *   - Hide widget                  (sets td_widget_visibility in localStorage)
  *   - Settings (if plugin-linked)  (opens preferences panel for the widget's plugin)
  *
@@ -59,11 +60,23 @@
       ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">⚙️ Settings</button>'
       : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">⚙️ Settings</button>';
 
+    // Refresh is opt-in per widget: only render when a matching
+    // `window.refresh{WidgetName}Widget` hook exists. Keeps widgets
+    // without a refresh handler (read-only views) free of noise.
+    var hasRefreshHook = typeof window !== 'undefined'
+      && typeof window['refresh' + widgetName + 'Widget'] === 'function';
+    var refreshItem = hasRefreshHook
+      ? '<button type="button" class="wam-item wam-item-refresh" data-wam-action="refresh" role="menuitem">' +
+          '<span class="wam-item-ico">🔄</span> Refresh' +
+        '</button>'
+      : '';
+
     return '' +
       '<div class="' + MENU_CLASS + '" role="menu" aria-label="' + widgetName + ' widget options" hidden>' +
         '<button type="button" class="wam-item" data-wam-action="toggle" role="menuitem">' +
           '<span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Collapse</span>' +
         '</button>' +
+        refreshItem +
         '<button type="button" class="wam-item" data-wam-action="hide" role="menuitem">' +
           '<span class="wam-item-ico">👁️</span> Hide widget' +
         '</button>' +
@@ -78,11 +91,20 @@
       ? '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" role="menuitem">⚙️ Configuración</button>'
       : '<button type="button" class="wam-item wam-item-settings" data-wam-action="settings" disabled role="menuitem" aria-disabled="true">⚙️ Configuración</button>';
 
+    var hasRefreshHook = typeof window !== 'undefined'
+      && typeof window['refresh' + widgetName + 'Widget'] === 'function';
+    var refreshItem = hasRefreshHook
+      ? '<button type="button" class="wam-item wam-item-refresh" data-wam-action="refresh" role="menuitem">' +
+          '<span class="wam-item-ico">🔄</span> Actualizar' +
+        '</button>'
+      : '';
+
     return '' +
       '<div class="' + MENU_CLASS + '" role="menu" aria-label="Opciones de ' + widgetName + '" hidden>' +
         '<button type="button" class="wam-item" data-wam-action="toggle" role="menuitem">' +
           '<span class="wam-item-ico">📏</span> <span class="wam-item-lbl" data-wam-lbl="toggle">Contraer</span>' +
         '</button>' +
+        refreshItem +
         '<button type="button" class="wam-item" data-wam-action="hide" role="menuitem">' +
           '<span class="wam-item-ico">👁️</span> Ocultar widget' +
         '</button>' +
@@ -143,6 +165,43 @@
     }
 
     closeMenu(triggerEl, menuEl);
+  }
+
+  /**
+   * Refresh the widget by invoking the widget-specific
+   * `window.refresh{WidgetName}Widget` hook. Conventionally exposes the
+   * canonical `refreshConditionsWidget(symbolEl)` shape per widget file;
+   * when the hook is absent the ⋯ menu simply doesn't render this item
+   * (handled in buildMenuHTML above), so this handler is defensive.
+   */
+  function handleRefresh(slotEl, widgetName, triggerEl, menuEl) {
+    closeMenu(triggerEl, menuEl);
+    if (typeof window === 'undefined') return;
+    var hookName = 'refresh' + widgetName + 'Widget';
+    var fn = window[hookName];
+    if (typeof fn !== 'function') return;
+    try { fn(slotEl); }
+    catch (e) {
+      // Surface the failure to the user via toast so a network-down refresh
+      // isn't silent. Re-throwing would be too aggressive for a canonical
+      // ⋯ menu action; toast is the right granularity — it surfaces the
+      // error inline without breaking downstream UI. Console-warn stays as
+      // best-effort dev diagnostics.
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(
+            (e && (e.message || String(e))) || 'Refresh failed',
+            'error',
+            3000
+          );
+        }
+      } catch (_) { /* best-effort toast — non-blocking */ }
+      try {
+        if (typeof console !== 'undefined') {
+          console.warn('[WidgetActionMenu] refresh hook for', widgetName, 'threw:', e);
+        }
+      } catch (_) {}
+    }
   }
 
   /**
@@ -379,6 +438,9 @@
       switch (action) {
         case 'toggle':
           handleToggle(slotEl, widgetName, menuEl, triggerEl);
+          break;
+        case 'refresh':
+          handleRefresh(slotEl, widgetName, triggerEl, menuEl);
           break;
         case 'hide':
           handleHide(slotEl, widgetName, slotId, triggerEl, menuEl);

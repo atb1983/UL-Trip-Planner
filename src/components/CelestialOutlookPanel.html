@@ -108,6 +108,126 @@
       animation: cel_out_spin 1s linear infinite;
     }
 
+    /* ── Hero Banner ── */
+    #celestial-outlook-card-id .cel-out-hero {
+      margin-bottom: 16px;
+      padding: 14px 16px;
+      background: rgba(6, 182, 212, 0.06);
+      border: 1px solid rgba(6, 182, 212, 0.18);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    #celestial-outlook-card-id .cel-out-hero-loc {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    #celestial-outlook-card-id .cel-out-hero-loc .hero-count {
+      margin-left: auto;
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    #celestial-outlook-card-id .cel-out-hero-next {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    #celestial-outlook-card-id .cel-out-hero-next:hover {
+      background: rgba(6, 182, 212, 0.1);
+      border-color: rgba(6, 182, 212, 0.35);
+      transform: translateY(-1px);
+    }
+    #celestial-outlook-card-id .cel-out-hero-next-icon {
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+    #celestial-outlook-card-id .cel-out-hero-next-info {
+      flex: 1;
+      min-width: 0;
+    }
+    #celestial-outlook-card-id .cel-out-hero-next-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-primary);
+      font-family: 'Outfit', sans-serif;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #celestial-outlook-card-id .cel-out-hero-next-date {
+      font-size: 10px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      font-weight: 600;
+    }
+    #celestial-outlook-card-id .cel-out-hero-inspect {
+      flex-shrink: 0;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      background: rgba(6, 182, 212, 0.12);
+      color: var(--accent);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    #celestial-outlook-card-id .cel-out-hero-inspect:hover {
+      background: rgba(6, 182, 212, 0.22);
+      border-color: var(--accent);
+    }
+    #celestial-outlook-card-id .cel-out-hero-sky {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #celestial-outlook-card-id .cel-out-hero-sky-tile {
+      flex: 1;
+      min-width: 78px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      text-align: center;
+    }
+    #celestial-outlook-card-id .cel-out-hero-sky-tile .k {
+      font-size: 9px;
+      color: var(--text-secondary);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    #celestial-outlook-card-id .cel-out-hero-sky-tile .v {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-primary);
+      font-family: 'Outfit', sans-serif;
+      margin-top: 2px;
+    }
+    #celestial-outlook-card-id .cel-out-hero-empty {
+      text-align: center;
+      padding: 14px 20px;
+      color: var(--text-secondary);
+      font-size: 11px;
+      opacity: 0.7;
+      font-weight: 600;
+    }
     /* ── Scoped port of AstroEventsDialog content CSS ── */
     #celestial-outlook-card-id .cel-out-header {
       display: flex; 
@@ -599,6 +719,28 @@
               '</div>' +
             '</div>' +
             '<div id="cel-out-stale" class="cel-out-stale-warning" style="display:none;">⚠️ Data is older than 5 months. Recommend refreshing for accuracy.</div>' +
+            '<div id="cel-out-hero" class="cel-out-hero" style="display:none;">' +
+              '<div class="cel-out-hero-loc">' +
+                '<span aria-hidden="true">📍</span>' +
+                '<span id="cel-out-hero-loc">--</span>' +
+                '<span class="hero-count" id="cel-out-hero-count"></span>' +
+              '</div>' +
+              '<div id="cel-out-hero-next" class="cel-out-hero-next" style="display:none;">' +
+                '<div class="cel-out-hero-next-icon" aria-hidden="true">🌠</div>' +
+                '<div class="cel-out-hero-next-info">' +
+                  '<div class="cel-out-hero-next-name" id="cel-out-hero-next-name">--</div>' +
+                  '<div class="cel-out-hero-next-date" id="cel-out-hero-next-date">--</div>' +
+                '</div>' +
+                '<button type="button" class="cel-out-hero-inspect" id="cel-out-hero-inspect" aria-label="Inspect next event">Inspect</button>' +
+              '</div>' +
+              '<div id="cel-out-hero-sky" class="cel-out-hero-sky" style="display:none;">' +
+                '<div class="cel-out-hero-sky-tile"><div class="k">Moon</div><div class="v" id="cel-out-hero-moon">--</div></div>' +
+                '<div class="cel-out-hero-sky-tile"><div class="k">Sunrise</div><div class="v" id="cel-out-hero-sunrise">--</div></div>' +
+                '<div class="cel-out-hero-sky-tile"><div class="k">Sunset</div><div class="v" id="cel-out-hero-sunset">--</div></div>' +
+                '<div class="cel-out-hero-sky-tile"><div class="k">Stargaze</div><div class="v" id="cel-out-hero-star">--</div></div>' +
+              '</div>' +
+              '<div id="cel-out-hero-empty" class="cel-out-hero-empty" style="display:none;">No celestial data yet. Refresh to load the next 180 days of events.</div>' +
+            '</div>' +
             '<div class="cel-out-controls">' +
               '<div class="cel-out-search-wrapper">' +
                 '<div class="cel-out-search-input-container">' +
@@ -658,19 +800,118 @@
           }
           // Wire refresh button
           var refreshBtn = inject.querySelector('#cel-out-refresh-btn');
-          if (refreshBtn) refreshBtn.addEventListener('click', function () { CEL_OUT.refresh(); });
-        },
+           if (refreshBtn) refreshBtn.addEventListener('click', function () { CEL_OUT.refresh(); });
+         },
 
-        _updateSummaryFromEager: function () {
-          try {
-            var lar = window.lastApiResult;
-            var events = lar && lar.weather && Array.isArray(lar.weather.astroEvents) ? lar.weather.astroEvents : [];
-            if (events.length === 0) return; // No eager data — let the full RPC paint it.
-            this.state.events = events;
-            this._renderEvents(true /* fromEager */);
-            this._updateSummaryBadge();
-          } catch (_) { /* fine */ }
-        },
+         _renderHero: function () {
+           var hero = document.getElementById('cel-out-hero');
+           if (!hero) return;
+           var events = this.state.events || [];
+           var locEl = document.getElementById('cel-out-hero-loc');
+           var countEl = document.getElementById('cel-out-hero-count');
+           var nextEl = document.getElementById('cel-out-hero-next');
+           var nextName = document.getElementById('cel-out-hero-next-name');
+           var nextDate = document.getElementById('cel-out-hero-next-date');
+           var skyEl = document.getElementById('cel-out-hero-sky');
+           var emptyEl = document.getElementById('cel-out-hero-empty');
+           var today = Date.now();
+           var moonEl = document.getElementById('cel-out-hero-moon');
+           var sunriseEl = document.getElementById('cel-out-hero-sunrise');
+           var sunsetEl = document.getElementById('cel-out-hero-sunset');
+           var starEl = document.getElementById('cel-out-hero-star');
+
+           var ctx = this._resolveMissionContext();
+           if (locEl) locEl.textContent = ctx.name || 'Current Location';
+           if (countEl) countEl.textContent = events.length > 0 ? events.length + ' events' : '';
+
+           // Find next upcoming event.
+           var nextEv = null;
+           for (var i = 0; i < events.length; i++) {
+             var t = new Date(events[i].date).getTime();
+             if (t >= today - 86400000) { nextEv = events[i]; break; }
+           }
+
+           if (nextEv) {
+             if (nextEl) nextEl.style.display = 'flex';
+             if (nextName) nextName.textContent = nextEv.name || 'Celestial Event';
+             var nd = new Date(nextEv.date);
+             var days = Math.max(0, Math.floor((nd.getTime() - today) / 86400000));
+             var daysLabel = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : 'in ' + days + 'd';
+             if (nextDate) nextDate.textContent = daysLabel + ' · ' + nd.toLocaleDateString([], { month: 'short', day: 'numeric' });
+             var inspectBtn = document.getElementById('cel-out-hero-inspect');
+             if (inspectBtn) {
+               inspectBtn.onclick = function () {
+                 var idx = events.indexOf(nextEv);
+                 if (idx >= 0 && typeof CEL_OUT._openDetail === 'function') CEL_OUT._openDetail(events[idx]);
+               };
+             }
+           } else {
+             if (nextEl) nextEl.style.display = 'none';
+           }
+
+           // Sky tiles from AstroEventsService or localStorage.
+           var sunRows = [];
+           try {
+             var svc = window.AstroEventsService;
+             if (svc && typeof svc.getSunTimes === 'function') {
+               var times = svc.getSunTimes();
+               if (times) {
+                 if (times.sunrise) sunRows.push(['Sunrise', times.sunrise]);
+                 if (times.sunset) sunRows.push(['Sunset', times.sunset]);
+               }
+             }
+           } catch (_) {}
+           if (sunRows.length === 0) {
+             try {
+               var raw = localStorage.getItem('td_astro_events');
+               if (raw) {
+                 var data = JSON.parse(raw);
+                 if (data && data.sunrise) sunRows.push(['Sunrise', data.sunrise]);
+                 if (data && data.sunset) sunRows.push(['Sunset', data.sunset]);
+                 if (data && data.moonPhase) sunRows.push(['Moon', data.moonPhase]);
+               }
+             } catch (_) {}
+           }
+
+           if (moonEl) moonEl.textContent = '—';
+           if (sunriseEl) sunriseEl.textContent = '—';
+           if (sunsetEl) sunsetEl.textContent = '—';
+           if (starEl) starEl.textContent = '—';
+
+           for (var s = 0; s < sunRows.length; s++) {
+             var label = sunRows[s][0];
+             var val = sunRows[s][1];
+             if (label === 'Moon' && moonEl) moonEl.textContent = val;
+             else if (label === 'Sunrise' && sunriseEl) sunriseEl.textContent = val;
+             else if (label === 'Sunset' && sunsetEl) sunsetEl.textContent = val;
+           }
+
+           // Stargaze quality based on moon phase.
+           if (starEl) {
+             var moonText = moonEl ? (moonEl.textContent || '').toLowerCase() : '';
+             if (moonText.indexOf('new') !== -1) starEl.textContent = 'Excellent ★★★';
+             else if (moonText.indexOf('full') !== -1) starEl.textContent = 'Moonlit ★★';
+             else if (moonText.indexOf('—') === -1 && moonText.length > 0) starEl.textContent = 'Good ★★☆';
+             else starEl.textContent = 'Unknown';
+           }
+
+           if (skyEl) skyEl.style.display = sunRows.length > 0 ? 'flex' : 'none';
+
+           if (emptyEl) emptyEl.style.display = events.length === 0 ? 'block' : 'none';
+           hero.style.display = 'block';
+         },
+
+         _updateSummaryFromEager: function () {
+           try {
+             var lar = window.lastApiResult;
+             var events = lar && lar.weather && Array.isArray(lar.weather.astroEvents) ? lar.weather.astroEvents : [];
+             if (events.length === 0) return; // No eager data — let the full RPC paint it.
+             this.state.events = events;
+             this._renderEvents(true /* fromEager */);
+             this._updateSummaryBadge();
+             this._renderHero();
+           } catch (_) { /* fine */ }
+         },
 
         _fetch: function (quiet) {
           if (!this.api || typeof this.api.rpc !== 'function') {
@@ -720,9 +961,10 @@
           var locDisplay = document.querySelector('#celestial-outlook-card-id .cel-out-loc-display');
           if (locDisplay && data.location) locDisplay.innerText = '📍 ' + data.location;
 
-          this.render();
-          this._updateSummaryBadge();
-        },
+           this.render();
+           this._updateSummaryBadge();
+           this._renderHero();
+         },
 
         _updateSummaryBadge: function () {
           var summary = document.getElementById('celestial-outlook-summary');

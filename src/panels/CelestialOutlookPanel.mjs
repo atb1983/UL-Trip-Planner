@@ -391,12 +391,10 @@ html += '<button type="button" class="panel-open-full-btn" id="celestial-panel-o
     +     '<span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)">🔍</span>'
       +     '<input type="text" id="cel-panel-search" placeholder="Search events, meteors, eclipses…" class="search-input-canonical" />'
     +   '</div>'
-    +   '<div style="display:flex;gap:6px;flex-shrink:0;align-items:center;">'
-    +     '<button type="button" class="btn cel-view-btn active" id="cel-btn-date" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;">📅 Date</button>'
-    +     '<button type="button" class="btn cel-view-btn" id="cel-btn-grid" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">🧩 Grid</button>'
-    +     '<button type="button" class="btn cel-view-btn" id="cel-btn-table" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">📋 Table</button>'
-    +     '<button type="button" class="btn" id="cel-panel-sync-btn" style="padding:7px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">🔄 Refresh</button>'
-    +   '</div>'
+     +   '<div style="display:flex;gap:6px;flex-shrink:0;align-items:center;">'
+     +     '<button type="button" class="btn" id="cel-panel-rotate-btn" style="padding:14px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;" title="Click to cycle view">📅 Date</button>'
+     +     '<button type="button" class="btn" id="cel-panel-sync-btn" style="padding:14px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;">🔄 Refresh</button>'
+     +   '</div>'
     + '</div>';
 
   // Tonight's Sky Bar
@@ -604,63 +602,55 @@ function celestialPanelMount(slotEl, props) {
     })(chips[c]);
   }
 
-  // Wire Date ⇄ Grid ⇄ Table View Toggle
-  var btnDate = slotEl.querySelector('#cel-btn-date');
-  var btnGrid = slotEl.querySelector('#cel-btn-grid');
-  var btnTable = slotEl.querySelector('#cel-btn-table');
-  var dateContainer = slotEl.querySelector('#cel-view-date-container');
-  var gridContainer = slotEl.querySelector('#cel-view-grid-container');
-  var tableContainer = slotEl.querySelector('#cel-view-table-container');
+    // Wire rotating view toggle (Date → Grid → Table → Date…)
+    var dateContainer = slotEl.querySelector('#cel-view-date-container');
+    var gridContainer = slotEl.querySelector('#cel-view-grid-container');
+    var tableContainer = slotEl.querySelector('#cel-view-table-container');
+    var VIEW_CYCLE = [
+      { id: 'date',   label: '📅 Date', container: dateContainer },
+      { id: 'grid',   label: '🧩 Grid', container: gridContainer },
+      { id: 'table',  label: '📋 Table', container: tableContainer }
+    ];
+    var currentViewIdx = 0;
+    var rotateBtn = slotEl.querySelector('#cel-panel-rotate-btn');
 
-  function _celSetActiveView(activeBtn, activeContainer, hideContainers) {
-    var containers = [dateContainer, gridContainer, tableContainer];
-    for (var i = 0; i < containers.length; i++) {
-      if (!containers[i]) continue;
-      containers[i].style.display = 'none';
-    }
-    if (activeContainer === gridContainer) activeContainer.style.display = 'grid';
-    else if (activeContainer) activeContainer.style.display = 'block';
-    var allBtns = [btnDate, btnGrid, btnTable];
-    for (var b = 0; b < allBtns.length; b++) {
-      if (allBtns[b] === activeBtn) {
-        allBtns[b].style.background = 'rgba(6,182,212,0.18)';
-        allBtns[b].style.borderColor = 'rgba(6,182,212,0.4)';
-        allBtns[b].style.color = 'var(--accent,#06b6d4)';
-      } else {
-        allBtns[b].style.background = 'rgba(255,255,255,0.04)';
-        allBtns[b].style.borderColor = 'var(--border-mockup,rgba(255,255,255,0.08))';
-        allBtns[b].style.color = 'var(--text-secondary,#94a3b8)';
-      }
-    }
-  }
+   function _setActiveView(idx) {
+     currentViewIdx = idx;
+     var view = VIEW_CYCLE[idx];
+     for (var vi = 0; vi < VIEW_CYCLE.length; vi++) {
+       var c = VIEW_CYCLE[vi].container;
+       if (!c) continue;
+       c.style.display = (vi === idx) ? (vi === 1 ? 'grid' : 'block') : 'none';
+     }
+     if (rotateBtn) {
+       rotateBtn.textContent = view.label;
+       rotateBtn.style.background = 'rgba(6,182,212,0.18)';
+       rotateBtn.style.borderColor = 'rgba(6,182,212,0.4)';
+       rotateBtn.style.color = 'var(--accent,#06b6d4)';
+     }
+   }
 
-  if (btnDate && btnGrid && btnTable && dateContainer && gridContainer && tableContainer) {
-    btnDate.addEventListener('click', function () {
-      _celSetActiveView(btnDate, dateContainer, [gridContainer, tableContainer]);
-    });
-    btnGrid.addEventListener('click', function () {
-      _celSetActiveView(btnGrid, gridContainer, [dateContainer, tableContainer]);
-    });
-    btnTable.addEventListener('click', function () {
-      _celSetActiveView(btnTable, tableContainer, [dateContainer, gridContainer]);
-    });
-    _celSetActiveView(btnDate, dateContainer, [gridContainer, tableContainer]);
-  }
+   if (rotateBtn && dateContainer && gridContainer && tableContainer) {
+     rotateBtn.addEventListener('click', function () {
+       _setActiveView((currentViewIdx + 1) % VIEW_CYCLE.length);
+     });
+     _setActiveView(0);
+   }
 
-  // Wire Refresh button
-  var syncBtn = slotEl.querySelector('#cel-panel-sync-btn');
-  if (syncBtn) {
-    syncBtn.addEventListener('click', function () {
-      var fresh = _fetchCelestialEvents(true);
-      if (fresh && fresh.length > 0) {
-        events = fresh;
-      } else {
-        events = _celestialPanelReadEvents();
-      }
-      _celSetActiveView(btnDate, dateContainer, [gridContainer, tableContainer]);
-      if (window.globalShowToast) window.globalShowToast('Celestial data refreshed', 'success');
-    });
-  }
+   // Wire Refresh button
+   var syncBtn = slotEl.querySelector('#cel-panel-sync-btn');
+   if (syncBtn) {
+     syncBtn.addEventListener('click', function () {
+       var fresh = _fetchCelestialEvents(true);
+       if (fresh && fresh.length > 0) {
+         events = fresh;
+       } else {
+         events = _celestialPanelReadEvents();
+       }
+       _setActiveView(currentViewIdx);
+       if (window.globalShowToast) window.globalShowToast('Celestial data refreshed', 'success');
+     });
+   }
 
   // Wire sortable table headers
   var tableSortState = { column: null, asc: true };
@@ -782,9 +772,12 @@ if (typeof window !== 'undefined') {
     window.open(url, '_blank');
   };
 
-  window._planTripFromEvent = function (btn) {
-    if (!btn || !window.globalShellMode || typeof window.globalShellMode.set !== 'function') return;
-    var name = btn.getAttribute('data-event-name') || 'Celestial Trip';
+   window._planTripFromEvent = function (btn) {
+     if (!btn || !window.globalShellMode || typeof window.globalShellMode.set !== 'function') return;
+     if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+       try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+     }
+     var name = btn.getAttribute('data-event-name') || 'Celestial Trip';
     var dateTs = btn.getAttribute('data-event-date');
     var evDate = dateTs ? new Date(parseInt(dateTs, 10)) : new Date();
     var yyyy = evDate.getFullYear();
@@ -817,9 +810,7 @@ if (typeof window !== 'undefined') {
         if (typeof window.tdRefreshCompletion === 'function') {
           window.tdRefreshCompletion(canvas, window.tdGetState ? window.tdGetState() : null);
         }
-        // Keep the Celestial Outlook panel open alongside Trip Designer
-        // so the user can see the event date/peak time while planning.
-        // designingContext:true paints the "Designing" subtitle in the sheet chrome.
+         // designingContext:true paints the "Designing" subtitle in the sheet chrome.
         if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
           try { window.globalRightInspector.mountPanel('celestial', { designingContext: true }); } catch (_) { /* best-effort */ }
         }

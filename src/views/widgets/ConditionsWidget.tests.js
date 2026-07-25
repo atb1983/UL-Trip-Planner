@@ -261,7 +261,7 @@ async function runTests() {
       'locale=es does NOT leak English title');
   });
 
-  await tester.group('populated state has BOTH refresh AND canonical collapse/expand buttons that are clickable', (t) => {
+  await tester.group('populated state does NOT render bespoke refresh/collapse chrome (canonical ⋯ menu owns both) — P5.21', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -270,28 +270,24 @@ async function runTests() {
       homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
       weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
     });
-    // Refresh button
-    const refreshBtn = slot.querySelector('#conditions-refresh-btn');
-    t.assert(refreshBtn !== null, 'refresh button exists in populated state');
-    t.assert(slot._innerHTML.includes('🔄'), 'refresh button emoji present in HTML');
-    // Canonical collapse/expand button
-    const collapseBtn = slot.querySelector('#conditions-collapse-btn');
-    t.assert(collapseBtn !== null, 'canonical collapse button exists in populated state');
-    t.assert(slot._innerHTML.includes('wam-collapse-btn'),
-      'collapse button uses canonical .wam-collapse-btn class');
-    t.assert(slot._innerHTML.includes('cond-collapse-btn'),
-      'collapse button also tagged with widget-scoped .cond-collapse-btn');
-    t.assert(slot._innerHTML.includes('aria-label="Collapse widget"'),
-      'collapse button initial aria-label is "Collapse widget"');
-    t.assert(slot._innerHTML.includes('aria-expanded="true"'),
-      'collapse button initial aria-expanded is "true"');
-    t.assert(slot._innerHTML.includes('▾'),
-      'collapse button shows the canonical chevron glyph');
-    // Both buttons have click handlers attached
+    // P5.21: refresh moved into canonical ⋯ menu (WidgetActionMenu.mjs);
+    // ConditionsWidget is now a pure consumer with zero bespoke chrome.
+    t.assert(slot._innerHTML.indexOf('conditions-refresh-btn') === -1,
+      'populated template does NOT include old #conditions-refresh-btn (refactored to ⋯ menu)');
+    t.assert(slot._innerHTML.indexOf('cond-refresh-btn') === -1,
+      'populated template does NOT include legacy .cond-refresh-btn class');
+    t.assert(slot._innerHTML.indexOf('class="widget-actions"') === -1,
+      'populated template no longer emits empty .widget-actions placeholder (Q3 dead-div cleanup)');
+    // Refresh hook contract: WAM auto-detects via
+    // `window.refresh{WidgetName}Widget` and injects a ⋯ menu item.
+    t.assert(typeof sb.sandbox.window.refreshConditionsWidget === 'function',
+      'window.refreshConditionsWidget global hook exposed (WAM naming-convention auto-detect)');
+    // No inline click handlers — refresh + collapse are owned by WAM,
+    // mounted AFTER this widget finishes its own mount() call.
     const handlers = slot._clickHandlers.click || [];
-    t.assert(handlers.length >= 2,
-      'both refresh + collapse buttons have click handlers (got ' + handlers.length + ')');
-    // Mini-preview container present
+    t.assert(handlers.length === 0,
+      'populated state registers NO inline click handlers (refresh + collapse are owned by WAM post-mount)');
+    // Mini-preview container still present (condensed widget header).
     t.assert(slot._innerHTML.includes('cond-mini-preview'),
       'widget-mini-preview condensed view present in template');
   });
