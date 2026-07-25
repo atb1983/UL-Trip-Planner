@@ -182,7 +182,7 @@
 
   /**
    * Phase 109 PR-N: globalShareTrip wrapper (was 5.3 in ux_audit.md).
-   * Wraps any canonical implementation in Client_Onboarding.html so
+   * Wraps any canonical implementation in DashboardController.html so
    * the inline stub here does not shadow it. If no canonical impl
    * exists, falls back to a Web Share API → clipboard → prompt
    * three-tier fallback.
@@ -194,13 +194,13 @@
     const title = '🎒 My Trip Dialed adventure: ' + name.trim();
     const text = 'Just dialled in ' + name.trim() + (start ? ' — starting ' + start : '') + ' on Trip Dialed. 🏔️';
     const url = window.location.href;
-    // Canonical override path — if Client_Onboarding.html (or
+    // Canonical override path — if DashboardController.html (or
     // anywhere else) registered a richer implementation, defer to it.
     // We detect the canonical by checking for a known richer marker
     // (e.g. presence of trip-share HTML preview); otherwise use fallback.
     const hasCanonical = (() => {
       try {
-        // The canonical SocialShareCard-based impl in Client_Onboarding
+        // The canonical SocialShareCard-based impl in DashboardController
         // would render a modal preview; if no such modal handler is
         // registered, use the lightweight fallback here.
         return typeof window.__canonicalShareTrip === 'function';

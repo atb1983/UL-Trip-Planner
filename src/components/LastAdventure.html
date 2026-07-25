@@ -4,9 +4,9 @@
  *
  * Isolated "Last Adventure" card renderer for the dashboard.
  *
- * Phase 40 PR-N: extracted from src/onboarding/Client_Onboarding.html's
+ * Phase 40 PR-N: extracted from src/controllers/DashboardController.html's
  * `globalRefreshDashboardExtras` so the feature is self-contained.
- * The caller (src/onboarding/Client_Onboarding.html) still owns the visibility contract
+ * The caller (src/controllers/DashboardController.html) still owns the visibility contract
  * (plugin toggle, active-trip override, dismiss flag) — this component
  * owns ONLY the inner HTML + click wiring.
  *
@@ -35,7 +35,7 @@
  *   #last-adventure-dismiss-btn   X dismiss button (top-right corner)
  *
  * Mounted in: #dashboard-featured-card (src/onboarding/Onboarding_Home.html)
- * Wired by:   src/onboarding/Client_Onboarding.html's globalRefreshDashboardExtras
+ * Wired by:   src/controllers/DashboardController.html's globalRefreshDashboardExtras
  *             (delegates to globalRenderLastAdventure when the card
  *             should be visible — plugin on, not dismissed, has logs)
  */
@@ -167,7 +167,7 @@ if (!window.__componentLastAdventureLoaded) {
    * clears the dismiss flag (src/components/PluginsManager.html:351) so the
    * card reappears. The teardown manipulates #dashboard-featured-card
    * directly (matching the original implementation in
-   * src/onboarding/Client_Onboarding.html:1062-1070) so callers don't need to
+   * src/controllers/DashboardController.html:1062-1070) so callers don't need to
    * coordinate a separate hide path.
    */
   function globalDismissLastAdventure() {

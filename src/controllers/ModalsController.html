@@ -480,7 +480,7 @@
   // PHASE 152 PR-N — LocationInputV2 component (.loc-v2-*) — from-scratch
   // rebuild of the input field + affordance row for the Current Location
   // inner panel. The V1 component (src/components/LocationInput.html)
-  // keeps working as-is for its 3 existing callers (Client_Onboarding.html
+  // keeps working as-is for its 3 existing callers (DashboardController.html
   // wizard step 1+2, QuickEditorsController.html quick-loc,
   // DialogSavedLocation.html modalRef). V2 here is exclusively consumed
   // by the current-location panel's body renderer below — a deliberate
@@ -756,7 +756,7 @@
                 // ────────────────────────────────────────────────────────────────
 
                 // Contract: plain string (name) OR object with .name. Phase 104
-                // Client_Onboarding flow uses the string form; WeatherCoordinator
+                // DashboardController flow uses the string form; WeatherCoordinator
                 // often wraps as { name: '...' }. Normalize both.
                 let friendlyName = null;
                 if (typeof rpcOut === 'string' && rpcOut.trim()) friendlyName = rpcOut.trim();
@@ -1031,7 +1031,7 @@
       _locV2RefreshStatus(input, statusEl, rowEl, validateBtn);
       // V1 exposes `syncComponentUI` on the input as a hook for
       // external repaint — V2 mirrors it for parity so existing
-      // cross-version callers (Client_Onboarding.html, etc.) that
+      // cross-version callers (DashboardController.html, etc.) that
       // monkeypatch / read it don't read null if/when a future PR
       // migrates them.
       input.syncComponentUI = function() {
@@ -1353,7 +1353,7 @@
         // transitions, single primary CTA). The DOM ids are templated
         // with prefix='home-v2' so they don't collide with V1's
         // `home-*` ids anywhere on the page (V1 callers in
-        // Client_Onboarding.html step-1/2 still use 'loc'/'dest').
+        // DashboardController.html step-1/2 still use 'loc'/'dest').
         '<div class="clp-card clp-card-2">' +
           '<div class="clp-eyebrow">CHANGE LOCATION</div>' +
           (typeof window.globalGetLocationInputHtmlV2 === 'function'
@@ -1930,7 +1930,7 @@
   // Cross-tab sync via the 'storage' event (works in Firefox always, in
   // Chrome/Edge only when the change originated in a different tab). Same-tab
   // sync on Chrome requires an explicit caller (the home-location badge click
-  // path in src/onboarding/Client_Onboarding.html:1803-1840 already calls this
+  // path in src/controllers/DashboardController.html:1803-1840 already calls this
   // on success, so same-tab freshness is covered).
   window.globalUpdateCurrentLocationSidebarLabel = function() {
     var el = document.getElementById('sidebar-current-location-label');
@@ -1949,7 +1949,7 @@
   // natively for cross-document writes; same-document writes in Chrome do
   // NOT fire (a quirk shared by Chrome/Edge/Opera — see the Phase 104 PR-N
   // root-cause note for the home-location badge). The badge click path in
-  // Client_Onboarding.html explicitly calls globalUpdateCurrentLocationSidebarLabel
+  // DashboardController.html explicitly calls globalUpdateCurrentLocationSidebarLabel
   // on success so same-tab freshness is covered there.
   try {
     window.addEventListener('storage', function(e) {
@@ -4047,7 +4047,7 @@ window.globalOpenAccountDialog = function(type) {
    *   • "🔑 Add Key Now" → onAdd() callback fires. The CALLER is
    *     responsible for opening Preferences AND awaiting the eventual
    *     key-save result (see the doRpcCall-after-Promise pattern in
-   *     src/onboarding/Client_Onboarding.html). Without a Promise chain the user
+   *     src/controllers/DashboardController.html). Without a Promise chain the user
    *     could be stranded on stale layout.
    *   • "Continue Without It" → onContinue() callback fires.
    *   • Backdrop click + Escape are treated as onContinue() — the safest

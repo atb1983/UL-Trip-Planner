@@ -184,7 +184,7 @@
   // Initial paint on DOMContentLoaded — picks the right bucket immediately
   // so the user doesn't see a black-to-gradient flash on first paint.
   // Visibility defaults to FALSE here; the explicit `globalChangeStep(0)`
-  // call from src/onboarding/Client_Onboarding.html boot will set visibility=true shortly
+  // call from src/controllers/DashboardController.html boot will set visibility=true shortly
   // after (and the wrapper's 0.5s opacity transition hides any paint
   // ordering race anyway).
   if (document.readyState === 'loading') {

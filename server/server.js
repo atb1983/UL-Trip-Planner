@@ -1278,8 +1278,8 @@ async function startServer() {
           : 'An unknown error occurred.');
         // Two-field envelope covers BOTH client consumption shapes:
         //   * `if (r.error)` truthy check (Dialog.html line ~315,
-        //     src/onboarding/Client_Onboarding.html .catch handler at ~754)
-        //   * `r.error` displayed inline (src/onboarding/Client_Onboarding.html globalDraw
+        //     src/controllers/DashboardController.html .catch handler at ~754)
+        //   * `r.error` displayed inline (src/controllers/DashboardController.html globalDraw
         //     directly prints the string)
         return { error: message, message };
       }
@@ -1967,7 +1967,7 @@ try {
     //   [RPC] Method 'setMissionLockState' is allowlisted but missing
     //         from VM context
     //   [triggered from src/controllers/NavigationController.html:518,547 +
-    //    src/onboarding/Client_Onboarding.html:535,593]
+    //    src/controllers/DashboardController.html:535,593]
     //   Batch Packing Sync Failed: Error: RPC Method
     //         'toggleMultipleItemsPacked' not available on the server
     //         runtime
@@ -2256,7 +2256,7 @@ try {
     // warning at server.js:3126 (the dispatcher fallback path).
     //
     // Three known client callers:
-    //   - src/onboarding/Client_Onboarding.html:1829 (home-location badge:
+    //   - src/controllers/DashboardController.html:1829 (home-location badge:
     //     geolocation → reverse-geocode-to-name → establish home)
     //   - src/views/DialogSavedLocation.html:1448 (saved-location reverse-lookup)
     //   - src/views/DialogSavedLocation.html:1771 (saved-location by name)
@@ -2275,7 +2275,7 @@ try {
     // human-readable name echo so the optimistic UI flow continues.
     //
     // Returns `{name, success: true, cached: false, note}` — the caller reads
-    // `res.name` (Client_Onboarding.html:1831 truthy-check shape). `cached:false`
+    // `res.name` (DashboardController.html:1831 truthy-check shape). `cached:false`
     // flags no-op writes for any future reconcile (mirrors addGearItemServer's
     // `persisted:false` Phase 133 PR-N precedent).
     if (typeof context.reverseGeocode !== 'function') {
@@ -3018,7 +3018,7 @@ try {
     //     server/rpc-schemas.js line ~231 as `permissive` and flagged
     //     by the inline TODO as "the single most-called legacy
     //     endpoint". Real impl (NOT a stub) — the response shape is a
-    //     structured JSON object that `src/onboarding/Client_Onboarding.html →
+    //     structured JSON object that `src/controllers/DashboardController.html →
     //     globalDraw(r, targetTab)` iterates (weather / clothing /
     //     sleep / dog / totalList / weight / briefing / ...) so a
     //     placeholder string would break every consumer.

@@ -1,7 +1,7 @@
 /**
  * HydrationService.mjs — Application state hydration & trip restoration.
  * =========================================================================
- * Extracted from Client_Onboarding.html to provide a standalone, single-responsibility
+ * Extracted from DashboardController.html to provide a standalone, single-responsibility
  * service for restoring cached trip state, manual mission windows, and local storage state.
  */
 
