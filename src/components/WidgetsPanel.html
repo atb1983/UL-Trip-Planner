@@ -124,6 +124,9 @@
   }
 
   /* ── Toolbar ──────────────────────────────────────────────────── */
+  /* Everything in the toolbar must be exactly 36px tall and perfectly
+     vertically centered. The search input can be tricky across browsers
+     so we use display:flex on its wrapper and explicit height on all items. */
   .wg-toolbar {
     display: flex;
     align-items: center;
@@ -135,12 +138,16 @@
     padding: 0 0 14px;
     border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     margin-bottom: 14px;
+    min-height: 36px;
   }
 
   .wg-search-wrap {
     position: relative;
     flex: 1;
     min-width: 180px;
+    display: flex;
+    align-items: center;
+    height: 36px;
   }
 
   .wg-search {
@@ -149,14 +156,18 @@
     padding: 0 44px 0 38px;
     background: var(--surface, rgba(0, 0, 0, 0.35));
     border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-    border-radius: var(--radius, 12px);
+    border-radius: var(--radius-sm, 8px);
     color: var(--text-primary, #f8fafc);
     font-size: 13px;
     font-weight: 600;
     font-family: inherit;
+    line-height: normal;
     outline: none;
     box-sizing: border-box;
     transition: border-color 0.15s, box-shadow 0.15s;
+    display: block;
+    -webkit-appearance: none;
+    appearance: none;
   }
 
   .wg-search:focus {
@@ -173,6 +184,7 @@
     color: var(--text-tertiary, #64748b);
     pointer-events: none;
     line-height: 1;
+    z-index: 1;
   }
 
   .wg-actions {
@@ -181,6 +193,7 @@
     flex-shrink: 0;
     white-space: nowrap;
     align-items: center;
+    height: 36px;
   }
 
   .wg-btn {
@@ -235,10 +248,10 @@
     background: rgba(239, 68, 68, 0.15);
   }
 
-  .wg-btn-view {
+  /* View toggle + group button — identical height & centering */
+  .wg-btn-view,
+  .wg-group-btn {
     height: 36px;
-    width: auto;
-    min-width: 48px;
     padding: 0 22px;
     border-radius: var(--radius-sm, 8px);
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
@@ -258,37 +271,26 @@
     outline: none;
   }
 
-  /* ── Group-by toggle button ───────────────────────────────────── */
-  .wg-group-btn {
-    width: auto;
-    height: 36px;
-    padding: 0 22px;
-    border-radius: var(--radius-sm, 8px);
-    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-    background: rgba(255, 255, 255, 0.04);
-    color: var(--text-secondary, #94a3b8);
-    font-size: 11px;
-    font-weight: 600;
-    font-family: inherit;
-    cursor: pointer;
-    box-sizing: border-box;
-    transition: all 0.15s;
-    white-space: nowrap;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    outline: none;
-  }
-
+  .wg-btn-view:hover,
   .wg-group-btn:hover {
     background: rgba(255, 255, 255, 0.08);
     color: var(--text-primary, #f8fafc);
     border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
   }
 
+  .wg-btn-view:focus-visible,
   .wg-group-btn:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
+  }
+
+  .wg-btn-view {
+    min-width: 48px;
+    width: auto;
+  }
+
+  .wg-group-btn {
+    width: auto;
   }
 
   /* ── Auto-save badge ───────────────────────────────────────────── */
@@ -1279,13 +1281,25 @@
   }
 
   /* ── Preview modal size variants ──────────────────────────────── */
-  .wg-preview-modal.expanded {
-    max-width: 620px;
+  .wg-preview-modal.full {
+    max-width: 680px;
+    width: 90vw;
   }
 
-  .wg-preview-modal.full {
-    max-width: 900px;
-    width: 95vw;
+  /* ── Compact (collapsed) mode — constrain body height ────────── */
+  .wg-preview-modal.compact .wg-preview-modal-body {
+    max-height: 90px;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+  }
+
+  /* ── Expanded (default) mode — full height, no constraints ───── */
+  .wg-preview-modal.expanded .wg-preview-modal-body {
+    max-height: none;
+    overflow: visible;
+    mask-image: none;
+    -webkit-mask-image: none;
   }
 
   /* ── Full widget container (inside preview modal) ────────────── */
@@ -2134,21 +2148,24 @@
       var hint = document.getElementById('wg-pv-modal-hint');
 
       // Remove all size classes from modal
-      modal.classList.remove('expanded', 'full');
+      modal.classList.remove('compact', 'expanded', 'full');
 
-      if (size === 'compact' || size === 'expanded') {
-        // Unmount full if active, show compact
+      if (size === 'compact') {
+        // Collapsed view — widget content constrained to peek height
         _unmountFullWidget();
         if (fullGrid) fullGrid.classList.remove('active');
-        if (grid) { grid.style.display = ''; grid.style.pointerEvents = 'none'; grid.style.userSelect = 'none'; }
-
-        if (size === 'expanded') {
-          modal.classList.add('expanded');
-        }
-
-        if (hint) hint.textContent = 'Compact · Real widget mounted';
+        if (grid) { grid.style.display = ''; }
+        modal.classList.add('compact');
+        if (hint) hint.textContent = 'Collapsed · Peek preview';
+      } else if (size === 'expanded') {
+        // Full normal view — widget at natural height, same dialog width
+        _unmountFullWidget();
+        if (fullGrid) fullGrid.classList.remove('active');
+        if (grid) { grid.style.display = ''; }
+        modal.classList.add('expanded');
+        if (hint) hint.textContent = 'Expanded · Real widget mounted';
       } else if (size === 'full') {
-        // Hide compact, mount full
+        // Full widget version in wide dialog
         if (grid) grid.style.display = 'none';
         modal.classList.add('full');
 
@@ -2264,9 +2281,9 @@
         if (compactBtn) compactBtn.classList.add('active');
       }
 
-      // Reset modal size to compact
+      // Reset modal size to compact (collapsed peek)
       var modal = document.getElementById('wg-preview-modal');
-      if (modal) modal.classList.remove('expanded', 'full');
+      if (modal) { modal.classList.remove('expanded', 'full'); modal.classList.add('compact'); }
 
       // Convert slot ID ("slot-conditions") to widget name ("Conditions")
       var wName = widget.id;
