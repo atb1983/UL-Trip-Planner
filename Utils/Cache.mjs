@@ -65,3 +65,9 @@ export function createTtlCache() {
     }
   };
 }
+
+// Also expose globally for the GAS include-pipeline
+// (import/export is not resolved by the build bundler).
+if (typeof window !== 'undefined') {
+  window.createTtlCache = createTtlCache;
+}

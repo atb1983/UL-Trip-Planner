@@ -21,6 +21,7 @@
  */
 import { getApiKey } from '../../Utils/EnvKey.mjs';
 import { httpFetch } from '../../Utils/Net.mjs';
+import { WikiService } from './WikiService.mjs';
 // PR 5 of server/migration-plans/renderTemplate-scriptlet-VM.md:
 // server/gas-shim.js was retired, so `HtmlService.createTemplateFromFile`
 // is gone. We call `renderTemplate` from server/render-template.mjs
@@ -290,18 +291,10 @@ export const JournalService = {
 
   /**
    * Wikipedia Search proxy.
-   * Phase 24: UrlFetchApp.fetch → httpFetch (Utils/Net.mjs). Sync
-   * surface preserved ({getResponseCode, getContentText} intact).
+   * Delegates to WikiService.search() for centralized caching.
    */
   searchWikipedia(query) {
-    try {
-      const encodedQuery = encodeURIComponent(query);
-      const url = `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodedQuery}&limit=1&format=json`;
-      const response = httpFetch(url, { muteHttpExceptions: true });
-      const data = JSON.parse(response.getContentText());
-      if (data && data[3] && data[3].length > 0) return data[3][0];
-    } catch (e) { console.error("Wikipedia search failed: " + e.message); }
-    return "";
+    return WikiService.search(query);
   },
 
   /**

@@ -1,0 +1,172 @@
+/**
+ * src/services/WikiService.mjs
+ * ─────────────────────────────────────────────────────────────────────────
+ * Single owner for all Wikipedia API interactions.
+ *
+ * Provides:
+ *   - search(query)            → opensearch API (server-side sync via httpFetch)
+ *   - getSummary(title)        → REST page/summary (client-side async fetch)
+ *   - buildWikiUrl(tag, wdTag) → URL construction from OSM tags (pure fn)
+ *
+ * Cache: 24h in-process TTL via createTtlCache. Wikipedia content
+ * changes slowly, so 24h is appropriate and prevents redundant calls
+ * to the rate-limited public APIs.
+ *
+ * Replaces:
+ *   - JournalService.searchWikipedia()  → WikiService.search()
+ *   - MapWidget._fetchWikipedia() → WikiService.getSummary()
+ *   - overpass-discovery inline wiki URL formatting → WikiService.buildWikiUrl()
+ *
+ * Phase 24 — httpFetch (Utils/Net.mjs) used for server-side opensearch.
+ * Native fetch used for client-side REST summary (CORS-enabled).
+ */
+
+// ES module imports are NOT used here — the GAS include-pipeline
+// concatenates files into a single <script type="module"> in
+// index-shell.html, and import paths would resolve at runtime
+// relative to the HTML URL, not the source file location.
+// Instead we resolve createTtlCache from the window global (set by
+// Utils/Cache.mjs's included IIFE). httpFetch is only used on the
+// server side (Node.js) and is guarded by typeof checks.
+var _createTtlCache = (typeof window !== 'undefined' && window.createTtlCache) || null;
+
+var WIKI_CACHE_TTL_S = 86400; // 24 hours
+var wikiCache = _createTtlCache ? _createTtlCache() : null;
+
+function _cacheKeySearch(query) {
+  return 'wiki:search:' + String(query).toLowerCase().trim();
+}
+
+function _cacheKeySummary(title) {
+  return 'wiki:summary:' + String(title).toLowerCase().trim();
+}
+
+export const WikiService = {
+  /**
+   * Search Wikipedia via opensearch API.
+   * Server-side: uses httpFetch (sync, curl-based).
+   * Returns the first result URL string, or empty string on miss/failure.
+   *
+   * @param {string} query
+   * @returns {string}
+   */
+  search(query) {
+    if (!query || typeof query !== 'string') return '';
+    const cacheKey = _cacheKeySearch(query);
+    const cached = wikiCache.get(cacheKey);
+    if (cached !== null) return cached;
+
+    const encodedQuery = encodeURIComponent(query);
+    const url = 'https://en.wikipedia.org/w/api.php?action=opensearch&search='
+      + encodedQuery + '&limit=1&format=json';
+
+    try {
+      // httpFetch is only available on the server (Node.js) where
+      // window.httpFetch may be set. Import was removed because ES
+      // module imports fail when the file is included in a browser
+      // <script type="module"> (relative URL resolution issue).
+      if (typeof window === 'undefined' || typeof window.httpFetch !== 'function') return '';
+      const response = window.httpFetch(url, { muteHttpExceptions: true });
+      const data = JSON.parse(response.getContentText());
+      if (data && Array.isArray(data[3]) && data[3].length > 0) {
+        const result = data[3][0];
+        wikiCache.put(cacheKey, result, WIKI_CACHE_TTL_S);
+        return result;
+      }
+    } catch (e) {
+      console.error('> [WIKI] search failed:', e.message);
+    }
+    return '';
+  },
+
+  /**
+   * Get Wikipedia page summary via REST API.
+   * Client-side: native fetch (CORS-enabled).
+   * Server-side: httpFetch fallback.
+   * Returns { summary, thumbnail, url } or null on miss/failure.
+   *
+   * @param {string} title
+   * @returns {Promise<{summary: string, thumbnail: string, url: string}|null>}
+   */
+  getSummary(title) {
+    if (!title || typeof title !== 'string') return Promise.resolve(null);
+    const cacheKey = _cacheKeySummary(title);
+    const cached = wikiCache.get(cacheKey);
+    if (cached !== null) return Promise.resolve(cached);
+
+    const encoded = encodeURIComponent(title.replace(/\s+/g, '_'));
+    const url = 'https://en.wikipedia.org/api/rest_v1/page/summary/' + encoded;
+
+    const doFetch = () => {
+      // httpFetch server-side path (guarded — import was removed
+      // for browser compatibility).
+      if (typeof window !== 'undefined' && typeof window.httpFetch === 'function') {
+        try {
+          const response = window.httpFetch(url, { muteHttpExceptions: true });
+          if (response.getResponseCode() !== 200) return null;
+          const data = JSON.parse(response.getContentText());
+          return _parseSummary(data);
+        } catch (e) {
+          console.error('> [WIKI] getSummary failed:', e.message);
+          return null;
+        }
+      }
+      // Client-side path
+      return fetch(url, { headers: { 'Accept': 'application/json' } })
+        .then(function(res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(_parseSummary)
+        .catch(function() { return null; });
+    };
+
+    return doFetch().then(function(result) {
+      if (result) wikiCache.put(cacheKey, result, WIKI_CACHE_TTL_S);
+      return result;
+    });
+  },
+
+  /**
+   * Build a Wikipedia URL from OSM wikipedia=lang:Title tag or wikidata Q-id.
+   * Pure function — no network, no side effects.
+   *
+   * @param {string} [osmWikiTag] - e.g. "en:Yosemite_Valley"
+   * @param {string} [wikidataTag] - e.g. "Q12345"
+   * @returns {string|null}
+   */
+  buildWikiUrl(osmWikiTag, wikidataTag) {
+    if (osmWikiTag && typeof osmWikiTag === 'string') {
+      const idx = osmWikiTag.indexOf(':');
+      const lang = (idx > 0 ? osmWikiTag.substring(0, idx) : 'en').toLowerCase();
+      const title = (idx > 0 ? osmWikiTag.substring(idx + 1) : osmWikiTag)
+        .replace(/ /g, '_');
+      return 'https://' + lang + '.wikipedia.org/wiki/'
+        + encodeURIComponent(title);
+    }
+    if (wikidataTag && /^Q\d+$/i.test(wikidataTag)) {
+      return 'https://www.wikidata.org/wiki/' + wikidataTag;
+    }
+    return null;
+  },
+
+  /**
+   * Clear the Wikipedia cache. Useful for force-refresh scenarios.
+   */
+  clearCache() {
+    wikiCache.clear && wikiCache.clear ? wikiCache.clear() : null;
+  }
+};
+
+if (typeof window !== 'undefined') {
+  window.WikiService = WikiService;
+}
+
+function _parseSummary(data) {
+  if (!data || data.type === 'disambiguation' || !data.extract) return null;
+  return {
+    summary: data.extract || '',
+    thumbnail: (data.thumbnail && data.thumbnail.source) || '',
+    url: (data.content_urls && data.content_urls.desktop && data.content_urls.desktop.page) || ''
+  };
+}

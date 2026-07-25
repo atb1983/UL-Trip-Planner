@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-25T08:56:31.149Z
+  Generated: 2026-07-25T09:37:54.562Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -3956,6 +3956,70 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 /* CTA buttons */
+/* ── Sponsor Widget (Sponsored Gear) ──────────────────────────── */
+.sponsor-gear-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sp-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.sp-item:hover {
+    background: rgba(244, 63, 94, 0.05);
+    border-color: rgba(244, 63, 94, 0.15);
+}
+
+.sp-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+}
+
+.sp-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.sp-name {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    color: var(--text-primary, #f8fafc);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+}
+
+.sp-desc {
+    font-size: 9.5px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+    margin-top: 1px;
+}
+
+/* ── Gear Closet Widget ───────────────────────────────────────── */
 .gc-cta-open {
     width: 100%;
     padding: 8px 14px;

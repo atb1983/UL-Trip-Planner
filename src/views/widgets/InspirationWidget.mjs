@@ -210,13 +210,13 @@
     var travel = choice.travelLabel || '';
 
     hero.innerHTML =
-      '<div class="insp-content" style="position:relative;z-index:1;padding:14px 16px;">' +
+      '<div class="insp-content">' +
         '<span class="insp-tag" style="display:inline-block;font-size:9px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);padding:2px 8px;border-radius:999px;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">' + tag + '</span>' +
         '<h2 class="insp-title" style="font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.2;margin-bottom:4px;">' + title + '</h2>' +
         '<p class="insp-sub" style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin-bottom:10px;">' + sub + '</p>' +
         (fromTo ? '<div class="inspiration-travel-pill" style="margin-bottom:6px;">' + fromTo + '</div>' : '') +
         (travel ? '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-bottom:8px;">' + travel + '</div>' : '') +
-        '<button type="button" class="insp-cta" id="insp-widget-cta" aria-label="View trip inspiration details" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,#06b6d4,#0891b2);border:none;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s ease;box-shadow:0 2px 8px rgba(6,182,212,0.25);">' +
+        '<button type="button" class="insp-cta" id="insp-widget-cta" aria-label="View trip inspiration details" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 14px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,#06b6d4,#0891b2);border:none;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s ease;box-shadow:0 2px 8px rgba(6,182,212,0.25);">' +
           'Plan This Trip <span style="font-size:9px;">→</span>' +
         '</button>' +
       '</div>';
@@ -237,20 +237,20 @@
 
     var html =
       '<div class="widget featured insp-widget" role="region" aria-labelledby="insp-widget-title" style="overflow:hidden;">' +
-        '<div class="w-h">' +
+        '<div class="w-h insp-w-h">' +
           '<span class="w-emoji" aria-hidden="true">✨</span>' +
           '<span class="w-title" id="insp-widget-title">Inspiration</span>' +
-          '<span class="widget-actions">' +
+          '<span class="widget-actions insp-w-actions">' +
             '<button type="button" class="widget-action-btn insp-refresh-btn" id="insp-refresh-btn" title="Refresh inspiration" aria-label="Refresh inspiration">🔄</button>' +
             '<button type="button" class="widget-action-btn insp-settings-btn" id="insp-settings-btn" title="Inspiration settings" aria-label="Inspiration settings">⚙️</button>' +
           '</span>' +
         '</div>' +
         '<div class="insp-hero" id="insp-hero-root" style="' + heroStyle + 'position:relative;overflow:hidden;border-radius:10px;margin:0 2px 8px;min-height:120px;">' +
-          '<div class="insp-content" style="position:relative;z-index:1;padding:14px 16px;">' +
+          '<div class="insp-content">' +
             '<span class="insp-tag" data-bind="insp-tag" style="display:inline-block;font-size:9px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);padding:2px 8px;border-radius:999px;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">' + data.tag + '</span>' +
             '<h2 class="insp-title" data-bind="insp-title" style="font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.2;margin-bottom:4px;">' + data.title + '</h2>' +
             '<p class="insp-sub" data-bind="insp-sub" style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin-bottom:10px;">' + data.sub + '</p>' +
-            '<button type="button" class="insp-cta" id="insp-widget-cta" aria-label="View trip inspiration details" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,#06b6d4,#0891b2);border:none;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s ease;box-shadow:0 2px 8px rgba(6,182,212,0.25);">' +
+            '<button type="button" class="insp-cta" id="insp-widget-cta" aria-label="View trip inspiration details" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 14px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,#06b6d4,#0891b2);border:none;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;font-family:inherit;transition:all 0.15s ease;box-shadow:0 2px 8px rgba(6,182,212,0.25);">' +
               'Plan This Trip <span style="font-size:9px;">→</span>' +
             '</button>' +
           '</div>' +

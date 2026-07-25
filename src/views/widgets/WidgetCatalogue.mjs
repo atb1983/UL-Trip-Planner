@@ -131,6 +131,13 @@
     pluginId: 'locations'
   });
 
+  WR.registerMeta('Support', {
+    label: 'Support the App', icon: '☕', accent: '#f59e0b',
+    category: 'activity', type: 'grid',
+    desc: 'Support the Trip Dialed project with a coffee donation.',
+    pluginId: 'donate'
+  });
+
   WR.registerMeta('Sponsor', {
     label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e',
     category: 'activity', type: 'grid',
