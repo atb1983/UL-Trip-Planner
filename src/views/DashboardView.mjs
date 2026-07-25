@@ -599,6 +599,26 @@ function globalArrangeDashboardWidgets() {
   var profileName = determineDashboardProfile();
   if (typeof window.WidgetRegistry === 'object' &&
       typeof window.WidgetRegistry.mountProfile === 'function') {
+    // P5.21d — Defensive re-attach hook. mountProfile() (and the per-widget
+    // mount functions it calls) writes slotEl.innerHTML, which silently
+    // wipes the WAM-injected .wam-trigger + .wam-collapse-btn + .wam-menu
+    // DOM. Conditions widget re-renders on every weather refresh;
+    // Inspiration widget re-renders on every cycle; profile changes and
+    // visibility toggles call mountProfile too. Without this reset the ⋯
+    // appears on initial dashboard load then disappears the moment any
+    // widget re-renders. Mirrors the AT view's defensive pattern:
+    // detach() removes the WAM DOM + listeners + clears the
+    // `data-wam-wired` flag, so the attach loop below re-injects fresh.
+    try {
+      if (typeof window.widgetActionMenu === 'object' &&
+          typeof window.widgetActionMenu.detach === 'function') {
+        var staleSlots = document.querySelectorAll('[data-widget][data-wam-wired]');
+        for (var ssi = 0; ssi < staleSlots.length; ssi++) {
+          try { window.widgetActionMenu.detach(staleSlots[ssi]); } catch (_) {}
+        }
+      }
+    } catch (_) { /* best-effort cleanup */ }
+
     try {
       var focusGridEl = document.getElementById('dw-focus-grid');
       if (focusGridEl) {
