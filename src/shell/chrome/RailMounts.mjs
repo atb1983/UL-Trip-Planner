@@ -42,7 +42,7 @@
 // Designing (trip planner): 4 form-section jump anchors.
 // Deployed (active trip):  the original 4 trip-level tabs.
 const PINNED_TOP = [
-  { id: 'overview', icon: '📊', label: 'Dashboard', separator: true },
+  { id: 'overview', icon: '🏠', label: 'Dashboard' },
 ];
 const PINNED_BOTTOM = [
   { id: 'preferences', icon: '⚙️', label: 'Preferences', separator: true },
@@ -339,24 +339,51 @@ function globalMountRail(container) {
   `;
     }).join('');
 
-    // For dashboard mode, split at the Preferences separator so it stays
-    // pinned to the bottom of the rail via margin-top:auto.
-    let topHtml = tabsHtml;
+    // For dashboard mode, split into 3 sections:
+    //   1. rail-pinned-top:   Dashboard button + its separator (always visible)
+    //   2. rail-tablist-scroll: dynamic plugin tabs (scrollable)
+    //   3. rail-bottom-pinned: separator + Preferences (always visible)
+    let pinnedTopHtml = '';
+    let scrollHtml = '';
     let bottomHtml = '';
     if (isDashboard) {
       const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
-      const idx = tabsHtml.lastIndexOf(sepMarker);
-      if (idx >= 0) {
-        topHtml = tabsHtml.slice(0, idx);
-        bottomHtml = tabsHtml.slice(idx);
+      const lastSepIdx = tabsHtml.lastIndexOf(sepMarker);
+      // Split off the bottom section (Preferences separator + Preferences button)
+      let middleHtml = tabsHtml;
+      if (lastSepIdx >= 0) {
+        middleHtml = tabsHtml.slice(0, lastSepIdx);
+        bottomHtml = tabsHtml.slice(lastSepIdx);
+      }
+      // Inject separator after the first tab (Dashboard)
+      const firstLiEnd = middleHtml.indexOf('</li>');
+      if (firstLiEnd >= 0) {
+        middleHtml = middleHtml.slice(0, firstLiEnd + 5) + sepMarker + middleHtml.slice(firstLiEnd + 5);
+      }
+      // Split pinned top (Dashboard + its separator) from scrollable middle
+      const firstSepIdx = middleHtml.indexOf(sepMarker);
+      if (firstSepIdx >= 0) {
+        pinnedTopHtml = middleHtml.slice(0, firstSepIdx + sepMarker.length);
+        scrollHtml = middleHtml.slice(firstSepIdx + sepMarker.length);
+      } else {
+        pinnedTopHtml = middleHtml;
       }
     }
 
     container.innerHTML = `
     <div class="rail-inner">
-      <ul class="rail-tablist${isDashboard ? ' rail-tablist-top' : ''}" role="tablist" aria-label="${isDashboard ? 'Dashboard sections (' + tabList.map(t => t.label).join(' · ') + ')' : isDeployed ? 'Trip workspace (' + tabList.map(t => t.label).join(' · ') + ')' : 'Trip planner sections (' + tabList.map(t => t.label).join(' · ') + ')'}">
-        ${isDashboard ? topHtml : tabsHtml}
-      </ul>
+      ${isDashboard ? `
+      <div class="rail-pinned-top">
+        <ul class="rail-tablist" role="tablist" aria-label="Dashboard sections">
+          ${pinnedTopHtml}
+        </ul>
+      </div>
+      <ul class="rail-tablist rail-tablist-scroll" role="presentation">
+        ${scrollHtml}
+      </ul>` : `
+      <ul class="rail-tablist" role="tablist" aria-label="${isDeployed ? 'Trip workspace (' + tabList.map(t => t.label).join(' · ') + ')' : 'Trip planner sections (' + tabList.map(t => t.label).join(' · ') + ')'}">
+        ${tabsHtml}
+      </ul>`}
       ${isDashboard && bottomHtml ? `
       <div class="rail-bottom-pinned">
         <ul class="rail-tablist rail-tablist-bottom" role="presentation">

@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-25T07:59:20.303Z
+  Generated: 2026-07-25T08:23:26.534Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4039,6 +4039,343 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     .cond-refresh-btn.spinning {
         animation: none !important;
     }
+}
+
+/* ── Widget Panel inspector adapter (WidgetPanel.mjs) ───────────── */
+.wp-sheet {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--text-primary, #f8fafc);
+}
+
+.wp-header {
+    padding: 18px 20px 10px;
+}
+
+.wp-header-icon {
+    font-size: 24px;
+    margin-bottom: 6px;
+}
+
+.wp-header-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+}
+
+.wp-header-sub {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    margin-top: 3px;
+}
+
+.wp-mini-stats {
+    display: flex;
+    gap: 8px;
+    padding: 0 20px 12px;
+}
+
+.wp-mini-stat {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+}
+
+.wp-mini-stat-value {
+    font-family: 'Outfit', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+}
+
+.wp-mini-stat-value--accent {
+    color: var(--accent, #06b6d4);
+}
+
+.wp-mini-stat-value--success {
+    color: var(--success, #10b981);
+}
+
+.wp-mini-stat-label {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    margin-top: 4px;
+}
+
+.wp-list-section {
+    padding: 0 20px 10px;
+}
+
+.wp-list-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+}
+
+.wp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wp-list-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.wp-list-item:hover {
+    border-color: rgba(6, 182, 212, 0.3);
+    background: rgba(6, 182, 212, 0.06);
+}
+
+.wp-list-item:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+.wp-item-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    flex-shrink: 0;
+}
+
+.wp-item-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.wp-item-name {
+    font-family: 'Outfit', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wp-item-desc {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wp-item-status {
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.wp-item-status--active {
+    color: var(--success, #10b981);
+}
+
+.wp-item-status--hidden {
+    color: var(--text-tertiary, #64748b);
+}
+
+.wp-cta-open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: calc(100% - 40px);
+    margin: 14px 20px;
+    padding: 12px;
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(6, 182, 212, 0.08);
+    color: var(--accent, #06b6d4);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.wp-cta-open:hover {
+    background: rgba(6, 182, 212, 0.18);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.18);
+}
+
+.wp-cta-open:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* ── Widget detail subpanel modal ─────────────────────────────── */
+.wg-inspect-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.wg-inspect-modal-inner {
+    max-width: 440px;
+    width: 100%;
+    position: relative;
+    background: var(--glass, rgba(15, 23, 42, 0.85));
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    padding: 22px;
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Inter', sans-serif;
+}
+
+.wg-inspect-modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #fff;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wg-inspect-modal-close:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.wg-inspect-modal-close:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* ── Widget detail subpanel content ──────────────────────────── */
+.wg-detail-root {
+    padding: 22px;
+    font-family: 'Inter', sans-serif;
+    color: var(--text-primary, #f8fafc);
+    background: var(--glass, rgba(15, 23, 42, 0.85));
+    border-radius: 14px;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.12));
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.wg-detail-header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+}
+
+.wg-detail-header-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+}
+
+.wg-detail-footer-row {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    align-items: center;
+}
+
+.wp-item-icon--lg {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    font-size: 24px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    flex-shrink: 0;
+}
+
+.wg-detail-title {
+    font-family: 'Outfit', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+}
+
+.wg-detail-meta {
+    font-size: 12px;
+    color: var(--accent, #06b6d4);
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+.wg-detail-body {
+    line-height: 1.6;
+    font-size: 13px;
+    color: var(--text-secondary, #94a3b8);
+    margin-bottom: 20px;
+}
+
+.wg-detail-body p {
+    margin: 0;
+}
+
+.wg-detail-footer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.06));
+    flex-wrap: wrap;
+}
+
+.wg-detail-badge {
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.wg-detail-badge--active {
+    color: var(--success, #10b981);
+}
+
+.wg-detail-badge--type {
+    background: rgba(6, 182, 212, 0.1);
+    border-color: rgba(6, 182, 212, 0.25);
+    color: var(--accent, #06b6d4);
 }
 </style>
 
