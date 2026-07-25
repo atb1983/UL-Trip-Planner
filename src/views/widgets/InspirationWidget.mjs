@@ -5,7 +5,18 @@
  *   - Hero gradient background
  *   - Tag + title + description
  *   - CTA button
- *   - Refresh + settings actions
+ *
+ * Chrome ownership (P5.21b):
+ *   The Refresh + Settings (and Collapse/Restore + Hide) actions on this
+ *   widget live in the canonical ⋯ dropdown
+ *   (src/views/widgets/WidgetActionMenu.mjs). WAM is auto-attached by
+ *   DashboardView's mount loop AFTER this widget's mount() returns, and
+ *   auto-detects `window.refreshInspirationWidget` via the
+ *   `window.refresh{Name}Widget` naming convention to render the Refresh
+ *   item. The 'inspiration' plugin in
+ *   DashboardView.WIDGET_NAME_TO_PLUGIN enables the Settings item;
+ *   Collapse/Restore + Hide widget are universally provided. This widget
+ *   contributes NO inline buttons — it is a pure data-binding consumer.
  *
  * Mount contract:
  *   window.mountInspirationWidget(slotEl, props)
@@ -164,38 +175,6 @@
     }
   }
 
-  function _bindRefresh(slotEl) {
-    var refreshBtn = slotEl.querySelector('#insp-refresh-btn');
-    if (refreshBtn && typeof refreshBtn.addEventListener === 'function') {
-      refreshBtn.addEventListener('click', function () {
-        try {
-          refreshBtn.setAttribute('aria-busy', 'true');
-          setTimeout(function () { refreshBtn.removeAttribute('aria-busy'); }, 2500);
-          if (typeof window.globalGenerateInspiration === 'function') {
-            window.globalGenerateInspiration(true, false, null, function (choice) {
-              _renderChoice(slotEl, choice);
-            });
-          } else if (typeof window.globalGenerateInspiration === 'function') {
-            window.globalGenerateInspiration(true);
-          }
-        } catch (_) {}
-      });
-    }
-  }
-
-  function _bindSettings(slotEl) {
-    var settingsBtn = slotEl.querySelector('#insp-settings-btn');
-    if (settingsBtn && typeof settingsBtn.addEventListener === 'function') {
-      settingsBtn.addEventListener('click', function () {
-        try {
-          if (typeof window.globalOpenPreferencesModal === 'function') {
-            window.globalOpenPreferencesModal('inspiration');
-          }
-        } catch (_) {}
-      });
-    }
-  }
-
   function _renderChoice(slotEl, choice) {
     if (!slotEl || !choice) return;
     var hero = slotEl.querySelector('#insp-hero-root');
@@ -238,12 +217,7 @@
     var html =
       '<div class="widget featured insp-widget" role="region" aria-labelledby="insp-widget-title" style="overflow:hidden;">' +
         '<div class="w-h insp-w-h">' +
-          '<span class="w-emoji" aria-hidden="true">✨</span>' +
-          '<span class="w-title" id="insp-widget-title">Inspiration</span>' +
-          '<span class="widget-actions insp-w-actions">' +
-            '<button type="button" class="widget-action-btn insp-refresh-btn" id="insp-refresh-btn" title="Refresh inspiration" aria-label="Refresh inspiration">🔄</button>' +
-            '<button type="button" class="widget-action-btn insp-settings-btn" id="insp-settings-btn" title="Inspiration settings" aria-label="Inspiration settings">⚙️</button>' +
-          '</span>' +
+          '<span class="w-emoji" aria-hidden="true">✨</span>' +        '<span class="w-title" id="insp-widget-title">Inspiration</span>' +
         '</div>' +
         '<div class="insp-hero" id="insp-hero-root" style="' + heroStyle + 'position:relative;overflow:hidden;border-radius:10px;margin:0 2px 8px;min-height:120px;">' +
           '<div class="insp-content">' +
@@ -265,8 +239,6 @@
     };
 
     _bindCta(slotEl, data);
-    _bindRefresh(slotEl);
-    _bindSettings(slotEl);
 
     if (typeof window.globalGenerateInspiration === 'function') {
       window.globalGenerateInspiration(!!props.hasLastAdventure, true, null, function (choice) {

@@ -1993,9 +1993,19 @@ function globalMountDashboardView(canvasEl, props) {
     var dyn = _resolveDynamicWidgetSurfaces();
     for (var mi = 0; mi < menuSlots.length; mi++) {
       var ms = menuSlots[mi];
-      // B13: Skip hidden widgets — don't attach action menu to
-      // plugin-disabled or user-hidden slots (no innerHTML = empty).
-      if (ms.style.display === 'none' || !ms.innerHTML.trim()) continue;
+      // B13: Skip widgets the user has hidden via localStorage. P5.21d
+      // removed the `!ms.innerHTML.trim()` guard because it was the root
+      // cause of "I still don't see the menu action" on the Conditions +
+      // Inspiration widgets — those widgets populate slot.innerHTML async
+      // (weather fetch, AI inspiration picker), so on the first tick of the
+      // attach loop the slot could read as empty and the ⋯ was permanently
+      // skipped. WAM.attach injects the trigger as the slot's FIRST child
+      // via insertAdjacentHTML('afterbegin'), so attaching on an empty
+      // slot is harmless (trigger becomes the only child, then widget
+      // mount shifts it down as siblings are added — keeps the trigger at
+      // top of children). Hidden widgets (display:none) and plugin-disabled
+      // slots remain the only skip conditions.
+      if (ms.style.display === 'none') continue;
       var widgetName = ms.getAttribute('data-widget');
       if (widgetName) {
         // Derive plugin ID from dynamic map (falls back to static WIDGET_NAME_TO_PLUGIN).
