@@ -38,7 +38,7 @@ lines 117–138 + widgets under `src/views/widgets/`):
     `TripPrepWidget` (`#slot-trip-prep`) + `TripQuickWidget` (`#slot-trip-quick`).
   - Sponsor row: `SponsorWidget` (`#slot-sponsor`).
 - **Status badges** — `dashboard-status-badges` toolbar (location / connection /
-  data) rendered by `globalUpdateStatusBadges()` in `Onboarding/Client_Onboarding.html`
+  data) rendered by `globalUpdateStatusBadges()` in `Onboarding/DashboardController.html`
   (Phase 103). NOT owned by this view, but the dashboard is their host surface.
 
 The view also runs the active-trip context swap (lines 544–593): when an active
@@ -209,7 +209,7 @@ only triggers panels via `globalShowPanel` / `globalRightInspector.mountPanel`
 ### 4.6 Status badges (48×48px — Phase 103, DO NOT REGRESS)
 
 The `dashboard-status-badges` toolbar (location / connection / data) is rendered
-by `globalUpdateStatusBadges()` in `Onboarding/Client_Onboarding.html`. Per
+by `globalUpdateStatusBadges()` in `Onboarding/DashboardController.html`. Per
 **Phase 103 PR-N**, the badges were DOUBLED from 24×24px to **48×48px**
 (icon font 13→26px, border-radius 6→10px, box-shadow 0 4px 12px, hover scale
 1.05). The `.custom-tooltip` structural fix (Phase 103) requires every tooltip to
@@ -319,7 +319,7 @@ while keeping the rendered UI/UX byte-for-byte identical.
 - Do NOT synthesize data — the store carries the real stats / trips / gear /
   weather from repositories; never fabricate counts, distances, or levels.
 - Do NOT regress the 48×48px status badges or the `.custom-tooltip` structural fix
-  (Phase 103) — those live in `Onboarding/Client_Onboarding.html` + `Styles.html`,
+  (Phase 103) — those live in `Onboarding/DashboardController.html` + `Styles.html`,
   but any dashboard-emitted badge/tooltip must follow them, and CI
   (`scripts/audit-dashboard-ux.mjs`) will fail otherwise.
 - Do NOT wrap dashboard canvas widgets in `.rail-sheet` — that chrome is for the
@@ -361,7 +361,7 @@ while keeping the rendered UI/UX byte-for-byte identical.
   97, `subscribe()` 115, `refresh()` 120; add `getStats` / `getActiveTrip` /
   `getDraft` / `getTrips` / `getGearLibrary` / `getWeather` / `getAchievements`).
 - Preference store: `src/userPreferencesStore.js` (locale owner candidate).
-- Status-badge logic: `Onboarding/Client_Onboarding.html`
+- Status-badge logic: `Onboarding/DashboardController.html`
   (`globalUpdateStatusBadges`, Phase 103 — 48px badges + data badge).
 - Tooltip CSS: `Styles.html:190` + Phase 103 structural fix.
 - Sibling views: `src/views/TripDesignerView.mjs` (P3.1, unregisters `canvas`),

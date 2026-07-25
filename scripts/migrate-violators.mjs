@@ -38,7 +38,7 @@ const SOURCE_FILES = [
   'src/components/Preferences.html',
   'src/components/GearLogicManagerComponent.mjs',
   'src/views/JournalView.html',
-  'src/onboarding/Client_Onboarding.html',
+  'src/controllers/DashboardController.html',
   'src/views/ResultDisplayView.html',
   'src/onboarding/Onboarding_Welcome.html',
 ];

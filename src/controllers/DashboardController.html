@@ -1,31 +1,21 @@
 <script>
 /**
- * Client_Onboarding.html
- * Handles application initialization, state restoration, and mission setup wizard logic.
+ * DashboardController.html
+ * =========================
+ * Application boot, dashboard lifecycle, trip state transitions, and
+ * dashboard refresh orchestration.
  *
- * Phase 95 WIZARD REORGANIZATION (2026-07-12): the controller was moved
- * into the `src/onboarding/` folder and renamed to better reflect its scope
- * (the WHOLE onboarding flow — dashboard + wizard + boot orchestration).
- * Full rename + move rationale lives in ARCHITECTURE.md §17.4 Phase 95
- * WIZARD REORGANIZATION. Future grep for "Phase 95 WIZARD
- * REORGANIZATION" or `src/onboarding/Client_Onboarding.html` lands there
- * directly (this docblock intentionally avoids the historical alias
- * verbatim to stay clean under future cleanup seds + regex sweeps).
+ * Responsibilities:
+ *   - App initialization + splash reveal (window.load handler)
+ *   - Trip state management: resume, delete, start fresh trip
+ *   - Dashboard orchestration: globalRefreshDashboardExtras()
+ *   - Status badges: connection, location, data (globalUpdateStatusBadges)
+ *   - Geolocation: home location request (globalRequestHomeLocation)
+ *   - Dashboard greeting: time-of-day dynamic greeting
  *
- * P2 closeout (2026-07-16): the inner `if (window.isMissionLocked) { ...
- * globalDraw(cachedResult, target); }` block inside the `if (cachedResult)`
- * resume path was missing its closing `}` (only the outer `if (cachedResult)`
- * close at indent 2 existed). The cascade surfaced as a `SyntaxError:
- * Unexpected token ')'` at script line 647. Inserted `    }` (indent 4)
- * directly after `globalDraw(...)` so the inner-if close precedes the
- * outer-if close; preserves the sibling statement
- * `if (window.isMissionLocked) missionReadyToastFired = true;` and keeps
- * the `.then(function(state) {}) .catch(function(err) { ... })` promise
- * chain unbroken. The audit + fix scripts (P1.8 + P1.9) intentionally only
- * flag HTML comments inside script blocks; structural JS bugs are surfaced
- * by `node --check` / acorn only. P2.3 follow-up will add an acorn parse
- * pass to scripts/audit-script-html-comments.mjs so this class of bug is
- * caught by `audit --ci` instead of leaking into the runtime.
+ * Renamed from Client_Onboarding.html → DashboardController.html and moved
+ * from src/onboarding/ to src/controllers/ (2026-07-25) to better reflect
+ * its actual scope — it controls the dashboard lifecycle, not onboarding.
  */
 
 window.globalCompletedTabConfettiFired = false;
@@ -822,7 +812,7 @@ window.globalConfirmDeleteActiveTrip = function() {
   // src/utils/GlobalCore.html:86), NOT a `window.*` property. Reading via
   // `window.lastApiResult` returns undefined for any code path that
   // touches the lexical binding (which is most of the codebase,
-  // e.g. src/onboarding/Client_Onboarding.html:203/349/359 and
+  // e.g. src/controllers/DashboardController.html:203/349/359 and
   // src/views/ResultDisplayView.html:72). Use the lexical here too.
   try {    console.log("> [SYSTEM-DEL] Pre-delete lastApiResult snapshot:",
       "lexical=", typeof lastApiResult, !!lastApiResult,
