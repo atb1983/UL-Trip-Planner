@@ -478,7 +478,14 @@ if (typeof window !== 'undefined') {
   window.MockWeatherProvider = MockWeatherProvider;
   // P6.1 cross-module seam: WeatherService instance created by TripDesignerView
   // is stored here so ActiveTripView can read it without an ESM import.
-  window.__tdWeatherService = null;
+  // Default to WeatherInteractor so dashboard widgets (ConditionsFullWidget,
+  // ConditionsWidget, WeatherWidget) can fetch real data without an explicit
+  // DI bootstrap. TripDesignerView overwrites this when it creates its own
+  // WeatherService instance with a provider.
+  window.__tdWeatherService = WeatherInteractor;
+  // Expose WeatherInteractor on window so non-ESM fallback paths
+  // (TripDesignerView catch/else blocks) can use it instead of null.
+  window.WeatherInteractor = WeatherInteractor;
   // P6.1: expose EnvironmentUtils + LogisticsEvaluator on window so
   // ActiveTripView's briefing cards (Lunar, Advisory) can call the
   // canonical implementations without ESM imports.

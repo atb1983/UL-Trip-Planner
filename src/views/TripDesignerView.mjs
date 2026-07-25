@@ -3781,16 +3781,15 @@ function tdSetWeatherService(source) {
     try {
       window.__tdWeatherService = new window.WeatherService(new Provider());
     } catch (_) {
-      // Provider constructor threw (missing API key config, etc.) — leave
-      // the old instance (or null) in place; the forecast glance falls
-      // back to pseudo-random via the existing tdFetchRealForecast path.
-      window.__tdWeatherService = null;
+      // Provider constructor threw (missing API key config, etc.) — fall
+      // back to WeatherInteractor so dashboard widgets still get weather
+      // data without requiring an OpenWeather API key.
+      window.__tdWeatherService = window.WeatherInteractor || null;
     }
   } else {
     // Providers not on window yet (test sandbox, pre-load race).
-    // Keep the string flag for backwards compat — the existing
-    // tdFetchRealForecast / tdInspSetFakeForecast paths still work.
-    window.__tdWeatherService = null;
+    // Fall back to WeatherInteractor so dashboard widgets still work.
+    window.__tdWeatherService = window.WeatherInteractor || null;
   }
 }
 

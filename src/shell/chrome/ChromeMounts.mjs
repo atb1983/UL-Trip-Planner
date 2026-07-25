@@ -833,14 +833,20 @@ function globalMountTopbar(container) {
   } catch (_) { /* swallow */ }
   // ── Weather pill — click opens the weather detail panel ─────────────
   // Matches the location badge + user pill click pattern: taps into
-  // globalRightInspector.mountPanel to open the WeatherFull inspector.
+  // globalRightInspector.mountPanel to open the weather panel (ConditionsFull
+  // widget) with the user's home coords so real weather data is fetched.
   try {
     var weatherBtn = container.querySelector('#topbar-weather');
     if (weatherBtn && weatherBtn.getAttribute('data-td-weather-wired') !== 'true') {
       var _openWeatherPanel = function () {
         try {
           if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
-            window.globalRightInspector.mountPanel('weather');
+            var _home = _resolveHomeCoords();
+            var _loc = null;
+            if (_home && typeof _home.lat === 'number' && typeof _home.lon === 'number') {
+              _loc = { lat: _home.lat, lon: _home.lon, name: _home.name || '' };
+            }
+            window.globalRightInspector.mountPanel('weather', { location: _loc });
             return;
           }
         } catch (_) { /* fall through */ }
@@ -1182,7 +1188,7 @@ function globalMountFooter(container) {
     const safeLabel = String(label).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     container.innerHTML = `
       <div class="footer-inner">
-        <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"><span class="pulse" aria-hidden="true"></span> <span class="footer-mode-pulse-label">${safeLabel}</span></span>
+        <span id="footer-mode-pulse" class="footer-mode-pulse" role="status" aria-live="polite" aria-atomic="true"><span class="footer-mode-pulse-label">${safeLabel}</span></span>
         ${shortcutsHtml(mode)}
         <span class="footer-build-info">
           <span class="footer-build-label">BUILD</span>

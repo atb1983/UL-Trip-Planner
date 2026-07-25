@@ -258,11 +258,11 @@ var HERO_TEMPLATE = `
           </span>
           <span class="dashboard-chip dashboard-active-duration-chip" hidden>
             <span aria-hidden="true">⏱️</span>
-            <span data-bind="active-trip-duration">4 Days</span>
+            <span data-bind="active-trip-duration"></span>
           </span>
           <span class="dashboard-chip dashboard-active-gear-chip" hidden>
             <span aria-hidden="true">🎒</span>
-            <span data-bind="active-trip-gear">Pack ready</span>
+            <span data-bind="active-trip-gear"></span>
           </span>
 
           <span class="dashboard-chip dashboard-dist-chip">
@@ -270,22 +270,22 @@ var HERO_TEMPLATE = `
             <span class="num" data-bind="total-km">0</span>
             <span data-i18n="dashboard.hero.chip.tracker"></span>
           </span>
+          <span class="dashboard-chip dashboard-home-chip" hidden>
+            <span aria-hidden="true">📍</span>
+            <span data-bind="home-chip-text"></span>
+          </span>
           <span class="dashboard-chip dashboard-last-trip-chip" hidden>
             <span aria-hidden="true">📜</span>
-            <span data-bind="last-trip-text">Last trip · —</span>
+            <span data-bind="last-trip-text"></span>
           </span>
           <span class="dashboard-chip dashboard-completed-chip" hidden>
             <span aria-hidden="true">🏆</span>
-            <span data-bind="completed-trips-text">0 trips</span>
+            <span data-bind="completed-trips-text"></span>
           </span>
 
           <span class="dashboard-chip dashboard-newuser-chip" hidden>
             <span aria-hidden="true">✨</span>
             <span data-i18n="dashboard.hero.chip.newuser"></span>
-          </span>
-          <span class="dashboard-chip dashboard-starter-chip" hidden>
-            <span aria-hidden="true">🎒</span>
-            <span>Pack list ready</span>
           </span>
         </div>
       </div>
@@ -1221,8 +1221,29 @@ function globalUpdateCanvasTools() {
         }
       } catch (_) {}
 
-      // Filter slots in BOTH grids (focus + secondary).
+      // Before filtering: reset slots to visible so _slotHasVisibleWidget's
+      // el.style.display check isn't cascaded by the previous filter.
+      // Only reset slots that have widget content (a .widget child) — slots
+      // that were intentionally emptied by their own mount logic (e.g.
+      // TripQuick when no draft exists) should stay hidden.
       var grids = document.querySelectorAll('.dashboard-widget-grid');
+      for (var gr = 0; gr < grids.length; gr++) {
+        var slotsReset = grids[gr].querySelectorAll('[data-widget-cat]');
+        for (var sr = 0; sr < slotsReset.length; sr++) {
+          var slot = slotsReset[sr];
+          // Only reset if slot has actual widget content mounted.
+          if (slot.querySelector(':scope > .widget')) {
+            slot.style.display = '';
+          } else if (slot.style.display !== 'none') {
+            // Slot has no widget chrome — hide it (it was intentionally
+            // emptied by its widget's mount logic, e.g. active-trip-only
+            // widgets when no trip is in progress).
+            slot.style.display = 'none';
+          }
+        }
+      }
+
+      // Filter slots in BOTH grids (focus + secondary).
       for (var g = 0; g < grids.length; g++) {
         var slots = grids[g].querySelectorAll('[data-widget-cat]');
         for (var s = 0; s < slots.length; s++) {
@@ -1231,7 +1252,11 @@ function globalUpdateCanvasTools() {
           var isHidden = visOverride[slotId] === false;
           var hasVisibleWidget = _slotHasVisibleWidget(slot);
           if (filter === 'all') {
-            slot.style.display = (isHidden || !hasVisibleWidget) ? 'none' : '';
+            // Reset unconditionally — don't check _slotHasVisibleWidget here
+            // because a prior category filter would have set display:none on
+            // non-matching slots, making hasVisibleWidget return false and
+            // preventing "All" from ever restoring them.
+            slot.style.display = isHidden ? 'none' : '';
           } else {
             var cats = slot.getAttribute('data-widget-cat') || '';
             var matches = cats.indexOf(filter) !== -1;
@@ -1449,6 +1474,12 @@ function globalMountDashboardView(canvasEl, props) {
 
   const time = resolveTimeOfDay(props.dateHour);
   const stats = props.stats || globalGetDashboardHeroStats();
+  // Hoist tripsCount + totalKm early so they're available throughout
+  // the function (both the dist chip check and isNewUser/hasHistory
+  // logic reference them — must be before the atActive check's else
+  // branch which uses them for distChip visibility).
+  var tripsCount = (typeof stats.tripsCount === 'number' ? stats.tripsCount : 0);
+  var totalKm = (typeof stats.totalKm === 'number' ? stats.totalKm : 0);
   const locale = props.locale || detectLocale();
 
   // Use the concatenated DASHBOARD_TEMPLATE (hero + canvas head + widgets)
@@ -1541,7 +1572,6 @@ function globalMountDashboardView(canvasEl, props) {
   const activeDurationChip = heroRoot.querySelector('.dashboard-active-duration-chip');
   const activeGearChip = heroRoot.querySelector('.dashboard-active-gear-chip');
   const completedChip = heroRoot.querySelector('.dashboard-completed-chip');
-  const starterChip = heroRoot.querySelector('.dashboard-starter-chip');
   const planCta = heroRoot.querySelector('#dashboard-btn-plan-new');
   // UX1: plan-first button consolidated into plan-new — text changes
   // dynamically via the CTA visibility logic below.
@@ -1561,16 +1591,16 @@ function globalMountDashboardView(canvasEl, props) {
       activeDurationChip.hidden = false;
       const durText = activeDurationChip.querySelector('[data-bind="active-trip-duration"]');
       if (durText) {
-        const days = atDraft && atDraft.durationDays ? atDraft.durationDays : 4;
-        durText.textContent = days + ' Day' + (days === 1 ? '' : 's');
+        const days = atDraft && atDraft.durationDays ? atDraft.durationDays : null;
+        durText.textContent = days ? (days + ' Day' + (days === 1 ? '' : 's')) : (locale === 'es' ? '— días' : '— days');
       }
     }
     if (isEl(activeGearChip)) {
       activeGearChip.hidden = false;
       const gearText = activeGearChip.querySelector('[data-bind="active-trip-gear"]');
       if (gearText) {
-        const act = atDraft && (atDraft.activity || atDraft.origin) ? (atDraft.activity || atDraft.origin) : 'Pack';
-        gearText.textContent = act + ' gear';
+        const act = atDraft && (atDraft.activity || atDraft.origin) ? (atDraft.activity || atDraft.origin) : (locale === 'es' ? 'Equipo' : 'Gear');
+        gearText.textContent = act.charAt(0).toUpperCase() + act.slice(1) + (locale === 'es' ? ' listo' : ' ready');
       }
     }
     // Replace the generic greeting with trip-aware hero.
@@ -1586,12 +1616,45 @@ function globalMountDashboardView(canvasEl, props) {
     } catch (_) { /* best-effort */ }
     if (distChip) distChip.hidden = true;
     if (completedChip) completedChip.hidden = true;
-    if (starterChip) starterChip.hidden = true;
+    // Hide home chip during active trip (redundant with trip context).
+    const homeChip = document.querySelector('.dashboard-home-chip');
+    if (homeChip) homeChip.hidden = true;
   } else {
     if (isEl(tripChip)) tripChip.hidden = true;
     if (activeDurationChip) activeDurationChip.hidden = true;
     if (activeGearChip) activeGearChip.hidden = true;
-    if (distChip) distChip.hidden = false;
+    // Show dist chip only when user has actual stats (not a brand-new user).
+    if (distChip) distChip.hidden = (tripsCount === 0 && totalKm === 0);
+
+    // ── Home-location chip ────────────────────────────────────
+    // Shown when no active trip and user has a home location set.
+    // Displays city name + time-of-day weather emoji.
+    const homeChipEl = document.querySelector('.dashboard-home-chip');
+    if (homeChipEl) {
+      const homeName = _resolveHomeLocationName();
+      if (homeName) {
+        homeChipEl.hidden = false;
+        const homeTextEl = homeChipEl.querySelector('[data-bind="home-chip-text"]');
+        if (homeTextEl) {
+          // Determine a time-of-day emoji.
+          var homeEmoji = '📍';
+          try {
+            var coords = _readHomeCoords();
+            if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
+              var sun = _computeDaylight(coords.lat, coords.lon, new Date());
+              if (sun) {
+                if (sun.phase === 'day') homeEmoji = '☀️';
+                else if (sun.phase === 'pre-dawn') homeEmoji = '🌅';
+                else homeEmoji = '🌙';
+              }
+            }
+          } catch (_) {}
+          homeTextEl.textContent = homeEmoji + ' ' + homeName;
+        }
+      } else {
+        homeChipEl.hidden = true;
+      }
+    }
   }
 
   // ── Scenario-specific chip visibility ─────────────────────────────
@@ -1600,17 +1663,12 @@ function globalMountDashboardView(canvasEl, props) {
   const lastTripChip = heroRoot.querySelector('.dashboard-last-trip-chip');
   const newuserChip = heroRoot.querySelector('.dashboard-newuser-chip');
   const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
-  let tripsCount = 0;
-  try {
-    const stats = globalGetDashboardHeroStats();
-    tripsCount = stats.tripsCount || 0;
-  } catch (_) { /* best-effort */ }
+  // tripsCount and totalKm are already hoisted from stats above.
   const isNewUser = (tripsCount === 0 && !atActive);
   const hasHistory = (tripsCount > 0 && !atActive);
 
   if (isNewUser) {
     if (newuserChip) newuserChip.hidden = false;
-    if (starterChip) starterChip.hidden = false;
     if (lastTripChip) lastTripChip.hidden = true;
     if (completedChip) completedChip.hidden = true;
     // New-user greeting: different sub-quote
@@ -1629,8 +1687,6 @@ function globalMountDashboardView(canvasEl, props) {
     if (lastTripChip) lastTripChip.hidden = false;
     if (completedChip) completedChip.hidden = false;
     if (newuserChip) newuserChip.hidden = true;
-    if (starterChip) starterChip.hidden = true;
-
     if (isEl(completedChip)) {
       const compText = completedChip.querySelector('[data-bind="completed-trips-text"]');
       if (compText) compText.textContent = tripsCount + ' trip' + (tripsCount === 1 ? '' : 's') + ' logged';
@@ -1667,7 +1723,6 @@ function globalMountDashboardView(canvasEl, props) {
     if (lastTripChip) lastTripChip.hidden = true;
     if (newuserChip) newuserChip.hidden = true;
     if (completedChip) completedChip.hidden = true;
-    if (starterChip) starterChip.hidden = true;
   }
 
   // ── Consolidated CTA visibility ───────────────────────────────────

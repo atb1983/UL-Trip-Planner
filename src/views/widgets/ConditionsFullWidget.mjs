@@ -118,7 +118,10 @@
 
     var locRaw = '';
     try { if (typeof window !== 'undefined' && window.localStorage) locRaw = window.localStorage.getItem('user_location_name') || ''; } catch (_) {}
-    setBind(slotEl, 'cfw-location', '📍 ' + (props.location || locRaw || 'Unknown'));
+    var labelLoc = (typeof props.location === 'object' && props.location)
+      ? (props.location.name || '')
+      : (props.location || '');
+    setBind(slotEl, 'cfw-location', '📍 ' + (labelLoc || locRaw || 'Unknown'));
 
     // Hourly forecast
     var hourlyGrid = slotEl.querySelector('#cfw-hourly-grid');
