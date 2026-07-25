@@ -86,6 +86,41 @@ export class InspectorSlot {
     const c = this.container;
     if (c) c.classList.add('inspector-open');
 
+    // P5.17 — Diagnostic trace: dump computed style + DOM presence AFTER
+    // .inspector-open is added. Only fires when window.__tdDiagPanel is true
+    // (set by ?tddiag=1 query param OR devtools). Use this to disambiguate
+    // "registration succeeded but CSS hides the slot" from "registration
+    // never ran". The dump also walks .rail-sheet-body.children.length —
+    // crucial evidence of whether the panel's mount() wrote content.
+    if (typeof console !== 'undefined' && window.__tdDiagPanel === true &&
+        typeof window.getComputedStyle === 'function' && c) {
+      var _diagSelf = this;
+      setTimeout(function () {
+        var cs = window.getComputedStyle(c);
+        var wrapper = c.querySelector('.rail-sheet-wrapper');
+        var ws = wrapper ? window.getComputedStyle(wrapper) : null;
+        var bodyEl = c.querySelector('.rail-sheet-body');
+        console.info('[Inspector.open]', {
+          activePanelId: _diagSelf._activePanelId,
+          containerClasses: c.className,
+          containerWidth: cs.width,
+          containerRight: cs.right,
+          containerTransform: cs.transform,
+          containerVisibility: cs.visibility,
+          containerZindex: cs.zIndex,
+          wrapperExists: !!wrapper,
+          wrapperClasses: wrapper && wrapper.className,
+          wrapperWidth: ws && ws.width,
+          wrapperVisibility: ws && ws.visibility,
+          wrapperTransform: ws && ws.transform,
+          bodyExists: !!bodyEl,
+          bodyChildCount: bodyEl && bodyEl.children.length,
+          bodyFirstChildTag: bodyEl && bodyEl.firstElementChild && bodyEl.firstElementChild.tagName,
+          panelRegistered: !!_diagSelf.getPanel(_diagSelf._activePanelId)
+        });
+      }, 100);
+    }
+
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       if (!this._onKeyRef) {
         this._onKeyRef = (e) => this._handleKeydown(e);
@@ -589,5 +624,67 @@ if (typeof window !== 'undefined') {
         window.globalRightInspector.registerIfReady(__inspItem.id, __inspItem.loader);
       } catch (_) { /* best-effort — registerIfReady is idempotent */ }
     }
+  }
+
+  // P5.17 — Live devtools state dumper. When a sidebar panel click "doesn't
+  // show anything", call `window.__tdDiagDumpPanel()` from devtools to get
+  // a single-object dump covering: container classes + computed width /
+  // transform / visibility / z-index; wrapper presence + visibility /
+  // transform; body child count + first element tag + 200-char snippet;
+  // registered panel IDs + active panel id; pending-queue length. From
+  // those 6 fields we can pinpoint:
+  //   - "registration never ran" → registeredPanelIds missing the tab.id
+  //   - "registration ran but mount() wrote nothing" → bodyChildCount = 0
+  //   - "registration ran + content rendered, but slot CSS hides it" →
+  //     containerVisible or wrapperVisible = 'hidden', OR containerWidth
+  //     = '0px', OR containerTransform contains translateX(...)
+  //   - "Z-below sibling element" → containerZindex lower than a sibling's
+  window.__tdDiagDumpPanel = function () {
+    if (typeof document === 'undefined') return null;
+    var c = document.getElementById('shell-inspector');
+    if (!c) {
+      console.info('[TD-DIAG] #shell-inspector missing from DOM');
+      return null;
+    }
+    var insp = window.globalRightInspector;
+    var registeredPanelIds = (insp && insp._panels) ? Array.from(insp._panels.keys()) : [];
+    var cs = (typeof window.getComputedStyle === 'function') ? window.getComputedStyle(c) : null;
+    var wrapper = c.querySelector('.rail-sheet-wrapper');
+    var ws = wrapper ? window.getComputedStyle(wrapper) : null;
+    var bodyEl = c.querySelector('.rail-sheet-body');
+    var dump = {
+      containerClasses: c.className,
+      containerWidth: cs && cs.width,
+      containerRight: cs && cs.right,
+      containerTransform: cs && cs.transform,
+      containerVisibility: cs && cs.visibility,
+      containerZindex: cs && cs.zIndex,
+      wrapperExists: !!wrapper,
+      wrapperClasses: wrapper && wrapper.className,
+      wrapperWidth: ws && ws.width,
+      wrapperVisibility: ws && ws.visibility,
+      wrapperTransform: ws && ws.transform,
+      bodyExists: !!bodyEl,
+      bodyChildCount: bodyEl && bodyEl.children.length,
+      bodyFirstChildTag: bodyEl && bodyEl.firstElementChild && bodyEl.firstElementChild.tagName,
+      bodyInnerSnippet: (bodyEl && bodyEl.innerHTML) ? bodyEl.innerHTML.slice(0, 200) : '(empty)',
+      registeredPanelIds: registeredPanelIds,
+      activePanelId: insp && insp._activePanelId,
+      pendingQueueLength: (window.__pendingRegistrations || []).length,
+      windowWidgetPanel: typeof window.WidgetPanel,
+      windowCelestialOutlookPanel: typeof window.CelestialOutlookPanel
+    };
+    console.info('[TD-DIAG] inspector state', dump);
+    return dump;
+  };
+
+  // P5.17 — ?tddiag=1 query-param enables runtime trace. Sidebar + mount
+  // code paths check `window.__tdDiagPanel === true` and log gate their
+  // diagnostics behind it so regular users see no console noise.
+  if (typeof window.location !== 'undefined' &&
+      /[?&]tddiag=1\b/.test(window.location.search || '')) {
+    window.__tdDiagPanel = true;
+    console.info('[TD-DIAG] Diagnostics ON. Click sidebar buttons + watch console. '
+      + 'At any time call window.__tdDiagDumpPanel() for current state.');
   }
 }

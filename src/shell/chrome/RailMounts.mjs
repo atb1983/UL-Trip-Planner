@@ -440,6 +440,20 @@ function globalMountRail(container) {
             return;
           }// PANEL_TABS (hoisted to module scope) covers celestial + lunar + 7 others.
           if (PANEL_TABS.indexOf(tab.id) >= 0) {
+            // P5.17 — Diag: when ?tddiag=1 is set, log full sidebar routing
+            // state BEFORE calling mountPanel so we can tell apart "tab
+            // didn't reach mountPanel" from "mountPanel returned false"
+            // from "mountPanel succeeded but CSS hid the result".
+            if (typeof window !== 'undefined' && window.__tdDiagPanel === true) {
+              var _insp = window.globalRightInspector;
+              console.info('[Sidebar] PANEL_TAB-CLICK routing', {
+                tabId: tab.id,
+                globalRightInspectorExists: !!_insp,
+                mountPanelIsFn: typeof (_insp && _insp.mountPanel),
+                registeredPanelIds: (_insp && _insp._panels) ? Array.from(_insp._panels.keys()) : [],
+                panelRegisteredForThisTab: !!(_insp && _insp.getPanel && _insp.getPanel(tab.id))
+              });
+            }
             if (typeof window !== 'undefined' && window.globalRightInspector &&
                 typeof window.globalRightInspector.mountPanel === 'function') {
               try {
