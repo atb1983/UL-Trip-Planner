@@ -65,12 +65,12 @@
 
   .wg-search {
     width: 100%;
-    padding: 14px 40px 14px 36px;
+    padding: 12px 44px 12px 38px;
     background: var(--surface, rgba(0, 0, 0, 0.35));
     border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
     border-radius: var(--radius, 12px);
     color: var(--text-primary, #f8fafc);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     font-family: inherit;
     outline: none;
@@ -88,21 +88,23 @@
     left: 12px;
     top: 50%;
     transform: translateY(-50%);
-    font-size: 14px;
+    font-size: 15px;
     color: var(--text-tertiary, #64748b);
     pointer-events: none;
+    line-height: 1;
   }
 
   .wg-actions {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     flex-shrink: 0;
     white-space: nowrap;
+    align-items: center;
   }
 
   .wg-btn {
     height: 36px;
-    padding: 0 12px;
+    padding: 0 14px;
     border-radius: var(--radius-sm, 8px);
     font-size: 11px;
     font-weight: 600;
@@ -116,13 +118,20 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 6px;
     box-sizing: border-box;
+    outline: none;
   }
 
   .wg-btn:hover {
     background: rgba(255, 255, 255, 0.08);
     color: var(--text-primary, #f8fafc);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
+  }
+
+  .wg-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   .wg-btn-primary {
@@ -147,10 +156,43 @@
 
   .wg-btn-view {
     height: 36px;
-    width: 36px;
-    padding: 0;
-    font-size: 16px;
+    width: auto;
+    min-width: 48px;
+    padding: 0 14px;
+    font-size: 15px;
     line-height: 1;
+  }
+
+  /* ── Group-by toggle button ───────────────────────────────────── */
+  .wg-group-btn {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm, 8px);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 11px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: all 0.15s;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    outline: none;
+  }
+
+  .wg-group-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary, #f8fafc);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
+  }
+
+  .wg-group-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   /* ── Auto-save badge ───────────────────────────────────────────── */
@@ -178,19 +220,37 @@
   /* ── Category chips ────────────────────────────────────────────── */
   .wg-categories {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: nowrap;
     overflow-x: auto;
-    scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
-    margin-bottom: 14px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.12) transparent;
+    padding: 0 0 10px;
+    margin-bottom: 12px;
+  }
+
+  .wg-categories::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  .wg-categories::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .wg-categories::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.12);
+    border-radius: 4px;
+  }
+
+  .wg-categories::-webkit-scrollbar-thumb:hover {
+    background: rgba(255,255,255,0.2);
   }
 
   .wg-cat-chip {
-    padding: 6px 14px;
+    padding: 7px 16px;
     border-radius: var(--radius-full, 20px);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 600;
     font-family: inherit;
     cursor: pointer;
@@ -200,15 +260,20 @@
     transition: all 0.15s;
     white-space: nowrap;
     flex: 0 0 auto;
-    width: auto;
-    max-width: max-content;
     display: inline-flex;
     align-items: center;
+    outline: none;
   }
 
   .wg-cat-chip:hover {
-    background: rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.08);
     color: var(--text-primary, #f8fafc);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
+  }
+
+  .wg-cat-chip:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   .wg-cat-chip.wg-cat-active {
@@ -220,7 +285,81 @@
   .wg-cat-count {
     font-size: 10px;
     color: var(--text-tertiary, #64748b);
-    margin-left: 3px;
+    margin-left: 4px;
+  }
+
+  /* ── Grid section headers ────────────────────────────────────── */
+  .wg-grid-section {
+    margin-bottom: 20px;
+  }
+
+  .wg-grid-section:last-child {
+    margin-bottom: 0;
+  }
+
+  .wg-grid-section-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.06));
+    border-radius: var(--radius-sm, 8px);
+    border-left: 3px solid var(--accent, #06b6d4);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+  }
+
+  .wg-grid-section-head:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .gs-ico {
+    font-size: 15px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .gs-label {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--text-primary, #f8fafc);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    flex: 1;
+  }
+
+  .gs-cnt {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 2px 8px;
+    border-radius: 10px;
+    min-width: 20px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .gs-chevron {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+    opacity: 0.6;
+    transition: transform 0.2s;
+    flex-shrink: 0;
+    margin-left: 2px;
+    line-height: 1;
+  }
+
+  .wg-grid-section.collapsed .gs-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .wg-grid-section.collapsed .wg-grid-section-cards {
+    display: none;
   }
 
   /* ── Grid view ─────────────────────────────────────────────────── */
@@ -264,7 +403,9 @@
     display: flex;
     align-items: flex-start;
     gap: 14px;
-    margin-bottom: 12px;
+    margin-bottom: 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 
   .wg-card-icon {
@@ -314,6 +455,7 @@
 
   .wg-card-toggle:hover {
     border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .wg-card-toggle::after {
@@ -352,6 +494,7 @@
   .wg-card-toggle:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
+    border-color: var(--accent, #06b6d4);
   }
 
   .wg-card-toggle-dot {
@@ -361,30 +504,60 @@
   /* Type badge */
   .wg-type-badge {
     font-size: 9px;
-    padding: 1px 6px;
+    padding: 2px 7px;
     border-radius: 4px;
     font-weight: 700;
     display: inline-block;
     vertical-align: middle;
-    margin-left: 4px;
+    margin-left: 6px;
     letter-spacing: 0.3px;
+    line-height: 1.3;
   }
 
-  .wg-type-grid {
-    background: rgba(167, 139, 250, 0.15);
-    color: var(--accent-purple, #a78bfa);
-  }
-
-  .wg-type-floating {
+  .wg-type-badge {
     background: rgba(6, 182, 212, 0.12);
     color: var(--accent, #06b6d4);
   }
 
   /* ── Table view ────────────────────────────────────────────────── */
+  /* Scrollable wrapper — prevents the table from breaking layout on
+     narrow screens. The wrapper scrolls horizontally when the table
+     exceeds the available width. Always active (not just at breakpoints)
+     to handle edge cases where a long plugin name or widget name pushes
+     the table wider than the viewport. */
+  .wg-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0;
+  }
+
   .wg-table {
     width: 100%;
     border-collapse: collapse;
     font-size: 12px;
+    min-width: 480px;
+  }
+
+  @media (max-width: 700px) {
+    .wg-table th:nth-child(3),
+    .wg-table th:nth-child(5),
+    .wg-table td:nth-child(3),
+    .wg-table td:nth-child(5) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 500px) {
+    .wg-table {
+      min-width: 360px;
+    }
+    .wg-table th,
+    .wg-table td {
+      padding: 8px 10px;
+    }
+    .wg-table .wg-td-icon {
+      width: 28px;
+    }
   }
 
   .wg-table thead th {
@@ -397,8 +570,8 @@
 
   .wg-table th {
     text-align: left;
-    padding: 10px 12px;
-    font-size: 10px;
+    padding: 12px 14px;
+    font-size: 10.5px;
     font-weight: 700;
     color: var(--text-tertiary, #64748b);
     text-transform: uppercase;
@@ -432,14 +605,14 @@
   }
 
   .wg-table td {
-    padding: 10px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
     color: var(--text-secondary, #94a3b8);
     vertical-align: middle;
   }
 
   .wg-table tr:hover td {
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(255, 255, 255, 0.04);
   }
 
   .wg-table .wg-td-name {
@@ -455,11 +628,12 @@
 
   .wg-table .wg-td-cat {
     font-size: 10px;
-    padding: 4px 10px;
+    padding: 5px 12px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.04);
     display: inline-flex;
     align-items: center;
+    min-height: 24px;
     font-weight: 600;
     vertical-align: middle;
     line-height: 1.4;
@@ -569,18 +743,23 @@
 
   /* ── Empty state ────────────────────────────────────────────────── */
   .wg-empty {
-    padding: 56px 24px;
+    padding: 64px 24px;
     text-align: center;
-    background: linear-gradient(135deg, rgba(6, 182, 212, 0.04) 0%, rgba(167, 139, 250, 0.04) 100%);
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.05) 0%, rgba(168, 85, 247, 0.05) 50%, rgba(139, 92, 246, 0.03) 100%);
     border: 1px dashed rgba(255, 255, 255, 0.08);
     border-radius: var(--radius-lg, 16px);
-    margin: 8px 0;
+    margin: 12px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
   }
 
   .wg-empty-icon {
-    font-size: 40px;
-    margin-bottom: 12px;
-    opacity: 0.6;
+    font-size: 44px;
+    margin-bottom: 14px;
+    opacity: 0.55;
     display: inline-block;
     animation: wg-float 3s ease-in-out infinite;
   }
@@ -614,27 +793,27 @@
   .wg-empty-title {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
-    font-size: 14px;
+    font-size: 15px;
     color: var(--text-primary, #f8fafc);
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
 
   .wg-empty-sub {
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--text-secondary, #94a3b8);
     line-height: 1.6;
-    max-width: 320px;
+    max-width: 360px;
     margin: 0 auto;
   }
 
   .wg-empty-action {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    margin-top: 14px;
-    padding: 8px 16px;
+    gap: 6px;
+    margin-top: 16px;
+    padding: 10px 20px;
     border-radius: var(--radius-sm, 8px);
-    font-size: 11px;
+    font-size: 11.5px;
     font-weight: 700;
     cursor: pointer;
     font-family: inherit;
@@ -642,10 +821,17 @@
     background: rgba(6, 182, 212, 0.10);
     color: var(--accent, #06b6d4);
     transition: all 0.15s;
+    outline: none;
   }
 
   .wg-empty-action:hover {
     background: rgba(6, 182, 212, 0.18);
+    transform: translateY(-1px);
+  }
+
+  .wg-empty-action:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   /* ── Body layout: gallery main ─────────────────────────────────── */
@@ -664,8 +850,45 @@
 
   /* ── Animations ─────────────────────────────────────────────────── */
   .wg-card-enter {
-    opacity: 0;
-    transform: translateY(8px);
+    animation: wgCardIn 0.45s cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  }
+
+  @keyframes wgCardIn {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  /* Section group heads fade + slide on entrance too */
+  .wg-grid-section-head {
+    animation: wgSectionIn 0.3s ease-out both;
+  }
+
+  @keyframes wgSectionIn {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wg-card-enter {
+      animation: none;
+      opacity: 1;
+      transform: none;
+    }
+    .wg-grid-section-head {
+      animation: none;
+    }
   }
 
   /* ── Visual card enhancements (I3) ────────────────────────────── */
@@ -720,27 +943,37 @@
     transform: translateY(0) scale(1);
   }
 
-  .wg-preview-modal-close {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(255, 255, 255, 0.08);
-    color: #fff;
-    cursor: pointer;
-    font-size: 14px;
+  .wg-preview-modal-footer {
     display: flex;
-    align-items: center;
     justify-content: center;
+    padding-top: 16px;
+    margin-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .wg-preview-modal-close {
+    padding: 10px 32px;
+    border-radius: var(--radius, 12px);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-secondary, #94a3b8);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
     transition: all 0.15s;
+    outline: none;
   }
 
   .wg-preview-modal-close:hover {
-    background: rgba(255, 255, 255, 0.15);
-    border-color: rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-primary, #f8fafc);
+    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
+  }
+
+  .wg-preview-modal-close:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   .wg-preview-modal-header {
@@ -876,10 +1109,6 @@
     color: var(--text-tertiary, #64748b);
   }
 
-  .wg-more-item:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--text-primary, #f8fafc);
-  }
 </style>
 
 <script>
@@ -898,30 +1127,30 @@
     // multi-cat matching at the grid level.
     var WIDGETS = [
       // ── Dashboard grid widgets ──
-      { id: 'slot-conditions', label: 'Conditions', icon: '🌡️', accent: '#3b82f6', category: 'cond', type: 'grid', pluginId: 'weather', desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
-      { id: 'slot-last-adventure', label: 'Last Adventure', icon: '🏔️', accent: '#10b981', category: 'activity', type: 'grid', pluginId: 'history', desc: 'Summary card of your most recent completed trip.' },
+      { id: 'slot-conditions', label: 'Conditions', icon: '🌡️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
+      { id: 'slot-last-adventure', label: 'Last Adventure', icon: '🏔️', accent: '#10b981', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Summary card of your most recent completed trip.' },
       { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'lifetime', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
-      { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'inspiration', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
-      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#14b8a6', category: 'activity', type: 'grid', pluginId: 'missionTips', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
-      { id: 'slot-trip-prep', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1', category: 'activity', type: 'grid', pluginId: 'tripPrep', desc: 'Pre-trip checklist, packing summary, and route overview.' },
-      { id: 'slot-trip-quick', label: 'Trip Quick', icon: '⚡', accent: '#059669', category: 'activity', type: 'grid', pluginId: 'tripQuick', desc: 'One-tap actions: plan, navigate, log — always at hand.' },
-      { id: 'slot-favourites-rotor', label: 'Favourites Rotor', icon: '⭐', accent: '#06b6d4', category: 'activity', type: 'grid', pluginId: 'locations', desc: 'Rotating showcase of your starred locations, sorted by distance.' },
-      { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#94a3b8', category: 'activity', type: 'grid', pluginId: 'history', desc: 'Timeline of completed trips with activity, distance, and stats.' },
-      { id: 'slot-lunar-phase', label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6', category: 'activity', type: 'grid', pluginId: 'celestial', desc: 'Current moon phase, illumination, and next phase transition.' },
+      { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'inspiration', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
+      { id: 'slot-tips', label: 'Travel Tips', icon: '💡', accent: '#14b8a6', category: 'planning', type: 'grid', pluginId: 'missionTips', desc: 'Safety checklists, tactical warnings, and travel preparation advice.' },
+      { id: 'slot-trip-prep', label: 'Trip Prep', icon: '🗺️', accent: '#6366f1', category: 'planning', type: 'grid', pluginId: 'tripPrep', desc: 'Pre-trip checklist, packing summary, and route overview.' },
+      { id: 'slot-trip-quick', label: 'Trip Quick', icon: '⚡', accent: '#059669', category: 'planning', type: 'grid', pluginId: 'tripQuick', desc: 'One-tap actions: plan, navigate, log — always at hand.' },
+      { id: 'slot-favourites-rotor', label: 'Favourites Rotor', icon: '⭐', accent: '#06b6d4', category: 'discovery', type: 'grid', pluginId: 'locations', desc: 'Rotating showcase of your starred locations, sorted by distance.' },
+      { id: 'slot-history', label: 'Trip History', icon: '📜', accent: '#94a3b8', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Timeline of completed trips with activity, distance, and stats.' },
+      { id: 'slot-lunar-phase', label: 'Lunar Phase', icon: '🌙', accent: '#3b82f6', category: 'celestial', type: 'grid', pluginId: 'celestial', desc: 'Current moon phase, illumination, and next phase transition.' },
       { id: 'slot-gear-checklist', label: 'Gear Checklist', icon: '✅', accent: '#059669', category: 'gear', type: 'grid', pluginId: 'gearInventory', desc: 'Essential gear checklist with check/uncheck tracking.' },
       { id: 'slot-gear-closet', label: 'Gear Closet', icon: '🎒', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'gearInventory', desc: 'Your personal gear catalog and pack weight tracker.' },
-      { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'missionTips', desc: 'Rotating ultralight backpacking tips and advice.' },
-      { id: 'slot-discovery-rotor', label: 'Discovery Rotor', icon: '🧭', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'locations', desc: 'Nearest-first rotating showcase of saved locations with rich previews.' },
-      { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'activity', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
-      { id: 'slot-user-location', label: 'My Location', icon: '📍', accent: '#3b82f6', category: 'cond', type: 'grid', pluginId: 'map', desc: 'Your saved home location with quick-set CTA.' },
-      { id: 'slot-near-events', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'activity', type: 'grid', pluginId: 'celestial', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
+      { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'missionTips', desc: 'Rotating ultralight backpacking tips and advice.' },
+      { id: 'slot-discovery-rotor', label: 'Discovery Rotor', icon: '🧭', accent: '#f59e0b', category: 'discovery', type: 'grid', pluginId: 'locations', desc: 'Nearest-first rotating showcase of saved locations with rich previews.' },
+      { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
+      { id: 'slot-user-location', label: 'My Location', icon: '📍', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'map', desc: 'Your saved home location with quick-set CTA.' },
+      { id: 'slot-near-events', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'celestial', type: 'grid', pluginId: 'celestial', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
 
     ];
 
     window.__WIDGETS_CATALOGUE = WIDGETS;
 
-    var CAT_LABELS = { all: 'All', cond: 'Conditions', gear: 'Gear', activity: 'Activity', trip: 'Trip', system: 'System' };
-    var CAT_ICONS = { all: '▦', cond: '🌡️', gear: '🎒', activity: '🏔️', trip: '🧭', system: '⚙️' };
+    var CAT_LABELS = { all: 'All', weather: 'Weather', planning: 'Planning', trips: 'Trips', discovery: 'Discovery', gear: 'Gear', celestial: 'Celestial' };
+    var CAT_ICONS = { all: '▦', weather: '🌤️', planning: '📋', trips: '🏔️', discovery: '🧭', gear: '🎒', celestial: '🌙' };
 
     var PLUGIN_LABELS = {
       'weather': 'Weather',
@@ -1157,18 +1386,8 @@
         + '<input type="text" class="wg-search" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
         + '</div>'
         + '<div class="wg-actions">'
-        + '<select id="wg-group-by" style="height:36px;padding:0 10px;border-radius:var(--radius-sm,8px);border:1px solid var(--border-mockup,rgba(255,255,255,0.1));background:var(--glass,rgba(15,23,42,0.85));color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;font-family:inherit;box-sizing:border-box;">'
-        + '<option value="category">Group: Category</option>'
-        + '<option value="plugin">Group: Plugin</option>'
-        + '<option value="none">Group: None</option>'
-        + '</select>'
+        + '<button type="button" class="wg-group-btn" id="wg-group-btn" title="Switch grouping">📂 Cat</button>'
         + '<button type="button" class="wg-btn wg-btn-view" id="wg-view-toggle" title="' + (view === 'grid' ? 'Switch to table view' : 'Switch to grid view') + '">' + (view === 'grid' ? '☰' : '⊞') + '</button>'
-        + '<button type="button" class="wg-btn" id="wg-more-toggle" title="More actions" style="font-weight:700;font-size:16px;line-height:1;">⋯</button>'
-        + '<div class="wg-more-menu" id="wg-more-menu" style="display:none;position:absolute;top:100%;right:0;margin-top:6px;min-width:180px;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:var(--radius,12px);padding:6px;box-shadow:0 12px 40px rgba(0,0,0,0.5);z-index:50;backdrop-filter:blur(12px);">'
-        + '<button type="button" class="wg-more-item" id="wg-show-all" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border:none;background:transparent;color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer;border-radius:var(--radius-sm,8px);font-family:inherit;text-align:left;">👁 Show All</button>'
-        + '<button type="button" class="wg-more-item" id="wg-hide-all" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border:none;background:transparent;color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer;border-radius:var(--radius-sm,8px);font-family:inherit;text-align:left;">🙈 Hide All</button>'
-        + '<button type="button" class="wg-more-item" id="wg-reset" style="display:flex;align-items:center;gap:8px;width:100%;padding:8px 12px;border:none;background:transparent;color:var(--text-primary,#f8fafc);font-size:12px;font-weight:600;cursor:pointer;border-radius:var(--radius-sm,8px);font-family:inherit;text-align:left;">↩ Reset</button>'
-        + '</div>'
         + '</div>'
         + '</div>'
         // ── Categories ──
@@ -1190,7 +1409,6 @@
       _buildPreviewOverlay();
 
       _bindEvents(container, opts);
-      _animateCards(container);
     }
 
     // ── Grid view builder (grouped by category) ────────────────────
@@ -1231,7 +1449,7 @@
         html += '<div class="wg-grid-section' + (collapsed ? ' collapsed' : '') + '" data-grid-group="' + grp.cat + '">'
           + '<div class="wg-grid-section-head" data-grid-group-head="' + grp.cat + '">'
           + '<span class="gs-ico">' + grp.icon + '</span>'
-          + '<span>' + grp.label + '</span>'
+          + '<span class="gs-label">' + grp.label + '</span>'
           + '<span class="gs-cnt">' + grp.widgets.length + '</span>'
           + '<span class="gs-chevron">▾</span>'
           + '</div>'
@@ -1246,14 +1464,13 @@
     function _buildGridCards(widgets, visState) {
       return widgets.map(function (w, i) {
         var on = !!visState[w.id];
-        var typeCls = w.type === 'grid' ? 'wg-type-grid' : 'wg-type-floating';
-        var typeLabel = w.type === 'grid' ? 'grid' : 'float';
+        var typeLabel = PLUGIN_LABELS[w.pluginId] || w.pluginId || '';
 
-        return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 40) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' widget">'
+        return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' widget">'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="background:' + w.accent + '15;color:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
-          + '<div class="wg-card-name">' + w.label + '<span class="wg-type-badge ' + typeCls + '">' + typeLabel + '</span></div>'
+          + '<div class="wg-card-name">' + w.label + (typeLabel ? '<span class="wg-type-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
           + '</div>'
           + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + ' ' + w.label + '" role="switch" aria-checked="' + on + '">'
@@ -1277,14 +1494,14 @@
 
       // When a specific category is active, don't group (already filtered to one cat)
       if (activeCat !== 'all') {
-        return '<table class="wg-table"><thead><tr>'
+        return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
           + '<th style="width:36px"></th>'
           + '<th class="wg-sortable' + (_sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (_sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
           + '<th>Category</th>'
           + (showSizeCol ? '<th>Size</th>' : '')
           + '<th style="width:50px">On</th>'
-          + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table>';
+          + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table></div>';
       }
 
       var groups = [];
@@ -1311,7 +1528,7 @@
         });
       }
 
-      var html = '<table class="wg-table"><thead><tr>'
+      var html = '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
         + '<th style="width:36px"></th>'
         + '<th class="wg-sortable' + (_sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
         + (showPluginCol ? '<th class="wg-sortable' + (_sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
@@ -1335,7 +1552,7 @@
         html += _buildTableRows(grp.widgets, visState, rowCls, grp.cat);
       });
 
-      html += '</tbody></table>';
+      html += '</tbody></table></div>';
       return html;
     }
 
@@ -1453,8 +1670,7 @@
         _previewOverlayEl.className = 'wg-preview-overlay';
         _previewOverlayEl.setAttribute('role', 'dialog');
         _previewOverlayEl.setAttribute('aria-label', 'Widget preview');
-        _previewOverlayEl.innerHTML = '<div class="wg-preview-modal" style="position:relative;">'
-          + '<button type="button" class="wg-preview-modal-close" aria-label="Close preview">✕</button>'
+        _previewOverlayEl.innerHTML = '<div class="wg-preview-modal">'
           + '<div class="wg-preview-modal-header">'
           + '<div class="wg-preview-modal-icon" id="wg-pv-modal-icon"></div>'
           + '<div>'
@@ -1471,6 +1687,9 @@
           + '<div class="wg-pv-fallback" id="wg-pv-fallback" style="display:none;"></div>'
           + '</div>'
           + '<div class="wg-preview-modal-hint" id="wg-pv-modal-hint"></div>'
+          + '<div class="wg-preview-modal-footer">'
+          + '<button type="button" class="wg-preview-modal-close">Close</button>'
+          + '</div>'
           + '</div>';
         document.body.appendChild(_previewOverlayEl);
 
@@ -2037,53 +2256,20 @@
         });
       }
 
-      // Group-by select
-      var groupBySelect = container.querySelector('#wg-group-by');
-      if (groupBySelect) {
-        groupBySelect.value = window._wgGroupBy || 'category';
-        groupBySelect.addEventListener('change', function () {
-          window._wgGroupBy = groupBySelect.value;
+      // Group-by cycle button
+      var groupBtn = container.querySelector('#wg-group-btn');
+      if (groupBtn) {
+        var modes = ['category', 'plugin', 'none'];
+        var glabels = { category: '📂 Cat', plugin: '🔌 Plugin', none: '⊟ Off' };
+        groupBtn.textContent = glabels[window._wgGroupBy || 'category'] || '📂 Cat';
+        groupBtn.addEventListener('click', function () {
+          var cur = window._wgGroupBy || 'category';
+          var idx = modes.indexOf(cur);
+          if (idx === -1) idx = 0;
+          var next = modes[(idx + 1) % modes.length];
+          window._wgGroupBy = next;
+          groupBtn.textContent = glabels[next];
           _render(container, opts);
-        });
-      }
-
-      // More actions dropdown
-      var moreToggle = container.querySelector('#wg-more-toggle');
-      var moreMenu = container.querySelector('#wg-more-menu');
-      if (moreToggle && moreMenu) {
-        moreToggle.addEventListener('click', function (e) {
-          e.stopPropagation();
-          moreMenu.style.display = moreMenu.style.display === 'none' ? 'block' : 'none';
-        });
-        document.addEventListener('click', function () {
-          moreMenu.style.display = 'none';
-        });
-      }
-
-      // Bulk actions (now inside dropdown menu)
-      var showAllBtn = container.querySelector('#wg-show-all');
-      if (showAllBtn) {
-        showAllBtn.addEventListener('click', function () {
-          var vis = _loadVis();
-          WIDGETS.forEach(function (w) { vis[w.id] = true; });
-          _saveVis(vis);
-          _applyFloatingVis(vis);
-          _syncDashboard();
-          _render(container, opts);
-          if (moreMenu) moreMenu.style.display = 'none';
-        });
-      }
-
-      var hideAllBtn = container.querySelector('#wg-hide-all');
-      if (hideAllBtn) {
-        hideAllBtn.addEventListener('click', function () {
-          var vis = _loadVis();
-          WIDGETS.forEach(function (w) { vis[w.id] = false; });
-          _saveVis(vis);
-          _applyFloatingVis(vis);
-          _syncDashboard();
-          _render(container, opts);
-          if (moreMenu) moreMenu.style.display = 'none';
         });
       }
 
@@ -2153,16 +2339,9 @@
     // ── Animations ──────────────────────────────────────────────────
 
     function _animateCards(container) {
-      var cards = container.querySelectorAll('.wg-card-enter');
-      cards.forEach(function (card, i) {
-        card.style.opacity = '0';
-        card.style.transform = 'translateY(8px)';
-        card.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-        setTimeout(function () {
-          card.style.opacity = '1';
-          card.style.transform = 'translateY(0)';
-        }, 30 * i);
-      });
+      // no-op — CSS @keyframes wgCardIn + inline animation-delay handle
+      // staggered entrance. No JS needed since innerHTML creates fresh
+      // DOM elements that start animating immediately.
     }
 
     // ── HTML escaping ───────────────────────────────────────────────

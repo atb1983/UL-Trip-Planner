@@ -325,27 +325,27 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
-      <div id="slot-conditions" data-widget="Conditions" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
-      <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="cond" data-widget-tint="amber"></div>
-      <div id="slot-last-adventure" data-widget="LastAdventure" class="grid-span-1" data-widget-cat="activity" data-widget-tint="green"></div>
-      <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-3" data-widget-cat="gear activity" data-widget-tint="purple"></div>
-      <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-2" data-widget-cat="activity" data-widget-tint="amber"></div>
-      <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="gear activity cond" data-widget-tint="teal"></div>
-      <div id="slot-trip-prep" data-widget="TripPrep" class="grid-span-1" data-widget-cat="activity" data-widget-tint="indigo"></div>
-      <div id="slot-trip-quick" data-widget="TripQuick" class="grid-span-1" data-widget-cat="activity" data-widget-tint="emerald"></div>
-      <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="activity" data-widget-tint="slate"></div>
-      <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="activity" data-widget-tint="blue"></div>
+      <div id="slot-conditions" data-widget="Conditions" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
+      <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
+      <div id="slot-last-adventure" data-widget="LastAdventure" class="grid-span-1" data-widget-cat="trips" data-widget-tint="green"></div>
+      <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-3" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-2" data-widget-cat="planning" data-widget-tint="amber"></div>
+      <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
+      <div id="slot-trip-prep" data-widget="TripPrep" class="grid-span-1" data-widget-cat="planning" data-widget-tint="indigo"></div>
+      <div id="slot-trip-quick" data-widget="TripQuick" class="grid-span-1" data-widget-cat="planning" data-widget-tint="emerald"></div>
+      <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="slate"></div>
+      <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-checklist" data-widget="GearChecklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
-      <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
-      <div id="slot-pitch" data-widget="Pitch" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="teal"></div>
-      <div id="slot-favourites-rotor" data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="cyan"></div>
-      <div id="slot-discovery-rotor" data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="activity cond" data-widget-tint="amber"></div>
-      <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="activity" data-widget-tint="rose"></div>
-      <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
-      <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="cond" data-widget-tint="cyan"></div>
-      <div id="slot-user-location" data-widget="UserLocation" class="grid-span-1" data-widget-cat="cond" data-widget-tint="blue"></div>
-      <div id="slot-near-events" data-widget="NearEvents" class="grid-span-1" data-widget-cat="activity" data-widget-tint="amber"></div>
+      <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
+      <div id="slot-pitch" data-widget="Pitch" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
+      <div id="slot-favourites-rotor" data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="cyan"></div>
+      <div id="slot-discovery-rotor" data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
+      <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
+      <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="amber"></div>
+      <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
+      <div id="slot-user-location" data-widget="UserLocation" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
+      <div id="slot-near-events" data-widget="NearEvents" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="amber"></div>
     </div>
   </div>
   <!-- 📂 Everything else section -->
@@ -1111,9 +1111,12 @@ function globalUpdateCanvasTools() {
 
   // Derive category display names and icons.
   var CAT_META = {
-    'cond': { label: 'Conditions', icon: '🌤️' },
+    'weather': { label: 'Weather', icon: '🌤️' },
+    'planning': { label: 'Planning', icon: '📋' },
+    'trips': { label: 'Trips', icon: '🏔️' },
+    'discovery': { label: 'Discovery', icon: '🧭' },
     'gear': { label: 'Gear', icon: '🎒' },
-    'activity': { label: 'Activity', icon: '🏔️' }
+    'celestial': { label: 'Celestial', icon: '🌙' }
   };
 
   // Build dynamic category pills — only for categories that have visible widgets.

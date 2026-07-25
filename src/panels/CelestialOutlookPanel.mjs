@@ -198,8 +198,9 @@ function _resolveMissionContext() {
 }
 
 /**
- * Fetch real astro events from the API and cache them.
- */
+  * Fetch real astro events from the API and cache them.
+  * Returns a Promise that resolves with the events array.
+  */
 function _fetchCelestialEvents(forceRefresh) {
   var events = [];
   try {
@@ -208,17 +209,23 @@ function _fetchCelestialEvents(forceRefresh) {
       var loc = (ctx.lat != null && ctx.lon != null)
         ? { lat: ctx.lat, lon: ctx.lon, name: ctx.name || '' }
         : { name: ctx.name || 'Current Location' };
-      var result = window.cachedRpc('getAstroEventsData', loc, 'live', !!forceRefresh);
-      if (result && result.events && Array.isArray(result.events)) {
-        events = result.events;
-        try {
-          window.localStorage.setItem('td_astro_events', JSON.stringify(events));
-          if (result.lastUpdated) window.localStorage.setItem('td_astro_events_ts', String(result.lastUpdated));
-        } catch (_) {}
-      }
+      return window.cachedRpc('getAstroEventsData', loc, 'live', !!forceRefresh)
+        .then(function (result) {
+          if (result && result.events && Array.isArray(result.events)) {
+            events = result.events;
+            try {
+              window.localStorage.setItem('td_astro_events', JSON.stringify(events));
+              if (result.lastUpdated) window.localStorage.setItem('td_astro_events_ts', String(result.lastUpdated));
+            } catch (_) {}
+          }
+          return events;
+        })
+        .catch(function () {
+          return events;
+        });
     }
   } catch (_) {}
-  return events;
+  return Promise.resolve(events);
 }
 
 /** Group events by type, sort each group by name, preserve canonical type order. */
