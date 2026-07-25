@@ -266,5 +266,65 @@ var WIDGET_PANEL_ID = 'widgets';
 
   if (typeof window !== 'undefined') {
     window.WidgetPanel = WidgetPanel;
+
+    // ── P5.1 — Self-register with the inspector slot so the sidebar rail
+    // opening "Widgets" actually mounts this panel. Without this call,
+    // InspectorSlot.mountPanel('widgets') logs "panel not registered" and
+    // returns false — the sidebar click silently does nothing.
+    //
+    // Load-order handling: the IIFE in this file is inlined into a
+    // <script type="module"> block. If InspectorSlot.mjs's `globalRightInspector`
+    // singleton export evaluates LATER in the same block, window doesn't
+    // have it yet on the synchronous registerIfReady call below.
+    //
+    // We attempt the immediate registration; if that fails (InspectorSlot
+    // singleton not yet on window), we queue a DOMContentLoaded retry that
+    // re-runs the same registration step. registerIfReady itself also retries
+    // on a `panelLoader` returning null (defense-in-depth: either InspectorSlot
+    // or the panel object can race-load after IIFE-time).
+    // P5.12 — Pending-registration queue strategy. The canonical flow:
+    //   1. globalRightInspector IS on window (InspectorSlot loaded first):
+    //      register immediately via registerIfReady.
+    //   2. globalRightInspector NOT on window (panel loaded first OR
+    //      InspectorSlot is still a <script type="module"> being parsed,
+    //      so document.readyState is already 'interactive'/'complete' and
+    //      a DOMContentLoaded retry would NEVER fire): enqueue
+    //      {id, loader} on window.__pendingRegistrations. InspectorSlot's
+    //      P5.12 block drains the queue at the end of its module evaluation.
+    //   3. document.readyState is still 'loading' (classic <script> order)
+    //      AND InspectorSlot isn't yet live: add a DOMContentLoaded retry
+    //      that calls _wgTryRegister once the event fires.
+    function _wgPanelLoader() { return window.WidgetPanel; }
+    function _wgTryRegister() {
+      if (window.globalRightInspector &&
+          typeof window.globalRightInspector.registerIfReady === 'function') {
+        window.globalRightInspector.registerIfReady('widgets', _wgPanelLoader);
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        window.__pendingRegistrations = window.__pendingRegistrations || [];
+        var _wgExists = false;
+        for (var _wgi = 0; _wgi < window.__pendingRegistrations.length; _wgi++) {
+          if (window.__pendingRegistrations[_wgi] && window.__pendingRegistrations[_wgi].id === 'widgets') {
+            _wgExists = true;
+            break;
+          }
+        }
+        if (!_wgExists) {
+          window.__pendingRegistrations.push({ id: 'widgets', loader: _wgPanelLoader });
+        }
+      }
+    }
+    _wgTryRegister();
+    if (typeof document !== 'undefined') {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', _wgTryRegister);
+      } else if (window.globalRightInspector &&
+                 typeof window.globalRightInspector.registerIfReady === 'function') {
+        // InspectorSlot is live + past-loading: no DOMContentLoaded ever
+        // fires; the queue+immediate re-call above is all we get.
+        _wgTryRegister();
+      }
+    }
   }
 })();

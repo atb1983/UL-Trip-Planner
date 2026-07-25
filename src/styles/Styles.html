@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-25T11:11:41.885Z
+  Generated: 2026-07-25T13:49:48.375Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -3595,6 +3595,34 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
   max-width: 400px;
   line-height: 1.5;
 }
+
+/* P5.9 — canvas-filters-bar wrapper added alongside the CANVAS_FILTERS_BAR_TEMPLATE
+   re-positioning (filters moved below the dashboard hero). Keeps the
+   filter pills on a single line and right-aligned under the hero. */
+.canvas-filters-bar {
+  display: flex;
+  flex-wrap: nowrap;          /* show filters + container on a single line */
+  justify-content: flex-end;  /* right-align under the dashboard hero */
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+/* P5.13 — Per the secondary-section "starts collapsed" default (DashboardView.mjs
+   #_loadDwCollapse), the JS loader sets `.collapsed` on #dw-secondary-wrap on
+   first visit. Without this rule the class toggle has no visual effect and the
+   widgets remain visible below the section header anyway. Mirrors the
+   dashboard-chip-toggle / caret chevron-rotation pattern above. */
+.dw-section.collapsed .dashboard-widget-grid { display: none; }
+.dw-section[aria-expanded="true"] .dw-chevron {
+  transform: rotate(0deg);
+  transition: transform 0.2s ease;
+}
+.dw-section[aria-expanded="false"] .dw-chevron,
+.dw-section.collapsed .dw-chevron {
+  transform: rotate(-90deg);
+  transition: transform 0.2s ease;
+}
 </style>
 
 <!-- ── widgets ──────────────────────────────────── -->
@@ -3842,6 +3870,68 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 [data-widget-state="mini"].grid-span-2,
 [data-widget-state="mini"].grid-span-3 {
     grid-column: span 1;
+}
+
+/* ── Conditions Widget mini-state ─────────────────────────────────
+   When the widget is in [data-widget-state="mini"]:
+   - Hide the verbose body content (hero, meta, grid, footer).
+   - Show the .widget-mini-preview slot that the widget template includes.
+   - Inherit the chevron rotation defined for .wam-collapse-btn elsewhere.
+   This is widget-scoped to .widget[role="region"] so it doesn't bleed into
+   other surfaces (e.g. the widgetPanel inspector sheet). */
+.widget[role="region"][data-widget-state="mini"] .conditions-hero,
+.widget[role="region"][data-widget-state="mini"] .conditions-meta-row,
+.widget[role="region"][data-widget-state="mini"] .cond-grid,
+.widget[role="region"][data-widget-state="mini"] .conditions-footer {
+    display: none;
+}
+
+.widget[role="region"] .cond-mini-preview {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding-top: 6px;
+}
+
+.widget[role="region"][data-widget-state="mini"] .cond-mini-preview {
+    display: flex;
+}
+
+.cond-mini-preview .cond-mp-emoji {
+    font-size: 18px;
+    line-height: 1;
+    display: inline-block;
+}
+
+.cond-mini-preview .cond-mp-cond {
+    font-family: 'Outfit', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.cond-mini-preview .cond-temp-val {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 17px;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
+}
+
+/* Collapse button chevron rotation — mirrors WidgetActionMenu so the
+   in-widget collapse button visually matches the slot-level one. */
+.widget[role="region"] .cond-collapse-btn { font-size: 12px; }
+.widget[role="region"][data-widget-state="mini"] .cond-collapse-btn {
+    transform: rotate(-90deg);
+    transition: transform 0.18s ease;
+}
+.widget[role="region"] .cond-collapse-btn {
+    transition: transform 0.18s ease;
 }
 
 /* ── Gear Closet Widget reskin ──────────────────────────────────── */

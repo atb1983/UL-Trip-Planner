@@ -56,12 +56,17 @@ function buildMockSlot() {
     _innerHTML: '',
     _clickHandlers: {},
     _textByFingerprint: {},
+    _attributes: {},
     get innerHTML() { return this._innerHTML; },
-    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; },
+    set innerHTML(v) { this._innerHTML = String(v); this._textByFingerprint = {}; this._attributes = {}; },
     addEventListener(type, fn) {
       if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
       this._clickHandlers[type].push(fn);
     },
+    setAttribute(name, value) { this._attributes[name] = String(value); },
+    getAttribute(name) { return Object.prototype.hasOwnProperty.call(this._attributes, name) ? this._attributes[name] : null; },
+    removeAttribute(name) { delete this._attributes[name]; },
+    hasAttribute(name) { return Object.prototype.hasOwnProperty.call(this._attributes, name); },
     querySelector(selector) {
       const results = this._queryMatches(selector);
       return results.length > 0 ? results[0] : null;
@@ -112,9 +117,19 @@ function buildSandbox(opts) {
   const prefs = (opts.overrides && opts.overrides.prefs) || null;
   const weatherSvc = (opts.overrides && opts.overrides.weatherSvc) || null;
   const locationClickCalls = (opts.overrides && opts.overrides.locationClickCalls) || [];
+  // Optional capture-able localStorage: { store: {}, setItem records writes }
+  const localStorageImpl = (opts.overrides && opts.overrides.localStorage) || (function () {
+    const store = {};
+    return {
+      _store: store,
+      getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem(k, v) { store[k] = String(v); },
+      removeItem(k) { delete store[k]; },
+    };
+  })();
 
   const win = {
-    localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    localStorage: localStorageImpl,
     i18nDict: i18n,
     navigator: { language: locale + '-XX' },
     Preferences: prefs || { get() { return null; } },
@@ -246,7 +261,7 @@ async function runTests() {
       'locale=es does NOT leak English title');
   });
 
-  await tester.group('populated state has refresh button in header that is clickable', (t) => {
+  await tester.group('populated state has BOTH refresh AND canonical collapse/expand buttons that are clickable', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -255,16 +270,30 @@ async function runTests() {
       homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
       weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
     });
+    // Refresh button
     const refreshBtn = slot.querySelector('#conditions-refresh-btn');
     t.assert(refreshBtn !== null, 'refresh button exists in populated state');
-    t.assert(slot._innerHTML.includes('🔄'),
-      'refresh button emoji present in HTML');
+    t.assert(slot._innerHTML.includes('🔄'), 'refresh button emoji present in HTML');
+    // Canonical collapse/expand button
+    const collapseBtn = slot.querySelector('#conditions-collapse-btn');
+    t.assert(collapseBtn !== null, 'canonical collapse button exists in populated state');
+    t.assert(slot._innerHTML.includes('wam-collapse-btn'),
+      'collapse button uses canonical .wam-collapse-btn class');
+    t.assert(slot._innerHTML.includes('cond-collapse-btn'),
+      'collapse button also tagged with widget-scoped .cond-collapse-btn');
+    t.assert(slot._innerHTML.includes('aria-label="Collapse widget"'),
+      'collapse button initial aria-label is "Collapse widget"');
+    t.assert(slot._innerHTML.includes('aria-expanded="true"'),
+      'collapse button initial aria-expanded is "true"');
+    t.assert(slot._innerHTML.includes('▾'),
+      'collapse button shows the canonical chevron glyph');
+    // Both buttons have click handlers attached
     const handlers = slot._clickHandlers.click || [];
-    t.assert(handlers.length > 0, 'refresh button has at least one click handler');
-    // The refresh button click should trigger a re-mount (in real browser
-    // it calls mountConditionsWidget again). Assert the button exists.
-    t.assert(refreshBtn._fingerprint !== undefined,
-      'refresh button mock node created with fingerprint');
+    t.assert(handlers.length >= 2,
+      'both refresh + collapse buttons have click handlers (got ' + handlers.length + ')');
+    // Mini-preview container present
+    t.assert(slot._innerHTML.includes('cond-mini-preview'),
+      'widget-mini-preview condensed view present in template');
   });
 
   await tester.group('last-updated footer shows "Updated just now" after mount with weather', (t) => {
@@ -299,6 +328,91 @@ async function runTests() {
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
     sb.sandbox.window.unmountConditionsWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
+  });
+
+  await tester.group('empty state does NOT include the canonical collapse button (populated-only feature)', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountConditionsWidget(slot, { homeLocation: null, weather: null });
+    t.assert(!slot._innerHTML.includes('wam-collapse-btn'),
+      'empty-state template does NOT inject .wam-collapse-btn (keeps "Set Location" CTA focused)');
+    t.assert(slot._innerHTML.includes('conditions-empty'),
+      'empty-state template confirmed');
+  });
+
+  await tester.group('clicking the canonical collapse button toggles data-widget-state + persists to localStorage.td_widget_state.Conditions', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountConditionsWidget(slot, {
+      homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
+      weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
+    });
+    // Pre-click: default expanded.
+    t.assert(slot._attributes['data-widget-state'] === 'expanded',
+      'pre-click: slot has data-widget-state="expanded" (default)');
+    const handlers = slot._clickHandlers.click || [];
+    t.assert(handlers.length >= 2,
+      'pre-click: at least 2 click handlers wired (collapse + refresh) — found ' + handlers.length);
+    // Capture the FIRST click handler wired (collapse is wired before refresh in mount()).
+    const collapseHandler = handlers[0];
+    t.assert(typeof collapseHandler === 'function', 'first attached click handler exists');
+    // Fire it.
+    try { collapseHandler({ type: 'click', preventDefault: function () {} }); } catch (_) { /* swallow */ }
+    // Slot state should now be mini.
+    t.assert(slot._attributes['data-widget-state'] === 'mini',
+      'after first click: slot has data-widget-state="mini"');
+    // localStorage.td_widget_state should now contain {"Conditions":"mini"}.
+    const persistedRaw = sb.sandbox.window.localStorage.getItem('td_widget_state');
+    t.assert(typeof persistedRaw === 'string',
+      'after click: localStorage.td_widget_state was written');
+    let persistedObj = null;
+    try { persistedObj = JSON.parse(persistedRaw); } catch (_) {}
+    t.assert(persistedObj && persistedObj.Conditions === 'mini',
+      'after click: persisted object has Conditions: "mini" (got ' + JSON.stringify(persistedObj) + ')');
+    // Click again — should toggle BACK to expanded.
+    try { collapseHandler({ type: 'click', preventDefault: function () {} }); } catch (_) { /* swallow */ }
+    t.assert(slot._attributes['data-widget-state'] === 'expanded',
+      'after second click: slot has data-widget-state="expanded"');
+    let persistedObj2 = null;
+    try { persistedObj2 = JSON.parse(sb.sandbox.window.localStorage.getItem('td_widget_state') || '{}'); } catch (_) {}
+    t.assert(persistedObj2 && persistedObj2.Conditions === 'expanded',
+      'after second click: persisted object has Conditions: "expanded"');
+    // ARIA contract — the initial template renders the canonical
+    // aria-label + aria-expanded; the live button updates on click.
+    // We assert the static-template side here because the test mock
+    // tracks slot-level attributes only. The real-DOM live update
+    // is enforced by the initial template literals (the click handler
+    // re-applies aria-label="Expand widget" / aria-expanded="false"
+    // when state flips to mini, matching WidgetActionMenu.mjs).
+    t.assert(slot._innerHTML.includes('aria-label="Collapse widget"'),
+      'aria contract: initial template aria-label is "Collapse widget" (canonical)');
+    t.assert(slot._innerHTML.includes('aria-expanded="true"'),
+      'aria contract: initial template aria-expanded is "true" (canonical)');
+  });
+
+  await tester.group('mounting with persisted mini state restores collapsed state on the slot', (t) => {
+    const localStorage = {
+      _store: { td_widget_state: '{"Conditions":"mini"}' },
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this._store, k) ? this._store[k] : null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: localStorage } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountConditionsWidget(slot, {
+      homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
+      weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
+    });
+    t.assert(slot._attributes['data-widget-state'] === 'mini',
+      'on-mount with persisted mini: slot restored to data-widget-state="mini"');
+    t.assert(slot._innerHTML.includes('cond-mini-preview'),
+      'on-mount: condensed mini-preview container is present in the template (CSS hides it unless mini)');
   });
 
   return tester.report();

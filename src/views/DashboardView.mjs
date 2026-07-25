@@ -518,6 +518,14 @@ var _dwCollapsed = {};
       if (raw) _dwCollapsed = JSON.parse(raw) || {};
     }
   } catch (_) {}
+  // P5.13 — Default the "Everything else" (secondary) section to COLLAPSED
+  // on first visit. Returning users who have already expanded or collapsed
+  // the section have an explicit `secondary` key persisted in localStorage
+  // and we preserve that preference. Only when `secondary` is genuinely
+  // unset does this default kick in (distinguished from explicit `false`).
+  if (!Object.prototype.hasOwnProperty.call(_dwCollapsed, 'secondary')) {
+    _dwCollapsed.secondary = true;
+  }
 })();
 function _saveDwCollapse() {
   try {
@@ -749,9 +757,20 @@ function globalArrangeDashboardWidgets() {
     }
   }
   // Apply persisted collapse state (after widgets are arranged).
+  // P5.13 — also sync aria-expanded to the visual state. Without this,
+  // the template's default aria-expanded="true" + P5.13's .collapsed class
+  // would announce "expanded" to screen readers while the widgets are
+  // visually hidden. The click handler keeps aria-expanded in sync on
+  // toggle, so only the FIRST-LOAD path needs the explicit sync.
   var focusWrap = document.getElementById('dw-focus-wrap');
-  if (_dwCollapsed.focus && focusWrap) focusWrap.classList.add('collapsed');
-  if (_dwCollapsed.secondary && secWrap) secWrap.classList.add('collapsed');
+  if (_dwCollapsed.focus && focusWrap) {
+    focusWrap.classList.add('collapsed');
+    focusWrap.setAttribute('aria-expanded', 'false');
+  }
+  if (_dwCollapsed.secondary && secWrap) {
+    secWrap.classList.add('collapsed');
+    secWrap.setAttribute('aria-expanded', 'false');
+  }
 
 
 
@@ -1052,14 +1071,29 @@ if (typeof window !== 'undefined') {
       if (attempts > 50) clearInterval(interval);
     }, 100);
   }
-})();var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title">Overview</h2>'
-  + '<div class="canvas-tools" id="dashboard-canvas-tools">'
+})();// ── P5.10 — Customize pill moved out of CANVAS_HEAD_TEMPLATE. It now lives
+//   inside CANVAS_FILTERS_BAR_TEMPLATE (defined below), nested in its own
+//   .canvas-tools / #dashboard-canvas-tools wrapper so the existing
+//   test assertions + globalUpdateCanvasTools() (which queries that ID)
+//   keep working without modification. The wrapper sits as the rightmost
+//   sibling of the .canvas-filters span inside the bar, so on the rendered
+//   right-aligned row the customize pill appears ~8px to the right of the
+//   filter pills (gap defined on .canvas-filters-bar).
+var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" data-i18n="dashboard.canvas.title">Overview</h2></div>';
+
+var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar">'
   + '<span class="canvas-filters">'
   + '<button type="button" class="pill on" data-filter="all" aria-pressed="true" data-i18n="dashboard.canvas.filter.all"></button>'
   + '<span id="dw-cat-pills"></span>'
   + '</span>'
+  // Customize pill (was in CANVAS_HEAD_TEMPLATE before P5.10). The
+  // wrapper retains id="dashboard-canvas-tools" so the canonical
+  // globalUpdateCanvasTools() ID-query + the 6 DashboardView.tests.js
+  // assertions on that ID stay green untouched.
+  + '<div class="canvas-tools" id="dashboard-canvas-tools">'
   + '<button type="button" class="pill pill-customize" id="dashboard-btn-customize" aria-label="Customize dashboard widgets" data-i18n="dashboard.canvas.customize">⚙ Customize</button>'
-  + '</div></div>';
+  + '</div>'
+  + '</div>';
 
 // ── Dynamic canvas tools builder ─────────────────────────────────────
 // globalUpdateCanvasTools() — Rebuilds filter pills and widget counts
@@ -1070,6 +1104,15 @@ if (typeof window !== 'undefined') {
 function globalUpdateCanvasTools() {
   if (typeof document === 'undefined') return;
   var tools = document.getElementById('dashboard-canvas-tools');
+  // P5.11 — toolsBar is the wider wrapper that holds BOTH the filter pills
+  // (in #dw-cat-pills) AND canvas-tools (which holds the Customize button).
+  // Before P5.8 the filter pills were children of canvas-tools, so a delegated
+  // listener on tools caught them. After P5.8 + P5.10 the filter pills live
+  // in a SIBLING span (#dw-cat-pills inside .canvas-filters) — clicks no longer
+  // bubble into canvas-tools. Attaching the listener to toolsBar (= the
+  // common ancestor) restores the delegation. tools is still used below for
+  // state attribute lookup + Customize button wiring.
+  var toolsBar = document.querySelector('.canvas-filters-bar');
   if (!tools) return;
 
   // Read widget visibility state from localStorage (matches td_widget_visibility
@@ -1181,9 +1224,9 @@ function globalUpdateCanvasTools() {
   }
 
   // ── Wire filter pill click (delegated via tools container) ──
-  if (!tools.dataset.dwFilterWired) {
-    tools.dataset.dwFilterWired = 'true';
-    tools.addEventListener('click', function (ev) {
+  if (toolsBar && !toolsBar.dataset.dwFilterWired) {
+    toolsBar.dataset.dwFilterWired = 'true';
+    toolsBar.addEventListener('click', function (ev) {
       var t = ev.target;
       if (!t || !t.getAttribute) return;
       var filter = t.getAttribute('data-filter');
@@ -1284,7 +1327,7 @@ if (typeof window !== 'undefined') {
 // DASHBOARD_TEMPLATE         → concatenation of both (kept for the no-shell fallback).
 var DASHBOARD_HEADER_TEMPLATE = HERO_TEMPLATE;
 var DASHBOARD_CANVAS_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + WIDGET_GRID_TEMPLATE + '<div id="welcome-inline-container"></div>' + '</div>';
-var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + WIDGET_GRID_TEMPLATE + '<div id="welcome-inline-container"></div>' + '</div>';
+var DASHBOARD_TEMPLATE = '<div class="dashboard-canvas-zone">' + CANVAS_HEAD_TEMPLATE + HERO_TEMPLATE + CANVAS_FILTERS_BAR_TEMPLATE + WIDGET_GRID_TEMPLATE + '<div id="welcome-inline-container"></div>' + '</div>';
 
 // ─── Shell slot helpers ────────────────────────────────────────────────────
 // P2.12 cross-view helper: clear the shell's #shell-header slot so the

@@ -65,9 +65,31 @@ function _celDate(raw) {
 
 var _CEL_MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
+/** Format a Date as a 12-hour clock string ("8:42 PM"). */
+function _celTimeLabel(d) {
+  if (!d) return '';
+  var h = d.getHours();
+  var m = d.getMinutes();
+  var ampm = h >= 12 ? 'PM' : 'AM';
+  var h12 = h % 12;
+  if (h12 === 0) h12 = 12;
+  return h12 + ':' + (m < 10 ? '0' + m : m) + ' ' + ampm;
+}
+
+/**
+ * Format a Date for compact display.
+ * Returns "APR 12" when the time lands at midnight (00:00:00), otherwise
+ * appends the time: "APR 12 · 8:42 PM". Hiding the time at midnight matches
+ * the common astro-API convention that an ISO date with no clock time means
+ * "all-day event"; rendering "12:00 AM" would be noise.
+ */
 function _celDateLabel(d) {
   if (!d) return '';
-  return _CEL_MONTHS[d.getMonth()] + ' ' + d.getDate();
+  var base = _CEL_MONTHS[d.getMonth()] + ' ' + d.getDate();
+  if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) {
+    return base;
+  }
+  return base + ' · ' + _celTimeLabel(d);
 }
 
 /**
@@ -337,7 +359,7 @@ function _celestialPanelBuildBodyHtml(props) {
         + '<div class="mr-body" style="flex:1;min-width:0;">'
         + '<div class="mr-title" style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(e.name) + '</div>'
         + '<div class="mr-sub" style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(_celDesc(e)) + '</div></div>'
-        + (e.date ? '<div class="mr-val" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;">' + _celDateLabel(e.date) + '</div>' : '')
+        + (e.date ? '<div class="mr-val" style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;white-space:nowrap;">' + _celDateLabel(e.date) + '</div>' : '')
         + '</div>';
     }
   } else {
@@ -419,7 +441,7 @@ html += '<button type="button" class="panel-open-full-btn" id="celestial-panel-o
         +   '</div>'
         + '</div>'
         + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.05);">'
-        +   '<span style="font-size:11px;font-weight:700;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.5px;">📅 ' + _escCele(dateStr) + '</span>'
+        +   '<span style="font-size:11px;font-weight:700;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">📅 ' + _escCele(dateStr) + '</span>'
         +   (ef.zhr ? '<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:12px;background:rgba(245,158,11,0.15);color:#f59e0b;">ZHR ' + ef.zhr + '/hr</span>' : '<span style="font-size:10px;color:var(--success,#10b981);font-weight:700;">● Details →</span>')
         + '</div>'
         + '</div>';
@@ -451,7 +473,7 @@ html += '<button type="button" class="panel-open-full-btn" id="celestial-panel-o
         + '<td style="padding:10px;font-size:18px;">' + _celIcon(etm.type) + '</td>'
         + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _escCele(etm.name) + '</td>'
         + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);text-transform:capitalize;">' + _escCele(etm.type) + '</td>'
-        + '<td style="padding:10px;color:var(--accent,#06b6d4);font-weight:700;">' + (etm.date ? _celDateLabel(etm.date) : 'UPCOMING') + '</td>'
+        + '<td style="padding:10px;color:var(--accent,#06b6d4);font-weight:700;white-space:nowrap;">' + (etm.date ? _celDateLabel(etm.date) : 'UPCOMING') + '</td>'
         + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + _escCele(_celDesc(etm)) + '</td>'
         + '<td style="padding:10px;text-align:right;"><button type="button" class="btn" style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);">Inspect</button></td>'
         + '</tr>';
@@ -475,7 +497,7 @@ html += '<button type="button" class="panel-open-full-btn" id="celestial-panel-o
         + '<div style="flex:1;min-width:0;">'
         + '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(ed.name) + '</div>'
         + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _escCele(_celDesc(ed)) + '</div></div>'
-        + '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;">' + dateStrD + '</div>'
+        + '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0;white-space:nowrap;">' + dateStrD + '</div>'
         + '</div>';
     }
     html += '</div></div>';
@@ -795,7 +817,66 @@ if (typeof window !== 'undefined') {
         if (typeof window.tdRefreshCompletion === 'function') {
           window.tdRefreshCompletion(canvas, window.tdGetState ? window.tdGetState() : null);
         }
+        // Keep the Celestial Outlook panel open alongside Trip Designer
+        // so the user can see the event date/peak time while planning.
+        // designingContext:true paints the "Designing" subtitle in the sheet chrome.
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          try { window.globalRightInspector.mountPanel('celestial', { designingContext: true }); } catch (_) { /* best-effort */ }
+        }
       }, 100);
     }, 50);
   };
+
+  // ── P5.1 — Self-register with the inspector slot so the sidebar rail
+  // can open this panel via globalRightInspector.mountPanel('celestial').
+  //
+  // Load-order: this code runs at module-eval time inside the IIFE. If
+  // InspectorSlot.mjs's singleton `globalRightInspector` evaluates LATER
+  // in the same <script type="module"> block, the immediate registerIfReady
+  // call has nothing to attach to and would be dropped. Defense-in-depth:
+  // try immediately, then queue a one-shot retry if InspectorSlot isn't on
+  // window yet. (registerIfReady also retries internally when panelLoader
+  // returns null — covers the panel-object race independently.)
+  // P5.12 — Pending-registration queue strategy (mirrors WidgetPanel.mjs).
+  //   1. globalRightInspector IS on window (InspectorSlot loaded first):
+  //      register immediately via registerIfReady.
+  //   2. globalRightInspector NOT on window (panel loaded first OR
+  //      InspectorSlot is still a <script type="module"> being parsed,
+  //      so document.readyState is already 'interactive'/'complete' and
+  //      a DOMContentLoaded retry would NEVER fire): enqueue
+  //      {id, loader} on window.__pendingRegistrations. InspectorSlot's
+  //      P5.12 block drains the queue at the end of its module evaluation.
+  //   3. document.readyState is still 'loading' (classic <script> order)
+  //      AND InspectorSlot isn't yet live: add a DOMContentLoaded retry
+  //      that calls _celTryRegister once the event fires.
+  function _celPanelLoader() { return window.CelestialOutlookPanel; }
+  function _celTryRegister() {
+    if (window.globalRightInspector &&
+        typeof window.globalRightInspector.registerIfReady === 'function') {
+      window.globalRightInspector.registerIfReady('celestial', _celPanelLoader);
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.__pendingRegistrations = window.__pendingRegistrations || [];
+      var _celExists = false;
+      for (var _celi = 0; _celi < window.__pendingRegistrations.length; _celi++) {
+        if (window.__pendingRegistrations[_celi] && window.__pendingRegistrations[_celi].id === 'celestial') {
+          _celExists = true;
+          break;
+        }
+      }
+      if (!_celExists) {
+        window.__pendingRegistrations.push({ id: 'celestial', loader: _celPanelLoader });
+      }
+    }
+  }
+  _celTryRegister();
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', _celTryRegister);
+    } else if (window.globalRightInspector &&
+               typeof window.globalRightInspector.registerIfReady === 'function') {
+      _celTryRegister();
+    }
+  }
 }

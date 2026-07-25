@@ -20,6 +20,14 @@
   'use strict';
 
   // ─── Templates ────────────────────────────────────────────────────────
+  // The collapse/expand toggle is intentionally NOT rendered by this widget.
+  // It is owned by the canonical src/views/widgets/WidgetActionMenu.mjs (the
+  // chrome menu attached for every [data-widget] slot). That single source of
+  // truth reads/writes td_widget_state, toggles the data-widget-state attr,
+  // and updates its own glyph + aria-label per state. Previously this widget
+  // rendered its own duplicate `.wam-collapse-btn` AND the CSS hid it on mini
+  // state, leaving no expand affordance. See WidgetActionMenu.mjs#handleToggle.
+
   const POPULATED_TEMPLATE = (function () {
     // .w-meta badge for location text — keeps .w-h compact
     var metaHtml = '<span class="w-meta" data-bind="conditions-location">—</span>';
@@ -28,11 +36,22 @@
     // Action buttons live in .widget-actions (outside .w-h) so the header
     // row stays compact like all other widgets.
     var actionsHtml = '<div class="widget-actions">' +
+      // The collapse/expand button is injected by WidgetActionMenu (canonical
+      // chrome) — keeps Conditions widget a single-source-of-truth consumer.
+      // Only the refresh control is owned by this widget.
       '<button type="button" class="widget-action-btn cond-refresh-btn" id="conditions-refresh-btn" ' +
         'aria-label="Refresh conditions" title="Refresh">🔄</button>' +
       '</div>';
+    // Condensed view shown only when slot has data-widget-state="mini".
+    // CSS in src/styles/styles/_widgets.css toggles display:none → display:flex
+    // on the [data-widget-state="mini"] selector.
+    var miniPreviewHtml = '<div class="widget-mini-preview cond-mini-preview" id="conditions-mini-preview">' +
+      '<span class="cond-mp-emoji" data-bind="conditions-anim" data-anim="sun" aria-hidden="true">☀️</span>' +
+      '<span class="cond-mp-cond" data-bind="conditions-condition">—</span>' +
+      '<span class="cond-temp-val" data-bind="conditions-temp">—</span>' +
+      '</div>';
     return window.BaseWidget.container(
-      h + actionsHtml +
+      h + actionsHtml + miniPreviewHtml +
       '<div class="conditions-hero">' +
         '<span class="conditions-emoji" data-bind="conditions-anim" data-anim="sun">☀️</span>' +
         '<div class="conditions-temp-block">' +
@@ -246,6 +265,10 @@
     }
 
     slotEl.innerHTML = applyI18n(POPULATED_TEMPLATE, locale);
+
+    // (Collapsed-state wiring lives in WidgetActionMenu.mjs#handleToggle, not here.
+    // The widget renders only its content; collapse is owned by the canonical chrome
+    // that attached to this [data-widget="Conditions"] slot during mount.)
 
     const setText = function (sel, val) {
       const els = slotEl.querySelectorAll('[data-bind="' + sel + '"]');

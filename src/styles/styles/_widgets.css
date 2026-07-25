@@ -243,6 +243,68 @@
     grid-column: span 1;
 }
 
+/* ── Conditions Widget mini-state ─────────────────────────────────
+   When the widget is in [data-widget-state="mini"]:
+   - Hide the verbose body content (hero, meta, grid, footer).
+   - Show the .widget-mini-preview slot that the widget template includes.
+   - Inherit the chevron rotation defined for .wam-collapse-btn elsewhere.
+   This is widget-scoped to .widget[role="region"] so it doesn't bleed into
+   other surfaces (e.g. the widgetPanel inspector sheet). */
+.widget[role="region"][data-widget-state="mini"] .conditions-hero,
+.widget[role="region"][data-widget-state="mini"] .conditions-meta-row,
+.widget[role="region"][data-widget-state="mini"] .cond-grid,
+.widget[role="region"][data-widget-state="mini"] .conditions-footer {
+    display: none;
+}
+
+.widget[role="region"] .cond-mini-preview {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding-top: 6px;
+}
+
+.widget[role="region"][data-widget-state="mini"] .cond-mini-preview {
+    display: flex;
+}
+
+.cond-mini-preview .cond-mp-emoji {
+    font-size: 18px;
+    line-height: 1;
+    display: inline-block;
+}
+
+.cond-mini-preview .cond-mp-cond {
+    font-family: 'Outfit', sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.cond-mini-preview .cond-temp-val {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 17px;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
+}
+
+/* Collapse button chevron rotation — mirrors WidgetActionMenu so the
+   in-widget collapse button visually matches the slot-level one. */
+.widget[role="region"] .cond-collapse-btn { font-size: 12px; }
+.widget[role="region"][data-widget-state="mini"] .cond-collapse-btn {
+    transform: rotate(-90deg);
+    transition: transform 0.18s ease;
+}
+.widget[role="region"] .cond-collapse-btn {
+    transition: transform 0.18s ease;
+}
+
 /* ── Gear Closet Widget reskin ──────────────────────────────────── */
 .gc-stats-row {
     display: grid;
