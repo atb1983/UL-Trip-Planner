@@ -61,6 +61,8 @@
 
 'use strict';
 
+import { WikiService } from '../src/services/WikiService.mjs';
+
 // ── Public API ──────────────────────────────────────────────────────
 export async function fetchNearbyLocations(
   lat,
@@ -413,22 +415,8 @@ function mapElementToItem(el, category) {
   if (el.tags.wheelchair === 'yes') detailBits.push('♿ Accessible');
   const details = detailBits.join(' · ') || 'Discovery candidate';
 
-  // Compose `wiki` URL from Wikipedia tag. OSM convention:
-  // `wikipedia=lang:Title` — e.g. `wikipedia=en:Yosemite_Valley`.
-  // Underscores in the title are URL-encoded as `%5F` by encodeURIComponent
-  // but Wikipedia accepts both `_` and `%5F` in URL paths; using the
-  // underscore-direct form matches what humans paste into a browser.
-  let wiki = null;
-  if (el.tags.wikipedia && typeof el.tags.wikipedia === 'string') {
-    const idx = el.tags.wikipedia.indexOf(':');
-    const lang = (idx > 0 ? el.tags.wikipedia.substring(0, idx) : 'en').toLowerCase();
-    const title = (idx > 0 ? el.tags.wikipedia.substring(idx + 1) : el.tags.wikipedia)
-      .replace(/ /g, '_');
-    wiki = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title)}`;
-  } else if (el.tags.wikidata && /^Q\d+$/i.test(el.tags.wikidata)) {
-    // Fallback to Wikidata entity page (less ideal but still discoverable).
-    wiki = `https://www.wikidata.org/wiki/${el.tags.wikidata}`;
-  }
+  // Compose `wiki` URL from OSM wikipedia tag or wikidata.
+  const wiki = WikiService.buildWikiUrl(el.tags.wikipedia, el.tags.wikidata);
 
   return {
     name: String(name),

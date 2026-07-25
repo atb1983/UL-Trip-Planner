@@ -19,22 +19,26 @@
 (function () {
   'use strict';
 
+  var SPONSORS = [
+    { name: 'ULA Equipment', desc: 'Ultralight backpacks', brand: '\uD83C\uDF92' },
+    { name: 'Western Mountaineering', desc: 'Premium down bags', brand: '\uD83D\uDEE1\uFE0F' },
+    { name: 'Katadyn', desc: 'Water filtration', brand: '\uD83D\uDCA7' },
+    { name: 'Gossamer Gear', desc: 'Lightweight trekking', brand: '\uD83C\uDFD4\uFE0F' },
+    { name: 'Therm-a-Rest', desc: 'Sleep pads & comfort', brand: '\uD83D\uDECF\uFE0F' },
+  ];
+
   var TEMPLATE = (function () {
-    var h = window.BaseWidget.header('☕', 'Support the App', null, { titleId: 'sup-title' });
+    var items = '';
+    for (var si = 0; si < SPONSORS.length; si++) {
+      var s = SPONSORS[si];
+      items += '<div class="sp-item"><span class="sp-icon">' + s.brand + '</span><div class="sp-info"><span class="sp-name">' + s.name + '</span><span class="sp-desc">' + s.desc + '</span></div></div>';
+    }
+    var h = window.BaseWidget.header('\uD83D\uDC8E', 'Sponsored Gear', null, { titleId: 'sponsor-title' });
     return window.BaseWidget.container(
       h +
-      '<div class="support-widget sponsor-row">'+
-        '<div class="sponsor-emoji" aria-hidden="true">☕</div>'+
-        '<div class="sponsor-body">'+
-          '<div class="sponsor-title" data-i18n="dashboard.widget.sponsor.title">Enjoying Trip Dialed?</div>'+
-          '<p class="sponsor-sub" data-i18n="dashboard.widget.sponsor.body">Help us keep building the best ultralight trip planner.</p>'+
-          '<a class="sponsor-cta" id="dash-sponsor-link" data-i18n="dashboard.widget.sponsor.cta" '+
-            'target="_blank" rel="noopener noreferrer" '+
-            'href="https://www.buymeacoffee.com/tripdialed">☕ Buy a Coffee</a>'+
-        '</div>'+
-      '</div>',
-      'support-widget',
-      { labelledBy: 'sup-title' }
+      '<div class="sponsor-gear-grid" id="sponsor-gear-list">' + items + '</div>',
+      'sponsor-widget',
+      { labelledBy: 'sponsor-title' }
     );
   })();
 

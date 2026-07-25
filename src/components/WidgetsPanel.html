@@ -43,6 +43,86 @@
     font-weight: 800;
   }
 
+  /* ── Hero Banner ──────────────────────────────────────────────── */
+  .wg-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding: 16px 18px;
+    background:
+      radial-gradient(ellipse 120% 70% at 0% 50%, rgba(6, 182, 212, 0.06) 0%, transparent 70%),
+      var(--glass, rgba(15, 23, 42, 0.5));
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-left: 3px solid var(--accent, #06b6d4);
+    border-radius: var(--radius, 12px);
+  }
+
+  .wg-hero-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .wg-hero-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm, 8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    background: rgba(6, 182, 212, 0.1);
+    border: 1px solid rgba(6, 182, 212, 0.2);
+    flex-shrink: 0;
+  }
+
+  .wg-hero-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--text-primary, #f8fafc);
+    letter-spacing: 0.2px;
+  }
+
+  .wg-hero-desc {
+    font-size: 11.5px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.5;
+    margin: 0;
+  }
+
+  .wg-hero-stats {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .wg-hero-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .wg-hero-stat-value {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--accent, #06b6d4);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
+    line-height: 1;
+  }
+
   /* ── Toolbar ──────────────────────────────────────────────────── */
   .wg-toolbar {
     display: flex;
@@ -159,16 +239,30 @@
     height: 36px;
     width: auto;
     min-width: 48px;
-    padding: 0 14px;
-    font-size: 15px;
-    line-height: 1;
+    padding: 0 22px;
+    border-radius: var(--radius-sm, 8px);
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 11px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: all 0.15s;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    outline: none;
   }
 
   /* ── Group-by toggle button ───────────────────────────────────── */
   .wg-group-btn {
     width: auto;
     height: 36px;
-    padding: 0 12px;
+    padding: 0 22px;
     border-radius: var(--radius-sm, 8px);
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     background: rgba(255, 255, 255, 0.04);
@@ -265,6 +359,7 @@
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
+    gap: 6px;
     outline: none;
   }
 
@@ -289,6 +384,73 @@
     font-size: 10px;
     color: var(--text-tertiary, #64748b);
     margin-left: 4px;
+  }
+
+  /* ── Filter-active indicator ──────────────────────────────────── */
+  .wg-filter-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    padding: 6px 12px 6px 14px;
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(6, 182, 212, 0.08);
+    border: 1px solid rgba(6, 182, 212, 0.2);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--accent, #67e8f9);
+    white-space: nowrap;
+  }
+
+  .wg-filter-indicator .wg-fi-label {
+    opacity: 0.7;
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 500;
+  }
+
+  .wg-filter-indicator .wg-fi-name {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+  }
+
+  .wg-filter-indicator .wg-fi-count {
+    font-size: 10px;
+    padding: 1px 7px;
+    border-radius: 10px;
+    background: rgba(6, 182, 212, 0.15);
+    color: var(--accent, #67e8f9);
+    font-weight: 700;
+    margin-left: 2px;
+  }
+
+  .wg-filter-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-tertiary, #64748b);
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+    padding: 0;
+    margin-left: 2px;
+    transition: all 0.15s;
+    outline: none;
+    font-family: inherit;
+  }
+
+  .wg-filter-clear:hover {
+    background: rgba(239, 68, 68, 0.15);
+    color: var(--critical, #ef4444);
+  }
+
+  .wg-filter-clear:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
   }
 
   /* ── Grid section headers ────────────────────────────────────── */
@@ -369,7 +531,7 @@
   .wg-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
+    gap: 28px;
   }
 
   @media (max-width: 900px) {
@@ -385,12 +547,19 @@
   }
 
   .wg-card {
-    background: var(--glass, rgba(15, 23, 42, 0.55));
+    background:
+      radial-gradient(ellipse 140% 60% at 10% 0%, var(--card-accent, rgba(255, 255, 255, 0.03)) 0%, transparent 70%),
+      var(--glass, rgba(15, 23, 42, 0.55));
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: var(--radius, 12px);
     padding: 18px;
+    margin-bottom: 12px;
     position: relative;
+  }
+
+  .wg-card:last-child {
+    margin-bottom: 0;
     transition: all 0.2s;
     overflow: hidden;
     display: flex;
@@ -544,9 +713,7 @@
 
   @media (max-width: 700px) {
     .wg-table th:nth-child(3),
-    .wg-table th:nth-child(5),
-    .wg-table td:nth-child(3),
-    .wg-table td:nth-child(5) {
+    .wg-table td:nth-child(3) {
       display: none;
     }
   }
@@ -610,13 +777,17 @@
 
   .wg-table td {
     padding: 12px 14px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     color: var(--text-secondary, #94a3b8);
     vertical-align: middle;
   }
 
   .wg-table tr:hover td {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .wg-table tr:last-child td {
+    border-bottom: none;
   }
 
   .wg-table .wg-td-name {
@@ -671,16 +842,10 @@
     vertical-align: middle;
   }
 
-  .wg-table .wg-size-badge {
-    display: inline-flex;
-    align-items: center;
-    vertical-align: middle;
-  }
-
   /* Table group headers */
   .wg-group-head td {
     padding: 14px 12px 6px;
-    border-bottom: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
     font-size: 11px;
@@ -902,6 +1067,7 @@
 
   .wg-card:hover {
     box-shadow: var(--shadow-hover, 0 4px 20px rgba(0, 0, 0, 0.2)), 0 0 0 1px var(--card-accent, rgba(255, 255, 255, 0.12));
+    border-bottom-color: rgba(255, 255, 255, 0.25);
   }
 
   .wg-card-icon {
@@ -950,32 +1116,48 @@
   .wg-preview-modal-footer {
     display: flex;
     justify-content: center;
+    gap: 10px;
     padding-top: 16px;
     margin-top: 16px;
     border-top: 1px solid rgba(255, 255, 255, 0.06);
   }
 
-  .wg-preview-modal-close {
+  .wg-preview-modal-btn {
     padding: 10px 32px;
     border-radius: var(--radius, 12px);
-    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--text-secondary, #94a3b8);
-    cursor: pointer;
     font-size: 12px;
     font-weight: 700;
     font-family: inherit;
+    cursor: pointer;
     transition: all 0.15s;
     outline: none;
+    border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
   }
 
-  .wg-preview-modal-close:hover {
+  .wg-preview-modal-btn-close {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .wg-preview-modal-btn-close:hover {
     background: rgba(255, 255, 255, 0.12);
     color: var(--text-primary, #f8fafc);
     border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
   }
 
-  .wg-preview-modal-close:focus-visible {
+  .wg-preview-modal-btn-full {
+    background: rgba(6, 182, 212, 0.12);
+    color: var(--accent, #06b6d4);
+    border-color: rgba(6, 182, 212, 0.25);
+  }
+
+  .wg-preview-modal-btn-full:hover {
+    background: rgba(6, 182, 212, 0.2);
+    color: var(--accent, #67e8f9);
+    border-color: rgba(6, 182, 212, 0.4);
+  }
+
+  .wg-preview-modal-btn:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
@@ -1049,6 +1231,73 @@
     min-height: 60px;
   }
 
+  /* ── Preview view-size toggle ──────────────────────────────── */
+  .wg-pv-size-toggle {
+    display: flex;
+    gap: 3px;
+    padding: 12px 0 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    margin-top: 6px;
+    justify-content: center;
+  }
+
+  .wg-pv-size-btn {
+    height: 28px;
+    padding: 0 14px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-tertiary, #64748b);
+    font-size: 10px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+    outline: none;
+    white-space: nowrap;
+  }
+
+  .wg-pv-size-btn:hover {
+    color: var(--text-secondary, #94a3b8);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .wg-pv-size-btn:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .wg-pv-size-btn.active {
+    background: rgba(6, 182, 212, 0.12);
+    border-color: rgba(6, 182, 212, 0.3);
+    color: var(--accent, #67e8f9);
+  }
+
+  .wg-pv-size-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* ── Preview modal size variants ──────────────────────────────── */
+  .wg-preview-modal.expanded {
+    max-width: 620px;
+  }
+
+  .wg-preview-modal.full {
+    max-width: 900px;
+    width: 95vw;
+  }
+
+  /* ── Full widget container (inside preview modal) ────────────── */
+  .wg-pv-full-grid {
+    display: none;
+    min-height: 100px;
+  }
+
+  .wg-pv-full-grid.active {
+    display: block;
+  }
+
   /* ── Plugin group header (I2 / I7) ────────────────────────────── */
   .wg-plugin-group-head td,
   .wg-plugin-group-label {
@@ -1062,7 +1311,6 @@
 
   .wg-plugin-group-head td {
     padding: 12px 12px 6px;
-    border-bottom: none;
     cursor: pointer;
     user-select: none;
   }
@@ -1132,6 +1380,7 @@
       { id: 'slot-gear-closet', label: 'Gear Closet', icon: '🎒', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'gearInventory', desc: 'Your personal gear catalog and pack weight tracker.' },
       { id: 'slot-mission-tips', label: 'Trail Tips', icon: '💡', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'missionTips', desc: 'Rotating ultralight backpacking tips and advice.' },
       { id: 'slot-discovery-rotor', label: 'Discovery Rotor', icon: '🧭', accent: '#f59e0b', category: 'discovery', type: 'grid', pluginId: 'locations', desc: 'Nearest-first rotating showcase of saved locations with rich previews.' },
+      { id: 'slot-support', label: 'Support the App', icon: '☕', accent: '#f59e0b', category: 'discovery', type: 'grid', pluginId: 'donate', desc: 'Support the Trip Dialed project with a coffee donation.' },
       { id: 'slot-sponsor', label: 'Sponsored Gear', icon: '💎', accent: '#f43f5e', category: 'discovery', type: 'grid', pluginId: 'sponsorslideshow', desc: 'Curated sponsor gear carousel with shop links and recommendations.' },
       { id: 'slot-user-location', label: 'My Location', icon: '📍', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'map', desc: 'Your saved home location with quick-set CTA.' },
       { id: 'slot-near-events', label: 'Near Events', icon: '🔭', accent: '#f59e0b', category: 'celestial', type: 'grid', pluginId: 'celestial', desc: 'Upcoming celestial events, sun times, and seasonal markers.' },
@@ -1155,6 +1404,7 @@
       'celestial': 'Celestial',
       'gearInventory': 'Gear Inventory',
       'sponsorslideshow': 'Sponsor Slider',
+      'donate': 'Donate',
       'map': 'Map',
 
       'system': 'System',
@@ -1370,6 +1620,19 @@
 
       container.innerHTML =
         '<div class="wg-gallery">'
+        // ── Hero Banner ──
+        + '<div class="wg-hero">'
+        + '<div class="wg-hero-top">'
+        + '<span class="wg-hero-icon">🧩</span>'
+        + '<span class="wg-hero-title">Widget Gallery</span>'
+        + '</div>'
+        + '<p class="wg-hero-desc">Browse, search, and toggle widgets for your dashboard. Arrange them to match your workflow.</p>'
+        + '<div class="wg-hero-stats">'
+        + '<span class="wg-hero-stat"><span class="wg-hero-stat-value">' + WIDGETS.length + '</span> total</span>'
+        + '<span class="wg-hero-stat"><span class="wg-hero-stat-value">' + categories.length + '</span> categories</span>'
+        + '<span class="wg-hero-stat"><span class="wg-hero-stat-value">' + visibleCount + '</span> shown</span>'
+        + '</div>'
+        + '</div>'
         // ── Toolbar ──
         + '<div class="wg-toolbar">'
         + '<div class="wg-search-wrap">'
@@ -1383,6 +1646,8 @@
         + '</div>'
         // ── Categories ──
         + '<div class="wg-categories" id="wg-categories">' + catChipsHtml + '</div>'
+        // ── Filter-active indicator ──
+        + (activeCat !== 'all' ? '<div class="wg-filter-indicator" id="wg-filter-indicator"><span class="wg-fi-label">Showing</span> <span class="wg-fi-name">' + (CAT_ICONS[activeCat] || '▦') + ' ' + (CAT_LABELS[activeCat] || activeCat) + '</span><span class="wg-fi-count">' + filtered.length + '</span><button type="button" class="wg-filter-clear" id="wg-filter-clear" aria-label="Clear filter">✕</button></div>' : '')
       // ── Body (flex: gallery main + preview overlay) ──
       + '<div class="wg-body">'
       + '<div class="wg-body-main">'
@@ -1474,14 +1739,12 @@
 
     // ── Table view builder (grouped by category, sortable) ────────
 
-    function _buildTableView(widgets, visState, placeState, activeCat) {
+    function _buildTableView(widgets, visState, activeCat, groupBy) {
       var nameArrow = '', catArrow = '', pluginArrow = '';
       if (_sortField === 'name') nameArrow = _sortDir === 'asc' ? ' ▲' : ' ▼';
       if (_sortField === 'category') catArrow = _sortDir === 'asc' ? ' ▲' : ' ▼';
 
-      var groupBy = window._wgGroupBy || 'category';
       var showPluginCol = true;
-      var showSizeCol = true;
 
       // When a specific category is active, don't group (already filtered to one cat)
       if (activeCat !== 'all') {
@@ -1490,7 +1753,6 @@
           + '<th class="wg-sortable' + (_sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (_sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
           + '<th>Category</th>'
-          + (showSizeCol ? '<th>Size</th>' : '')
           + '<th style="width:50px">On</th>'
           + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table></div>';
       }
@@ -1524,12 +1786,11 @@
         + '<th class="wg-sortable' + (_sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
         + (showPluginCol ? '<th class="wg-sortable' + (_sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
         + '<th class="wg-sortable' + (_sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">Category<span class="wg-sort-arrow">' + catArrow + '</span></th>'
-        + (showSizeCol ? '<th>Size</th>' : '')
         + '<th style="width:50px">On</th>'
         + '</tr></thead><tbody>';
 
       var rowCls = groupBy !== 'category' && activeCat === 'all' ? ' wg-plugin-group-row' : ' wg-group-row';
-      var groupColspan = 4 + (showPluginCol ? 1 : 0) + (showSizeCol ? 1 : 0);
+      var groupColspan = 4 + (showPluginCol ? 1 : 0);
       groups.forEach(function (grp) {
         if (groupBy !== 'category' || activeCat === 'all') {
           html += '<tr class="wg-group-head' + (groupBy === 'plugin' ? ' wg-plugin-group-head' : '') + '" data-group="' + grp.cat + '">'
@@ -1549,16 +1810,12 @@
 
     function _buildTableRows(widgets, visState, rowCls, groupCat) {
       return widgets.map(function (w) {
-        var on = !!visState[w.id];
-        var pluginLabel = PLUGIN_LABELS[w.pluginId] || (w.pluginId ? w.pluginId.charAt(0).toUpperCase() + w.pluginId.slice(1) : '—');
-        var sizeLabel = w.type === 'grid' ? 'Full' : 'Mini';
-        var sizeCls = w.type === 'grid' ? 'wg-size-full' : 'wg-size-mini';
+        var on = !!visState[w.id];          var pluginLabel = PLUGIN_LABELS[w.pluginId] || (w.pluginId ? w.pluginId.charAt(0).toUpperCase() + w.pluginId.slice(1) : '—');
         return '<tr data-widget-id="' + w.id + '"' + (rowCls ? ' class="' + rowCls.trim() + '"' : '') + (groupCat ? ' data-group="' + groupCat + '"' : '') + '>'
           + '<td class="wg-td-icon" style="color:' + w.accent + '">' + w.icon + '</td>'
           + '<td class="wg-td-name">' + w.label + '</td>'
           + '<td><span style="font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600;">' + _escHtml(pluginLabel) + '</span></td>'
           + '<td><span class="wg-td-cat">' + (CAT_LABELS[w.category] || w.category) + '</span></td>'
-          + '<td><span class="wg-size-badge ' + sizeCls + '">' + sizeLabel + '</span></td>'
           + '<td>'
           + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + '" role="switch" aria-checked="' + on + '">'
           + '<span class="wg-card-toggle-dot"></span></button>'
@@ -1679,7 +1936,8 @@
           + '</div>'
           + '<div class="wg-preview-modal-hint" id="wg-pv-modal-hint"></div>'
           + '<div class="wg-preview-modal-footer">'
-          + '<button type="button" class="wg-preview-modal-close">Close</button>'
+          + '<button type="button" class="wg-preview-modal-btn wg-preview-modal-btn-full" id="wg-pv-btn-full">🔍 Open Full</button>'
+          + '<button type="button" class="wg-preview-modal-btn wg-preview-modal-btn-close" id="wg-pv-btn-close">Close</button>'
           + '</div>'
           + '</div>';
         document.body.appendChild(_previewOverlayEl);
@@ -1687,8 +1945,15 @@
         _previewOverlayEl.addEventListener('click', function (e) {
           if (e.target === _previewOverlayEl) _closePreviewModal();
         });
-        _previewOverlayEl.querySelector('.wg-preview-modal-close').addEventListener('click', function () {
+        _previewOverlayEl.querySelector('#wg-pv-btn-close').addEventListener('click', function () {
           _closePreviewModal();
+        });
+        _previewOverlayEl.querySelector('#wg-pv-btn-full').addEventListener('click', function () {
+          var wName = _previewOverlayEl._previewWidgetName;
+          if (wName && typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+            _closePreviewModal();
+            try { window.globalOpenWidgetFullPanel(wName); } catch (_) {}
+          }
         });
       }
       return _previewOverlayEl;
@@ -1853,6 +2118,16 @@
       if (icon) icon.style.color = widget.accent;
       if (icon) icon.textContent = widget.icon;
       if (title) title.textContent = widget.label;
+
+      // Convert slot ID ("slot-conditions") to widget name ("Conditions")
+      // so globalOpenWidgetFullPanel can resolve it.
+      var wName = widget.id;
+      if (wName && wName.indexOf('slot-') === 0) {
+        wName = wName.slice(5).split('-').map(function (seg) {
+          return seg.charAt(0).toUpperCase() + seg.slice(1);
+        }).join('');
+      }
+      if (_previewOverlayEl) _previewOverlayEl._previewWidgetName = wName;
 
       var pluginLabel = PLUGIN_LABELS[widget.pluginId] || (widget.pluginId ? widget.pluginId.charAt(0).toUpperCase() + widget.pluginId.slice(1) : 'Standalone');
       if (meta) meta.textContent = (CAT_LABELS[widget.category] || widget.category) + ' · ' + pluginLabel + ' · ' + widget.type;
@@ -2091,6 +2366,17 @@
           _render(container, opts);
         });
       });
+
+      // Filter clear button — resets to "All"
+      var clearFilter = container.querySelector('#wg-filter-clear');
+      if (clearFilter) {
+        clearFilter.addEventListener('click', function () {
+          opts.category = 'all';
+          _persistedCategory = 'all';
+          try { localStorage.setItem(CATEGORY_KEY, 'all'); } catch (_) { }
+          _render(container, opts);
+        });
+      }
 
       // Toggle switches — SOFT REFRESH (no full re-render)
       container.querySelectorAll('[data-toggle]').forEach(function (btn) {

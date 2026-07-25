@@ -341,6 +341,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-pitch" data-widget="Pitch" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
       <div id="slot-favourites-rotor" data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="cyan"></div>
       <div id="slot-discovery-rotor" data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
+      <div id="slot-support" data-widget="Support" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
       <div id="slot-sponsor" data-widget="Sponsor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="rose"></div>
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="amber"></div>
       <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
@@ -368,7 +369,7 @@ var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 's
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-mission-tips',
   'slot-trip-prep', 'slot-trip-quick',
   'slot-pitch',
-  'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-sponsor',
+  'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-support', 'slot-sponsor',
   'slot-achievements', 'slot-map', 'slot-user-location', 'slot-near-events'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
@@ -384,6 +385,7 @@ var WIDGET_PLUGIN_MAP = {
   'slot-history': 'history',
   'slot-favourites-rotor': 'locations',
   'slot-discovery-rotor': 'locations',
+  'slot-support': 'donate',
   'slot-sponsor': 'sponsorslideshow',
   'slot-achievements': 'lifetime',
   'slot-map': 'map',
@@ -403,6 +405,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'TripHistory': 'history',
   'FavouritesRotor': 'locations',
   'DiscoveryRotor': 'locations',
+  'Support': 'donate',
   'Sponsor': 'sponsorslideshow',
   'LunarPhase': 'lunar',
   'Pitch': 'pitch',
@@ -431,6 +434,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'Pitch': 'slot-pitch',
   'FavouritesRotor': 'slot-favourites-rotor',
   'DiscoveryRotor': 'slot-discovery-rotor',
+  'Support': 'slot-support',
   'Sponsor': 'slot-sponsor',
   'Achievements': 'slot-achievements',
   'Map': 'slot-map',

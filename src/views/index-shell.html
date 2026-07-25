@@ -190,10 +190,12 @@
        `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
   <script type="module">
   <?!= include('ApiKeyManager.mjs'); ?>
-  <?!= include('js/app-cache.mjs'); ?>
-  <?!= include('js/cached-rpc.mjs'); ?>
-  <?!= include('src/components/gearLogicActions.mjs'); ?>
-  <?!= include('src/services/GearLogicCore.mjs'); ?>
+   <?!= include('js/app-cache.mjs'); ?>
+   <?!= include('js/cached-rpc.mjs'); ?>
+   <?!= include('Utils/Cache.mjs'); ?>
+   <?!= include('src/components/gearLogicActions.mjs'); ?>
+   <?!= include('src/services/GearLogicCore.mjs'); ?>
+   <?!= include('src/services/WikiService.mjs'); ?>
   </script>
   <script>
   <?!= include('src/presenters/PluginsPresenter.js'); ?>
@@ -1223,9 +1225,10 @@
     <?!= include('src/views/widgets/FavouritesRotorWidget.mjs'); ?>
     <?!= include('src/views/widgets/DiscoveryRotorWidget.mjs'); ?>
     <?!= include('src/views/widgets/SponsorWidget.mjs'); ?>
+    <?!= include('src/views/widgets/SupportWidget.mjs'); ?>
     <?!= include('src/views/widgets/AchievementsWidget.mjs'); ?>
     <?!= include('src/views/widgets/MapWidget.mjs'); ?>
-    <?!= include('src/views/widgets/DashboardMapWidget.mjs'); ?>
+    <?!= include('src/views/widgets/MapWidget.mjs'); ?>
     <?!= include('src/views/widgets/InsightsWidget.mjs'); ?>
     <?!= include('src/views/widgets/ScoreWidget.mjs'); ?>
     <?!= include('src/views/widgets/TodayWidget.mjs'); ?>
