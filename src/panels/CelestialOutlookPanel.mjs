@@ -850,11 +850,14 @@ if (typeof window !== 'undefined') {
   //      AND InspectorSlot isn't yet live: add a DOMContentLoaded retry
   //      that calls _celTryRegister once the event fires.
   function _celPanelLoader() { return window.CelestialOutlookPanel; }
+  // P5.18 — _celTryRegister now returns a boolean so the P5.16 polling
+  // correctly clears itself the moment registration is attempted. See
+  // WidgetPanel.mjs#_wgTryRegister for the full rationale.
   function _celTryRegister() {
     if (window.globalRightInspector &&
         typeof window.globalRightInspector.registerIfReady === 'function') {
       window.globalRightInspector.registerIfReady('celestial', _celPanelLoader);
-      return;
+      return true;  // sync registration attempt made
     }
     if (typeof window !== 'undefined') {
       window.__pendingRegistrations = window.__pendingRegistrations || [];
@@ -868,7 +871,9 @@ if (typeof window !== 'undefined') {
       if (!_celExists) {
         window.__pendingRegistrations.push({ id: 'celestial', loader: _celPanelLoader });
       }
+      return true;  // queued OR already-queued → "I tried" success
     }
+    return false;  // no window → true failure (rare)
   }
   _celTryRegister();
   if (typeof document !== 'undefined') {

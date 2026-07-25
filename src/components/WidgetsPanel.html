@@ -1695,6 +1695,17 @@
      */
     function _render(container, opts) {
       opts = opts || {};
+      // P5.20 — Normalize opts.view + opts.category onto opts itself so
+      // _bindEvents (which reads `opts.view` and `opts.category` directly)
+      // never sees undefined regardless of how the caller invokes
+      // globalRenderWidgetGallery. Mirrors the pre-existing local-fallback
+      // chain (`var view = opts.view || _persistedView || 'grid'` +
+      // `var activeCat = opts.category || _persistedCategory || 'all'`),
+      // which becomes redundant after this normalization. Future callers
+      // don't have to pass defaults; calling `globalRenderWidgetGallery(c, {})`
+      // is now safe.
+      opts.view = opts.view || _persistedView || 'grid';
+      opts.category = opts.category || _persistedCategory || 'all';
       if (!container) return;
 
       var visState = _loadVis();
@@ -2828,7 +2839,14 @@
       // Grid/table toggle
       var viewToggle = container.querySelector('#wg-view-toggle');
       if (viewToggle) {
-        viewToggle.setAttribute('aria-pressed', view === 'table' ? 'true' : 'false');
+        // P5.20 — after `_render` normalizes `opts.view` to a non-empty value at
+        // its top, this `opts.view === 'table'` reference is safe. (Pre-P5.20
+        // bug: bare `view` identifier was declared only in `_render`'s scope,
+        // throwing `ReferenceError: view is not defined` whenever WidgetPanel
+        // called `globalRenderWidgetGallery(fullSlot, {})`. Fix landed in
+        // both WidgetsPanel.html#_render (normalization) and WidgetPanel.mjs
+        // (call-site opts are now `{ view: 'grid', category: 'all' }`).)
+        viewToggle.setAttribute('aria-pressed', opts.view === 'table' ? 'true' : 'false');
         viewToggle.addEventListener('click', function () {
           opts.view = opts.view === 'grid' ? 'table' : 'grid';
           _persistedView = opts.view;

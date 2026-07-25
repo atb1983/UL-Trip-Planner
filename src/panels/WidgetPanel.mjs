@@ -225,6 +225,18 @@ var WIDGET_PANEL_ID = 'widgets';
   }
 
   function mount(slotEl, props) {
+    if (typeof console !== 'undefined' && window.__tdDiagPanel === true) {
+      console.info('[WidgetPanel.mount] called', {
+        slotElExists: !!slotEl,
+        slotElTag: slotEl && slotEl.tagName,
+        slotElId: slotEl && slotEl.id,
+        slotElParentTag: slotEl && slotEl.parentNode && slotEl.parentNode.tagName,
+        slotElParentClass: slotEl && slotEl.parentNode && slotEl.parentNode.className,
+        catalogueLength: (window.__WIDGETS_CATALOGUE || []).length,
+        catalogueIsArray: Array.isArray(window.__WIDGETS_CATALOGUE),
+        renderGalleryFnExists: typeof window.globalRenderWidgetGallery === 'function'
+      });
+    }
     if (!slotEl) return;
     if (!props) props = {};
 
@@ -253,7 +265,10 @@ var WIDGET_PANEL_ID = 'widgets';
 
     var fullSlot = slotEl.querySelector('#widget-panel-full-body');
     if (fullSlot && typeof window.globalRenderWidgetGallery === 'function') {
-      window.globalRenderWidgetGallery(fullSlot, {});
+      // P5.20 — mirror DashboardView.mjs's call signature. Replaces the
+      // P5.18 try/catch band-aid after WidgetsPanel.html#_bindEvents's
+      // bare `view` reference was fixed (see ARCHITECTURE.md §11.1 P5.20).
+      window.globalRenderWidgetGallery(fullSlot, { view: 'grid', category: 'all' });
     }
   }
 
@@ -295,11 +310,18 @@ var WIDGET_PANEL_ID = 'widgets';
     //      AND InspectorSlot isn't yet live: add a DOMContentLoaded retry
     //      that calls _wgTryRegister once the event fires.
     function _wgPanelLoader() { return window.WidgetPanel; }
+    // P5.18 — _wgTryRegister now returns a boolean so the P5.16 polling
+    // correctly clears itself the moment registration succeeds (sync call,
+    // pending-queue push, OR already queued). Without this explicit return
+    // value, `if (_wgTryRegister())` was always falsy (the function ended
+    // with bare `return;` returning undefined) → the polling spun for 6s
+    // and emitted the spurious `[WidgetPanel] failed to register` warning
+    // AFTER the first sync registration had already succeeded.
     function _wgTryRegister() {
       if (window.globalRightInspector &&
           typeof window.globalRightInspector.registerIfReady === 'function') {
         window.globalRightInspector.registerIfReady('widgets', _wgPanelLoader);
-        return;
+        return true;  // sync registration attempt made (success or idempotent no-op)
       }
       if (typeof window !== 'undefined') {
         window.__pendingRegistrations = window.__pendingRegistrations || [];
@@ -313,7 +335,9 @@ var WIDGET_PANEL_ID = 'widgets';
         if (!_wgExists) {
           window.__pendingRegistrations.push({ id: 'widgets', loader: _wgPanelLoader });
         }
+        return true;  // either newly queued OR already queued → "I tried" success
       }
+      return false;  // no window → true failure (rare; only in test envs)
     }
     _wgTryRegister();
     if (typeof document !== 'undefined') {
