@@ -1640,7 +1640,7 @@
         + '<input type="text" class="wg-search" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
         + '</div>'
         + '<div class="wg-actions">'
-        + '<button type="button" class="wg-group-btn" id="wg-group-btn" title="Switch grouping">📂 Cat</button>'
+        + '<button type="button" class="wg-group-btn" id="wg-group-btn" title="Switch grouping">📂 Category</button>'
         + '<button type="button" class="wg-btn wg-btn-view" id="wg-view-toggle" title="' + (view === 'grid' ? 'Switch to table view' : 'Switch to grid view') + '">' + (view === 'grid' ? '☰' : '⊞') + '</button>'
         + '</div>'
         + '</div>'
@@ -1918,7 +1918,7 @@
         _previewOverlayEl.className = 'wg-preview-overlay';
         _previewOverlayEl.setAttribute('role', 'dialog');
         _previewOverlayEl.setAttribute('aria-label', 'Widget preview');
-        _previewOverlayEl.innerHTML = '<div class="wg-preview-modal">'
+        _previewOverlayEl.innerHTML = '<div class="wg-preview-modal" id="wg-preview-modal">'
           + '<div class="wg-preview-modal-header">'
           + '<div class="wg-preview-modal-icon" id="wg-pv-modal-icon"></div>'
           + '<div>'
@@ -1932,11 +1932,16 @@
           + '<div style="font-size:11px;color:var(--text-tertiary,#64748b);">Loading widget…</div>'
           + '</div>'
           + '<div class="wg-preview-dashboard-grid" id="wg-pv-grid" style="display:none;"></div>'
+          + '<div class="wg-pv-full-grid" id="wg-pv-full-grid"></div>'
           + '<div class="wg-pv-fallback" id="wg-pv-fallback" style="display:none;"></div>'
+          + '</div>'
+          + '<div class="wg-pv-size-toggle" id="wg-pv-size-toggle">'
+          + '<button type="button" class="wg-pv-size-btn active" data-size="compact">▢ Compact</button>'
+          + '<button type="button" class="wg-pv-size-btn" data-size="expanded">⛶ Expanded</button>'
+          + '<button type="button" class="wg-pv-size-btn" data-size="full">⬡ Full</button>'
           + '</div>'
           + '<div class="wg-preview-modal-hint" id="wg-pv-modal-hint"></div>'
           + '<div class="wg-preview-modal-footer">'
-          + '<button type="button" class="wg-preview-modal-btn wg-preview-modal-btn-full" id="wg-pv-btn-full">🔍 Open Full</button>'
           + '<button type="button" class="wg-preview-modal-btn wg-preview-modal-btn-close" id="wg-pv-btn-close">Close</button>'
           + '</div>'
           + '</div>';
@@ -1948,13 +1953,17 @@
         _previewOverlayEl.querySelector('#wg-pv-btn-close').addEventListener('click', function () {
           _closePreviewModal();
         });
-        _previewOverlayEl.querySelector('#wg-pv-btn-full').addEventListener('click', function () {
-          var wName = _previewOverlayEl._previewWidgetName;
-          if (wName && typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
-            _closePreviewModal();
-            try { window.globalOpenWidgetFullPanel(wName); } catch (_) {}
-          }
-        });
+        var toggleEl = _previewOverlayEl.querySelector('#wg-pv-size-toggle');
+        if (toggleEl) {
+          toggleEl.addEventListener('click', function (e) {
+            var btn = e.target.closest('.wg-pv-size-btn');
+            if (!btn) return;
+            if (btn.disabled) return;
+            toggleEl.querySelectorAll('.wg-pv-size-btn').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            _switchPreviewView(btn.getAttribute('data-size'));
+          });
+        }
       }
       return _previewOverlayEl;
     }
@@ -2020,6 +2029,132 @@
         }
       }
       _previewOriginalServices = {};
+    }
+
+    // ── Preview view-size switching ──────────────────────────────────
+
+    /** Track the currently mounted full widget name for cleanup. */
+    var _previewFullWidgetName = '';
+
+    /** Unmount the currently mounted full widget from the full-grid container. */
+    function _unmountFullWidget() {
+      if (!_previewFullWidgetName) return;
+      var fullGrid = document.getElementById('wg-pv-full-grid');
+      if (fullGrid) fullGrid.innerHTML = '';
+
+      // Unmount via WidgetRegistry or convention-based function
+      try {
+        var lifecycle = null;
+        if (typeof window.WidgetRegistry !== 'undefined' && typeof window.WidgetRegistry.get === 'function') {
+          lifecycle = window.WidgetRegistry.get(_previewFullWidgetName);
+        }
+        if (lifecycle && typeof lifecycle.unmount === 'function') {
+          lifecycle.unmount();
+        } else {
+          var unmountFn = window['unmount' + _previewFullWidgetName] || window['globalUnmount' + _previewFullWidgetName];
+          if (typeof unmountFn === 'function') unmountFn();
+        }
+      } catch (_) {}
+      _previewFullWidgetName = '';
+    }
+
+    /** Mount the full widget version into the full-grid container. */
+    function _mountFullWidget(widget) {
+      if (!widget) return;
+      var wName = _previewOverlayEl._previewWidgetName;
+      if (!wName) return;
+      var fullName = wName + 'Full';
+      var fullGrid = document.getElementById('wg-pv-full-grid');
+      if (!fullGrid) return;
+
+      _unmountFullWidget();
+
+      // Try WidgetRegistry first
+      var mountFn = null;
+      try {
+        if (typeof window.WidgetRegistry !== 'undefined' && typeof window.WidgetRegistry.get === 'function') {
+          var lifecycle = window.WidgetRegistry.get(fullName);
+          if (lifecycle && typeof lifecycle.mount === 'function') {
+            mountFn = lifecycle.mount;
+          }
+        }
+      } catch (_) {}
+
+      // Fallback: global mount function by convention
+      if (!mountFn) {
+        mountFn = window['mount' + fullName] || window['globalMount' + fullName + 'Widget'];
+      }
+
+      if (typeof mountFn === 'function') {
+        try {
+          fullGrid.innerHTML = '<div style="min-height:100px;"></div>';
+          mountFn(fullGrid.firstChild, { locale: detectLocale() });
+          _previewFullWidgetName = fullName;
+          fullGrid.classList.add('active');
+        } catch (err) {
+          fullGrid.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary,#64748b);font-size:12px;">⚠ Full widget render failed</div>';
+        }
+      } else {
+        fullGrid.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary,#64748b);font-size:12px;">Full version not available</div>';
+      }
+    }
+
+    /** Check whether a Full version exists for this widget. */
+    function _hasFullWidget(widget) {
+      if (!widget) return false;
+      var wName = '';
+      var id = widget.id;
+      if (id && id.indexOf('slot-') === 0) {
+        wName = id.slice(5).split('-').map(function (seg) { return seg.charAt(0).toUpperCase() + seg.slice(1); }).join('');
+      }
+      if (!wName) return false;
+      var fullName = wName + 'Full';
+
+      try {
+        if (typeof window.WidgetRegistry !== 'undefined' && typeof window.WidgetRegistry.get === 'function') {
+          var lifecycle = window.WidgetRegistry.get(fullName);
+          if (lifecycle && typeof lifecycle.mount === 'function') return true;
+        }
+      } catch (_) {}
+
+      var mountFn = window['mount' + fullName] || window['globalMount' + fullName + 'Widget'];
+      return typeof mountFn === 'function';
+    }
+
+    /** Switch the preview modal between compact, expanded, and full view. */
+    function _switchPreviewView(size) {
+      if (!_previewOverlayEl) return;
+
+      var modal = _previewOverlayEl.querySelector('#wg-preview-modal');
+      if (!modal) return;
+
+      var grid = document.getElementById('wg-pv-grid');
+      var fullGrid = document.getElementById('wg-pv-full-grid');
+      var widget = _previewOverlayEl._previewWidget;
+      var hint = document.getElementById('wg-pv-modal-hint');
+
+      // Remove all size classes from modal
+      modal.classList.remove('expanded', 'full');
+
+      if (size === 'compact' || size === 'expanded') {
+        // Unmount full if active, show compact
+        _unmountFullWidget();
+        if (fullGrid) fullGrid.classList.remove('active');
+        if (grid) { grid.style.display = ''; grid.style.pointerEvents = 'none'; grid.style.userSelect = 'none'; }
+
+        if (size === 'expanded') {
+          modal.classList.add('expanded');
+        }
+
+        if (hint) hint.textContent = 'Compact · Real widget mounted';
+      } else if (size === 'full') {
+        // Hide compact, mount full
+        if (grid) grid.style.display = 'none';
+        modal.classList.add('full');
+
+        _mountFullWidget(widget);
+        if (hint) hint.textContent = 'Full view · Interactive';
+      }
     }
 
     function _buildSlotElement(widgetId) {
