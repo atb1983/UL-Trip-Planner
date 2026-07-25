@@ -219,7 +219,7 @@
 
   {
     id: 'celestial',
-    tier: 'pro',
+    tier: 'basic',
     category: 'Astronomy',
     label: 'Celestial Outlook',
     icon: '🔭',

@@ -5,7 +5,7 @@
  *   - Outfit headings (font-weight: 800) & Inter body text
  *   - Glassmorphic widget cards with category gradient avatars
  *   - Mini stats: Active Widgets, Available Catalogue, Custom Placement Rules
- *   - Category filter chips (All, Weather & Astro 🌡️, Navigation 🗺️, Gear & Crew 🎒, Analytics 📊)
+ *   - Category filter chips (All, Weather 🌡️, Activity 🗺️, Gear & Crew 🎒, Trip 🧭, System ⚙️)
  *   - Active status indicators (🟢 Active / ⚪ Hidden)
  *   - Subpanel Inspector Overlay on Card Click (globalRightInspector.openSubPanel)
  *
@@ -24,44 +24,56 @@ var WIDGET_PANEL_ID = 'widgets';
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  var WIDGET_CATALOGUE = [
-    { id: 'w-conditions', emoji: '🌡️', name: 'Weather Conditions', category: 'Weather', type: 'grid', desc: 'Real-time hourly weather forecast, wind vector graphics & precipitation', active: true, bg: 'linear-gradient(135deg,rgba(6,182,212,0.25),rgba(59,130,246,0.1))', pluginId: 'weather' },
-    { id: 'w-celestial', emoji: '🔭', name: 'Celestial Outlook', category: 'Weather', type: 'grid', desc: 'Sun arc curve, moon phase calendar & meteor shower alerts', active: true, bg: 'linear-gradient(135deg,rgba(139,92,246,0.25),rgba(99,102,241,0.1))', pluginId: 'celestial' },
-    { id: 'w-weather-full', emoji: '☀️', name: 'Weather Outlook', category: 'Weather', type: 'floating', desc: 'Live local forecast with sunrise, sunset, humidity & UV index', active: true, bg: 'linear-gradient(135deg,rgba(59,130,246,0.25),rgba(6,182,212,0.1))', pluginId: 'weather' },
-    { id: 'w-lunar', emoji: '🌙', name: 'Lunar & Dark Sky', category: 'Weather', type: 'floating', desc: '30-day lunar illumination grid & dark-sky window calendar', active: false, bg: 'linear-gradient(135deg,rgba(167,139,250,0.25),rgba(139,92,246,0.1))', pluginId: 'lunar' },
-    { id: 'w-astro', emoji: '🪐', name: 'Nearest Astro Event', category: 'Weather', type: 'floating', desc: 'Next ISS pass, meteor showers, and dark sky stargazing windows', active: false, bg: 'linear-gradient(135deg,rgba(99,102,241,0.25),rgba(167,139,250,0.1))', pluginId: 'celestial' },
+  var WIDGET_CATALOGUE = [];
+  var _WIDGETS_MAP = {};
+  var _CAT_LABELS = {
+    'cond': 'Weather',
+    'activity': 'Activity',
+    'gear': 'Gear & Crew',
+    'trip': 'Trip',
+    'system': 'System'
+  };
 
-    { id: 'w-inspiration', emoji: '✨', name: 'Trail Inspiration', category: 'Navigation', type: 'grid', desc: 'Curated wilderness trail recommendations & GPX highlights', active: true, bg: 'linear-gradient(135deg,rgba(245,158,11,0.25),rgba(251,191,36,0.1))', pluginId: 'inspiration' },
-    { id: 'w-favourites', emoji: '⭐', name: 'Favourites Rotor', category: 'Navigation', type: 'grid', desc: 'Starred wilderness spots sorted dynamically by Haversine distance', active: true, bg: 'linear-gradient(135deg,rgba(16,185,129,0.25),rgba(5,150,105,0.1))', pluginId: 'locations' },
-    { id: 'w-discovery', emoji: '🧭', name: 'Discovery Rotor', category: 'Navigation', type: 'grid', desc: 'Nearest-first rotating showcase of saved locations with rich previews', active: true, bg: 'linear-gradient(135deg,rgba(245,158,11,0.25),rgba(234,88,12,0.1))', pluginId: 'locations' },
-    { id: 'w-map', emoji: '🗺️', name: 'Dashboard Map', category: 'Navigation', type: 'grid', desc: 'Interactive topographic map preview with route polyline', active: true, bg: 'linear-gradient(135deg,rgba(16,185,129,0.25),rgba(6,182,212,0.1))', pluginId: 'map' },
-    { id: 'w-fav-locations', emoji: '📍', name: 'Favourite Locations', category: 'Navigation', type: 'floating', desc: 'Quick access chips for starred locations with plan-trip shortcuts', active: false, bg: 'linear-gradient(135deg,rgba(6,182,212,0.25),rgba(16,185,129,0.1))', pluginId: 'locations' },
+  function _initCatalogue() {
+    var shared = (typeof window !== 'undefined' && window.__WIDGETS_CATALOGUE) ? window.__WIDGETS_CATALOGUE : [];
+    if (shared.length === 0) return;
+    WIDGET_CATALOGUE.length = 0;
+    _WIDGETS_MAP = {};
+    shared.forEach(function (w) {
+      _WIDGETS_MAP[w.id] = w;
+      var active = _computeActive(w.id, w.hideDefault);
+      WIDGET_CATALOGUE.push({
+        id: w.id,
+        emoji: w.icon,
+        name: w.label,
+        category: _CAT_LABELS[w.category] || w.category,
+        type: w.type,
+        desc: w.desc,
+        active: active,
+        bg: w.accent,
+        pluginId: w.pluginId || null
+      });
+    });
+  }
 
-    { id: 'w-stats', emoji: '📊', name: 'Lifetime Telemetry', category: 'Analytics', type: 'grid', desc: 'SVG distance trajectory line graph & elevation gain histogram', active: true, bg: 'linear-gradient(135deg,rgba(99,102,241,0.25),rgba(167,139,250,0.1))', pluginId: 'lifetime' },
-    { id: 'w-insights', emoji: '📈', name: 'Insights & Trends', category: 'Analytics', type: 'grid', desc: 'Pace metrics, gear efficiency ratios, and elevation gain analytics', active: true, bg: 'linear-gradient(135deg,rgba(167,139,250,0.25),rgba(99,102,241,0.1))', pluginId: 'insights' },
-    { id: 'w-debrief', emoji: '📝', name: 'Trip Debrief & Notes', category: 'Analytics', type: 'floating', desc: 'Post-trip log notes, photo attachments, and gear performance ratings', active: false, bg: 'linear-gradient(135deg,rgba(148,163,184,0.25),rgba(100,116,139,0.1))' },
-    { id: 'w-history', emoji: '📜', name: 'Trip History Timeline', category: 'Analytics', type: 'grid', desc: 'Chronological timeline of completed adventures with total stats', active: false, bg: 'linear-gradient(135deg,rgba(100,116,139,0.25),rgba(148,163,184,0.1))', pluginId: 'history' },
+  function _computeActive(widgetId, hideDefault) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return !hideDefault;
+      var raw = window.localStorage.getItem('td_widget_visibility');
+      var vis = raw ? JSON.parse(raw) : {};
+      if (vis.hasOwnProperty(widgetId)) return !!vis[widgetId];
+      var wPrefixed = 'w-' + widgetId;
+      if (vis.hasOwnProperty(wPrefixed)) return !!vis[wPrefixed];
+      return !hideDefault;
+    } catch (_) { return true; }
+  }
 
-    { id: 'w-crew', emoji: '👥', name: 'Crew Roster', category: 'Gear & Crew', type: 'grid', desc: 'Pack weight distribution progress bars per active explorer', active: true, bg: 'linear-gradient(135deg,rgba(6,182,212,0.25),rgba(16,185,129,0.1))', pluginId: 'adventureTeam' },
-    { id: 'w-gear', emoji: '🎒', name: 'Gear Closet Optimizer', category: 'Gear & Crew', type: 'grid', desc: 'Base weight vs worn weight donut chart & pie breakdowns', active: false, bg: 'linear-gradient(135deg,rgba(100,116,139,0.25),rgba(148,163,184,0.1))', pluginId: 'gearInventory' },
-    { id: 'w-checklist', emoji: '✅', name: 'Essential Gear Checklist', category: 'Gear & Crew', type: 'grid', desc: 'Interactive packing checklist with packed/ready progress tracking', active: true, bg: 'linear-gradient(135deg,rgba(16,185,129,0.25),rgba(5,150,105,0.1))', pluginId: 'gearInventory' },
-    { id: 'w-sponsor', emoji: '💎', name: 'Sponsored Gear', category: 'Gear & Crew', type: 'floating', desc: 'Curated ultralight gear showcase with weight comparisons & links', active: false, bg: 'linear-gradient(135deg,rgba(244,63,94,0.25),rgba(225,29,72,0.1))', pluginId: 'sponsorslideshow' },
-
-    { id: 'w-trip-prep', emoji: '🎒', name: 'Trip Prep Guide', category: 'Trip', type: 'grid', desc: 'Pre-trip checklist, water plan, and route readiness score', active: true, bg: 'linear-gradient(135deg,rgba(99,102,241,0.25),rgba(59,130,246,0.1))' },
-    { id: 'w-trip-quick', emoji: '⚡', name: 'Trip Quick Actions', category: 'Trip', type: 'grid', desc: 'One-tap actions: start navigation, log point, change route', active: true, bg: 'linear-gradient(135deg,rgba(16,185,129,0.25),rgba(6,182,212,0.1))' },
-    { id: 'w-summary', emoji: '🏁', name: 'Current Trip Summary', category: 'Trip', type: 'floating', desc: 'Trip distance, total ascent, duration, and pack weight at a glance', active: true, bg: 'linear-gradient(135deg,rgba(6,182,212,0.25),rgba(59,130,246,0.1))' },
-    { id: 'w-recent-activities', emoji: '⏱️', name: 'Recent Activities', category: 'Trip', type: 'floating', desc: 'Timeline of recent trail recordings and logged coordinates', active: false, bg: 'linear-gradient(135deg,rgba(245,158,11,0.25),rgba(234,88,12,0.1))' },
-
-    { id: 'w-tips', emoji: '💡', name: 'Mission Tips', category: 'System', type: 'grid', desc: 'Contextual ultralight advice based on weather & terrain conditions', active: true, bg: 'linear-gradient(135deg,rgba(20,184,166,0.25),rgba(13,148,136,0.1))', pluginId: 'tips' },
-    { id: 'w-suggestions', emoji: '💬', name: 'Smart Suggestions', category: 'System', type: 'floating', desc: 'Personalized recommendations derived from pack weight & history', active: false, bg: 'linear-gradient(135deg,rgba(148,163,184,0.25),rgba(100,116,139,0.1))' }
-  ];
-
-  // ── Load / Save visibility state ────────────────────────────────────────────
-  function _widgetIdToSlotId(widgetId) {
-    if (typeof widgetId === 'string' && widgetId.slice(0, 2) === 'w-') {
-      return 'slot-' + widgetId.slice(2);
-    }
-    return null;
+  // ── Load / Save visibility state ───────────────────────────────
+  function _visKeys(widgetId) {
+    var keys = [widgetId];
+    var wPrefixed = 'w-' + widgetId;
+    if (keys.indexOf(wPrefixed) === -1) keys.push(wPrefixed);
+    return keys;
   }
 
   function _initVisibilityFromStorage() {
@@ -71,12 +83,11 @@ var WIDGET_PANEL_ID = 'widgets';
         if (raw) {
           var vis = JSON.parse(raw) || {};
           WIDGET_CATALOGUE.forEach(function (w) {
-            if (vis.hasOwnProperty(w.id)) {
-              w.active = !!vis[w.id];
-            } else {
-              var slotId = _widgetIdToSlotId(w.id);
-              if (slotId && vis.hasOwnProperty(slotId)) {
-                w.active = !!vis[slotId];
+            var keys = _visKeys(w.id);
+            for (var i = 0; i < keys.length; i++) {
+              if (vis.hasOwnProperty(keys[i])) {
+                w.active = !!vis[keys[i]];
+                break;
               }
             }
           });
@@ -90,10 +101,9 @@ var WIDGET_PANEL_ID = 'widgets';
       if (typeof window !== 'undefined' && window.localStorage) {
         var vis = {};
         WIDGET_CATALOGUE.forEach(function (w) {
-          vis[w.id] = !!w.active;
-          var slotId = _widgetIdToSlotId(w.id);
-          if (slotId) {
-            vis[slotId] = !!w.active;
+          var keys = _visKeys(w.id);
+          for (var i = 0; i < keys.length; i++) {
+            vis[keys[i]] = !!w.active;
           }
         });
         window.localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
@@ -172,6 +182,7 @@ var WIDGET_PANEL_ID = 'widgets';
   }
 
   function _buildCondensedHtml(props) {
+    _initCatalogue();
     var enabledCat = _getEnabledCatalogue();
     var activeCount = enabledCat.filter(function(w){ return w.active; }).length;
     var totalCount = enabledCat.length;
@@ -263,8 +274,7 @@ var WIDGET_PANEL_ID = 'widgets';
     html += '<div id="wg-full-cat-chips" style="display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-bottom:16px;padding-bottom:4px;align-items:center;">'
       + '<button type="button" class="wg-cat-chip active" data-cat="All" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.15);color:var(--accent,#67e8f9);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">All (' + totalCount + ')</button>'
       + '<button type="button" class="wg-cat-chip" data-cat="Weather" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup);background:var(--surface,var(--card,rgba(255,255,255,0.03)));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">🌡️ Weather</button>'
-      + '<button type="button" class="wg-cat-chip" data-cat="Navigation" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup);background:var(--surface,var(--card,rgba(255,255,255,0.03)));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">🗺️ Navigation</button>'
-      + '<button type="button" class="wg-cat-chip" data-cat="Analytics" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup);background:var(--surface,var(--card,rgba(255,255,255,0.03)));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">📊 Analytics</button>'
+      + '<button type="button" class="wg-cat-chip" data-cat="Activity" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup);background:var(--surface,var(--card,rgba(255,255,255,0.03)));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">🗺️ Activity</button>'
       + '<button type="button" class="wg-cat-chip" data-cat="Gear & Crew" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup);background:var(--surface,var(--card,rgba(255,255,255,0.03)));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">🎒 Gear & Crew</button>'
       + '<button type="button" class="wg-cat-chip" data-cat="Trip" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup);background:var(--surface,var(--card,rgba(255,255,255,0.03)));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">🧭 Trip</button>'
       + '<button type="button" class="wg-cat-chip" data-cat="System" style="padding:5px 12px;border-radius:var(--radius-full,20px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup);background:var(--surface,var(--card,rgba(255,255,255,0.03)));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;flex:0 0 auto;width:auto;max-width:max-content;font-family:inherit;">⚙️ System</button>'
@@ -410,8 +420,6 @@ var WIDGET_PANEL_ID = 'widgets';
   function mount(slotEl, props) {
     if (!slotEl) return;
     if (!props) props = {};
-
-    _initVisibilityFromStorage();
 
     var html = _buildCondensedHtml(props) + _buildFullHtml(props);
     slotEl.innerHTML = html;

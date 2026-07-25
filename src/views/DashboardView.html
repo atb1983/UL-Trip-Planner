@@ -319,6 +319,14 @@
     color: var(--palette-cyan, #06b6d4);
   }
 
+  /* B10 — [hidden] override: .dashboard-chip sets display:inline-flex,
+     which overrides the UA's [hidden] { display:none }. Same fix as
+     .dashboard-qa-btn[hidden] above — re-assert hiding so chips that
+     aren't relevant to the current state stay invisible. */
+  .dashboard-chip[hidden] {
+    display: none !important;
+  }
+
   /* ── Widget zone (Focus + Everything else sections) ──────────────────
      Mirrors ActiveTripView's overview section pattern: two grids with
      section headers + count badges. Widgets move between focus and
