@@ -19,7 +19,7 @@
 (function () {
   'use strict';
 
-  var BADGE_META = {
+  var BADGE_META = (typeof window !== 'undefined' && window.__achBadgeMeta) || {
     'century_single':   { name: 'Century Single',     emoji: '🏔️', desc: 'Covered 100+ km in a single trip' },
     'elevation_beast':  { name: 'Elevation Beast',    emoji: '⛰️', desc: 'Gained over 2,000m elevation on a single trip' },
     'first_trip':       { name: 'First Steps',        emoji: '🥾', desc: 'Completed your first logged ultralight trip' },
@@ -40,7 +40,7 @@
     'legend':           { name: 'Legend',              emoji: '👑', desc: 'Earned all other achievements' }
   };
 
-  var THRESHOLDS = {
+  var THRESHOLDS = (typeof window !== 'undefined' && window.__achThresholds) || {
     'first_trip':      { type: 'trips', target: 1  },
     'pathfinder':      { type: 'trips', target: 5  },
     'ten_trips':       { type: 'trips', target: 10 },
@@ -169,7 +169,7 @@
         '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;padding:10px 12px;margin:0 0 10px;">' +
           '<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">' +
             '<span style="font-size:12px;">🔜</span>' +
-            '<span style="font-size:9px;font-weight:700;color:#fbbf24;text-transform:uppercase;letter-spacing:0.6px;">Next Achievement</span>' +
+            '<span style="font-size:9px;font-weight:700;color:var(--warning,#fbbf24);text-transform:uppercase;letter-spacing:0.6px;">' + _t('stats.panel.next.achievement') + '</span>' +
           '</div>' +
           '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(nearest.badge.name || nearest.badge.id) + '</div>' +
           '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin:1px 0 6px;">' + _esc(label) + '</div>' +
@@ -177,15 +177,15 @@
             '<div style="flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden;">' +
               '<div style="height:100%;width:' + pct + '%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#fbbf24);transition:width 0.4s ease;"></div>' +
             '</div>' +
-            '<span style="font-size:10px;font-weight:800;color:#fbbf24;font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + pct + '%</span>' +
+            '<span style="font-size:10px;font-weight:800;color:var(--warning,#fbbf24);font-family:\'Outfit\',sans-serif;font-variant-numeric:tabular-nums;">' + pct + '%</span>' +
           '</div>' +
         '</div>';
     } else if (stats.tripsCount === 0 && earnedCount === 0) {
       nearestHtml =
         '<div style="text-align:center;padding:8px 0 10px;">' +
           '<div style="font-size:28px;margin-bottom:6px;opacity:0.6;">🗺️</div>' +
-          '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">No achievements yet</div>' +
-          '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;">Log your first trip to start earning badges.</div>' +
+          '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">' + _t('stats.panel.no.achievements') + '</div>' +
+          '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;">' + _t('stats.panel.log.first') + '</div>' +
         '</div>';
     }
 
@@ -204,7 +204,7 @@
             '<span style="font-size:12px;">🏆</span>' +
             '<span style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _esc(tier) + ' Tier</span>' +
           '</div>' +
-          '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + earnedCount + ' of ' + totalCount + ' badges earned</div>' +
+          '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + earnedCount + ' of ' + totalCount + ' ' + _t('stats.panel.badges.earned') + '</div>' +
         '</div>' +
       '</div>';
 
@@ -219,7 +219,7 @@
       var borderColor = earned ? 'rgba(245,158,11,0.3)' : 'rgba(255,255,255,0.05)';
       var labelColor = earned ? 'var(--text-primary,#f8fafc)' : 'var(--text-tertiary,#64748b)';
       badgeGridHtml +=
-        '<div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:8px;background:' + bgColor + ';border:1px solid ' + borderColor + ';" title="' + _esc(b.name || b.id) + '">' +
+        '<div class="aw-badge-slot" role="button" tabindex="0" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:8px;background:' + bgColor + ';border:1px solid ' + borderColor + ';" title="' + _esc(b.name || b.id) + '">' +
           '<span style="font-size:18px;line-height:1;">' + emoji + '</span>' +
           '<span style="font-size:7.5px;font-weight:700;color:' + labelColor + ';text-align:center;text-transform:uppercase;letter-spacing:0.3px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc((b.name || b.id).substring(0, 12)) + '</span>' +
         '</div>';
@@ -232,7 +232,7 @@
         '<div class="w-h" style="padding-top:4px;">' +
           '<span class="w-emoji" aria-hidden="true" style="font-size:16px;">🏆</span>' +
           '<span class="w-title" id="achievements-widget-title">Achievements</span>' +
-          '<span class="w-meta" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:#fbbf24;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">' + earnedCount + '<span style="opacity:0.5;">/</span>' + totalCount + '</span>' +
+          '<span class="w-meta" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:var(--warning,#fbbf24);padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">' + earnedCount + '<span style="opacity:0.5;">/</span>' + totalCount + '</span>' +
         '</div>' +
         '<div class="widget-body" style="padding:2px 0 0;">' +
           nearestHtml +
@@ -241,7 +241,7 @@
             '<div style="flex:1;min-width:0;">' + badgeGridHtml + '</div>' +
           '</div>' +
           '<div style="margin-top:8px;padding:6px 0 2px;text-align:center;font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);letter-spacing:0.3px;border-top:1px solid rgba(255,255,255,0.04);">' +
-            'View all achievements <span style="font-size:7px;">↳</span>' +
+            '' + _t('stats.panel.view.all') + ' <span style="font-size:7px;">↳</span>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -269,6 +269,17 @@
     props = props || {};
     var locale = props.locale || detectLocale();
 
+    // Inject focus-visible + tooltip CSS once
+    if (!slotEl.querySelector('#aw-styles')) {
+      var awStyle = document.createElement('style');
+      awStyle.id = 'aw-styles';
+      awStyle.textContent =
+        '.aw-badge-slot:focus-visible, .aw-gallery-item:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; border-radius:6px; }' +
+        '.aw-chart-tooltip { position:fixed; pointer-events:none; padding:5px 9px; border-radius:6px; background:var(--glass-strong,rgba(7,10,19,0.92)); border:1px solid var(--border-mockup,rgba(255,255,255,0.10)); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); font-size:11px; font-weight:700; color:var(--text-primary,#f8fafc); white-space:nowrap; z-index:9999; opacity:0; transition:opacity 0.15s ease; }' +
+        '.aw-chart-tooltip.visible { opacity:1; }';
+      document.head.appendChild(awStyle);
+    }
+
     var data = {};
     if (props.data) {
       data = props.data;
@@ -280,6 +291,17 @@
 
     var html = buildHtml(data);
     slotEl.innerHTML = html;
+
+    // Wire "View all achievements" button
+    var viewAllBtn = slotEl.querySelector('.sp-view-all-btn');
+    if (viewAllBtn) {
+      viewAllBtn.addEventListener('click', function () {
+        if (typeof window !== 'undefined' && window.globalRightInspector &&
+            typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('stats');
+        }
+      });
+    }
   }
 
   function unmountAchievementsWidget(slotEl) {

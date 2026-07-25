@@ -1,5 +1,5 @@
 /**
- * AchievementsFullWidget.mjs — Extended Achievements inspector panel.
+ * ' + _t('stats.panel.achievements.title') + 'FullWidget.mjs — Extended ' + _t('stats.panel.achievements.title') + ' inspector panel.
  * Visual reskin with clean layout.
  */
 (function () {
@@ -25,6 +25,16 @@
     'year_round':       { name: 'Year-Round Hiker',    emoji: '📅', desc: 'Hiked in 4 or more distinct months of the year' },
     'legend':           { name: 'Legend',              emoji: '👑', desc: 'Earned all other achievements' }
   };
+
+  function _t(key) {
+    var dict = (typeof window !== 'undefined' && window.i18nDict) || {};
+    var entry = dict[key];
+    if (entry && typeof entry === 'object') {
+      var loc = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
+      return entry[loc] || entry.en || key;
+    }
+    return key;
+  }
 
   function _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -52,7 +62,7 @@
       var labelColor = b.earned ? 'var(--text-primary,#f8fafc)' : 'var(--text-tertiary,#64748b)';
 
       badgeGridHtml +=
-        '<div style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:8px;background:' + bgColor + ';border:1px solid ' + borderColor + ';" title="' + _esc(b.desc || b.name) + '">' +
+        '<div class="af-badge-slot" role="button" tabindex="0" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:8px;background:' + bgColor + ';border:1px solid ' + borderColor + ';" title="' + _esc(b.desc || b.name) + '">' +
           '<span style="font-size:20px;line-height:1;">' + emoji + '</span>' +
           '<span style="font-size:7.5px;font-weight:700;color:' + labelColor + ';text-align:center;text-transform:uppercase;letter-spacing:0.3px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc((b.name || b.id).substring(0, 14)) + '</span>' +
         '</div>';
@@ -65,8 +75,8 @@
     if (count === 0) {
       return '<div style="padding:40px 20px;text-align:center;">' +
         '<div style="font-size:40px;margin-bottom:10px;opacity:0.5;">🏆</div>' +
-        '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:16px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">No achievements yet</div>' +
-        '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.5;">Complete trips to earn badges and unlock achievements.</div>' +
+        '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:16px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">' + _t('stats.panel.no.achievements') + '</div>' +
+        '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.5;">' + _t('stats.panel.complete.trips') + '</div>' +
         '</div>';
     }
 
@@ -75,9 +85,9 @@
       '<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0;margin-bottom:10px;">' +
         '<div style="display:flex;align-items:center;gap:8px;">' +
           '<span style="font-size:16px;">🏆</span>' +
-          '<span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">Achievements</span>' +
+          '<span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);">' + _t('stats.panel.achievements.title') + '</span>' +
         '</div>' +
-        '<span style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:#fbbf24;padding:2px 10px;border-radius:999px;font-size:10px;font-weight:800;">' +
+        '<span style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:var(--warning,#fbbf24);padding:2px 10px;border-radius:999px;font-size:10px;font-weight:800;">' +
           '<span data-bind="at-insp-achievements-earned">' + earned + '</span><span style="opacity:0.5;">/</span><span data-bind="at-insp-achievements-total">' + totalCount + '</span>' +
         '</span>' +
       '</div>' +
@@ -90,22 +100,22 @@
           '</div>' +
         '</div>' +
         '<div style="flex:1;min-width:0;">' +
-          '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">Overall Progress</div>' +
-          '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;"><span data-bind="at-insp-achievements-pct">' + percent + '%</span> complete — ' + earned + ' of ' + totalCount + ' badges earned</div>' +
+          '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + _t('stats.panel.overall.progress') + '</div>' +
+          '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;"><span data-bind="at-insp-achievements-pct">' + percent + '%</span> ' + _t('stats.panel.complete') + ' — ' + earned + ' of ' + totalCount + ' badges earned</div>' +
         '</div>' +
       '</div>' +
       '<div style="padding:0 12px 16px;">' + badgeGridHtml + '</div>' +
     '</div>';
   }
 
-  function mountAchievementsFull(slotEl, props) {
+  function mount' + _t('stats.panel.achievements.title') + 'Full(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
 
     var badges = null;
     try {
-      if (typeof window !== 'undefined' && window.AchievementsService && typeof window.AchievementsService.list === 'function') {
-        badges = window.AchievementsService.list();
+      if (typeof window !== 'undefined' && window.' + _t('stats.panel.achievements.title') + 'Service && typeof window.' + _t('stats.panel.achievements.title') + 'Service.list === 'function') {
+        badges = window.' + _t('stats.panel.achievements.title') + 'Service.list();
       } else if (typeof window !== 'undefined' && window.AchievementRepository && typeof window.AchievementRepository.getAll === 'function') {
         badges = window.AchievementRepository.getAll();
       }
@@ -126,15 +136,15 @@
     slotEl.innerHTML = buildHtml(badges);
   }
 
-  function unmountAchievementsFull(slotEl) {
+  function unmount' + _t('stats.panel.achievements.title') + 'Full(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.mountAchievementsFull = mountAchievementsFull;
-    window.unmountAchievementsFull = unmountAchievementsFull;
+    window.mount' + _t('stats.panel.achievements.title') + 'Full = mount' + _t('stats.panel.achievements.title') + 'Full;
+    window.unmount' + _t('stats.panel.achievements.title') + 'Full = unmount' + _t('stats.panel.achievements.title') + 'Full;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('AchievementsFull', { mount: mountAchievementsFull, unmount: unmountAchievementsFull });
+      window.WidgetRegistry.register('' + _t('stats.panel.achievements.title') + 'Full', { mount: mount' + _t('stats.panel.achievements.title') + 'Full, unmount: unmount' + _t('stats.panel.achievements.title') + 'Full });
     }
   }
 })();

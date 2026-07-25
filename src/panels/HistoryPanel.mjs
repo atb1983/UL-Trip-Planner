@@ -263,14 +263,34 @@ function _historyPanelBuildBodyHtml(props) {
     + '</div>';
 
   // ── Full-only view (expanded sheet) ──
-  html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">'
-    + (!hasTrips ? '<div style="text-align:center;padding:48px 20px;">'
+  if (!hasTrips) {
+    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">'
+      + '<div style="text-align:center;padding:48px 20px;">'
       + '<div style="font-size:56px;margin-bottom:14px;opacity:0.5;">🥾</div>'
       + '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:17px;color:var(--text-primary,#f8fafc);margin-bottom:8px;">No trips yet</div>'
       + '<div style="font-size:13px;color:var(--text-secondary,#94a3b8);line-height:1.5;max-width:320px;margin:0 auto;">Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.</div>'
-      + '</div>' : '');
-
-  // Single-Row Controls Toolbar (Search, View Mode & Export CSV on 1 row)
+      + '</div>'
+      + '</div>';
+  } else {
+    html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">'
+    // ── Hero banner ──────────────────────────────────────────────
+    html += '<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;padding:16px 18px;background:radial-gradient(ellipse 120% 70% at 0% 50%,rgba(6,182,212,0.06) 0%,transparent 70%),var(--glass,rgba(15,23,42,0.5));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-left:3px solid var(--accent,#06b6d4);border-radius:var(--radius,12px);">'
+    + '<div style="display:flex;align-items:center;gap:10px;">'
+    +   '<div style="width:36px;height:36px;border-radius:var(--radius-sm,8px);display:flex;align-items:center;justify-content:center;font-size:18px;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.2);flex-shrink:0;">📚</div>'
+    +   '<div>'
+    +     '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);letter-spacing:0.2px;">Trip History</div>'
+    +     '<div style="font-size:11.5px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Your adventure log — every step tracked</div>'
+    +   '</div>'
+    + '</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);">'
+    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums;">' + stats.trips + '</span> trips</span>'
+    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums;">' + stats.km + '</span> km</span>'
+    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--warning,#f59e0b);font-variant-numeric:tabular-nums;">' + (stats.elevation / 1000).toFixed(1) + 'k</span> elev</span>'
+    +   '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.05);font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);"><span style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--success,#10b981);font-variant-numeric:tabular-nums;">' + stats.hours + '</span> hrs</span>'
+    + '</div>'
+    + '</div>'
+    + '\n'
+    // Single-Row Controls Toolbar (Search, View Mode & Export CSV on 1 row)
   html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;">'
     +   '<div style="position:relative;flex:1;min-width:180px;">'
     +     '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
@@ -281,14 +301,6 @@ function _historyPanelBuildBodyHtml(props) {
     +     '<button type="button" class="btn hist-view-btn" id="hist-btn-table" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;font-family:inherit;">📋 Log Table</button>'
     
     +   '</div>'
-    + '</div>';
-
-  // Lifetime stat tiles
-  html += '<div class="history-stats" role="group" aria-label="Lifetime stats summary" style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">'
-    + '<div class="stat-tile" style="flex:1;min-width:90px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + stats.trips + '</div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Total Trips</div></div>'
-    + '<div class="stat-tile" style="flex:1;min-width:90px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--accent,#06b6d4);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + stats.km + '<span style="font-size:12px;color:var(--text-secondary,#94a3b8);"> km</span></div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Distance</div></div>'
-    + '<div class="stat-tile" style="flex:1;min-width:90px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--warning,#f59e0b);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + (stats.elevation / 1000).toFixed(1) + '<span style="font-size:12px;color:var(--text-secondary,#94a3b8);"> km</span></div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Elevation</div></div>'
-    + '<div class="stat-tile" style="flex:1;min-width:90px;background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,10px);padding:12px 14px;"><div style="font-size:20px;font-weight:800;color:var(--success,#10b981);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + stats.hours + '<span style="font-size:12px;color:var(--text-secondary,#94a3b8);"> hrs</span></div><div style="font-size:11px;color:var(--text-secondary,#94a3b8);">Time Out</div></div>'
     + '</div>';
 
   // Horizontal Year filter chips (Placed horizontally without wrapping, max-width max-content)
@@ -349,6 +361,7 @@ function _historyPanelBuildBodyHtml(props) {
   html += '</tbody></table></div>';
 
   html += '</div>';
+  }
   return html;
 }
 
