@@ -74,15 +74,13 @@
   WR.registerMeta('TripPrep', {
     label: 'Trip Prep', icon: '🗺️', accent: '#6366f1',
     category: 'activity', type: 'grid',
-    desc: 'Pre-trip checklist, packing summary, and route overview.',
-    hideDefault: true
+    desc: 'Pre-trip checklist, packing summary, and route overview.'
   });
 
   WR.registerMeta('TripQuick', {
     label: 'Trip Quick', icon: '⚡', accent: '#059669',
     category: 'activity', type: 'grid',
-    desc: 'One-tap actions: plan, navigate, log — always at hand.',
-    hideDefault: true
+    desc: 'One-tap actions: plan, navigate, log — always at hand.'
   });
 
   WR.registerMeta('FavouritesRotor', {

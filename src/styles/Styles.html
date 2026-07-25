@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-23T15:42:43.554Z
+  Generated: 2026-07-25T07:59:20.303Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -3577,8 +3577,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     background: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%);
     border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: var(--radius-lg, 16px);
-    /* D3: reduced from 16px 18px → 14px 16px */
-    padding: 14px 16px;
+    padding: 16px 18px;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -3609,28 +3608,25 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 /* ── Accent tint classes — data-driven via [data-widget-tint] attribute
      (set from plugin-surfaces.json5 widget entries). Also includes the
      original border-left accent + background wash for backward compat. ──── */
-[data-widget-tint="blue"]       { --widget-accent: rgba(59,130,246,0.7); border-left: 3px solid #3b82f6; background: rgba(59,130,246,0.06); }
-[data-widget-tint="green"]      { --widget-accent: rgba(16,185,129,0.7); border-left: 3px solid #10b981; background: rgba(16,185,129,0.06); }
-[data-widget-tint="purple"]     { --widget-accent: rgba(167,139,250,0.7); border-left: 3px solid #a78bfa; background: rgba(167,139,250,0.06); }
-[data-widget-tint="amber"]      { --widget-accent: rgba(245,158,11,0.7); border-left: 3px solid #f59e0b; background: rgba(245,158,11,0.06); }
-[data-widget-tint="teal"]       { --widget-accent: rgba(20,184,166,0.7); border-left: 3px solid #14b8a6; background: rgba(20,184,166,0.06); }
-[data-widget-tint="slate"]      { --widget-accent: rgba(100,116,139,0.7); border-left: 3px solid #64748b; background: rgba(100,116,139,0.06); }
-[data-widget-tint="indigo"]     { --widget-accent: rgba(99,102,241,0.7); border-left: 3px solid #6366f1; background: rgba(99,102,241,0.06); }
-[data-widget-tint="emerald"]    { --widget-accent: rgba(5,150,105,0.7); border-left: 3px solid #059669; background: rgba(5,150,105,0.06); }
-[data-widget-tint="cyan"]       { --widget-accent: rgba(6,182,212,0.7); border-left: 3px solid #06b6d4; background: rgba(6,182,212,0.06); }
-[data-widget-tint="rose"]       { --widget-accent: rgba(244,63,94,0.7); border-left: 3px solid #f43f5e; background: rgba(244,63,94,0.06); }
+[data-widget-tint="blue"]       { --widget-accent: rgba(59,130,246,0.7); background: rgba(59,130,246,0.06); }
+[data-widget-tint="green"]      { --widget-accent: rgba(16,185,129,0.7); background: rgba(16,185,129,0.06); }
+[data-widget-tint="purple"]     { --widget-accent: rgba(167,139,250,0.7); background: rgba(167,139,250,0.06); }
+[data-widget-tint="amber"]      { --widget-accent: rgba(245,158,11,0.7); background: rgba(245,158,11,0.06); }
+[data-widget-tint="teal"]       { --widget-accent: rgba(20,184,166,0.7); background: rgba(20,184,166,0.06); }
+[data-widget-tint="slate"]      { --widget-accent: rgba(100,116,139,0.7); background: rgba(100,116,139,0.06); }
+[data-widget-tint="indigo"]     { --widget-accent: rgba(99,102,241,0.7); background: rgba(99,102,241,0.06); }
+[data-widget-tint="emerald"]    { --widget-accent: rgba(5,150,105,0.7); background: rgba(5,150,105,0.06); }
+[data-widget-tint="cyan"]       { --widget-accent: rgba(6,182,212,0.7); background: rgba(6,182,212,0.06); }
+[data-widget-tint="rose"]       { --widget-accent: rgba(244,63,94,0.7); background: rgba(244,63,94,0.06); }
 
 /* ── Header row (emoji + title + meta badge + separator) ────── */
 .widget .w-h {
     display: flex;
     align-items: center;
-    /* D3: reduced from 8px → 6px */
-    gap: 6px;
-    /* D3: reduced from 10px → 8px */
-    padding-bottom: 8px;
+    gap: 8px;
+    padding-bottom: 10px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    /* D3: reduced from 12px → 10px */
-    margin-bottom: 10px;
+    margin-bottom: 12px;
 }
 
 .widget .w-h .w-emoji {
@@ -3721,6 +3717,17 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     opacity: 0.6;
     cursor: progress;
     transform: none;
+}
+
+/* Standalone action bar — direct child of .widget (column flex layout).
+   Used when action buttons live BELOW the header row (not inside .w-h)
+   so the header stays compact. */
+.widget > .widget-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 8px;
+    padding: 0;
+    align-self: stretch;
 }
 
 /* ── Collapse preview — survives mini state ──────────────────── */

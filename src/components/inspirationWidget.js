@@ -1005,11 +1005,11 @@
       console.log(`> [INSPIRATION] Cache miss/stale. Fetching: Favs=${fetchFavs}, Astro=${fetchAstro}, Nearby=${fetchNearby}`);
 
       // Placeholder UI while loading — with a safety timeout to prevent permanent stuck state
-      inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-top-color:var(--accent);"></div><div style="font-size:10px; color:#555; font-weight:800; margin-top:8px; letter-spacing:1px;">GENERATING IDEAS...</div></div>`;
+      if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div class="spinner-ring" style="width:24px;height:24px;border-top-color:var(--accent);"></div><div style="font-size:10px; color:#555; font-weight:800; margin-top:8px; letter-spacing:1px;">GENERATING IDEAS...</div></div>`;
 
       // Safety timeout: clear loading state after 15s if RPC never returns
       const loadTimeout = setTimeout(() => {
-        inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Could not generate ideas.<br>Please try refreshing.</div></div>`;
+        if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Could not generate ideas.<br>Please try refreshing.</div></div>`;
       }, 15000);
 
       // Make a single RPC call to fetch only the necessary data
@@ -1039,7 +1039,7 @@
         })
         .catch(() => {
           clearTimeout(loadTimeout);
-          inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
+          if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px; text-align:center; line-height:1.4;">Server error.<br>Please try refreshing.</div></div>`;
         });
     }
   };

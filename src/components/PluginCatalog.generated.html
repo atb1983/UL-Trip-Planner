@@ -6,7 +6,7 @@
  *   <?!= include('PluginCatalog.generated') ?>
  */
 const pluginList = [
-    { id: "system", label: "System Core", icon: "🔧", desc: "Core application features — always active.", isCard: false, tier: "system", location: "system", category: "System", surfaces: {"sidebar":[{"mode":"dashboard","tab":"widgets","label":"Widgets"}],"widget":[{"slot":"slot-trip-prep","span":1,"tint":"indigo","label":"Trip Prep","focus":["active"]},{"slot":"slot-trip-quick","span":1,"tint":"emerald","label":"Trip Quick","focus":["active"]}],"active":[{"panel":"timer","atRef":"AT-28","dataPanelName":"timer"},{"panel":"debrief","atRef":"AT-29","dataPanelName":"debrief"},{"panel":"score","atRef":"AT-24","dataPanelName":"score"},{"panel":"today","atRef":"AT-26","dataPanelName":"today"}],"designer":[{"slot":".td-inspector","label":"Trip Designer context summary"}],"inspector":[],"badge":[]} },
+    { id: "system", label: "System Core", icon: "🔧", desc: "Core application features — always active.", isCard: false, tier: "system", location: "system", category: "System", surfaces: {"sidebar":[{"mode":"dashboard","tab":"widgets","label":"Widgets"}],"widget":[{"slot":"slot-trip-prep","span":1,"tint":"indigo","label":"Trip Prep","focus":["first-time","returning","active"]},{"slot":"slot-trip-quick","span":1,"tint":"emerald","label":"Trip Quick","focus":["first-time","returning","active"]}],"active":[{"panel":"timer","atRef":"AT-28","dataPanelName":"timer"},{"panel":"debrief","atRef":"AT-29","dataPanelName":"debrief"},{"panel":"score","atRef":"AT-24","dataPanelName":"score"},{"panel":"today","atRef":"AT-26","dataPanelName":"today"}],"designer":[{"slot":".td-inspector","label":"Trip Designer context summary"}],"inspector":[],"badge":[]} },
     { id: "statusBar", label: "Status Bar", icon: "📶", desc: "System status indicators for location, connection, and network quality.", isCard: false, tier: "system", location: "system", category: "System", surfaces: {"sidebar":[],"widget":[],"active":[],"designer":[],"inspector":[],"badge":[]} },
     { id: "ultralight", label: "Ultralight Loadout Toggle", icon: "🪶", desc: "Show the Comfort / Ultralight loadout toggle on the Gear tab.", isCard: false, tier: "system", location: "system", category: "System", surfaces: {"sidebar":[],"widget":[],"active":[],"designer":[],"inspector":[],"badge":[]} },
     { id: "weather", label: "Detailed Forecast", shortLabel: "Weather", icon: "🌤️", desc: "Hourly atmospheric conditions, solar data, and wind tracking.", isCard: true, tier: "basic", location: "plugin", category: "Meteorology", surfaces: {"sidebar":[{"mode":"deployed","tab":"weather","label":"Weather Detail"}],"widget":[{"slot":"slot-conditions","span":1,"tint":"blue","label":"Conditions","focus":["first-time","returning","active"]}],"active":[{"panel":"weather","atRef":"AT-23","dataPanelName":"weather"}],"designer":[],"inspector":[],"badge":[]} },
@@ -52,8 +52,8 @@ const WIDGET_FOCUS_MAP = {
   "slot-near-events": ["first-time","returning","active"],
   "slot-pitch": ["active"],
   "slot-skyline": ["active"],
-  "slot-trip-prep": ["active"],
-  "slot-trip-quick": ["active"],
+  "slot-trip-prep": ["first-time","returning","active"],
+  "slot-trip-quick": ["first-time","returning","active"],
   "slot-user-location": ["active"]
 };
 window.WIDGET_FOCUS_MAP = WIDGET_FOCUS_MAP;
