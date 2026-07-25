@@ -65,7 +65,8 @@
 
   .wg-search {
     width: 100%;
-    padding: 12px 44px 12px 38px;
+    height: 36px;
+    padding: 0 44px 0 38px;
     background: var(--surface, rgba(0, 0, 0, 0.35));
     border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
     border-radius: var(--radius, 12px);
@@ -165,6 +166,7 @@
 
   /* ── Group-by toggle button ───────────────────────────────────── */
   .wg-group-btn {
+    width: auto;
     height: 36px;
     padding: 0 12px;
     border-radius: var(--radius-sm, 8px);
@@ -248,9 +250,10 @@
   }
 
   .wg-cat-chip {
-    padding: 7px 16px;
+    width: auto;
+    padding: 7px 14px;
     border-radius: var(--radius-full, 20px);
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 600;
     font-family: inherit;
     cursor: pointer;
@@ -366,7 +369,7 @@
   .wg-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
+    gap: 20px;
   }
 
   @media (max-width: 900px) {
@@ -384,6 +387,7 @@
   .wg-card {
     background: var(--glass, rgba(15, 23, 42, 0.55));
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: var(--radius, 12px);
     padding: 18px;
     position: relative;
@@ -1034,28 +1038,15 @@
   /* Dashboard-like widget slot inside preview modal */
   .wg-preview-dashboard-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-auto-flow: dense;
+    grid-template-columns: 1fr;
     gap: 12px;
     padding: 8px 4px 12px;
-  }
-
-  .wg-preview-dashboard-grid .grid-span-1 {
-    grid-column: span 1;
-  }
-
-  .wg-preview-dashboard-grid .grid-span-2 {
-    grid-column: span 2;
+    pointer-events: none;
+    user-select: none;
   }
 
   .wg-preview-slot {
-    min-height: 80px;
-  }
-
-  @media (max-width: 1180px) {
-    .wg-preview-dashboard-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
+    min-height: 60px;
   }
 
   /* ── Plugin group header (I2 / I7) ────────────────────────────── */
@@ -1775,8 +1766,7 @@
       var dummyProps = _WIDGET_DUMMY_PROPS[widgetId] || {};
       var slot = document.createElement('div');
       slot.id = 'pv-slot-' + widgetId;
-      slot.className = 'wg-preview-slot grid-span-1';
-      if (widgetId === 'slot-inspiration') slot.className = 'wg-preview-slot grid-span-2';
+      slot.className = 'wg-preview-slot';
       slot.setAttribute('data-widget', widgetName);
       slot.setAttribute('data-widget-cat', 'preview');
       slot.setAttribute('data-widget-tint', 'blue');
