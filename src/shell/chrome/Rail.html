@@ -16,7 +16,10 @@
   inline rgba() literals (P0.2 alpha-tier system in use).
 -->
 <style>
-  /* Container — vertical column in the 56px grid cell (Shell.html). */
+  /* Container — vertical column in the 56px grid cell (Shell.html).
+     NO overflow-y here — scrolling is handled internally by the
+     .rail-tablist-scroll section so Dashboard (top) and Preferences
+     (bottom) stay always visible without scrolling the entire rail. */
   #shell-rail {
     display: flex !important;
     flex-direction: column !important;
@@ -28,14 +31,14 @@
     border-right: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
     color: var(--palette-fg, #f8fafc) !important;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
+    overflow: hidden !important;
     box-sizing: border-box !important;
   }
 
-  /* Inner wrapper — flex-grows to fill #shell-rail height so the
-     bottom-pinned section (Preferences) gets pushed to the bottom via
-     margin-top:auto on .rail-bottom-pinned. */
+  /* Inner wrapper — flex-grows to fill #shell-rail height. The
+     bottom-pinned section uses margin-top:auto to push Preferences
+     to the bottom. The middle scrollable section uses flex:0 1 auto
+     (doesn't grow) so auto margins have free space to push against. */
   #shell-rail .rail-inner {
     display: flex !important;
     flex-direction: column !important;
@@ -109,6 +112,7 @@
      Revert .rail-tablist flex so the tablist doesn't stretch to fill
      space — the rail's overflow-y: auto handles scrolling. */
   @media (max-width: 480px) {
+    /* On mobile, the whole rail scrolls (overrides the base overflow:hidden) */
     #shell-rail {
       overflow-y: auto !important;
     }
@@ -117,6 +121,13 @@
       min-height: auto !important;
     }
     #shell-rail .rail-tablist > li {
+      flex: 0 0 auto !important;
+    }
+    #shell-rail .rail-tablist-scroll {
+      flex: 0 1 auto !important;
+      overflow: visible !important;
+    }
+    #shell-rail .rail-tablist-scroll > li {
       flex: 0 0 auto !important;
     }
     #shell-rail .rail-tab {
@@ -185,12 +196,43 @@
     pointer-events: none;
   }
 
-  /* Bottom-pinned group (Preferences + separator) — pushed to the rail
-     bottom via margin-top:auto on the wrapper. The rail-inner is a flex
-     column, so this keeps Preferences visible regardless of how many
-     dynamic plugin tabs are above it. */
+  /* Pinned-top section (Dashboard + its separator) — always visible at
+     the top of the rail. flex: 0 0 auto so it never grows or shrinks.
+     Separated from the scrollable middle section so Dashboard stays
+     pinned regardless of how many dynamic plugin tabs are below. */
+  #shell-rail .rail-pinned-top {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+  }
+
+  /* Scrollable middle section (dynamic plugin tabs) — flex: 1 1 auto
+     fills the gap between pinned-top and pinned-bottom. overflow-y:
+     auto shows a scrollbar when tabs exceed the available height.
+     min-height: 0 allows the flex item to shrink below its content
+     height when space is constrained. */
+  #shell-rail .rail-tablist-scroll {
+    overflow-y: auto !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Tabs inside the scrollable section use their natural 44px height
+     instead of flex-stretching to fill space. This keeps each tab
+     compact and the scrollbar only appears when tabs exceed the
+     available height. */
+  #shell-rail .rail-tablist-scroll > li {
+    flex: 0 0 auto !important;
+    max-height: none !important;
+  }
+
+  /* Bottom-pinned group (Preferences + separator) — stays at the rail
+     bottom via flex: 0 0 auto (never grows or shrinks). The scrollable
+     middle section with flex: 1 1 auto fills the gap between pinned-top
+     and pinned-bottom, keeping Preferences at the bottom regardless of
+     how many dynamic plugin tabs are above it. */
   #shell-rail .rail-bottom-pinned {
-    margin-top: auto !important;
+    flex: 0 0 auto !important;
   }
 
   /* Mode-dependent accent override is inherited from #shell.shell-mode-*

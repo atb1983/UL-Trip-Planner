@@ -19,7 +19,6 @@
 
   State persisted to localStorage:
     td_widget_visibility  — { widgetId: true|false }
-    td_widget_placement   — { widgetId: 'always'|'trip'|'no-trip'|'workspace' }
 
   Included by src/views/index-shell.html via:
     <?!= include('src/components/WidgetsPanel'); ?>
@@ -378,48 +377,6 @@
     color: var(--accent, #06b6d4);
   }
 
-  /* ── Trip-state selector ───────────────────────────────────────── */
-  .wg-placement {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.04);
-  }
-
-  .wg-place-opt {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 5px 2px;
-    border-radius: 6px;
-    text-align: center;
-    font-size: 9px;
-    font-weight: 600;
-    cursor: pointer;
-    font-family: inherit;
-    border: 1px solid transparent;
-    background: rgba(255, 255, 255, 0.02);
-    color: var(--text-tertiary, #64748b);
-    transition: all 0.15s;
-    white-space: nowrap;
-    line-height: 1.2;
-    vertical-align: middle;
-  }
-
-  .wg-place-opt:hover {
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-secondary, #94a3b8);
-  }
-
-  .wg-place-opt.wg-place-active {
-    background: rgba(6, 182, 212, 0.12);
-    border-color: rgba(6, 182, 212, 0.3);
-    color: #67e8f9;
-  }
-
   /* ── Table view ────────────────────────────────────────────────── */
   .wg-table {
     width: 100%;
@@ -536,19 +493,6 @@
   .wg-table .wg-size-badge {
     display: inline-flex;
     align-items: center;
-    vertical-align: middle;
-  }
-
-  .wg-table .wg-placement {
-    display: inline-flex;
-    align-items: center;
-    vertical-align: middle;
-  }
-
-  .wg-table .wg-place-opt {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     vertical-align: middle;
   }
 
@@ -940,7 +884,6 @@
     'use strict';
 
     var VIS_KEY = 'td_widget_visibility';
-    var PLACE_KEY = 'td_widget_placement';
 
     // ── Unified widget catalogue ─────────────────────────────────────
     // NOTE: Some dashboard widgets have multiple data-widget-cat values
@@ -1006,39 +949,8 @@
       return state;
     }
 
-    /** Load placement from localStorage with widget defaults. New format:
-     *  { dashboard: true, workspace: false }. Old string format ('always',
-     *  'trip', etc.) is migrated on read. */
-    function _loadPlace() {
-      var state = {};
-      try { var raw = localStorage.getItem(PLACE_KEY); if (raw) state = JSON.parse(raw); } catch (_) { }
-      WIDGETS.forEach(function (w) {
-        if (!(w.id in state)) {
-          state[w.id] = { dashboard: true, workspace: false };
-        } else {
-          // Migrate old string format → new object format.
-          var v = state[w.id];
-          if (typeof v === 'string') {
-            state[w.id] = _migratePlace(v);
-          }
-        }
-      });
-      return state;
-    }
-
-    /** Migrate old placement string → { dashboard, workspace }. */
-    function _migratePlace(old) {
-      if (old === 'trip' || old === 'workspace') return { dashboard: false, workspace: true };
-      if (old === 'no-trip') return { dashboard: true, workspace: false };
-      // 'always' or unknown → default
-      return { dashboard: true, workspace: false };
-    }
-
     function _saveVis(state) {
       try { localStorage.setItem(VIS_KEY, JSON.stringify(state)); } catch (_) { }
-    }
-    function _savePlace(state) {
-      try { localStorage.setItem(PLACE_KEY, JSON.stringify(state)); } catch (_) { }
     }
 
     // ── Soft-refresh helpers (DOM-only updates, no full re-render) ──
@@ -1079,32 +991,6 @@
           window.globalArrangeDashboardWidgets();
         }
       } catch (_) { /* best-effort */ }
-    }
-
-    /** Change placement for one widget — toggle dashboard or workspace. */
-    function _softPlace(container, widgetId, field) {
-      var place = _loadPlace();
-      if (!place[widgetId] || typeof place[widgetId] !== 'object') {
-        place[widgetId] = { dashboard: true, workspace: false };
-      }
-      place[widgetId][field] = !place[widgetId][field];
-      _savePlace(place);
-
-      // Update all placement checkbox groups for this widget
-      var groups = container.querySelectorAll('[data-placement-group="' + widgetId + '"]');
-      for (var g = 0; g < groups.length; g++) {
-        var opts = groups[g].querySelectorAll('.wg-place-opt[data-place="' + field + '"]');
-        for (var o = 0; o < opts.length; o++) {
-          var opt = opts[o];
-          if (place[widgetId][field]) {
-            opt.classList.add('wg-place-active');
-          } else {
-            opt.classList.remove('wg-place-active');
-          }
-        }
-      }
-
-      _showSavedBadge(container);
     }
 
     /** Show a "✓ Saved" badge that auto-fades after 1.5s. */
@@ -1220,7 +1106,6 @@
       if (!container) return;
 
       var visState = _loadVis();
-      var placeState = _loadPlace();
       var filter = (opts.filter || '').toLowerCase();
       var view = opts.view || _persistedView || 'grid';
       var activeCat = opts.category || _persistedCategory || 'all';
@@ -1253,9 +1138,9 @@
       if (filtered.length === 0) {
         itemsHtml = _buildEmptyState(activeCat, filter);
       } else if (view === 'table') {
-        itemsHtml = _buildTableView(filtered, visState, placeState, activeCat, groupBy);
+        itemsHtml = _buildTableView(filtered, visState, activeCat, groupBy);
       } else {
-        itemsHtml = _buildGridView(filtered, visState, placeState, activeCat, groupBy);
+        itemsHtml = _buildGridView(filtered, visState, activeCat, groupBy);
       }
 
       var visibleCount = WIDGETS.filter(function (w) { return !!visState[w.id]; }).length;
@@ -1307,10 +1192,10 @@
 
     // ── Grid view builder (grouped by category) ────────────────────
 
-    function _buildGridView(widgets, visState, placeState, activeCat, groupBy) {
+    function _buildGridView(widgets, visState, activeCat, groupBy) {
       // When a specific category is active, no grouping needed
       if (activeCat !== 'all') {
-        return _buildGridCards(widgets, visState, placeState);
+        return _buildGridCards(widgets, visState);
       }
 
       var groups = [];
@@ -1348,21 +1233,20 @@
           + '<span class="gs-chevron">▾</span>'
           + '</div>'
           + '<div class="wg-grid-section-cards">'
-          + _buildGridCards(grp.widgets, visState, placeState)
+          + _buildGridCards(grp.widgets, visState)
           + '</div>'
           + '</div>';
       });
       return html;
     }
 
-    function _buildGridCards(widgets, visState, placeState) {
+    function _buildGridCards(widgets, visState) {
       return widgets.map(function (w, i) {
         var on = !!visState[w.id];
-        var place = placeState[w.id];
         var typeCls = w.type === 'grid' ? 'wg-type-grid' : 'wg-type-floating';
         var typeLabel = w.type === 'grid' ? 'grid' : 'float';
 
-        return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 40) + 'ms">'
+        return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 40) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' widget">'
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="background:' + w.accent + '15;color:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
@@ -1372,9 +1256,6 @@
           + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + ' ' + w.label + '" role="switch" aria-checked="' + on + '">'
           + '<span class="wg-card-toggle-dot"></span>'
           + '</button>'
-          + '</div>'
-          + '<div class="wg-placement" data-placement-group="' + w.id + '">'
-          + _buildPlaceOpts(w.id, place)
           + '</div>'
           + '</div>';
       }).join('');
@@ -1399,8 +1280,8 @@
           + (showPluginCol ? '<th class="wg-sortable' + (_sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
           + '<th>Category</th>'
           + (showSizeCol ? '<th>Size</th>' : '')
-          + '<th>Show when</th><th style="width:50px">On</th>'
-          + '</tr></thead><tbody>' + _buildTableRows(widgets, visState, placeState) + '</tbody></table>';
+          + '<th style="width:50px">On</th>'
+          + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table>';
       }
 
       var groups = [];
@@ -1433,31 +1314,31 @@
         + (showPluginCol ? '<th class="wg-sortable' + (_sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
         + '<th class="wg-sortable' + (_sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">Category<span class="wg-sort-arrow">' + catArrow + '</span></th>'
         + (showSizeCol ? '<th>Size</th>' : '')
-        + '<th>Show when</th><th style="width:50px">On</th>'
+        + '<th style="width:50px">On</th>'
         + '</tr></thead><tbody>';
 
       var rowCls = groupBy !== 'category' && activeCat === 'all' ? ' wg-plugin-group-row' : ' wg-group-row';
+      var groupColspan = 4 + (showPluginCol ? 1 : 0) + (showSizeCol ? 1 : 0);
       groups.forEach(function (grp) {
         if (groupBy !== 'category' || activeCat === 'all') {
           html += '<tr class="wg-group-head' + (groupBy === 'plugin' ? ' wg-plugin-group-head' : '') + '" data-group="' + grp.cat + '">'
-            + '<td colspan="' + (5 + (showPluginCol ? 1 : 0) + (showSizeCol ? 1 : 0)) + '">'
+            + '<td colspan="' + groupColspan + '">'
             + '<span class="wg-group-ico">' + grp.icon + '</span>'
             + '<span class="wg-plugin-group-label wg-group-label">' + grp.label + '</span>'
             + '<span class="wg-group-cnt">' + grp.widgets.length + '</span>'
             + '<span class="wg-group-chevron">▾</span>'
             + '</td></tr>';
         }
-        html += _buildTableRows(grp.widgets, visState, placeState, rowCls, grp.cat);
+        html += _buildTableRows(grp.widgets, visState, rowCls, grp.cat);
       });
 
       html += '</tbody></table>';
       return html;
     }
 
-    function _buildTableRows(widgets, visState, placeState, rowCls, groupCat) {
+    function _buildTableRows(widgets, visState, rowCls, groupCat) {
       return widgets.map(function (w) {
         var on = !!visState[w.id];
-        var place = placeState[w.id];
         var pluginLabel = PLUGIN_LABELS[w.pluginId] || (w.pluginId ? w.pluginId.charAt(0).toUpperCase() + w.pluginId.slice(1) : '—');
         var sizeLabel = w.type === 'grid' ? 'Full' : 'Mini';
         var sizeCls = w.type === 'grid' ? 'wg-size-full' : 'wg-size-mini';
@@ -1467,7 +1348,6 @@
           + '<td><span style="font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600;">' + _escHtml(pluginLabel) + '</span></td>'
           + '<td><span class="wg-td-cat">' + (CAT_LABELS[w.category] || w.category) + '</span></td>'
           + '<td><span class="wg-size-badge ' + sizeCls + '">' + sizeLabel + '</span></td>'
-          + '<td><div class="wg-placement" data-placement-group="' + w.id + '" style="margin:0;padding:0;border:0;gap:2px">' + _buildPlaceOpts(w.id, place) + '</div></td>'
           + '<td>'
           + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + '" role="switch" aria-checked="' + on + '">'
           + '<span class="wg-card-toggle-dot"></span></button>'
@@ -1503,15 +1383,6 @@
         + '<div class="wg-empty-sub">' + sub + '</div>'
         + actionHtml
         + '</div>';
-    }
-
-    // ── Placement options (Dashboard / Workspace checkboxes) ────────
-
-    function _buildPlaceOpts(widgetId, current) {
-      var dOn = current && typeof current === 'object' ? !!current.dashboard : true;
-      var wOn = current && typeof current === 'object' ? !!current.workspace : false;
-      return '<button type="button" class="wg-place-opt' + (dOn ? ' wg-place-active' : '') + '" data-place="dashboard" data-widget="' + widgetId + '" title="Show on dashboard">📊 Dash</button>'
-        + '<button type="button" class="wg-place-opt' + (wOn ? ' wg-place-active' : '') + '" data-place="workspace" data-widget="' + widgetId + '" title="Show on active trip workspace">🗺️ Work</button>';
     }
 
     // ── Real widget preview mount via WidgetRegistry ─────────────────
@@ -1675,7 +1546,10 @@
 
     function _buildSlotElement(widgetId) {
       var widgetName = _SLOT_TO_WIDGET_NAME[widgetId];
-      if (!widgetName) return null;
+      if (!widgetName) {
+        widgetName = widgetId.replace(/^slot-/, '').replace(/-([a-z])/g, function (_, c) { return c.toUpperCase(); });
+        widgetName = widgetName.charAt(0).toUpperCase() + widgetName.slice(1);
+      }
       var dummyProps = _WIDGET_DUMMY_PROPS[widgetId] || {};
       var slot = document.createElement('div');
       slot.id = 'pv-slot-' + widgetId;
@@ -1776,15 +1650,11 @@
       if (loading) loading.style.display = 'block';
 
       var vis = _loadVis()[widget.id];
-      var place = _loadPlace()[widget.id] || { dashboard: true, workspace: false };
-      var placeHint = [];
-      if (place.dashboard) placeHint.push('Dashboard');
-      if (place.workspace) placeHint.push('Workspace');
-      if (!placeHint.length) placeHint.push('Hidden');
+      var placeHint = vis ? 'Active' : 'Hidden';
 
       // Attempt real mount, fall back to static preview
       _mountRealWidget(widget).then(function () {
-        if (hint) hint.textContent = (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden') + ' · Real widget mounted';
+        if (hint) hint.textContent = placeHint + ' · Real widget mounted';
       }).catch(function () {
         var gridEl = document.getElementById('wg-pv-grid');
         var fallbackEl = document.getElementById('wg-pv-fallback');
@@ -1794,7 +1664,7 @@
           fallbackEl.style.display = 'block';
           fallbackEl.innerHTML = _buildRealisticPreview(widget);
         }
-        if (hint) hint.textContent = (vis ? '● Active · ' + placeHint.join(' + ') : '○ Hidden') + ' · Preview';
+        if (hint) hint.textContent = placeHint + ' · Preview';
       });
 
       _previewOverlayEl.classList.add('active');
@@ -2018,15 +1888,6 @@
         });
       });
 
-      // Placement options — SOFT REFRESH
-      container.querySelectorAll('[data-place]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var widgetId = btn.getAttribute('data-widget');
-          var placeVal = btn.getAttribute('data-place');
-          _softPlace(container, widgetId, placeVal);
-        });
-      });
-
       // Inspect buttons — open subpanel
       container.querySelectorAll('[data-inspect]').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
@@ -2065,11 +1926,45 @@
       container.querySelectorAll('.wg-card[data-widget-id]').forEach(function (card) {
         var widgetId = card.getAttribute('data-widget-id');
         card.addEventListener('click', function (e) {
-          // Don't open preview when clicking toggle or placement buttons
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-place-opt') || e.target.closest('.wg-inspect-btn')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn')) return;
           }
           _togglePreviewModal(container, widgetId);
+        });
+
+        card.addEventListener('keydown', function (e) {
+          if (!e.target || !e.target.closest) return;
+          var currentCard = e.target.closest('.wg-card[data-widget-id]');
+          if (!currentCard) return;
+
+          var grid = currentCard.closest('.wg-grid');
+          if (!grid) return;
+          var cards = Array.prototype.slice.call(grid.querySelectorAll('.wg-card[data-widget-id]'));
+          var idx = cards.indexOf(currentCard);
+          if (idx < 0) return;
+
+          var cols = 3;
+          var nextIdx = -1;
+          if (e.key === 'ArrowRight') {
+            nextIdx = idx + 1;
+          } else if (e.key === 'ArrowLeft') {
+            nextIdx = idx - 1;
+          } else if (e.key === 'ArrowDown') {
+            nextIdx = idx + cols;
+          } else if (e.key === 'ArrowUp') {
+            nextIdx = idx - cols;
+          } else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            _togglePreviewModal(container, widgetId);
+            return;
+          } else {
+            return;
+          }
+
+          e.preventDefault();
+          if (nextIdx >= 0 && nextIdx < cards.length) {
+            cards[nextIdx].focus();
+          }
         });
       });
 
@@ -2077,7 +1972,7 @@
         var widgetId = row.getAttribute('data-widget-id');
         row.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-place-opt') || e.target.closest('.wg-inspect-btn')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn')) return;
           }
           _togglePreviewModal(container, widgetId);
         });
@@ -2122,9 +2017,6 @@
           var vis = {};
           WIDGETS.forEach(function (w) { vis[w.id] = !w.hideDefault; });
           _saveVis(vis);
-          var place = {};
-          WIDGETS.forEach(function (w) { place[w.id] = { dashboard: true, workspace: false }; });
-          _savePlace(place);
           _applyFloatingVis(vis);
           _syncDashboard();
           _render(container, opts);
