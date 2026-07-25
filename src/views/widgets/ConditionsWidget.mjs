@@ -21,15 +21,18 @@
 
   // ─── Templates ────────────────────────────────────────────────────────
   const POPULATED_TEMPLATE = (function () {
-    var metaHtml = '<span style="display:inline-flex;align-items:center;gap:6px;margin-left:auto;">' +
-      '<span data-bind="conditions-location">📍 —</span>' +
-      '<button type="button" class="widget-action-btn cond-refresh-btn" id="conditions-refresh-btn" ' +
-        'aria-label="Refresh conditions" title="Refresh">🔄</button>' +
-      '</span>';
+    // .w-meta badge for location text — keeps .w-h compact
+    var metaHtml = '<span class="w-meta" data-bind="conditions-location">—</span>';
     var h = window.BaseWidget.header('🌡️', 'Today\'s Conditions', null,
       { titleId: 'conditions-widget-title', metaHtml: metaHtml });
+    // Action buttons live in .widget-actions (outside .w-h) so the header
+    // row stays compact like all other widgets.
+    var actionsHtml = '<div class="widget-actions">' +
+      '<button type="button" class="widget-action-btn cond-refresh-btn" id="conditions-refresh-btn" ' +
+        'aria-label="Refresh conditions" title="Refresh">🔄</button>' +
+      '</div>';
     return window.BaseWidget.container(
-      h +
+      h + actionsHtml +
       '<div class="conditions-hero">' +
         '<span class="conditions-emoji" data-bind="conditions-anim" data-anim="sun">☀️</span>' +
         '<div class="conditions-temp-block">' +

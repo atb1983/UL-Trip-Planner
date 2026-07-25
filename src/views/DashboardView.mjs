@@ -598,23 +598,6 @@ function globalArrangeDashboardWidgets() {
       }
     } catch (_) { /* best-effort */ }
   }
-  // Mount ALL widget slots — they all start in the focus grid.
-  // The visibility loop below moves non-focus slots to secondary.
-  // MountSlots must run on the focus grid (where slots live) BEFORE
-  // the move, otherwise secondary-grid slots stay empty.
-  if (typeof window.WidgetRegistry === 'object' &&
-      typeof window.WidgetRegistry.mountSlots === 'function') {
-    try {
-      if (focusGridEl) {
-        window.WidgetRegistry.mountSlots(focusGridEl, { locale: detectLocale() });
-      }
-      var secGridEl = document.getElementById('dw-secondary-grid');
-      if (secGridEl && secGridEl.children.length) {
-        window.WidgetRegistry.mountSlots(secGridEl, { locale: detectLocale() });
-      }
-    } catch (_) { /* best-effort */ }
-  }
-
   var dyn = _resolveDynamicWidgetSurfaces();
   var allSlots = dyn.slots;
   var pluginMap = dyn.pluginMap;
@@ -677,6 +660,16 @@ function globalArrangeDashboardWidgets() {
       if (el.style) el.style.display = '';
     }
   });
+
+  // Mount non-profile widgets that were cleared by mountProfile and moved
+  // to the secondary grid. This runs AFTER the visibility loop so widgets
+  // that the plugin system or user hid (display:none) are still correct.
+  try {
+    if (typeof window.WidgetRegistry === 'object' &&
+        typeof window.WidgetRegistry.mountSlots === 'function') {
+      window.WidgetRegistry.mountSlots(secGrid, { locale: detectLocale() });
+    }
+  } catch (_) { /* best-effort */ }
 
   // Update counts (only count visible slots with a rendered widget card).
   var fCount = 0, sCount = 0;

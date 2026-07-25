@@ -98,8 +98,7 @@
       } catch (_) {}
     }
     if (!_hasDraft) {
-      slotEl.innerHTML = '';
-      if (slotEl.style) slotEl.style.display = 'none';
+      slotEl.innerHTML = applyI18n(EMPTY_TEMPLATE, locale);
       return;
     }
 

@@ -161,6 +161,9 @@
     + '.disc-rotor-empty-sub{font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.5;max-width:320px;margin:0 auto}'
     + '.disc-rotor-nav{width:28px;height:28px;border-radius:50%;border:1px solid var(--border-strong,rgba(255,255,255,0.12));background:var(--glass,rgba(15,23,42,0.55));color:var(--text-secondary,#94a3b8);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s ease}'
     + '.disc-rotor-nav:hover{background:var(--glass-strong,rgba(7,10,19,0.75));color:#fbbf24;border-color:rgba(245,158,11,0.35)}'
+    + '.disc-rotor-cta{display:block;width:100%;text-align:center;padding:8px 0;margin-top:4px;font-size:10.5px;font-weight:700;color:var(--warning,#f59e0b);background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.2);border-radius:8px;cursor:pointer;font-family:inherit;transition:all 0.15s ease}'
+    + '.disc-rotor-cta:hover{background:rgba(245,158,11,0.20);border-color:rgba(245,158,11,0.35)}'
+    + '.disc-rotor-cta-empty{margin-top:14px}'
     + '.disc-rotor-dots{display:flex;justify-content:center;gap:8px;padding:2px 0 6px}'
     + '.disc-rotor-dot{width:8px;height:8px;border-radius:50%;border:none;background:rgba(255,255,255,0.15);cursor:pointer;padding:0;transition:all 0.2s ease}'
     + '.disc-rotor-dot:hover{background:rgba(255,255,255,0.3)}'
@@ -178,7 +181,9 @@
         + '<div class="w-h"><span class="w-emoji" aria-hidden="true">🧭</span><span class="w-title">DISCOVER</span></div>'
         + '<div class="disc-rotor-empty"><div class="disc-rotor-empty-ico">🧭</div>'
         + '<div class="disc-rotor-empty-title">No destinations yet</div>'
-        + '<p class="disc-rotor-empty-sub">Save locations to explore nearby spots.</p></div></div>';
+        + '<p class="disc-rotor-empty-sub">Save locations to explore nearby spots.</p>'
+        + '<button type="button" class="disc-rotor-cta disc-rotor-cta-empty" id="disc-rotor-empty-cta">Open Discovery Panel</button>'
+        + '</div></div>';
     }
 
     var closestDist = null;
@@ -237,7 +242,20 @@
     _mounted = true;
     slotEl.innerHTML = _buildHtml();
     var places = _readPlaces(), total = places.length;
-    if (total <= 0) { _weakSubscribe(slotEl, props); return; }
+    if (total <= 0) {
+      var emptyCta = slotEl.querySelector('#disc-rotor-empty-cta');
+      if (emptyCta) {
+        emptyCta.addEventListener('click', function () {
+          try {
+            if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+              window.globalRightInspector.mountPanel('discovery');
+            }
+          } catch (_) {}
+        });
+      }
+      _weakSubscribe(slotEl, props);
+      return;
+    }
     var slidesContainer = slotEl.querySelector('#disc-rotor-slides');
     if (!slidesContainer) return;
     _currentIndex = 0;
