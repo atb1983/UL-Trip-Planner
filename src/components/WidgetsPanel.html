@@ -2088,7 +2088,7 @@
       if (typeof mountFn === 'function') {
         try {
           fullGrid.innerHTML = '<div style="min-height:100px;"></div>';
-          mountFn(fullGrid.firstChild, { locale: detectLocale() });
+          mountFn(fullGrid.firstChild, { locale: typeof window.detectLocale === 'function' ? window.detectLocale() : 'en' });
           _previewFullWidgetName = fullName;
           fullGrid.classList.add('active');
         } catch (err) {
@@ -2245,7 +2245,6 @@
       var icon = _previewOverlayEl.querySelector('#wg-pv-modal-icon');
       var title = _previewOverlayEl.querySelector('#wg-pv-modal-title');
       var meta = _previewOverlayEl.querySelector('#wg-pv-modal-meta');
-      var body = _previewOverlayEl.querySelector('#wg-pv-modal-body');
       var hint = _previewOverlayEl.querySelector('#wg-pv-modal-hint');
       var loading = document.getElementById('wg-pv-loading');
 
@@ -2254,8 +2253,22 @@
       if (icon) icon.textContent = widget.icon;
       if (title) title.textContent = widget.label;
 
+      // Store widget reference for view-size switching
+      _previewOverlayEl._previewWidget = widget;
+
+      // Reset view toggle to Compact
+      var toggleContainer = document.getElementById('wg-pv-size-toggle');
+      if (toggleContainer) {
+        toggleContainer.querySelectorAll('.wg-pv-size-btn').forEach(function (b) { b.classList.remove('active'); });
+        var compactBtn = toggleContainer.querySelector('[data-size="compact"]');
+        if (compactBtn) compactBtn.classList.add('active');
+      }
+
+      // Reset modal size to compact
+      var modal = document.getElementById('wg-preview-modal');
+      if (modal) modal.classList.remove('expanded', 'full');
+
       // Convert slot ID ("slot-conditions") to widget name ("Conditions")
-      // so globalOpenWidgetFullPanel can resolve it.
       var wName = widget.id;
       if (wName && wName.indexOf('slot-') === 0) {
         wName = wName.slice(5).split('-').map(function (seg) {
@@ -2264,11 +2277,23 @@
       }
       if (_previewOverlayEl) _previewOverlayEl._previewWidgetName = wName;
 
+      // Check if Full version exists — enable/disable Full toggle button
+      var hasFull = _hasFullWidget(widget);
+      if (toggleContainer) {
+        var fullBtn = toggleContainer.querySelector('[data-size="full"]');
+        if (fullBtn) {
+          fullBtn.disabled = !hasFull;
+          fullBtn.title = hasFull ? 'Switch to full view' : 'Full version not available';
+        }
+      }
+
       var pluginLabel = PLUGIN_LABELS[widget.pluginId] || (widget.pluginId ? widget.pluginId.charAt(0).toUpperCase() + widget.pluginId.slice(1) : 'Standalone');
       if (meta) meta.textContent = (CAT_LABELS[widget.category] || widget.category) + ' · ' + pluginLabel + ' · ' + widget.type;
 
-      // Reset state
+      // Reset state — make sure full grid is hidden
       _unmountPreviewWidget();
+      var fullGrid = document.getElementById('wg-pv-full-grid');
+      if (fullGrid) { fullGrid.classList.remove('active'); fullGrid.innerHTML = ''; }
       if (loading) loading.style.display = 'block';
 
       var vis = _loadVis()[widget.id];
@@ -2295,6 +2320,14 @@
     function _closePreviewModal() {
       if (_previewOverlayEl) _previewOverlayEl.classList.remove('active');
       _unmountPreviewWidget();
+      _unmountFullWidget();
+      // Reset view toggle to Compact for next open
+      var toggleContainer = document.getElementById('wg-pv-size-toggle');
+      if (toggleContainer) {
+        toggleContainer.querySelectorAll('.wg-pv-size-btn').forEach(function (b) { b.classList.remove('active'); });
+        var compactBtn = toggleContainer.querySelector('[data-size="compact"]');
+        if (compactBtn) compactBtn.classList.add('active');
+      }
       _pinnedWidget = null;
     }
 
