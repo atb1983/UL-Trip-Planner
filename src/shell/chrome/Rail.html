@@ -17,16 +17,24 @@
 -->
 <style>
   /* Container — vertical column in the 56px grid cell (Shell.html).
-     NO overflow-y here — scrolling is handled internally by the
-     .rail-tablist-scroll section so Dashboard (top) and Preferences
-     (bottom) stay always visible without scrolling the entire rail. */
+     NO height:100% — the CSS Grid's default align-items:stretch
+     (on #shell.active-new-shell) already stretches #shell-rail to
+     fill its grid row (which = 100vh - topbar - header - footer).
+     Adding an explicit height:100% here would introduce a 16px
+     overflow bug: #shell-rail has padding:8px 0 + box-sizing:
+     border-box, so the content area is 16px SHORTER than the grid
+     cell. Any child with height:100% resolves to the grid cell
+     height (not the content area), overflowing by 16px and getting
+     clipped by overflow:hidden — hiding the bottom-pinned
+     Preferences button. By omitting height:100%, the container
+     stays within the grid cell and its children respect the padding
+     through the flex layout. */
   #shell-rail {
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    padding: 8px 0 !important;
-    gap: 4px !important;
-    height: 100% !important;
+    padding: 4px 0 !important;
+    gap: 2px !important;
     background: linear-gradient(90deg, rgba(15, 23, 42, 0.6) 0%, rgba(15, 23, 42, 0.2) 100%) !important;
     border-right: 1px solid rgba(255, 255, 255, var(--alpha-border-soft, 0.06)) !important;
     color: var(--palette-fg, #f8fafc) !important;
@@ -35,17 +43,24 @@
     box-sizing: border-box !important;
   }
 
-  /* Inner wrapper — flex-grows to fill #shell-rail height. The
-     bottom-pinned section uses margin-top:auto to push Preferences
-     to the bottom. The middle scrollable section uses flex:0 1 auto
-     (doesn't grow) so auto margins have free space to push against. */
+  /* Inner wrapper — fills #shell-rail's CONTENT AREA (not the grid
+     cell) via flex:1. Crucially, NO height:100% — in a flex layout,
+     flex:1 DISTRIBUTES REMAINING SPACE after accounting for the
+     parent's padding (unlike height:100% which resolves to the
+     parent's height property value, ignoring padding).     Since #shell-rail has padding:4px 0, height:100% would make .rail-inner
+     16px taller than the content area, causing overflow that clips
+     the bottom-pinned Preferences button. min-height:0 allows the
+     flex item to shrink below its content when space is constrained,
+     so the 3-section layout (pinned-top / scrollable / pinned-bottom)
+     fits within the rail accounting for the shell's topbar and footer. */
   #shell-rail .rail-inner {
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
-    gap: 4px !important;
+    gap: 2px !important;
     width: 100% !important;
     flex: 1 !important;
+    min-height: 0 !important;
   }
 
   /* Tablist role — vertical pattern from APG tabs guidance.
@@ -89,6 +104,7 @@
      On mobile, tabs keep a fixed 44px height and the rail scrolls. */
   #shell-rail .rail-tab {
     display: flex !important;
+    position: relative !important;
     align-items: center !important;
     justify-content: center !important;
     min-width: 44px !important;
@@ -105,6 +121,18 @@
     cursor: pointer !important;
     transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease !important;
     text-align: center !important;
+  }
+
+  /* Desktop: reduce scrollable tab height so all tabs fit without
+     scrolling on a standard desktop viewport. The pinned top
+     (Dashboard) and bottom (Preferences) keep the full 44px height.
+     Only the middle scrollable section's tabs are compacted to
+     34px — just enough for the 20px emoji + padding. flex: 0 0 auto
+     keeps tabs at their natural height (no stretching). */
+  @media (min-width: 481px) {
+    #shell-rail .rail-tablist-scroll .rail-tab {
+      min-height: 34px !important;
+    }
   }
 
   /* Mobile / forced-fallback: fixed tab height on narrow screens so the
@@ -160,6 +188,37 @@
     background: rgba(255, 255, 255, var(--alpha-brand-hover-bg, 0.1)) !important;
   }
 
+  /* Badge counter — small pill at the top-right corner of each rail tab.
+     Shows a count (e.g. number of favourites, gear items) to give the
+     user quick context before opening the panel. Hidden when count is
+     falsy (0 / undefined). Positioned relative to the tab button.
+     Gray by default; blue accent when the tab is selected. */
+  #shell-rail .rail-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.15);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    pointer-events: none;
+    z-index: 1;
+    box-sizing: border-box;
+  }
+  #shell-rail .rail-tab[aria-selected="true"] .rail-badge {
+    background: rgba(6, 182, 212, 0.25);
+    color: #67e8f9;
+  }
+
   /* Inactive but tab-capable — explicit lower contrast so SR-paired
      sighted users see the inactive rail consistently. */
   #shell-rail .rail-tab[aria-selected="false"] {
@@ -190,8 +249,7 @@
   #shell-rail .rail-separator {
     list-style: none;
     height: 1px;
-    margin: 8px 12px;
-    background: rgba(255, 255, 255, 0.1);
+    margin: 2px 12px;
     padding: 0;
     pointer-events: none;
   }
@@ -233,6 +291,7 @@
      how many dynamic plugin tabs are above it. */
   #shell-rail .rail-bottom-pinned {
     flex: 0 0 auto !important;
+    width: 100% !important;
   }
 
   /* Mode-dependent accent override is inherited from #shell.shell-mode-*
