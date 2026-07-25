@@ -756,20 +756,7 @@ function globalArrangeDashboardWidgets() {
   if (_dwCollapsed.focus && focusWrap) focusWrap.classList.add('collapsed');
   if (_dwCollapsed.secondary && secWrap) secWrap.classList.add('collapsed');
 
-  // Hide active-trip-only widgets (TripPrep, TripQuick) when no trip
-  // is in progress. These widgets show idle/empty content when mounted
-  // without a draft, which is misleading — hiding them entirely is
-  // cleaner. Respect explicit user visibility overrides from WidgetPanel
-  // so the gallery's Active/Hidden toggle is honored.
-  if (profileName !== 'at-dashboard-active') {
-    var _tripSlots = ['slot-trip-prep', 'slot-trip-quick'];
-    for (var _ts = 0; _ts < _tripSlots.length; _ts++) {
-      var _tsEl = document.getElementById(_tripSlots[_ts]);
-      if (_tsEl && visOverride[_tripSlots[_ts]] === undefined) {
-        _tsEl.style.display = 'none';
-      }
-    }
-  }
+
 
   // ── Widget click → Full panel wiring ──────────────────────────
   // After mounting, attach one delegated click handler on each widget grid

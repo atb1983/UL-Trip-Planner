@@ -117,40 +117,6 @@ function _celestialPanelReadEvents() {
       });
     }
 
-    // Dynamic astronomical calendar fallback for the current year
-    if (events.length === 0) {
-      var year = new Date().getFullYear();
-      var MOCKS = [
-        { name: 'Quadrantids Meteor Shower', type: 'meteor', zhr: 80, month: 0, day: 4 },
-        { name: 'Full Wolf Moon', type: 'moon', month: 0, day: 13 },
-        { name: 'Venus at Greatest Eastern Elongation', type: 'planet', month: 1, day: 10 },
-        { name: 'Lyrids Meteor Shower Peak', type: 'meteor', zhr: 18, month: 3, day: 22 },
-        { name: 'Eta Aquariids Peak', type: 'meteor', zhr: 50, month: 4, day: 6 },
-        { name: 'Full Flower Moon', type: 'moon', month: 4, day: 16 },
-        { name: 'Annular Solar Eclipse', type: 'eclipse', month: 5, day: 21 },
-        { name: 'Perseids Meteor Shower Peak', type: 'meteor', zhr: 100, month: 7, day: 12 },
-        { name: 'Full Sturgeon Moon', type: 'moon', month: 7, day: 19 },
-        { name: 'Partial Lunar Eclipse', type: 'eclipse', month: 7, day: 28 },
-        { name: 'Orionids Meteor Shower Peak', type: 'meteor', zhr: 20, month: 9, day: 21 },
-        { name: 'Total Solar Eclipse', type: 'eclipse', month: 9, day: 29 },
-        { name: 'Leonids Meteor Shower', type: 'meteor', zhr: 15, month: 10, day: 17 },
-        { name: 'Geminids Meteor Shower Peak', type: 'meteor', zhr: 120, month: 11, day: 13 },
-        { name: 'Full Cold Moon', type: 'moon', month: 11, day: 19 },
-        { name: 'Jupiter at Opposition', type: 'planet', month: 11, day: 21 }
-      ];
-      for (var m = 0; m < MOCKS.length; m++) {
-        var mk = MOCKS[m];
-        var ed = new Date(year, mk.month, mk.day, 22, 0, 0);
-        if (ed.getTime() < now - 86400000) ed = new Date(year + 1, mk.month, mk.day, 22, 0, 0);
-        events.push({
-          name: mk.name,
-          type: mk.type,
-          zhr: mk.zhr || null,
-          date: ed
-        });
-      }
-    }
-
     events.sort(function (a, b) {
       var ta = a.date ? a.date.getTime() : Infinity;
       var tb = b.date ? b.date.getTime() : Infinity;
@@ -537,7 +503,8 @@ function _openCelestialEventDetail(eventObj) {
     +   '<p><strong style="color:var(--text-primary,#f8fafc)">Dark-Sky Recommendation:</strong> Best viewed in Bortle 1–4 zones away from city light pollution. Peak viewing between midnight and twilight.</p>'
     +   (eventObj.zhr ? '<p><strong style="color:var(--text-primary,#f8fafc)">Zenithal Hourly Rate (ZHR):</strong> Approx. ' + eventObj.zhr + ' meteors per hour at peak under clear skies.</p>' : '')
     + '</div>'
-    + '<button type="button" id="cel-detail-add-cal" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" style="width:100%;margin-top:20px;padding:12px;border-radius:var(--radius-sm,8px);background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;">📅 Add to Google Calendar</button>'
+    + '<button type="button" id="cel-detail-add-cal" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" onclick="_openCelestialGoogleCalendar(this)" style="width:100%;margin-top:20px;padding:12px;border-radius:var(--radius-sm,8px);background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;">📅 Add to Google Calendar</button>'
+    + '<button type="button" id="cel-detail-plan-trip" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" onclick="_planTripFromEvent(this)" style="width:100%;margin-top:8px;padding:12px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.15);border:1px solid rgba(6,182,212,0.3);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;">🧭 Plan Trip</button>'
     + '</div>';
 
   if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
@@ -558,7 +525,12 @@ function _openCelestialEventDetail(eventObj) {
  */
 function celestialPanelMount(slotEl, props) {
   if (!slotEl) return;
+  // Auto-fetch celestial events when no cached data exists.
+  // Tries cache first, then API, then renders once (no re-render race).
   var events = _celestialPanelReadEvents();
+  if (!events || events.length === 0) {
+    events = _fetchCelestialEvents(false);
+  }
   slotEl.innerHTML = _celestialPanelBuildBodyHtml(props);
 
   var cta = slotEl.querySelector('#celestial-panel-open-full');
@@ -737,34 +709,6 @@ function celestialPanelMount(slotEl, props) {
     }
   }
 
-  // Wire detail subpanel calendar button → Google Calendar
-  var detailCalBtn = slotEl.querySelector('#cel-detail-add-cal');
-  if (detailCalBtn) {
-    detailCalBtn.addEventListener('click', function () {
-      var name = detailCalBtn.getAttribute('data-event-name') || 'Celestial Event';
-      var dateTs = detailCalBtn.getAttribute('data-event-date');
-      var evDate = dateTs ? new Date(parseInt(dateTs, 10)) : new Date();
-      var yyyy = evDate.getFullYear();
-      var mm = String(evDate.getMonth() + 1).padStart(2, '0');
-      var dd = String(evDate.getDate()).padStart(2, '0');
-      var hh = String(evDate.getHours()).padStart(2, '0');
-      var mi = String(evDate.getMinutes()).padStart(2, '0');
-      var start = yyyy + mm + dd + 'T' + hh + mi + '00Z';
-      var endMm = new Date(evDate.getTime() + 3600000);
-      var endYyyy = endMm.getFullYear();
-      var endMmStr = String(endMm.getMonth() + 1).padStart(2, '0');
-      var endDd = String(endMm.getDate()).padStart(2, '0');
-      var endHh = String(endMm.getHours()).padStart(2, '0');
-      var endMi = String(endMm.getMinutes()).padStart(2, '0');
-      var end = endYyyy + endMmStr + endDd + 'T' + endHh + endMi + '00Z';
-      var url = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='
-        + encodeURIComponent(name)
-        + '&dates=' + start + '/' + end
-        + '&details=' + encodeURIComponent('Celestial event from UL Trip Planner');
-      window.open(url, '_blank');
-    });
-  }
-
   // Wire item click → inspect event details
   var clickables = slotEl.querySelectorAll('.cel-item-clickable');
   for (var m = 0; m < clickables.length; m++) {
@@ -786,4 +730,68 @@ var CelestialOutlookPanel = { mount: celestialPanelMount, unmount: celestialPane
 
 if (typeof window !== 'undefined') {
   window.CelestialOutlookPanel = CelestialOutlookPanel;
+
+  window._openCelestialGoogleCalendar = function (btn) {
+    if (!btn) return;
+    var name = btn.getAttribute('data-event-name') || 'Celestial Event';
+    var dateTs = btn.getAttribute('data-event-date');
+    var evDate = dateTs ? new Date(parseInt(dateTs, 10)) : new Date();
+    var yyyy = evDate.getFullYear();
+    var mm = String(evDate.getMonth() + 1).padStart(2, '0');
+    var dd = String(evDate.getDate()).padStart(2, '0');
+    var hh = String(evDate.getHours()).padStart(2, '0');
+    var mi = String(evDate.getMinutes()).padStart(2, '0');
+    var start = yyyy + mm + dd + 'T' + hh + mi + '00Z';
+    var endMm = new Date(evDate.getTime() + 3600000);
+    var endYyyy = endMm.getFullYear();
+    var endMmStr = String(endMm.getMonth() + 1).padStart(2, '0');
+    var endDd = String(endMm.getDate()).padStart(2, '0');
+    var endHh = String(endMm.getHours()).padStart(2, '0');
+    var endMi = String(endMm.getMinutes()).padStart(2, '0');
+    var end = endYyyy + endMmStr + endDd + 'T' + endHh + endMi + '00Z';
+    var url = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='
+      + encodeURIComponent(name)
+      + '&dates=' + start + '/' + end
+      + '&details=' + encodeURIComponent('Celestial event from UL Trip Planner');
+    window.open(url, '_blank');
+  };
+
+  window._planTripFromEvent = function (btn) {
+    if (!btn || !window.globalShellMode || typeof window.globalShellMode.set !== 'function') return;
+    var name = btn.getAttribute('data-event-name') || 'Celestial Trip';
+    var dateTs = btn.getAttribute('data-event-date');
+    var evDate = dateTs ? new Date(parseInt(dateTs, 10)) : new Date();
+    var yyyy = evDate.getFullYear();
+    var mm = String(evDate.getMonth() + 1).padStart(2, '0');
+    var dd = String(evDate.getDate()).padStart(2, '0');
+    var hh = String(evDate.getHours()).padStart(2, '0');
+    var mi = String(evDate.getMinutes()).padStart(2, '0');
+    var startDate = yyyy + '-' + mm + '-' + dd + 'T' + hh + ':' + mi;
+
+    window.globalShellMode.set('designing');
+
+    setTimeout(function () {
+      var canvas = document.getElementById('shell-canvas');
+      if (!canvas) return;
+      if (typeof window.globalMountTripDesignerView === 'function') {
+        window.globalMountTripDesignerView(canvas, { startDateOverride: startDate });
+      }
+      setTimeout(function () {
+        if (typeof window.tdSetField === 'function') {
+          window.tdSetField(canvas, 'activity', 'hike');
+        }
+        if (typeof window.tdSetDuration === 'function') {
+          window.tdSetDuration(canvas, 1);
+        }
+        var nameInput = canvas.querySelector('#td-trip-name');
+        if (nameInput) nameInput.value = name;
+        if (typeof window.tdSetField === 'function') {
+          window.tdSetField(canvas, 'tripName', name);
+        }
+        if (typeof window.tdRefreshCompletion === 'function') {
+          window.tdRefreshCompletion(canvas, window.tdGetState ? window.tdGetState() : null);
+        }
+      }, 100);
+    }, 50);
+  };
 }
