@@ -39,6 +39,15 @@ var FAVOURITES_PANEL_ID = 'favourites';
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Count unique categories in a places array. */
+  function _countCategories(places) {
+    var cs = {};
+    for (var i = 0; i < places.length; i++) {
+      cs[places[i].category || 'Other'] = 1;
+    }
+    return Object.keys(cs).length;
+  }
+
   /** Calculate Haversine distance in kilometers */
   function _haversine(lat1, lon1, lat2, lon2) {
     if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
@@ -199,7 +208,7 @@ var FAVOURITES_PANEL_ID = 'favourites';
     html += '<div class="mini-section" style="padding:0 20px 12px;"><div class="mini-stats" style="display:flex;gap:8px;">'
       + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + total + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Saved</div></div>'
       + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + distText + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Nearest</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#f59e0b;font-family:\'Outfit\',sans-serif;">' + (Object.keys(CAT_HERO).length - 1) + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Categories</div></div>'
+      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#f59e0b;font-family:\'Outfit\',sans-serif;">' + _countCategories(places) + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Categories</div></div>'
       + '</div></div>';
 
     // Featured list
@@ -224,6 +233,66 @@ var FAVOURITES_PANEL_ID = 'favourites';
 
     // ── Full View ──
     html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">';
+
+    // ── Empty State ── when no places are saved yet ──
+    if (total === 0) {
+      html += '<div class="fav-empty-state" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px;text-align:center;min-height:240px;">'
+        + '<div style="width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(16,185,129,0.10));border:1px solid rgba(6,182,212,0.2);display:flex;align-items:center;justify-content:center;font-size:32px;margin-bottom:20px;box-shadow:0 0 32px rgba(6,182,212,0.12);">⭐</div>'
+        + '<h3 style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:18px;color:var(--text-primary,#f8fafc);margin:0 0 8px;">No favourites saved yet</h3>'
+        + '<p style="font-size:13px;color:var(--text-secondary,#94a3b8);max-width:340px;line-height:1.55;margin:0 0 24px;">Save trailheads, campsites, viewpoints and peaks from the map or trip planner to build your personal adventure map.</p>'
+        + '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">'
+        +   '<button type="button" id="fav-panel-add-btn-empty" style="padding:10px 18px;border-radius:10px;font-size:12px;font-weight:700;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,0.35);font-family:inherit;min-height:44px;">+ Add your first location</button>'
+        +   '<button type="button" id="fav-panel-open-map-empty" style="padding:10px 18px;border-radius:10px;font-size:12px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;font-family:inherit;min-height:44px;">🗺️ Explore Map</button>'
+        + '</div>'
+        + '</div>';
+      html += '</div>';
+      return html;
+    }
+
+    // ── Dashboard Hero Banner ── useful glance info above search ──
+    html += '<div class="fav-hero-banner" style="background:linear-gradient(135deg,rgba(6,182,212,0.06),rgba(16,185,129,0.04));border:1px solid rgba(6,182,212,0.14);border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;gap:14px;">'
+      + '<div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(16,185,129,0.10));display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;box-shadow:0 0 20px rgba(6,182,212,0.15);">⭐</div>'
+      + '<div style="flex:1;min-width:0;">'
+      +   '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">Your Favourite Locations</div>'
+      +   '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--text-secondary,#94a3b8);">'
+      +     '<span>📍 <strong style="color:var(--text-primary,#f8fafc);">' + total + '</strong> saved</span>'
+      +     '<span>📐 <strong style="color:var(--accent,#06b6d4);">' + distText + '</strong> nearest</span>'
+      +     '<span>🏷️ <strong style="color:#f59e0b;">' + _countCategories(places) + '</strong> categories</span>'
+      +   '</div>'
+      + '</div>'
+      + '<div style="font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;border-left:1px solid rgba(255,255,255,0.06);padding-left:14px;">'
+      +   '<div style="font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Home Base</div>'
+      +   '<div style="color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px;">' + _esc(home.name) + '</div>'
+      + '</div>'
+      + '</div>';
+
+    // ── Add Location Section (collapsible, uses canonical V1 LocationInput) ──
+    html += '<div id="fav-add-section" style="margin-bottom:16px;border:1px solid rgba(16,185,129,0.18);border-radius:12px;overflow:hidden;">'
+      + '<button type="button" id="fav-add-toggle" style="width:100%;padding:11px 16px;background:rgba(16,185,129,0.06);border:none;color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;font-family:inherit;transition:background 0.15s;" onmouseover="this.style.background=\'rgba(16,185,129,0.12)\'" onmouseout="this.style.background=\'rgba(16,185,129,0.06)\'">'
+      +   '<span id="fav-add-toggle-ico" style="font-size:15px;transition:transform 0.2s;">+</span> Add New Location'
+      + '</button>'
+      + '<div id="fav-add-body" style="display:none;padding:14px 16px 16px;">'
+      // LocationInput slot — filled by mount() on first open
+      +   '<div id="fav-add-loc-slot"></div>'
+      // Preview card — hidden until the user validates a location
+      +   '<div id="fav-add-preview" style="display:none;margin-top:14px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;">'
+      +     '<div style="display:flex;gap:12px;">'
+      +       '<div id="fav-add-preview-img" style="width:80px;height:80px;border-radius:10px;background:rgba(255,255,255,0.04);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:28px;background-size:cover;background-position:center;">📍</div>'
+      +       '<div style="flex:1;min-width:0;">'
+      +         '<div id="fav-add-preview-name" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">—</div>'
+      +         '<div id="fav-add-preview-dist" style="font-size:11px;color:var(--accent,#06b6d4);font-weight:700;margin-bottom:6px;"></div>'
+      +         '<div id="fav-add-preview-excerpt" style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;"></div>'
+      +         '<a id="fav-add-preview-wiki" href="#" target="_blank" rel="noopener" style="display:none;font-size:10.5px;color:var(--accent,#06b6d4);font-weight:700;text-decoration:none;margin-top:6px;">🌐 Wikipedia →</a>'
+      +       '</div>'
+      +     '</div>'
+      +     '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">'
+      +       '<button type="button" id="fav-add-preview-save" style="padding:8px 14px;border-radius:8px;font-size:11px;font-weight:700;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;cursor:pointer;font-family:inherit;min-height:44px;">⭐ Save to Favourites</button>'
+      +       '<button type="button" id="fav-add-preview-map" style="padding:8px 14px;border-radius:8px;font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;font-family:inherit;min-height:44px;">🗺️ View on Map</button>'
+      +       '<button type="button" id="fav-add-preview-copy" style="padding:8px 14px;border-radius:8px;font-size:11px;font-weight:700;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;font-family:inherit;min-height:44px;">📋 Copy Coords</button>'
+      +     '</div>'
+      +   '</div>'
+      + '</div>'
+      + '</div>';
 
     // Single-Row Controls Toolbar (Search, Grid/Table View & Add Location on 1 row)
     html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;">'
@@ -377,28 +446,208 @@ var FAVOURITES_PANEL_ID = 'favourites';
       });
     }
 
-    // Wire Add Location Button
+    // ── Add Location Section wiring ──────────────────────────────────
+    // Opens the collapsible Add Location section + lazy-initialises the
+    // canonical V1 LocationInput on first open. On validation, enriches
+    // the resolved location with Wikipedia summary + thumbnail, calculates
+    // Haversine distance from home base, and shows a preview card with
+    // Save / View on Map / Copy Coords actions.
+    var _addLocWired = false;
+    var _pendingAddPlace = null;  // { name, lat, lon, wiki, image, dist }
+
+    function _openAddSection() {
+      var body = slotEl.querySelector('#fav-add-body');
+      var toggle = slotEl.querySelector('#fav-add-toggle');
+      var ico = slotEl.querySelector('#fav-add-toggle-ico');
+      if (!body || !toggle) return;
+      var isOpen = body.style.display !== 'none';
+      if (isOpen) {
+        body.style.display = 'none';
+        if (ico) ico.textContent = '+';
+        return;
+      }
+      body.style.display = 'block';
+      if (ico) ico.textContent = '−';
+      // Lazy-init LocationInput on first open
+      if (!_addLocWired) {
+        _addLocWired = true;
+        var locSlot = slotEl.querySelector('#fav-add-loc-slot');
+        if (locSlot && typeof globalGetLocationInputHtml === 'function') {
+          locSlot.innerHTML = globalGetLocationInputHtml({
+            prefix: 'fav-add',
+            placeholder: 'Enter city or coordinates…',
+            btnLabel: 'VALIDATE'
+          });
+          if (typeof globalInitLocationComponent === 'function') {
+            globalInitLocationComponent('fav-add', function (res) {
+              if (!res || !res.name) return;
+              var lat = Number(res.lat);
+              var lon = Number(res.lon);
+              var name = res.name;
+              if (isNaN(lat) || isNaN(lon)) return;
+
+              // Calculate distance from home base
+              var home = _readHomeLocation();
+              var dist = _haversine(home.lat, home.lon, lat, lon);
+              var distStr = dist != null ? '📍 ' + dist + ' km from ' + _esc(home.name) : '';
+
+              // Stash pending place
+              _pendingAddPlace = { name: name, lat: lat, lon: lon, wiki: null, image: null, dist: dist };
+
+              // Populate preview card immediately (name + distance)
+              var preview = slotEl.querySelector('#fav-add-preview');
+              var previewName = slotEl.querySelector('#fav-add-preview-name');
+              var previewDist = slotEl.querySelector('#fav-add-preview-dist');
+              var previewImg = slotEl.querySelector('#fav-add-preview-img');
+              var previewExcerpt = slotEl.querySelector('#fav-add-preview-excerpt');
+              if (preview) preview.style.display = 'block';
+              if (previewName) previewName.textContent = name;
+              if (previewDist) previewDist.textContent = distStr;
+              if (previewImg) { previewImg.style.backgroundImage = ''; previewImg.textContent = '📍'; }
+              if (previewExcerpt) previewExcerpt.textContent = 'Loading Wikipedia summary…';
+
+              // Async: fetch Wikipedia summary + thumbnail
+              if (window.WikiService && typeof window.WikiService.getSummary === 'function') {
+                window.WikiService.getSummary(name).then(function (wikiRes) {
+                  // Guard: input may have been cleared or a new validation fired
+                  if (!_pendingAddPlace || _pendingAddPlace.name !== name) return;
+                  if (wikiRes) {
+                    _pendingAddPlace.wiki = wikiRes.url || '';
+                    _pendingAddPlace.image = wikiRes.thumbnail || '';
+                    if (previewExcerpt) {
+                      previewExcerpt.textContent = wikiRes.summary
+                        ? wikiRes.summary.slice(0, 320).replace(/\n/g, ' ') + '…'
+                        : '';
+                    }
+                    if (previewImg && wikiRes.thumbnail) {
+                      previewImg.style.backgroundImage = 'url(' + wikiRes.thumbnail + ')';
+                      previewImg.textContent = '';
+                    }
+                    var wikiLink = slotEl.querySelector('#fav-add-preview-wiki');
+                    if (wikiLink && wikiRes && wikiRes.url) {
+                      wikiLink.href = wikiRes.url;
+                      wikiLink.style.display = 'inline-block';
+                    } else if (wikiLink) {
+                      wikiLink.style.display = 'none';
+                    }
+                  } else {
+                    if (previewExcerpt) previewExcerpt.textContent = '';
+                  }
+                }).catch(function () {
+                  if (previewExcerpt) previewExcerpt.textContent = '';
+                });
+              }
+            });
+          }
+        }
+      }
+    }
+
+    // Wire toolbar "+ Add Location" button → toggle the add section
     var addBtn = slotEl.querySelector('#fav-panel-add-btn');
     if (addBtn) {
-      addBtn.addEventListener('click', function () {
-        var name = prompt('Enter Location Name:');
-        if (!name) return;
-        var region = prompt('Enter Region / Area (e.g. Pyrenees, ES):') || '';
-        var latStr = prompt('Enter Latitude (e.g. 42.5000):') || '40.0000';
-        var lonStr = prompt('Enter Longitude (e.g. -3.5000):') || '-3.5000';
-        var category = prompt('Enter Category (Peak, Lake, Camp, Trail, Beach, Viewpoint):') || 'Other';
+      addBtn.addEventListener('click', _openAddSection);
+    }
 
+    // Wire empty state "+ Add your first location" → toggle the add section
+    // (the empty state also has its own CTA buttons — this mirrors the toolbar flow)
+    var addBtnEmpty = slotEl.querySelector('#fav-panel-add-btn-empty');
+    if (addBtnEmpty) {
+      addBtnEmpty.addEventListener('click', _openAddSection);
+    }
+
+    // Wire Add Section toggle header
+    var addToggle = slotEl.querySelector('#fav-add-toggle');
+    if (addToggle) {
+      addToggle.addEventListener('click', _openAddSection);
+    }
+
+    // Wire Preview Card: Save to Favourites
+    var saveBtn = slotEl.querySelector('#fav-add-preview-save');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', function () {
+        if (!_pendingAddPlace) return;
         var newPlace = {
           id: 'fav-' + Date.now(),
-          name: name,
-          region: region,
-          lat: parseFloat(latStr),
-          lon: parseFloat(lonStr),
-          category: category,
-          notes: 'Saved location'
+          name: _pendingAddPlace.name,
+          region: '',
+          lat: _pendingAddPlace.lat,
+          lon: _pendingAddPlace.lon,
+          category: 'Other',
+          wiki: _pendingAddPlace.wiki || '',
+          image: _pendingAddPlace.image || '',
+          notes: _pendingAddPlace.dist != null ? (_pendingAddPlace.dist + ' km from home') : ''
         };
+        var savedName = _pendingAddPlace.name;
         _addOrUpdatePlace(newPlace);
+        _pendingAddPlace = null;
+        // Clear the LocationInput
+        var input = slotEl.querySelector('#fav-add-in');
+        if (input) {
+          input.value = '';
+          input.dataset.validated = 'false';
+          input.dataset.lat = '';
+          input.dataset.lon = '';
+          input.dataset.resolvedName = '';
+          if (typeof input.syncComponentUI === 'function') input.syncComponentUI();
+        }
+        var preview = slotEl.querySelector('#fav-add-preview');
+        if (preview) preview.style.display = 'none';
         mount(slotEl, props);
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('⭐ Saved "' + savedName + '" to favourites', 'success');
+        }
+      });
+    }
+
+    // Wire Preview Card: View on Map
+    var mapBtn = slotEl.querySelector('#fav-add-preview-map');
+    if (mapBtn) {
+      mapBtn.addEventListener('click', function () {
+        if (!_pendingAddPlace) return;
+        if (typeof window.globalOpenMapView === 'function') {
+          window.globalOpenMapView(_pendingAddPlace.lat, _pendingAddPlace.lon, _pendingAddPlace.name);
+        }
+      });
+    }
+
+    // Wire Preview Card: Copy Coords
+    var copyBtn = slotEl.querySelector('#fav-add-preview-copy');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        if (!_pendingAddPlace) return;
+        var text = _pendingAddPlace.lat.toFixed(4) + ', ' + _pendingAddPlace.lon.toFixed(4);
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              if (typeof globalShowToast === 'function') globalShowToast('📋 Coordinates copied: ' + text, 'success');
+            });
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (typeof globalShowToast === 'function') globalShowToast('📋 Coordinates copied: ' + text, 'success');
+          }
+        } catch (_) { /* best-effort */ }
+      });
+    }
+
+    // Wire Empty State Explore Map Button
+    var mapBtnEmpty = slotEl.querySelector('#fav-panel-open-map-empty');
+    if (mapBtnEmpty) {
+      mapBtnEmpty.addEventListener('click', function () {
+        try {
+          if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('map');
+          } else if (typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('map');
+          }
+        } catch (_) { /* best-effort */ }
       });
     }
 

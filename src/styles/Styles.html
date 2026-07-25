@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-25T14:20:30.342Z
+  Generated: 2026-07-25T20:35:22.728Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4093,70 +4093,313 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 /* CTA buttons */
-/* ── Sponsor Widget (Sponsored Gear) ──────────────────────────── */
-.sponsor-gear-grid {
+/* ── Sponsor Carousel Widget (Sponsored Gear) ───────────────── */
+.sp-carousel-widget .widget {
+    padding-bottom: 8px;
+}
+
+.sp-carousel {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-}
-
-.sp-item {
-    display: flex;
-    align-items: center;
     gap: 10px;
-    padding: 8px 10px;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 8px;
-    transition: background 0.15s, border-color 0.15s;
 }
 
-.sp-item:hover {
-    background: rgba(244, 63, 94, 0.05);
-    border-color: rgba(244, 63, 94, 0.15);
+/* ── Hero picture card ── */
+.sp-hero-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    overflow: hidden;
+    min-height: 200px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
-.sp-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+.sp-hero-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.sp-hero-visual {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 16px;
+    height: 110px;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+    transition: opacity 0.18s ease;
+}
+
+.sp-hero-visual::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 40px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.4), transparent);
+    pointer-events: none;
+}
+
+.sp-hero-emoji {
+    font-size: 52px;
+    line-height: 1;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+    transition: transform 0.3s ease, opacity 0.18s ease;
+}
+
+.sp-hero-card:hover .sp-hero-emoji {
+    transform: scale(1.08);
+}
+
+.sp-sponsored-pill {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #fff;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.85), rgba(8, 145, 178, 0.85));
+    padding: 4px 9px;
+    border-radius: 6px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.sp-hero-info {
+    padding: 14px 16px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.sp-hero-brand {
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 9.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent, #06b6d4);
+    opacity: 0.85;
+    transition: opacity 0.18s ease;
+}
+
+.sp-hero-name {
+    font-family: 'Outfit', sans-serif;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.2;
+}
+
+.sp-hero-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 2px;
+}
+
+.sp-hero-cat {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+    padding: 2px 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sp-hero-weight {
+    font-family: 'Outfit', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
+}
+
+.sp-hero-why {
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-tertiary, #64748b);
+    margin-top: 6px;
+}
+
+.sp-hero-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0 16px 14px;
+    padding: 9px 16px;
+    border-radius: var(--radius-sm, 8px);
+    background: linear-gradient(135deg, #06b6d4, #0891b2);
+    border: none;
+    color: #fff;
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s ease, opacity 0.18s ease;
+    box-shadow: 0 2px 8px rgba(6, 182, 212, 0.25);
+}
+
+.sp-hero-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35);
+    background: linear-gradient(135deg, #22d3ee, #06b6d4);
+}
+
+.sp-hero-cta:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* ── Navigation bar ── */
+.sp-nav-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 2px;
+}
+
+.sp-nav-arrow {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.1);
     background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.15s ease;
     flex-shrink: 0;
 }
 
-.sp-info {
-    flex: 1;
-    min-width: 0;
+.sp-nav-arrow:hover {
+    background: rgba(6, 182, 212, 0.15);
+    border-color: rgba(6, 182, 212, 0.35);
+    color: var(--accent, #06b6d4);
+    transform: scale(1.08);
 }
 
-.sp-name {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 800;
-    font-size: 11px;
-    color: var(--text-primary, #f8fafc);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.sp-nav-arrow:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+.sp-nav-arrow:active {
+    transform: scale(0.95);
+}
+
+/* ── Dot indicators ── */
+.sp-carousel-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+}
+
+.sp-carousel-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+    border-radius: 50%;
+}
+
+.sp-carousel-dot span {
     display: block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    transition: all 0.2s ease;
 }
 
-.sp-desc {
-    font-size: 9.5px;
-    color: var(--text-tertiary, #64748b);
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
-    margin-top: 1px;
+.sp-carousel-dot:hover span {
+    background: rgba(6, 182, 212, 0.5);
+    transform: scale(1.5);
 }
 
-/* ── Gear Closet Widget ───────────────────────────────────────── */
+.sp-carousel-dot--active span {
+    width: 8px;
+    height: 8px;
+    background: var(--accent, #06b6d4);
+    box-shadow: 0 0 8px rgba(6, 182, 212, 0.5);
+}
+
+.sp-carousel-dot:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+}
+
+/* ── Slide/Fade transition state ── */
+.sp-hero-card.sp-hero-transitioning .sp-hero-visual {
+    opacity: 0.35;
+    transition: opacity 0.18s ease;
+}
+
+.sp-hero-card.sp-hero-transitioning .sp-hero-emoji {
+    opacity: 0.25;
+    transform: scale(0.88);
+}
+
+.sp-hero-card.sp-hero-transitioning .sp-hero-info {
+    opacity: 0.35;
+    transform: translateX(-10px);
+}
+
+.sp-hero-card.sp-hero-transitioning .sp-hero-brand {
+    opacity: 0;
+}
+
+.sp-hero-card.sp-hero-transitioning .sp-hero-cta {
+    opacity: 0.35;
+}
+
+/* Reduced-motion: kill all sponsor carousel animations */
+@media (prefers-reduced-motion: reduce) {
+    .sp-hero-emoji,
+    .sp-hero-brand,
+    .sp-hero-name,
+    .sp-hero-meta,
+    .sp-hero-why,
+    .sp-hero-info,
+    .sp-hero-visual,
+    .sp-hero-cta {
+        transition: none !important;
+    }
+    .sp-hero-card.sp-hero-transitioning .sp-hero-emoji,
+    .sp-hero-card.sp-hero-transitioning .sp-hero-info,
+    .sp-hero-card.sp-hero-transitioning .sp-hero-visual,
+    .sp-hero-card.sp-hero-transitioning .sp-hero-cta {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}
 .gc-cta-open {
     width: 100%;
     padding: 8px 14px;
@@ -4666,12 +4909,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 .insp-widget .insp-cta:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
-}
-
-    font-size: 14px;
-    margin-bottom: 0;
-    opacity: 0.85;
-    flex-shrink: 0;
 }
 </style>
 
