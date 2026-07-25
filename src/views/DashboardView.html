@@ -1048,6 +1048,12 @@
   .pill-customize {
     /* D6: reduced from 6px → 4px to match inter-pill gap */
     margin-left: 4px;
+    /* P5.15 — small right margin so the canvas-bar's right edge has a
+       little breathing room from the customize pill (the bar has zero
+       horizontal padding, and justify-content:flex-end pushes the rightmost
+       item flush against the bar's right edge). 6px sits between the
+       existing 4px left margin and the parent's 8px gap rhythm. */
+    margin-right: 6px;
     padding-left: 10px;
     border-left: 1px solid rgba(255, 255, 255, 0.08);
     color: var(--text-primary, #f8fafc);
