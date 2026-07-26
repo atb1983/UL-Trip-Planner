@@ -22,97 +22,67 @@ var WIDGET_PANEL_ID = 'widgets';
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  var WIDGET_CATALOGUE = [];
-  var _WIDGETS_MAP = {};
-  var _CAT_LABELS = {
-    'cond': 'Weather',
-    'activity': 'Activity',
-    'gear': 'Gear & Crew',
-    'trip': 'Trip',
-    'system': 'System'
-  };
+  // ── C2: Delegate ALL persistence to the shared __wg API ────────────
+  // widget-persistence.mjs sets window.__wg (loadVis, saveVis, softToggle,
+  // syncDashboard, etc.) and window.__wgSort. This panel no longer reads
+  // localStorage directly — it goes through __wg so the full gallery and
+  // condensed panel share one source of truth.
+  //
+  // Fallback: if __wg hasn't loaded yet (race condition), read
+  // td_widget_visibility directly. The condensed panel will catch up
+  // once the full gallery mounts.
 
-  function _initCatalogue() {
-    var shared = (typeof window !== 'undefined' && window.__WIDGETS_CATALOGUE) ? window.__WIDGETS_CATALOGUE : [];
-    if (shared.length === 0) return;
-    WIDGET_CATALOGUE.length = 0;
-    _WIDGETS_MAP = {};
-    shared.forEach(function (w) {
-      _WIDGETS_MAP[w.id] = w;
-      var active = _computeActive(w.id, w.hideDefault);
-      WIDGET_CATALOGUE.push({
+  /** Return the canonical visibility map. */
+  function _getVis() {
+    try {
+      if (typeof window !== 'undefined' && window.__wg &&
+          typeof window.__wg.loadVis === 'function') {
+        return window.__wg.loadVis();
+      }
+    } catch (_) {}
+    // Fallback — direct localStorage read (same key __wg uses)
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_widget_visibility');
+        return raw ? JSON.parse(raw) : {};
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  /** Delegate category labels to the shared catalogue module. */
+  var _CAT_LABELS = (typeof window !== 'undefined' && window.__WIDGET_CAT_LABELS)
+    ? window.__WIDGET_CAT_LABELS
+    : {};
+
+  /** Build a flat active-catalogue snapshot from the shared catalogue. */
+  function _buildCatalogue() {
+    var shared = (typeof window !== 'undefined' && window.__WIDGETS_CATALOGUE)
+      ? window.__WIDGETS_CATALOGUE : [];
+    var vis = _getVis();
+    var cat = [];
+    for (var i = 0; i < shared.length; i++) {
+      var w = shared[i];
+      var active = vis.hasOwnProperty(w.id) ? !!vis[w.id]
+        : !w.hideDefault;
+      cat.push({
         id: w.id,
         emoji: w.icon,
         name: w.label,
-        category: _CAT_LABELS[w.category] || w.category,
+        category: _CAT_LABELS[w.category] || w.category || '',
         type: w.type,
         desc: w.desc,
         active: active,
         bg: w.accent,
         pluginId: w.pluginId || null
       });
-    });
-  }
-
-  function _computeActive(widgetId, hideDefault) {
-    try {
-      if (typeof window === 'undefined' || !window.localStorage) return !hideDefault;
-      var raw = window.localStorage.getItem('td_widget_visibility');
-      var vis = raw ? JSON.parse(raw) : {};
-      if (vis.hasOwnProperty(widgetId)) return !!vis[widgetId];
-      return !hideDefault;
-    } catch (_) { return true; }
-  }
-
-  // ── Load / Save visibility state ───────────────────────────────
-  function _visKeys(widgetId) {
-    return [widgetId];
-  }
-
-  function _initVisibilityFromStorage() {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var raw = window.localStorage.getItem('td_widget_visibility');
-        if (raw) {
-          var vis = JSON.parse(raw) || {};
-          WIDGET_CATALOGUE.forEach(function (w) {
-            var keys = _visKeys(w.id);
-            for (var i = 0; i < keys.length; i++) {
-              if (vis.hasOwnProperty(keys[i])) {
-                w.active = !!vis[keys[i]];
-                break;
-              }
-            }
-          });
-        }
-      }
-    } catch (_) {}
-  }
-
-  function _saveVisibility() {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var vis = {};
-        WIDGET_CATALOGUE.forEach(function (w) {
-          var keys = _visKeys(w.id);
-          for (var i = 0; i < keys.length; i++) {
-            vis[keys[i]] = !!w.active;
-          }
-        });
-        window.localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
-      }
-    } catch (_) {}
-  }
-
-  function _applyVisibilityToDashboard() {
-    if (typeof window !== 'undefined' && typeof window.globalArrangeDashboardWidgets === 'function') {
-      window.globalArrangeDashboardWidgets();
     }
+    return cat;
   }
 
-  // ── Return only catalogue items whose owning plugin is enabled ────
-  function _getEnabledCatalogue() {
-    return WIDGET_CATALOGUE.filter(function (w) {
+  /** Return catalogue items whose owning plugin is enabled. */
+  function _getEnabledCatalogue(catalogue) {
+    return catalogue.filter(function (w) {
       if (!w.pluginId) return true;
       try {
         return localStorage.getItem('plugin_' + w.pluginId) !== 'false';
@@ -120,15 +90,39 @@ var WIDGET_PANEL_ID = 'widgets';
     });
   }
 
+  /** Toggle a widget and sync to dashboard via shared __wg API. */
+  function _toggleWidget(wObj) {
+    try {
+      if (typeof window !== 'undefined' && window.__wg &&
+          typeof window.__wg.softToggle === 'function') {
+        window.__wg.softToggle(wObj.id, !wObj.active);
+        wObj.active = !wObj.active;
+        return;
+      }
+      // Fallback — direct localStorage write + dashboard sync
+      wObj.active = !wObj.active;
+      var vis = _getVis();
+      vis[wObj.id] = wObj.active;
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem('td_widget_visibility', JSON.stringify(vis));
+      }
+      if (typeof window !== 'undefined' &&
+          typeof window.globalArrangeDashboardWidgets === 'function') {
+        window.globalArrangeDashboardWidgets();
+      }
+    } catch (_) {}
+  }
+
   function _openWidgetDetailSubpanel(wObj) {
     if (!wObj) return;
     var title = wObj.name;
     var ico = wObj.emoji || '🧩';
 
+    // C3: icon background set via CSS custom property — no hardcoded color
     var detailHtml = '<div class="wg-detail-root">'
       + '<div class="wg-detail-header">'
       +   '<div class="wg-detail-header-row">'
-      +     '<div class="wp-item-icon wp-item-icon--lg" style="background:' + _esc(wObj.bg) + '">' + ico + '</div>'
+      +     '<div class="wp-item-icon wp-item-icon--lg" style="--icon-bg:' + _esc(wObj.bg) + '">' + ico + '</div>'
       +     '<div>'
       +       '<div class="wg-detail-title">' + _esc(wObj.name) + '</div>'
       +       '<div class="wg-detail-meta">🧩 ' + _esc(wObj.category) + ' Widget (' + _esc(wObj.type || 'grid') + ')</div>'
@@ -175,10 +169,15 @@ var WIDGET_PANEL_ID = 'widgets';
   }
 
   function _buildCondensedHtml(props) {
-    _initCatalogue();
-    var enabledCat = _getEnabledCatalogue();
+    var catalogue = _buildCatalogue();
+    var enabledCat = _getEnabledCatalogue(catalogue);
     var activeCount = enabledCat.filter(function(w){ return w.active; }).length;
     var totalCount = enabledCat.length;
+
+    // C2: dynamic category count from shared catalogue module
+    var catCount = (typeof window !== 'undefined' && window.__WIDGET_CAT_LABELS)
+      ? Object.keys(window.__WIDGET_CAT_LABELS).length
+      : 0;
 
     var html = '<div class="sheet-condensed wp-sheet">';
     html += '<div class="wp-header">'
@@ -195,7 +194,7 @@ var WIDGET_PANEL_ID = 'widgets';
       + '<div class="wp-mini-stat-value wp-mini-stat-value--accent">' + totalCount + '</div>'
       + '<div class="wp-mini-stat-label">Available</div>'
       + '</div><div class="wp-mini-stat">'
-      + '<div class="wp-mini-stat-value wp-mini-stat-value--success">6</div>'
+      + '<div class="wp-mini-stat-value wp-mini-stat-value--success">' + catCount + '</div>'
       + '<div class="wp-mini-stat-label">Categories</div>'
       + '</div></div>';
 
@@ -204,9 +203,10 @@ var WIDGET_PANEL_ID = 'widgets';
       + '<div class="wp-list">';
     for (var i = 0; i < Math.min(enabledCat.length, 5); i++) {
       var w = enabledCat[i];
-      var realIdx = WIDGET_CATALOGUE.findIndex(function(item){ return item.id === w.id; });
+      var realIdx = catalogue.findIndex(function(item){ return item.id === w.id; });
+      // C3: icon background via CSS custom property — no hardcoded color
       html += '<div class="wp-list-item wg-item-clickable" data-wg-idx="' + realIdx + '" tabindex="0" role="button" aria-label="' + _esc(w.name) + '">'
-        + '<div class="wp-item-icon" style="background:' + _esc(w.bg) + '">' + w.emoji + '</div>'
+        + '<div class="wp-item-icon" style="--icon-bg:' + _esc(w.bg) + '">' + w.emoji + '</div>'
         + '<div class="wp-item-body">'
         +   '<div class="wp-item-name">' + _esc(w.name) + '</div>'
         +   '<div class="wp-item-desc">' + _esc(w.desc) + '</div>'
@@ -216,8 +216,9 @@ var WIDGET_PANEL_ID = 'widgets';
     }
     html += '</div></div>';
 
+    // C3: button icon size via CSS class, not inline style
     html += '<button type="button" class="panel-open-full-btn" id="widget-panel-open-full">'
-      + '<span style="font-size:15px">⛶</span> Open Full Widget Gallery (' + totalCount + ')'
+      + '<span class="wg-panel-full-icon">⛶</span> Open Full Widget Gallery (' + totalCount + ')'
       + '</button>'
       + '</div>';
 
@@ -251,13 +252,15 @@ var WIDGET_PANEL_ID = 'widgets';
       });
     }
 
+    // C2: use the same catalogue instance the list was built from
+    var catalogue = _buildCatalogue();
     var clickables = slotEl.querySelectorAll('.wg-item-clickable');
     for (var c = 0; c < clickables.length; c++) {
       (function (item) {
         item.addEventListener('click', function () {
           var idx = parseInt(item.getAttribute('data-wg-idx'), 10);
-          if (!isNaN(idx) && WIDGET_CATALOGUE[idx]) {
-            _openWidgetDetailSubpanel(WIDGET_CATALOGUE[idx]);
+          if (!isNaN(idx) && catalogue[idx]) {
+            _openWidgetDetailSubpanel(catalogue[idx]);
           }
         });
       })(clickables[c]);
@@ -265,9 +268,6 @@ var WIDGET_PANEL_ID = 'widgets';
 
     var fullSlot = slotEl.querySelector('#widget-panel-full-body');
     if (fullSlot && typeof window.globalRenderWidgetGallery === 'function') {
-      // P5.20 — mirror DashboardView.mjs's call signature. Replaces the
-      // P5.18 try/catch band-aid after WidgetsPanel.html#_bindEvents's
-      // bare `view` reference was fixed (see ARCHITECTURE.md §11.1 P5.20).
       window.globalRenderWidgetGallery(fullSlot, { view: 'grid', category: 'all' });
     }
   }
