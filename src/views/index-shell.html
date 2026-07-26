@@ -1112,7 +1112,15 @@
         type=module <script> block below. Test surface:
         src/views/ActiveTripView.tests.js. -->
      <?!= include('src/views/ActiveTripView'); ?>
-    <?!= include('src/components/WidgetsPanel'); ?>
+    <!-- P165: widget-catalogue.mjs — MUST load before WidgetsPanel.html
+       (the gallery references window.__WIDGETS_CATALOGUE etc. from this module).
+       Included WITHOUT a wrapper <script> tag because the file has its own
+       <script> block (nested-script gotcha — see AGENTS.md). -->
+  <?!= include('src/widgets/widget-catalogue.mjs'); ?>
+  <!-- P165 round 2: widget-persistence.mjs — localStorage helpers,
+       soft-toggle, sort/collapse prefs. Also has its own <script> block. -->
+  <?!= include('src/widgets/widget-persistence.mjs'); ?>
+  <?!= include('src/components/WidgetsPanel'); ?>
 
   <script type="module">
   <?!= include('src/shell/registry.mjs'); ?>
