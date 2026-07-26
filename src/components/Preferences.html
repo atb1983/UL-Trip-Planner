@@ -1,3 +1,48 @@
+<style>
+  /* ── Plugin dependency chips ────────────────────────────────────── */
+  .pref-dep-chips {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    margin-bottom: 2px;
+  }
+
+  .pref-dep-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--text-tertiary, #64748b);
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .pref-dep-chip:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary, #94a3b8);
+  }
+
+  .pref-dep-chip-ico {
+    font-size: 10px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .pref-dep-chip-n {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 9px;
+    color: var(--accent, #06b6d4);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' on;
+  }
+</style>
+
 <script>
   /**
    * src/components/Preferences.html
@@ -387,7 +432,36 @@
     const badgeText = tier === 'pro' ? 'PRO' : 'BASIC';
     const badgeHtml = `<span class="pref-tile-badge" style="background: ${badgeColor};">${badgeText}</span>`;
     const switchLocked = isProLocked; // isKeyMissing is no longer a hard lock (Phase 13.7)
-    // Phase 13.7 — no cached hint on the switch. The click handler
+    // --- Plugin dependency chips ---
+    // Visual overview of what surfaces this plugin contributes to:
+    // widgets, sidebar buttons, topbar badges, active-trip panels,
+    // inspector panels, and trip-designer slots. Each chip shows an
+    // icon + count and is only rendered when that surface has entries.
+    var depChipsHtml = '';
+    var s = p.surfaces || {};
+    var depItems = [];
+    if (s.widget && s.widget.length) depItems.push({ icon: '🧩', label: 'Widget' + (s.widget.length !== 1 ? 's' : ''), count: s.widget.length });
+    if (s.sidebar && s.sidebar.length) depItems.push({ icon: '📌', label: 'Sidebar', count: s.sidebar.length });
+    if (s.badge && s.badge.length) depItems.push({ icon: '🔔', label: 'Badge' + (s.badge.length !== 1 ? 's' : ''), count: s.badge.length });
+    if (s.active && s.active.length) depItems.push({ icon: '📍', label: 'Active Trip', count: s.active.length });
+    if (s.inspector && s.inspector.length) depItems.push({ icon: '🔍', label: 'Inspector', count: s.inspector.length });
+    if (s.designer && s.designer.length) depItems.push({ icon: '✏️', label: 'Designer', count: s.designer.length });
+    if (depItems.length) {
+      depChipsHtml = '<div class="pref-dep-chips">'
+        + depItems.map(function (d) {
+          return '<span class="pref-dep-chip" title="' + d.count + ' ' + d.label.toLowerCase() + '">'
+            + '<span class="pref-dep-chip-ico">' + d.icon + '</span>'
+            + '<span class="pref-dep-chip-n">' + d.count + '</span>'
+            + '</span>';
+        }).join('')
+        + '</div>';
+    }
+
+    // Pull keyBadgeHtml and depChipsHtml together into the extra slot
+    var combinedExtra = depChipsHtml + keyBadgeHtml;
+
+    // --- Plugin detail: right inspector sub-panel on card click ---
+    var cardClickAttr = 'data-plugin-card-click="' + p.id + '"';
     // derives demo-mode state live via window.PluginKeyAvailability.
     // computeStatus which keeps it in sync after persistApiKey updates
     // window.currentPluginsApiKeys (so when a user adds a key, then
@@ -413,8 +487,9 @@
     //                    identical look whether or not the plugin is
     //                    currently toggled on.
     let wrapStyle = '';
-    if (isProLocked) wrapStyle = 'opacity: 0.55;';
-    else if (isKeyMissing) wrapStyle = 'background: rgba(245,158,11,0.05); border: 1px dashed rgba(245,158,11,0.4);';
+    if (isProLocked) wrapStyle = 'opacity: 0.55; cursor: pointer;';
+    else if (isKeyMissing) wrapStyle = 'background: rgba(245,158,11,0.05); border: 1px dashed rgba(245,158,11,0.4); cursor: pointer;';
+    else wrapStyle = 'cursor: pointer;';
     return renderPrefTile({
       icon: resolvePrefPluginIcon(p),
       title: p.label,
@@ -422,8 +497,8 @@
       desc: p.desc,
       control: controlHtml,
       footer: (footerHtml ? footerHtml + ' ' : '') + configureHtml,
-      extra: keyBadgeHtml,
-      wrapAttrs: `data-plugin-card="${p.id}"${wrapStyle ? ' style="' + wrapStyle + '"' : ''}`
+      extra: combinedExtra,
+      wrapAttrs: `data-plugin-card="${p.id}" ${cardClickAttr}${wrapStyle ? ' style="' + wrapStyle + '"' : ''}`
     });
   }
 
@@ -1253,6 +1328,91 @@
     return { ok: false, msg: 'Unknown service' };
   }
 
+  /** Open a right inspector sub-panel showing a plugin's full dependency map.
+   *  Called when the user clicks a plugin card in the Extensions section.
+   *  Shows: widgets, sidebar entries, topbar badges, inspector panels,
+   *  active-trip panels, and trip designer slots — all with icons and counts. */
+  function _openPluginDetailSubpanel(p) {
+    if (!p) return;
+    var title = p.label || p.id;
+    var ico = p.icon || '🧩';
+    var s = p.surfaces || {};
+    var tier = p.tier || 'basic';
+    var tierColor = tier === 'pro' ? '#f59e0b' : '#10b981';
+    var tierLabel = tier.toUpperCase();
+
+    // Count helper
+    function _cnt(arr) { return (arr && arr.length) || 0; }
+
+    // Surface row builder: icon + label + count
+    function _surfRow(icon, label, items) {
+      var n = _cnt(items);
+      if (!n) return '';
+      var list = items.slice(0, 6).map(function (it) {
+        return '<span style="font-size:10px;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,0.03);padding:2px 6px;border-radius:4px;">'
+          + (it.slot || it.tab || it.panelId || it.id || '') + '</span>';
+      }).join(' ');
+      var more = '';
+      if (n > 6) more = ' <span style="font-size:9px;color:var(--text-tertiary,#64748b);">+' + (n - 6) + ' more</span>';
+      return '<div style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.04);">'
+        + '<span style="font-size:14px;flex-shrink:0;width:20px;text-align:center;">' + icon + '</span>'
+        + '<div style="flex:1;min-width:0;">'
+        + '<div style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:2px;">' + label + ' <span style="font-family:Outfit,sans-serif;font-weight:800;font-size:10px;color:var(--accent,#06b6d4);">' + n + '</span></div>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + list + more + '</div>'
+        + '</div>'
+        + '</div>';
+    }
+
+    var bodyHtml = ''
+      + '<div style="margin-bottom:12px;">'
+      + '<span style="display:inline-block;padding:3px 10px;border-radius:6px;font-size:9px;font-weight:800;background:' + tierColor + '1a;color:' + tierColor + ';border:1px solid ' + tierColor + '33;">' + tierLabel + '</span>'
+      + '</div>'
+      + '<p style="font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin:0 0 12px 0;">' + (p.desc || '') + '</p>'
+      + _surfRow('🧩', 'Widgets', s.widget)
+      + _surfRow('📌', 'Sidebar Buttons', s.sidebar)
+      + _surfRow('🔔', 'Topbar Badges', s.badge)
+      + _surfRow('📍', 'Active Trip Panels', s.active)
+      + _surfRow('🔍', 'Inspector Panels', s.inspector)
+      + _surfRow('✏️', 'Trip Designer Slots', s.designer);
+
+    // Check if any surface rows actually rendered; show fallback if none.
+    var hasSurfaces = bodyHtml.indexOf('wg-detail') === -1 && bodyHtml.replace(/<[^>]*>/g, '').trim().length > 60;
+    if (!hasSurfaces) {
+      bodyHtml += '<p style="font-size:12px;color:var(--text-tertiary,#64748b);padding-top:8px;">This extension has no UI surfaces — it runs in the background.</p>';
+    }
+
+    var detailHtml = '<div class="wg-detail-root">'
+      + '<div class="wg-detail-header">'
+      + '<div class="wg-detail-header-row">'
+      + '<div style="width:44px;height:44px;border-radius:var(--radius-sm,8px);display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);flex-shrink:0;">' + ico + '</div>'
+      + '<div>'
+      + '<div class="wg-detail-title">' + title + '</div>'
+      + '<div class="wg-detail-meta">🧩 Extension details</div>'
+      + '</div>'
+      + '</div>'
+      + '</div>'
+      + '<div class="wg-detail-body">'
+      + bodyHtml
+      + '</div>'
+      + '</div>';
+
+    if (typeof window !== 'undefined' && window.globalRightInspector &&
+        typeof window.globalRightInspector.openSubPanel === 'function') {
+      window.globalRightInspector.openSubPanel('plugin-detail', {
+        title: title,
+        icon: ico,
+        props: { html: detailHtml }
+      });
+    } else {
+      // Fallback: show a toast if the right inspector isn't available
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Right panel unavailable — try reopening Preferences.', 'error');
+      } else if (typeof console !== 'undefined') {
+        console.warn('[prefs] globalRightInspector not available for plugin detail');
+      }
+    }
+  }
+
   function wirePreferenceHandlers(root, initialSection) {
     // Side-nav is a pure jump-to-section nav: clicking an item scrolls to
     // its section and the scrollspy highlights the active one. No tab
@@ -1928,6 +2088,21 @@
           return;
         }
         insp.openSubPanel(panelId, { icon: SUBPANEL_ICONS[panelId] || '⚙️' });
+      });
+    });
+
+    // Plugin card click — opens right inspector sub-panel with dependency details
+    root.querySelectorAll('[data-plugin-card-click]').forEach(function (card) {
+      card.addEventListener('click', function (ev) {
+        // Don't fire when clicking the toggle switch or configure button
+        if (ev.target.closest('.pref-switch') || ev.target.closest('[data-plugin-configure]') ||
+            ev.target.closest('[data-configure-key]')) return;
+        ev.preventDefault();
+        var pluginId = card.getAttribute('data-plugin-card-click');
+        if (!pluginId) return;
+        var catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+        var p = catalog.find(function (x) { return x.id === pluginId; });
+        if (p) _openPluginDetailSubpanel(p);
       });
     });
 
