@@ -216,7 +216,7 @@
           + '<div class="wg-card-head">'
           + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
-          + '<div class="wg-card-name">' + w.label + (typeLabel ? '<span class="wg-type-badge">' + typeLabel + '</span>' : '') + '</div>'
+          + '<div class="wg-card-name">' + w.label + (typeLabel ? '<span class="wg-plugin-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
           + '</div>'
           + '<button type="button" class="wg-card-toggle' + (on ? ' on' : '') + '" data-toggle="' + w.id + '" aria-label="' + (on ? 'Hide' : 'Show') + ' ' + w.label + '" role="switch" aria-checked="' + on + '">'
