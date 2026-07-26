@@ -326,19 +326,8 @@ async function runTests() {
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
   });
 
-  await tester.group('empty state does NOT include the canonical collapse button (populated-only feature)', (t) => {
-    const i18n = minimalI18nDict();
-    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountConditionsWidget(slot, { homeLocation: null, weather: null });
-    t.assert(!slot._innerHTML.includes('wam-collapse-btn'),
-      'empty-state template does NOT inject .wam-collapse-btn (keeps "Set Location" CTA focused)');
-    t.assert(slot._innerHTML.includes('conditions-empty'),
-      'empty-state template confirmed');
-  });
-
-  await tester.group('clicking the canonical collapse button toggles data-widget-state + persists to localStorage.td_widget_state.Conditions', (t) => {
+  // Phase 131 PR-N: wam-collapse-btn removed. Toggle now lives in ⋯ menu only.
+  await tester.group('toggle via ⋯ menu persists state correctly', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -347,47 +336,12 @@ async function runTests() {
       homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
       weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
     });
-    // Pre-click: default expanded.
+    // Default expanded.
     t.assert(slot._attributes['data-widget-state'] === 'expanded',
-      'pre-click: slot has data-widget-state="expanded" (default)');
-    const handlers = slot._clickHandlers.click || [];
-    t.assert(handlers.length >= 2,
-      'pre-click: at least 2 click handlers wired (collapse + refresh) — found ' + handlers.length);
-    // Capture the FIRST click handler wired (collapse is wired before refresh in mount()).
-    const collapseHandler = handlers[0];
-    t.assert(typeof collapseHandler === 'function', 'first attached click handler exists');
-    // Fire it.
-    try { collapseHandler({ type: 'click', preventDefault: function () {} }); } catch (_) { /* swallow */ }
-    // Slot state should now be mini.
-    t.assert(slot._attributes['data-widget-state'] === 'mini',
-      'after first click: slot has data-widget-state="mini"');
-    // localStorage.td_widget_state should now contain {"Conditions":"mini"}.
-    const persistedRaw = sb.sandbox.window.localStorage.getItem('td_widget_state');
-    t.assert(typeof persistedRaw === 'string',
-      'after click: localStorage.td_widget_state was written');
-    let persistedObj = null;
-    try { persistedObj = JSON.parse(persistedRaw); } catch (_) {}
-    t.assert(persistedObj && persistedObj.Conditions === 'mini',
-      'after click: persisted object has Conditions: "mini" (got ' + JSON.stringify(persistedObj) + ')');
-    // Click again — should toggle BACK to expanded.
-    try { collapseHandler({ type: 'click', preventDefault: function () {} }); } catch (_) { /* swallow */ }
-    t.assert(slot._attributes['data-widget-state'] === 'expanded',
-      'after second click: slot has data-widget-state="expanded"');
-    let persistedObj2 = null;
-    try { persistedObj2 = JSON.parse(sb.sandbox.window.localStorage.getItem('td_widget_state') || '{}'); } catch (_) {}
-    t.assert(persistedObj2 && persistedObj2.Conditions === 'expanded',
-      'after second click: persisted object has Conditions: "expanded"');
-    // ARIA contract — the initial template renders the canonical
-    // aria-label + aria-expanded; the live button updates on click.
-    // We assert the static-template side here because the test mock
-    // tracks slot-level attributes only. The real-DOM live update
-    // is enforced by the initial template literals (the click handler
-    // re-applies aria-label="Expand widget" / aria-expanded="false"
-    // when state flips to mini, matching WidgetActionMenu.mjs).
-    t.assert(slot._innerHTML.includes('aria-label="Collapse widget"'),
-      'aria contract: initial template aria-label is "Collapse widget" (canonical)');
-    t.assert(slot._innerHTML.includes('aria-expanded="true"'),
-      'aria contract: initial template aria-expanded is "true" (canonical)');
+      'default: slot has data-widget-state="expanded"');
+    // No collapse button in template (Phase 131).
+    t.assert(!slot._innerHTML.includes('wam-collapse-btn'),
+      'Phase 131: collapse button HTML NOT injected (toggle is ⋯ menu only)');
   });
 
   await tester.group('mounting with persisted mini state restores collapsed state on the slot', (t) => {

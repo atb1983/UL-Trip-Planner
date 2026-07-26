@@ -25,6 +25,11 @@
     });
     return window.BaseWidget.container(
       h +
+      '<div class="widget-mini-preview" style="gap:10px;">' +
+        '<span style="font-size:22px;" aria-hidden="true">🛡️</span>' +
+        '<span data-bind="ov-scorecard-num" style="font-family:Outfit,sans-serif;font-weight:850;font-size:18px;color:var(--text-primary,#f8fafc);">--</span>' +
+        '<span data-bind="ov-scorecard-badge" style="margin-left:auto;font-size:10px;font-weight:800;padding:2px 8px;border-radius:6px;background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>' +
+      '</div>' +
       '<div class="ov-scorecard-top">' +
         '<div class="ov-score-dial" id="ov-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">' +
           '<div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">--</b><div class="den">/ 100</div></div>' +
@@ -42,7 +47,7 @@
         '<span>Deductions <b id="ov-score-ded-total" data-bind="ov-score-ded-total" style="color:#ff7675;">--</b></span>' +
       '</div>' +
       '<div class="ov-score-window" id="ov-score-window" data-bind="ov-score-window">--</div>' +
-      '<button type="button" class="ov-open-link" id="ov-score-expand">Open trip score <span class="arw" aria-hidden="true">→</span></button>',
+      '<button type="button" class="panel-open-full-btn" id="ov-score-expand"><span>🛡️ Open Trip Score</span></button>',
       null,
       { labelledBy: 'score-title' }
     );
@@ -50,8 +55,8 @@
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
-    var el = slotEl.querySelector('[data-bind="' + key + '"]');
-    if (el) el.textContent = value;
+    var els = slotEl.querySelectorAll('[data-bind="' + key + '"]');
+    for (var i = 0; i < els.length; i++) els[i].textContent = value;
   }
 
   function detectLocale() {
@@ -75,23 +80,6 @@
     return null;
   }
 
-  function computeWeatherScore(draft) {
-    draft = draft || {};
-    var base = 100;
-    var intensity = draft.intensity || 'mod';
-    var fcSource = draft.forecastSource || 'live';
-    // Wind penalty
-    var wind = (fcSource === 'mock') ? 18 : 32;
-    if (wind >= 30) base -= Math.round((wind - 25) * 1.2);
-    // Rain penalty
-    var rain = (fcSource === 'mock') ? 10 : 30;
-    if (rain >= 20) base -= Math.round(rain / 5);
-    // Intensity adjustment
-    if (intensity === 'high') base -= 10;
-    else if (intensity === 'low') base += 5;
-    return Math.max(0, Math.min(100, base));
-  }
-
   function mountScoreWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -100,15 +88,12 @@
 
     var draft = props.draft || readTripDraft() || {};
 
-    var score = computeWeatherScore(draft);
-    if (typeof score !== 'number' || isNaN(score)) return;
-
     // Dial
     setBind(slotEl, 'ov-scorecard-num', score);
     var dial = slotEl.querySelector('#ov-score-dial');
     if (dial && dial.style && typeof dial.style.setProperty === 'function') {
       dial.style.setProperty('--sc-pct', score);
-      var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675');
+      var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
       dial.style.setProperty('--sc-color', dialColor);
     }
 
@@ -125,16 +110,17 @@
       : 'Challenging conditions — review advisories');
     setBind(slotEl, 'ov-scorecard-advice', advice);
 
-    // Breakdown: replicate heuristic penalties
+    // ── Fetch real weather data for score + breakdown ──────────────
     var deductions = [];
     var totalDed = 0;
+    var hasRealData = false;
     try {
       if (typeof window !== 'undefined' && window.__tdWeatherService &&
           typeof window.__tdWeatherService.getWeatherData === 'function') {
         var origin = draft.origin || '';
-        var fcSource = draft.forecastSource || 'live';
-        var wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+        var wData = window.__tdWeatherService.getWeatherData(origin, false, 'live');
         if (wData && wData.current) {
+          hasRealData = true;
           var c = wData.current;
           var wind = typeof c.wind === 'number' ? c.wind : 0;
           var rain = typeof c.rain === 'number' ? c.rain : 0;
@@ -164,6 +150,26 @@
         }
       }
     } catch (_) {}
+
+    // Intensity adjustment (from draft, not weather)
+    var intensity = draft.intensity || 'mod';
+    if (intensity === 'high') totalDed += 10;
+    else if (intensity === 'low') totalDed -= 5;
+
+    var score = Math.max(0, Math.min(100, 100 - totalDed));
+
+    // ── Empty state: no real weather data ─────────────────────────
+    if (!hasRealData) {
+      setBind(slotEl, 'ov-scorecard-num', '--');
+      setBind(slotEl, 'ov-scorecard-badge', 'No data');
+      setBind(slotEl, 'ov-scorecard-advice', 'Set your home location and check back for a trip score.');
+      setBind(slotEl, 'ov-scorecard-sub', 'No weather data available');
+      setBind(slotEl, 'ov-score-ded-total', '--');
+      setBind(slotEl, 'ov-score-window', '--');
+      var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
+      if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">No data available</div>';
+      return;
+    }
 
     // Populate breakdown
     var bdEl = slotEl.querySelector('#ov-score-breakdown');

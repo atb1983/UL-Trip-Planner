@@ -84,20 +84,8 @@
   }
 
   function getHomeLocation() {
-    if (typeof window === 'undefined') return null;
-    try {
-      var coordsRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
-      var nameRaw = window.localStorage && window.localStorage.getItem('user_location_name');
-      var coords = null;
-      if (coordsRaw) {
-        try { coords = JSON.parse(coordsRaw); } catch (_) { coords = null; }
-      }
-      if (coords && typeof coords.lat === 'number' && (typeof coords.lon === 'number' || typeof coords.lng === 'number')) {
-        return { lat: coords.lat, lon: coords.lon || coords.lng, name: nameRaw || '' };
-      }
-      if (nameRaw) return { lat: null, lon: null, name: nameRaw };
-    } catch (_) {}
-    return null;
+    if (typeof window === 'undefined' || !window.globalLocationStore) return null;
+    try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
   }
 
   function fetchWeather(loc) {
@@ -270,6 +258,13 @@
         metaHtml: severityMeta
       });
 
+      // Mini-preview: weather icon + severity + pitch type
+      var mp = '<div class="widget-mini-preview" style="gap:10px;">' +
+        '<span style="font-size:18px;" aria-hidden="true">' + weatherIcon.icon + '</span>' +
+        '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:' + severityColor.text + ';">' + severityLabel + '</span>' +
+        '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + pitchType + '</span>' +
+      '</div>';
+
       // ── Summary row: weather icon + pitch recommendation + chevron toggle ──
       var summaryRow = '<div id="pitch-toggle" role="button" tabindex="0" aria-expanded="true" style="display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;padding:4px 0;margin-top:-2px;margin-bottom:2px;">' +
         '<span aria-hidden="true" style="font-size:20px;width:28px;text-align:center;flex-shrink:0;">' + weatherIcon.icon + '</span>' +
@@ -328,7 +323,7 @@
         stats + adviceSection +
       '</div>';
 
-      var html = applyI18n(window.BaseWidget.container(h + summaryRow + body, 'pitch-widget', { labelledBy: 'pitch-widget-title' }), locale);
+      var html = applyI18n(window.BaseWidget.container(h + mp + summaryRow + body, 'pitch-widget', { labelledBy: 'pitch-widget-title' }), locale);
 
       slotEl.innerHTML = html;
 

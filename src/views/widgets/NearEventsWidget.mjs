@@ -23,6 +23,11 @@
         titleId: 'ne-widget-title',
         metaHtml: '<span class="w-meta" data-bind="ne-count" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);color:#fbbf24;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">0</span>'
       }) +
+      '<div class="widget-mini-preview" style="gap:10px;">' +
+        '<span style="font-size:18px;" aria-hidden="true">🔭</span>' +
+        '<span data-bind="ne-count" style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">0</span>' +
+        '<span data-bind="ne-first-event" style="font-size:10px;color:var(--text-secondary,#94a3b8);">--</span>' +
+      '</div>' +
       '<div class="ne-list" data-bind="ne-list" style="display:flex;flex-direction:column;gap:6px;">' +
         '<div class="ne-empty" data-bind="ne-empty" style="text-align:center;padding:10px 0;font-size:10px;color:var(--text-tertiary,#64748b);">Loading events...</div>' +
       '</div>',
@@ -181,7 +186,7 @@
     slotEl.innerHTML = applyI18n(TEMPLATE, locale);
 
     var listEl = slotEl.querySelector('[data-bind="ne-list"]');
-    var countEl = slotEl.querySelector('[data-bind="ne-count"]');
+    var countEls = slotEl.querySelectorAll('[data-bind="ne-count"]');
     var emptyEl = slotEl.querySelector('[data-bind="ne-empty"]');
 
     var events = [];
@@ -278,7 +283,9 @@
 
       events = events.slice(0, 6);
 
-      if (countEl) countEl.textContent = String(events.length);
+      for (var ci = 0; ci < countEls.length; ci++) countEls[ci].textContent = String(events.length);
+      var firstEventEl = slotEl.querySelector('[data-bind="ne-first-event"]');
+      if (firstEventEl && events.length > 0) firstEventEl.textContent = events[0].name || '';
 
       if (listEl) {
         if (events.length === 0) {

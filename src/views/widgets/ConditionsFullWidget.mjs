@@ -12,7 +12,7 @@
 
   function setBind(slotEl, key, value) {
     if (!slotEl || !key || value == null) return;
-    try { var el = slotEl.querySelector('[data-bind="' + key + '\"]'); if (el) el.textContent = String(value); } catch (_) {}
+    try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
   }
 
   function mountConditionsFull(slotEl, props) {
@@ -80,17 +80,15 @@
 
       '</div>';
 
-    // Resolve location: prefer props.location, then localStorage home coords
+    // Resolve location: prefer props.location, then GlobalLocationStore flat (canonical)
     var loc = props.location || null;
     if (!loc) {
       try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          var coordsRaw = window.localStorage.getItem('user_location_coords');
-          if (coordsRaw) {
-            var coords = JSON.parse(coordsRaw);
-            if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
-              loc = { lat: coords.lat, lon: coords.lon };
-            }
+        if (typeof window !== 'undefined' && window.globalLocationStore &&
+            typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+          var flat = window.globalLocationStore.getHomeLocationFlat();
+          if (flat && typeof flat.lat === 'number') {
+            loc = { lat: flat.lat, lon: flat.lon, name: flat.name || '' };
           }
         }
       } catch (_) {}
@@ -107,7 +105,8 @@
     var weather = null;
     try {
       if (typeof window !== 'undefined' && window.__tdWeatherService &&
-          typeof window.__tdWeatherService.getWeatherData === 'function' && loc) {
+          typeof window.__tdWeatherService.getWeatherData === 'function' &&
+          loc && typeof loc.lat === 'number') {
         weather = window.__tdWeatherService.getWeatherData(loc, 'detail', 'live');
       }
     } catch (_) {}
@@ -145,12 +144,21 @@
       setBind(slotEl, 'cfw-high', high != null ? Math.round(high) + '°' : '--');
     }
 
-    var locRaw = '';
-    try { if (typeof window !== 'undefined' && window.localStorage) locRaw = window.localStorage.getItem('user_location_name') || ''; } catch (_) {}
+    var locName = '';
+    try {
+      if (typeof window !== 'undefined' && window.globalLocationStore &&
+          typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+        var flatLoc = window.globalLocationStore.getHomeLocationFlat();
+        if (flatLoc && flatLoc.name) locName = flatLoc.name;
+      }
+    } catch (_) {}
+    if (!locName) {
+      try { if (typeof window !== 'undefined' && window.localStorage) locName = window.localStorage.getItem('user_location_name') || ''; } catch (_) {}
+    }
     var labelLoc = (typeof props.location === 'object' && props.location)
       ? (props.location.name || '')
       : (props.location || '');
-    setBind(slotEl, 'cfw-location', '📍 ' + (labelLoc || locRaw || 'Unknown'));
+    setBind(slotEl, 'cfw-location', '📍 ' + (labelLoc || locName || 'Unknown'));
 
     // Hourly forecast
     var hourlyGrid = slotEl.querySelector('#cfw-hourly-grid');

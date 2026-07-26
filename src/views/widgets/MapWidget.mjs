@@ -41,22 +41,8 @@
   }
 
   function _readHomeCoords() {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
-    try {
-      var raw = window.localStorage.getItem('user_location_coords');
-      if (!raw) return null;
-      var c = JSON.parse(raw);
-      if (c && typeof c.lat === 'number' && typeof c.lon === 'number') return c;
-    } catch (_) {}
-    return null;
-  }
-
-  function _readHomeName() {
-    if (typeof window === 'undefined' || !window.localStorage) return '';
-    try {
-      var n = String(window.localStorage.getItem('user_location_name') || '').trim();
-      return n;
-    } catch (_) { return ''; }
+    if (typeof window === 'undefined' || !window.globalLocationStore) return null;
+    try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
   }
 
   function _readCache() {
@@ -236,8 +222,9 @@
     props = props || {};
     if (!slotEl) return;
 
-    var coords = _readHomeCoords();
-    var name = _readHomeName();
+    var home = _readHomeCoords();
+    var coords = home ? { lat: home.lat, lon: home.lon } : null;
+    var name = home ? (home.name || '') : '';
 
     // ── Empty state ──
     if (!coords || !name) {

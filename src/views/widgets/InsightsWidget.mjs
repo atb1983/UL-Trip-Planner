@@ -24,6 +24,13 @@
         titleId: 'insights-title',
         metaHtml: '<span class="w-meta accent">Live analysis</span>'
       }) +
+      '<div class="widget-mini-preview" style="gap:10px;">' +
+        '<span style="font-size:20px;" aria-hidden="true">⚠️</span>' +
+        '<span data-bind="ov-insight-high" style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:#ef4444;">--</span>' +
+        '<span style="color:var(--text-tertiary,#64748b);">·</span>' +
+        '<span data-bind="ov-insight-med" style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:#f59e0b;">--</span>' +
+        '<span data-bind="ov-insight-sub" style="margin-left:auto;font-size:10px;color:var(--text-secondary,#94a3b8);">--</span>' +
+      '</div>' +
       '<div class="ov-insight-summary" id="ov-insight-summary">' +
         '<div class="big" aria-hidden="true">⚠️</div>' +
         '<div style="flex:1">' +
@@ -37,18 +44,15 @@
       '</div>' +
       '<div class="ov-advice-list" id="ov-advice-list">' +
         '<!-- Populated by mount -->' +
-      '</div>' +
-      '<button type="button" class="ov-open-link" id="ov-insights-expand">' +
-        'Full report <span class="arw" aria-hidden="true">→</span>' +
-      '</button>',
+      '</div>',
       'insights-widget span-2',
       { labelledBy: 'insights-title' }
     );
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
-    var el = slotEl.querySelector('[data-bind="' + key + '"]');
-    if (el) el.textContent = value;
+    var els = slotEl.querySelectorAll('[data-bind="' + key + '"]');
+    for (var i = 0; i < els.length; i++) els[i].textContent = value;
   }
 
   function detectLocale() {
@@ -273,23 +277,7 @@
       list.innerHTML = html;
     }
 
-    // ── Wire: Full report button ────────────────────────────────────
-    var expandBtn = slotEl.querySelector('#ov-insights-expand');
-    if (expandBtn && typeof expandBtn.getAttribute === 'function' && expandBtn.getAttribute('data-wired-insights') === null) {
-      expandBtn.setAttribute('data-wired-insights', '');
-      expandBtn.addEventListener('click', function () {
-        try {
-          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('insights');
-        } catch (_) {}
-        try {
-          if (typeof window.atToggleBriefingCard === 'function') window.atToggleBriefingCard('advisory', true);
-          var target = document.querySelector('#at-card-advisory');
-          if (target && typeof target.scrollIntoView === 'function') {
-            target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }
-        } catch (_) {}
-      });
-    }
+
   }
 
   function unmountInsightsWidget(slotEl) {

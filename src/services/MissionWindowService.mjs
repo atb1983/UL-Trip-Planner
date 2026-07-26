@@ -39,11 +39,29 @@ export const MissionWindowService = {
     { value: '2', label: 'Day After', icon: '📅' }
   ],
 
-  DURATION_OPTIONS: [
-    { value: 'quick', label: 'Quick', sub: APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS.QUICK, icon: '⚡' },
-    { value: 'day', label: 'Full Day', sub: APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS.DAY, todayLabel: 'Rest of Day', todaySub: 'Until Midnight', icon: '☀️' },
-    { value: 'overnight', label: 'Overnight', sub: APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS.OVERNIGHT, icon: '⛺' }
-  ],
+  // Phase 130 PR-N — use window.APP_CONSTANTS (not bare identifier) so the
+  // build-pipeline-inlined script block doesn't throw ReferenceError when
+  // evaluated before Config.mjs sets the module-scoped const.
+  //
+  // _resolveSub(key, fallback) is a standalone helper (not `this._sub`) so
+  // it's callable during DURATION_OPTIONS initialisation. Fallback strings
+  // MUST stay in sync with Config.mjs APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS:
+  //   QUICK → '2-4 hours' | DAY → 'Single day' | OVERNIGHT → '2 Days / 1 Night'
+
+  DURATION_OPTIONS: (() => {
+    function _resolveSub(key, fallback) {
+      if (typeof window !== 'undefined' && window.APP_CONSTANTS && window.APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS) {
+        return window.APP_CONSTANTS.DURATION_SUB_DESCRIPTIONS[key] || fallback;
+      }
+      return fallback;
+    }
+    return [
+      { value: 'quick', label: 'Quick', sub: _resolveSub('QUICK', '2-4 hours'), icon: '⚡' },
+      { value: 'day', label: 'Full Day', sub: _resolveSub('DAY', 'Single day'),
+        todayLabel: 'Rest of Day', todaySub: 'Until Midnight', icon: '☀️' },
+      { value: 'overnight', label: 'Overnight', sub: _resolveSub('OVERNIGHT', '2 Days / 1 Night'), icon: '⛺' }
+    ];
+  })(),
 
   /**
    * Creates a centralized mission window object.

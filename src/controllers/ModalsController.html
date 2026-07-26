@@ -2680,9 +2680,14 @@
       'globalCloseTopmostModal', 'globalSetModalSaveState', 'escapeHtml', 'escapeAttr'
     ];
     const missing = requiredKeys.filter(function (k) { return typeof window[k] !== 'function'; });
+    // Phase 131 PR-N: downgrade from console.warn to console.info.
+    // The ESM module load is async — on cold boot / slow connections
+    // the guard fires before core.mjs has executed. All call sites
+    // already guard with `typeof globalShowSharedModal !== 'function'`
+    // so missing globals are handled gracefully.
     if (missing.length > 0) {
-      console.warn(
-        '[shared-modal/core] module failed to load — ' + missing.length + ' of 7 required keys missing: ' + missing.join(', ') +
+      console.info(
+        '[shared-modal/core] module not yet loaded — ' + missing.length + ' of 7 keys pending: ' + missing.join(', ') +
         '. Call sites that lack typeof guards will throw on click. ' +
         'Affected dialogs: Configurator, Gear Editor (both flavours), User Profile, Preferences, ' +
         'Environment, Packing Overview, Past-Trip-Logs, Journal social-card, Calendar Auth, ' +

@@ -443,7 +443,7 @@
           var sChild = slotChildren[si];
           if (!sChild.classList.contains('w-h') &&
               !sChild.classList.contains('wam-trigger') &&
-              !sChild.classList.contains('wam-collapse-btn') &&
+
               !sChild.classList.contains('wam-menu') &&
               !sChild.classList.contains('widget-mini-preview')) {
             sChild.setAttribute('data-widget-state-hidden', '');

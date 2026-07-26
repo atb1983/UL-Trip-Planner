@@ -88,31 +88,6 @@ function makeMockElement(tagName, attrs) {
     querySelector: function (sel) {
       // Simplified stub: check cached _inserted HTML fragments
       var html = this._innerHTML || '';
-      if (sel === '.wam-collapse-btn') {
-        if (html.indexOf('wam-collapse-btn') !== -1) {
-          return {
-            tagName: 'BUTTON',
-            _attrs: {},
-            _listeners: {},
-            style: {},
-            classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
-            get textContent() { return this._textContent || '−'; },
-            set textContent(v) { this._textContent = String(v); },
-            getAttribute: function (a) { return this._attrs[a] || null; },
-            setAttribute: function (a, v) { this._attrs[a] = String(v); },
-            addEventListener: function (t, fn) {
-              if (!this._listeners[t]) this._listeners[t] = [];
-              this._listeners[t].push(fn);
-            },
-            removeEventListener: function (t, fn) {
-              if (!this._listeners[t]) return;
-              this._listeners[t] = this._listeners[t].filter(function (f) { return f !== fn; });
-            },
-            focus: function () {},
-            parentNode: el,
-          };
-        }
-      }
       if (sel === '.wam-trigger') {
         if (html.indexOf('wam-trigger') !== -1) {
           return {
@@ -340,39 +315,8 @@ async function runTests() {
   });
 
   // ─── 7. closeMenu helper ─────────────────────────────────
-  // ─── 8. Collapse button injected on attach ────────────────
-  await tester.group('WidgetActionMenu: collapse button injected on attach', function (t) {
-    var sb = buildSandbox();
-    vm.runInContext(MENU_SRC, sb);
-
-    var slot = makeMockElement('div');
-    slot._attrs['data-widget'] = 'Conditions';
-
-    sb.window.widgetActionMenu.attach(slot, 'Conditions', 'weather');
-    t.assert(slot._innerHTML.indexOf('wam-collapse-btn') !== -1,
-      'collapse button HTML injected');
-    t.assert(slot._innerHTML.indexOf('\u2212') !== -1 || slot._innerHTML.indexOf('−') !== -1,
-      'collapse button shows minus icon (expanded state)');
-  });
-
-  // ─── 9. Collapse button is wired with proper aria-label and icon ──
-  await tester.group('WidgetActionMenu: collapse button wired with correct initial state', function (t) {
-    var sb = buildSandbox();
-    vm.runInContext(MENU_SRC, sb);
-
-    var slot = makeMockElement('div');
-    slot._attrs['data-widget'] = 'Conditions';
-
-    sb.window.widgetActionMenu.attach(slot, 'Conditions', 'weather');
-    t.assert(slot._innerHTML.indexOf('wam-collapse-btn') !== -1,
-      'collapse button HTML injected');
-    t.assert(slot._innerHTML.indexOf('aria-label="Collapse widget"') !== -1 ||
-      slot._innerHTML.indexOf("aria-label='Collapse widget'") !== -1,
-      'collapse button has Collapse widget aria-label');
-  });
-
-  // ─── 10. Collapse button icon reflects persisted mini state ───
-  await tester.group('WidgetActionMenu: collapse button icon reflects persisted mini state', function (t) {
+  // ─── 8. Persisted mini state restored on attach (Phase 131 — collapse button removed) ──
+  await tester.group('WidgetActionMenu: persisted mini state restored on attach', function (t) {
     var sb = buildSandbox({
       localStorage: {
         _store: {
@@ -396,25 +340,6 @@ async function runTests() {
     sb.window.widgetActionMenu.attach(slot, 'Conditions');
     t.assert(slot.getAttribute('data-widget-state') === 'mini',
       'persisted mini state restored on slot');
-    t.assert(slot._innerHTML.indexOf('data-widget-state="mini"') !== -1 ||
-      slot.getAttribute('data-widget-state') === 'mini',
-      'widget is in mini state after restore');
-  });
-
-  // ─── 10. Collapse button cleaned up on detach ──────────────
-  await tester.group('WidgetActionMenu: collapse button cleaned up on detach', function (t) {
-    var sb = buildSandbox();
-    vm.runInContext(MENU_SRC, sb);
-
-    var slot = makeMockElement('div');
-    slot._attrs['data-widget'] = 'Conditions';
-
-    sb.window.widgetActionMenu.attach(slot, 'Conditions');
-    t.assert(slot._innerHTML.indexOf('wam-collapse-btn') !== -1,
-      'precondition: collapse button present');
-
-    sb.window.widgetActionMenu.detach(slot);
-    t.assert(slot.__wamCleanup === null, 'cleanup function nulled after detach');
   });
 
   await tester.group('WidgetActionMenu: closeMenu sets aria-expanded false + hides', function (t) {
