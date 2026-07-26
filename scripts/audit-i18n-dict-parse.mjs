@@ -76,7 +76,7 @@ const EXPECTED = Object.freeze({
   phase141Banner: 1,
   phase142Banner: 1,
   charcountMin:   20_000,
-  charcountMax:   50_000,
+  charcountMax:   60_000,  // raised from 50K in Phase 158 PR-N (widget i18n keys)
 });
 
 // Phase 147 PR-N: bash-heredoc-leak detector. Matches the literal sequence
