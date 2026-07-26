@@ -5,7 +5,7 @@
  * Shows 4-5 day forecast cards with:
  *   - Day name + date
  *   - Weather condition emoji
- *   - High / Low temps (scanned from hourly slots, not feels-like)
+ *   - High / Low temps (scanned from hourly slots)
  *   - Rain probability
  *   - Brief condition text
  *
@@ -14,12 +14,36 @@
  *   window.unmountForecastWidget(slotEl)
  *   window.refreshForecastWidget(slotEl, data)
  *
+ * Pattern: renders UI structure first with -- placeholders, then fills
+ * data from __tdWeatherService.getWeatherData() (mirrors ConditionsWidget).
+ * Only shows the "Set your home location" empty state when location is
+ * truly missing — not when weather data hasn't loaded yet.
+ *
  * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: none yet.
  */
 
 (function () {
   'use strict';
+
+  // ─── Self-contained widget CSS ────────────────────────────────
+  var FORECAST_CSS = ''
+    + '.fc-cards-row{display:flex;gap:8px;overflow-x:auto;padding:0 0 4px;scrollbar-width:thin}'
+    + '.fc-day-card{display:flex;flex-direction:column;align-items:center;gap:5px;flex:1;min-width:72px;padding:10px 8px 12px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);border-radius:12px;transition:background 0.15s ease,border-color 0.15s ease}'
+    + '.fc-day-card:hover{background:rgba(6,182,212,0.06);border-color:rgba(6,182,212,0.2)}'
+    + '.fc-day-today{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.25)}'
+    + '.fc-day-head{display:flex;flex-direction:column;align-items:center;gap:1px}'
+    + '.fc-day-name{font-family:Outfit,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.3px}'
+    + '.fc-day-date{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
+    + '.fc-day-emoji{font-size:28px;line-height:1;margin:2px 0}'
+    + '.fc-day-temps{display:flex;flex-direction:column;align-items:center;gap:0}'
+    + '.fc-day-high{font-family:Outfit,sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);line-height:1.2}'
+    + '.fc-day-low{font-size:11px;color:var(--text-tertiary,#64748b);font-weight:600;line-height:1.2}'
+    + '.fc-day-cond{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600;text-transform:capitalize;letter-spacing:0.2px}'
+    + '.fc-day-rain{font-size:10px;color:#60a5fa;font-weight:700}'
+    + '.fc-empty-body{padding:12px 4px;text-align:center}'
+    + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
+    + '[data-widget-state="mini"] .fc-cards-row{display:none!important}'
+    + '[data-widget-state="mini"] .fc-mini-preview{display:flex!important;gap:10px}';
 
   function _esc(s) {
     return String(s == null ? '' : s)
@@ -27,7 +51,6 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // ── Weather condition → emoji ──────────────────────────────────────
   function _conditionEmoji(cond) {
     if (!cond) return '⛅';
     var c = String(cond).toLowerCase();
@@ -57,50 +80,75 @@
     try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
   }
 
+  // ── Empty state: NO location set ────────────────────────────
   var EMPTY_TEMPLATE = (function () {
     var h = window.BaseWidget.header('📅', 'Forecast', null, { titleId: 'forecast-widget-title' });
-    return window.BaseWidget.container(
+    return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div class="fc-empty-body">' +
         '<p class="fc-empty-text">Set your home location to see the weather forecast.</p>' +
+        '<button type="button" class="dashboard-qa-btn" id="forecast-set-location-btn" ' +
+                'aria-label="Set home location to enable forecast">' +
+          '<span>📍 Set Location</span>' +
+        '</button>' +
       '</div>',
       null,
       { labelledBy: 'forecast-widget-title' }
     );
   })();
 
-  function mountForecastWidget(slotEl, props) {
-    props = props || {};
-    if (!slotEl) return;
+  // ── Populated template: renders UI structure, data filled later ──
+  var POPULATED_TEMPLATE = (function () {
+    var h = window.BaseWidget.header('📅', 'Forecast', null, { titleId: 'forecast-widget-title' });
 
-    var homeLocation = props.homeLocation || getHomeLocation();
-    if (!homeLocation) {
-      slotEl.innerHTML = EMPTY_TEMPLATE;
-      return;
+    // Mini-preview: shown when widget is collapsed
+    var miniPreview = '<div class="widget-mini-preview fc-mini-preview" id="fc-mini-preview">' +
+      '<span style="font-size:18px;" aria-hidden="true" data-bind="fc-mp-emoji">⛅</span>' +
+      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">Today</span>' +
+      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);" data-bind="fc-mp-high">--</span>' +
+      '<span style="font-size:11px;color:var(--text-tertiary,#64748b);" data-bind="fc-mp-low">--</span>' +
+    '</div>';
+
+    // Build 5 placeholder day cards
+    var cardsHtml = '';
+    var dayLabels = ['Today', 'Tue', 'Wed', 'Thu', 'Fri'];
+    for (var di = 0; di < 5; di++) {
+      var isToday = di === 0;
+      cardsHtml +=
+        '<div class="fc-day-card' + (isToday ? ' fc-day-today' : '') + '" data-bind="fc-day-' + di + '">' +
+          '<div class="fc-day-head">' +
+            '<span class="fc-day-name" data-bind="fc-name-' + di + '">' + dayLabels[di] + '</span>' +
+            '<span class="fc-day-date" data-bind="fc-date-' + di + '">--</span>' +
+          '</div>' +
+          '<span class="fc-day-emoji" data-bind="fc-emoji-' + di + '">⛅</span>' +
+          '<div class="fc-day-temps">' +
+            '<span class="fc-day-high" data-bind="fc-high-' + di + '">--</span>' +
+            '<span class="fc-day-low" data-bind="fc-low-' + di + '">--</span>' +
+          '</div>' +
+          '<span class="fc-day-cond" data-bind="fc-cond-' + di + '">--</span>' +
+          '<span class="fc-day-rain" data-bind="fc-rain-' + di + '"></span>' +
+        '</div>';
     }
 
-    var weather = props.weather || null;
-    if (!weather) {
-      try {
-        if (typeof window !== 'undefined' && window.__tdWeatherService &&
-            typeof window.__tdWeatherService.getWeatherData === 'function') {
-          weather = window.__tdWeatherService.getWeatherData(homeLocation, false, 'live');
-        }
-      } catch (_) {}
-    }
+    var body = h + miniPreview + '<div class="fc-cards-row" id="fc-cards-row">' + cardsHtml + '</div>';
+    return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
+  })();
+
+  // ── Fill in real data into the already-rendered template ──────
+  function _renderData(slotEl, weather) {
+    var setText = function (bind, val) {
+      var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
+      for (var i = 0; i < els.length; i++) { els[i].textContent = String(val == null ? '' : val); }
+    };
 
     if (!weather || !weather.days || weather.days.length === 0) {
-      slotEl.innerHTML = EMPTY_TEMPLATE;
+      // No forecast data yet — leave placeholders, show loading
       return;
     }
 
     var days = weather.days.slice(0, 5);
 
-    // Build header
-    var h = window.BaseWidget.header('📅', 'Forecast', null, { titleId: 'forecast-widget-title' });
-
-    // Mini-preview: today's summary
-    var miniPreview = '';
+    // Mini-preview
     if (days.length > 0) {
       var d0 = days[0];
       var mpHigh = null, mpLow = null, mpEmoji = '⛅';
@@ -116,23 +164,15 @@
           }
         }
       }
-      var mpHighStr = mpHigh != null ? Math.round(mpHigh) + '°' : '--';
-      var mpLowStr = mpLow != null ? Math.round(mpLow) + '°' : '--';
-      miniPreview = '<div class="widget-mini-preview" style="gap:10px;">' +
-        '<span style="font-size:18px;" aria-hidden="true">' + mpEmoji + '</span>' +
-        '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">Today</span>' +
-        '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">' + mpHighStr + '</span>' +
-        '<span style="font-size:11px;color:var(--text-tertiary,#64748b);">' + mpLowStr + '</span>' +
-      '</div>';
+      setText('fc-mp-emoji', mpEmoji);
+      setText('fc-mp-high', mpHigh != null ? Math.round(mpHigh) + '°' : '--');
+      setText('fc-mp-low', mpLow != null ? Math.round(mpLow) + '°' : '--');
     }
 
-    // Build day cards
-    var cardsHtml = '';
     for (var di = 0; di < days.length; di++) {
       var day = days[di];
       if (!day) continue;
 
-      // Scan hourly for real min/max temps
       var high = null, low = null;
       var maxRain = 0;
       var middayCond = '';
@@ -148,42 +188,107 @@
               maxRain = hs.slot.rain;
             }
           }
-          // Midday condition (around noon, slot 12-13h)
           if (hi >= 11 && hi <= 13 && hs.slot && hs.slot.condition && !middayCond) {
             middayCond = hs.slot.condition;
           }
         }
       }
 
-      var emoji = _conditionEmoji(middayCond || (day.start && day.start.condition) || '');
-      var condText = _shortCondition(middayCond || (day.start && day.start.condition) || '');
-      var highStr = high != null ? Math.round(high) + '°' : '--';
-      var lowStr = low != null ? Math.round(low) + '°' : '--';
-      var rainStr = maxRain > 0 ? Math.round(maxRain) + '%' : '';
-
       var isToday = di === 0;
       var dayLabel = isToday ? 'Today' : _esc(day.weekday || '');
       var dateLabel = _esc(day.dateLabel || '');
 
-      cardsHtml +=
-        '<div class="fc-day-card' + (isToday ? ' fc-day-today' : '') + '">' +
-          '<div class="fc-day-head">' +
-            '<span class="fc-day-name">' + dayLabel + '</span>' +
-            '<span class="fc-day-date">' + dateLabel + '</span>' +
-          '</div>' +
-          '<span class="fc-day-emoji">' + emoji + '</span>' +
-          '<div class="fc-day-temps">' +
-            '<span class="fc-day-high">' + highStr + '</span>' +
-            '<span class="fc-day-low">' + lowStr + '</span>' +
-          '</div>' +
-          '<span class="fc-day-cond">' + _esc(condText) + '</span>' +
-          (rainStr ? '<span class="fc-day-rain">🌧️ ' + rainStr + '</span>' : '') +
-        '</div>';
+      setText('fc-name-' + di, dayLabel);
+      setText('fc-date-' + di, dateLabel);
+      setText('fc-emoji-' + di, _conditionEmoji(middayCond || (day.start && day.start.condition) || ''));
+      setText('fc-high-' + di, high != null ? Math.round(high) + '°' : '--');
+      setText('fc-low-' + di, low != null ? Math.round(low) + '°' : '--');
+      setText('fc-cond-' + di, _shortCondition(middayCond || (day.start && day.start.condition) || ''));
+      setText('fc-rain-' + di, maxRain > 0 ? '🌧️ ' + Math.round(maxRain) + '%' : '');
+    }
+  }
+
+  // ─── Mount ───────────────────────────────────────────────────
+  function mountForecastWidget(slotEl, props) {
+    props = props || {};
+    if (!slotEl) return;
+
+    var homeLocation = props.homeLocation || getHomeLocation();
+
+    // Only show "Set location" when location is truly missing
+    if (!homeLocation || typeof homeLocation.lat !== 'number' ||
+        (typeof homeLocation.lon !== 'number' && typeof homeLocation.lng !== 'number')) {
+      slotEl.innerHTML = EMPTY_TEMPLATE;
+      var ctaBtn = slotEl.querySelector('#forecast-set-location-btn');
+      if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
+        ctaBtn.addEventListener('click', function () {
+          if (typeof window === 'undefined') return;
+          if (typeof window.globalHandleLocationBadgeClick === 'function') {
+            try { window.globalHandleLocationBadgeClick(); } catch (_) {}
+          }
+        });
+      }
+      return;
     }
 
-    var body = h + miniPreview + '<div class="fc-cards-row">' + cardsHtml + '</div>';
-    var html = window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
-    slotEl.innerHTML = html;
+    // Render the UI structure first with placeholders
+    slotEl.innerHTML = POPULATED_TEMPLATE;
+
+    // Use props.weather immediately if provided.
+    if (props.weather) {
+      _renderData(slotEl, props.weather);
+      return;
+    }
+
+    // Seed the weather cache via cachedRpc first (mirrors ConditionsWidget
+    // pattern: cachedRpc populates the cache, then getWeatherData reads it).
+    var doFetch = function () {
+      if (!slotEl || !slotEl.isConnected) return;
+      try {
+        if (typeof window !== 'undefined' && window.__tdWeatherService &&
+            typeof window.__tdWeatherService.getWeatherData === 'function') {
+          var weather = window.__tdWeatherService.getWeatherData(homeLocation, false, 'live');
+          if (weather && weather.days && weather.days.length > 0) {
+            _renderData(slotEl, weather);
+            return;
+          }
+        }
+      } catch (_) {}
+      // Retry once more after a longer delay (cache may need more time)
+      setTimeout(function () {
+        if (!slotEl || !slotEl.isConnected) return;
+        try {
+          if (typeof window !== 'undefined' && window.__tdWeatherService &&
+              typeof window.__tdWeatherService.getWeatherData === 'function') {
+            var retry = window.__tdWeatherService.getWeatherData(homeLocation, false, 'live');
+            _renderData(slotEl, retry);
+          }
+        } catch (_) {}
+      }, 500);
+    };
+
+    // First, seed the cache by fetching current weather (async).
+    // This is what ConditionsWidget does — cachedRpc populates the
+    // shared weather cache, then getWeatherData reads from it synchronously.
+    try {
+      if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
+        window.cachedRpc('getCurrentWeather',
+          { lat: homeLocation.lat, lon: homeLocation.lon, name: homeLocation.name || '' },
+          'live', false
+        ).then(function () {
+          // Cache is now seeded — try getWeatherData immediately
+          doFetch();
+        }).catch(function () {
+          // cachedRpc failed — try getWeatherData directly anyway
+          doFetch();
+        });
+      } else {
+        // No cachedRpc available — try getWeatherData directly
+        setTimeout(doFetch, 200);
+      }
+    } catch (_) {
+      setTimeout(doFetch, 200);
+    }
   }
 
   function unmountForecastWidget(slotEl) {

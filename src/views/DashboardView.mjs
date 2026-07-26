@@ -290,15 +290,15 @@ var HERO_TEMPLATE = `
         </div>
       </div>
       <div class="dashboard-hero-actions">
-        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-cta" id="dashboard-btn-plan-new"
-                aria-label="Plan new trip — opens Trip Designer">
-          <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
-          <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
-        </button>
         <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-resume-cta" id="dashboard-btn-resume-trip" hidden
                 aria-label="Resume your active trip">
           <span aria-hidden="true">🔁</span>
           <span data-i18n="dashboard.hero.action.resume"></span>
+        </button>
+        <button type="button" class="dashboard-qa-btn dashboard-qa-primary dashboard-plan-cta" id="dashboard-btn-plan-new"
+                aria-label="Plan new trip — opens Trip Designer">
+          <span class="plan-warn-ico" aria-hidden="true" hidden>⚠️</span>
+          <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
     </div>
   </div>
@@ -893,13 +893,18 @@ function globalOpenWidgetFullPanel(widgetName) {
   // ── Step 1: known dedicated inspector panels ────────────────
   var PANEL_MAP = {
     'Weather': 'weather',
+    'Conditions': 'weather',
+    'Forecast': 'weather',
     'GearCloset': 'gear-closet',
     'Map': 'map',
     'LunarPhase': 'lunar',
+    'Skyline': 'skytime',
     'FavouritesRotor': 'favourites',
     'DiscoveryRotor': 'discovery',
     'TripHistory': 'trip-history',
     'UserLocation': 'set-location',
+    'LifetimeStats': 'stats',
+    'NearEvents': 'celestial',
   };
   var panelId = PANEL_MAP[widgetName];
   if (panelId && window.globalRightInspector &&
@@ -1133,7 +1138,9 @@ var CANVAS_HEAD_TEMPLATE = '<div class="canvas-head"><h2 class="canvas-title" da
 
 var CANVAS_FILTERS_BAR_TEMPLATE = '<div class="canvas-filters-bar">'
   + '<span class="canvas-filters">'
-  + '<button type="button" class="pill on" data-filter="all" aria-pressed="true" data-i18n="dashboard.canvas.filter.all"></button>'
+  + '<button type="button" class="pill on" data-filter="all" aria-pressed="true" data-i18n="dashboard.canvas.filter.all">'
+  + '<span class="cat-count">0</span>'
+  + '</button>'
   + '<span id="dw-cat-pills"></span>'
   + '</span>'
   // Customize pill (was in CANVAS_HEAD_TEMPLATE before P5.10). The
@@ -1237,6 +1244,24 @@ function globalUpdateCanvasTools() {
     // avoids unnecessary DOM thrash.
     if (catContainer.innerHTML !== pillsHtml) {
       catContainer.innerHTML = pillsHtml;
+    }
+  }
+
+  // Update the "All" pill counter and active state.
+  var currentFilter = tools.getAttribute('data-active-filter') || 'all';
+  var allPill = toolsBar.querySelector('.pill[data-filter="all"]');
+  if (allPill) {
+    var allOn = currentFilter === 'all';
+    if (allOn && !allPill.classList.contains('on')) {
+      allPill.classList.add('on');
+      allPill.setAttribute('aria-pressed', 'true');
+    } else if (!allOn && allPill.classList.contains('on')) {
+      allPill.classList.remove('on');
+      allPill.setAttribute('aria-pressed', 'false');
+    }
+    var allCount = allPill.querySelector('.cat-count');
+    if (allCount) {
+      allCount.textContent = visibleCount;
     }
   }
 

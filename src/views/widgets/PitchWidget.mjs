@@ -265,11 +265,10 @@
         '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + pitchType + '</span>' +
       '</div>';
 
-      // ── Summary row: weather icon + pitch recommendation + chevron toggle ──
+      // ── Summary row: weather icon + pitch recommendation ──
       var summaryRow = '<div id="pitch-toggle" role="button" tabindex="0" aria-expanded="true" style="display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;padding:4px 0;margin-top:-2px;margin-bottom:2px;">' +
         '<span aria-hidden="true" style="font-size:20px;width:28px;text-align:center;flex-shrink:0;">' + weatherIcon.icon + '</span>' +
         '<span style="flex:1;font-size:11px;font-weight:600;color:' + severityColor.text + ';">' + pitchType + '</span>' +
-        '<span id="pitch-chevron" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);transition:transform 0.2s ease;">▾</span>' +
       '</div>';
 
       // Stats row with gauge fills
@@ -330,7 +329,6 @@
       // ── Wire toggle ──
       var toggle = slotEl.querySelector('#pitch-toggle');
       var bodyEl = slotEl.querySelector('#pitch-body');
-      var chevron = slotEl.querySelector('#pitch-chevron');
       var _bodyVisible = true;
 
       function toggleBody() {
@@ -338,11 +336,9 @@
         if (_bodyVisible) {
           bodyEl.style.maxHeight = '600px';
           bodyEl.style.opacity = '1';
-          if (chevron) chevron.style.transform = 'rotate(0deg)';
         } else {
           bodyEl.style.maxHeight = '0';
           bodyEl.style.opacity = '0';
-          if (chevron) chevron.style.transform = 'rotate(-90deg)';
         }
         toggle.setAttribute('aria-expanded', String(_bodyVisible));
       }

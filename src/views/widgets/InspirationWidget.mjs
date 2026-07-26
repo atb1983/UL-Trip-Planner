@@ -163,16 +163,86 @@
     return formatPlace(pickFeatured(CURATED));
   }
 
+  function _buildDraft(choice) {
+    var draft = {};
+    var place = choice.place || {};
+
+    // Destination / origin from inspiration data
+    if (place.name) draft.destination = place.name;
+    else if (choice.name) draft.destination = choice.name;
+
+    if (place.locationName) draft.origin = place.locationName;
+
+    // Coords: from choice.place.coords or choice.coords
+    var coords = place.coords || choice.coords;
+    if (coords) {
+      if (coords.lat != null) draft.originLat = coords.lat;
+      if (coords.lon != null) draft.originLon = coords.lon;
+      else if (coords.lng != null) draft.originLon = coords.lng;
+    }
+
+    // Activity type
+    if (choice.activity) {
+      var act = String(choice.activity);
+      // Strip emoji prefix (keep text only)
+      var emojiMatch = act.match(/^([\uD800-\uDBFF][\uDC00-\uDFFF]\s*)?(.+?)(\s*[\uD800-\uDBFF][\uDC00-\uDFFF])?$/);
+      if (emojiMatch && emojiMatch[2]) act = emojiMatch[2].trim();
+      var actLower = act.toLowerCase();
+      if (actLower.indexOf('hike') !== -1 || actLower.indexOf('hiking') !== -1) draft.activity = 'Hiking';
+      else if (actLower.indexOf('walk') !== -1) draft.activity = 'Walking';
+      else if (actLower.indexOf('cycle') !== -1 || actLower.indexOf('bike') !== -1) draft.activity = 'Cycling';
+      else if (actLower.indexOf('run') !== -1) draft.activity = 'Running';
+      else draft.activity = act.charAt(0).toUpperCase() + act.slice(1).toLowerCase();
+    }
+
+    // Distance: parse from choice text for "XXkm" patterns
+    var distMatch = (choice.text || '').match(/(\d+)\s*(?:km|kilometre|kilometer|kilómetro)/i);
+    if (distMatch) draft.estimatedDistance = parseInt(distMatch[1], 10);
+
+    // Duration: estimate from activity + distance
+    if (draft.activity && draft.estimatedDistance) {
+      var speedMap = { 'Hiking': 4, 'Walking': 5, 'Running': 10, 'Cycling': 15 };
+      var speed = speedMap[draft.activity] || 5;
+      var hrs = draft.estimatedDistance / speed;
+      draft.durationDays = Math.max(0.5, Math.round(hrs / 8 * 10) / 10); // round to 0.5 increments
+    }
+
+    // Image from generator or place
+    var imgUrl = choice.img || place.img || place.imageUrl || '';
+    if (imgUrl) draft.inspirationImage = imgUrl;
+
+    // Trip name
+    if (place.name) draft.tripName = place.name;
+
+    // Intensity: default to moderate
+    draft.intensity = 'mod';
+
+    // Tag from inspiration badge
+    if (choice.badge) draft.inspirationTag = choice.badge;
+
+    return draft;
+  }
+
+  function _navigateToDesigner() {
+    try {
+      if (typeof window !== 'undefined' && window.globalShellMode &&
+          typeof window.globalShellMode.set === 'function') {
+        window.globalShellMode.set('designing');
+      }
+    } catch (_) {}
+  }
+
   function _bindCta(slotEl, data) {
     var ctaBtn = slotEl.querySelector('#insp-widget-cta');
-    if (ctaBtn && typeof ctaBtn.addEventListener === 'function') {
+    if (ctaBtn && typeof ctaBtn.addEventListener === 'function' && !ctaBtn.dataset.inspWired) {
+      ctaBtn.dataset.inspWired = 'true';
       ctaBtn.addEventListener('click', function () {
         try {
-          if (typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel('favourites');
-          } else if (data.ctaHref && data.ctaHref !== '#') {
-            window.location.hash = data.ctaHref.replace(/^#?\/?/, '');
+          var draft = _buildDraft(data);
+          if (typeof window !== 'undefined' && window.localStorage && Object.keys(draft).length > 0) {
+            window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
           }
+          _navigateToDesigner();
         } catch (_) {}
       });
     }
