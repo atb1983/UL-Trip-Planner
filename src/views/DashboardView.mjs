@@ -807,6 +807,29 @@ function globalArrangeDashboardWidgets() {
   // "Full" version in the right inspector panel.
   _wireWidgetFullPanelClicks();
 
+  // ── Re-attach ⋯ action menu to each widget slot ────────────────
+  // Must run AFTER all mounts so slots have innerHTML. The defensive
+  // detach above cleared any stale WAM, and mountProfile/mountSlots
+  // re-populated slot.innerHTML. This re-attach loop replaces the one
+  // that was in globalMountDashboardView (which ran BEFORE widgets were
+  // mounted, injecting into empty slots that mountProfile immediately
+  // wiped). Lives here so WAM survives standalone calls too.
+  if (typeof window.widgetActionMenu === 'object' &&
+      typeof window.widgetActionMenu.attach === 'function') {
+    var menuSlots = document.querySelectorAll('#dw-focus-grid [data-widget], #dw-secondary-grid [data-widget]');
+    for (var mi = 0; mi < menuSlots.length; mi++) {
+      var ms = menuSlots[mi];
+      if (ms.style.display === 'none') continue;
+      var widgetName = ms.getAttribute('data-widget');
+      if (widgetName) {
+        // Reuse dyn from the visibility loop above (same _resolveDynamicWidgetSurfaces call)
+        var pluginId = dyn.nameToPlugin[widgetName] || WIDGET_NAME_TO_PLUGIN[widgetName] || null;
+        var slotId = ms.id || dyn.nameToSlot[widgetName] || WIDGET_NAME_TO_SLOTID[widgetName] || null;
+        window.widgetActionMenu.attach(ms, widgetName, pluginId, slotId);
+      }
+    }
+  }
+
   // Refresh canvas tools to reflect current widget visibility.
   try { globalUpdateCanvasTools(); } catch (_) { /* best-effort */ }
 }
@@ -2011,39 +2034,6 @@ function globalMountDashboardView(canvasEl, props) {
   // every widget; per-slot overrides via data-widget-props JSON attribute.
   // Scope to the focus grid only so widgets destined for Everything Else
   // don't get unmounted on initial mount (they move in globalArrangeDashboardWidgets).
-  // ── Attach ⋯ action menu to each widget slot ────────────────────
-  // Provides hide, collapse/expand, and settings actions per widget.
-  // Must run AFTER WidgetRegistry mounts so slots have innerHTML.
-  if (typeof window.widgetActionMenu === 'object' &&
-      typeof window.widgetActionMenu.attach === 'function') {
-    var menuSlots = canvasEl.querySelectorAll('[data-widget]');
-    var dyn = _resolveDynamicWidgetSurfaces();
-    for (var mi = 0; mi < menuSlots.length; mi++) {
-      var ms = menuSlots[mi];
-      // B13: Skip widgets the user has hidden via localStorage. P5.21d
-      // removed the `!ms.innerHTML.trim()` guard because it was the root
-      // cause of "I still don't see the menu action" on the Conditions +
-      // Inspiration widgets — those widgets populate slot.innerHTML async
-      // (weather fetch, AI inspiration picker), so on the first tick of the
-      // attach loop the slot could read as empty and the ⋯ was permanently
-      // skipped. WAM.attach injects the trigger as the slot's FIRST child
-      // via insertAdjacentHTML('afterbegin'), so attaching on an empty
-      // slot is harmless (trigger becomes the only child, then widget
-      // mount shifts it down as siblings are added — keeps the trigger at
-      // top of children). Hidden widgets (display:none) and plugin-disabled
-      // slots remain the only skip conditions.
-      if (ms.style.display === 'none') continue;
-      var widgetName = ms.getAttribute('data-widget');
-      if (widgetName) {
-        // Derive plugin ID from dynamic map (falls back to static WIDGET_NAME_TO_PLUGIN).
-        var pluginId = dyn.nameToPlugin[widgetName] || WIDGET_NAME_TO_PLUGIN[widgetName] || null;
-        // Derive slot ID from dynamic map (falls back to ms.id or static WIDGET_NAME_TO_SLOTID).
-        var slotId = ms.id || dyn.nameToSlot[widgetName] || WIDGET_NAME_TO_SLOTID[widgetName] || null;
-        window.widgetActionMenu.attach(ms, widgetName, pluginId, slotId);
-      }
-    }
-  }
-
   // ── Arrange widgets into Focus / Everything else sections ────────
   // Mirrors ActiveTripView's globalArrangeOverviewSections(). Must run
   // AFTER all widget mounts so slots have populated innerHTML.
