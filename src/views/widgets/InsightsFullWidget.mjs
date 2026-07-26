@@ -50,9 +50,32 @@
     try {
       if (typeof window !== 'undefined' && window.__tdWeatherService &&
           typeof window.__tdWeatherService.getWeatherData === 'function') {
-        var origin = (draft && draft.origin) || '';
         var fcSource = (draft && draft.forecastSource) || 'live';
-        return window.__tdWeatherService.getWeatherData(origin, false, fcSource);
+        // getWeatherData expects a location object {lat, lon, name}, not a string.
+        // Build from the draft coords if available; fall back to home location.
+        var loc = null;
+        if (draft && typeof draft.lat === 'number' && typeof draft.lon === 'number') {
+          loc = { lat: draft.lat, lon: draft.lon, name: draft.origin || '' };
+        } else if (typeof window !== 'undefined' && window.globalLocationStore &&
+                   typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+          loc = window.globalLocationStore.getHomeLocationFlat();
+        }
+        if (!loc || typeof loc.lat !== 'number') {
+          // Last resort: try reading coords from localStorage
+          try {
+            var raw = window.localStorage && window.localStorage.getItem('user_location_coords');
+            if (raw) {
+              var c = JSON.parse(raw);
+              if (c && typeof c.lat === 'number') {
+                var name = (draft && draft.origin) || window.localStorage.getItem('user_location_name') || '';
+                loc = { lat: c.lat, lon: c.lon, name: name };
+              }
+            }
+          } catch (_) {}
+        }
+        if (loc && typeof loc.lat === 'number') {
+          return window.__tdWeatherService.getWeatherData(loc, false, fcSource);
+        }
       }
     } catch (_) {}
     return null;

@@ -147,32 +147,6 @@
     min-width: 180px;
     display: flex;
     align-items: center;
-    height: 36px;
-  }
-
-  .wg-search {
-    width: 100%;
-    height: 36px;
-    padding: 0 44px 0 38px;
-    background: var(--surface, rgba(0, 0, 0, 0.35));
-    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-    border-radius: var(--radius-sm, 8px);
-    color: var(--text-primary, #f8fafc);
-    font-size: 13px;
-    font-weight: 600;
-    font-family: inherit;
-    line-height: normal;
-    outline: none;
-    box-sizing: border-box;
-    transition: border-color 0.15s, box-shadow 0.15s;
-    display: block;
-    -webkit-appearance: none;
-    appearance: none;
-  }
-
-  .wg-search:focus {
-    border-color: rgba(6, 182, 212, 0.55);
-    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15);
   }
 
   .wg-search-icon {
@@ -218,6 +192,10 @@
   .wg-search-clear:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
+  }
+
+  .wg-search-clear.is-hidden {
+    display: none;
   }
 
   .wg-actions {
@@ -281,49 +259,61 @@
     background: rgba(239, 68, 68, 0.15);
   }
 
-  /* View toggle + group button — identical height & centering */
-  .wg-btn-view,
-  .wg-group-btn {
-    height: 36px;
-    padding: 0 22px;
+  /* Segmented controls for view mode and group-by */
+  .wg-segmented {
+    display: inline-flex;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 3px;
     border-radius: var(--radius-sm, 8px);
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
-    background: rgba(255, 255, 255, 0.04);
+    gap: 2px;
+    flex-shrink: 0;
+    align-self: center;
+    height: 42px;
+    box-sizing: border-box;
+  }
+
+  .wg-seg-item {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
     color: var(--text-secondary, #94a3b8);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     font-family: inherit;
     cursor: pointer;
-    box-sizing: border-box;
-    transition: all 0.15s;
     white-space: nowrap;
-    display: flex;
+    transition: all 0.15s;
+    outline: none;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    outline: none;
+    gap: 6px;
+    box-sizing: border-box;
   }
 
-  .wg-btn-view:hover,
-  .wg-group-btn:hover {
-    background: rgba(255, 255, 255, 0.08);
+  .wg-seg-item:hover {
     color: var(--text-primary, #f8fafc);
-    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
+    background: rgba(255, 255, 255, 0.06);
   }
 
-  .wg-btn-view:focus-visible,
-  .wg-group-btn:focus-visible {
+  .wg-seg-item:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
-    outline-offset: 2px;
+    outline-offset: -1px;
   }
 
-  .wg-btn-view {
-    min-width: 48px;
-    width: auto;
+  .wg-seg-item.active {
+    background: rgba(6, 182, 212, 0.16);
+    color: var(--accent, #67e8f9);
+    box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.45);
   }
 
-  .wg-group-btn {
-    width: auto;
+  .wg-seg-ico {
+    font-size: 13px;
+    line-height: 1;
+    flex-shrink: 0;
   }
 
   /* ── Auto-save badge ───────────────────────────────────────────── */
@@ -1777,12 +1767,19 @@
         + '<div class="wg-toolbar">'
         + '<div class="wg-search-wrap">'
         + '<span class="wg-search-icon">🔍</span>'
-        + '<input type="text" class="wg-search" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
-        + '<button type="button" class="wg-search-clear" id="wg-search-clear" aria-label="Clear search" style="display:none">✕</button>'
+        + '<input type="text" class="search-input-canonical" id="wg-search" placeholder="Filter widgets…" value="' + _escAttr(opts.filter || '') + '" autocomplete="off" />'
+        + '<button type="button" class="wg-search-clear is-hidden" id="wg-search-clear" aria-label="Clear search">✕</button>'
         + '</div>'
         + '<div class="wg-actions">'
-        + '<button type="button" class="wg-group-btn" id="wg-group-btn" title="Switch grouping" aria-pressed="false">📂 Category</button>'
-        + '<button type="button" class="wg-btn wg-btn-view" id="wg-view-toggle" title="' + (view === 'grid' ? 'Switch to table view' : 'Switch to grid view') + '" aria-pressed="false">' + (view === 'grid' ? '☰' : '⊞') + '</button>'
+        + '<div class="wg-segmented" role="group" aria-label="View mode" data-wg-seg="view">'
+        + '<button type="button" class="wg-seg-item' + (view === 'grid' ? ' active' : '') + '" data-seg-value="grid" aria-pressed="' + (view === 'grid') + '"><span class="wg-seg-ico" aria-hidden="true">⊞</span> Grid</button>'
+        + '<button type="button" class="wg-seg-item' + (view === 'table' ? ' active' : '') + '" data-seg-value="table" aria-pressed="' + (view === 'table') + '"><span class="wg-seg-ico" aria-hidden="true">☰</span> Table</button>'
+        + '</div>'
+        + '<div class="wg-segmented" role="group" aria-label="Group by" data-wg-seg="group">'
+        + '<button type="button" class="wg-seg-item' + (groupBy === 'category' ? ' active' : '') + '" data-seg-value="category" aria-pressed="' + (groupBy === 'category') + '"><span class="wg-seg-ico" aria-hidden="true">📂</span> Category</button>'
+        + '<button type="button" class="wg-seg-item' + (groupBy === 'plugin' ? ' active' : '') + '" data-seg-value="plugin" aria-pressed="' + (groupBy === 'plugin') + '"><span class="wg-seg-ico" aria-hidden="true">🔌</span> Plugin</button>'
+        + '<button type="button" class="wg-seg-item' + (groupBy === 'none' ? ' active' : '') + '" data-seg-value="none" aria-pressed="' + (groupBy === 'none') + '"><span class="wg-seg-ico" aria-hidden="true">⊟</span> Off</button>'
+        + '</div>'
         + '</div>'
         + '</div>'
         // ── Categories ──
@@ -2658,7 +2655,7 @@
       if (searchEl) {
         searchEl.addEventListener('input', function () {
           opts.filter = searchEl.value;
-          if (searchClear) searchClear.style.display = searchEl.value ? 'inline-flex' : 'none';
+          if (searchClear) searchClear.classList.toggle('is-hidden', !searchEl.value);
           clearTimeout(_searchTimer);
           _searchTimer = setTimeout(function () {
             _render(container, opts);
@@ -2846,45 +2843,31 @@
         });
       }
 
-      // Grid/table toggle
-      var viewToggle = container.querySelector('#wg-view-toggle');
-      if (viewToggle) {
-        // P5.20 — after `_render` normalizes `opts.view` to a non-empty value at
-        // its top, this `opts.view === 'table'` reference is safe. (Pre-P5.20
-        // bug: bare `view` identifier was declared only in `_render`'s scope,
-        // throwing `ReferenceError: view is not defined` whenever WidgetPanel
-        // called `globalRenderWidgetGallery(fullSlot, {})`. Fix landed in
-        // both WidgetsPanel.html#_render (normalization) and WidgetPanel.mjs
-        // (call-site opts are now `{ view: 'grid', category: 'all' }`).)
-        viewToggle.setAttribute('aria-pressed', opts.view === 'table' ? 'true' : 'false');
-        viewToggle.addEventListener('click', function () {
-          opts.view = opts.view === 'grid' ? 'table' : 'grid';
-          _persistedView = opts.view;
-          try { localStorage.setItem(VIEW_KEY, opts.view); } catch (_) { }
+      // Grid/table segmented control
+      container.querySelectorAll('[data-wg-seg="view"] .wg-seg-item').forEach(function(item) {
+        item.addEventListener('click', function() {
+          var val = item.getAttribute('data-seg-value');
+          if (val === opts.view) return;
+          opts.view = val;
+          _persistedView = val;
+          try { localStorage.setItem(VIEW_KEY, val); } catch (_) { }
+          _updateSegActive(container, '[data-wg-seg="view"]', val);
           _render(container, opts);
           _scrollGalleryToTop(container);
         });
-      }
+      });
 
-      // Group-by cycle button
-      var groupBtn = container.querySelector('#wg-group-btn');
-      if (groupBtn) {
-        var modes = ['category', 'plugin', 'none'];
-        var glabels = { category: '📂 Category', plugin: '🔌 Plugin', none: '⊟ Off' };
-        groupBtn.textContent = glabels[window._wgGroupBy || 'category'] || '📂 Category';
-        groupBtn.setAttribute('aria-pressed', window._wgGroupBy !== 'category' ? 'true' : 'false');
-        groupBtn.addEventListener('click', function () {
-          var cur = window._wgGroupBy || 'category';
-          var idx = modes.indexOf(cur);
-          if (idx === -1) idx = 0;
-          var next = modes[(idx + 1) % modes.length];
-          window._wgGroupBy = next;
-          groupBtn.textContent = glabels[next];
-          groupBtn.setAttribute('aria-pressed', next !== 'category' ? 'true' : 'false');
+      // Group-by segmented control
+      container.querySelectorAll('[data-wg-seg="group"] .wg-seg-item').forEach(function(item) {
+        item.addEventListener('click', function() {
+          var val = item.getAttribute('data-seg-value');
+          if (val === window._wgGroupBy) return;
+          window._wgGroupBy = val;
+          _updateSegActive(container, '[data-wg-seg="group"]', val);
           _render(container, opts);
           _scrollGalleryToTop(container);
         });
-      }
+      });
 
       // Empty state action button
       var emptyAction = container.querySelector('#wg-empty-action');
@@ -2974,6 +2957,15 @@
     }
     function _escAttr(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function _updateSegActive(container, selector, activeVal) {
+      container.querySelectorAll(selector + ' .wg-seg-item').forEach(function(item) {
+        var val = item.getAttribute('data-seg-value');
+        var isActive = val === activeVal;
+        item.classList.toggle('active', isActive);
+        item.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
     }
 
     // ── Public API ──────────────────────────────────────────────────
