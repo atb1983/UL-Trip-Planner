@@ -76,8 +76,27 @@
   }
 
   function getHomeLocation() {
-    if (typeof window === 'undefined' || !window.globalLocationStore) return null;
-    try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
+    // Canonical path: globalLocationStore.
+    if (typeof window !== 'undefined' && window.globalLocationStore) {
+      try {
+        var flat = window.globalLocationStore.getHomeLocationFlat();
+        if (flat && typeof flat.lat === 'number') return flat;
+      } catch (_) {}
+    }
+    // Fallback: read directly from localStorage.
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var coordRaw = window.localStorage.getItem('user_location_coords');
+        if (coordRaw) {
+          var c = JSON.parse(coordRaw);
+          if (c && typeof c.lat === 'number' && typeof c.lon === 'number') {
+            var name = window.localStorage.getItem('user_location_name') || '';
+            return { lat: c.lat, lon: c.lon, name: name };
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   // ── Empty state: NO location set ────────────────────────────

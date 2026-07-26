@@ -830,6 +830,43 @@ function globalArrangeDashboardWidgets() {
     }
   }
 
+  // ── Deferred widget-state re-apply ──────────────────────────
+  // Async widgets (Conditions, Forecast, Inspiration, etc.) re-render
+  // their DOM via cachedRpc().then(...) AFTER the initial mount, which
+  // wipes the data-widget-state-hidden attributes set by WAM.attach().
+  // Re-apply persisted mini state after a short delay so async renders
+  // have settled — widgets the user collapsed stay collapsed on refresh.
+  //
+  // Two-pass: first at 500ms catches most async renders; second at
+  // 1500ms catches stragglers on slow connections.
+  var _reapplyMiniState = function () {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      var raw = window.localStorage.getItem('td_widget_state');
+      if (!raw) return;
+      var state = JSON.parse(raw);
+      if (!state || typeof state !== 'object') return;
+      var allSlots = document.querySelectorAll('#dw-focus-grid [data-widget], #dw-secondary-grid [data-widget]');
+      for (var ri = 0; ri < allSlots.length; ri++) {
+        var rs = allSlots[ri];
+        var rn = rs.getAttribute('data-widget');
+        if (!rn || state[rn] !== 'mini' || !rs.isConnected) continue;
+        if (typeof window.WidgetRegistry !== 'object' ||
+            typeof window.WidgetRegistry.setWidgetState !== 'function') continue;
+        // slot-level data-widget-state survives innerHTML replacement but
+        // the .widget wrapper doesn't — check if the wrapper is fresh so
+        // setWidgetState doesn't early-return (oldState === newState guard).
+        var wrapper = rs.querySelector(':scope > .widget');
+        if (wrapper && !wrapper.hasAttribute('data-widget-state')) {
+          rs.removeAttribute('data-widget-state');
+        }
+        window.WidgetRegistry.setWidgetState(rs, 'mini');
+      }
+    } catch (_) { /* best-effort */ }
+  };
+  setTimeout(_reapplyMiniState, 500);
+  setTimeout(_reapplyMiniState, 1500);
+
   // Refresh canvas tools to reflect current widget visibility.
   try { globalUpdateCanvasTools(); } catch (_) { /* best-effort */ }
 }

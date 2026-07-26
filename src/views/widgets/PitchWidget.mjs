@@ -84,8 +84,27 @@
   }
 
   function getHomeLocation() {
-    if (typeof window === 'undefined' || !window.globalLocationStore) return null;
-    try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
+    // Canonical path: globalLocationStore (same pattern as ConditionsWidget).
+    if (typeof window !== 'undefined' && window.globalLocationStore) {
+      try {
+        var flat = window.globalLocationStore.getHomeLocationFlat();
+        if (flat && typeof flat.lat === 'number') return flat;
+      } catch (_) {}
+    }
+    // Fallback: read directly from localStorage (matches ConditionsFullWidget).
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var coordRaw = window.localStorage.getItem('user_location_coords');
+        if (coordRaw) {
+          var c = JSON.parse(coordRaw);
+          if (c && typeof c.lat === 'number' && typeof c.lon === 'number') {
+            var name = window.localStorage.getItem('user_location_name') || '';
+            return { lat: c.lat, lon: c.lon, name: name };
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   function fetchWeather(loc) {
@@ -207,8 +226,29 @@
 
     function render(w) {
       if (!w) {
-        slotEl.innerHTML = applyI18n(emptyTemplate, locale);
+        slotEl.innerHTML = applyI18n(
+          window.BaseWidget.container(
+            window.BaseWidget.header('🏕️', 'Pitch Guide', null, { titleId: 'pitch-widget-title' }) +
+            '<div style="text-align:center;padding:24px 16px;">' +
+              '<div style="font-size:32px;margin-bottom:10px;opacity:0.6;">📡</div>' +
+              '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">Weather data unavailable</div>' +
+              '<p style="font-size:11px;color:var(--text-secondary,#94a3b8);margin:0;">' + T.weatherUnavailable + '</p>' +
+            '</div>',
+            'pitch-widget',
+            { labelledBy: 'pitch-widget-title' }
+          ),
+          locale
+        );
         return;
+      }
+
+      // Normalize: cachedRpc('getCurrentWeather') returns {current:{wind, temp, ...}}
+      // Merge .current onto w so both flat (wind/temp) and top-level
+      // (isNight/moonrise/moonset) properties work in generateAdvice.
+      if (w && w.current) {
+        for (var k in w.current) {
+          if (w.current.hasOwnProperty(k) && !(k in w)) { w[k] = w.current[k]; }
+        }
       }
 
       var wind = typeof w.wind === 'number' ? w.wind : 0;
