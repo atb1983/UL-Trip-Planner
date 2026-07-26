@@ -331,3 +331,7 @@ export const MissionWindowService = {
     return `${get('year')}-${get('month')}-${get('day')}`;
     }
 };
+
+if (typeof window !== 'undefined') {
+  window.MissionWindowService = MissionWindowService;
+}

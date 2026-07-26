@@ -369,3 +369,7 @@ export const AstroEventsService = {
     return events;
   }
 };
+
+if (typeof window !== 'undefined') {
+  window.AstroEventsService = AstroEventsService;
+}
