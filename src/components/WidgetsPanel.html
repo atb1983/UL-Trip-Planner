@@ -2017,7 +2017,7 @@
           + '</div>';
       }
 
-      if (w.id.indexOf('trip-prep') >= 0 || w.id.indexOf('trip-quick') >= 0) {
+      if (w.id.indexOf('trip-prep') >= 0) {
         return '<div class="wg-pv-real">'
           + '<div class="wg-pv-progress"><span class="bar" style="background:' + w.accent + '33"><i style="width:60%;background:' + w.accent + '"></i></span><span class="pct" style="color:' + w.accent + '">60%</span></div>'
           + '<div class="wg-pv-grid" style="grid-template-columns:1fr 1fr">'
@@ -2116,14 +2116,6 @@
           + '<div class="wg-pv-grid" style="grid-template-columns:1fr 1fr">'
           + '<div class="wg-pv-cell"><span class="k">Days</span><span class="v">3 / 5</span></div>'
           + '<div class="wg-pv-cell"><span class="k">Gear</span><span class="v">12 kg</span></div>'
-          + '</div></div>';
-      },
-      'slot-trip-quick': function (w) {
-        return '<div class="wg-pv-real">'
-          + '<div style="display:flex;gap:6px;flex-wrap:wrap;">'
-          + '<span style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;background:' + w.accent + '15;color:' + w.accent + ';border:1px solid ' + w.accent + '33">🧭 Navigate</span>'
-          + '<span style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;background:' + w.accent + '15;color:' + w.accent + ';border:1px solid ' + w.accent + '33">📝 Log</span>'
-          + '<span style="padding:4px 8px;border-radius:6px;font-size:10px;font-weight:700;background:' + w.accent + '15;color:' + w.accent + ';border:1px solid ' + w.accent + '33">📍 Pin</span>'
           + '</div></div>';
       },
       'floating-weather-widget': function (w) {

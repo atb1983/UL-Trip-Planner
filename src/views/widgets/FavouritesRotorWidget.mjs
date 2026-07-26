@@ -205,12 +205,12 @@
     }
 
     var headerHtml = window.BaseWidget.header('⭐', 'FAVOURITES', null, {
-      metaHtml: '<span class="w-meta" id="fav-rotor-counter">1 / ' + count + '</span>',
-      i18nKey: 'widget.title.favourites'
+      metaHtml: '<span class="w-meta" id="fav-rotor-counter">1 / ' + count + '</span>'
         + '<div class="widget-actions">'
         + '<button type="button" class="fav-rotor-nav fav-rotor-prev" aria-label="Previous favourite" data-fav-rotor-prev>‹</button>'
         + '<button type="button" class="fav-rotor-nav fav-rotor-next" aria-label="Next favourite" data-fav-rotor-next>›</button>'
-        + '</div>'
+        + '</div>',
+      i18nKey: 'widget.title.favourites'
     });
 
     var html = '<style>' + css + '</style>';
