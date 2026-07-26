@@ -55,15 +55,15 @@
   function getHomeLocation() {
     if (typeof window === 'undefined') return null;
     try {
-      var coordsRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
-      if (coordsRaw) {
-        var coords = JSON.parse(coordsRaw);
-        if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
-          return { lat: coords.lat, lon: coords.lon };
+      // Canonical home location key (matches ConditionsWidget, ChromeMounts,
+      // MapPanel, DashboardView, ActiveTripView, GlobalLocationStore).
+      var locRaw = window.localStorage && window.localStorage.getItem('td_home_location');
+      if (locRaw) {
+        var loc = JSON.parse(locRaw);
+        if (loc && typeof loc.lat === 'number' && (typeof loc.lon === 'number' || typeof loc.lng === 'number')) {
+          return { lat: loc.lat, lon: typeof loc.lon === 'number' ? loc.lon : loc.lng, name: loc.name || loc.city || '' };
         }
       }
-      var nameRaw = window.localStorage && window.localStorage.getItem('user_location_name');
-      if (nameRaw) return nameRaw;
     } catch (_) {}
     return null;
   }

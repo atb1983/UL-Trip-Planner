@@ -298,7 +298,18 @@ export class InspectorSlot {
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
       };
 
-      if (iconEl) iconEl.textContent = ICONS[panelId] || '📋';
+      if (iconEl) iconEl.textContent = ICONS[panelId]
+        || (function () {
+          var wr = (typeof window !== 'undefined' && window.WidgetRegistry) ? window.WidgetRegistry : null;
+          if (!wr || typeof wr.getMeta !== 'function') return null;
+          // Try exact match first, then title-case (WidgetCatalogue uses PascalCase keys)
+          var meta = wr.getMeta(panelId);
+          if (!meta || !meta.icon) {
+            meta = wr.getMeta(panelId.charAt(0).toUpperCase() + panelId.slice(1));
+          }
+          return (meta && meta.icon) ? meta.icon : null;
+        })()
+        || '📋';
       if (textEl) textEl.textContent = panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ');
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
     }
@@ -541,8 +552,9 @@ if (typeof window !== 'undefined') {
     // When the panel isn't registered with InspectorSlot, check if
     // WidgetRegistry has a {Name}Full variant. This bridges the 30
     // *FullWidget.mjs files (registered with WidgetRegistry) into the
-    // inspector rail so widgets like Insights, Skyline, Score, etc.
-    // open their full version when clicked.
+    // inspector rail. Permanently registers with _isBridge:true so
+    // unmountCurrent always finds it for cleanup, and the _isBridge
+    // flag below gates the modal path from picking it up.
     if (!panel) {
       var fullName = panelId.charAt(0).toUpperCase() + panelId.slice(1) + 'Full';
       var wr = (typeof window !== 'undefined' && window.WidgetRegistry) ? window.WidgetRegistry : null;
@@ -551,28 +563,24 @@ if (typeof window !== 'undefined') {
         fw = wr.get(fullName);
       }
       if (fw && typeof fw.mount === 'function') {
-        // Temporarily register the FullWidget so mountPanel handles
-        // chrome setup, unmount lifecycle, and _activePanelId tracking.
-        // Unregister immediately after mountPanel finishes so the modal
-        // path (checked by the `if (panel)` branch above) doesn't pick
-        // it up on the next call — the next call re-registers fresh.
-        var tempPanel = {
-          mount: function (target, p) { fw.mount(target, p || {}); },
-          unmount: fw.unmount ? function () { try { fw.unmount(); } catch (_) {} } : undefined
-        };
-        // Check idempotent: don't double-register across re-entrant calls
         if (!insp.getPanel(panelId)) {
-          insp.registerPanel(panelId, tempPanel);
+          insp.registerPanel(panelId, {
+            _isBridge: true,
+            mount: function (target, p) { fw.mount(target, p || {}); },
+            unmount: fw.unmount ? function () { try { fw.unmount(); } catch (_) {} } : undefined
+          });
         }
-        insp.mountPanel(panelId, props);
-        // Clean up the temporary registration so the modal path doesn't
-        // catch it on future calls — mountPanel already set _activePanelId
-        // and called mount(). The lifecycle object in _panels is only
-        // needed during the mountPanel call above.
-        try { insp._panels.delete(panelId); } catch (_) { /* best-effort */ }
-        return;
+        panel = insp.getPanel(panelId);
       }
+    }
 
+    // If panel is a bridge-registered FullWidget, mount in rail (not modal).
+    if (panel && panel._isBridge) {
+      insp.mountPanel(panelId, props);
+      return;
+    }
+
+    if (!panel) {
       // Deployed-mode inline panels: when the panel isn't registered,
       // check if there's a corresponding inline panel in the DOM
       // (ActiveTripView's inline inspector panels). If found, show
