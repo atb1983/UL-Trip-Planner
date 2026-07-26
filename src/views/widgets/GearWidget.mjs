@@ -20,11 +20,11 @@
   'use strict';
 
   var TEMPLATE =
-    '<div class="ov-card" id="ov-gear-card">' +
-      '<div class="ov-card-head">' +
-        '<div class="ov-card-title"><span aria-hidden="true">🎒</span> Gear Progress</div>' +
-        '<span class="ov-badge warning" id="ov-gear-badge" data-bind="ov-gear-badge">--</span>' +
-      '</div>' +
+    window.BaseWidget.container(
+      window.BaseWidget.header('🎒', 'Gear Progress', null, {
+        titleId: 'gear-title',
+        metaHtml: '<span class="w-meta warning" id="ov-gear-badge" data-bind="ov-gear-badge">--</span>'
+      }) +
       '<div class="ov-gear-top">' +
         '<div class="ov-gear-ring" id="ov-gear-ring">' +
           '<span class="gv"><b><span id="ov-gear-packed" data-bind="ov-gear-packed">--</span>/<span id="ov-gear-total" data-bind="ov-gear-total">--</span></b><span class="gu">packed</span></span>' +
@@ -42,8 +42,10 @@
         '<div class="ov-catbar"><span class="cat-name">🧥 Clothing</span><div class="cat-track"><div class="cat-fill" id="ov-cat-clothing-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-clothing-count" data-bind="ov-cat-clothing-count">--</span></div>' +
       '</div>' +
       '<button type="button" id="ov-finish-packing" class="ov-finish-btn" data-bind="ov-finish-packing">✓ Mark remaining as packed</button>' +
-      '<button type="button" class="ov-open-link" id="ov-gear-expand">Open gear list <span class="arw" aria-hidden="true">→</span></button>' +
-    '</div>';
+      '<button type="button" class="ov-open-link" id="ov-gear-expand">Open gear list <span class="arw" aria-hidden="true">→</span></button>',
+      'gear-widget',
+      { labelledBy: 'gear-title' }
+    );
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
@@ -152,10 +154,6 @@
     if (finishBtn && finishBtn.style) {
       finishBtn.style.display = leftCount > 0 ? '' : 'none';
     }
-
-    // Border accent
-    var card = slotEl.querySelector('#ov-gear-card');
-    if (card && card.style) card.style.borderLeft = '4px solid #f59e0b';
 
     // ── Wire: Finish packing button ─────────────────────────────────
     if (finishBtn && typeof finishBtn.getAttribute === 'function' && finishBtn.getAttribute('data-wired-gear-finish') === null) {

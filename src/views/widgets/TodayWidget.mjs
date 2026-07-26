@@ -19,11 +19,11 @@
   'use strict';
 
   var TEMPLATE =
-    '<div class="ov-card" id="ov-today-card">' +
-      '<div class="ov-card-head">' +
-        '<div class="ov-card-title"><span aria-hidden="true">📋</span> Today\'s Plan</div>' +
-        '<span class="ov-badge accent" id="ov-today-badge" data-bind="ov-today-badge">--</span>' +
-      '</div>' +
+    window.BaseWidget.container(
+      window.BaseWidget.header('📋', 'Today\'s Plan', null, {
+        titleId: 'today-title',
+        metaHtml: '<span class="w-meta accent" id="ov-today-badge" data-bind="ov-today-badge">--</span>'
+      }) +
       '<div class="ov-today-hero">' +
         '<div class="ov-today-daybadge">' +
           '<span class="dn" id="ov-today-daynum" data-bind="ov-today-daynum">--</span>' +
@@ -53,8 +53,10 @@
       '</div>' +
       '<button type="button" class="ov-open-link" id="ov-today-expand">' +
         'Open today\'s plan <span class="arw" aria-hidden="true">→</span>' +
-      '</button>' +
-    '</div>';
+      '</button>',
+      'today-widget',
+      { labelledBy: 'today-title' }
+    );
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
@@ -115,10 +117,6 @@
       var pts = draft.elevationPoints || '0,35 50,20 100,10 150,25 200,15';
       spark.setAttribute('points', pts);
     }
-
-    // Border-left accent
-    var card = slotEl.querySelector('#ov-today-card');
-    if (card && card.style) card.style.borderLeft = '4px solid #a78bfa';
 
     // ── Wire: Open today's plan button ──────────────────────────────
     var expandBtn = slotEl.querySelector('#ov-today-expand');

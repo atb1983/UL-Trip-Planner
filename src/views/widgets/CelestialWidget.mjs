@@ -11,18 +11,20 @@
 (function () {
   'use strict';
   var TEMPLATE =
-    '<div class="ov-card" id="ov-celestial-card">' +
-      '<div class="ov-card-head">' +
-        '<div class="ov-card-title"><span aria-hidden="true">\uD83D\uDD2D</span> Celestial &amp; Sky</div>' +
-        '<span class="ov-badge accent" data-bind="ov-celestial-badge">--</span>' +
-      '</div>' +
+    window.BaseWidget.container(
+      window.BaseWidget.header('🔭', 'Celestial & Sky', null, {
+        titleId: 'celestial-title',
+        metaHtml: '<span class="w-meta accent" data-bind="ov-celestial-badge">--</span>'
+      }) +
       '<div class="ov-celestial-tiles">' +
         '<div class="ov-tile"><span class="ti" aria-hidden="true">\uD83C\uDF12</span><span class="tk">Lunar</span><span class="tv" data-bind="ov-celestial-lunar">--</span></div>' +
         '<div class="ov-tile"><span class="ti" aria-hidden="true">\u2600\uFE0F</span><span class="tk">Sun</span><span class="tv" data-bind="ov-celestial-sun">--</span></div>' +
         '<div class="ov-tile"><span class="ti" aria-hidden="true">\uD83D\uDD2D</span><span class="tk">Stargaze</span><span class="tv" data-bind="ov-celestial-star">--</span></div>' +
       '</div>' +
-      '<button type="button" class="ov-open-link" id="ov-celestial-expand">Open celestial detail <span class="arw" aria-hidden="true">\u2192</span></button>' +
-    '</div>';
+      '<button type="button" class="ov-open-link" id="ov-celestial-expand">Open celestial detail <span class="arw" aria-hidden="true">\u2192</span></button>',
+      'celestial-widget',
+      { labelledBy: 'celestial-title' }
+    );
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
