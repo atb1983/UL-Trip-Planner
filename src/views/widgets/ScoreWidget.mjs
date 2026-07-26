@@ -3,7 +3,8 @@
  * ===============================================================
  *
  * Shows score dial, badge, advice text, and breakdown items.
- * Computes score from atComputeWeatherScore logic.
+ * Computes score from weather data when available, falls back
+ * to atComputeWeatherScore (same as ScoreFullWidget).
  *
  * Mount contract:
  *   window.mountScoreWidget(slotEl, props) → fills slot.innerHTML
@@ -88,39 +89,23 @@
 
     var draft = props.draft || readTripDraft() || {};
 
-    // Dial
-    setBind(slotEl, 'ov-scorecard-num', score);
-    var dial = slotEl.querySelector('#ov-score-dial');
-    if (dial && dial.style && typeof dial.style.setProperty === 'function') {
-      dial.style.setProperty('--sc-pct', score);
-      var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
-      dial.style.setProperty('--sc-color', dialColor);
-    }
-
-    // Badge
-    var badgeLabel;
-    if (score >= 80) { badgeLabel = 'Good'; }
-    else if (score >= 60) { badgeLabel = 'Caution'; }
-    else { badgeLabel = 'Danger'; }
-    setBind(slotEl, 'ov-scorecard-badge', badgeLabel);
-
-    // Advice
-    var advice = score >= 80 ? 'Good conditions, no major concerns'
-      : (score >= 60 ? 'Good conditions, with caution'
-      : 'Challenging conditions — review advisories');
-    setBind(slotEl, 'ov-scorecard-advice', advice);
-
-    // ── Fetch real weather data for score + breakdown ──────────────
+    // ── Compute score (must be BEFORE setBind calls below) ────
+    // Tier 1: live weather data → compute deductions
+    // Tier 2: atComputeWeatherScore fallback (same as ScoreFullWidget)
+    // Tier 3: empty state (no draft / no data at all)
     var deductions = [];
     var totalDed = 0;
-    var hasRealData = false;
+    var hasRealWeather = false;
+    var score = null;
+
+    // Tier 1: try live weather data
     try {
       if (typeof window !== 'undefined' && window.__tdWeatherService &&
           typeof window.__tdWeatherService.getWeatherData === 'function') {
         var origin = draft.origin || '';
         var wData = window.__tdWeatherService.getWeatherData(origin, false, 'live');
         if (wData && wData.current) {
-          hasRealData = true;
+          hasRealWeather = true;
           var c = wData.current;
           var wind = typeof c.wind === 'number' ? c.wind : 0;
           var rain = typeof c.rain === 'number' ? c.rain : 0;
@@ -151,19 +136,32 @@
       }
     } catch (_) {}
 
-    // Intensity adjustment (from draft, not weather)
+    // Intensity adjustment
     var intensity = draft.intensity || 'mod';
     if (intensity === 'high') totalDed += 10;
     else if (intensity === 'low') totalDed -= 5;
 
-    var score = Math.max(0, Math.min(100, 100 - totalDed));
+    if (hasRealWeather || deductions.length > 0) {
+      score = Math.max(0, Math.min(100, 100 - totalDed));
+    }
 
-    // ── Empty state: no real weather data ─────────────────────────
-    if (!hasRealData) {
+    // Tier 2: fallback to atComputeWeatherScore (mirrors ScoreFullWidget)
+    if (score == null) {
+      if (typeof window !== 'undefined' && window.atComputeWeatherScore &&
+          draft && (draft.origin || draft.destination)) {
+        try {
+          var fallbackSc = window.atComputeWeatherScore(draft);
+          if (typeof fallbackSc === 'number') score = fallbackSc;
+        } catch (_) {}
+      }
+    }
+
+    // Tier 3: no data at all — show empty state
+    if (score == null) {
       setBind(slotEl, 'ov-scorecard-num', '--');
       setBind(slotEl, 'ov-scorecard-badge', 'No data');
-      setBind(slotEl, 'ov-scorecard-advice', 'Set your home location and check back for a trip score.');
-      setBind(slotEl, 'ov-scorecard-sub', 'No weather data available');
+      setBind(slotEl, 'ov-scorecard-advice', draft.origin ? 'No weather data available. Set your home location.' : 'No active trip. Plan a trip to see a score.');
+      setBind(slotEl, 'ov-scorecard-sub', draft.origin ? '--' : '--');
       setBind(slotEl, 'ov-score-ded-total', '--');
       setBind(slotEl, 'ov-score-window', '--');
       var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
@@ -171,21 +169,46 @@
       return;
     }
 
-    // Populate breakdown
+    // ── Populate UI with computed score ───────────────────────
+
+    // Dial
+    setBind(slotEl, 'ov-scorecard-num', score);
+    var dial = slotEl.querySelector('#ov-score-dial');
+    if (dial && dial.style && typeof dial.style.setProperty === 'function') {
+      dial.style.setProperty('--sc-pct', score);
+      var dialColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
+      dial.style.setProperty('--sc-color', dialColor);
+    }
+
+    // Badge
+    var badgeLabel;
+    if (score >= 80) { badgeLabel = 'Good'; }
+    else if (score >= 60) { badgeLabel = 'Caution'; }
+    else { badgeLabel = 'Danger'; }
+    setBind(slotEl, 'ov-scorecard-badge', badgeLabel);
+
+    // Advice
+    var advice = score >= 80 ? 'Good conditions, no major concerns'
+      : (score >= 60 ? 'Good conditions, with caution'
+      : 'Challenging conditions — review advisories');
+    setBind(slotEl, 'ov-scorecard-advice', advice);
+
+    // Breakdown (from weather deductions, or "No deductions" for fallback score)
     var bdEl = slotEl.querySelector('#ov-score-breakdown');
     if (bdEl && typeof bdEl.innerHTML !== 'undefined') {
       var html = '';
-      for (var i = 0; i < deductions.length; i++) {
-        var d = deductions[i];
-        html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">' + d.icon + '</span><span class="sl">' + d.label + '</span><span class="sv">-' + d.val + '</span><div class="strack"><div class="sfill" style="width:' + d.pct + '%;"></div></div></div>';
-      }
-      if (deductions.length === 0) {
+      if (deductions.length > 0) {
+        for (var i = 0; i < deductions.length; i++) {
+          var d = deductions[i];
+          html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">' + d.icon + '</span><span class="sl">' + d.label + '</span><span class="sv">-' + d.val + '</span><div class="strack"><div class="sfill" style="width:' + d.pct + '%;"></div></div></div>';
+        }
+      } else {
         html += '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">✓ No deductions</div>';
       }
       bdEl.innerHTML = html;
     }
 
-    setBind(slotEl, 'ov-score-ded-total', '-' + totalDed);
+    setBind(slotEl, 'ov-score-ded-total', deductions.length > 0 ? '-' + totalDed : '0');
 
     // Window label
     var intensityLabels = { low: 'Mild conditions', mod: 'Moderate conditions', high: 'Challenging conditions' };

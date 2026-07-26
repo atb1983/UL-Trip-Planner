@@ -102,16 +102,10 @@
       } catch (_) {}
     }
 
-    var weather = null;
-    try {
-      if (typeof window !== 'undefined' && window.__tdWeatherService &&
-          typeof window.__tdWeatherService.getWeatherData === 'function' &&
-          loc && typeof loc.lat === 'number') {
-        weather = window.__tdWeatherService.getWeatherData(loc, 'detail', 'live');
-      }
-    } catch (_) {}
-
-    if (weather && weather.current) {
+    // Render helper — populates DOM bindings from weather object.
+    var _renderCfw = function(weatherData) {
+      if (!weatherData || !weatherData.current) return;
+      var c = weatherData.current;
       var c = weather.current;
       setBind(slotEl, 'cfw-temp', (c.temp != null ? Math.round(c.temp) : '--') + '°');
       setBind(slotEl, 'cfw-desc', c.desc || c.condition || 'Clear');
@@ -142,6 +136,68 @@
       } catch (_) {}
       setBind(slotEl, 'cfw-low', low != null ? Math.round(low) + '°' : '--');
       setBind(slotEl, 'cfw-high', high != null ? Math.round(high) + '°' : '--');
+
+      // Hourly forecast
+      var hourlyGrid = slotEl.querySelector('#cfw-hourly-grid');
+      if (hourlyGrid && weatherData.hourly && weatherData.hourly.length) {
+        var hh = '';
+        var maxH = Math.min(weatherData.hourly.length, 8);
+        for (var hi = 0; hi < maxH; hi++) {
+          var h = weatherData.hourly[hi];
+          hh += '<div style="flex:1;min-width:48px;text-align:center;padding:6px 4px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.05));border-radius:8px;">' +
+            '<div style="font-size:9px;color:var(--text-tertiary,#64748b);margin-bottom:2px;">' + (h.time || (hi + 1) + 'h') + '</div>' +
+            '<div style="font-size:16px;margin-bottom:2px;">' + (h.icon || '⛅') + '</div>' +
+            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + (h.temp != null ? Math.round(h.temp) + '°' : '--') + '</div>' +
+          '</div>';
+        }
+        hourlyGrid.innerHTML = hh;
+      } else if (hourlyGrid) {
+        hourlyGrid.innerHTML = '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:8px;">No hourly data available.</div>';
+      }
+
+      // Weather alerts
+      var alertsList = slotEl.querySelector('#cfw-alerts-list');
+      if (alertsList && weatherData.alerts && weatherData.alerts.length) {
+        var ah = '';
+        for (var ai = 0; ai < weatherData.alerts.length; ai++) {
+          var a = weatherData.alerts[ai];
+          ah += '<div style="display:flex;align-items:flex-start;gap:8px;padding:8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:8px;margin-bottom:6px;">' +
+            '<span style="font-size:14px;flex-shrink:0;">⚠️</span>' +
+            '<div style="flex:1;min-width:0;">' +
+              '<div style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">' + (a.title || 'Alert') + '</div>' +
+              '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + (a.description || '') + '</div>' +
+            '</div>' +
+          '</div>';
+        }
+        alertsList.innerHTML = ah;
+      } else if (alertsList) {
+        alertsList.innerHTML = '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);padding:6px 0;">✅ No active weather alerts for this location.</div>';
+      }
+    };
+
+    // ── Fetch weather data ──────────────────────────────────────
+    // Seed the shared weather cache via cachedRpc first (same pattern
+    // as ConditionsWidget + ForecastWidget), then read from
+    // __tdWeatherService.getWeatherData() which reads from cache.
+    var _doCfwFetch = function() {
+      var weather = null;
+      try {
+        if (typeof window !== 'undefined' && window.__tdWeatherService &&
+            typeof window.__tdWeatherService.getWeatherData === 'function' &&
+            loc && typeof loc.lat === 'number') {
+          weather = window.__tdWeatherService.getWeatherData(loc, 'detail', 'live');
+        }
+      } catch (_) {}
+      _renderCfw(weather);
+    };
+
+    if (loc && typeof loc.lat === 'number' &&
+        typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {
+      window.cachedRpc('getCurrentWeather', {lat: loc.lat, lon: loc.lon, name: loc.name || ''}, 'live', false)
+        .then(function() { if (slotEl && slotEl.isConnected) _doCfwFetch(); })
+        .catch(function() { if (slotEl && slotEl.isConnected) _doCfwFetch(); });
+    } else {
+      _doCfwFetch();
     }
 
     var locName = '';
@@ -159,43 +215,6 @@
       ? (props.location.name || '')
       : (props.location || '');
     setBind(slotEl, 'cfw-location', '📍 ' + (labelLoc || locName || 'Unknown'));
-
-    // Hourly forecast
-    var hourlyGrid = slotEl.querySelector('#cfw-hourly-grid');
-    if (hourlyGrid && weather && weather.hourly && weather.hourly.length) {
-      var hh = '';
-      var maxH = Math.min(weather.hourly.length, 8);
-      for (var hi = 0; hi < maxH; hi++) {
-        var h = weather.hourly[hi];
-        hh += '<div style="flex:1;min-width:48px;text-align:center;padding:6px 4px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.05));border-radius:8px;">' +
-          '<div style="font-size:9px;color:var(--text-tertiary,#64748b);margin-bottom:2px;">' + (h.time || (hi + 1) + 'h') + '</div>' +
-          '<div style="font-size:16px;margin-bottom:2px;">' + (h.icon || '⛅') + '</div>' +
-          '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + (h.temp != null ? Math.round(h.temp) + '°' : '--') + '</div>' +
-        '</div>';
-      }
-      hourlyGrid.innerHTML = hh;
-    } else if (hourlyGrid) {
-      hourlyGrid.innerHTML = '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:8px;">No hourly data available.</div>';
-    }
-
-    // Weather alerts
-    var alertsList = slotEl.querySelector('#cfw-alerts-list');
-    if (alertsList && weather && weather.alerts && weather.alerts.length) {
-      var ah = '';
-      for (var ai = 0; ai < weather.alerts.length; ai++) {
-        var a = weather.alerts[ai];
-        ah += '<div style="display:flex;align-items:flex-start;gap:8px;padding:8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:8px;margin-bottom:6px;">' +
-          '<span style="font-size:14px;flex-shrink:0;">⚠️</span>' +
-          '<div style="flex:1;min-width:0;">' +
-            '<div style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">' + (a.title || 'Alert') + '</div>' +
-            '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + (a.description || '') + '</div>' +
-          '</div>' +
-        '</div>';
-      }
-      alertsList.innerHTML = ah;
-    } else if (alertsList) {
-      alertsList.innerHTML = '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);padding:6px 0;">✅ No active weather alerts for this location.</div>';
-    }
   }
 
   function unmountConditionsFull(slotEl) {

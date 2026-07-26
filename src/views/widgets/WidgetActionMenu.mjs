@@ -112,8 +112,27 @@
       '</div>';
   }
 
+  // ── Self-contained WAM CSS ────────────────────────────────
+  // Injected once per page load when the first widget is wired.
+  // .wam-trigger sits inside .w-h at the natural flex end (right).
+  // .wam-menu is the dropdown, positioned absolute below the trigger.
+  var WAM_CSS = ''
+    + '.wam-trigger{display:inline-flex;align-items:center;justify-content:center;position:absolute;top:0;right:0;width:24px;height:24px;padding:0;background:transparent;border:none;border-radius:4px;color:var(--text-tertiary,#64748b);cursor:pointer;font-size:16px;line-height:1;transition:background 0.15s ease,color 0.15s ease;outline:none;z-index:1}'
+    + '.wam-trigger:hover{background:rgba(255,255,255,0.06);color:var(--text-secondary,#94a3b8)}'
+    + '.wam-trigger:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.wam-trigger[aria-expanded="true"]{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4)}'
+    + '.wam-menu{position:absolute;top:100%;right:0;min-width:180px;margin-top:4px;padding:4px;background:var(--glass-strong,rgba(7,10,19,0.95));border:1px solid var(--border-strong,rgba(255,255,255,0.12));border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.4),0 0 0 1px rgba(255,255,255,0.04) inset;backdrop-filter:blur(12px);z-index:100;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8)}'
+    + '.wam-item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:transparent;border:none;border-radius:6px;cursor:pointer;color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:600;text-align:left;transition:background 0.12s ease,color 0.12s ease}'
+    + '.wam-item:hover{background:rgba(6,182,212,0.1);color:var(--text-primary,#f8fafc)}'
+    + '.wam-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-1px}'
+    + '.wam-item[disabled]{opacity:0.4;cursor:not-allowed}'
+    + '.wam-item-ico{font-size:13px;line-height:1;flex-shrink:0}';
+
+  // Track whether WAM CSS has been injected (once per page load).
+  var _wamCssInjected = false;
+
   // ── Menu trigger HTML ─────────────────────────────────────
-  // Positioned absolute top-right inside the widget slot.
+  // Injected inside .w-h (widget header) at the natural flex end.
 
   var TRIGGER_HTML = '<button type="button" class="wam-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Widget options">' +
     '<span aria-hidden="true" class="wam-dots">⋯</span></button>';
@@ -348,13 +367,35 @@
     var menuEl = null;
     var triggerEl = null;
 
-    // Inject trigger button as first child of slot
-    slotEl.insertAdjacentHTML('afterbegin', TRIGGER_HTML);
-    triggerEl = slotEl.querySelector('.' + MENU_TRIGGER_CLASS);
+    // Inject WAM CSS once per page load (idempotent).
+    if (!_wamCssInjected && typeof document !== 'undefined' && document.head) {
+      _wamCssInjected = true;
+      var wamStyleEl = document.createElement('style');
+      wamStyleEl.id = 'wam-inline-css';
+      wamStyleEl.textContent = WAM_CSS;
+      document.head.appendChild(wamStyleEl);
+    }
 
-    // Inject menu as adjacent sibling or last child
-    slotEl.insertAdjacentHTML('beforeend', menuHTML);
-    menuEl = slotEl.querySelector('.' + MENU_CLASS);
+    // Inject trigger button inside .w-h (widget header), at the flex end.
+    // Falls back to slot-level if no .w-h found (defensive).
+    var headerEl = slotEl.querySelector('.widget .w-h') || slotEl.querySelector('.w-h');
+    if (headerEl) {
+      // Position .w-h as relative container so the dropdown menu positions below it.
+      // Add right padding so .w-meta (margin-left:auto) doesn't overlap the trigger.
+      headerEl.style.position = 'relative';
+      headerEl.style.paddingRight = '28px';
+      headerEl.insertAdjacentHTML('beforeend', TRIGGER_HTML);
+      triggerEl = headerEl.querySelector('.' + MENU_TRIGGER_CLASS);
+      // Inject dropdown menu into .w-h so top:100% = below header row.
+      headerEl.insertAdjacentHTML('beforeend', menuHTML);
+      menuEl = headerEl.querySelector('.' + MENU_CLASS);
+    } else {
+      slotEl.style.position = 'relative';
+      slotEl.insertAdjacentHTML('afterbegin', TRIGGER_HTML);
+      triggerEl = slotEl.querySelector('.' + MENU_TRIGGER_CLASS);
+      slotEl.insertAdjacentHTML('beforeend', menuHTML);
+      menuEl = slotEl.querySelector('.' + MENU_CLASS);
+    }
 
     if (!triggerEl || !menuEl) return false;
 

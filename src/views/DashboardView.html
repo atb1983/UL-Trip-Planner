@@ -34,7 +34,7 @@
 
   /* Hero card chrome — glassmorphic surface + green→cyan→blue top-line */
   .dashboard-hero {
-    padding: 4px 14px 4px 10px;
+    padding: 0 14px 0 10px;
     grid-area: header;
   }
 
@@ -166,6 +166,7 @@
     gap: 8px;
     align-items: center;
     align-self: center;
+    height: 100%;
   }
 
   /* Action buttons — uniform sizing per mockup .qa-btn / .qa-primary.
@@ -599,7 +600,7 @@
     flex-wrap: nowrap;
   }
 
-  .pill {
+.pill {
     background: rgba(255, 255, 255, var(--alpha-border-soft, 0.04));
     border: 1px solid rgba(255, 255, 255, var(--alpha-border-medium-soft, 0.06));
     /* D6: reduced from 4px 9px → 3px 7px */
@@ -615,8 +616,7 @@
     font-family: inherit;
     display: inline-flex;
     align-items: center;
-    /* D6: reduced from 4px → 3px */
-    gap: 3px;
+    width: fit-content;
     /* P5.14 — fix the "icon and title stack vertically" symptom: the
        invisible space between 🧭 and "Discovery" is normal whitespace,
        so without this rule the anonymous text-node flex item is allowed

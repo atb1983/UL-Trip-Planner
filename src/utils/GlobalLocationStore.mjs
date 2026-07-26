@@ -31,8 +31,8 @@ function _readStorage() {
     const raw = window.localStorage.getItem(HOME_COORDS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed.lat === 'number' && typeof parsed.lon === 'number') {
-        _coords = parsed;
+      if (parsed && typeof parsed.lat === 'number' && (typeof parsed.lon === 'number' || typeof parsed.lng === 'number')) {
+        _coords = { lat: parsed.lat, lon: parsed.lon || parsed.lng };
       }
     }
     const name = window.localStorage.getItem(HOME_NAME_KEY);
@@ -48,7 +48,7 @@ function _readLegacy() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed.lat === 'number') {
-        _coords = { lat: parsed.lat, lon: parsed.lon };
+        _coords = { lat: parsed.lat, lon: parsed.lon || parsed.lng };
         if (!_name) _name = String(parsed.city || parsed.name || '');
       }
     }

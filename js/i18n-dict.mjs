@@ -439,7 +439,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // above. Calibrated against the existing `dashboard.*` es style +
     // the earlier Phase 53 catalog. Native-speaker signoff is the
     // standard precondition (see §17.4 Phase 53 Spanish review note).
-    // Phase 141 PR-N (Upsell): unified Pro upsell strip
+    // Upsell: unified Pro upsell strip (es)
     'preferences.upsell.shared.ctaTitle': 'Desbloquea <span class="upsell-cta-plus">más</span> con Pro',
     'preferences.upsell.shared.upgradeCta': '✨ Actualizar a Pro',
     'preferences.upsell.cta': '⚡ Actualizar a Pro',
