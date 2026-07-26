@@ -79,7 +79,7 @@
   // chrome menu attached for every [data-widget] slot). That single source of
   // truth reads/writes td_widget_state, toggles the data-widget-state attr,
   // and updates its own glyph + aria-label per state. Previously this widget
-  // rendered its own duplicate `.wam-collapse-btn` AND the CSS hid it on mini
+  // rendered its own collapse toggle AND the CSS hid it on mini
   // state, leaving no expand affordance. See WidgetActionMenu.mjs#handleToggle.
 
   const POPULATED_TEMPLATE = (function () {
@@ -218,20 +218,8 @@
   }
 
   function getHomeLocation() {
-    if (typeof window === 'undefined') return null;
-    try {
-      var coordsRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
-      var nameRaw = window.localStorage && window.localStorage.getItem('user_location_name');
-      var coords = null;
-      if (coordsRaw) {
-        try { coords = JSON.parse(coordsRaw); } catch (_) { coords = null; }
-      }
-      if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
-        return { lat: coords.lat, lon: coords.lon, name: nameRaw || '' };
-      }
-      if (nameRaw) return { lat: null, lon: null, name: nameRaw };
-    } catch (_) { /* fall through */ }
-    return null;
+    if (typeof window === 'undefined' || !window.globalLocationStore) return null;
+    try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
   }
 
   function getWeather(loc) {

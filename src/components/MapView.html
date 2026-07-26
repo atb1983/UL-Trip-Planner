@@ -396,15 +396,22 @@
   // every <script type="module"> body has executed, so window.MAP_CONFIG is
   // reliably populated). Falls back to setTimeout(0) for non-DOM
   // environments (Node test runners, etc.).
+  // Phase 131 PR-N: sanityCheckMapConfig is a DIAGNOSTIC (not a gate).
+  // `getConfig()` already has a safe fallback ({tiles:[],overlays:[]}) so
+  // the map renders correctly via user-interaction-time getConfig() calls.
+  // The DOMContentLoaded check is a cold-boot snapshot — Config.mjs may
+  // not have resolved yet (ESM module load is async). Downgrading to
+  // console.info avoids alarming users with red warnings that have no
+  // functional impact: the map still works when opened.
   (function sanityCheckMapConfig() {
     function run() {
       if (typeof console === 'undefined') return;
       const config = getConfig();
       const tileCount = (config.tiles || []).length;
       const overlayCount = (config.overlays || []).length;
-      if (tileCount === 0) console.warn('[MapView] MAP_CONFIG.tiles is empty — the base map will be blank. Check Config.js MAP_CONFIG.tiles.');
-      if (overlayCount === 0) console.warn('[MapView] MAP_CONFIG.overlays is empty — the sidebar will show no toggles. Check Config.js MAP_CONFIG.overlays.');
-      console.info('[MapView] Config loaded: ' + tileCount + ' tiles, ' + overlayCount + ' overlays, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
+      if (tileCount === 0) console.info('[MapView] MAP_CONFIG.tiles empty (Config.mjs may not have loaded yet — fallback active).');
+      if (overlayCount === 0) console.info('[MapView] MAP_CONFIG.overlays empty (Config.mjs may not have loaded yet — fallback active).');
+      console.info('[MapView] Config snapshot: ' + tileCount + ' tiles, ' + overlayCount + ' overlays, routing=' + ((config.routing && config.routing.provider) || 'none') + '. Set localStorage.map_force_free = "true" to test the Pro gate.');
     }
     if (typeof document !== 'undefined' && document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', run);

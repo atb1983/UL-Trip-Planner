@@ -16,17 +16,66 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // ── Client-side sun-times approximation (matches inspirationWidget.js) ──
+  function _approxSunTimes(lat, date) {
+    var safeLat = (typeof lat === 'number' && !isNaN(lat)) ? lat : 40;
+    var start = Date.UTC(date.getFullYear(), 0, 0);
+    var diff = date.getTime() - start;
+    var d = Math.floor(diff / 86400000);
+    var deltaDeg = 23.45 * Math.sin((2 * Math.PI / 365) * (284 + d));
+    var phi = safeLat * Math.PI / 180;
+    var delta = deltaDeg * Math.PI / 180;
+    var cosH = -Math.tan(phi) * Math.tan(delta);
+    if (cosH > 1) return { sunriseMinutes: 12 * 60, sunsetMinutes: 12 * 60 + 1 };
+    if (cosH < -1) return { sunriseMinutes: 0, sunsetMinutes: 24 * 60 - 1 };
+    var H = (Math.acos(cosH) * 180 / Math.PI) / 15;
+    var noonMinutes = 12 * 60;
+    return {
+      sunriseMinutes: Math.max(0, Math.min(24 * 60, Math.round(noonMinutes - H * 60))),
+      sunsetMinutes: Math.max(0, Math.min(24 * 60, Math.round(noonMinutes + H * 60)))
+    };
+  }
+
+  function _fmtMinutes(totalMins) {
+    var h = Math.floor(totalMins / 60);
+    var m = Math.floor(totalMins % 60);
+    var ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
+  }
+
+  // ── Simple moon-phase approximation (0=new, 0.5=full) ──
+  function _approxMoonPhase(date) {
+    // Known new moon: Jan 6, 2000 (JD 2451549.5)
+    var knownNewMoon = new Date(Date.UTC(2000, 0, 6, 18, 14)).getTime();
+    var synMonth = 29.53058867 * 86400000;
+    var diff = date.getTime() - knownNewMoon;
+    var age = ((diff % synMonth) + synMonth) % synMonth;
+    var frac = age / synMonth;
+    var illum = Math.round((1 - Math.cos(2 * Math.PI * frac)) / 2 * 100);
+    var name = 'New Moon';
+    if (frac < 0.125) name = 'New Moon';
+    else if (frac < 0.25) name = 'Waxing Crescent';
+    else if (frac < 0.375) name = 'First Quarter';
+    else if (frac < 0.5) name = 'Waxing Gibbous';
+    else if (frac < 0.625) name = 'Full Moon';
+    else if (frac < 0.75) name = 'Waning Gibbous';
+    else if (frac < 0.875) name = 'Last Quarter';
+    else name = 'Waning Crescent';
+    return { name: name, illum: illum, frac: frac };
+  }
+
   function _readSkyData() {
     var out = {
-      sunrise: '07:14 AM',
-      sunset: '09:32 PM',
-      solarNoon: '02:23 PM',
-      daylightHrs: '14h 18m',
-      moonPhase: 'Waxing Crescent',
-      moonEmoji: '🌒',
-      moonIllum: 35,
-      moonrise: '08:22 PM',
-      moonset: '08:45 AM'
+      sunrise: '—',
+      sunset: '—',
+      solarNoon: '—',
+      daylightHrs: '—',
+      moonPhase: '—',
+      moonEmoji: '🌙',
+      moonIllum: 0,
+      moonrise: '—',
+      moonset: '—'
     };
 
     try {
@@ -62,6 +111,39 @@
       }
     } catch (_) {}
 
+    // ── Fallback: compute sun times from home location (no API needed) ──
+    if (out.sunrise === '—' && typeof window !== 'undefined' && window.globalLocationStore) {
+      try {
+        var home = window.globalLocationStore.getHomeLocationFlat();
+        if (home && typeof home.lat === 'number') {
+          var st = _approxSunTimes(home.lat, new Date());
+          if (st.sunriseMinutes != null && st.sunsetMinutes != null) {
+            out.sunrise = _fmtMinutes(st.sunriseMinutes);
+            out.sunset = _fmtMinutes(st.sunsetMinutes);
+            var noonMins = Math.round((st.sunriseMinutes + st.sunsetMinutes) / 2);
+            out.solarNoon = _fmtMinutes(noonMins);
+            var diffMins = st.sunsetMinutes - st.sunriseMinutes;
+            if (diffMins < 0) diffMins += 24 * 60;
+            var hrs = Math.floor(diffMins / 60);
+            var mins = Math.round(diffMins % 60);
+            out.daylightHrs = hrs + 'h ' + (mins < 10 ? '0' : '') + mins + 'm';
+          }
+          // Moon phase from simple sine approximation
+          var phase = _approxMoonPhase(new Date());
+          out.moonPhase = phase.name;
+          out.moonIllum = phase.illum;
+          // Rough moonrise/moonset: new moon rises ~sunrise, full moon rises ~sunset
+          var moonLag = (phase.frac * 24 * 60); // minutes after sunrise the moon rises (0 at new, 720 at full)
+          var riseMins = st.sunriseMinutes + moonLag;
+          var setMins = riseMins + 12 * 60; // moon is up ~12 hours
+          if (riseMins >= 24 * 60) riseMins -= 24 * 60;
+          if (setMins >= 24 * 60) setMins -= 24 * 60;
+          out.moonrise = _fmtMinutes(riseMins);
+          out.moonset = _fmtMinutes(setMins);
+        }
+      } catch (_) {}
+    }
+
     // Moon emoji from phase name
     var phaseLower = (out.moonPhase || '').toLowerCase();
     if (phaseLower.indexOf('new') !== -1) out.moonEmoji = '🌑';
@@ -81,7 +163,14 @@
     if (!slotEl) return;
     var sky = _readSkyData();
     var h = window.BaseWidget.header('🌇', 'Skyline & Sun Curve');
-    var body = h +
+    var miniPreview = '<div class="widget-mini-preview" style="gap:10px;">' +
+      '<span style="font-size:18px;" aria-hidden="true">🌅</span>' +
+      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + _esc(sky.sunrise) + '</span>' +
+      '<span style="color:var(--text-tertiary,#64748b);">→</span>' +
+      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + _esc(sky.sunset) + '</span>' +
+      '<span style="margin-left:auto;font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(sky.daylightHrs) + '</span>' +
+    '</div>';
+    var body = h + miniPreview +
       '<span style="font-size:10px;font-weight:700;color:#f59e0b;background:rgba(245,158,11,0.12);padding:2px 7px;border-radius:999px;">☀️ ' + _esc(sky.daylightHrs) + ' Daylight</span>' +
 
       // Sun path SVG

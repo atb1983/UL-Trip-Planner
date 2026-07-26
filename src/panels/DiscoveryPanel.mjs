@@ -85,14 +85,7 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
     }
 
     if (!Array.isArray(places) || !places.length) {
-      places = [
-        { id: 'disc-1', name: 'Refugio Poqueira Alpine Basin', category: 'Peak', lat: 37.0512, lon: -3.3211, region: 'Sierra Nevada, ES', desc: 'High altitude mountain refuge with panoramic ridge trail access.', rating: '4.9 ⭐', saved: true },
-        { id: 'disc-2', name: 'Laguna Grande de Gredos', category: 'Lake', lat: 40.2580, lon: -5.2710, region: 'Sierra de Gredos, ES', desc: 'Glacial tarn ringed by dramatic granite spires.', rating: '4.8 ⭐', saved: true },
-        { id: 'disc-3', name: 'Pedriza Granite Ridge', category: 'Trail', lat: 40.7512, lon: -3.8912, region: 'Guadarrama, ES', desc: 'Technical scramble route across ancient dome formations.', rating: '4.7 ⭐', saved: false },
-        { id: 'disc-4', name: 'Cala de Enmedio Bivy', category: 'Beach', lat: 36.9112, lon: -1.9812, region: 'Cabo de Gata, ES', desc: 'Secluded fossilized dune cove for starlight bivouacs.', rating: '4.9 ⭐', saved: false },
-        { id: 'disc-5', name: 'Cuesta de la Cuchilla Ridge', category: 'Peak', lat: 38.9500, lon: -3.9000, region: 'Ciudad Real, ES', desc: 'Local wilderness ridge with steep elevation gains.', rating: '4.6 ⭐', saved: false },
-        { id: 'disc-6', name: 'Tabla de Daimiel Wetlands', category: 'Lake', lat: 39.1412, lon: -3.6912, region: 'Ciudad Real, ES', desc: 'Unique floodplain ecosystem with wooden boardwalk trails.', rating: '4.8 ⭐', saved: true }
-      ];
+      places = [];
     }
 
     var home = _readHomeLocation();
@@ -140,7 +133,7 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
       + '</div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">'
       +   '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;"><div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div style="font-size:10px;color:var(--text-secondary,#94a3b8);">Distance</div></div>'
-      +   '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;"><div style="font-size:16px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">' + (placeObj.rating || '4.9★') + '</div><div style="font-size:10px;color:var(--text-secondary,#94a3b8);">User Rating</div></div>'
+      +   '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;"><div style="font-size:16px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">' + (placeObj.rating || '—') + '</div><div style="font-size:10px;color:var(--text-secondary,#94a3b8);">User Rating</div></div>'
       + '</div>'
       + '<div style="display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px;">'
       +   '<p><strong style="color:var(--text-primary,#f8fafc)">Description:</strong> ' + _esc(placeObj.desc || 'Premier wilderness destination for ultralight trekking.') + '</p>'
@@ -181,7 +174,7 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
     html += '<div class="mini-section" style="padding:0 20px 12px;"><div class="mini-stats" style="display:flex;gap:8px;">'
       + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + total + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Discovered</div></div>'
       + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + places.filter(function(p){return p.saved;}).length + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Saved</div></div>'
-      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">4.9★</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Avg Rating</div></div>'
+      + '<div class="mini-stat" style="flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center;"><div class="v" style="font-size:18px;font-weight:800;color:#10b981;font-family:\'Outfit\',sans-serif;">' + (function(){ var rtg = places.filter(function(p){return p.rating;}).map(function(p){var m=(String(p.rating).match(/[\d.]+/)||[])[0];return m?parseFloat(m):0;}).filter(function(v){return v>0;}); return rtg.length?(rtg.reduce(function(a,b){return a+b;},0)/rtg.length).toFixed(1)+'★':'—'; })() + '</div><div class="l" style="font-size:10px;color:var(--text-secondary,#94a3b8);">Avg Rating</div></div>'
       + '</div></div>';
 
     // Featured Discovery list

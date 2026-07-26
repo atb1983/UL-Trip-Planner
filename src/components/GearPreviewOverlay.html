@@ -42,12 +42,15 @@
    * classic scripts by spec, so a synchronous check would always
    * fire even on successful module loads.
    */
+  // Phase 131 PR-N: ESM module load is async — on cold boot this guard
+  // fires before /js/gear-preview.mjs has side-effect-attached
+  // globalShowGearPreview to window. Downgraded from user-facing toast
+  // to silent debug log (same pattern as shared-modal/core + MapView).
+  // All call sites in gearDialogs.mjs + logicTuner already guard with
+  // `typeof window.globalShowGearPreview === 'function'`.
   window.addEventListener('DOMContentLoaded', function () {
     if (typeof window.globalShowGearPreview !== 'function') {
-      console.debug('[gear-preview] module failed to load — globalShowGearPreview is undefined');
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('Gear preview overlay unavailable — refresh the page', 'error');
-      }
+      console.debug('[gear-preview] module not yet loaded — globalShowGearPreview is undefined (ESM async, will resolve shortly)');
     }
   });
 </script>

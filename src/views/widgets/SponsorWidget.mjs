@@ -21,12 +21,34 @@
 
   // ── Self-contained widget CSS ─────────────────────────────────────
   var SPONSOR_CSS = ''
-    + '.sponsor-emoji{font-size:28px;flex-shrink:0}'
-    + '.sponsor-body{flex:1;min-width:0}'
-    + '.sponsor-title{font-family:Sora,sans-serif;font-weight:800;font-size:12px;margin-bottom:2px;color:var(--text-primary,#f8fafc)}'
-    + '.sponsor-sub{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0}'
-    + '.sponsor-cta{display:inline-flex;align-items:center;gap:6px;background:rgba(241,196,15,0.1);border:1px solid rgba(241,196,15,0.30);color:#f1c40f;padding:7px 12px;border-radius:8px;font-size:10.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;text-decoration:none;cursor:pointer;transition:all 0.15s ease;font-family:inherit}'
-    + '.sponsor-cta:hover{filter:brightness(1.1);transform:translateY(-1px)}';
+    + '.sp-carousel{position:relative}'
+    + '.sp-hero-card{position:relative;border-radius:12px;padding:20px 36px 24px 36px;display:flex;flex-direction:column;align-items:center;text-align:center;min-height:200px;overflow:hidden}'
+    + '.sp-hero-visual{position:relative;margin-bottom:10px;transition:opacity 0.18s ease}'
+    + '.sp-hero-emoji{font-size:36px;display:block;line-height:1.1}'
+    + '.sp-hero-info{transition:opacity 0.18s ease}'
+    + '.sp-sponsored-pill{display:inline-block;margin-top:4px;font-size:8px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#f1c40f;background:rgba(241,196,15,0.15);border:1px solid rgba(241,196,15,0.30);padding:2px 8px;border-radius:999px}'
+    + '.sp-hero-info{position:relative;z-index:1}'
+    + '.sp-hero-brand{font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px}'
+    + '.sp-hero-name{font-family:Outfit,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc);margin-bottom:6px;line-height:1.2}'
+    + '.sp-hero-meta{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:6px;font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8)}'
+    + '.sp-hero-cat{color:var(--accent,#06b6d4)}'
+    + '.sp-hero-weight{font-family:Outfit,sans-serif;font-weight:800;color:var(--text-primary,#f8fafc)}'
+    + '.sp-hero-why{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px;max-width:280px;margin-left:auto;margin-right:auto}'
+    + '.sp-hero-cta{display:inline-flex;align-items:center;gap:4px;padding:7px 16px;border-radius:8px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;text-decoration:none;cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:var(--text-primary,#f8fafc);transition:all 0.15s ease}'
+    + '.sp-hero-cta:hover{background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.25);transform:translateY(-1px)}'
+    + '.sp-nav-arrow{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.10);background:rgba(0,0,0,0.35);color:rgba(255,255,255,0.55);font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s ease;z-index:2;backdrop-filter:blur(2px)}'
+    + '.sp-nav-arrow:hover{background:rgba(0,0,0,0.55);color:#fff;border-color:rgba(255,255,255,0.25)}'
+    + '.sp-nav-prev{left:6px}'
+    + '.sp-nav-next{right:6px}'
+    + '.sp-carousel-dots{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:2}'
+    + '.sp-carousel-dot{width:6px;height:6px;border-radius:50%;border:none;background:rgba(255,255,255,0.20);cursor:pointer;padding:0;transition:all 0.2s ease}'
+    + '.sp-carousel-dot:hover{background:rgba(255,255,255,0.40)}'
+    + '.sp-carousel-dot--active{background:#f1c40f;box-shadow:0 0 6px rgba(241,196,15,0.4);width:16px;border-radius:10px}'
+    + '.sp-hero-transitioning .sp-hero-visual,.sp-hero-transitioning .sp-hero-info{opacity:0}'
+    + '@media (prefers-reduced-motion:reduce){'
+    + '.sp-hero-visual,.sp-hero-info,.sp-carousel-dot,.sp-nav-arrow,.sp-hero-cta{transition:none!important}'
+    + '.sp-hero-cta:hover{transform:none}'
+    + '}';;
 
   var SPONSORS = [
     {
@@ -120,12 +142,23 @@
     // Header row
     var h = window.BaseWidget.header('💎', 'Sponsored Gear', null, { titleId: 'sponsor-title' });
 
-    // Body — single hero card
+    // Mini-preview: current product name
+    var miniPreview = '<div class="widget-mini-preview" style="gap:10px;">' +
+      '<span style="font-size:18px;" aria-hidden="true">💎</span>' +
+      '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + _esc(s.name) + '</span>' +
+      '<span style="margin-left:auto;font-size:9px;color:var(--text-tertiary,#64748b);">' + _esc(s.brand) + '</span>' +
+    '</div>';
+
+    // Body — single hero card with integrated arrows + dots
     var body =
       '<div class="sp-carousel" role="region" aria-roledescription="carousel" aria-label="Sponsored gear recommendations">' +
 
-        // ── Hero picture card ──
         '<div class="sp-hero-card" style="background:' + _esc(s.gradient) + ';">' +
+          // ── Overlay arrows ──
+          '<button type="button" class="sp-nav-arrow sp-nav-prev" aria-label="Previous slide">◂</button>' +
+          '<button type="button" class="sp-nav-arrow sp-nav-next" aria-label="Next slide">▸</button>' +
+
+          // ── Content ──
           '<div class="sp-hero-visual" aria-hidden="true">' +
             '<span class="sp-hero-emoji">' + s.emoji + '</span>' +
             '<span class="sp-sponsored-pill">SPONSORED</span>' +
@@ -139,24 +172,19 @@
             '</div>' +
             '<div class="sp-hero-why">' + _esc(s.why) + '</div>' +
           '</div>' +
-          // ── Shop Now link (url intentionally NOT escaped — _esc would break & in query params) ──
           '<a class="sp-hero-cta" href="' + s.url + '" target="_blank" rel="noopener nofollow" role="button">' +
             'Shop Now ↗' +
           '</a>' +
-        '</div>' +
 
-        // ── Navigation bar: arrows + dots ──
-        '<div class="sp-nav-bar">' +
-          '<button type="button" class="sp-nav-arrow sp-nav-prev" aria-label="Previous slide" title="Previous">◂</button>' +
+          // ── Dots (inline at card bottom) ──
           '<div class="sp-carousel-dots" role="tablist" aria-label="Slide indicators">' +
             dots +
           '</div>' +
-          '<button type="button" class="sp-nav-arrow sp-nav-next" aria-label="Next slide" title="Next">▸</button>' +
         '</div>' +
 
       '</div>';
 
-    return '<style>' + SPONSOR_CSS + '</style>' + window.BaseWidget.container(h + body, 'sponsor-widget sp-carousel-widget', { labelledBy: 'sponsor-title' });
+    return '<style>' + SPONSOR_CSS + '</style>' + window.BaseWidget.container(h + miniPreview + body, 'sponsor-widget sp-carousel-widget', { labelledBy: 'sponsor-title' });
   }
 
   /** Apply sponsor data to the hero card DOM — pure content swap, no animation. */

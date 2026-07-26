@@ -62,6 +62,23 @@ function getHomeLocation() {
   return { coords: _coords, name: _name };
 }
 
+/**
+ * getHomeLocationFlat() — canonical three-tier home-location lookup.
+ * Returns { lat, lon, name } | null so widget consumers don't each
+ * need to inline the same 30-line fallback chain. Shared by PitchWidget,
+ * ForecastWidget, MapWidget, DiscoveryRotorWidget, FavouritesRotorWidget,
+ * ConditionsWidget, and any future widget that needs home coords.
+ */
+function getHomeLocationFlat() {
+  try {
+    var loc = getHomeLocation();
+    if (loc && loc.coords && typeof loc.coords.lat === 'number') {
+      return { lat: loc.coords.lat, lon: loc.coords.lon || loc.coords.lng, name: loc.name || '' };
+    }
+  } catch (_) {}
+  return null;
+}
+
 function setHomeLocation(coords, name) {
   if (!coords || typeof coords.lat !== 'number' || typeof coords.lon !== 'number') return;
   try {
@@ -110,6 +127,7 @@ _setupCrossTabSync();
 
 export const globalLocationStore = {
   getHomeLocation,
+  getHomeLocationFlat,
   setHomeLocation,
   onChange
 };

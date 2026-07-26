@@ -184,12 +184,12 @@
         DEFAULT_ITEMS.length + ' essentials</span>';
     }
 
+    var pct = Math.round((checkedCount / DEFAULT_ITEMS.length) * 100);
     var headerHtml = window.BaseWidget.header(emoji, title, null, { metaHtml: metaHtml });
 
     var body = '';
 
     if (hasActiveTrip) {
-      var pct = Math.round((checkedCount / DEFAULT_ITEMS.length) * 100);
 
       body +=
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;padding:0 2px;">' +
@@ -241,8 +241,14 @@
         '</button>';
     }
 
+    var miniPreview = '<div class="widget-mini-preview" style="gap:10px;">' +
+      '<span style="font-size:18px;" aria-hidden="true">🎒</span>' +
+      '<span data-bind="gcl-progress-text" style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">' + checkedCount + '/' + DEFAULT_ITEMS.length + '</span>' +
+      '<span style="margin-left:auto;font-size:10px;font-weight:700;color:var(--accent-green,#10b981);">' + pct + '% packed</span>' +
+    '</div>';
+
     slotEl.innerHTML = applyI18n(
-      window.BaseWidget.container(headerHtml + '<div class="widget-body" style="padding:2px 0 0;">' + body + '</div>', 'gear-checklist-widget'),
+      window.BaseWidget.container(headerHtml + miniPreview + '<div class="widget-body" style="padding:2px 0 0;">' + body + '</div>', 'gear-checklist-widget'),
       locale
     );
 

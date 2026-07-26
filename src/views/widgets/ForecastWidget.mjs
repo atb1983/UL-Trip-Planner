@@ -53,19 +53,8 @@
   }
 
   function getHomeLocation() {
-    if (typeof window === 'undefined') return null;
-    try {
-      // Canonical home location key (matches ConditionsWidget, ChromeMounts,
-      // MapPanel, DashboardView, ActiveTripView, GlobalLocationStore).
-      var locRaw = window.localStorage && window.localStorage.getItem('td_home_location');
-      if (locRaw) {
-        var loc = JSON.parse(locRaw);
-        if (loc && typeof loc.lat === 'number' && (typeof loc.lon === 'number' || typeof loc.lng === 'number')) {
-          return { lat: loc.lat, lon: typeof loc.lon === 'number' ? loc.lon : loc.lng, name: loc.name || loc.city || '' };
-        }
-      }
-    } catch (_) {}
-    return null;
+    if (typeof window === 'undefined' || !window.globalLocationStore) return null;
+    try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
   }
 
   var EMPTY_TEMPLATE = (function () {
@@ -109,6 +98,33 @@
 
     // Build header
     var h = window.BaseWidget.header('📅', 'Forecast', null, { titleId: 'forecast-widget-title' });
+
+    // Mini-preview: today's summary
+    var miniPreview = '';
+    if (days.length > 0) {
+      var d0 = days[0];
+      var mpHigh = null, mpLow = null, mpEmoji = '⛅';
+      if (d0.hourly && d0.hourly.length > 0) {
+        for (var mphi = 0; mphi < d0.hourly.length; mphi++) {
+          var mphs = d0.hourly[mphi];
+          if (mphs.slot && typeof mphs.slot.temp === 'number') {
+            if (mpHigh === null || mphs.slot.temp > mpHigh) mpHigh = mphs.slot.temp;
+            if (mpLow === null || mphs.slot.temp < mpLow) mpLow = mphs.slot.temp;
+          }
+          if (mphi >= 11 && mphi <= 13 && mphs.slot && mphs.slot.condition && mpEmoji === '⛅') {
+            mpEmoji = _conditionEmoji(mphs.slot.condition);
+          }
+        }
+      }
+      var mpHighStr = mpHigh != null ? Math.round(mpHigh) + '°' : '--';
+      var mpLowStr = mpLow != null ? Math.round(mpLow) + '°' : '--';
+      miniPreview = '<div class="widget-mini-preview" style="gap:10px;">' +
+        '<span style="font-size:18px;" aria-hidden="true">' + mpEmoji + '</span>' +
+        '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">Today</span>' +
+        '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);">' + mpHighStr + '</span>' +
+        '<span style="font-size:11px;color:var(--text-tertiary,#64748b);">' + mpLowStr + '</span>' +
+      '</div>';
+    }
 
     // Build day cards
     var cardsHtml = '';
@@ -165,7 +181,7 @@
         '</div>';
     }
 
-    var body = h + '<div class="fc-cards-row">' + cardsHtml + '</div>';
+    var body = h + miniPreview + '<div class="fc-cards-row">' + cardsHtml + '</div>';
     var html = window.BaseWidget.container(body, null, { labelledBy: 'forecast-widget-title' });
     slotEl.innerHTML = html;
   }

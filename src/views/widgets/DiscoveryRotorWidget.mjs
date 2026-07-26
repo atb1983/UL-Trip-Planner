@@ -50,12 +50,8 @@
   function _escAttr(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;'); }
 
   function _homeLocation() {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
-    try {
-      var raw = window.localStorage.getItem('user_location_coords');
-      if (raw) { var c = JSON.parse(raw); if (c && typeof c.lat === 'number') return c; }
-    } catch (_) {}
-    return null;
+    if (typeof window === 'undefined' || !window.globalLocationStore) return null;
+    try { return window.globalLocationStore.getHomeLocationFlat(); } catch (_) { return null; }
   }
 
   function _haversineKm(lat1, lon1, lat2, lon2) {

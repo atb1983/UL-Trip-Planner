@@ -24,6 +24,12 @@
         titleId: 'wx-title',
         metaHtml: '<span class="w-meta warning" id="ov-weather-badge" data-bind="ov-weather-badge">--</span>'
       }) +
+      '<div class="widget-mini-preview" style="gap:10px;">' +
+        '<span style="font-size:20px;" aria-hidden="true">🌡️</span>' +
+        '<span data-bind="ov-wx-temp" style="font-family:Outfit,sans-serif;font-weight:850;font-size:18px;color:var(--text-primary,#f8fafc);">--</span>' +
+        '<span data-bind="ov-wx-desc" style="font-size:10px;color:var(--text-secondary,#94a3b8);">--</span>' +
+        '<span data-bind="ov-weather-badge" style="margin-left:auto;font-size:9px;font-weight:800;padding:2px 8px;border-radius:6px;">--</span>' +
+      '</div>' +
       '<div class="ov-wx-hero">' +
         '<div class="big" aria-hidden="true"><span id="ov-wx-icon">⛅</span></div>' +
         '<div style="flex:1">' +
@@ -62,8 +68,8 @@
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
-    var el = slotEl.querySelector('[data-bind="' + key + '"]');
-    if (el) el.textContent = value;
+    var els = slotEl.querySelectorAll('[data-bind="' + key + '"]');
+    for (var i = 0; i < els.length; i++) els[i].textContent = value;
   }
 
   function detectLocale() {

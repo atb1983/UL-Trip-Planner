@@ -19,7 +19,7 @@
 
   function setBind(slotEl, key, value) {
     if (!slotEl || !key || value == null) return;
-    try { var el = slotEl.querySelector('[data-bind="' + key + '\"]'); if (el) el.textContent = String(value); } catch (_) {}
+    try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
   }
 
   function mountTripPrepFull(slotEl, props) {

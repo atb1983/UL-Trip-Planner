@@ -19,23 +19,26 @@
 (function () {
   'use strict';
 
+  var SUPPORT_CSS = ''
+    + '.spt-body{display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 12px 12px 12px;gap:8px}'
+    + '.spt-emoji{font-size:32px;display:block;line-height:1}'
+    + '.spt-title{font-family:Outfit,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc);line-height:1.2}'
+    + '.spt-sub{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.5;max-width:240px;margin:0 auto}'
+    + '.spt-cta{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:8px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;text-decoration:none;cursor:pointer;background:linear-gradient(135deg,rgba(241,196,15,0.25) 0%,rgba(245,158,11,0.18) 100%);border:1px solid rgba(241,196,15,0.35);color:var(--text-primary,#f8fafc);transition:all 0.15s ease;margin-top:4px}'
+    + '.spt-cta:hover{background:linear-gradient(135deg,rgba(241,196,15,0.35) 0%,rgba(245,158,11,0.25) 100%);border-color:rgba(241,196,15,0.55);transform:translateY(-1px)}';
+
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('☕', 'Support the App', null, { titleId: 'sup-title' });
-    return window.BaseWidget.container(
-      h +
-      '<div class="support-widget sponsor-row">'+
-        '<div class="sponsor-emoji" aria-hidden="true">☕</div>'+
-        '<div class="sponsor-body">'+
-          '<div class="sponsor-title" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</div>'+
-          '<p class="sponsor-sub" data-i18n="dashboard.widget.support.body">Help us keep building the best ultralight trip planner.</p>'+
-          '<a class="sponsor-cta" id="dash-support-link" data-i18n="dashboard.widget.support.cta" '+
-            'target="_blank" rel="noopener noreferrer" '+
-            'href="https://www.buymeacoffee.com/tripdialed">☕ Buy a Coffee</a>'+
-        '</div>'+
-      '</div>',
-      'support-widget',
-      { labelledBy: 'sup-title' }
-    );
+    var body = ''
+      + '<div class="spt-body">'
+      +   '<span class="spt-emoji" aria-hidden="true">☕</span>'
+      +   '<div class="spt-title" data-i18n="dashboard.widget.support.title">Enjoying Trip Dialed?</div>'
+      +   '<p class="spt-sub" data-i18n="dashboard.widget.support.body">Help us keep building the best ultralight trip planner.</p>'
+      +   '<a class="spt-cta" id="dash-support-link" data-i18n="dashboard.widget.support.cta" '
+      +     'target="_blank" rel="noopener noreferrer" '
+      +     'href="https://www.buymeacoffee.com/tripdialed">☕ Buy a Coffee</a>'
+      + '</div>';
+    return '<style>' + SUPPORT_CSS + '</style>' + window.BaseWidget.container(h + body, 'support-widget', { labelledBy: 'sup-title' });
   })();
 
   function applyI18n(rootHtml, locale) {

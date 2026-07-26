@@ -50,17 +50,17 @@
 
   function _readSkyData() {
     var out = {
-      sunrise: '07:14 AM',
-      sunset: '09:32 PM',
-      goldenHour: '08:45 PM',
-      moonPhase: 'Waxing Crescent 🌒',
-      moonIllum: 35,
-      daylightHrs: '14h 18m',
-      dawn: '06:40 AM',
-      dusk: '10:05 PM',
-      solarNoon: '02:23 PM',
-      moonrise: '08:22 PM',
-      moonset: '08:45 AM',
+      sunrise: '—',
+      sunset: '—',
+      goldenHour: '—',
+      moonPhase: '—',
+      moonIllum: 0,
+      daylightHrs: '—',
+      dawn: '—',
+      dusk: '—',
+      solarNoon: '—',
+      moonrise: '—',
+      moonset: '—',
       hasHome: _hasHomeLocation()
     };
 

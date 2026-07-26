@@ -84,6 +84,11 @@
       '<span data-bind="lunar-illumination" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);">--%</span>');
     return '<style>' + LUNAR_CSS + '</style>' + window.BaseWidget.container(
       h +
+      '<div class="widget-mini-preview" style="gap:10px;">'+
+        '<span data-bind="lunar-emoji" style="font-size:22px;" aria-hidden="true">🌕</span>'+
+        '<span data-bind="lunar-phase" style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">Full Moon</span>'+
+        '<span data-bind="lunar-illumination" style="margin-left:auto;font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-secondary,#94a3b8);">--%</span>'+
+      '</div>' +
       '<div class="lunar-row">'+
         '<div class="lunar-emoji-wrap">'+
           '<div class="lunar-stars" aria-hidden="true"></div>'+
