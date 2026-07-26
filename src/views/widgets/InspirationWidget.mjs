@@ -215,10 +215,8 @@
     var heroStyle = _buildHeroStyle(data);
 
     var html =
-      '<div class="widget featured insp-widget" role="region" aria-labelledby="insp-widget-title" style="overflow:hidden;">' +
-        '<div class="w-h insp-w-h">' +
-          '<span class="w-emoji" aria-hidden="true">✨</span>' +        '<span class="w-title" id="insp-widget-title">Inspiration</span>' +
-        '</div>' +
+      window.BaseWidget.container(
+        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title' }) +
         '<div class="insp-hero" id="insp-hero-root" style="' + heroStyle + 'position:relative;overflow:hidden;border-radius:10px;margin:0 2px 8px;min-height:120px;">' +
           '<div class="insp-content">' +
             '<span class="insp-tag" data-bind="insp-tag" style="display:inline-block;font-size:9px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);padding:2px 8px;border-radius:999px;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px;">' + data.tag + '</span>' +
@@ -228,8 +226,10 @@
               'Plan This Trip <span style="font-size:9px;">→</span>' +
             '</button>' +
           '</div>' +
-        '</div>' +
-      '</div>';
+        '</div>',
+        'featured insp-widget',
+        { labelledBy: 'insp-widget-title' }
+      );
 
     slotEl.innerHTML = html;
 

@@ -226,27 +226,22 @@
     }
     badgeGridHtml += '</div>';
 
-    var html =
-      '<div class="widget achievements-widget" role="region" aria-labelledby="achievements-widget-title" style="position:relative;overflow:hidden;">' +
-        '<div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#f59e0b,#fbbf24,#f59e0b);opacity:0.9;"></div>' +
-        '<div class="w-h" style="padding-top:4px;">' +
-          '<span class="w-emoji" aria-hidden="true" style="font-size:16px;">🏆</span>' +
-          '<span class="w-title" id="achievements-widget-title">Achievements</span>' +
-          '<span class="w-meta" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:var(--warning,#fbbf24);padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">' + earnedCount + '<span style="opacity:0.5;">/</span>' + totalCount + '</span>' +
-        '</div>' +
-        '<div class="widget-body" style="padding:2px 0 0;">' +
-          nearestHtml +
-          '<div style="display:flex;gap:10px;">' +
-            '<div style="flex:0 0 auto;">' + donutHtml + '</div>' +
-            '<div style="flex:1;min-width:0;">' + badgeGridHtml + '</div>' +
-          '</div>' +
-          '<div style="margin-top:8px;padding:6px 0 2px;text-align:center;font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);letter-spacing:0.3px;border-top:1px solid rgba(255,255,255,0.04);">' +
-            '' + _t('stats.panel.view.all') + ' <span style="font-size:7px;">↳</span>' +
-          '</div>' +
-        '</div>' +
+    var headerHtml = window.BaseWidget.header('🏆', 'Achievements', null, {
+      titleId: 'achievements-widget-title',
+      metaHtml: '<span class="w-meta" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:var(--warning,#fbbf24);padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">' + earnedCount + '<span style="opacity:0.5;">/</span>' + totalCount + '</span>'
+    });
+
+    var bodyHtml =
+      nearestHtml +
+      '<div style="display:flex;gap:10px;">' +
+        '<div style="flex:0 0 auto;">' + donutHtml + '</div>' +
+        '<div style="flex:1;min-width:0;">' + badgeGridHtml + '</div>' +
+      '</div>' +
+      '<div style="margin-top:8px;padding:6px 0 2px;text-align:center;font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);letter-spacing:0.3px;border-top:1px solid rgba(255,255,255,0.04);">' +
+        '' + _t('stats.panel.view.all') + ' <span style="font-size:7px;">↳</span>' +
       '</div>';
 
-    return html;
+    return window.BaseWidget.container(headerHtml + bodyHtml, 'achievements-widget', { labelledBy: 'achievements-widget-title' });
   }
 
   function applyI18n(rootHtml, locale) {

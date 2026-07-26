@@ -18,18 +18,17 @@
   'use strict';
 
   var TEMPLATE =
-    '<div class="widget" role="region" aria-labelledby="ne-widget-title">' +
-      '<div class="w-h">' +
-        '<span class="w-emoji" aria-hidden="true">🔭</span>' +
-        '<span class="w-title" id="ne-widget-title">Near Events</span>' +
-        '<span class="w-meta" data-bind="ne-count" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);color:#fbbf24;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">0</span>' +
-      '</div>' +
-      '<div class="widget-body" style="padding:2px 0 0;">' +
-        '<div class="ne-list" data-bind="ne-list" style="display:flex;flex-direction:column;gap:6px;">' +
-          '<div class="ne-empty" data-bind="ne-empty" style="text-align:center;padding:10px 0;font-size:10px;color:var(--text-tertiary,#64748b);">Loading events...</div>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
+    window.BaseWidget.container(
+      window.BaseWidget.header('🔭', 'Near Events', null, {
+        titleId: 'ne-widget-title',
+        metaHtml: '<span class="w-meta" data-bind="ne-count" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);color:#fbbf24;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">0</span>'
+      }) +
+      '<div class="ne-list" data-bind="ne-list" style="display:flex;flex-direction:column;gap:6px;">' +
+        '<div class="ne-empty" data-bind="ne-empty" style="text-align:center;padding:10px 0;font-size:10px;color:var(--text-tertiary,#64748b);">Loading events...</div>' +
+      '</div>',
+      'near-events-widget',
+      { labelledBy: 'ne-widget-title' }
+    );
 
   function detectLocale() {
     if (typeof window === 'undefined') return 'en';

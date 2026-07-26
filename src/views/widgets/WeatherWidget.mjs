@@ -19,11 +19,11 @@
   'use strict';
 
   var TEMPLATE =
-    '<div class="ov-card" id="ov-weather-card">' +
-      '<div class="ov-card-head">' +
-        '<div class="ov-card-title"><span aria-hidden="true">🌡</span> Weather Snapshot</div>' +
-        '<span class="ov-badge warning" id="ov-weather-badge" data-bind="ov-weather-badge">--</span>' +
-      '</div>' +
+    window.BaseWidget.container(
+      window.BaseWidget.header('🌡️', 'Weather Snapshot', null, {
+        titleId: 'wx-title',
+        metaHtml: '<span class="w-meta warning" id="ov-weather-badge" data-bind="ov-weather-badge">--</span>'
+      }) +
       '<div class="ov-wx-hero">' +
         '<div class="big" aria-hidden="true"><span id="ov-wx-icon">⛅</span></div>' +
         '<div style="flex:1">' +
@@ -55,8 +55,10 @@
         '<div class="ov-wx-metacell"><div class="k">UV</div><div class="v" id="ov-wx-uv" data-bind="ov-wx-uv">--</div></div>' +
       '</div>' +
       '<button id="ov-confirm-weather" class="ov-ack-btn"><span class="ack-ic" aria-hidden="true">✓</span> Acknowledge forecast &amp; warnings</button>' +
-      '<button type="button" class="ov-open-link" id="ov-weather-expand">Open weather detail <span class="arw" aria-hidden="true">→</span></button>' +
-    '</div>';
+      '<button type="button" class="ov-open-link" id="ov-weather-expand">Open weather detail <span class="arw" aria-hidden="true">→</span></button>',
+      'weather-widget',
+      { labelledBy: 'wx-title' }
+    );
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
@@ -153,10 +155,6 @@
       }
       daysEl.innerHTML = html;
     }
-
-    // Border accent
-    var card = slotEl.querySelector('#ov-weather-card');
-    if (card && card.style) card.style.borderLeft = '4px solid #06b6d4';
 
     // ── Wire: Acknowledge button ────────────────────────────────────
     var ack = slotEl.querySelector('#ov-confirm-weather');

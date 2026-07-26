@@ -19,11 +19,11 @@
   'use strict';
 
   var TEMPLATE =
-    '<div class="ov-card span-2" id="ov-insights-card">' +
-      '<div class="ov-card-head">' +
-        '<div class="ov-card-title"><span aria-hidden="true">🛡️</span> Trip Insights &amp; Warnings</div>' +
-        '<span class="ov-badge accent">Live analysis</span>' +
-      '</div>' +
+    window.BaseWidget.container(
+      window.BaseWidget.header('🛡️', 'Trip Insights & Warnings', null, {
+        titleId: 'insights-title',
+        metaHtml: '<span class="w-meta accent">Live analysis</span>'
+      }) +
       '<div class="ov-insight-summary" id="ov-insight-summary">' +
         '<div class="big" aria-hidden="true">⚠️</div>' +
         '<div style="flex:1">' +
@@ -40,8 +40,10 @@
       '</div>' +
       '<button type="button" class="ov-open-link" id="ov-insights-expand">' +
         'Full report <span class="arw" aria-hidden="true">→</span>' +
-      '</button>' +
-    '</div>';
+      '</button>',
+      'insights-widget span-2',
+      { labelledBy: 'insights-title' }
+    );
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
@@ -103,8 +105,8 @@
     var advisories = deriveAdvisories(draft);
 
     if (!advisories || !advisories.length) {
-      var card = slotEl.querySelector('#ov-insights-card');
-      if (card && card.style) card.style.display = 'none';
+      var widgetRoot = slotEl.querySelector('.widget');
+      if (widgetRoot && widgetRoot.style) widgetRoot.style.display = 'none';
       return;
     }
 
@@ -114,14 +116,6 @@
     for (var i = 0; i < advisories.length; i++) {
       if (/🚩|⚠️|❄️|🐻/.test(advisories[i].icon)) highCount++;
       else medCount++;
-    }
-
-    var card = slotEl.querySelector('#ov-insights-card');
-    if (card && card.style) {
-      card.style.display = '';
-      card.style.borderLeft = highCount > 0
-        ? '4px solid #e74c3c'
-        : '4px solid rgba(255,255,255,0.15)';
     }
 
     setBind(slotEl, 'ov-insight-high', highCount + ' HIGH');
