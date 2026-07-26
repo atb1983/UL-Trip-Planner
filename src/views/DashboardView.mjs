@@ -341,7 +341,6 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-insights" data-widget="Insights" class="grid-span-2" data-widget-cat="planning" data-widget-tint="cyan"></div>
       <div id="slot-score" data-widget="Score" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
-      <div id="slot-pitch" data-widget="Pitch" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
       <div id="slot-favourites-rotor" data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="cyan"></div>
       <div id="slot-discovery-rotor" data-widget="DiscoveryRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
       <div id="slot-support" data-widget="Support" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="amber"></div>
@@ -372,7 +371,6 @@ var DW_ALL_SLOTS = ['slot-conditions', 'slot-forecast', 'slot-skyline', 'slot-la
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet',  'slot-insights', 'slot-score',
   'slot-mission-tips',
   'slot-trip-prep',
-  'slot-pitch',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-support', 'slot-sponsor',
   'slot-achievements', 'slot-map', 'slot-user-location', 'slot-near-events'];
 
@@ -414,7 +412,6 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Support': 'donate',
   'Sponsor': 'sponsorslideshow',
   'LunarPhase': 'lunar',
-  'Pitch': 'pitch',
   'Achievements': 'lifetime',
   'Insights': 'insights',
   'Map': 'map',
@@ -441,7 +438,6 @@ var WIDGET_NAME_TO_SLOTID = {
   'Insights': 'slot-insights',
   'Score': 'slot-score',
   'MissionTips': 'slot-mission-tips',
-  'Pitch': 'slot-pitch',
   'FavouritesRotor': 'slot-favourites-rotor',
   'DiscoveryRotor': 'slot-discovery-rotor',
   'Support': 'slot-support',

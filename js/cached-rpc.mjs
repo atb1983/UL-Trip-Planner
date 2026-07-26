@@ -39,6 +39,13 @@
   var DEFAULT_TTL = 10800; // 3 hours (10800s)
   var OPTS_KEYS = ['forceRefresh', 'ttl'];
 
+  // ── In-flight request deduplication ───────────────────────────
+  // When multiple callers request the same (method + params) concurrently,
+  // the first one makes the real API call; subsequent callers get the
+  // same Promise. This prevents redundant network requests and reduces
+  // the cascade of microtask-triggered re-renders.
+  var _pending = {};
+
   // ── Unified cache TTL registry (single source of truth) ──
   // Override DEFAULT_TTL per-method. Keys are RPC method names.
   // Values are TTL in seconds. 0 = never cache.
@@ -55,10 +62,44 @@
     searchUnsplash:       3600,  // 1h — Unsplash API is rate-limited (50 req/h free)
   };
 
-  /** Log cache telemetry when __cacheLog is available. */
+  /** Extract a short caller label from the call stack (skip cachedRpc internals).
+   *  Only call this on cache MISS/SKIP/FAIL — not on the hot HIT path — to
+   *  avoid the overhead of Error().stack parsing on every cache hit. */
+  function _callerLabel() {
+    var caller = '';
+    if (typeof new Error().stack !== 'string') return caller;
+    var stack = new Error().stack;
+    var lines = stack.split('\n');
+    // Walk up the stack to find the first frame NOT from cached-rpc or app-cache
+    for (var i = 3; i < lines.length && i < 10; i++) {
+      var line = lines[i].trim();
+      // Skip frames from this file or app-cache
+      if (line.indexOf('cached-rpc') >= 0 || line.indexOf('app-cache') >= 0 ||
+          line.indexOf('cachedRpc') >= 0 || line.indexOf('AppCache') >= 0 ||
+          line.indexOf('_cacheLog') >= 0 || line.indexOf('__cacheLog') >= 0) {
+        continue;
+      }
+      // Extract the basename of any .mjs file in the stack frame, e.g.:
+      //   "at mountWeatherFull (file:///.../WeatherFullWidget.mjs:123)" → "WeatherFullWidget.mjs"
+      //   "at Object.render (file:///.../widget-renderer.mjs:55)"      → "widget-renderer.mjs"
+      var mjsMatch = line.match(/([A-Za-z][A-Za-z0-9_-]*\.mjs):/);
+      if (mjsMatch) { caller = mjsMatch[1]; break; }
+      // Fallback: extract any non-trivial function name
+      var fnMatch = line.match(/at\s+([^.\s]+)/);
+      if (fnMatch && fnMatch[1] !== 'new' && fnMatch[1] !== '<anonymous>') {
+        caller = fnMatch[1]; break;
+      }
+    }
+    return caller;
+  }
+
+  /** Log cache telemetry when __cacheLog is available.
+   *  Caller label is only resolved on non-HIT events (MISS/SKIP/FAIL) to
+   *  avoid Error().stack overhead on the hot cache-hit path. */
   function _cacheLog(eventType, method, detail) {
     if (typeof window !== 'undefined' && typeof window.__cacheLog === 'function') {
-      window.__cacheLog(eventType, 'cachedRpc', method, detail);
+      var c = (eventType !== 'HIT') ? _callerLabel() : '';
+      window.__cacheLog(eventType, 'cachedRpc', method, detail + (c ? ' caller=' + c : ''));
     }
   }
 
@@ -104,20 +145,43 @@
     // data-fetching params object, not 'live'/'detail' strings).
     var params = extraArgs.length > 0 ? extraArgs[0] : null;
 
-    // Check cache first (unless force-refresh or never-cache method)
+    // ── Dedup key: method + all extra args (not just first param) ──
+    // Includes all extraArgs so callers with different 'detail' vs 'live'
+    // flags don't incorrectly share a promise.
+    var dedupExtraStr = '';
+    try { dedupExtraStr = JSON.stringify(extraArgs, function (k, v) { return (v && typeof v === 'object' && !Array.isArray(v)) ? JSON.stringify(v, Object.keys(v).sort()) : v; }); } catch (_) { dedupExtraStr = String(extraArgs); }
+    var dedupKey = method + '::' + dedupExtraStr;
+
+    // ── Dedup check FIRST (before cache check) ──────────────────
+    // This catches both HIT and MISS dedup: when multiple widgets mount
+    // simultaneously, they all share the same promise instead of each
+    // creating a separate microtask cascade that causes flickering.
+    if (_pending[dedupKey]) {
+      _cacheLog('DEDUP', method, 'ttl=' + ttl + 's');
+      return _pending[dedupKey];
+    }
+
+    // Check cache (unless force-refresh or never-cache method)
     if (!forceRefresh && !neverCache && typeof window.AppCache !== 'undefined') {
       var cached = window.AppCache.get(method, params);
       if (cached !== null) {
+        // Store a shared resolved promise so concurrent callers in the same
+        // event-loop tick all get the same Promise object, avoiding cascading
+        // microtask re-renders. Clean up after the microtask so subsequent
+        // fresh requests re-check the cache.
+        _pending[dedupKey] = Promise.resolve(cached);
+        Promise.resolve().then(function () { delete _pending[dedupKey]; });
         _cacheLog('HIT', method, 'ttl=' + ttl + 's');
-        return Promise.resolve(cached);
+        return _pending[dedupKey];
       }
     }
 
     _cacheLog(neverCache ? 'SKIP' : 'MISS', method, 'forceRefresh=' + forceRefresh);
 
-    // No cache hit — call the real API with all extra args forwarded
-    return new Promise(function (resolve, reject) {
+    // ── Store in-flight promise for dedup ───────────────────────
+    var promise = new Promise(function (resolve, reject) {
       if (typeof window.API === 'undefined' || typeof window.API.rpc !== 'function') {
+        delete _pending[dedupKey];
         reject(new Error('cachedRpc: window.API.rpc is not available'));
         return;
       }
@@ -130,12 +194,24 @@
         if (!neverCache && typeof window.AppCache !== 'undefined') {
           window.AppCache.put(method, params, data, ttl);
         }
+        // Notify PluginEventBus subscribers (e.g. widgets) that fresh data
+        // has arrived for this RPC method's plugin. This lets mounted
+        // widgets re-render without polling.
+        if (typeof window.PluginEventBus !== 'undefined' &&
+            typeof window.PluginEventBus.emitRpcData === 'function') {
+          try { window.PluginEventBus.emitRpcData(method, data); } catch (_) {}
+        }
+        delete _pending[dedupKey];
         resolve(data);
       }).catch(function (err) {
+        delete _pending[dedupKey];
         _cacheLog('FAIL', method, err.message);
         reject(err);
       });
     });
+
+    _pending[dedupKey] = promise;
+    return promise;
   }
 
   if (typeof window !== 'undefined') {

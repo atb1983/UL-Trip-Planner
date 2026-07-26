@@ -33,7 +33,6 @@
 // ─── Template constants ─────────────────────────────────────────────────────
 
 var AT_DRAFT_KEY = 'td_shell_designer_draft';
-var AT_BRIEFING_STATE_KEY = 'td_active_trip_briefing_expanded';
 var AT_JOURNAL_KEY = 'td_active_trip_journal';
 var AT_CONFIRM_STATE_KEY = 'td_active_trip_confirm_state';
 
@@ -99,187 +98,13 @@ var AT_HEADER_TEMPLATE = `
 </section>
 `;
 
-// P4.2: 6 briefing cards in deterministic order. Each card has the mockup's
-// `.card`/`.expanded`/`.preview`/`.collapse` pattern re-namespaced under
-// `.at-card` etc. (per the P4.2 architecture blueprint). Two start expanded
-// (Weather · Lunar), four start collapsed (Advisory · Sky · Trends · Pitches).
-// Click + keyboard (Enter/Space) handled by the DELGATED listener at the
-// .at-briefing-grid level — no per-card listeners.
-// Each card uses `data-card-id` so the delegated handler routes the toggle
-// to the correct element + so localStorage persisted keys are human-readable.
-var AT_CARD_WEATHER = `
-<div class="at-card expanded" role="region" aria-labelledby="at-card-h-weather" aria-expanded="true" tabindex="0" data-card-id="weather" id="at-card-weather">
-  <h3 id="at-card-h-weather"><span aria-hidden="true">📡</span> Weather Window<span class="corr" style="margin-left:auto; font-weight:800; font-size:11px;" data-bind="at-card-weather-updated">Updated just now</span><span class="at-card-twist" aria-hidden="true">▸</span></h3>
-  <div class="at-card-preview">
-    <div class="at-preview-row">
-      <div class="pi" aria-hidden="true">⛅</div>
-      <div class="pt">
-        <div class="tk" data-bind="at-card-weather-range">18°C / -2°C</div>
-        <div class="ts" data-bind="at-card-weather-summary">High wind 32 km/h Wed · 30% rain Fri</div>
-      </div>
-    </div>
-    <div class="at-weather-spark" id="at-weather-sparkline" aria-hidden="true"></div>
-  </div>
-  <div class="at-card-collapse">
-    <div class="at-big-temp">
-      <span class="v" data-bind="at-card-weather-now-temp">18</span><span class="u">°C</span>
-      <span class="muted" style="font-size: 12px;" data-bind="at-card-weather-feels">feels like 14°C · partly cloudy</span>
-    </div>
-    <div class="at-weather-row">
-      <div class="at-weather-tile"><div class="d">Wed</div><div class="i" aria-hidden="true">⛅</div><div class="h">18°</div><div class="l">6°</div></div>
-      <div class="at-weather-tile"><div class="d">Thu</div><div class="i" aria-hidden="true">☀️</div><div class="h">21°</div><div class="l">9°</div></div>
-      <div class="at-weather-tile"><div class="d">Fri</div><div class="i" aria-hidden="true">🌦</div><div class="h">15°</div><div class="l">3°</div></div>
-      <div class="at-weather-tile"><div class="d">Sat</div><div class="i" aria-hidden="true">❄️</div><div class="h">8°</div><div class="l">-4°</div></div>
-    </div>
-    <div class="at-weather-meta">
-      <div class="at-meta-cell"><div class="k">Wind</div><div class="v" data-bind="at-card-weather-wind">32 km/h</div></div>
-      <div class="at-meta-cell"><div class="k">Rain</div><div class="v" data-bind="at-card-weather-rain">30%</div></div>
-      <div class="at-meta-cell"><div class="k">UV</div><div class="v" data-bind="at-card-weather-uv">8</div></div>
-      <div class="at-meta-cell"><div class="k">Humidity</div><div class="v" data-bind="at-card-weather-humidity">42%</div></div>
-      <div class="at-meta-cell"><div class="k">Visibility</div><div class="v" data-bind="at-card-weather-visibility">14 km</div></div>
-      <div class="at-meta-cell"><div class="k">Sun</div><div class="v" data-bind="at-card-weather-sun">06:20</div></div>
-    </div>
-  </div>
-</div>
-`;
-
-var AT_CARD_LUNAR = `
-<div class="at-card expanded" role="region" aria-labelledby="at-card-h-lunar" aria-expanded="true" tabindex="0" data-card-id="lunar" id="at-card-lunar">
-  <h3 id="at-card-h-lunar"><span aria-hidden="true">🌙</span> Lunar Phase<span class="at-card-twist" aria-hidden="true">▸</span></h3>
-  <div class="at-card-preview">
-    <div class="at-preview-row">
-      <div class="pi" aria-hidden="true">🌒</div>
-      <div class="pt">
-        <div class="tk" data-bind="at-card-lunar-phase">Waxing crescent</div>
-        <div class="ts" data-bind="at-card-lunar-summary">35% lit · moderate light at night</div>
-      </div>
-    </div>
-  </div>
-  <div class="at-card-collapse">
-    <div class="at-lunar-wrap">
-      <div class="at-moon" aria-hidden="true"></div>
-      <div class="at-lunar-info">
-        <div class="name" data-bind="at-card-lunar-name">Waxing Crescent</div>
-        <div class="pct" data-bind="at-card-lunar-pct">35% illumination</div>
-        <div class="small">Nights will be moderately dark.</div>
-        <div class="small" style="margin-top: 6px;">🌗 Peak: <strong data-bind="at-card-lunar-peak">Fri Aug 16</strong></div>
-        <div class="small">🐺 Best night for stargazing: <strong class="corr">Thu Aug 15</strong></div>
-      </div>
-    </div>
-  </div>
-</div>
-`;
-
-var AT_CARD_ADVISORY = `
-<div class="at-card" role="region" aria-labelledby="at-card-h-advisory" aria-expanded="false" tabindex="0" data-card-id="advisory" id="at-card-advisory">
-  <h3 id="at-card-h-advisory"><span aria-hidden="true">💡</span> Advisory &amp; Risks<span class="at-card-twist" aria-hidden="true">▸</span></h3>
-  <div class="at-card-preview">
-    <div class="at-preview-row">
-      <div class="pi" aria-hidden="true">⚠️</div>
-      <div class="pt">
-        <div class="tk" style="font-size:14px;" data-bind="at-card-advisory-summary">3 HIGH · 2 MED</div>
-        <div class="ts">High winds Wed · Cold snap Sat · Microspikes recommended</div>
-      </div>
-    </div>
-  </div>
-  <div class="at-card-collapse">
-    <div class="at-advice-list">
-      <div class="at-advice-item"><div class="ai" data-bind="at-card-advisory-1-icon" aria-hidden="true">🌬️</div><div><div class="at" data-bind="at-card-advisory-1-title">High winds Wednesday afternoon</div><div class="as" data-bind="at-card-advisory-1-sub">32 km/h gusts above 11,000ft. Secure your tent, defer ridge walks.</div></div></div>
-      <div class="at-advice-item"><div class="ai" data-bind="at-card-advisory-2-icon" aria-hidden="true">❄️</div><div><div class="at" data-bind="at-card-advisory-2-title">Saturday cold snap to -4°C</div><div class="as" data-bind="at-card-advisory-2-sub">Pack 20°F quilt + insulated jacket + warm hat.</div></div></div>
-      <div class="at-advice-item"><div class="ai" data-bind="at-card-advisory-3-icon" aria-hidden="true">🦌</div><div><div class="at" data-bind="at-card-advisory-3-title">Bear canister required in zone B</div><div class="as" data-bind="at-card-advisory-3-sub">Bearikade Weekender 700g — listed in your gear rec.</div></div></div>
-    </div>
-  </div>
-</div>
-`;
-
-var AT_CARD_SKY = `
-<div class="at-card" role="region" aria-labelledby="at-card-h-sky" aria-expanded="false" tabindex="0" data-card-id="sky" id="at-card-sky">
-  <h3 id="at-card-h-sky"><span aria-hidden="true">🕒</span> Sky Timeline<span class="at-card-twist" aria-hidden="true">▸</span></h3>
-  <div class="at-card-preview">
-    <div class="at-preview-row">
-      <div style="flex:1;">
-        <div class="at-timeline-mini" aria-hidden="true"><div class="bar"></div></div>
-        <div class="at-timeline-ticks">
-          <span data-bind="at-card-sky-sunrise">06:20</span><span>12:00</span><span data-bind="at-card-sky-sunset">19:46</span>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="at-card-collapse">
-    <div class="at-sun-arc-container" id="at-sky-arc-container" aria-label="Sun arc visualization"></div>
-    <div class="at-sky-meta">
-      <div class="at-meta-cell"><div class="k">Daylight</div><div class="v" data-bind="at-card-sky-daylen">—</div></div>
-      <div class="at-meta-cell"><div class="k">Solar Noon</div><div class="v" data-bind="at-card-sky-noon">12:00</div></div>
-      <div class="at-meta-cell"><div class="k">Golden Hour</div><div class="v" data-bind="at-card-sky-golden">—</div></div>
-    </div>
-  </div>
-</div>
-`;
-
-var AT_CARD_TRENDS = `
-<div class="at-card" role="region" aria-labelledby="at-card-h-trends" aria-expanded="false" tabindex="0" data-card-id="trends" id="at-card-trends">
-  <h3 id="at-card-h-trends"><span aria-hidden="true">📈</span> Climate Trends · <span class="at-badge-pro">PRO</span><span class="at-card-twist" aria-hidden="true">▸</span></h3>
-  <div class="at-card-preview">
-    <div class="at-preview-row">
-      <div class="pi" aria-hidden="true">🌡</div>
-      <div class="pt">
-        <div class="tk" style="font-size:14px;" data-bind="at-card-trends-delta">+2.1°C above avg</div>
-        <div class="ts" data-bind="at-card-trends-window">Aug 2018–2026 trend for this region</div>
-      </div>
-    </div>
-  </div>
-  <div class="at-card-collapse">
-    <div class="at-trend-hist">
-      <div class="at-trend-summary-line"><span class="muted">Region:</span> <span data-bind="at-card-trends-region-label">this region</span> · <span class="muted">Window:</span> <span data-bind="at-card-trends-window-precise">2018–2025</span></div>
-      <div class="at-trend-bars">
-        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2018</span><span class="bar" data-bind="at-card-trends-bar-2018"><span class="fill" style="width: 14%;"></span></span><span class="v" data-bind="at-card-trends-year-2018">+0.3°C</span></div>
-        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2019</span><span class="bar" data-bind="at-card-trends-bar-2019"><span class="fill" style="width: 25%;"></span></span><span class="v" data-bind="at-card-trends-year-2019">+0.5°C</span></div>
-        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2020</span><span class="bar" data-bind="at-card-trends-bar-2020"><span class="fill" style="width: 38%;"></span></span><span class="v" data-bind="at-card-trends-year-2020">+0.8°C</span></div>
-        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2021</span><span class="bar" data-bind="at-card-trends-bar-2021"><span class="fill" style="width: 52%;"></span></span><span class="v" data-bind="at-card-trends-year-2021">+1.1°C</span></div>
-        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2022</span><span class="bar" data-bind="at-card-trends-bar-2022"><span class="fill" style="width: 63%;"></span></span><span class="v" data-bind="at-card-trends-year-2022">+1.3°C</span></div>
-        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2023</span><span class="bar" data-bind="at-card-trends-bar-2023"><span class="fill" style="width: 76%;"></span></span><span class="v" data-bind="at-card-trends-year-2023">+1.6°C</span></div>
-        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2024</span><span class="bar" data-bind="at-card-trends-bar-2024"><span class="fill" style="width: 86%;"></span></span><span class="v" data-bind="at-card-trends-year-2024">+1.8°C</span></div>
-        <div class="at-trend-year-row"><span class="yr" aria-hidden="true">2025</span><span class="bar" data-bind="at-card-trends-bar-2025"><span class="fill" style="width: 100%;"></span></span><span class="v" data-bind="at-card-trends-year-2025">+2.1°C</span></div>
-      </div>
-      <div class="at-trend-footer">Powered by <span data-bind="at-card-trends-source">ClimateTrendsRepository</span> · deterministic synthesis (real history in P4.X).</div>
-    </div>
-  </div>
-</div>
-`;
-
-var AT_CARD_PITCHES = `
-<div class="at-card" role="region" aria-labelledby="at-card-h-pitches" aria-expanded="false" tabindex="0" data-card-id="pitches" id="at-card-pitches">
-  <h3 id="at-card-h-pitches"><span aria-hidden="true">🏕️</span> Camping Pitches<span class="at-card-twist" aria-hidden="true">▸</span></h3>
-  <div class="at-card-preview">
-    <div class="at-preview-row">
-      <div class="pi" aria-hidden="true">⛰️</div>
-      <div class="pt">
-        <div class="tk" style="font-size:14px;" data-bind="at-card-pitches-summary">3 sites · mechanical shelter nearby</div>
-        <div class="ts">Consultal Lake · Bighorn Plateau · Trail Camp</div>
-      </div>
-    </div>
-  </div>
-  <div class="at-card-collapse">
-    <div class="at-pitch-list">
-      <div class="at-pitch-item"><div class="pi" data-bind="at-card-pitches-1-icon" aria-hidden="true">⛰️</div><div class="pn" data-bind="at-card-pitches-1-name">Consultal Lake</div><div class="pm" data-bind="at-card-pitches-1-elevation">9,200ft</div></div>
-      <div class="at-pitch-item"><div class="pi" data-bind="at-card-pitches-2-icon" aria-hidden="true">⛰️</div><div class="pn" data-bind="at-card-pitches-2-name">Bighorn Plateau</div><div class="pm" data-bind="at-card-pitches-2-elevation">10,400ft</div></div>
-      <div class="at-pitch-item"><div class="pi" data-bind="at-card-pitches-3-icon" aria-hidden="true">⛰️</div><div class="pn" data-bind="at-card-pitches-3-name">Trail Camp</div><div class="pm" data-bind="at-card-pitches-3-elevation">8,800ft</div></div>
-    </div>
-  </div>
-</div>
-`;
-
-var AT_BRIEFING_TEMPLATE = `
-<div class="at-briefing-grid" id="at-briefing-grid">
-  <div id="at-briefing-live-region" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;" aria-live="polite" aria-atomic="true"></div>
-${AT_CARD_WEATHER}
-${AT_CARD_LUNAR}
-${AT_CARD_ADVISORY}
-${AT_CARD_SKY}
-${AT_CARD_TRENDS}
-${AT_CARD_PITCHES}
-</div>
-`;
+// P4.2: 4 briefing cards in deterministic order. Each card has the mockup's
+// Removed: 4 static placeholder briefing card templates (AT_CARD_WEATHER, LUNAR,
+// ADVISORY, PITCHES) — these were placeholder cards, not real widgets.
+// Active trip workspace uses widget slots (slot-weather-at, etc.) instead.
+var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">' +
+  '<div id="at-briefing-live-region" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;" aria-live="polite" aria-atomic="true"></div>' +
+  '</div>';
 
 // ── AT-20: Inspector panels ──────────────────────────────────────
 // Lightweight templates for hydration, gear checklist, and map
@@ -393,146 +218,6 @@ var AT_FOCUS_GRID_TEMPLATE = `
 `;
 var AT_CANVAS_TEMPLATE = AT_HEADER_TEMPLATE + AT_OVERVIEW_TEMPLATE + AT_FOCUS_GRID_TEMPLATE + AT_BRIEFING_TEMPLATE;
 
-// ─── P4.2 briefing card state helpers ────────────────────────────────────────
-//
-// Each card's expanded/collapsed state is persisted to localStorage so
-// page-reload preserves the user's choices. Default: weather + lunar
-// expanded, others collapsed (matches mockup defaults).
-
-function atReadBriefingState() {
-  try {
-    const raw = window.localStorage && window.localStorage.getItem(AT_BRIEFING_STATE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') return parsed;
-    }
-  } catch (_) { /* malformed JSON — fall back */ }
-  // Defaults — match the mockup.
-  return { weather: true, lunar: true, advisory: false, sky: false, trends: false, pitches: false };
-}
-
-function atWriteBriefingState(state) {
-  try {
-    if (window.localStorage && state) {
-      window.localStorage.setItem(AT_BRIEFING_STATE_KEY, JSON.stringify(state));
-    }
-  } catch (_) { /* localStorage may be unavailable */ }
-}
-
-/**
- * Toggle (or set) a card's expanded state. Updates:
- *   - the `.at-card.expanded` class on the card root
- *   - the aria-expanded attribute on the card root
- *   - the localStorage persisted state
- * @param {Element|string} cardOrId - the .at-card root OR its data-card-id string
- * @param {boolean} [forceOpen] - if true, force open; if false, force closed; if omitted, toggle
- */
-function atToggleBriefingCard(cardOrId, forceOpen) {
-  if (typeof window === 'undefined') return;
-  const card = typeof cardOrId === 'string'
-    ? document.querySelector('.at-card[data-card-id="' + cardOrId + '"]')
-    : cardOrId;
-  if (!card) return;
-  const cardId = card.getAttribute('data-card-id');
-  if (!cardId) return;
-  const isExpanded = card.classList.contains('expanded');
-  const nextExpanded = (typeof forceOpen === 'boolean') ? forceOpen : !isExpanded;
-  if (nextExpanded === isExpanded) return;
-  // Preserve scroll position across the height change.
-  var scrollY = (typeof window !== 'undefined') ? window.scrollY : 0;
-  var cardRect = card.getBoundingClientRect();
-  // Update DOM.
-  if (nextExpanded) {
-    card.classList.add('expanded');
-    card.setAttribute('aria-expanded', 'true');
-  } else {
-    card.classList.remove('expanded');
-    card.setAttribute('aria-expanded', 'false');
-  }
-  // Update localStorage.
-  const state = atReadBriefingState();
-  state[cardId] = nextExpanded;
-  atWriteBriefingState(state);
-  // Announce to screen readers.
-  var live = document.getElementById('at-briefing-live-region');
-  if (live) {
-    var label = cardId || 'card';
-    live.textContent = (nextExpanded ? 'Expanded' : 'Collapsed') + ' ' + label + ' card';
-  }
-  // Restore focus/scroll: keep the card in view after layout shift.
-  try {
-    var newRect = card.getBoundingClientRect();
-    var delta = newRect.top - cardRect.top;
-    if (delta && typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: scrollY + delta, behavior: 'instant' });
-    }
-    card.focus({ preventScroll: true });
-  } catch (_) {}
-}
-
-/**
- * Apply persisted expanded-state to all .at-card elements under a canvas root.
- * Called from the mode-change handler after rendering the briefing-grid, so
- * the user's previous toggle choices survive page reloads.
- * @param {Element} canvas - #shell-canvas container
- */
-function atHydrateBriefingState(canvas) {
-  if (!canvas) return;
-  const state = atReadBriefingState();
-  const cards = canvas.querySelectorAll('.at-card[data-card-id]');
-  for (let i = 0; i < cards.length; i++) {
-    const card = cards[i];
-    const cardId = card.getAttribute('data-card-id');
-    const expanded = state[cardId] === true; // default false for unknown cards
-    if (expanded) {
-      card.classList.add('expanded');
-      card.setAttribute('aria-expanded', 'true');
-    } else {
-      card.classList.remove('expanded');
-      card.setAttribute('aria-expanded', 'false');
-    }
-  }
-}
-
-/**
- * Wire the DELEGATED click + keydown handlers on the briefing-grid root.
- * One listener (not 6) handles every card; routes by 'data-card-id'.
- * Excludes clicks on form controls (input/button/textarea) inside a card
- * so the journal-input-style controls don't accidentally toggle the card.
- */
-function atWireBriefingCardHandlers(canvas) {
-  if (!canvas) return;
-  const grid = canvas.querySelector('#at-briefing-grid');
-  if (!grid) return;
-  // Click delegation.
-  grid.addEventListener('click', function (ev) {
-    // Don't toggle when click is on an interactive form control inside the card.
-    if (ev.target.closest('input, button, textarea, select, a[href]')) return;
-    const card = ev.target.closest('.at-card[data-card-id]');
-    if (!card) return;
-    atToggleBriefingCard(card);
-  });
-  // Keyboard (Enter / Space) delegation.
-  grid.addEventListener('keydown', function (ev) {
-    // Only treat the card root as the keyboard target (avoids hijacking
-    // space on the journal-input siblings if any exist later).
-    if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
-    const card = ev.target.closest('.at-card[data-card-id]');
-    if (!card || ev.target !== card) return;
-    ev.preventDefault();
-    atToggleBriefingCard(card);
-  });
-}
-
-// ─── P4.3 briefing card data hydration ──────────────────────────────────────
-//
-// Each card's `data-bind` hooks are populated from the trip draft at
-// mount time. Values are derived deterministically from draft.intensity,
-// draft.forecastSource, and draft.startDate (month-based seasonal lookup).
-// Real service calls (WeatherService, EnvironmentUtils) are deferred to
-// P6.1 (DI refactor) — the browser doesn't currently expose those ESM
-// modules on `window`, and mock-fallback is the honest contract here.
-
 function atSetBind(canvas, key, value) {
   if (!canvas || !key) return;
   if (value === undefined || value === null) return;
@@ -585,115 +270,6 @@ function atFormatLocation(value, fallback) {
   }
   // Named location — return as-is.
   return s;
-}
-
-// Seasonal lookup — rough sunrise/sunset (Northern hemisphere). Pairs of
-// [sunrise, sunset] by month (1..12). The values match the mockup's Aug
-// pair (06:20 / 19:46) within rounding tolerance.
-var AT_SUN_TIMES = {
-  1: ['07:30', '17:00'],  2: ['07:00', '17:30'],  3: ['06:30', '18:00'],
-  4: ['06:00', '18:30'],  5: ['05:45', '19:00'],  6: ['05:30', '19:30'],
-  7: ['05:30', '19:45'],  8: ['06:00', '19:30'],  9: ['06:30', '19:00'],
-  10: ['07:00', '18:00'], 11: ['07:15', '17:15'], 12: ['07:30', '16:45'],
-};
-var AT_UV_BY_MONTH = { 1: 2, 2: 3, 3: 5, 4: 6, 5: 7, 6: 8, 7: 8, 8: 8, 9: 6, 10: 4, 11: 2, 12: 1 };
-
-function atGetDraftMonth(draft) {
-  if (!draft || !draft.startDate) return null;
-  try {
-    const parts = String(draft.startDate).split('T');
-    const ymd = (parts[0] || '').split('-').map(function (s) { return parseInt(s, 10); });
-    return ymd[1] || null;
-  } catch (_) { return null; }
-}
-
-// ── Live sun/UV helper — 3-tier: weather API → NOAA lat/lon → static ─
-// Tier 1: __tdWeatherService.getWeatherData() for live sunrise/sunset/UV.
-// Tier 2: NOAA solar algorithm via window._computeSunTimes(lat, lon, date).
-// Tier 3: fall back to AT_SUN_TIMES / AT_UV_BY_MONTH static tables.
-function atGetLiveSunAndUV(month, draft) {
-  var sun = month && AT_SUN_TIMES[month] ? AT_SUN_TIMES[month][0] : '06:00';
-  var sunsetVal = month && AT_SUN_TIMES[month] ? AT_SUN_TIMES[month][1] : '18:00';
-  var uv = month ? (AT_UV_BY_MONTH[month] || 5) : 5;
-  // Tier 1: Override with live weather API data when available.
-  var wData = null;
-  try {
-    if (typeof window !== 'undefined' && window.__tdWeatherService &&
-        typeof window.__tdWeatherService.getWeatherData === 'function') {
-      var origin = (draft && draft.origin) || '';
-      var fcSource = (draft && draft.forecastSource) || 'live';
-      wData = window.__tdWeatherService.getWeatherData(origin, false, fcSource);
-      if (wData) {
-        if (wData.sunrise) sun = wData.sunrise;
-        if (wData.sunset) sunsetVal = wData.sunset;
-        if (wData.current && typeof wData.current.uvi === 'number') uv = wData.current.uvi;
-      }
-    }
-  } catch (_) {}
-  // Tier 2: NOAA solar algorithm from lat/lon + trip date (no API needed).
-  if (typeof window._computeSunTimes === 'function') {
-    try {
-      var lat = null, lon = null;
-      if (wData && wData.coord && typeof wData.coord.lat === 'number' && typeof wData.coord.lon === 'number') {
-        lat = wData.coord.lat; lon = wData.coord.lon;
-      } else {
-        // Try localStorage home coordinates.
-        var homeRaw = window.localStorage && window.localStorage.getItem('td_home_location');
-        if (homeRaw) {
-          var home = JSON.parse(homeRaw);
-          if (home && typeof home.lat === 'number' && typeof home.lon === 'number') {
-            lat = home.lat; lon = home.lon;
-          }
-        }
-        if ((lat == null || lon == null)) {
-          var coordRaw = window.localStorage && window.localStorage.getItem('user_location_coords');
-          if (coordRaw) {
-            var coord = JSON.parse(coordRaw);
-            if (coord && typeof coord.lat === 'number' && typeof coord.lon === 'number') {
-              lat = coord.lat; lon = coord.lon;
-            }
-          }
-        }
-      }
-      if (lat != null && lon != null) {
-        // Use trip start date for accurate day-of-year calculation.
-        var tripDate = null;
-        if (draft && draft.startDate) {
-          tripDate = new Date(draft.startDate);
-          if (isNaN(tripDate.getTime())) tripDate = null;
-        }
-        var times = window._computeSunTimes(lat, lon, tripDate);
-        if (times && !times.polarDay && !times.polarNight && times.sunrise && times.sunset) {
-          sun = _sunAmPmTo24h(times.sunrise) || sun;
-          sunsetVal = _sunAmPmTo24h(times.sunset) || sunsetVal;
-        }
-      }
-    } catch (_) {}
-  }
-  return { sunrise: sun, sunset: sunsetVal, uv: uv };
-}
-
-// Convert AM/PM sun time (e.g. '06:30 AM') to 24h ('06:30').
-function _sunAmPmTo24h(t) {
-  if (!t || typeof t !== 'string') return null;
-  var m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
-  if (!m) return t;
-  var h = parseInt(m[1], 10), min = m[2], ampm = (m[3] || '').toUpperCase();
-  if (ampm === 'PM' && h !== 12) h += 12;
-  if (ampm === 'AM' && h === 12) h = 0;
-  return (h < 10 ? '0' : '') + h + ':' + min;
-}
-
-// P6.1 helper: parse `feel` from the WeatherService response, which may
-// be a number (raw temp) or a string like "19°C" (formatted by formatSlot).
-// Returns the numeric portion or the fallback value if unparseable.
-function tdParseFeel(feel, fallback) {
-  if (typeof feel === 'number') return Math.round(feel);
-  if (typeof feel === 'string') {
-    var parsed = parseFloat(feel.replace(/°[CF]?/i, '').trim());
-    if (!isNaN(parsed)) return Math.round(parsed);
-  }
-  return fallback;
 }
 
 function atDeriveTemp(intensity) {
@@ -807,205 +383,6 @@ function atTripStateBadge(state) {
   return { text: '\uD83D\DCCB Planning', className: '' }; // planning
 }
 
-// ── PR-G.3: Weather sparkline SVG ──────────────────────────────────
-// Renders a compact 4-day temp-trend sparkline into the weather card's
-// collapsed preview. Shows high temps (solid cyan polyline) and low
-// temps (dashed muted polyline) with a subtle gradient fill beneath
-// the high line. Dot markers at each data point.
-//
-// Uses deterministic temps when no live WeatherService data is available
-// (mirrors atHydrateWeatherCard's heuristic fallback). When live data
-// is available, the sparkline reflects the real forecast.
-function atRenderWeatherSparkline(canvas, draft) {
-  if (!canvas) return;
-  var sparkEl = canvas.querySelector('#at-weather-sparkline');
-  if (!sparkEl) return;
-
-  // Derive 4-day forecast temps — same heuristic as atHydrateWeatherCard.
-  var intensity = (draft && draft.intensity) || 'mod';
-  var baseTemp = (intensity === 'low') ? 21 : (intensity === 'high') ? 10 : 15;
-  var forecast = (draft && draft.forecastSource) || 'live';
-  var isLive = forecast !== 'mock';
-
-  // 4-day trend: gradual variation from baseTemp
-  var highs = [
-    baseTemp + (isLive ? 3 : 1),
-    baseTemp + (isLive ? 5 : 2),
-    baseTemp + (isLive ? 1 : 3),
-    baseTemp + (isLive ? -2 : 0)
-  ];
-  var lows = [
-    baseTemp - (isLive ? 5 : 4),
-    baseTemp - (isLive ? 3 : 3),
-    baseTemp - (isLive ? 6 : 5),
-    baseTemp - (isLive ? 8 : 6)
-  ];
-
-  // Try to use live weather data if available.
-  if (typeof window !== 'undefined' && window.__tdWeatherService &&
-      typeof window.__tdWeatherService.getWeatherData === 'function') {
-    try {
-      var origin = (draft && draft.origin) || '';
-      if (origin) {
-        var data = window.__tdWeatherService.getWeatherData(origin, false, forecast);
-        if (data && data.daily && Array.isArray(data.daily)) {
-          var liveHighs = [];
-          var liveLows = [];
-          for (var d = 0; d < Math.min(data.daily.length, 4); d++) {
-            var day = data.daily[d];
-            liveHighs.push(typeof day.tempMax === 'number' ? Math.round(day.tempMax) : highs[d]);
-            liveLows.push(typeof day.tempMin === 'number' ? Math.round(day.tempMin) : lows[d]);
-          }
-          if (liveHighs.length >= 2) { highs = liveHighs; lows = liveLows; }
-        }
-      }
-    } catch (_) { /* fall through to heuristic */ }
-  }
-
-  // Build SVG — 100×40 viewBox, y-axis inverted (smaller y = higher temp).
-  var allTemps = highs.concat(lows);
-  var tMin = Math.min.apply(null, allTemps) - 2;
-  var tMax = Math.max.apply(null, allTemps) + 2;
-  var range = tMax - tMin || 1;
-  var w = 100, h = 40;
-  var padX = 6, padY = 8;
-  var usableW = w - padX * 2;
-  var usableH = h - padY * 2;
-  var stepX = usableW / 3; // 4 points = 3 gaps
-
-  function toY(t) { return padY + usableH - ((t - tMin) / range) * usableH; }
-  function toX(i) { return padX + i * stepX; }
-
-  // High-line points
-  var hiPoints = '';
-  for (var i = 0; i < 4; i++) {
-    hiPoints += (i > 0 ? ' ' : '') + toX(i).toFixed(1) + ',' + toY(highs[i]).toFixed(1);
-  }
-  // Low-line points
-  var loPoints = '';
-  for (var j = 0; j < 4; j++) {
-    loPoints += (j > 0 ? ' ' : '') + toX(j).toFixed(1) + ',' + toY(lows[j]).toFixed(1);
-  }
-
-  // Area fill path — follows high line then returns along bottom edge.
-  var areaPath = 'M' + toX(0).toFixed(1) + ',' + toY(highs[0]).toFixed(1);
-  for (var k = 1; k < 4; k++) {
-    areaPath += ' L' + toX(k).toFixed(1) + ',' + toY(highs[k]).toFixed(1);
-  }
-  areaPath += ' L' + toX(3).toFixed(1) + ',' + (h - padY) + ' L' + toX(0).toFixed(1) + ',' + (h - padY) + ' Z';
-
-  // Dot markers on high line
-  var dots = '';
-  for (var m = 0; m < 4; m++) {
-    dots += '<circle cx="' + toX(m).toFixed(1) + '" cy="' + toY(highs[m]).toFixed(1) + '" r="1.8" fill="#06b6d4" stroke="rgba(6,182,212,0.3)" stroke-width="0.5"/>';
-  }
-
-  // Day labels (3-letter) beneath the sparkline — derived from draft startDate.
-  var days = [];
-  if (draft && draft.startDate) {
-    var start = new Date(String(draft.startDate).split('T')[0] + 'T00:00:00');
-    if (!isNaN(start.getTime())) {
-      var dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-      for (var n = 0; n < 4; n++) {
-        var d = new Date(start.getTime() + n * 86400000);
-        days.push(dayNames[d.getUTCDay()]);
-      }
-    }
-  }
-  if (days.length < 4) days = ['Wed', 'Thu', 'Fri', 'Sat'];
-  var dayLabels = '';
-  for (var n = 0; n < 4; n++) {
-    dayLabels += '<text x="' + toX(n).toFixed(1) + '" y="' + (h - 1) + '" text-anchor="middle" class="at-spark-label">' + days[n] + '</text>';
-  }
-
-  // Temp labels at each high point
-  var tempLabels = '';
-  for (var p = 0; p < 4; p++) {
-    tempLabels += '<text x="' + toX(p).toFixed(1) + '" y="' + (toY(highs[p]) - 3).toFixed(1) + '" text-anchor="middle" class="at-spark-temp">' + highs[p] + '°</text>';
-  }
-
-  var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" class="at-spark-svg" role="img" aria-label="4-day temperature trend: ' + highs.join('° ') + '°">'
-    + '<defs><linearGradient id="at-spark-fill" x1="0" y1="0" x2="0" y2="1">'
-    + '<stop offset="0%" stop-color="rgba(6,182,212,0.20)"/>'
-    + '<stop offset="100%" stop-color="rgba(6,182,212,0.02)"/>'
-    + '</linearGradient></defs>'
-    + '<path d="' + areaPath + '" fill="url(#at-spark-fill)" stroke="none"/>'
-    + tempLabels
-    + '<polyline points="' + hiPoints + '" fill="none" stroke="#06b6d4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>'
-    + '<polyline points="' + loPoints + '" fill="none" stroke="#64748b" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2" opacity="0.7"/>'
-    + dots
-    + dayLabels
-    + '</svg>';
-
-  sparkEl.innerHTML = svg;
-}
-
-function atHydrateWeatherCard(canvas, draft) {
-  if (!canvas) return;
-  // P6.1 DI: try the injected WeatherService from TripDesignerView first.
-  // If the user selected a live provider, we get real weather data;
-  // if mock or no service, fall back to the deterministic heuristic.
-  if (typeof window !== 'undefined' && window.__tdWeatherService &&
-      typeof window.__tdWeatherService.getWeatherData === 'function') {
-    try {
-      const origin = (draft && draft.origin) || '';
-      if (origin) {
-        const svc = window.__tdWeatherService;
-        const forecastSource = (draft && draft.forecastSource) || 'live';
-        const data = svc.getWeatherData(origin, false, forecastSource);
-        if (data) {
-          // AT-4: Write real weather data — use '--' for missing fields instead of fake fallbacks.
-          var hasTemp = data.current && typeof data.current.temp === 'number';
-          var nowTemp = hasTemp ? Math.round(data.current.temp) : null;
-          atSetBind(canvas, 'at-card-weather-now-temp', hasTemp ? nowTemp : '--');
-          atSetBind(canvas, 'at-card-weather-range', hasTemp ? ((nowTemp + 5) + '°C / ' + (nowTemp - 8) + '°C') : '--°C / --°C');
-          atSetBind(canvas, 'at-card-weather-feels', hasTemp ? ('feels like ' + tdParseFeel(data.current.feel, nowTemp - 4) + '°C') : 'feels like --°C');
-          atSetBind(canvas, 'at-card-weather-wind', (typeof data.current.wind === 'number' ? Math.round(data.current.wind) + ' km/h' : '-- km/h'));
-          atSetBind(canvas, 'at-card-weather-rain', (data.current.rain != null ? data.current.rain + '%' : '--%'));
-          atSetBind(canvas, 'at-card-weather-uv', (typeof data.current.uvi === 'number' ? data.current.uvi : '--'));
-          atSetBind(canvas, 'at-card-weather-humidity', (typeof data.current.humidity === 'number' ? data.current.humidity + '%' : '--%'));
-          atSetBind(canvas, 'at-card-weather-visibility', (typeof data.current.visibility === 'number' ? data.current.visibility + ' km' : '-- km'));
-          atSetBind(canvas, 'at-card-weather-sun', (data.sunrise || '--:--'));
-          var sumWind = typeof data.current.wind === 'number' ? Math.round(data.current.wind) + ' km/h' : '-- km/h';
-          var sumRain = data.current.rain != null ? data.current.rain + '% rain' : '--% rain';
-          atSetBind(canvas, 'at-card-weather-summary', 'Wind ' + sumWind + ' · ' + sumRain);
-          atSetBind(canvas, 'at-card-weather-updated', 'Updated via WeatherService');
-          // PR-G.3: Render sparkline with live data.
-          atRenderWeatherSparkline(canvas, draft);
-          return; // Real data written — skip heuristic fallback.
-        }
-      }
-    } catch (_) { /* WeatherService call failed — fall through to heuristic */ }
-  }
-  const intensity = (draft && draft.intensity) || 'mod';
-  const forecast = (draft && draft.forecastSource) || 'live';
-  const month = atGetDraftMonth(draft);
-  const temp = atDeriveTemp(intensity);
-  const max = temp + 5;
-  const min = temp - 8;
-  const feels = temp - 4;
-  const wind = (forecast === 'mock') ? 18 : 32;
-  const rain = (forecast === 'mock') ? 10 : 30;
-  var liveSunUV = atGetLiveSunAndUV(month, draft);
-  const uv = liveSunUV.uv;
-  const sun = liveSunUV.sunrise;
-  atSetBind(canvas, 'at-card-weather-now-temp', temp);
-  atSetBind(canvas, 'at-card-weather-range', max + '°C / ' + min + '°C');
-  atSetBind(canvas, 'at-card-weather-feels', 'feels like ' + feels + '°C · partly cloudy');
-  atSetBind(canvas, 'at-card-weather-wind', wind + ' km/h');
-  atSetBind(canvas, 'at-card-weather-rain', rain + '%');
-  atSetBind(canvas, 'at-card-weather-uv', uv);
-  atSetBind(canvas, 'at-card-weather-humidity', '--%');
-  atSetBind(canvas, 'at-card-weather-visibility', '-- km');
-  atSetBind(canvas, 'at-card-weather-sun', sun);
-  // AT-4: Summary reflects intensity-derived estimates (not fake — based on draft settings).
-  const summary = 'Est. wind ' + wind + ' km/h · ' + rain + '% rain';
-  atSetBind(canvas, 'at-card-weather-summary', summary);
-  atSetBind(canvas, 'at-card-weather-updated', 'Estimated from trip profile');
-  // PR-G.3: Render the sparkline in collapsed preview.
-  atRenderWeatherSparkline(canvas, draft);
-}
-
 var AT_LUNAR_PHASE_NAMES = [
   'New Moon', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous',
   'Full Moon', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent',
@@ -1055,31 +432,6 @@ function atComputeLunarPhase(draft) {
   } catch (_) { return null; }
 }
 
-function atHydrateLunarCard(canvas, draft) {
-  if (!canvas) return;
-  const lunar = atComputeLunarPhase(draft);
-  if (!lunar) return;
-  atSetBind(canvas, 'at-card-lunar-phase', lunar.phaseName);
-  atSetBind(canvas, 'at-card-lunar-summary', lunar.illumination + '% lit · ' + (lunar.illumination > 50 ? 'bright' : 'moderate') + ' light at night');
-  atSetBind(canvas, 'at-card-lunar-name', lunar.phaseName);
-  atSetBind(canvas, 'at-card-lunar-pct', lunar.illumination + '% illumination');
-  // Peak night — halfway through the mission, formatted as "Wed Aug 16".
-  if (draft && draft.startDate) {
-    try {
-      const startMs = Date.parse(draft.startDate);
-      if (!isNaN(startMs)) {
-        const halfDays = (typeof draft.durationDays === 'number' && draft.durationDays > 0 ? draft.durationDays : 1) / 2;
-        const peakMs = startMs + halfDays * 86400000;
-        const peakDate = new Date(peakMs);
-        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-        const weekdays = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-        const peakStr = weekdays[peakDate.getUTCDay()] + ' ' + months[peakDate.getUTCMonth()] + ' ' + peakDate.getUTCDate() + ' ' + peakDate.getUTCFullYear();
-        atSetBind(canvas, 'at-card-lunar-peak', peakStr);
-      }
-    } catch (_) { /* date parsing failed — keep template default */ }
-  }
-}
-
 /**
  * Parse HH:MM string to fractional hours (e.g. '06:20' → 6.333).
  * Returns 0 on malformed input.
@@ -1101,110 +453,9 @@ function atFormatSunHM(h) {
   return (hours < 10 ? '0' : '') + hours + ':' + (mins < 10 ? '0' : '') + mins;
 }
 
-/**
- * Render a sun-arc SVG into the Sky card's expanded container.
- * Shows the sun's trajectory from sunrise to sunset as a semicircular arc
- * with a glowing sun marker, time labels, and daylight metadata.
- *
- * @param {Element} canvas - #shell-canvas container
- * @param {string} sunrise - HH:MM (e.g. '06:20')
- * @param {string} sunset  - HH:MM (e.g. '19:46')
- */
-function atRenderSunArcSVG(canvas, sunrise, sunset) {
-  if (!canvas) return;
-  var container = canvas.querySelector('#at-sky-arc-container');
-  if (!container) return;
-
-  var riseH = atParseHM(sunrise);
-  var setH = atParseHM(sunset);
-  var dayLen = setH - riseH;
-  if (dayLen <= 0) dayLen = 12;
-  var noonH = (riseH + setH) / 2;
-
-  // Map fractional hour → x on arc (sunrise=30, sunset=270)
-  function hourToX(h) {
-    var frac = (h - riseH) / dayLen;
-    return 30 + frac * 240;
-  }
-  // Map fractional hour → y on semicircular arc (center 150,130 radius 120)
-  function hourToY(h) {
-    var frac = Math.max(0, Math.min(1, (h - riseH) / dayLen));
-    var angle = Math.PI - frac * Math.PI;
-    return 130 - 120 * Math.sin(angle);
-  }
-
-  // Sun position — show at ~60% through the day for visual interest.
-  var sunFrac = 0.6;
-  var sunH = riseH + sunFrac * dayLen;
-  var sunX = hourToX(sunH);
-  var sunY = hourToY(sunH);
-
-  // Golden hour: ~1h after sunrise and ~1h before sunset.
-  var goldenStart = atFormatSunHM(riseH + 1);
-  var goldenEnd = atFormatSunHM(setH - 1);
-
-  var dayLenH = Math.floor(dayLen);
-  var dayLenM = Math.round((dayLen - dayLenH) * 60);
-  var dayLenStr = dayLenH + 'h ' + dayLenM + 'm';
-
-  var arcSvg =
-    '<svg viewBox="0 0 300 160" class="at-sun-arc-svg" role="img" aria-label="Sun arc: sunrise ' + sunrise + ', sunset ' + sunset + '">' +
-    '<defs>' +
-      '<linearGradient id="at-sky-bg" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0%" stop-color="rgba(30,41,59,0.4)"/>' +
-        '<stop offset="100%" stop-color="rgba(15,23,42,0.2)"/>' +
-      '</linearGradient>' +
-      '<radialGradient id="at-sun-glow">' +
-        '<stop offset="0%" stop-color="rgba(251,191,36,0.5)"/>' +
-        '<stop offset="100%" stop-color="rgba(251,191,36,0)"/>' +
-      '</radialGradient>' +
-    '</defs>' +
-    '<rect x="0" y="0" width="300" height="160" fill="url(#at-sky-bg)" rx="8"/>' +
-    '<line x1="25" y1="130" x2="275" y2="130" stroke="rgba(148,163,184,0.3)" stroke-width="1" stroke-dasharray="4,4"/>' +
-    '<path d="M 30,130 A 120,120 0 0,1 270,130" fill="none" stroke="rgba(251,191,36,0.35)" stroke-width="1.5" stroke-dasharray="6,4"/>' +
-    '<path d="M 30,130 A 120,120 0 0,1 270,130 Z" fill="rgba(251,191,36,0.04)"/>' +
-    '<circle cx="' + sunX.toFixed(1) + '" cy="' + (sunY - 2).toFixed(1) + '" r="22" fill="url(#at-sun-glow)"/>' +
-    '<circle cx="' + sunX.toFixed(1) + '" cy="' + sunY.toFixed(1) + '" r="8" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.5"/>' +
-    '<circle cx="30" cy="130" r="3" fill="#f97316"/>' +
-    '<circle cx="270" cy="130" r="3" fill="#ef4444"/>' +
-    '<text x="30" y="150" text-anchor="middle" class="at-sun-arc-label">' + sunrise + '</text>' +
-    '<text x="150" y="150" text-anchor="middle" class="at-sun-arc-label">' + atFormatSunHM(noonH) + '</text>' +
-    '<text x="270" y="150" text-anchor="middle" class="at-sun-arc-label">' + sunset + '</text>' +
-    '<text x="150" y="18" text-anchor="middle" class="at-sun-arc-daylen">☀️ ' + dayLenStr + ' daylight</text>' +
-    '</svg>';
-
-  container.innerHTML = arcSvg;
-
-  // Update data-bind cells.
-  atSetBind(canvas, 'at-card-sky-daylen', dayLenStr);
-  atSetBind(canvas, 'at-card-sky-noon', atFormatSunHM(noonH));
-  atSetBind(canvas, 'at-card-sky-golden', goldenStart + '–' + goldenEnd);
-}
-
-function atHydrateSkyCard(canvas, draft) {
-  if (!canvas) return;
-  const month = atGetDraftMonth(draft);
-  if (!month) return;
-  const sunTimes = atGetLiveSunAndUV(month, draft);
-  var sunrise = sunTimes.sunrise;
-  var sunset = sunTimes.sunset;
-  atSetBind(canvas, 'at-card-sky-sunrise', sunrise);
-  atSetBind(canvas, 'at-card-sky-sunset', sunset);
-  atRenderSunArcSVG(canvas, sunrise, sunset);
-}
-
-/**
- * Dispatch per-card data hydration. Called from globalActiveTripOnModeChange
- * ('deployed') AFTER atHydrateBriefingState (so aria-expanded + classList
- * are already set) and BEFORE atWireBriefingCardHandlers (so handlers
- * see the hydrated values when they fire).
- *
- * Cards with no real service (Advisory · Trends · Pitches) keep their
- * template defaults — their data wires in P4.4+ when services land.
- */
 // ── PR-AT.1: Mission overview hydration ──────────────────────────────
 // Populates the overview panel (route, weather snapshot, metrics) from
-// the trip draft. Called once on mount via atHydrateBriefingCards.
+// the trip draft. Called once on mount.
 function atHydrateOverview(canvas, draft) {
   if (!canvas) return;
   if (!draft) draft = atReadTripDraft();
@@ -1348,12 +599,6 @@ function atHydrateBriefingCards(canvas) {
   if (!canvas) return;
   const draft = atReadTripDraft();
   try { atHydrateOverview(canvas, draft); } catch (_) {}
-  try { atHydrateWeatherCard(canvas, draft); } catch (_) {}
-  try { atHydrateLunarCard(canvas, draft); } catch (_) {}
-  try { atHydrateSkyCard(canvas, draft); } catch (_) {}
-  try { atHydrateAdvisoryCard(canvas, draft); } catch (_) {}
-  try { atHydrateTrendsCard(canvas, draft); } catch (_) {}
-  try { atHydratePitchesCard(canvas, draft); } catch (_) {}
 }
 
 // ─── P4.4 advisory helpers ────────────────────────────
@@ -1448,19 +693,6 @@ function atDeriveAdvisories(draft) {
   return out.slice(0, 3);
 }
 
-function atHydrateAdvisoryCard(canvas, draft) {
-  if (!canvas) return;
-  const advisories = atDeriveAdvisories(draft);
-  // Preview summary — count of HIGH/MED severity (mock heuristic).
-  const highCount = advisories.filter(function (a) { return /🚩|⚠️|❄️|🐻/.test(a.icon); }).length;
-  const medCount = advisories.length - highCount;
-  atSetBind(canvas, 'at-card-advisory-summary', highCount + ' HIGH · ' + medCount + ' MED');
-  for (let i = 0; i < 3 && i < advisories.length; i++) {
-    atSetBind(canvas, 'at-card-advisory-' + (i + 1) + '-icon', advisories[i].icon);
-    atSetBind(canvas, 'at-card-advisory-' + (i + 1) + '-title', advisories[i].title);
-    atSetBind(canvas, 'at-card-advisory-' + (i + 1) + '-sub', advisories[i].sub);
-  }
-}
 
 // ─── P4.4 Trends helper ────────────────────────────────
 //
@@ -1477,59 +709,6 @@ function atHydrateAdvisoryCard(canvas, draft) {
 //   data-bind="at-card-trends-year-YYYY"      — per-year Δ°C value (8 rows)
 //   data-bind="at-card-trends-source"         — collapse footer attribution
 
-function atHydrateTrendsCard(canvas, draft) {
-  if (!canvas) return;
-  const ctx = {
-    region: (draft && draft.origin) || 'unknown',
-    windowYears: 8,
-  };
-  if (draft && draft.startDate) {
-    const parts = String(draft.startDate).split('T')[0].split('-');
-    const m = parseInt(parts[1], 10);
-    if (typeof m === 'number' && m >= 1 && m <= 12) ctx.month = m;
-  }
-  if (draft && draft.intensity) ctx.intensity = draft.intensity;
-
-  // P4.4 PR-N: ClimateTrendsRepository is the single source of truth.
-  // The repo is a window-attached IIFE (src/repositories/ClimateTrendsRepository.mjs)
-  // that ships a deterministic synthesis matching the card's data-bind contract.
-  // When real climate-history wiring lands (P4.X with ClimateTrendsArchive),
-  // only the repo body changes — this call site is unaffected.
-  var repo = (typeof window !== 'undefined' && window.ClimateTrendsRepository) ||
-             (typeof globalThis !== 'undefined' && globalThis.ClimateTrendsRepository);
-  var trends;
-  if (repo && typeof repo.get === 'function') {
-    try { trends = repo.get(ctx); } catch (_) { trends = null; }
-  }
-  // Minimal fallback: null-safe stub so the card renders even in test
-  // sandboxes where the repo isn't wired (vm.runInContext, etc.).
-  // The stub is intentionally thin — ClimateTrendsRepository IS the
-  // source of truth; the duplicate SEASONAL_BASE_DELTA synthesis that
-  // lived here before P4.4 has been removed.
-  if (!trends) {
-    // Minimal null-guard: single-data-point stub for test sandboxes
-    // where ClimateTrendsRepository isn't wired (vm.runInContext, etc.).
-    // Padded to 8 data points so the 8-row bar chart template doesn't
-    // show mixed real/stale values.
-    var pts = [];
-    for (var pi = 0; pi < 8; pi++) {
-      pts.push({ year: 2018 + pi, deltaC: Math.round(1.7 * ((pi + 1) / 8) * 10) / 10 });
-    }
-    trends = { deltaC: 1.7, region: ctx.region, windowYears: 8, dataPoints: pts, windowLabel: '' };
-  }
-
-  atSetBind(canvas, 'at-card-trends-delta', '+' + trends.deltaC + '°C above avg');
-  atSetBind(canvas, 'at-card-trends-window', trends.windowLabel || ('Aug 2018–2025 trend for ' + (trends.region === 'unknown' ? 'this region' : trends.region)));
-  atSetBind(canvas, 'at-card-trends-region-label', trends.region === 'unknown' ? 'this region' : trends.region);
-  atSetBind(canvas, 'at-card-trends-window-precise', '2018–' + (2018 + (trends.dataPoints ? trends.dataPoints.length : 8) - 1));
-  if (trends.dataPoints && trends.dataPoints.length) {
-    for (let i = 0; i < trends.dataPoints.length; i++) {
-      const dp = trends.dataPoints[i];
-      atSetBind(canvas, 'at-card-trends-year-' + dp.year, '+' + dp.deltaC + '°C');
-    }
-  }
-  atSetBind(canvas, 'at-card-trends-source', 'ClimateTrendsRepository');
-}
 
 // ─── P4.4 Pitches helper ───────────────────────────────
 //
@@ -1638,17 +817,6 @@ function atDerivePitches(draft) {
   });
 }
 
-function atHydratePitchesCard(canvas, draft) {
-  if (!canvas) return;
-  const pitches = atDerivePitches(draft);
-  const shelterNote = pitches.length > 0 ? pitches[0].shelter : 'mechanical shelter nearby';
-  atSetBind(canvas, 'at-card-pitches-summary', pitches.length + ' sites · ' + shelterNote);
-  for (let i = 0; i < 3 && i < pitches.length; i++) {
-    atSetBind(canvas, 'at-card-pitches-' + (i + 1) + '-icon', pitches[i].icon);
-    atSetBind(canvas, 'at-card-pitches-' + (i + 1) + '-name', pitches[i].name);
-    atSetBind(canvas, 'at-card-pitches-' + (i + 1) + '-elevation', (pitches[i].elevationFt || 9000).toLocaleString('en-US') + 'ft');
-  }
-}
 
 // ─── P4.5 journal sidebar persistence ─────────────────────────────────────────
 //
@@ -1846,7 +1014,7 @@ function atWireStepper(canvas) {
       var step = this.getAttribute('data-at-step');
       try {
         if (step === 'weather') {
-          atToggleBriefingCard('weather', true);
+          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('weather');
         } else if (step === 'gear') {
           if (typeof window.globalShowPanel === 'function') window.globalShowPanel('gear');
         } else if (step === 'start') {
@@ -1854,7 +1022,7 @@ function atWireStepper(canvas) {
           var cs = tdTripConfirmState || atLoadConfirmState();
           if (st === 'pre-deploy') {
             if (!cs.weatherConfirmed && (cs.tripWarnings || {}).high > 0) {
-              atToggleBriefingCard('advisory', true);
+              if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory');
             } else if (!cs.weatherConfirmed) {
               if (typeof window.globalConfirmWeather === 'function') window.globalConfirmWeather();
             } else if (!cs.packedComplete) {
@@ -1973,10 +1141,10 @@ function atWireDeployBtn(canvas) {
       // Pre-deploy: use the sub-state machine.
       if (!cs.weatherConfirmed && (cs.tripWarnings || {}).high > 0) {
         // Warnings present → scroll to insights/advisory.
-        try { atToggleBriefingCard('advisory', true); } catch (_) {}
-        var ac = document.querySelector('#at-card-advisory');
-        if (ac && typeof ac.scrollIntoView === 'function') {
-          try { ac.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory');
+        var acP = document.querySelector('#slot-insights-at');
+        if (acP && typeof acP.scrollIntoView === 'function') {
+          try { acP.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
         }
       } else if (!cs.weatherConfirmed) {
         // No warnings → one-tap acknowledge.
@@ -2560,7 +1728,7 @@ function atWireCelestialFocusCard(canvas) {
     tile.setAttribute('data-wired-celestial', '');
     tile.addEventListener('click', (function (target) {
       return function () {
-        try { atToggleBriefingCard(target === 'stars' ? 'sky' : target, true); } catch (_) {}
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel(target === 'stars' ? 'sky' : target);
       };
     })(tile.getAttribute('data-celestial')));
   }
@@ -2646,7 +1814,6 @@ function atWireWeatherFocusCard(canvas) {
     try {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('weather');
     } catch (_) {}
-    try { atToggleBriefingCard('weather', true); } catch (_) {}
   });
 }
 
@@ -2701,8 +1868,8 @@ function atWireInsightsCard(canvas) {
       if (typeof window.globalShowPanel === 'function') window.globalShowPanel('insights');
     } catch (_) {}
     try {
-      atToggleBriefingCard('advisory', true);
-      var target = canvas.querySelector('#at-card-advisory');
+      if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory');
+      var target = canvas.querySelector('#slot-insights-at');
       if (target && typeof target.scrollIntoView === 'function') {
         target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
@@ -2720,11 +1887,11 @@ function atWireHeroWarnTeaser(canvas) {
   warnEl.setAttribute('data-wired-warn', '');
   function handleWarnClick() {
     // Expand the Advisory card if collapsed.
-    try { atToggleBriefingCard('advisory', true); } catch (_) {}
-    // Scroll the advisory card into view.
-    var advisoryCard = canvas.querySelector('#at-card-advisory');
-    if (advisoryCard && typeof advisoryCard.scrollIntoView === 'function') {
-      try { advisoryCard.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+    try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('advisory'); } catch (_) {}
+    // Scroll to insights section.
+    var advisoryPanel = canvas.querySelector('#slot-insights-at');
+    if (advisoryPanel && typeof advisoryPanel.scrollIntoView === 'function') {
+      try { advisoryPanel.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
     }
   }
   warnEl.addEventListener('click', handleWarnClick);
@@ -2745,10 +1912,10 @@ function atWireHeaderWeather(canvas) {
   if (wxBlock.getAttribute('data-wired-wx') !== null) return;
   wxBlock.setAttribute('data-wired-wx', '');
   wxBlock.addEventListener('click', function () {
-    // Expand the Weather card
-    atToggleBriefingCard('weather', true);
+    // Open the Weather panel
+    try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('weather'); } catch (_) {}
     // Scroll it into view
-    var wxCard = document.querySelector('#at-card-weather');
+    var wxCard = document.querySelector('#slot-weather-at');
     if (wxCard && typeof wxCard.scrollIntoView === 'function') {
       try { wxCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
     }
@@ -2806,12 +1973,7 @@ function globalActiveTripOnModeChange(mode) {
   // P4.2: hydrate briefing cards' expanded state from localStorage
   // BEFORE wiring click handlers — that way the handlers see the correct
   // starting aria-expanded values when they fire.
-  atHydrateBriefingState(canvas);
-  // P4.3: hydrate per-card data-bind hooks from the trip draft BEFORE
-  // wiring handlers — that way the click handlers see populated values
-  // when they fire (and the inspector's read of latest state matches).
   atHydrateBriefingCards(canvas);
-  atWireBriefingCardHandlers(canvas);
   // Wire the Back-to-Dashboard button.
   // Wire the more menu (⋯) dropdown in the trip header.
   atWireHeaderMore(canvas);
@@ -3465,16 +2627,9 @@ function globalShowPanel(panelName) {
 if (typeof window !== 'undefined') {
   // Template constants + draft key — exposed for tests via vm.runInContext.
   window.AT_HEADER_TEMPLATE = AT_HEADER_TEMPLATE;
-  window.AT_CARD_WEATHER = AT_CARD_WEATHER;
-  window.AT_CARD_LUNAR = AT_CARD_LUNAR;
-  window.AT_CARD_ADVISORY = AT_CARD_ADVISORY;
-  window.AT_CARD_SKY = AT_CARD_SKY;
-  window.AT_CARD_TRENDS = AT_CARD_TRENDS;
-  window.AT_CARD_PITCHES = AT_CARD_PITCHES;
   window.AT_BRIEFING_TEMPLATE = AT_BRIEFING_TEMPLATE;
   window.AT_CANVAS_TEMPLATE = AT_CANVAS_TEMPLATE;
   window.AT_DRAFT_KEY = AT_DRAFT_KEY;
-  window.AT_BRIEFING_STATE_KEY = AT_BRIEFING_STATE_KEY;
   window.AT_INSPECTOR_TEMPLATE = AT_INSPECTOR_TEMPLATE;
   window.AT_JOURNAL_KEY = AT_JOURNAL_KEY;
   if (window.__tdDesignerDraftKey) {
@@ -3503,24 +2658,10 @@ if (typeof window !== 'undefined') {
   window.atHydrateHeaderFromDraft = atHydrateHeaderFromDraft;
   window.atInit = atInit;
   window.atFormatDate = atFormatDate;
-  // P4.2 — new exports for briefing card handlers + state.
-  window.atToggleBriefingCard = atToggleBriefingCard;
-  window.atHydrateBriefingState = atHydrateBriefingState;
-  window.atWireBriefingCardHandlers = atWireBriefingCardHandlers;
-  window.atReadBriefingState = atReadBriefingState;
-  window.atWriteBriefingState = atWriteBriefingState;
-  // P4.3 — exports for briefing card data hydration + helpers.
   window.atHydrateBriefingCards = atHydrateBriefingCards;
-  window.atHydrateWeatherCard = atHydrateWeatherCard;
-  window.atHydrateLunarCard = atHydrateLunarCard;
-  window.atHydrateSkyCard = atHydrateSkyCard;
-  window.atRenderSunArcSVG = atRenderSunArcSVG;
   window.atParseHM = atParseHM;
   window.atFormatSunHM = atFormatSunHM;
   // P4.4 — exports for advisory/trends/pitches hydrators.
-  window.atHydrateAdvisoryCard = atHydrateAdvisoryCard;
-  window.atHydrateTrendsCard = atHydrateTrendsCard;
-  window.atHydratePitchesCard = atHydratePitchesCard;
   window.atDeriveAdvisories = atDeriveAdvisories;
   window.atDerivePitches = atDerivePitches;
   window.atSetBind = atSetBind;

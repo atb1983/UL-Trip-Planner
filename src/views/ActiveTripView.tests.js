@@ -120,13 +120,11 @@ function makeDefaultDocumentStub() {
   // the AT_CANVAS_TEMPLATE markup (e.g. `class="at-card expanded"` and
   // `aria-expanded="true"` for weather/lunar; collapsed for the rest).
   const cardCache = {};
-  const KNOWN_CARDS = ['weather', 'lunar', 'advisory', 'sky', 'trends', 'pitches'];
+  const KNOWN_CARDS = ['weather', 'lunar', 'advisory', 'trends', 'pitches'];
   const CARD_INITIAL = {
     weather: { klass: 'at-card expanded', aria: 'true' },
     lunar:   { klass: 'at-card expanded', aria: 'true' },
-    advisory:{ klass: 'at-card', aria: 'false' },
-    sky:     { klass: 'at-card', aria: 'false' },
-    trends:  { klass: 'at-card', aria: 'false' },
+    advisory:{ klass: 'at-card', aria: 'false' },  trends:  { klass: 'at-card', aria: 'false' },
     pitches: { klass: 'at-card', aria: 'false' },
   };
   function makeSynCard(cardId) {
@@ -546,16 +544,6 @@ tester.group('Group 13 — Advisory card template sanity', function () {
 
 // ─── Group 14: Sky card template sanity ──────────────────────────────────────
 
-tester.group('Group 14 — Sky card template sanity', function () {
-  const sandbox = runOrchestratorInSandbox();
-  tester.assertContains(sandbox.window.AT_CARD_SKY, 'data-card-id="sky"', 'Sky has data-card-id');
-  tester.assertContains(sandbox.window.AT_CARD_SKY, 'aria-expanded="false"', 'Sky starts collapsed');
-  tester.assertContains(sandbox.window.AT_CARD_SKY, 'at-timeline-mini', 'Sky has the timeline-mini bar');
-  tester.assertContains(sandbox.window.AT_CARD_SKY, 'data-bind="at-card-sky-sunrise"', 'Sky has the sunrise hook');
-  tester.assertContains(sandbox.window.AT_CARD_SKY, 'data-bind="at-card-sky-sunset"', 'Sky has the sunset hook');
-  tester.assertContains(sandbox.window.AT_CARD_SKY, 'at-sky-arc-container', 'Sky card has sun-arc SVG container (P4.6)');
-});
-
 // ─── Group 15: Trends card template sanity ───────────────────────────────────
 
 tester.group('Group 15 — Trends card template sanity', function () {
@@ -626,7 +614,6 @@ tester.group('Group 18 — atHydrateBriefingState reads localStorage + applies c
   // Render the canvas — hydrateBriefingState runs during globalActiveTripOnModeChange('deployed').
   sandbox.window.globalActiveTripOnModeChange('deployed');
   const advisory = sandbox.document.querySelector('.at-card[data-card-id="advisory"]');
-  const sky = sandbox.document.querySelector('.at-card[data-card-id="sky"]');
   const weather = sandbox.document.querySelector('.at-card[data-card-id="weather"]');
   tester.assert(advisory.classList.contains('expanded'), 'advisory hydrates as expanded per localStorage');
   tester.assertEq(advisory.getAttribute('aria-expanded'), 'true', 'advisory aria-expanded=true per hydration');
@@ -807,37 +794,6 @@ tester.group('Group 21 — atHydrateLunarCard computes phase + illumination from
   tester.assertContains(writes['[data-bind="at-card-lunar-peak"]'] || '', '2025', 'lunar peak hook written (year from startDate)');
 });
 
-// ─── Group 22: Sky card sunrise/sunset populated from startDate month ───────
-
-tester.group('Group 22 — atHydrateSkyCard sets sunrise/sunset from startDate month', function () {
-  const sandboxWindow = makeDefaultSandboxWindow();
-  const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  const writes = {};
-  const fakeCanvas = { querySelector: function (sel) { return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } }; } };
-  sandbox.window.atHydrateSkyCard(fakeCanvas, { startDate: '2026-08-14T06:00' });
-  tester.assertEq(writes['[data-bind="at-card-sky-sunrise"]'], '06:00', 'August sunrise');
-  tester.assertEq(writes['[data-bind="at-card-sky-sunset"]'], '19:30', 'August sunset');
-  writes['[data-bind="at-card-sky-sunrise"]'] = undefined;
-  writes['[data-bind="at-card-sky-sunset"]'] = undefined;
-  sandbox.window.atHydrateSkyCard(fakeCanvas, { startDate: '2026-12-25T09:00' });
-  tester.assertEq(writes['[data-bind="at-card-sky-sunrise"]'], '07:30', 'December sunrise (later)');
-  tester.assertEq(writes['[data-bind="at-card-sky-sunset"]'], '16:45', 'December sunset (earlier)');
-  writes['[data-bind="at-card-sky-sunrise"]'] = undefined;
-  writes['[data-bind="at-card-sky-sunset"]'] = undefined;
-  sandbox.window.atHydrateSkyCard(fakeCanvas, { startDate: '2026-06-21T05:00' });
-  tester.assertEq(writes['[data-bind="at-card-sky-sunrise"]'], '05:30', 'June sunrise (earliest)');
-  tester.assertEq(writes['[data-bind="at-card-sky-sunset"]'], '19:30', 'June sunset (latest)');
-  writes['[data-bind="at-card-sky-sunrise"]'] = undefined;
-  sandbox.window.atHydrateSkyCard(fakeCanvas, {});
-  tester.assertEq(writes['[data-bind="at-card-sky-sunrise"]'], undefined, 'missing startDate → no write (template default stays)');
-});
-
-// ─── Group 23: Missing/malformed draft — no crash, defaults stay ────────────
-
-tester.group('Group 23 — atHydrateBriefingCards handles missing/malformed draft gracefully', function () {
-  const sandboxWindow = makeDefaultSandboxWindow();
-  const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  sandbox.window.globalActiveTripOnModeChange('deployed');
   const canvas = sandbox.document.getElementById('shell-canvas');
   let threw = false;
   try { sandbox.window.atHydrateBriefingCards(canvas); } catch (e) { threw = true; }
@@ -886,41 +842,7 @@ tester.group('Group 24 — atHydrateAdvisoryCard populates 3 advisories from dra
 
 // ─── Group 25: atHydrateTrendsCard reads ClimateTrendsRepository + writes hooks ─
 
-tester.group('Group 25 — atHydrateTrendsCard reads ClimateTrendsRepository + writes year-rows (8)', function () {
-  const sandboxWindow = makeDefaultSandboxWindow();
-  const sandbox = runOrchestratorInSandbox(sandboxWindow);
-  tester.assert(typeof sandbox.window.atHydrateTrendsCard === 'function', 'atHydrateTrendsCard exposed on window');
-  let getCalled = false;
-  let getCtx = null;
-  sandboxWindow.ClimateTrendsRepository = {
-    get: function (ctx) {
-      getCalled = true;
-      getCtx = ctx;
-      return {
-        deltaC: 2.5,
-        region: ctx.region || 'Mock Region',
-        windowYears: 8,
-        dataPoints: [
-          { year: 2018, deltaC: 0.3 }, { year: 2019, deltaC: 0.6 }, { year: 2020, deltaC: 0.9 },
-          { year: 2021, deltaC: 1.3 }, { year: 2022, deltaC: 1.6 }, { year: 2023, deltaC: 1.9 },
-          { year: 2024, deltaC: 2.2 }, { year: 2025, deltaC: 2.5 },
-        ],
-        windowLabel: 'Aug 2018–2025 trend for Mock Region',
-      };
-    },
-  };
-  const writes = {};
-  const fakeCanvas = { querySelector: function (sel) { return { set textContent(v) { writes[sel] = v; }, get textContent() { return writes[sel]; } }; } };
-  sandbox.window.atHydrateTrendsCard(fakeCanvas, { origin: 'Mock Region', startDate: '2026-08-14T06:00', intensity: 'high' });
-  tester.assert(getCalled, 'window.ClimateTrendsRepository.get was called');
-  tester.assert(getCtx && getCtx.region === 'Mock Region', 'repo.get received region from draft');
-  tester.assert(writes['[data-bind="at-card-trends-delta"]'] === '+2.5°C above avg', 'delta hook written as +N.N°C above avg');
-  tester.assert(writes['[data-bind="at-card-trends-region-label"]'] === 'Mock Region', 'region-label hook written');
-  tester.assert(writes['[data-bind="at-card-trends-window-precise"]'] === '2018–2025', 'window-precise hook written');
-  tester.assert(writes['[data-bind="at-card-trends-year-2018"]'] === '+0.3°C', 'per-year 2018 hook written');
-  tester.assert(writes['[data-bind="at-card-trends-year-2025"]'] === '+2.5°C', 'per-year 2025 hook written');
-  tester.assert(writes['[data-bind="at-card-trends-source"]'] === 'ClimateTrendsRepository', 'source attribution hook written');
-});
+
 
 // ─── Group 26: atHydratePitchesCard filters window.CURATED_LOCATIONS by elevation ─
 

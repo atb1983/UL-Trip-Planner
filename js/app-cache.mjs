@@ -99,10 +99,37 @@
     return store;
   }
 
-  /** Log cache telemetry when __cacheLog is available. */
+  /** Extract a short caller label from the call stack (skip app-cache internals).
+   *  Only resolves on non-HIT events (MISS/STORE) to avoid Error().stack
+   *  parsing overhead on the hot cache-hit path. */
+  function _callerLabel() {
+    var caller = '';
+    if (typeof new Error().stack !== 'string') return caller;
+    var stack = new Error().stack;
+    var lines = stack.split('\n');
+    for (var i = 3; i < lines.length && i < 10; i++) {
+      var line = lines[i].trim();
+      if (line.indexOf('app-cache') >= 0 || line.indexOf('AppCache') >= 0 ||
+          line.indexOf('_cacheLog') >= 0 || line.indexOf('__cacheLog') >= 0) {
+        continue;
+      }
+      var mjsMatch = line.match(/([A-Za-z][A-Za-z0-9_-]*\.mjs):/);
+      if (mjsMatch) { caller = mjsMatch[1]; break; }
+      var fnMatch = line.match(/at\s+([^.\s]+)/);
+      if (fnMatch && fnMatch[1] !== 'new' && fnMatch[1] !== '<anonymous>') {
+        caller = fnMatch[1]; break;
+      }
+    }
+    return caller;
+  }
+
+  /** Log cache telemetry when __cacheLog is available.
+   *  Caller label is only resolved on non-HIT events to avoid
+   *  Error().stack overhead on the hot cache-hit path. */
   function _cacheLog(eventType, method, detail) {
     if (typeof window !== 'undefined' && typeof window.__cacheLog === 'function') {
-      window.__cacheLog(eventType, 'AppCache', method, detail);
+      var c = (eventType !== 'HIT') ? _callerLabel() : '';
+      window.__cacheLog(eventType, 'AppCache', method, detail + (c ? ' caller=' + c : ''));
     }
   }
 
