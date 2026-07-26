@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-25T20:46:51.837Z
+  Generated: 2026-07-26T04:13:08.702Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -1894,70 +1894,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 /* ════════════════════════════════════════════════════════════════════════════════ */
 @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.7); } }
 
-/* Today's conditions widget (PR-W.1) */
-.cond-temp {
-  font-family: 'Sora', sans-serif;
-  font-weight: 850;
-  font-size: 28px;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cond-spark {
-  margin: 12px 0 4px;
-  height: 44px;
-}
-
-.cond-spark svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.cond-spark .line {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.cond-spark .hi-dot {
-  fill: var(--accent);
-}
-
-.cond-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-top: auto;
-}
-
-.cond-cell {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 8px;
-  border-radius: 8px;
-  text-align: center;
-}
-
-.cond-cell .k {
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-tertiary);
-  font-weight: 700;
-  margin-bottom: 2px;
-}
-
-.cond-cell .v {
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--text-primary);
-}
-
 /* Inspiration (featured) (PR-W.2) */
 .insp-hero {
   height: 100%;
@@ -3700,7 +3636,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     align-items: center;
     gap: 8px;
     padding-bottom: 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     margin-bottom: 12px;
 }
 
@@ -3806,16 +3742,16 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 /* ── Collapse preview — survives mini state ──────────────────── */
-/* Hidden by default; shown in [data-widget-state="mini"] via the rule below. */
+/* Hidden by default; shown ONLY in [data-widget-state="mini"] via the rule below. */
 .widget-mini-preview {
-    display: none;
+    display: none !important;
 }
 
 [data-widget-state-hidden] {
     display: none !important;
 }
 
-[data-widget-state="mini"] .widget-mini-preview {
+.widget[data-widget-state="mini"] .widget-mini-preview {
     display: flex !important;
     align-items: center;
     gap: 4px;
@@ -3827,7 +3763,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 /* Temperature value inside mini-preview — large and prominent */
-.widget-mini-preview .cond-temp-val {
+.widget-mini-preview .cond-mp-temp {
     font-size: 20px;
     font-weight: 800;
     font-family: 'Outfit', sans-serif;
@@ -3835,29 +3771,29 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     line-height: 1;
 }
 
-[data-widget-state="mini"] .widget {
+.widget[data-widget-state="mini"] {
     padding: 14px;
     padding-bottom: 12px;
 }
 
-[data-widget-state="mini"] .w-h {
+.widget[data-widget-state="mini"] .w-h {
     margin-bottom: 0;
     padding-bottom: 0;
     border-bottom: none;
 }
 
-[data-widget-state="mini"] .w-h .w-title {
+.widget[data-widget-state="mini"] .w-h .w-title {
     font-size: 10px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-[data-widget-state="mini"] .w-h .w-emoji {
+.widget[data-widget-state="mini"] .w-h .w-emoji {
     font-size: 13px;
 }
 
-[data-widget-state="mini"] .w-h .w-meta {
+.widget[data-widget-state="mini"] .w-h .w-meta {
     font-size: 8px;
     padding: 2px 6px;
 }
@@ -3874,27 +3810,24 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 
 /* ── Conditions Widget mini-state ─────────────────────────────────
    When the widget is in [data-widget-state="mini"]:
-   - Hide the verbose body content (hero, meta, grid, footer).
+   - Hide the verbose body content (hero, detail, grid, footer).
    - Show the .widget-mini-preview slot that the widget template includes.
    - Inherit the chevron rotation defined for .wam-collapse-btn elsewhere.
    This is widget-scoped to .widget[role="region"] so it doesn't bleed into
    other surfaces (e.g. the widgetPanel inspector sheet). */
-.widget[role="region"][data-widget-state="mini"] .conditions-hero,
-.widget[role="region"][data-widget-state="mini"] .conditions-meta-row,
-.widget[role="region"][data-widget-state="mini"] .cond-grid,
-.widget[role="region"][data-widget-state="mini"] .conditions-footer {
-    display: none;
+.widget[role="region"][data-widget-state="mini"] .cond-hero,
+.widget[role="region"][data-widget-state="mini"] .cond-detail-row,
+.widget[role="region"][data-widget-state="mini"] .cond-icon-grid,
+.widget[role="region"][data-widget-state="mini"] .cond-footer {
+    display: none !important;
 }
 
 .widget[role="region"] .cond-mini-preview {
-    display: none;
-    align-items: center;
-    gap: 8px;
-    padding-top: 6px;
+    display: none !important;
 }
 
 .widget[role="region"][data-widget-state="mini"] .cond-mini-preview {
-    display: flex;
+    display: flex !important;
 }
 
 .cond-mini-preview .cond-mp-emoji {
@@ -3912,7 +3845,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     letter-spacing: 0.5px;
 }
 
-.cond-mini-preview .cond-temp-val {
+.cond-mini-preview .cond-mp-temp {
     font-family: 'Outfit', sans-serif;
     font-weight: 850;
     font-size: 17px;
@@ -4430,7 +4363,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 }
 
 /* ── Conditions Widget footer — "Updated X ago" + refresh button ── */
-.conditions-footer {
+.cond-footer {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4439,7 +4372,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     border-top: 1px solid rgba(255,255,255,0.05);
 }
 
-.conditions-updated {
+.cond-updated {
     font-size: 9px;
     color: var(--text-tertiary, #64748b);
     font-weight: 600;

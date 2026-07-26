@@ -30,12 +30,11 @@
   ];
 
   var TEMPLATE =
-    '<div class="widget" role="region" aria-labelledby="mt-widget-title">'+
-      '<div class="w-h">'+
-        '<span class="w-emoji" aria-hidden="true">💡</span>'+
-        '<span class="w-title" id="mt-widget-title" data-i18n="dashboard.widget.missionTips.title">Trail Tips</span>'+
-        '<span class="w-meta" data-bind="mt-counter">1 / 10</span>'+
-      '</div>'+
+    window.BaseWidget.container(
+      window.BaseWidget.header('💡', 'Trail Tips', null, {
+        titleId: 'mt-widget-title',
+        metaHtml: '<span class="w-meta" data-bind="mt-counter">1 / 10</span>'
+      }) +
       '<div class="mt-body" data-bind="mt-body" style="padding:2px 0 0;">'+
         '<div class="mt-card" data-bind="mt-card" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">'+
           '<span class="mt-emoji" data-bind="mt-emoji" style="font-size:24px;line-height:1;flex-shrink:0;">🎒</span>'+
@@ -45,8 +44,10 @@
           '</div>'+
         '</div>'+
       '</div>'+
-      '<div class="mt-dots" data-bind="mt-dots" style="display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px;"></div>'+
-    '</div>';
+      '<div class="mt-dots" data-bind="mt-dots" style="display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px;"></div>',
+      null,
+      { labelledBy: 'mt-widget-title' }
+    );
 
   function applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;

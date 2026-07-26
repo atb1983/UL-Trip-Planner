@@ -199,54 +199,55 @@
 
     if (count === 0) {
       return '<style>' + css + '</style>'
-        + '<div class="widget fav-rotor-widget" role="region" aria-label="Favourite locations">'
-        + '<div class="w-h">'
-        + '<span class="w-emoji" aria-hidden="true">⭐</span>'
-        + '<span class="w-title">FAVOURITES</span>'
-        + '</div>'
-        + '<div class="fav-rotor-empty">'
-        + '<div class="fav-rotor-empty-ico">⭐</div>'
-        + '<div class="fav-rotor-empty-title">No favourites yet</div>'
-        + '<p class="fav-rotor-empty-sub">Save locations from the map or trip planner to see them here.</p>'
-        + '<button type="button" class="fav-rotor-cta fav-rotor-cta-empty" id="fav-rotor-empty-cta">Open Favourites Panel</button>'
-        + '</div></div>';
+        + window.BaseWidget.container(
+            window.BaseWidget.header('⭐', 'FAVOURITES') +
+            '<div class="fav-rotor-empty">'
+            + '<div class="fav-rotor-empty-ico">⭐</div>'
+            + '<div class="fav-rotor-empty-title">No favourites yet</div>'
+            + '<p class="fav-rotor-empty-sub">Save locations from the map or trip planner to see them here.</p>'
+            + '<button type="button" class="fav-rotor-cta fav-rotor-cta-empty" id="fav-rotor-empty-cta">Open Favourites Panel</button>'
+            + '</div>',
+            'fav-rotor-widget'
+          );
     }
 
-    var html = '<style>' + css + '</style>'
-      + '<div class="widget fav-rotor-widget" role="region" aria-label="Favourite locations">'
-      + '<div class="w-h">'
-      + '<span class="w-emoji" aria-hidden="true">⭐</span>'
-      + '<span class="w-title">FAVOURITES</span>'
-      + '<span class="w-meta" id="fav-rotor-counter">1 / ' + count + '</span>'
-      + '<div class="widget-actions">'
-      + '<button type="button" class="fav-rotor-nav fav-rotor-prev" aria-label="Previous favourite" data-fav-rotor-prev>‹</button>'
-      + '<button type="button" class="fav-rotor-nav fav-rotor-next" aria-label="Next favourite" data-fav-rotor-next>›</button>'
-      + '</div>'
-      + '</div>';
+    var headerHtml = window.BaseWidget.header('⭐', 'FAVOURITES', null, {
+      metaHtml: '<span class="w-meta" id="fav-rotor-counter">1 / ' + count + '</span>'
+        + '<div class="widget-actions">'
+        + '<button type="button" class="fav-rotor-nav fav-rotor-prev" aria-label="Previous favourite" data-fav-rotor-prev>‹</button>'
+        + '<button type="button" class="fav-rotor-nav fav-rotor-next" aria-label="Next favourite" data-fav-rotor-next>›</button>'
+        + '</div>'
+    });
+
+    var html = '<style>' + css + '</style>';
 
     // Slides container
-    html += '<div class="fav-rotor-slides" id="fav-rotor-slides">';
+    var slidesHtml = '<div class="fav-rotor-slides" id="fav-rotor-slides">';
     for (var k = 0; k < count; k++) {
-      html += _buildSlideHtml(places[k], k, k === 0);
+      slidesHtml += _buildSlideHtml(places[k], k, k === 0);
     }
-    html += '</div>';
+    slidesHtml += '</div>';
 
     // Dot indicators
+    var dotsHtml = '';
     if (count > 1) {
-      html += '<div class="fav-rotor-dots" role="tablist" aria-label="Slide navigation">';
+      dotsHtml += '<div class="fav-rotor-dots" role="tablist" aria-label="Slide navigation">';
       for (var d = 0; d < count; d++) {
-        html += '<button type="button" class="fav-rotor-dot' + (d === 0 ? ' active' : '') + '"'
+        dotsHtml += '<button type="button" class="fav-rotor-dot' + (d === 0 ? ' active' : '') + '"'
           + ' role="tab" aria-selected="' + (d === 0 ? 'true' : 'false') + '"'
           + ' aria-label="Go to slide ' + (d + 1) + '"'
           + ' data-fav-rotor-dot="' + d + '"></button>';
       }
-      html += '</div>';
+      dotsHtml += '</div>';
     }
 
     // Browse all CTA
-    html += '<button type="button" class="fav-rotor-cta" id="fav-rotor-browse-cta">Browse all favourites  ↳</button>';
+    var ctaHtml = '<button type="button" class="fav-rotor-cta" id="fav-rotor-browse-cta">Browse all favourites  ↳</button>';
 
-    html += '</div>';
+    html += window.BaseWidget.container(
+      headerHtml + slidesHtml + dotsHtml + ctaHtml,
+      'fav-rotor-widget'
+    );
     return html;
   }
 

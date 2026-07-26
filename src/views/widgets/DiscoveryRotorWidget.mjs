@@ -177,42 +177,49 @@
 
     if (count === 0) {
       return '<style>' + css + '</style>'
-        + '<div class="widget disc-rotor-widget" role="region" aria-label="Discovery locations">'
-        + '<div class="w-h"><span class="w-emoji" aria-hidden="true">🧭</span><span class="w-title">DISCOVER</span></div>'
-        + '<div class="disc-rotor-empty"><div class="disc-rotor-empty-ico">🧭</div>'
-        + '<div class="disc-rotor-empty-title">No destinations yet</div>'
-        + '<p class="disc-rotor-empty-sub">Save locations to explore nearby spots.</p>'
-        + '<button type="button" class="disc-rotor-cta disc-rotor-cta-empty" id="disc-rotor-empty-cta">Open Discovery Panel</button>'
-        + '</div></div>';
+        + window.BaseWidget.container(
+            window.BaseWidget.header('🧭', 'DISCOVER') +
+            '<div class="disc-rotor-empty"><div class="disc-rotor-empty-ico">🧭</div>'
+            + '<div class="disc-rotor-empty-title">No destinations yet</div>'
+            + '<p class="disc-rotor-empty-sub">Save locations to explore nearby spots.</p>'
+            + '<button type="button" class="disc-rotor-cta disc-rotor-cta-empty" id="disc-rotor-empty-cta">Open Discovery Panel</button>'
+            + '</div>',
+            'disc-rotor-widget',
+            { labelledBy: undefined }
+          );
     }
 
     var closestDist = null;
     for (var i = 0; i < sorted.length; i++) { if (sorted[i].dist != null) { closestDist = sorted[i].dist; break; } }
 
-    var html = '<style>' + css + '</style>'
-      + '<div class="widget disc-rotor-widget" role="region" aria-label="Discovery locations">'
-      + '<div class="w-h"><span class="w-emoji" aria-hidden="true">🧭</span><span class="w-title">DISCOVER</span>'
-      + '<span class="w-meta" id="disc-rotor-counter">1 / ' + count + '</span>';
-    if (closestDist != null) html += '<span class="w-meta" style="margin-left:6px;color:var(--warning,#f59e0b)">· ' + closestDist + ' km nearest</span>';
-    html += '<div class="widget-actions">'
+    var metaExtra = '<span class="w-meta" id="disc-rotor-counter">1 / ' + count + '</span>';
+    if (closestDist != null) metaExtra += '<span class="w-meta" style="margin-left:6px;color:var(--warning,#f59e0b)">· ' + closestDist + ' km nearest</span>';
+    metaExtra += '<div class="widget-actions">'
       + '<button type="button" class="disc-rotor-open-btn" id="disc-rotor-open-btn" aria-label="Open discovery panel" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;font-size:12px;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s;">↗</button>'
       + '<button type="button" class="disc-rotor-nav disc-rotor-prev" aria-label="Previous destination" data-disc-rotor-prev>‹</button>'
-      + '<button type="button" class="disc-rotor-nav disc-rotor-next" aria-label="Next destination" data-disc-rotor-next>›</button></div></div>';
+      + '<button type="button" class="disc-rotor-nav disc-rotor-next" aria-label="Next destination" data-disc-rotor-next>›</button></div>';
 
-    html += '<div class="disc-rotor-slides" id="disc-rotor-slides">';
-    for (var k = 0; k < count; k++) html += _buildSlideHtml(sorted[k], k, k === 0);
-    html += '</div>';
+    var headerHtml = window.BaseWidget.header('🧭', 'DISCOVER', null, { metaHtml: metaExtra });
 
+    var html = '<style>' + css + '</style>'
+      + window.BaseWidget.container(
+          headerHtml + slidesHtml + dotsHtml,
+          'disc-rotor-widget'
+        );
+
+    var slidesHtml = '<div class="disc-rotor-slides" id="disc-rotor-slides">';
+    for (var k = 0; k < count; k++) slidesHtml += _buildSlideHtml(sorted[k], k, k === 0);
+    slidesHtml += '</div>';
+
+    var dotsHtml = '';
     if (count > 1) {
-      html += '<div class="disc-rotor-dots" role="tablist" aria-label="Slide navigation">';
+      dotsHtml += '<div class="disc-rotor-dots" role="tablist" aria-label="Slide navigation">';
       for (var d = 0; d < count; d++)
-        html += '<button type="button" class="disc-rotor-dot' + (d===0?' active':'') + '"'
+        dotsHtml += '<button type="button" class="disc-rotor-dot' + (d===0?' active':'') + '"'
           + ' role="tab" aria-selected="' + (d===0?'true':'false') + '"'
           + ' aria-label="Go to slide ' + (d+1) + '" data-disc-rotor-dot="' + d + '"></button>';
-      html += '</div>';
+      dotsHtml += '</div>';
     }
-    html += '</div>';
-    return html;
   }
 
   function _goToSlide(slidesContainer, index, total) {

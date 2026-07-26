@@ -42,46 +42,69 @@
     var metaHtml = '<span class="w-meta" data-bind="conditions-location">—</span>';
     var h = window.BaseWidget.header('🌡️', 'Today\'s Conditions', null,
       { titleId: 'conditions-widget-title', metaHtml: metaHtml });
-    // Action buttons live in .widget-actions (outside .w-h) so the header
-    // row stays compact like all other widgets.
-    //
-    // Both the collapse/expand toggle AND the refresh item are now owned by
-    // the canonical WidgetActionMenu (the ⋯ dropdown). ConditionsWidget
-    // contributes no bespoke chrome of its own \u2014 making it a pure consumer
-    // of the canonical pattern. WAM detects `window.refreshConditionsWidget`
-    // and auto-renders a Refresh menu item; the click handler lives there
-    // (no inline listener here).
-    var actionsHtml = '';
+
     // Condensed view shown only when slot has data-widget-state="mini".
-    // CSS in src/styles/styles/_widgets.css toggles display:none → display:flex
-    // on the [data-widget-state="mini"] selector.
     var miniPreviewHtml = '<div class="widget-mini-preview cond-mini-preview" id="conditions-mini-preview">' +
       '<span class="cond-mp-emoji" data-bind="conditions-anim" data-anim="sun" aria-hidden="true">☀️</span>' +
       '<span class="cond-mp-cond" data-bind="conditions-condition">—</span>' +
-      '<span class="cond-temp-val" data-bind="conditions-temp">—</span>' +
+      '<span class="cond-mp-temp" data-bind="conditions-temp">—</span>' +
       '</div>';
-    return window.BaseWidget.container(
-      h + miniPreviewHtml +
-      '<div class="conditions-hero">' +
-        '<span class="conditions-emoji" data-bind="conditions-anim" data-anim="sun">☀️</span>' +
-        '<div class="conditions-temp-block">' +
-          '<span class="cond-temp" data-bind="conditions-temp">—</span>' +
-          '<span class="conditions-condition" data-bind="conditions-condition">—</span>' +
+
+    // ── Visual hero: big animated emoji + temperature + condition ──
+    var heroHtml =
+      '<div class="cond-hero">' +
+        '<div class="cond-visual">' +
+          '<span class="cond-emoji" data-bind="conditions-anim" data-anim="sun" aria-hidden="true">☀️</span>' +
         '</div>' +
-      '</div>' +
-      '<div class="conditions-meta-row">' +
-        '<span data-bind="conditions-feels">Feels like —</span>' +
-        '<span class="conditions-range" data-bind="conditions-temp-range">Min: — / Max: —</span>' +
-      '</div>' +
-      '<div class="cond-grid">' +
-        '<div class="cond-cell"><div class="k">Wind</div><div class="v" data-bind="conditions-wind">—</div></div>' +
-        '<div class="cond-cell"><div class="k">Rain</div><div class="v" data-bind="conditions-rain">—</div></div>' +
-        '<div class="cond-cell"><div class="k">UV</div><div class="v" data-bind="conditions-uv">—</div></div>' +
-        '<div class="cond-cell"><div class="k">Sunset</div><div class="v" data-bind="conditions-sun">—</div></div>' +
-      '</div>' +
-      '<div class="conditions-footer">' +
-        '<span class="conditions-updated" data-bind="conditions-updated">—</span>' +
-      '</div>',
+        '<div class="cond-main">' +
+          '<span class="cond-temp" data-bind="conditions-temp" data-temp-grade="mild">—</span>' +
+          '<span class="cond-desc" data-bind="conditions-condition">—</span>' +
+          '<div class="cond-warnings" style="display:none"></div>' +
+        '</div>' +
+      '</div>';
+
+    // ── Detail row: feels-like + min/max ──
+    var detailHtml =
+      '<div class="cond-detail-row">' +
+        '<span class="cond-feels">' +
+          '<span class="cond-feels-ico" aria-hidden="true">🤔</span>' +
+          '<span class="cond-feels-lbl">Feels</span>' +
+          '<span data-bind="conditions-feels">—</span>' +
+        '</span>' +
+        '<span class="cond-range">' +
+          '<span class="cond-range-ico" aria-hidden="true">📊</span>' +
+          '<span data-bind="conditions-temp-range">— / —</span>' +
+        '</span>' +
+      '</div>';
+
+    // ── Metric icon grid: wind, rain, humidity ──
+    var gridHtml =
+      '<div class="cond-icon-grid">' +
+        '<div class="cond-icon-cell">' +
+          '<span class="cond-ic" aria-hidden="true">💨</span>' +
+          '<div class="cond-ic-v" data-bind="conditions-wind">—</div>' +
+          '<div class="cond-ic-k">Wind</div>' +
+        '</div>' +
+        '<div class="cond-icon-cell">' +
+          '<span class="cond-ic" aria-hidden="true">🌧️</span>' +
+          '<div class="cond-ic-v" data-bind="conditions-rain">—</div>' +
+          '<div class="cond-ic-k">Rain</div>' +
+        '</div>' +
+        '<div class="cond-icon-cell">' +
+          '<span class="cond-ic" aria-hidden="true">💧</span>' +
+          '<div class="cond-ic-v" data-bind="conditions-humidity">—</div>' +
+          '<div class="cond-ic-k">Humidity</div>' +
+        '</div>' +
+      '</div>';
+
+    // ── Footer: updated timestamp ──
+    var footerHtml =
+      '<div class="cond-footer">' +
+        '<span class="cond-updated" data-bind="conditions-updated">—</span>' +
+      '</div>';
+
+    return window.BaseWidget.container(
+      h + miniPreviewHtml + heroHtml + detailHtml + gridHtml + footerHtml,
       null,
       { labelledBy: 'conditions-widget-title' }
     );
@@ -110,10 +133,15 @@
     var now = Date.now();
     var diff = now - ts;
     if (diff < 0) return 'Updated just now';
-    if (diff < 60000) return 'Updated just now';
-    if (diff < 3600000) return 'Updated ' + Math.round(diff / 60000) + ' min ago';
-    if (diff < 86400000) return 'Updated ' + Math.round(diff / 3600000) + 'h ago';
-    return 'Updated ' + Math.round(diff / 86400000) + 'd ago';
+    if (diff < 10000) return 'Updated just now';
+    var secs = Math.round(diff / 1000);
+    if (secs < 60) return 'Updated ' + secs + 's ago';
+    var mins = Math.round(diff / 60000);
+    if (mins < 60) return 'Updated ' + mins + ' min ago';
+    var hrs = Math.round(diff / 3600000);
+    if (hrs < 24) return 'Updated ' + hrs + 'h ago';
+    var days = Math.round(diff / 86400000);
+    return 'Updated ' + days + 'd ago';
   }
 
   function applyI18n(rootHtml, locale) {
@@ -252,6 +280,16 @@
     return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
   }
 
+  // Maps a numeric temperature to a CSS grade class for color coding.
+  function tempGradeClass(t) {
+    if (typeof t !== 'number' || !isFinite(t)) return 'mild';
+    if (t <= 0) return 'freezing';
+    if (t <= 10) return 'cold';
+    if (t <= 20) return 'mild';
+    if (t <= 30) return 'warm';
+    return 'hot';
+  }
+
   // ─── Mount ─────────────────────────────────────────────────────────────
   function mountConditionsWidget(slotEl, props) {
     if (!slotEl) return;
@@ -293,7 +331,18 @@
 
     var renderWeather = function (weather) {
       if (!weather) { setText('conditions-temp', '—'); return; }
-      setText('conditions-temp', formatTemp(weather.temp));
+
+      var temp = weather.temp;
+      setText('conditions-temp', formatTemp(temp));
+
+      // Set temperature color grade on the temp element
+      var grade = tempGradeClass(temp);
+      var tempEls = slotEl.querySelectorAll('[data-bind="conditions-temp"]');
+      for (var gi = 0; gi < tempEls.length; gi++) {
+        if (typeof tempEls[gi].setAttribute === 'function') {
+          tempEls[gi].setAttribute('data-temp-grade', grade);
+        }
+      }
 
       var animInfo = getWeatherAnim(weather);
       var animEls = slotEl.querySelectorAll('[data-bind="conditions-anim"]');
@@ -306,40 +355,97 @@
 
       setText('conditions-condition', formatCondition(weather));
 
-      var feelText = 'Feels like ' + formatFeel(weather.feel != null ? weather.feel : weather.feelsLike || weather.temp);
-      setText('conditions-feels', feelText);
+      var feelVal = weather.feel != null ? weather.feel : (weather.feelsLike || temp);
+      setText('conditions-feels', formatFeel(feelVal));
 
       setText('conditions-wind', formatWind(weather.wind));
-      setText('conditions-rain', formatPct(weather.rain != null ? weather.rain : weather.precipProbability));
 
-      var high = null, low = null;
+      // ── Fetch forecast data once — used by rain fallback + min/max below ──
+      var fc = null;
       try {
         if (typeof window !== 'undefined' && window.__tdWeatherService &&
             typeof window.__tdWeatherService.getWeatherData === 'function' && homeLocation) {
-          var fc = window.__tdWeatherService.getWeatherData(homeLocation, false, 'live');
-          if (fc && fc.days && fc.days.length > 0) {
-            var d0 = fc.days[0];
-            if (d0.peak && typeof d0.peak.temp === 'number') high = Math.round(d0.peak.temp);
-            if (d0.cold && typeof d0.cold.temp === 'number') low = Math.round(d0.cold.temp);
-          }
+          fc = window.__tdWeatherService.getWeatherData(homeLocation, false, 'live');
         }
       } catch (_) {}
-      if (typeof weather.temp === 'number') {
-        if (high === null) high = Math.round(weather.temp + 5);
-        if (low === null) low = Math.round(weather.temp - 8);
+
+      // Rain: prefer weather.rain, then forecast first slot, then 0
+      var rainVal = weather.rain;
+      if ((rainVal == null || rainVal === 0) && fc && fc.days && fc.days[0] && fc.days[0].hourly && fc.days[0].hourly.length > 0) {
+        var firstSlot = fc.days[0].hourly[0];
+        if (firstSlot.slot && firstSlot.slot.rain != null) {
+          rainVal = firstSlot.slot.rain;
+        }
+      }
+      setText('conditions-rain', formatPct(rainVal));
+
+      var hum = weather.humidity != null ? parseFloat(weather.humidity) : null;
+      setText('conditions-humidity', (hum != null && !isNaN(hum)) ? Math.round(hum) + '%' : '—');
+
+      // ── Min/max: scan all hourly forecast slots for real daily range ──
+      var high = null, low = null;
+      if (fc && fc.days && fc.days.length > 0) {
+        var d0 = fc.days[0];
+        if (d0.hourly && d0.hourly.length > 0) {
+          for (var hi = 0; hi < d0.hourly.length; hi++) {
+            var hs = d0.hourly[hi];
+            if (hs.slot && typeof hs.slot.temp === 'number') {
+              var ht = hs.slot.temp;
+              if (high === null || ht > high) high = ht;
+              if (low === null || ht < low) low = ht;
+            }
+          }
+        }
       }
       if (high !== null && low !== null) {
-        setText('conditions-temp-range', 'Min: ' + low + '° / Max: ' + high + '°');
+        setText('conditions-temp-range', Math.round(low) + '° / ' + Math.round(high) + '°');
+      } else if (typeof temp === 'number') {
+        setText('conditions-temp-range', '— / —');
       } else {
-        setText('conditions-temp-range', 'Min: — / Max: —');
+        setText('conditions-temp-range', '— / —');
       }
 
-      setText('conditions-sun', formatTime(weather.sunset));
-
-      var uv = '—';
-      if (weather.uvi != null) uv = String(weather.uvi);
-      else if (weather.uv != null) uv = String(weather.uv);
-      setText('conditions-uv', uv);
+      // ── Warnings: check for adverse conditions ──
+      var warnings = [];
+      var windWarn = parseFloat(weather.wind);
+      if (!isNaN(windWarn) && windWarn > 30) {
+        warnings.push({ icon: '💨', text: 'Strong winds: ' + Math.round(windWarn) + ' km/h' });
+      }
+      var rainWarn = parseFloat(weather.rain);
+      if (!isNaN(rainWarn) && rainWarn > 60) {
+        warnings.push({ icon: '🌧️', text: 'High rain probability: ' + Math.round(rainWarn) + '%' });
+      }
+      var condLower = String(weather.desc || weather.condition || weather.text || '').toLowerCase();
+      if (condLower.indexOf('thunder') !== -1 || condLower.indexOf('storm') !== -1) {
+        warnings.push({ icon: '⛈️', text: 'Thunderstorms expected' });
+      }
+      if (condLower.indexOf('snow') !== -1 || condLower.indexOf('ice') !== -1) {
+        warnings.push({ icon: '❄️', text: 'Snow/ice conditions' });
+      }
+      if (temp != null && Number(temp) > 38) {
+        warnings.push({ icon: '🔥', text: 'Extreme heat: ' + Math.round(Number(temp)) + '°C' });
+      }
+      if (temp != null && Number(temp) < -5) {
+        warnings.push({ icon: '🥶', text: 'Extreme cold: ' + Math.round(Number(temp)) + '°C' });
+      }
+      // Render warning pill if any
+      var warnEl = slotEl.querySelector('.cond-warnings');
+      if (warnEl && typeof warnEl.innerHTML !== 'undefined') {
+        if (warnings.length > 0) {
+          var wHtml = '';
+          for (var wi = 0; wi < warnings.length; wi++) {
+            wHtml += '<span class="cond-warn-pill" role="img" aria-label="Warning: ' +
+              warnings[wi].text.replace(/"/g, '&quot;') + '" title="' +
+              warnings[wi].text.replace(/"/g, '&quot;') + '">' +
+              warnings[wi].icon + '</span>';
+          }
+          warnEl.innerHTML = wHtml;
+          warnEl.style.display = '';
+        } else {
+          warnEl.innerHTML = '';
+          warnEl.style.display = 'none';
+        }
+      }
 
       _conditionsRefreshTs = weather.lastUpdatedRaw || Date.now();
       setText('conditions-updated', formatTimeAgo(_conditionsRefreshTs));
