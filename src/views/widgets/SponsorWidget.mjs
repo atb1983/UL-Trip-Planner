@@ -19,6 +19,15 @@
 (function () {
   'use strict';
 
+  // ── Self-contained widget CSS ─────────────────────────────────────
+  var SPONSOR_CSS = ''
+    + '.sponsor-emoji{font-size:28px;flex-shrink:0}'
+    + '.sponsor-body{flex:1;min-width:0}'
+    + '.sponsor-title{font-family:Sora,sans-serif;font-weight:800;font-size:12px;margin-bottom:2px;color:var(--text-primary,#f8fafc)}'
+    + '.sponsor-sub{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0}'
+    + '.sponsor-cta{display:inline-flex;align-items:center;gap:6px;background:rgba(241,196,15,0.1);border:1px solid rgba(241,196,15,0.30);color:#f1c40f;padding:7px 12px;border-radius:8px;font-size:10.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;text-decoration:none;cursor:pointer;transition:all 0.15s ease;font-family:inherit}'
+    + '.sponsor-cta:hover{filter:brightness(1.1);transform:translateY(-1px)}';
+
   var SPONSORS = [
     {
       id: 'hyperlite-ultamid-2',
@@ -147,7 +156,7 @@
 
       '</div>';
 
-    return window.BaseWidget.container(h + body, 'sponsor-widget sp-carousel-widget', { labelledBy: 'sponsor-title' });
+    return '<style>' + SPONSOR_CSS + '</style>' + window.BaseWidget.container(h + body, 'sponsor-widget sp-carousel-widget', { labelledBy: 'sponsor-title' });
   }
 
   /** Apply sponsor data to the hero card DOM — pure content swap, no animation. */

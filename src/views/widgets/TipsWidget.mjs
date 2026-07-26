@@ -16,11 +16,22 @@
 (function () {
   'use strict';
 
+  // ── Self-contained widget CSS ─────────────────────────────────────
+  var TIPS_CSS = ''
+    + '.widget.tips-widget .w-h .w-title{color:var(--palette-purple,#a78bfa)}'
+    + '.tips-list{display:flex;flex-direction:column;gap:8px}'
+    + '.tips-card{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);border-radius:10px;padding:10px 12px;transition:background 0.15s ease,border-color 0.15s ease;cursor:default}'
+    + '.tips-card:hover{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.08)}'
+    + '.tips-card-ico{width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(255,255,255,0.03);border-radius:8px}'
+    + '.tips-card-body{flex:1;min-width:0}'
+    + '.tips-card-title{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.25;margin-bottom:2px}'
+    + '.tips-card-sub{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.35}';
+
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('💡', 'Today\'s Tips', null,
       { titleId: 'tips-widget-title',
         metaHtml: '<span class="w-meta" data-bind="tips-meta" style="color:#f59e0b;background:rgba(245,158,11,0.1);">3 Tips</span>' });
-    return window.BaseWidget.container(
+    return '<style>' + TIPS_CSS + '</style>' + window.BaseWidget.container(
       h + '<div class="tips-list" data-bind="tips-list" style="display:flex;flex-direction:column;gap:6px;">'+
         '<div class="tips-card" data-bind="tips-card-0" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;cursor:default;transition:all 0.15s;">'+
           '<span class="tips-card-ico" aria-hidden="true" style="width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;background:rgba(255,255,255,0.03);border-radius:8px;">📋</span>'+

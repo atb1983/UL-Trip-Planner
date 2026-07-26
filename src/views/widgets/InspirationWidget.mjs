@@ -29,6 +29,21 @@
 (function () {
   'use strict';
 
+  // ── Self-contained widget CSS ─────────────────────────────────────
+  var INSP_CSS = ''
+    + '.insp-widget{background:linear-gradient(135deg,rgba(167,139,250,0.1) 0%,rgba(6,182,212,0.06) 50%,rgba(16,185,129,0.05) 100%),rgba(15,23,42,0.4);border-color:rgba(167,139,250,0.3);display:flex;flex-direction:column}'
+    + '.insp-widget .w-title{color:var(--palette-purple,#a78bfa)}'
+    + '.insp-widget::before{display:none}'
+    + '.insp-hero{flex:1;border-radius:12px;background:linear-gradient(135deg,rgba(167,139,250,0.18) 0%,rgba(6,182,212,0.10) 70%,transparent 100%),radial-gradient(ellipse at 80% 20%,rgba(255,255,255,0.06) 0%,transparent 60%),#0f172a;padding:18px 20px 16px;display:flex;flex-direction:column;justify-content:flex-end;min-height:124px;position:relative;overflow:hidden}'
+    + '.insp-hero::before{content:\'\';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,0.04) 0px,rgba(255,255,255,0.04) 1px,transparent 1px,transparent 28px),repeating-linear-gradient(90deg,rgba(255,255,255,0.04) 0px,rgba(255,255,255,0.04) 1px,transparent 1px,transparent 28px)}'
+    + '.insp-hero::after{content:\'\';position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,0.35) 0%,rgba(15,23,42,0.15) 40%,rgba(15,23,42,0.72) 100%);pointer-events:none}'
+    + '.insp-content{display:flex;flex-direction:column;gap:6px;max-width:100%;position:relative;z-index:1}'
+    + '.insp-tag{font-size:9.5px;color:var(--palette-purple,#a78bfa);text-transform:uppercase;letter-spacing:1.2px;font-weight:800;opacity:0.95}'
+    + '.insp-title{font-family:Sora,sans-serif;font-weight:850;font-size:22px;line-height:1.1;margin:0;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
+    + '.insp-sub{font-size:12px;color:var(--text-secondary,#94a3b8);margin:0;line-height:1.4;font-weight:500}'
+    + '.insp-cta{margin-top:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;border-radius:10px;background:linear-gradient(135deg,rgba(167,139,250,0.3) 0%,rgba(6,182,212,0.22) 100%);border:1px solid rgba(167,139,250,0.3);color:var(--text-primary,#f8fafc);font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:0.6px;cursor:pointer;transition:all 0.2s ease;align-self:flex-start;padding:0 16px}'
+    + '.insp-cta:hover{border-color:var(--palette-purple,#a78bfa);background:linear-gradient(135deg,rgba(167,139,250,0.4) 0%,rgba(6,182,212,0.30) 100%);transform:translateY(-1px)}';
+
   var CURATED = [
     { name: 'The Maple Pass Loop', region: 'North Cascades', desc: 'A 12km ridge traverse through golden larches and granite basins — peak color hits the second week of October.', emoji: '🍂', img: '' },
     { name: 'Half Dome Summit', region: 'Yosemite', desc: 'The iconic cable route to the summit. 14km round trip with 1,500m of elevation gain through giant sequoias.', emoji: '🏔️', img: '' },
@@ -215,6 +230,7 @@
     var heroStyle = _buildHeroStyle(data);
 
     var html =
+      '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
         window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title' }) +
         '<div class="insp-hero" id="insp-hero-root" style="' + heroStyle + 'position:relative;overflow:hidden;border-radius:10px;margin:0 2px 8px;min-height:120px;">' +

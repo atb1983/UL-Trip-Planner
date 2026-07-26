@@ -17,6 +17,17 @@
 (function () {
   'use strict';
 
+  // ── Self-contained widget CSS ─────────────────────────────────────
+  var LIFETIME_CSS = ''
+    + '.widget.lifetime-stats-widget .w-h .w-title{color:var(--palette-cyan,#06b6d4)}'
+    + '.stat-row{display:flex;justify-content:space-between;align-items:baseline;padding:8px 12px;border-bottom:1px dashed rgba(255,255,255,0.06);transition:background 0.15s ease,box-shadow 0.15s ease,border-radius 0.15s ease}'
+    + '.stat-row:last-child{border-bottom:none}'
+    + '.stat-row:hover{background:rgba(6,182,212,0.06);box-shadow:inset 3px 0 0 rgba(6,182,212,0.55);border-radius:6px}'
+    + '.stat-row .lbl{font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:600;letter-spacing:0.2px}'
+    + '.stat-row .val{display:inline-flex;align-items:baseline;gap:4px}'
+    + '.stat-row .val strong{font-family:Sora,sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
+    + '.stat-row .val .u{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700;text-transform:uppercase;letter-spacing:0.5px}';
+
   var ZERO_STATS = {
     totalDistance: 0,
     totalElevation: 0,
@@ -96,7 +107,7 @@
     var h = window.BaseWidget.header('📊', 'Lifetime Telemetry',
       '<span data-bind="lifetime-stats-level" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 8px;border-radius:999px;font-size:9px;font-weight:800;">Scout</span>',
       { titleId: 'lifetime-stats-widget-title' });
-    return window.BaseWidget.container(
+    return '<style>' + LIFETIME_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div style="margin:4px 0 8px;"><svg viewBox="0 0 360 40" style="width:100%;height:auto;display:block;"><path d="M 0,35 Q 90,25 180,10 T 360,5 L 360,40 L 0,40 Z" fill="rgba(6,182,212,0.12)" /><path d="M 0,35 Q 90,25 180,10 T 360,5" fill="none" stroke="#06b6d4" stroke-width="2" /></svg></div>' +
       '<div class="stat-row" style="display:flex;justify-content:space-between;padding:4px 0;font-size:12px;">' +
