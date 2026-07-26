@@ -319,6 +319,16 @@
   function openMenu(triggerEl, menuEl) {
     triggerEl.setAttribute('aria-expanded', 'true');
     menuEl.hidden = false;
+
+    // Prevent clipping: .widget has overflow:hidden which cuts off the
+    // absolutely-positioned dropdown menu. Save + override so the menu
+    // renders fully outside the widget card bounds.
+    var widgetEl = menuEl.closest('.widget');
+    if (widgetEl) {
+      menuEl.__wamSavedOverflow = widgetEl.style.overflow;
+      widgetEl.style.overflow = 'visible';
+    }
+
     // Focus first menu item
     var first = menuEl.querySelector('[role="menuitem"]:not([disabled])');
     if (first) try { first.focus(); } catch (_) {}
@@ -328,6 +338,16 @@
     if (!triggerEl || !menuEl) return;
     triggerEl.setAttribute('aria-expanded', 'false');
     menuEl.hidden = true;
+
+    // Restore overflow to CSS-class default
+    if (menuEl.__wamSavedOverflow !== undefined) {
+      var widgetEl = menuEl.closest('.widget');
+      if (widgetEl) {
+        widgetEl.style.overflow = menuEl.__wamSavedOverflow;
+      }
+      menuEl.__wamSavedOverflow = undefined;
+    }
+
     // Return focus to the trigger
     try { triggerEl.focus(); } catch (_) {}
   }
