@@ -409,6 +409,18 @@
     // content in a .widget div with .w-h as a direct child.
     var wrapper = slotEl.querySelector(':scope > .widget, :scope > [class*="widget"]');
 
+    // Mirror data-widget-state onto the .widget wrapper so CSS rules
+    // scoped to .widget[data-widget-state="mini"] match consistently.
+    // (The slot-level attribute is still needed for .wam-trigger + grid-span
+    // rules that target siblings of .widget.)
+    if (wrapper && typeof wrapper.setAttribute === 'function') {
+      if (newState === 'expanded') {
+        wrapper.removeAttribute('data-widget-state');
+      } else {
+        wrapper.setAttribute('data-widget-state', newState);
+      }
+    }
+
     if (newState === 'mini') {
       if (wrapper) {
         // Hide all children of the wrapper except .w-h (header) and

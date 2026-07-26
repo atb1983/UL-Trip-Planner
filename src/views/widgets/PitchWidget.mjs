@@ -204,17 +204,16 @@
     var locale = props.locale || detectLocale();
 
     var emptyTemplate =
-      '<div class="widget pitch-widget" role="region" aria-labelledby="pitch-widget-title">' +
-        '<div class="w-h">' +
-          '<span class="w-emoji" aria-hidden="true">🏕️</span>' +
-          '<span class="w-title" id="pitch-widget-title" data-i18n="dashboard.widget.pitch.emptyTitle">Pitch Guide</span>' +
-        '</div>' +
-        '<div class="widget-body" style="text-align:center;padding:24px 16px;">' +
+      window.BaseWidget.container(
+        window.BaseWidget.header('🏕️', 'Pitch Guide', null, { titleId: 'pitch-widget-title' }) +
+        '<div style="text-align:center;padding:24px 16px;">' +
           '<div style="font-size:32px;margin-bottom:10px;opacity:0.6;">⛺</div>' +
           '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">No location set</div>' +
           '<p style="font-size:11px;color:var(--text-secondary,#94a3b8);margin:0;">' + T.setLocation + '</p>' +
-        '</div>' +
-      '</div>';
+        '</div>',
+        'pitch-widget',
+        { labelledBy: 'pitch-widget-title' }
+      );
 
     slotEl.innerHTML = applyI18n(emptyTemplate, locale);
 
@@ -331,7 +330,7 @@
         stats + adviceSection +
       '</div>';
 
-      var html = applyI18n('<div class="widget pitch-widget" role="region" aria-labelledby="pitch-widget-title">' + header + body + '</div>', locale);
+      var html = applyI18n(window.BaseWidget.container(header + body, 'pitch-widget', { labelledBy: 'pitch-widget-title' }), locale);
 
       slotEl.innerHTML = html;
 

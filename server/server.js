@@ -2678,6 +2678,8 @@ try {
             wind: current.wind,
             windDeg: current.windDeg,
             humidity: current.humidity,
+            rain: current.rain != null ? current.rain : 0,
+            uvi: current.uvi,
       condition: current.condition,
       clouds: current.clouds,
       thermalIcon: current.thermalIcon,

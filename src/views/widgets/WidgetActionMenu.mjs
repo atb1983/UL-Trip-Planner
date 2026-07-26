@@ -380,21 +380,25 @@
 
     if (!triggerEl || !menuEl) return false;
 
-    // Restore persisted state
+    // Restore persisted state.
+    // Note: do NOT set data-widget-state on the slot before calling
+    // WidgetRegistry.setWidgetState() — that would cause setWidgetState's
+    // oldState === newState guard to early-return, skipping the wrapper
+    // mirror + child-hiding logic. Let setWidgetState own the attribute.
     try {
       var state = readState();
       if (state[widgetName] === 'mini') {
-        slotEl.setAttribute('data-widget-state', 'mini');
         // CSS rotation handles the visual; just set the aria-label
         if (collapseBtn) {
           collapseBtn.setAttribute('aria-label', 'Expand widget');
         }
-        // Notify WidgetRegistry
+        // Notify WidgetRegistry (sets slot attr + wrapper mirror + hides children)
         if (typeof window !== 'undefined' && window.WidgetRegistry &&
             typeof window.WidgetRegistry.setWidgetState === 'function') {
           window.WidgetRegistry.setWidgetState(slotEl, 'mini');
         } else {
-          // Fallback CSS class
+          // Fallback: set slot attr + CSS class
+          slotEl.setAttribute('data-widget-state', 'mini');
           if (slotEl.classList) slotEl.classList.add('widget-mini');
         }
         // Update toggle label
