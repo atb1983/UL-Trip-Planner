@@ -228,7 +228,8 @@
 
     var headerHtml = window.BaseWidget.header('🏆', 'Achievements', null, {
       titleId: 'achievements-widget-title',
-      metaHtml: '<span class="w-meta" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:var(--warning,#fbbf24);padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">' + earnedCount + '<span style="opacity:0.5;">/</span>' + totalCount + '</span>'
+      metaHtml: '<span class="w-meta" style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,rgba(245,158,11,0.15),rgba(251,191,36,0.10));border:1px solid rgba(245,158,11,0.25);color:var(--warning,#fbbf24);padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">' + earnedCount + '<span style="opacity:0.5;">/</span>' + totalCount + '</span>',
+      i18nKey: 'widget.title.achievements'
     });
 
     var bodyHtml =

@@ -23,7 +23,7 @@
   'use strict';
 
   var EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🧭', 'Quick Access', null, { titleId: 'tq-title' });
+    var h = window.BaseWidget.header('🧭', 'Quick Access', null, { titleId: 'tq-title', i18nKey: 'widget.title.quickAccess' });
     return window.BaseWidget.container(
       h +
       '<div class="widget-body" style="text-align:center;padding:10px 4px;">' +
@@ -37,7 +37,7 @@
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('🧭', 'Quick Access',
       '<span data-i18n="dashboard.widget.tripPrep.departs" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.1);white-space:nowrap;">Active Trip</span>',
-      { titleId: 'tq-title' });
+      { titleId: 'tq-title', i18nKey: 'widget.title.quickAccess' });
     return window.BaseWidget.container(
       h +
       '<div class="tp-quick-grid">'+

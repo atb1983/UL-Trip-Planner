@@ -22,7 +22,7 @@
   // ── Self-contained widget CSS ─────────────────────────────────────
   var SPONSOR_CSS = ''
     + '.sp-carousel{position:relative}'
-    + '.sp-hero-card{position:relative;border-radius:12px;padding:20px 36px 24px 36px;display:flex;flex-direction:column;align-items:center;text-align:center;min-height:200px;overflow:hidden}'
+    + '.sp-hero-card{position:relative;width:100%;box-sizing:border-box;border-radius:12px;padding:20px 16px 24px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;min-height:180px;overflow:hidden}'
     + '.sp-hero-visual{position:relative;margin-bottom:10px;transition:opacity 0.18s ease}'
     + '.sp-hero-emoji{font-size:36px;display:block;line-height:1.1}'
     + '.sp-hero-info{transition:opacity 0.18s ease}'
@@ -33,7 +33,7 @@
     + '.sp-hero-meta{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:6px;font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8)}'
     + '.sp-hero-cat{color:var(--accent,#06b6d4)}'
     + '.sp-hero-weight{font-family:Outfit,sans-serif;font-weight:800;color:var(--text-primary,#f8fafc)}'
-    + '.sp-hero-why{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px;max-width:280px;margin-left:auto;margin-right:auto}'
+    + '.sp-hero-why{font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:10px}'
     + '.sp-hero-cta{display:inline-flex;align-items:center;gap:4px;padding:7px 16px;border-radius:8px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;text-decoration:none;cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:var(--text-primary,#f8fafc);transition:all 0.15s ease}'
     + '.sp-hero-cta:hover{background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.25);transform:translateY(-1px)}'
     + '.sp-nav-arrow{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.10);background:rgba(0,0,0,0.35);color:rgba(255,255,255,0.55);font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s ease;z-index:2;backdrop-filter:blur(2px)}'
@@ -140,7 +140,7 @@
     }
 
     // Header row
-    var h = window.BaseWidget.header('💎', 'Sponsored Gear', null, { titleId: 'sponsor-title' });
+    var h = window.BaseWidget.header('💎', 'Sponsored Gear', null, { titleId: 'sponsor-title', i18nKey: 'widget.title.sponsoredGear' });
 
     // Mini-preview: current product name
     var miniPreview = '<div class="widget-mini-preview" style="gap:10px;">' +

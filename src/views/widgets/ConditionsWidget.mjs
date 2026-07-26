@@ -86,7 +86,7 @@
     // .w-meta badge for location text — keeps .w-h compact
     var metaHtml = '<span class="w-meta" data-bind="conditions-location">—</span>';
     var h = window.BaseWidget.header('🌡️', 'Today\'s Conditions', null,
-      { titleId: 'conditions-widget-title', metaHtml: metaHtml });
+      { titleId: 'conditions-widget-title', metaHtml: metaHtml, i18nKey: 'widget.title.todaysConditions' });
 
     // Condensed view shown only when slot has data-widget-state="mini".
     var miniPreviewHtml = '<div class="widget-mini-preview cond-mini-preview" id="conditions-mini-preview">' +
@@ -156,7 +156,7 @@
   })();
 
   const EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📍', 'Today\'s Conditions', null, { titleId: 'conditions-empty-title' });
+    var h = window.BaseWidget.header('📍', 'Today\'s Conditions', null, { titleId: 'conditions-empty-title', i18nKey: 'widget.title.todaysConditions' });
     return '<style>' + CONDITIONS_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div class="conditions-empty-body">' +

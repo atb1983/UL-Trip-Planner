@@ -14,7 +14,8 @@
     window.BaseWidget.container(
       window.BaseWidget.header('🔭', 'Celestial & Sky', null, {
         titleId: 'celestial-title',
-        metaHtml: '<span class="w-meta accent" data-bind="ov-celestial-badge">--</span>'
+        metaHtml: '<span class="w-meta accent" data-bind="ov-celestial-badge">--</span>',
+        i18nKey: 'widget.title.celestial'
       }) +
       '<div class="ov-celestial-tiles">' +
         '<div class="ov-tile"><span class="ti" aria-hidden="true">\uD83C\uDF12</span><span class="tk">Lunar</span><span class="tv" data-bind="ov-celestial-lunar">--</span></div>' +

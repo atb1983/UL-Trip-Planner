@@ -28,7 +28,7 @@
     + '.spt-cta:hover{background:linear-gradient(135deg,rgba(241,196,15,0.35) 0%,rgba(245,158,11,0.25) 100%);border-color:rgba(241,196,15,0.55);transform:translateY(-1px)}';
 
   var TEMPLATE = (function () {
-    var h = window.BaseWidget.header('☕', 'Support the App', null, { titleId: 'sup-title' });
+    var h = window.BaseWidget.header('☕', 'Support the App', null, { titleId: 'sup-title', i18nKey: 'widget.title.support' });
     var body = ''
       + '<div class="spt-body">'
       +   '<span class="spt-emoji" aria-hidden="true">☕</span>'

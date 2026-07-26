@@ -22,7 +22,8 @@
     window.BaseWidget.container(
       window.BaseWidget.header('🛡️', 'Trip Insights & Warnings', null, {
         titleId: 'insights-title',
-        metaHtml: '<span class="w-meta accent">Live analysis</span>'
+        metaHtml: '<span class="w-meta accent">Live analysis</span>',
+        i18nKey: 'widget.title.tripInsights'
       }) +
       '<div class="widget-mini-preview" style="gap:10px;">' +
         '<span style="font-size:20px;" aria-hidden="true">⚠️</span>' +

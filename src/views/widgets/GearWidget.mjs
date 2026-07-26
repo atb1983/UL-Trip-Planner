@@ -23,7 +23,8 @@
     window.BaseWidget.container(
       window.BaseWidget.header('🎒', 'Gear Progress', null, {
         titleId: 'gear-title',
-        metaHtml: '<span class="w-meta warning" id="ov-gear-badge" data-bind="ov-gear-badge">--</span>'
+        metaHtml: '<span class="w-meta warning" id="ov-gear-badge" data-bind="ov-gear-badge">--</span>',
+        i18nKey: 'widget.title.gearProgress'
       }) +
       '<div class="ov-gear-top">' +
         '<div class="ov-gear-ring" id="ov-gear-ring">' +

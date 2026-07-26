@@ -212,7 +212,7 @@
 
     var emptyTemplate =
       window.BaseWidget.container(
-        window.BaseWidget.header('🏕️', 'Pitch Guide', null, { titleId: 'pitch-widget-title' }) +
+        window.BaseWidget.header('🏕️', 'Pitch Guide', null, { titleId: 'pitch-widget-title', i18nKey: 'widget.title.pitchGuide' }) +
         '<div style="text-align:center;padding:24px 16px;">' +
           '<div style="font-size:32px;margin-bottom:10px;opacity:0.6;">⛺</div>' +
           '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">No location set</div>' +
@@ -228,7 +228,7 @@
       if (!w) {
         slotEl.innerHTML = applyI18n(
           window.BaseWidget.container(
-            window.BaseWidget.header('🏕️', 'Pitch Guide', null, { titleId: 'pitch-widget-title' }) +
+            window.BaseWidget.header('🏕️', 'Pitch Guide', null, { titleId: 'pitch-widget-title', i18nKey: 'widget.title.pitchGuide' }) +
             '<div style="text-align:center;padding:24px 16px;">' +
               '<div style="font-size:32px;margin-bottom:10px;opacity:0.6;">📡</div>' +
               '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">Weather data unavailable</div>' +
@@ -295,7 +295,8 @@
       var severityMeta = '<span class="w-meta" style="background:' + severityColor.bg + ';color:' + severityColor.text + ';border:1px solid ' + severityColor.border + ';">' + severityColor.icon + ' ' + severityLabel + '</span>';
       var h = window.BaseWidget.header('🏕️', 'Pitch Guide', null, {
         titleId: 'pitch-widget-title',
-        metaHtml: severityMeta
+        metaHtml: severityMeta,
+        i18nKey: 'widget.title.pitchGuide'
       });
 
       // Mini-preview: weather icon + severity + pitch type

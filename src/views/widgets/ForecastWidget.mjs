@@ -101,7 +101,7 @@
 
   // ── Empty state: NO location set ────────────────────────────
   var EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📅', 'Forecast', null, { titleId: 'forecast-widget-title' });
+    var h = window.BaseWidget.header('📅', 'Forecast', null, { titleId: 'forecast-widget-title', i18nKey: 'widget.title.forecast' });
     return '<style>' + FORECAST_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div class="fc-empty-body">' +
@@ -118,7 +118,7 @@
 
   // ── Populated template: renders UI structure, data filled later ──
   var POPULATED_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📅', 'Forecast', null, { titleId: 'forecast-widget-title' });
+    var h = window.BaseWidget.header('📅', 'Forecast', null, { titleId: 'forecast-widget-title', i18nKey: 'widget.title.forecast' });
 
     // Mini-preview: shown when widget is collapsed
     var miniPreview = '<div class="widget-mini-preview fc-mini-preview" id="fc-mini-preview">' +

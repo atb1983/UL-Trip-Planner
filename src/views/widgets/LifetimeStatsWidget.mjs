@@ -106,7 +106,7 @@
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('📊', 'Lifetime Telemetry',
       '<span data-bind="lifetime-stats-level" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);padding:2px 8px;border-radius:999px;font-size:9px;font-weight:800;">Scout</span>',
-      { titleId: 'lifetime-stats-widget-title' });
+      { titleId: 'lifetime-stats-widget-title', i18nKey: 'widget.title.lifetimeTelemetry' });
     return '<style>' + LIFETIME_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div style="margin:4px 0 8px;"><svg viewBox="0 0 360 40" style="width:100%;height:auto;display:block;"><path d="M 0,35 Q 90,25 180,10 T 360,5 L 360,40 L 0,40 Z" fill="rgba(6,182,212,0.12)" /><path d="M 0,35 Q 90,25 180,10 T 360,5" fill="none" stroke="#06b6d4" stroke-width="2" /></svg></div>' +

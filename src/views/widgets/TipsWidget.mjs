@@ -30,7 +30,8 @@
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('💡', 'Today\'s Tips', null,
       { titleId: 'tips-widget-title',
-        metaHtml: '<span class="w-meta" data-bind="tips-meta" style="color:#f59e0b;background:rgba(245,158,11,0.1);">3 Tips</span>' });
+        metaHtml: '<span class="w-meta" data-bind="tips-meta" style="color:#f59e0b;background:rgba(245,158,11,0.1);">3 Tips</span>',
+        i18nKey: 'widget.title.todaysTips' });
     return '<style>' + TIPS_CSS + '</style>' + window.BaseWidget.container(
       h + '<div class="tips-list" data-bind="tips-list" style="display:flex;flex-direction:column;gap:6px;">'+
         '<div class="tips-card" data-bind="tips-card-0" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;cursor:default;transition:all 0.15s;">'+

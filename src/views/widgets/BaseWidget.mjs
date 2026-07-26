@@ -34,24 +34,34 @@
    * Generate a standardized widget header (.w-h) with emoji, title, and
    * optional meta badge.
    * @param {string} emoji — icon/emoji for the w-emoji span
-   * @param {string} title — text for the w-title span
+   * @param {string} title — text for the w-title span (English fallback)
    * @param {string} [meta] — optional HTML for the w-meta badge
    * @param {object} [opts]
    * @param {string} [opts.titleId] — optional id for the w-title span
+   * @param {string} [opts.i18nKey] — i18n dict key for translating the title.
+   *   When provided, the title is looked up in window.i18nDict[i18nKey][locale]
+   *   and falls back to the `title` argument when no translation exists.
    * @param {string} [opts.extraClass] — optional extra class for .w-h
-   * @param {string} [opts.metaHtml] — raw HTML for meta area (bypasses .w-meta wrapping). Use when
-   *                            you need data-bind or custom styling on the meta span.
+   * @param {string} [opts.metaHtml] — raw HTML for meta area
    * @returns {string} HTML string
    */
   BaseWidget.header = function (emoji, title, meta, opts) {
     opts = opts || {};
+    // Auto-translate title via i18n dict when an i18nKey is provided.
+    var displayTitle = title;
+    if (opts.i18nKey && typeof window !== 'undefined' && window.i18nDict) {
+      try {
+        var locale = (window.localStorage && window.localStorage.getItem('td_locale')) || 'en';
+        var entry = window.i18nDict[opts.i18nKey];
+        if (entry && entry[locale]) displayTitle = entry[locale];
+      } catch (_) { /* keep English fallback */ }
+    }
     var cls = 'w-h' + (opts.extraClass ? ' ' + opts.extraClass : '');
     var titleId = opts.titleId ? ' id="' + opts.titleId + '"' : '';
     var html = '<div class="' + cls + '">' +
       '<span class="w-emoji" aria-hidden="true">' + emoji + '</span>' +
-      '<span class="w-title"' + titleId + '>' + title + '</span>';
+      '<span class="w-title"' + titleId + '>' + displayTitle + '</span>';
     if (opts.metaHtml) {
-      // Raw meta HTML (caller provides full <span class="w-meta" ...> tag)
       html += opts.metaHtml;
     } else if (meta != null && meta !== '') {
       html += '<span class="w-meta">' + meta + '</span>';

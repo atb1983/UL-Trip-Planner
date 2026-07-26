@@ -20,10 +20,11 @@
 
   var TEMPLATE =
     window.BaseWidget.container(
-      window.BaseWidget.header('🌡️', 'Weather Snapshot', null, {
-        titleId: 'wx-title',
-        metaHtml: '<span class="w-meta warning" id="ov-weather-badge" data-bind="ov-weather-badge">--</span>'
-      }) +
+window.BaseWidget.header('🌡️', 'Weather Snapshot', null, {
+  titleId: 'wx-title',
+  metaHtml: '<span class="w-meta warning" id="ov-weather-badge" data-bind="ov-weather-badge">--</span>',
+  i18nKey: 'widget.title.weatherSnapshot'
+}) +
       '<div class="widget-mini-preview" style="gap:10px;">' +
         '<span style="font-size:20px;" aria-hidden="true">🌡️</span>' +
         '<span data-bind="ov-wx-temp" style="font-family:Outfit,sans-serif;font-weight:850;font-size:18px;color:var(--text-primary,#f8fafc);">--</span>' +

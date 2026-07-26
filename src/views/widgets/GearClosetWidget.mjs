@@ -110,7 +110,7 @@
     // dynamic and can't be statically translated. applyI18n replaces data-i18n
     // from the dict, which would overwrite the live count with a static value.
     var metaHtml = '<span class="w-meta" data-bind="gc-count" style="' + badgeColor + '">' + countText + '</span>';
-    var h = window.BaseWidget.header('🎒', 'Gear Closet', null, { metaHtml: metaHtml });
+    var h = window.BaseWidget.header('🎒', 'Gear Closet', null, { metaHtml: metaHtml, i18nKey: 'widget.title.gearCloset' });
 
     var body = '';
 

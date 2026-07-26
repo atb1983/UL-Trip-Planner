@@ -338,7 +338,7 @@
     var html =
       '<style>' + INSP_CSS + '</style>' +
       window.BaseWidget.container(
-        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title' }) +
+        window.BaseWidget.header('✨', 'Inspiration', null, { titleId: 'insp-widget-title', i18nKey: 'widget.title.inspiration' }) +
         '<div class="insp-hero" id="insp-hero-root">' +
           visualHtml +
           '<div class="insp-content">' +

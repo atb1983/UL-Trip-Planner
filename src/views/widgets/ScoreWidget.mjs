@@ -22,7 +22,8 @@
   var TEMPLATE = (function () {
     var h = window.BaseWidget.header('🛡️', 'Trip Score', null, {
       titleId: 'score-title',
-      metaHtml: '<span class="w-meta" id="ov-scorecard-badge" data-bind="ov-scorecard-badge" style="background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>'
+      metaHtml: '<span class="w-meta" id="ov-scorecard-badge" data-bind="ov-scorecard-badge" style="background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>',
+      i18nKey: 'widget.title.tripScore'
     });
     return window.BaseWidget.container(
       h +
