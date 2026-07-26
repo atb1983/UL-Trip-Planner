@@ -244,6 +244,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.quickjump.developer':   'Developer',
     'preferences.upsell.tier.label':     'Current plan',
     'preferences.upsell.tier.globalLine': 'Basic: core planner. Pro: all plugins, smart alerts, and curated inspiration.',
+    'preferences.upsell.cta': '⚡ Upgrade to Pro',
     // Phase 148: floating Nearest-Astronomy-Event widget keys.
     'dashboard.astro.widget.title': 'NEXT SKY EVENT',
     'dashboard.astro.widget.empty': 'Quiet skies ahead — no major events detected.',
@@ -438,6 +439,18 @@ const TD_ATTR_BRIDGE_DICT = {
     // above. Calibrated against the existing `dashboard.*` es style +
     // the earlier Phase 53 catalog. Native-speaker signoff is the
     // standard precondition (see §17.4 Phase 53 Spanish review note).
+    // Phase 141 PR-N (Upsell): unified Pro upsell strip
+    'preferences.upsell.shared.ctaTitle': 'Desbloquea <span class="upsell-cta-plus">más</span> con Pro',
+    'preferences.upsell.shared.upgradeCta': '✨ Actualizar a Pro',
+    'preferences.upsell.cta': '⚡ Actualizar a Pro',
+    'preferences.upsell.plugins.title': '🧬 Plugins Pro que te estás perdiendo',
+    'preferences.upsell.plugins.body': 'Los plugins avanzados están disponibles solo en Pro. Actualiza para desbloquear todo tu flujo de trabajo.',
+    'preferences.upsell.notifications.title': '🔔 Alertas inteligentes que te estás perdiendo',
+    'preferences.upsell.notifications.body': 'Las alertas de ventanas de tormenta y correlaciones inteligentes son exclusivas de Pro. Mantente adelantado.',
+    'preferences.upsell.inspiration.title': '🚀 Inspiración para viajes que te estás perdiendo',
+    'preferences.upsell.inspiration.body': 'Lookbooks regionales curados y comodines estacionales — todo detrás de Pro.',
+    'preferences.upsell.tier.label': 'Plan actual',
+    'preferences.upsell.tier.globalLine': 'Básico: planificador principal. Pro: todos los plugins, alertas inteligentes e inspiración curada.',
     'onboarding.welcome.modalTitle.welcomeBack': 'BIENVENIDO DE NUEVO',
     'onboarding.welcome.modalTitle.fresh': 'BIENVENIDO A TRIP DIALED APP',
     'onboarding.welcomeBack.subtitle': 'Qué bueno verte de nuevo. Elige tu espacio de trabajo antes de empezar.',

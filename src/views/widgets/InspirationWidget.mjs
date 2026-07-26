@@ -34,8 +34,9 @@
     + '.insp-cta:hover{border-color:var(--palette-purple,#a78bfa);background:linear-gradient(135deg,rgba(167,139,250,0.4) 0%,rgba(6,182,212,0.30) 100%);transform:translateY(-1px)}';
 
   // ── Unsplash fallback pool — used when inspiration data has no photo ──
-  // Sourced from fixtures/unsplash-assets.json5 adventures array.
+  // Sourced from fixtures/unsplash-assets.json5 adventures + inspiration pools.
   var UNSPLASH_FALLBACK = [
+    // Adventure (8)
     'https://images.unsplash.com/photo-1505765050516-f72dcac9c60e?auto=format&fit=crop&w=800&q=80',
     'https://images.unsplash.com/photo-1472396961693-142e6e269027?auto=format&fit=crop&w=800&q=80',
     'https://images.unsplash.com/photo-1501555088652-021faa106b9b?auto=format&fit=crop&w=800&q=80',
@@ -44,6 +45,17 @@
     'https://images.unsplash.com/photo-1500964757637-c85e8a162699?auto=format&fit=crop&w=800&q=80',
     'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80',
     'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=800&q=80',
+    // Celestial — moon / star gazing / night sky (5)
+    'https://images.unsplash.com/photo-1536240478700-b869070f9279?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1532767153582-b1a0e6145009?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=800&q=80',
+    // Seasons — spring / summer / autumn / winter (4)
+    'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1507371341162-763b5e819408?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1483921020237-2ff51e8e4b22?auto=format&fit=crop&w=800&q=80',
   ];
 
   function _pickUnsplash() {
@@ -186,8 +198,8 @@
       }
     }
 
-    var imgUrl = choice.place ? (choice.place.img || choice.place.imageUrl) : '';
-    var emoji = choice.place ? (choice.place.emoji || '🏕️') : '🏕️';
+    // Priority: generator's choice.img → place.img → place.imageUrl → Unsplash fallback
+    var imgUrl = choice.img || (choice.place ? (choice.place.img || choice.place.imageUrl) : '');
 
     // Fallback to a random Unsplash adventure photo when no image from data
     var bgUrl = imgUrl || _pickUnsplash();
@@ -234,7 +246,7 @@
         fromToHtml +
         chipsHtml +
         '<button type="button" class="insp-cta" id="insp-widget-cta" aria-label="View trip inspiration details">' +
-          'Plan This Trip <span style="font-size:9px;">→</span>' +
+          (choice.travelLabel && choice.travelLabel.indexOf('Local') !== -1 ? 'Explore Nearby' : 'Plan This Trip') + ' <span style="font-size:9px;">→</span>' +
         '</button>' +
       '</div>';
 
