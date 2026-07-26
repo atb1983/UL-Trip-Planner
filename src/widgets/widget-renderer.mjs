@@ -76,7 +76,7 @@
       var catChipsHtml = categories.map(function (cat) {
         var active = cat.id === activeCat ? ' wg-cat-active' : '';
         return '<button type="button" class="wg-cat-chip' + active + '" data-cat="' + cat.id + '">'
-          + '<span style="font-size:13px;vertical-align:-1px">' + (CAT_ICONS[cat.id] || '\u25a6') + '</span> '
+          + '<span class="wg-cat-chip-ico">' + (CAT_ICONS[cat.id] || '\u25a6') + '</span> '
           + cat.label + '<span class="wg-cat-count">' + cat.count + '</span></button>';
       }).join('');
 
@@ -214,7 +214,7 @@
 
         return '<div class="wg-card wg-card-enter" data-widget-id="' + w.id + '" style="--card-accent:' + w.accent + '33;animation-delay:' + (i * 60) + 'ms" tabindex="0" role="button" aria-label="' + _escHtml(w.label) + ' widget" title="Click to preview \u2022 Toggle to show/hide">'
           + '<div class="wg-card-head">'
-          + '<div class="wg-card-icon" style="background:' + w.accent + '15;color:' + w.accent + '">' + w.icon + '</div>'
+          + '<div class="wg-card-icon" style="--card-accent:' + w.accent + '">' + w.icon + '</div>'
           + '<div class="wg-card-info">'
           + '<div class="wg-card-name">' + w.label + (typeLabel ? '<span class="wg-type-badge">' + typeLabel + '</span>' : '') + '</div>'
           + '<div class="wg-card-desc">' + _escHtml(w.desc) + '</div>'
@@ -240,21 +240,21 @@
 
       if (activeCat !== 'all') {
         return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
-          + '<th style="width:36px"></th>'
+          + '<th class="wg-th-icon"></th>'
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
           + '<th>Category</th>'
-          + '<th style="width:50px">On</th>'
+          + '<th class="wg-th-on">On</th>'
           + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table></div>';
       }
 
       if (groupBy === 'none') {
         return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
-          + '<th style="width:36px"></th>'
+          + '<th class="wg-th-icon"></th>'
           + '<th class="wg-sortable' + (sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
           + (showPluginCol ? '<th class="wg-sortable' + (sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
           + '<th class="wg-sortable' + (sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">Category<span class="wg-sort-arrow">' + catArrow + '</span></th>'
-          + '<th style="width:50px">On</th>'
+          + '<th class="wg-th-on">On</th>'
           + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table></div>';
       }
 

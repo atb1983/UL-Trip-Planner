@@ -131,12 +131,12 @@
   }
 
   /* ── Toolbar ──────────────────────────────────────────────────── */
-  /* Everything in the toolbar must be exactly 36px tall and perfectly
-     vertically centered. The search input can be tricky across browsers
-     so we use display:flex on its wrapper and explicit height on all items. */
+  /* All children stretch to the same height (dictated by the search
+     input). No fixed heights on children — the search input is the
+     height authority. */
   .wg-toolbar {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     gap: 8px;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -145,7 +145,6 @@
     padding: 0 0 14px;
     border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     margin-bottom: 14px;
-    min-height: 36px;
   }
 
   .wg-search-wrap {
@@ -154,6 +153,13 @@
     min-width: 180px;
     display: flex;
     align-items: center;
+  }
+
+  /* Force the search input to fill its wrapper height */
+  .wg-search-wrap input {
+    height: 100%;
+    margin: 0;
+    box-sizing: border-box;
   }
 
   .wg-search-icon {
@@ -210,12 +216,10 @@
     gap: 8px;
     flex-shrink: 0;
     white-space: nowrap;
-    align-items: center;
-    height: 36px;
+    align-items: stretch;
   }
 
   .wg-btn {
-    height: 36px;
     padding: 0 14px;
     border-radius: var(--radius-sm, 8px);
     font-size: 11px;
@@ -269,19 +273,17 @@
   /* Segmented controls for view mode and group-by */
   .wg-segmented {
     display: inline-flex;
+    align-items: stretch;
     background: rgba(255, 255, 255, 0.05);
     padding: 3px;
     border-radius: var(--radius-sm, 8px);
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     gap: 2px;
     flex-shrink: 0;
-    align-self: center;
-    height: 42px;
     box-sizing: border-box;
   }
 
   .wg-seg-item {
-    height: 36px;
     padding: 0 14px;
     border-radius: 6px;
     border: none;
@@ -637,7 +639,20 @@
     justify-content: center;
     font-size: 22px;
     flex-shrink: 0;
+    /* C3: accent-driven via custom property; 15% tint via color-mix */
+    color: var(--card-accent, var(--text-secondary, #94a3b8));
+    background: color-mix(in srgb, var(--card-accent, #94a3b8) 15%, transparent);
   }
+
+  /* Category chip icon */
+  .wg-cat-chip-ico {
+    font-size: 13px;
+    vertical-align: -1px;
+  }
+
+  /* Table column widths (extracted from inline styles) */
+  .wg-th-icon { width: 36px; }
+  .wg-th-on { width: 50px; }
 
   .wg-card-info {
     flex: 1;
@@ -671,6 +686,9 @@
     cursor: pointer;
     outline: none;
     transition: background-color 0.25s, border-color 0.25s, opacity 0.2s, filter 0.2s;
+    /* M2: visual divider between card info and toggle area */
+    border-left-width: 2px;
+    border-left-color: rgba(255, 255, 255, 0.08);
   }
 
   .wg-card-toggle:hover {
@@ -1265,6 +1283,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-height: 120px;
   }
 
   .wg-preview-modal-desc {
@@ -1293,6 +1312,49 @@
 
   .wg-preview-slot {
     min-height: 60px;
+  }
+
+  /* ── Preview loading spinner ─────────────────────────────────── */
+  .wg-pv-spinner {
+    width: 24px;
+    height: 24px;
+    border: 3px solid rgba(255, 255, 255, 0.1);
+    border-top-color: var(--accent, #06b6d4);
+    border-radius: 50%;
+    animation: wg-spin 0.7s linear infinite;
+    margin: 0 auto 12px;
+  }
+
+  .wg-pv-loading {
+    text-align: center;
+    padding: 32px 0;
+  }
+
+  .wg-pv-loading-text {
+    font-size: 11px;
+    color: var(--text-tertiary, #64748b);
+    text-align: center;
+  }
+
+  .wg-pv-empty-text {
+    padding: 24px;
+    text-align: center;
+    color: var(--text-tertiary, #64748b);
+    font-size: 12px;
+  }
+
+  /* Icon backgrounds driven by CSS custom property — no hardcoded hex */
+  .wp-item-icon {
+    background: var(--icon-bg, rgba(255, 255, 255, 0.08));
+  }
+
+  .wp-item-icon--lg {
+    background: var(--icon-bg, rgba(255, 255, 255, 0.08));
+  }
+
+  /* Full-gallery open button icon */
+  .wg-panel-full-icon {
+    font-size: 15px;
   }
 
   /* ── Preview view-size toggle ──────────────────────────────── */
@@ -1509,10 +1571,10 @@
           + '<div class="wg-preview-modal-meta" id="wg-pv-modal-meta"></div>'
           + '</div>'
           + '</div>'
-          + '<div class="wg-preview-modal-body" id="wg-pv-modal-body" style="min-height:120px;">'
-          + '<div class="wg-pv-loading" id="wg-pv-loading" style="display:none;text-align:center;padding:32px 0;">'
-          + '<div class="wg-pv-spinner" style="width:24px;height:24px;border:3px solid rgba(255,255,255,0.1);border-top-color:var(--accent,#06b6d4);border-radius:50%;animation:wg-spin 0.7s linear infinite;margin:0 auto 12px;"></div>'
-          + '<div style="font-size:11px;color:var(--text-tertiary,#64748b);">Loading widget…</div>'
+          + '<div class="wg-preview-modal-body" id="wg-pv-modal-body">'
+          + '<div class="wg-pv-loading" id="wg-pv-loading" style="display:none;">'
+          + '<div class="wg-pv-spinner"></div>'
+          + '<div class="wg-pv-loading-text">Loading widget…</div>'
           + '</div>'
           + '<div class="wg-preview-dashboard-grid" id="wg-pv-grid" style="display:none;"></div>'
           + '<div class="wg-pv-full-grid" id="wg-pv-full-grid"></div>'
@@ -1670,15 +1732,15 @@
 
       if (typeof mountFn === 'function') {
         try {
-          fullGrid.innerHTML = '<div style="min-height:100px;"></div>';
+          fullGrid.innerHTML = '<div class="wg-pv-empty-text"></div>';
           mountFn(fullGrid.firstChild, { locale: typeof window.detectLocale === 'function' ? window.detectLocale() : 'en' });
           _previewFullWidgetName = fullName;
           fullGrid.classList.add('active');
         } catch (err) {
-          fullGrid.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary,#64748b);font-size:12px;">⚠ Full widget render failed</div>';
+          fullGrid.innerHTML = '<div class="wg-pv-empty-text">⚠ Full widget render failed</div>';
         }
       } else {
-        fullGrid.innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-tertiary,#64748b);font-size:12px;">Full version not available</div>';
+        fullGrid.innerHTML = '<div class="wg-pv-empty-text">Full version not available</div>';
       }
     }
 
