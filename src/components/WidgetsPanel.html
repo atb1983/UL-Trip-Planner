@@ -101,6 +101,12 @@
     border-top: 1px solid rgba(255, 255, 255, 0.06);
   }
 
+  .wg-hero-actions {
+    display: flex;
+    gap: 8px;
+    padding-top: 10px;
+  }
+
   .wg-hero-stat {
     display: inline-flex;
     align-items: center;
@@ -1544,6 +1550,10 @@
         + '<span class="wg-hero-stat"><span class="wg-hero-stat-value">' + categories.length + '</span> categories</span>'
         + '<span class="wg-hero-stat"><span class="wg-hero-stat-value">' + visibleCount + '</span> shown</span>'
         + '</div>'
+        + '<div class="wg-hero-actions">'
+        + '<button type="button" class="wg-btn wg-btn-primary" id="wg-select-all" title="Show all widgets on the dashboard">☑ Select All</button>'
+        + '<button type="button" class="wg-btn wg-btn-danger" id="wg-unselect-all" title="Hide all widgets from the dashboard">☐ Unselect All</button>'
+        + '</div>'
         + '</div>'
         // ── Toolbar ──
         + '<div class="wg-toolbar">'
@@ -1577,10 +1587,6 @@
       // ── Footer ──
         + '<div class="wg-footer">'
         + '<span class="wg-count" id="wg-count">' + visibleCount + ' / ' + WIDGETS.length + ' visible</span>'
-        + '<div style="display:flex;gap:8px;flex-shrink:0;">'
-        + '<button type="button" class="wg-btn" id="wg-select-all" title="Show all widgets on the dashboard">☑ Select All</button>'
-        + '<button type="button" class="wg-btn wg-btn-danger" id="wg-unselect-all" title="Hide all widgets from the dashboard">☐ Unselect All</button>'
-        + '</div>'
         + '<span class="wg-save-badge" id="wg-save-badge">✓ Saved</span>'
         + '</div>'
          + '</div>';
