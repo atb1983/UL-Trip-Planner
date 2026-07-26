@@ -13,7 +13,7 @@
  *      - TripHistoryWidget   (consolidates Recent Activity + Last Adventure)
  *      - TipsWidget          (onboarding cards)
  *      - SponsorWidget       (support card)
- *      - TripPrepWidget / TripQuickWidget (active-trip state)
+ *      - TripPrepWidget (active-trip state)
  *
  * Widget SRP: each widget is its own file (SRP + OCP per roadmap line
  * 223-228). Adding a widget = drop a new .mjs file + 1-line call
@@ -333,7 +333,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-2" data-widget-cat="planning" data-widget-tint="amber"></div>
       <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
       <div id="slot-trip-prep" data-widget="TripPrep" class="grid-span-1" data-widget-cat="planning" data-widget-tint="indigo"></div>
-      <div id="slot-trip-quick" data-widget="TripQuick" class="grid-span-1" data-widget-cat="planning" data-widget-tint="emerald"></div>
+
       <div id="slot-history" data-widget="TripHistory" class="grid-span-1" data-widget-cat="trips" data-widget-tint="slate"></div>
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-checklist" data-widget="GearChecklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
@@ -366,12 +366,12 @@ var WIDGET_GRID_TEMPLATE = `
 `;
 
 // Canonical widget slot IDs in display priority order.
-var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
+var DW_ALL_SLOTS = ['slot-conditions', 'slot-forecast', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet',  'slot-insights', 'slot-score',
   'slot-mission-tips',
-  'slot-trip-prep', 'slot-trip-quick',
+  'slot-trip-prep',
   'slot-pitch',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-support', 'slot-sponsor',
   'slot-achievements', 'slot-map', 'slot-user-location', 'slot-near-events'];
@@ -381,6 +381,7 @@ var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 's
 // omitted because they are always-on.
 var WIDGET_PLUGIN_MAP = {
   'slot-conditions': 'weather',
+  'slot-forecast': 'weather',
   'slot-skyline': 'sky',
   'slot-last-adventure': 'lastAdventure',
   'slot-stats': 'lifetime',
@@ -401,6 +402,7 @@ var WIDGET_PLUGIN_MAP = {
 // Built by reversing WIDGET_PLUGIN_MAP slot IDs into their display names.
 var WIDGET_NAME_TO_PLUGIN = {
   'Conditions': 'weather',
+  'Forecast': 'weather',
   'Skyline': 'sky',
   'LastAdventure': 'lastAdventure',
   'LifetimeStats': 'lifetime',
@@ -424,13 +426,14 @@ var WIDGET_NAME_TO_PLUGIN = {
 // and globalArrangeDashboardWidgets.
 var WIDGET_NAME_TO_SLOTID = {
   'Conditions': 'slot-conditions',
+  'Forecast': 'slot-forecast',
   'Skyline': 'slot-skyline',
   'LastAdventure': 'slot-last-adventure',
   'LifetimeStats': 'slot-stats',
   'Inspiration': 'slot-inspiration',
   'Tips': 'slot-tips',
   'TripPrep': 'slot-trip-prep',
-  'TripQuick': 'slot-trip-quick',
+
   'TripHistory': 'slot-history',
   'LunarPhase': 'slot-lunar-phase',
   'GearChecklist': 'slot-gear-checklist',

@@ -2336,6 +2336,70 @@ try {
       globalThis.reverseGeocode = reverseGeocode;
     }
 
+    // validateLocation — allowlisted in server/rpc-schemas.js (line 62).
+    // Takes a location name string, delegates to reverseGeocode for resolution.
+    // Returns { success, name, lat, lon } when found, { success: false } when not.
+    if (typeof context.validateLocation !== 'function') {
+      const validateLocation = async (name) => {
+        console.log('[VALOC-SERVER] validateLocation RPC called, input:', name);
+        if (!name || typeof name !== 'string' || name.trim().length < 1) {
+          return { success: false, error: 'No location name provided' };
+        }
+        const trimmed = name.trim();
+        try {
+          // Try reverseGeocode with the name as a hint
+          const geoResult = await context.reverseGeocode({ name: trimmed });
+          if (geoResult && geoResult.name && geoResult.name !== 'Unknown location') {
+            console.log('[VALOC-SERVER] resolved to:', geoResult.name);
+            return {
+              success: true,
+              name: geoResult.name,
+              lat: geoResult.lat || null,
+              lon: geoResult.lon || null,
+              valid: true
+            };
+          }
+          // Try the weather service geocoder directly
+          try {
+            const weatherService = context.ServiceRegistry ? context.ServiceRegistry.getWeatherService() : null;
+            if (weatherService) {
+              const provider = weatherService.getProvider();
+              if (provider && typeof provider.geocode === 'function') {
+                const coords = await provider.geocode(trimmed);
+                if (coords && coords.lat && coords.lon) {
+                  console.log('[VALOC-SERVER] weather provider geocode resolved:', coords);
+                  const reverseName = await context.reverseGeocode({ lat: coords.lat, lon: coords.lon });
+                  return {
+                    success: true,
+                    name: (reverseName && reverseName.name) || trimmed,
+                    lat: coords.lat,
+                    lon: coords.lon,
+                    valid: true
+                  };
+                }
+              }
+            }
+          } catch (geoErr) {
+            console.warn('[VALOC-SERVER] weather provider geocode threw:', geoErr.message || geoErr);
+          }
+          // Fallback: echo the name as valid (optimistic)
+          return {
+            success: true,
+            name: trimmed,
+            lat: null,
+            lon: null,
+            valid: true,
+            note: 'Name accepted but coordinates not resolved (optimistic fallback)'
+          };
+        } catch (e) {
+          console.warn('[VALOC-SERVER] validateLocation failed:', e.message || e);
+          return { success: false, error: 'Location validation failed' };
+        }
+      };
+      context.validateLocation = validateLocation;
+      globalThis.validateLocation = validateLocation;
+    }
+
     // 3) getLastMissionState — allowlisted in server/rpc-schemas.js
     //    (called by the dashboard on first load to decide what to show).
     //    The original returned a { params, result } shape sourced from
@@ -2699,6 +2763,8 @@ try {
       context.getCurrentWeather = getCurrentWeather;
       globalThis.getCurrentWeather = getCurrentWeather;
     }
+
+
 
     // 7) showLunarPhaseDialog — Phase 16: converted from the Phase-14
     //    safety-net stub to a real server-side implementation, mirroring

@@ -23,7 +23,7 @@
   var SPONSOR_CSS = ''
     + '.sp-carousel{position:relative}'
     + '.sp-hero-card{position:relative;width:100%;box-sizing:border-box;border-radius:12px;padding:20px 16px 24px 16px;display:flex;flex-direction:column;align-items:center;text-align:center;min-height:180px;overflow:hidden}'
-    + '.sp-hero-visual{position:relative;margin-bottom:10px;transition:opacity 0.18s ease}'
+    + '.sp-hero-visual{position:relative;margin-bottom:10px;transition:opacity 0.18s ease;width:100%}'
     + '.sp-hero-emoji{font-size:36px;display:block;line-height:1.1}'
     + '.sp-hero-info{transition:opacity 0.18s ease}'
     + '.sp-sponsored-pill{display:inline-block;margin-top:4px;font-size:8px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#f1c40f;background:rgba(241,196,15,0.15);border:1px solid rgba(241,196,15,0.30);padding:2px 8px;border-radius:999px}'

@@ -700,6 +700,12 @@
     letter-spacing: 1px;
     cursor: pointer;
     width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* Override the global width:100% for flex-friendly buttons */
+  button.td-qa-btn {
+    width: auto;
   }
 
   /* ── Canonical "Open Full" panel button ──────────────────────────────

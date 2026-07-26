@@ -77,12 +77,6 @@
     desc: 'Pre-trip checklist, packing summary, and route overview.'
   });
 
-  WR.registerMeta('TripQuick', {
-    label: 'Trip Quick', icon: '⚡', accent: '#059669',
-    category: 'activity', type: 'grid',
-    desc: 'One-tap actions: plan, navigate, log — always at hand.'
-  });
-
   WR.registerMeta('FavouritesRotor', {
     label: 'Favourites Rotor', icon: '⭐', accent: '#06b6d4',
     category: 'activity', type: 'grid',
@@ -176,6 +170,7 @@
     category: 'activity', type: 'grid',
     desc: 'Sunrise/sunset timeline and golden-hour windows for your location.'
   });
+
 
   WR.registerMeta('Forecast', {
     label: 'Weather Window', icon: '🌤️', accent: '#3b82f6',

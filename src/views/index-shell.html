@@ -1196,13 +1196,6 @@
      TripLogsRepository is unavailable (test sandbox, pre-auth). */
   <?!= include('src/repositories/UserStatsRepository.mjs'); ?>
   <?!= include('src/repositories/AchievementRepository.mjs'); ?>
-  /* P4.4 PR-N: ClimateTrendsRepository — 8-year climate-trend delta estimator.
-     IIFE attaches to window.ClimateTrendsRepository at module init. Loaded
-     BEFORE ActiveTripView.mjs so atHydrateTrendsCard finds the repo at
-     mount time. Falls back to deterministic synthesis when the repo is
-     unavailable (test sandbox, pre-auth). */
-  <?!= include('src/repositories/ClimateTrendsRepository.mjs'); ?>
-
   /* P2.1 closeout: DashboardView orchestrator + 3 widget .mjs files. All
        use the window-attached pattern (no ESM import/export) so they're
        safe inside this classic <script> block. Order matters: the widget
@@ -1230,22 +1223,21 @@
     <?!= include('src/views/widgets/TipsWidget.mjs'); ?>
     <?!= include('src/views/widgets/TipsFullWidget.mjs'); ?>
      <?!= include('src/views/widgets/TripPrepWidget.mjs'); ?>
-     <?!= include('src/views/widgets/TripQuickWidget.mjs'); ?>
+
      <?!= include('src/views/widgets/TripHistoryWidget.mjs'); ?>
      <?!= include('src/views/widgets/UserLocationWidget.mjs'); ?>
     <?!= include('src/views/widgets/LunarPhaseWidget.mjs'); ?>
     <?!= include('src/views/widgets/GearChecklistWidget.mjs'); ?>
-    <?!= include('src/views/widgets/GearClosetWidget.mjs'); ?>
-    <?!= include('src/views/widgets/MissionTipsWidget.mjs'); ?>
+    <?!= include('src/views/widgets/GearClosetWidget.mjs'); ?>     <?!= include('src/views/widgets/MissionTipsWidget.mjs'); ?>
     <?!= include('src/views/widgets/MissionTipsFullWidget.mjs'); ?>
     <?!= include('src/views/widgets/PitchWidget.mjs'); ?>
     <?!= include('src/views/widgets/FavouritesRotorWidget.mjs'); ?>
     <?!= include('src/views/widgets/DiscoveryRotorWidget.mjs'); ?>
     <?!= include('src/views/widgets/SponsorWidget.mjs'); ?>
     <?!= include('src/views/widgets/SupportWidget.mjs'); ?>
-    <?!= include('src/views/widgets/AchievementsWidget.mjs'); ?>
-    <?!= include('src/views/widgets/MapWidget.mjs'); ?>
-    <?!= include('src/views/widgets/MapWidget.mjs'); ?>
+    <?!= include('src/views/widgets/AchievementsWidget.mjs'); ?>      <?!= include('src/views/widgets/MapWidget.mjs'); ?>
+      <?!= include('src/views/widgets/NearEventsWidget.mjs'); ?>
+      <?!= include('src/views/widgets/MapWidget.mjs'); ?>
     <?!= include('src/views/widgets/InsightsWidget.mjs'); ?>
     <?!= include('src/views/widgets/ScoreWidget.mjs'); ?>
     <?!= include('src/views/widgets/TodayWidget.mjs'); ?>

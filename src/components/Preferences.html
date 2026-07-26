@@ -298,6 +298,14 @@
         if (inline && typeof window.globalSyncPreferencesSubnav === 'function') {
           window.globalSyncPreferencesSubnav(true);
         }
+        // Wire tier buttons + load content on the new DOM so the
+        // user isn't left with a broken interface after the upsell.
+        if (typeof window.globalWirePrefTierSwitcher === 'function') {
+          window.globalWirePrefTierSwitcher();
+        }
+        if (typeof window.globalLoadPreferencesContent === 'function') {
+          window.globalLoadPreferencesContent();
+        }
       }
       if (window.globalShowToast) {
         var tt2 = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
@@ -579,7 +587,6 @@
   // /api/auth/api-keys on every save.
   function renderApiKeysPanel(userApiKeys) {
     const keys = userApiKeys || {};
-    const currentSettingsUnit = (typeof Storage !== 'undefined' && Storage?.agm?.getWeightUnit?.() || 'g') !== 'oz' ? 'g' : 'oz';
     function isPluginEnabled(id) {
       return typeof localStorage !== 'undefined' && localStorage.getItem('plugin_' + id) !== 'false';
     }
@@ -593,7 +600,14 @@
         <header>
           <h3 data-i18n="preferences.apikeys.title" style="margin: 0; color: #06b6d4; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;">🔑 API KEYS</h3>
         </header>
-        <div data-i18n="preferences.apikeys.desc" style="font-size: 11px; color: #888; line-height: 1.5;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension. Each key only needs to be entered once.</div>
+        <div style="margin-bottom: 12px;">
+          <div data-i18n="preferences.apikeys.desc" style="font-size: 11px; color: #888; line-height: 1.5; margin-bottom: 8px;">Paste API keys directly inside this dialog. They are stored encrypted per user and applied to every dependent extension. Each key only needs to be entered once.</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); font-size: 9px; font-weight: 600; color: var(--text-tertiary, #64748b);">🔒 Encrypted at rest</span>
+            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); font-size: 9px; font-weight: 600; color: var(--text-tertiary, #64748b);">🔗 Auto-applied to all plugins</span>
+            <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); font-size: 9px; font-weight: 600; color: var(--text-tertiary, #64748b);">💾 Enter once, used everywhere</span>
+          </div>
+        </div>
         <div class="pref-api-key-grid">
           ${visibleKeys.map(info => renderApiKeyCard(info, keys[info.keyName] || '')).join('')}
         </div>
@@ -613,18 +627,31 @@
       : validationMessage(info, currentValue || '');
     const inactiveLabel = hasKey ? '' : 'preferences.apiKey.inactive';
     return `
-      <div class="pref-card ${hasKey ? 'pref-card-active' : 'pref-card-inactive'}" data-api-key-card="${info.keyName}" style="position: relative; display: flex; flex-direction: column; padding: 12px; border-radius: 12px; transition: all 0.3s ease; min-height: auto; background: rgba(255, 255, 255, 0.02); border: 1px solid ${hasKey ? 'rgba(0, 242, 254, 0.25)' : 'rgba(255, 255, 255, 0.05)'}; box-shadow: ${hasKey ? '0 0 16px rgba(0, 242, 254, 0.06)' : 'none'};">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; width: 100%;">
-          <div style="font-size: 13px; font-weight: 700; color: #fff;">${info.displayName} <span data-i18n="preferences.apiKey.verified" style="font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 600;">API Key</span></div>
-          <div class="pref-card-status-badge" style="position: absolute; top: 12px; right: 12px;">
+      <div class="pref-card ${hasKey ? 'pref-card-active' : 'pref-card-inactive'}" data-api-key-card="${info.keyName}"
+        style="display: flex; flex-direction: column; padding: 12px; border-radius: 12px; transition: all 0.3s ease; min-height: auto;
+          background: rgba(255, 255, 255, 0.02);
+          border: 1px solid ${hasKey ? 'rgba(0, 242, 254, 0.25)' : 'rgba(255, 255, 255, 0.05)'};
+          box-shadow: ${hasKey ? '0 0 16px rgba(0, 242, 254, 0.06)' : 'none'};">
+        <!-- ── Header row: icon + title + status badge ── -->
+        <div style="display: flex; align-items: center; gap: 8px; width: 100%;">
+          <span aria-hidden="true" style="font-size: 16px; flex-shrink: 0;">${info.icon}</span>
+          <div style="flex: 1; min-width: 0;">
+            <div style="font-size: 13px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px;">
+              ${info.displayName}
+              <span data-i18n="preferences.apiKey.verified" style="font-size: 9px; color: var(--text-tertiary, #64748b); font-weight: 600;">API Key</span>
+            </div>
+          </div>
+          <!-- Status badge (flex item, not absolute) -->
+          <div style="flex-shrink: 0;">
             ${hasKey
-        ? `<div style="width: 16px; height: 16px; border-radius: 50%; background: #10b981; color: #0b1021; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900;">✓</div>`
-        : `<div style="width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);"></div>`
+        ? `<div style="width: 18px; height: 18px; border-radius: 50%; background: #10b981; color: #0b1021; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900;" title="Key saved">✓</div>`
+        : `<div style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25);" title="No key saved"></div>`
       }
           </div>
         </div>
 
-        <div class="pref-card-input-group" style="${hasKey ? 'display: flex;' : 'display: none;'} gap: 4px; align-items: center; margin-top: 6px; width: 100%;">
+        <!-- ── Input group — always visible ── -->
+        <div class="pref-card-input-group" style="display: flex; gap: 4px; align-items: center; margin-top: 6px; width: 100%;">
           <div style="flex: 1; display: flex; align-items: center; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 4px 8px; transition: border-color 0.2s; position: relative;">
             <input type="password" data-api-key-input="${info.keyName}" data-current-value="${currentValue || ''}" placeholder="${maskedTail}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${info.displayName} API key"
               style="flex: 1; border: none; background: transparent; outline: none; color: #fff; font-size: 11px; font-family: monospace; padding: 0; margin: 0;" />
@@ -633,19 +660,25 @@
           <button type="button" data-copy-key="${info.keyName}" data-i18n-title="preferences.apiKey.copy" title="Copy API Key" class="pref-btn--ghost" style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 6px; color: #94a3b8; font-size: 12px; flex-shrink: 0;">
             📋
           </button>
+          <!-- Get API key CTA — always visible, opens sign-up page -->
+          <a href="${info.signUpUrl}" target="_blank" rel="noopener noreferrer"
+            title="Get your ${info.displayName} API key"
+            style="display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 6px; background: rgba(6,182,212,0.12); border: 1px solid rgba(6,182,212,0.3); color: #67e8f9; font-size: 10px; font-weight: 700; text-decoration: none; white-space: nowrap; flex-shrink: 0; cursor: pointer; transition: background 0.15s, border-color 0.15s;">
+            + Get key
+          </a>
         </div>
 
-        <div class="pref-card-bottom-row" style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px; width: 100%;">
-          <div class="pref-card-status-left">
-            ${hasKey ? '' : '<div class="pref-card-inactive-pill" data-i18n="' + inactiveLabel + '" style="display: inline-block; background: rgba(255,255,255,0.06); color: #94a3b8; padding: 2px 6px; border-radius: 8px; font-size: 8px; font-weight: 700;">Inactive</div>'}
+        <!-- ── Bottom row: status + actions ── -->
+        <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; width: 100%; min-height: 20px;">
+          <div style="flex: 1; min-width: 0;">
+            ${hasKey ? '' : '<span class="pref-card-inactive-pill" data-i18n="' + inactiveLabel + '" style="background: rgba(255,255,255,0.06); color: #94a3b8; padding: 2px 6px; border-radius: 8px; font-size: 8px; font-weight: 700; white-space: nowrap;">Inactive</span>'}
           </div>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <button type="button" data-test-key="${info.keyName}" data-i18n="preferences.apiKey.verifyKey" style="${hasKey ? 'display: inline-flex;' : 'display: none;'} background: transparent; border: none; color: #06b6d4; cursor: pointer; font-size: 10px; font-weight: 700; padding: 0; text-decoration: none; align-items: center; gap: 2px;">
-              Verify Key
-            </button>
-            <span data-api-validation="${info.keyName}" data-api-validation-tone="${initialMsg.tone}" style="${VALIDATION_TONE_CSS[initialMsg.tone]}; font-size: 9px; white-space: nowrap;">${initialMsg.text}</span>
-            <div data-api-test-feedback="${info.keyName}" style="font-weight: 700; font-size: 10px; white-space: nowrap; display: none;"></div>
-          </div>
+          <button type="button" data-test-key="${info.keyName}" data-i18n="preferences.apiKey.verifyKey"
+            style="background: transparent; border: none; color: ${hasKey ? '#06b6d4' : 'rgba(148,163,184,0.35)'}; cursor: ${hasKey ? 'pointer' : 'default'}; font-size: 10px; font-weight: 700; padding: 2px 4px; text-decoration: none; display: inline-flex; align-items: center; gap: 2px;${hasKey ? '' : ' pointer-events: none;'}">
+            Verify Key
+          </button>
+          <span data-api-validation="${info.keyName}" data-api-validation-tone="${initialMsg.tone}" style="${VALIDATION_TONE_CSS[initialMsg.tone]}; font-size: 10px; max-width: 140px; overflow-wrap: break-word;">${initialMsg.text}</span>
+          <div data-api-test-feedback="${info.keyName}" style="font-weight: 700; font-size: 10px; white-space: nowrap; display: none;"></div>
         </div>
       </div>
     `;
@@ -1029,9 +1062,32 @@
         });
         btn.addEventListener('click', () => {
           const newTier = btn.getAttribute('data-set-tier');
+          // No-op if already on this tier (avoids a needless soft refresh).
+          if (btn.getAttribute('data-tier-active') === '1') return;
+
           if (typeof window.globalSetUserTierPersist === 'function') {
             window.globalSetUserTierPersist(newTier);
           }
+          // Phase 13.7+: Immediately update all visible Pro-tier plugin
+          // toggle switches on the current DOM so the user gets instant
+          // visual feedback — even before the soft refresh completes.
+          // For Basic switch: force all Pro plugin toggles OFF + disabled.
+          // For Pro switch: restore plugin toggles (remove disabled).
+          var prefRoot = document.querySelector('[data-pref-root]');
+          if (prefRoot) {
+            prefRoot.querySelectorAll('button[data-plugin-id]').forEach(function (sw) {
+              var ptier = sw.getAttribute('data-plugin-tier');
+              if (newTier === 'basic' && ptier === 'pro') {
+                sw.setAttribute('aria-checked', 'false');
+                sw.setAttribute('disabled', '');
+              } else if (newTier === 'pro') {
+                // Remove disabled from ALL switches that were tier-locked,
+                // then let the soft refresh resolve the final state.
+                sw.removeAttribute('disabled');
+              }
+            });
+          }
+
           // Toast feedback so the user gets immediate confirmation
           // that the tier switch was applied (server sync is best-effort,
           // but the localStorage + UI update is synchronous).
@@ -1344,18 +1400,63 @@
     // Count helper
     function _cnt(arr) { return (arr && arr.length) || 0; }
 
-    // Surface row builder: icon + label + count
-    function _surfRow(icon, label, items) {
+    // Resolve the real app icon for a surface item based on its type and content.
+    function _resolveItemIcon(it, type) {
+      // Widgets: look up from the widget catalogue by slot id.
+      if (type === 'widget' && it.slot) {
+        var wc = (typeof window.__WIDGETS_CATALOGUE !== 'undefined') ? window.__WIDGETS_CATALOGUE : [];
+        for (var wi = 0; wi < wc.length; wi++) {
+          if (wc[wi].id === it.slot && wc[wi].icon) return wc[wi].icon;
+        }
+      }
+      // Sidebar, active-trip, inspector: look up from the rail tab icon map.
+      if ((type === 'sidebar' || type === 'active' || type === 'inspector') && (it.tab || it.panel || it.panelId)) {
+        var key = it.tab || it.panel || it.panelId;
+        var iconMap = (typeof window._ICON_FOR_TAB !== 'undefined') ? window._ICON_FOR_TAB : {};
+        if (iconMap[key]) return iconMap[key];
+      }
+      // Badges: use the app's plugin-level icon map.
+      if (type === 'badge') {
+        var plIcons = (typeof window.__WIDGET_PLUGIN_ICONS !== 'undefined') ? window.__WIDGET_PLUGIN_ICONS : {};
+        if (plIcons[it.id]) return plIcons[it.id];
+      }
+      // Fall back to the surface-type icon (passed as `icon` param).
+      return '';
+    }
+
+    // Resolve a human-readable label for a surface item.
+    function _resolveItemLabel(it, type) {
+      if (it.label) return it.label;
+      if (type === 'widget' && it.slot) {
+        // Try to get the widget's friendly label from the catalogue.
+        var wc = (typeof window.__WIDGETS_CATALOGUE !== 'undefined') ? window.__WIDGETS_CATALOGUE : [];
+        for (var wi = 0; wi < wc.length; wi++) {
+          if (wc[wi].id === it.slot && wc[wi].label) return wc[wi].label;
+        }
+      }
+      if (it.dataPanelName) return it.dataPanelName;
+      if (it.panel) return it.panel;
+      if (it.tab) return it.tab;
+      if (it.panelId) return it.panelId;
+      if (it.id) return it.id;
+      return it.slot || '';
+    }
+
+    // Surface row builder: type icon + label + count, each item showing its real icon + label.
+    function _surfRow(typeIcon, label, items, type) {
       var n = _cnt(items);
       if (!n) return '';
       var list = items.slice(0, 6).map(function (it) {
-        return '<span style="font-size:10px;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;gap:3px;background:rgba(255,255,255,0.03);padding:2px 6px;border-radius:4px;">'
-          + (it.slot || it.tab || it.panelId || it.id || '') + '</span>';
+        var itemIcon = _resolveItemIcon(it, type);
+        var itemLabel = _resolveItemLabel(it, type);
+        var iconHtml = itemIcon ? '<span style="margin-right:2px;font-size:10px;">' + itemIcon + '</span>' : '';
+        return '<span style="font-size:10px;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;gap:2px;background:rgba(255,255,255,0.03);padding:2px 6px;border-radius:4px;">'
+          + iconHtml + (itemLabel || '') + '</span>';
       }).join(' ');
       var more = '';
       if (n > 6) more = ' <span style="font-size:9px;color:var(--text-tertiary,#64748b);">+' + (n - 6) + ' more</span>';
       return '<div style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.04);">'
-        + '<span style="font-size:14px;flex-shrink:0;width:20px;text-align:center;">' + icon + '</span>'
+        + '<span style="font-size:14px;flex-shrink:0;width:20px;text-align:center;">' + typeIcon + '</span>'
         + '<div style="flex:1;min-width:0;">'
         + '<div style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:2px;">' + label + ' <span style="font-family:Outfit,sans-serif;font-weight:800;font-size:10px;color:var(--accent,#06b6d4);">' + n + '</span></div>'
         + '<div style="display:flex;flex-wrap:wrap;gap:4px;">' + list + more + '</div>'
@@ -1368,12 +1469,12 @@
       + '<span style="display:inline-block;padding:3px 10px;border-radius:6px;font-size:9px;font-weight:800;background:' + tierColor + '1a;color:' + tierColor + ';border:1px solid ' + tierColor + '33;">' + tierLabel + '</span>'
       + '</div>'
       + '<p style="font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.5;margin:0 0 12px 0;">' + (p.desc || '') + '</p>'
-      + _surfRow('🧩', 'Widgets', s.widget)
-      + _surfRow('📌', 'Sidebar Buttons', s.sidebar)
-      + _surfRow('🔔', 'Topbar Badges', s.badge)
-      + _surfRow('📍', 'Active Trip Panels', s.active)
-      + _surfRow('🔍', 'Inspector Panels', s.inspector)
-      + _surfRow('✏️', 'Trip Designer Slots', s.designer);
+      + _surfRow('🧩', 'Widgets', s.widget, 'widget')
+      + _surfRow('📌', 'Sidebar Buttons', s.sidebar, 'sidebar')
+      + _surfRow('🔔', 'Topbar Badges', s.badge, 'badge')
+      + _surfRow('📍', 'Active Trip Panels', s.active, 'active')
+      + _surfRow('🔍', 'Inspector Panels', s.inspector, 'inspector')
+      + _surfRow('✏️', 'Trip Designer Slots', s.designer, 'designer');
 
     // Check if any surface rows actually rendered; show fallback if none.
     var hasSurfaces = bodyHtml.indexOf('wg-detail') === -1 && bodyHtml.replace(/<[^>]*>/g, '').trim().length > 60;
@@ -1775,9 +1876,14 @@
 
       function applyBulk(action, catalog) {
         const enabling = action === 'enable-all';
+        const userPro = isUserPro();
         const desiredFor = () => enabling;
         const payload = {};
         catalog.forEach(p => {
+          // Basic users: "Enable All" must skip Pro-tier plugins.
+          // (Bulk buttons are only visible in the Extensions panel,
+          // which Basic users don't see — but guard defensively.)
+          if (enabling && !userPro && (p.tier === 'pro')) return;
           const desired = desiredFor(p);
           try { localStorage.setItem('plugin_' + p.id, desired ? 'true' : 'false'); } catch (_) { }
           payload['plugin_' + p.id] = desired ? 'true' : 'false';
@@ -3497,27 +3603,42 @@
         if (btn.getAttribute('data-tier-active') === '1') return;
         btn.style.background = 'transparent';
         btn.style.color = '#888';
-      });
-      btn.addEventListener('click', function () {
-        var newTier = btn.getAttribute('data-set-tier');
-        // No-op if already on this tier (avoids a needless re-render).
-        if (btn.getAttribute('data-tier-active') === '1') return;
+      });        btn.addEventListener('click', function () {
+          var newTier = btn.getAttribute('data-set-tier');
+          // No-op if already on this tier (avoids a needless re-render).
+          if (btn.getAttribute('data-tier-active') === '1') return;
 
-        if (typeof window.globalSetUserTierPersist === 'function') {
-          window.globalSetUserTierPersist(newTier);
-        }
-        if (typeof globalShowToast === 'function') {
-          var t = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
-          var key = newTier === 'pro' ? 'preferences.tier.switchedToPro' : 'preferences.tier.switchedToBasic';
-          globalShowToast(t(key, newTier === 'pro' ? 'Switched to \u2B50 Pro mode.' : 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
-        }
-        if (typeof window.globalApplyProBadgeToAvatars === 'function') window.globalApplyProBadgeToAvatars();
-        if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
+          if (typeof window.globalSetUserTierPersist === 'function') {
+            window.globalSetUserTierPersist(newTier);
+          }
+          // Phase 13.7+: Immediately update all visible Pro-tier plugin
+          // toggle switches on the current DOM so the user gets instant
+          // visual feedback — even before the soft refresh completes.
+          var thisRoot = root;
+          if (thisRoot) {
+            thisRoot.querySelectorAll('button[data-plugin-id]').forEach(function (sw) {
+              var ptier = sw.getAttribute('data-plugin-tier');
+              if (newTier === 'basic' && ptier === 'pro') {
+                sw.setAttribute('aria-checked', 'false');
+                sw.setAttribute('disabled', '');
+              } else if (newTier === 'pro') {
+                sw.removeAttribute('disabled');
+              }
+            });
+          }
 
-        // Preserve the current section so the re-render lands on the same
-        // place (fall back to the default landing section).
-        var activeLink = root.querySelector('.pref-sidenav-item.active[data-section-target]');
-        var section = (activeLink && activeLink.getAttribute('data-section-target')) || 'sec-preferences';
+          if (typeof globalShowToast === 'function') {
+            var t = typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; };
+            var key = newTier === 'pro' ? 'preferences.tier.switchedToPro' : 'preferences.tier.switchedToBasic';
+            globalShowToast(t(key, newTier === 'pro' ? 'Switched to \u2B50 Pro mode.' : 'Switched to \uD83D\uDC64 Basic mode.'), 'success');
+          }
+          if (typeof window.globalApplyProBadgeToAvatars === 'function') window.globalApplyProBadgeToAvatars();
+          if (typeof window.globalApplyPlugins === 'function') window.globalApplyPlugins();
+
+          // Preserve the current section so the re-render lands on the same
+          // place (fall back to the default landing section).
+          var activeLink = root.querySelector('.pref-sidenav-item.active[data-section-target]');
+          var section = (activeLink && activeLink.getAttribute('data-section-target')) || 'sec-preferences';
 
         // Re-render the pref-root IN PLACE within its parent container.
         // getMarkup() rebuilds the shell (side-nav proOnly locks, tier

@@ -48,8 +48,7 @@
     reverseGeocode:     21600,  // 6h — location names rarely change
     getGearLibraryFull:  3600,  // 1h — gear library is admin-controlled
     getFavoritePlaces:  21600,  // 6h — favorite places are user-managed
-    getIpLocation:      21600,  // 6h — IP location rarely changes
-    getLunarForecastData: 43200, // 12h — lunar data is stable
+    getIpLocation:      21600,  // 6h — IP location rarely changes    getLunarForecastData: 43200,  // 12h — lunar data is stable
     getLastMissionState:     0, // never cache (always fresh)
     hasUserGearData:        0, // never cache
     getGearData:            0, // never cache (user-specific, heavy)

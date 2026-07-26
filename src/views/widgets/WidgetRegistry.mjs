@@ -219,7 +219,7 @@
    *   2. window['mount' + name + 'Widget'] convention fallback
    *   3. window['globalMount' + name + 'Widget'] secondary fallback
    *      (for widgets following the globalMount*Widget naming pattern
-   *       e.g. TripPrep, TripQuick)
+   *       e.g. TripPrep)
    * @param {string} name
    * @returns {Function|undefined}
    */
