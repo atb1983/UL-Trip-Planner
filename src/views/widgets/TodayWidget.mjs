@@ -22,7 +22,8 @@
     window.BaseWidget.container(
       window.BaseWidget.header('📋', 'Today\'s Plan', null, {
         titleId: 'today-title',
-        metaHtml: '<span class="w-meta accent" id="ov-today-badge" data-bind="ov-today-badge">--</span>'
+        metaHtml: '<span class="w-meta accent" id="ov-today-badge" data-bind="ov-today-badge">--</span>',
+        i18nKey: 'widget.title.todaysPlan'
       }) +
       '<div class="ov-today-hero">' +
         '<div class="ov-today-daybadge">' +

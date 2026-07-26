@@ -20,7 +20,7 @@
   // ── Empty state (no location set) ────────────────────────────────
 
   var EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'dash-map-title' });
+    var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'dash-map-title', i18nKey: 'widget.title.myLocation' });
     return window.BaseWidget.container(
       h + '<div class="widget-body" style="text-align:center;padding:8px 4px 4px;">' +
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🌍</div>' +

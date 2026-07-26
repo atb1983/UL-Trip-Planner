@@ -193,7 +193,7 @@
     if (count === 0) {
       return '<style>' + css + '</style>'
         + window.BaseWidget.container(
-            window.BaseWidget.header('⭐', 'FAVOURITES') +
+            window.BaseWidget.header('⭐', 'FAVOURITES', null, { i18nKey: 'widget.title.favourites' }) +
             '<div class="fav-rotor-empty">'
             + '<div class="fav-rotor-empty-ico">⭐</div>'
             + '<div class="fav-rotor-empty-title">No favourites yet</div>'
@@ -205,7 +205,8 @@
     }
 
     var headerHtml = window.BaseWidget.header('⭐', 'FAVOURITES', null, {
-      metaHtml: '<span class="w-meta" id="fav-rotor-counter">1 / ' + count + '</span>'
+      metaHtml: '<span class="w-meta" id="fav-rotor-counter">1 / ' + count + '</span>',
+      i18nKey: 'widget.title.favourites'
         + '<div class="widget-actions">'
         + '<button type="button" class="fav-rotor-nav fav-rotor-prev" aria-label="Previous favourite" data-fav-rotor-prev>‹</button>'
         + '<button type="button" class="fav-rotor-nav fav-rotor-next" aria-label="Next favourite" data-fav-rotor-next>›</button>'

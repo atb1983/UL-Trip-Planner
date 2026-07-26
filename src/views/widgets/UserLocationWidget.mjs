@@ -19,7 +19,7 @@
   'use strict';
 
   var EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'user-location-title' });
+    var h = window.BaseWidget.header('📍', 'My Location', null, { titleId: 'user-location-title', i18nKey: 'widget.title.myLocation' });
     return window.BaseWidget.container(
       h + '<div class="widget-body" style="text-align:center;padding:8px 4px 4px;">'+
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🗺️</div>'+
@@ -32,10 +32,8 @@
     );
   })();
 
-  var POPULATED_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📍', 'My Location', null,
-      { titleId: 'user-location-title',
-        metaHtml: '<span class="w-meta" data-bind="ul-status" style="color:#10b981;background:rgba(16,185,129,0.12);">Set</span>' });
+  var POPULATED_TEMPLATE = (function () {var h = window.BaseWidget.header('📍', 'My Location', null,
+      { titleId: 'user-location-title', metaHtml: '<span class="w-meta" data-bind="ul-status" style="color:#10b981;background:rgba(16,185,129,0.12);">Set</span>', i18nKey: 'widget.title.myLocation' });
     return window.BaseWidget.container(
       h + '<div class="widget-body" style="padding:2px 4px 4px;">'+
         '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">'+

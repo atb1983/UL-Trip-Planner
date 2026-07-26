@@ -41,6 +41,7 @@
   .wg-group-label {
     font-family: 'Outfit', sans-serif;
     font-weight: 800;
+    flex: 1;
   }
 
   /* ── Hero Banner ──────────────────────────────────────────────── */
@@ -896,6 +897,8 @@
     user-select: none;
     transition: opacity 0.15s;
     vertical-align: middle;
+    display: flex;
+    align-items: center;
   }
 
   .wg-group-head td:hover {
@@ -1808,8 +1811,10 @@
     // ── Grid view builder (grouped by category) ────────────────────
 
     function _buildGridView(widgets, visState, activeCat, groupBy) {
-      // When a specific category is active, no grouping needed
       if (activeCat !== 'all') {
+        return _buildGridCards(widgets, visState);
+      }
+      if (groupBy === 'none') {
         return _buildGridCards(widgets, visState);
       }
 
@@ -1893,6 +1898,16 @@
           + '<th>Category</th>'
           + '<th style="width:50px">On</th>'
           + '</tr></thead><tbody>' + _buildTableRows(widgets, visState) + '</tbody></table></div>';
+      }
+
+      if (groupBy === 'none') {
+        return '<div class="wg-table-wrap"><table class="wg-table"><thead><tr>'
+          + '<th style="width:36px"></th>'
+          + '<th class="wg-sortable' + (_sortField === 'name' ? ' wg-sorted' : '') + '" data-sort="name">Widget<span class="wg-sort-arrow">' + nameArrow + '</span></th>'
+          + (showPluginCol ? '<th class="wg-sortable' + (_sortField === 'pluginId' ? ' wg-sorted' : '') + '" data-sort="pluginId">Plugin<span class="wg-sort-arrow">' + pluginArrow + '</span></th>' : '')
+          + '<th class="wg-sortable' + (_sortField === 'category' ? ' wg-sorted' : '') + '" data-sort="category">Category<span class="wg-sort-arrow">' + catArrow + '</span></th>'
+          + '<th style="width:50px">On</th>'
+          + '</tr></thead><tbody>' + _buildTableRows(widgets, visState, '', '') + '</tbody></table></div>';
       }
 
       var groups = [];

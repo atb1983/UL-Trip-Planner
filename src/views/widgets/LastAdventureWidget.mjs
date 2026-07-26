@@ -44,7 +44,7 @@
 
   // ─── Templates ────────────────────────────────────────────────────────
   var EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🤾', 'Last Adventure', 'None', { titleId: 'last-adventure-widget-title' });
+    var h = window.BaseWidget.header('🤾', 'Last Adventure', 'None', { titleId: 'last-adventure-widget-title', i18nKey: 'widget.title.lastAdventure' });
     return '<style>' + LASTADV_CSS + '</style>' + window.BaseWidget.container(
       h + '<div class="widget-body" style="text-align:center;padding:10px 4px 4px;">'+
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🏔️</div>'+
@@ -57,10 +57,8 @@
     );
   })();
 
-  var POPULATED_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🤾', 'Last Adventure', null,
-      { titleId: 'last-adventure-widget-title',
-        metaHtml: '<span class="w-meta" data-bind="last-adventure-meta" style="color:#10b981;background:rgba(16,185,129,0.12);">Completed</span>' });
+  var POPULATED_TEMPLATE = (function () {var h = window.BaseWidget.header('🤾', 'Last Adventure', null,
+      { titleId: 'last-adventure-widget-title', metaHtml: '<span class="w-meta" data-bind="last-adventure-meta" style="color:#10b981;background:rgba(16,185,129,0.12);">Completed</span>', i18nKey: 'widget.title.lastAdventure' });
     return '<style>' + LASTADV_CSS + '</style>' + window.BaseWidget.container(
       h + '<div class="adv-card" style="display:flex;gap:12px;align-items:flex-start;">'+
         '<div class="adv-img" aria-hidden="true">⛰️</div>'+

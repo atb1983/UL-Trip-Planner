@@ -162,7 +162,7 @@
   function mountSkylineWidget(slotEl, props) {
     if (!slotEl) return;
     var sky = _readSkyData();
-    var h = window.BaseWidget.header('🌇', 'Skyline & Sun Curve');
+    var h = window.BaseWidget.header('🌇', 'Skyline & Sun Curve', null, { i18nKey: 'widget.title.skyline' });
     var miniPreview = '<div class="widget-mini-preview" style="gap:10px;">' +
       '<span style="font-size:18px;" aria-hidden="true">🌅</span>' +
       '<span style="font-family:Outfit,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);">' + _esc(sky.sunrise) + '</span>' +

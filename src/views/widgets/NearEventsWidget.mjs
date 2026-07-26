@@ -21,7 +21,8 @@
     window.BaseWidget.container(
       window.BaseWidget.header('🔭', 'Near Events', null, {
         titleId: 'ne-widget-title',
-        metaHtml: '<span class="w-meta" data-bind="ne-count" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);color:#fbbf24;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">0</span>'
+        metaHtml: '<span class="w-meta" data-bind="ne-count" style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);color:#fbbf24;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;">0</span>',
+        i18nKey: 'widget.title.nearEvents'
       }) +
       '<div class="widget-mini-preview" style="gap:10px;">' +
         '<span style="font-size:18px;" aria-hidden="true">🔭</span>' +

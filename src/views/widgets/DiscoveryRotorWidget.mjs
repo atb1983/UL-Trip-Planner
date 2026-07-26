@@ -174,7 +174,7 @@
     if (count === 0) {
       return '<style>' + css + '</style>'
         + window.BaseWidget.container(
-            window.BaseWidget.header('🧭', 'DISCOVER') +
+            window.BaseWidget.header('🧭', 'DISCOVER', null, { i18nKey: 'widget.title.discover' }) +
             '<div class="disc-rotor-empty"><div class="disc-rotor-empty-ico">🧭</div>'
             + '<div class="disc-rotor-empty-title">No destinations yet</div>'
             + '<p class="disc-rotor-empty-sub">Save locations to explore nearby spots.</p>'
@@ -195,7 +195,7 @@
       + '<button type="button" class="disc-rotor-nav disc-rotor-prev" aria-label="Previous destination" data-disc-rotor-prev>‹</button>'
       + '<button type="button" class="disc-rotor-nav disc-rotor-next" aria-label="Next destination" data-disc-rotor-next>›</button></div>';
 
-    var headerHtml = window.BaseWidget.header('🧭', 'DISCOVER', null, { metaHtml: metaExtra });
+    var headerHtml = window.BaseWidget.header('🧭', 'DISCOVER', null, { metaHtml: metaExtra, i18nKey: 'widget.title.discover' });
 
     var html = '<style>' + css + '</style>'
       + window.BaseWidget.container(

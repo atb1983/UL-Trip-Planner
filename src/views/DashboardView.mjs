@@ -329,7 +329,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-2" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
       <div id="slot-last-adventure" data-widget="LastAdventure" class="grid-span-1" data-widget-cat="trips" data-widget-tint="green"></div>
-      <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-3" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
       <div id="slot-inspiration" data-widget="Inspiration" class="grid-span-2" data-widget-cat="planning" data-widget-tint="amber"></div>
       <div id="slot-tips" data-widget="Tips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
       <div id="slot-trip-prep" data-widget="TripPrep" class="grid-span-1" data-widget-cat="planning" data-widget-tint="indigo"></div>
@@ -833,9 +833,9 @@ function globalArrangeDashboardWidgets() {
   // ── Deferred widget-state re-apply ──────────────────────────
   // Async widgets (Conditions, Forecast, Inspiration, etc.) re-render
   // their DOM via cachedRpc().then(...) AFTER the initial mount, which
-  // wipes the data-widget-state-hidden attributes set by WAM.attach().
-  // Re-apply persisted mini state after a short delay so async renders
-  // have settled — widgets the user collapsed stay collapsed on refresh.
+  // wipes the data-widget-state-hidden attributes AND the WAM ⋯ menu
+  // (both set by the attach loop above). Re-apply persisted mini state
+  // + re-attach WAM after async renders have settled.
   //
   // Two-pass: first at 500ms catches most async renders; second at
   // 1500ms catches stragglers on slow connections.
@@ -850,17 +850,29 @@ function globalArrangeDashboardWidgets() {
       for (var ri = 0; ri < allSlots.length; ri++) {
         var rs = allSlots[ri];
         var rn = rs.getAttribute('data-widget');
-        if (!rn || state[rn] !== 'mini' || !rs.isConnected) continue;
+        if (!rn || !rs.isConnected || rs.style.display === 'none') continue;
         if (typeof window.WidgetRegistry !== 'object' ||
             typeof window.WidgetRegistry.setWidgetState !== 'function') continue;
-        // slot-level data-widget-state survives innerHTML replacement but
-        // the .widget wrapper doesn't — check if the wrapper is fresh so
-        // setWidgetState doesn't early-return (oldState === newState guard).
-        var wrapper = rs.querySelector(':scope > .widget');
-        if (wrapper && !wrapper.hasAttribute('data-widget-state')) {
-          rs.removeAttribute('data-widget-state');
+
+        // ── Mini-state re-apply ──────────────────────────
+        var needsMini = state[rn] === 'mini';
+        if (needsMini) {
+          var wrapper = rs.querySelector(':scope > .widget');
+          var needsApply = wrapper && !wrapper.hasAttribute('data-widget-state');
+          if (needsApply) {
+            rs.removeAttribute('data-widget-state');
+            window.WidgetRegistry.setWidgetState(rs, 'mini');
+          }
         }
-        window.WidgetRegistry.setWidgetState(rs, 'mini');
+
+        // ── WAM re-attach (async renders wipe the ⋯ menu) ─
+        if (!rs.querySelector('.wam-trigger') &&
+            typeof window.widgetActionMenu === 'object' &&
+            typeof window.widgetActionMenu.attach === 'function') {
+          rs.removeAttribute('data-wam-wired');
+          var pid = (rs.id && WIDGET_PLUGIN_MAP[rs.id]) || WIDGET_NAME_TO_PLUGIN[rn] || null;
+          window.widgetActionMenu.attach(rs, rn, pid, rs.id || null);
+        }
       }
     } catch (_) { /* best-effort */ }
   };

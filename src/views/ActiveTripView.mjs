@@ -2888,6 +2888,42 @@ function globalActiveTripOnModeChange(mode) {
         } catch (_) { /* best-effort — never break the mount step */ }
       }
     }
+
+    // ── Deferred widget-state + WAM re-apply ──────────────────
+    // Async widgets re-render their DOM after mount, wiping mini state
+    // and WAM menus. Two-pass deferred re-apply mirrors DashboardView.
+    var _atReapplyAfterAsync = function () {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage || !canvas || !canvas.isConnected) return;
+        var raw = window.localStorage.getItem('td_widget_state');
+        var state = raw ? JSON.parse(raw) : {};
+        var atSlots = canvas.querySelectorAll('[data-widget]');
+        for (var ai = 0; ai < atSlots.length; ai++) {
+          var as = atSlots[ai];
+          var an = as.getAttribute('data-widget');
+          if (!an || !as.isConnected || as.style.display === 'none') continue;
+          // Mini-state re-apply
+          if (state[an] === 'mini' &&
+              typeof window.WidgetRegistry === 'object' &&
+              typeof window.WidgetRegistry.setWidgetState === 'function') {
+            var wrapper = as.querySelector(':scope > .widget');
+            if (wrapper && !wrapper.hasAttribute('data-widget-state')) {
+              as.removeAttribute('data-widget-state');
+              window.WidgetRegistry.setWidgetState(as, 'mini');
+            }
+          }
+          // WAM re-attach (async renders wipe the ⋯ menu)
+          if (!as.querySelector('.wam-trigger') &&
+              typeof window.widgetActionMenu === 'object' &&
+              typeof window.widgetActionMenu.attach === 'function') {
+            as.removeAttribute('data-wam-wired');
+            window.widgetActionMenu.attach(as, an, null, as.id || null);
+          }
+        }
+      } catch (_) { /* best-effort */ }
+    };
+    setTimeout(_atReapplyAfterAsync, 500);
+    setTimeout(_atReapplyAfterAsync, 1500);
   }
   else {
     // Legacy fallback for smoke tests that may not have WidgetRegistry.

@@ -25,9 +25,8 @@
   'use strict';
 
   var ACTIVE_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🚀', 'Active Trip', null,
-      { titleId: 'tp-title',
-        metaHtml: '<span class="w-meta" data-bind="tp-day" style="color:#10b981;background:rgba(16,185,129,0.12);white-space:nowrap;">—</span>' });
+    var h =window.BaseWidget.header('🚀', 'Active Trip', null,
+      { titleId: 'tp-title', metaHtml: '<span class="w-meta" data-bind="tp-day" style="color:#10b981;background:rgba(16,185,129,0.12);white-space:nowrap;">—</span>', i18nKey: 'widget.title.activeTrip' });
     return window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview" style="gap:10px;">' +
@@ -53,9 +52,8 @@
   })();
 
   var IDLE_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🚀', 'Trip Preparation', null,
-      { titleId: 'tp-title',
-        metaHtml: '<span class="w-meta" data-bind="tp-day" style="color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.06);white-space:nowrap;">Idle</span>' });
+    var h =window.BaseWidget.header('🚀', 'Trip Preparation', null,
+      { titleId: 'tp-title', metaHtml: '<span class="w-meta" data-bind="tp-day" style="color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.06);white-space:nowrap;">Idle</span>', i18nKey: 'widget.title.tripPreparation' });
     return window.BaseWidget.container(
       h +
       '<div style="padding:10px 12px;border-radius:8px;border:1px dashed rgba(255,255,255,0.08);background:rgba(255,255,255,0.02);margin-bottom:12px;">' +

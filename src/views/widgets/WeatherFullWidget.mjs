@@ -271,9 +271,10 @@
     var warningsHtml = _buildWarningsHtml(wx);
 
     // Assemble using BaseWidget chrome for consistent styling
-    var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null, {
-      metaHtml: '<span class="w-meta" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName) + '</span>'
-    });
+var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null, {
+  metaHtml: '<span class="w-meta" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(8,145,178,0.06));border:1px solid rgba(6,182,212,0.2);color:var(--accent,#06b6d4);">' + _esc(locName) + '</span>',
+  i18nKey: 'widget.title.weatherDetail'
+});
 
     var body = '' +
       // Location context strip

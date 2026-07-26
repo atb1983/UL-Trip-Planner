@@ -30,7 +30,7 @@
 
   // ─── Templates ────────────────────────────────────────────────────────
   var EMPTY_TEMPLATE = (function () {
-    var h = window.BaseWidget.header('📜', 'Trip History', '0 trips', { titleId: 'trip-history-widget-title' });
+    var h = window.BaseWidget.header('📜', 'Trip History', '0 trips', { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
       h +
       '<div style="text-align:center;padding:10px 4px 4px;">'+
@@ -46,7 +46,7 @@
 
   var POPULATED_HEADER = (function () {
     var meta = '<span data-bind="trip-history-count" style="color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);">0 trips</span>';
-    var h = window.BaseWidget.header('📜', 'Trip Timeline', meta, { titleId: 'trip-history-widget-title' });
+    var h = window.BaseWidget.header('📜', 'Trip Timeline', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
       h + '<div class="thw-timeline">',
       'trip-history-widget',

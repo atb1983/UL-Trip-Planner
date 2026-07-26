@@ -33,7 +33,8 @@
     window.BaseWidget.container(
       window.BaseWidget.header('💡', 'Trail Tips', null, {
         titleId: 'mt-widget-title',
-        metaHtml: '<span class="w-meta" data-bind="mt-counter">1 / 10</span>'
+        metaHtml: '<span class="w-meta" data-bind="mt-counter">1 / 10</span>',
+        i18nKey: 'widget.title.trailTips'
       }) +
       '<div class="mt-body" data-bind="mt-body" style="padding:2px 0 0;">'+
         '<div class="mt-card" data-bind="mt-card" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">'+
