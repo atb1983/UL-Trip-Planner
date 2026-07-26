@@ -1621,10 +1621,7 @@
         get: function () { return { totalDistance: 1247, totalElevation: 18500, longestTrip: 185, avgBaseWeight: 4.2, level: 'Scout', trendDistance: 14, trendElevation: 22, trendLongest: 0, trendWeight: -4 }; }
       };
 
-      _previewOriginalServices.ClimateTrendsRepository = window.ClimateTrendsRepository;
-      window.ClimateTrendsRepository = {
-        get: function () { return Promise.resolve({ region: 'Sierra Nevada', windowPct: 90, years: [{ year: 2020, delta: 0.5 }, { year: 2021, delta: 0.8 }, { year: 2022, delta: 1.1 }, { year: 2023, delta: 0.6 }, { year: 2024, delta: 1.4 }, { year: 2025, delta: 0.9 }], source: 'Simulated climate data' }); }
-      };
+
 
       _previewOriginalServices.AchievementRepository = window.AchievementRepository;
       window.AchievementRepository = {
@@ -1664,7 +1661,7 @@
     }
 
     function _restoreOriginalServices() {
-      var keys = ['UserStatsRepository', 'ClimateTrendsRepository', 'AchievementRepository', 'AchievementsService', '__tdWeatherService', 'API', 'GearRepository'];
+      var keys = ['UserStatsRepository', 'AchievementRepository', 'AchievementsService', '__tdWeatherService', 'API', 'GearRepository'];
       for (var i = 0; i < keys.length; i++) {
         var key = keys[i];
         if (_previewOriginalServices[key] !== undefined) {

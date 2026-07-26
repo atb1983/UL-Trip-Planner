@@ -739,8 +739,6 @@ async function runTests() {
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
     t.assert(sb.canvas._innerHTML.includes('dashboard-widget-grid'),
       'canvas contains the .dashboard-widget-grid container');
-    t.assert(sb.canvas._innerHTML.indexOf('id="slot-trip-quick"') !== -1,
-      'slot-trip-quick div present (TripQuickWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-conditions"') !== -1,
       'slot-conditions div present (ConditionsWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-last-adventure"') !== -1,
@@ -763,7 +761,6 @@ async function runTests() {
     sb.sandbox.window.WIDGET_FOCUS_MAP = {
       'slot-conditions': ['first-time', 'returning', 'active'],
       'slot-trip-prep': ['active'],
-      'slot-trip-quick': ['active'],
       'slot-map': ['first-time', 'returning', 'active'],
       'slot-tips': ['first-time'],
       'slot-inspiration': ['first-time'],
@@ -818,9 +815,6 @@ async function runTests() {
       // 'active' widgets mapped to active profile.
       t.assert(active.indexOf('TripPrep') !== -1,
         'at-dashboard-active includes TripPrep (focus: active)');
-      t.assert(active.indexOf('TripQuick') !== -1,
-        'at-dashboard-active includes TripQuick (focus: active)');
-
       // DashboardMap from slot-map focus.
       t.assert(welcome.indexOf('DashboardMap') !== -1,
         'at-dashboard-welcome includes DashboardMap from slot-map focus');
@@ -1385,8 +1379,6 @@ async function runTests() {
       'shell-canvas still holds the 6 widget slots (dashboard-widget-grid container present)');
     t.assert(sb.canvas._innerHTML.indexOf('canvas-head') !== -1,
       'shell-canvas still holds the canvas-head (filter pills + customize)');
-    t.assert(sb.canvas._innerHTML.indexOf('id="slot-trip-quick"') !== -1,
-      'shell-canvas still exposes slot-trip-quick (TripQuickWidget target)');
     t.assert(true, "shell-inspector removed from dashboard");
   });
 

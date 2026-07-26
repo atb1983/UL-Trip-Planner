@@ -100,7 +100,7 @@ var PRESETS_BANNER_TEMPLATE = `
       <span class="pn" data-i18n="designer.preset.surprise">Surprise Me</span>
       <span class="pd" data-i18n="designer.preset.surprise.d">Smart trip idea</span>
     </button>
-    <button type="button" class="td-preset active" data-preset="custom" aria-pressed="true">
+    <button type="button" class="td-preset td-active" data-preset="custom" aria-pressed="true">
       <span class="pi" aria-hidden="true">✨</span>
       <span class="pn" data-i18n="designer.preset.custom">Custom</span>
       <span class="pd" data-i18n="designer.preset.custom.d">Build from scratch</span>        </button>
@@ -323,7 +323,7 @@ var WHO_TEMPLATE = `
   var TIMING_PANEL_TEMPLATE = `
   <aside id="td-timing-panel" class="td-picker-panel" aria-hidden="true" hidden>
     <header class="td-picker-head">
-      <span class="td-picker-title">Trip Timing</span>
+      <button type="button" class="td-picker-back-btn" id="td-timing-back" aria-label="Close timing panel">← Trip Timing</button>
     </header>
 
     <div class="td-picker-body">
@@ -357,6 +357,18 @@ var WHO_TEMPLATE = `
           <div class="dg-item"><span class="lbl">Sunrise</span><span class="val" data-bind="daylight-sunrise">—</span></div>
           <div class="dg-item"><span class="lbl">Sunset</span><span class="val" data-bind="daylight-sunset">—</span></div>
           <div class="dg-item full"><span class="lbl">Daylight Hours</span><span class="val accent" data-bind="daylight-duration">—</span></div>
+        </div>
+      </div>
+
+      <!-- Quick Duration Pick: preset chips below daylight glance -->
+      <div class="td-duration-quick-pick" id="td-duration-quick-pick">
+        <div class="td-duration-quick-label">⏱ Set Duration</div>
+        <div class="td-duration-quick-chips" role="group" aria-label="Quick duration">
+          <button type="button" class="td-duration-chip" data-days="0.25" aria-pressed="false">⚡ Quick (2-3h)</button>
+          <button type="button" class="td-duration-chip" data-days="1" aria-pressed="false">🥾 Day Trip</button>
+          <button type="button" class="td-duration-chip" data-days="2" aria-pressed="false">⛺ Weekend</button>
+          <button type="button" class="td-duration-chip" data-days="3" aria-pressed="false">🏔️ 3-Day</button>
+          <button type="button" class="td-duration-chip" data-days="custom" aria-pressed="false">🎯 Custom</button>
         </div>
       </div>
 
@@ -571,7 +583,8 @@ var LOCATION_PICKER_TEMPLATE = `
       <div class="td-picker-search">
         <span class="td-picker-search-ico" aria-hidden="true">🔍</span>
         <input type="search" class="td-picker-search-input" id="td-picker-search" placeholder="Search mountain, trail, city..." autocomplete="off" />
-          </div>
+        <button type="button" class="td-picker-search-validate" id="td-picker-search-validate-btn" aria-label="Validate location">✓ VALIDATE</button>
+      </div>
     </div>
 
     <!-- Primary Quick Actions Grid -->
@@ -752,6 +765,23 @@ var    TRIPDESIGNER_TEMPLATE =
 
 var REQUIRED_FIELDS_BASE = ['origin', 'activity', 'crew', 'startDate', 'durationDays'];
 
+/** Standardized active-state toggle for Trip Designer interactive elements.
+ *  Toggles the `.td-active` CSS class AND the appropriate ARIA attribute
+ *  (`aria-pressed` for buttons, `aria-checked` for radio/checkbox roles).
+ *  Components with colored variants set --td-active-* custom properties
+ *  on their own CSS rule to shift hue (e.g. green for success, amber for
+ *  custom/warning, red for critical, purple for AI preset).
+ *  @param {Element} el - The DOM element to toggle.
+ *  @param {boolean} active - Whether to activate or deactivate.
+ *  @param {string} [attr] - Optional: 'pressed' (default) or 'checked'.
+ */
+function tdSetActive(el, active, attr) {
+  if (!el) return;
+  attr = attr || 'pressed';
+  el.classList.toggle('td-active', !!active);
+  el.setAttribute('aria-' + attr, active ? 'true' : 'false');
+}
+
 function tdIsPluginEnabled(pluginId) {
   if (typeof window === 'undefined' || !window.localStorage) return true;
   try {
@@ -897,12 +927,10 @@ function tdFilterPresets(canvasEl) {
   // If the currently active preset is now hidden, revert to Custom.
   var activePreset = canvasEl.querySelector('#td-presets .td-preset.active, #td-presets .td-preset[aria-pressed="true"]');
   if (activePreset && activePreset.style.display === 'none') {
-    activePreset.setAttribute('aria-pressed', 'false');
-    activePreset.classList.remove('active');
+    tdSetActive(activePreset, false);
     var customBtn = canvasEl.querySelector('#td-presets .td-preset[data-preset="custom"]');
     if (customBtn) {
-      customBtn.setAttribute('aria-pressed', 'true');
-      customBtn.classList.add('active');
+      tdSetActive(customBtn, true);
     }
   }
 }
@@ -934,12 +962,10 @@ function tdRestoreLastPreset(canvasEl) {
   // Clear current active state from all presets.
   var allPresets = canvasEl.querySelectorAll('#td-presets .td-preset');
   for (var i = 0; i < allPresets.length; i++) {
-    allPresets[i].setAttribute('aria-pressed', 'false');
-    allPresets[i].classList.remove('active');
+    tdSetActive(allPresets[i], false);
   }
   // Activate the saved preset.
-  btn.setAttribute('aria-pressed', 'true');
-  btn.classList.add('active');
+  tdSetActive(btn, true);
   btn.classList.add('td-preset-restored');
   tdApplyPreset(canvasEl, savedId);
 
@@ -1030,11 +1056,9 @@ function tdRenderSuggestedPresets(canvasEl) {
         // Activate the clicked suggestion chip, deactivate others.
         var allSuggested = canvasEl.querySelectorAll('#td-suggested-presets .td-preset');
         for (var ps = 0; ps < allSuggested.length; ps++) {
-          allSuggested[ps].setAttribute('aria-pressed', 'false');
-          allSuggested[ps].classList.remove('active');
+          tdSetActive(allSuggested[ps], false);
         }
-        btnRef.setAttribute('aria-pressed', 'true');
-        btnRef.classList.add('active');
+        tdSetActive(btnRef, true);
 
         var state = tdGetState();
         state.activity = suggest.activity;
@@ -1581,6 +1605,182 @@ function globalMountTripDesignerView(canvasEl, props) {
   // Apply i18n first so the final innerHTML is locale-correct.
   const localized = tdApplyI18n(TRIPDESIGNER_TEMPLATE, locale);
   canvasEl.innerHTML = localized;
+
+  // Wire pill click delegation for origin/destination so __activePickerField
+  // is set before the location picker opens.
+  var _tdPillDelegation = function (ev) {
+    var pill = ev.target.closest('#td-pill-origin, #td-pill-dest');
+    if (pill) {
+      window.__activePickerField = pill.id === 'td-pill-origin' ? 'origin' : 'destination';
+      // Wire search validation on next frame (picker opens async)
+      setTimeout(function () { tdWireLocationSearchValidation(); }, 100);
+    }
+  };
+  canvasEl.addEventListener('click', _tdPillDelegation);
+
+  // Wire the timing panel back button to close the panel.
+  var _tdTimingBack = canvasEl.querySelector('#td-timing-back');
+  if (_tdTimingBack) {
+    _tdTimingBack.addEventListener('click', function () {
+      var panel = document.getElementById('td-timing-panel');
+      if (panel) {
+        panel.setAttribute('hidden', '');
+        panel.setAttribute('aria-hidden', 'true');
+      }
+    });
+  }
+
+  // Wire time chips: activate clicked chip, show custom time input only
+  // when the "Custom" chip is selected.
+  var _tdTimeChips = canvasEl.querySelectorAll('#td-time-chips .td-time-chip');
+  var _tdCustomTimeWrap = document.getElementById('td-time-custom-wrap');
+  for (var t = 0; t < _tdTimeChips.length; t++) {
+    _tdTimeChips[t].addEventListener('click', function () {
+      // Deactivate all chips
+      for (var c = 0; c < _tdTimeChips.length; c++) {
+        tdSetActive(_tdTimeChips[c], false, 'checked');
+      }
+      // Activate clicked chip
+      tdSetActive(this, true, 'checked');
+      // Show custom time input only when Custom chip is selected
+      var isCustom = this.getAttribute('data-time') === 'custom';
+      if (_tdCustomTimeWrap) {
+        if (isCustom) {
+          _tdCustomTimeWrap.removeAttribute('hidden');
+        } else {
+          _tdCustomTimeWrap.setAttribute('hidden', '');
+        }
+      }
+    });
+  }
+
+  // ── Duration quick-pick chips ───────────────────────────────────────
+  // When a duration preset chip is clicked, update the slider value,
+  // hero display, and visual slider position. 'Custom' chip scrolls to
+  // the duration slider section without changing the value.
+  var _tdDurationChips = canvasEl.querySelectorAll('#td-duration-quick-chips .td-duration-chip');
+  if (_tdDurationChips && _tdDurationChips.length) {
+    for (var dc = 0; dc < _tdDurationChips.length; dc++) {
+      (function (chip) {
+        chip.addEventListener('click', function () {
+          var days = chip.getAttribute('data-days');
+
+          // Deactivate all chips
+          for (var x = 0; x < _tdDurationChips.length; x++) {
+            tdSetActive(_tdDurationChips[x], false);
+          }
+
+          if (days === 'custom') {
+            // Custom: activate this chip but don't modify the slider.
+            // Instead, scroll the duration slider section into view.
+            tdSetActive(chip, true);
+            var durSection = canvasEl.querySelector('.td-timing-duration');
+            if (durSection) durSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            return;
+          }
+
+          // Activate the clicked chip
+          tdSetActive(chip, true);
+
+          var daysNum = parseFloat(days);
+          if (isNaN(daysNum) || daysNum < 0.25) return;
+
+          // Update the native range slider
+          var nativeRange = canvasEl.querySelector('#td-panel-slider-range');
+          var valEl = canvasEl.querySelector('#td-panel-duration-val');
+          var lblEl = canvasEl.querySelector('#td-panel-duration-lbl');
+          var sliderVisual = canvasEl.querySelector('#td-panel-slider');
+          var fill = canvasEl.querySelector('#td-panel-slider-fill');
+          var thumb = canvasEl.querySelector('#td-panel-slider-thumb');
+
+          if (valEl) valEl.textContent = tdFormatDurationHours(daysNum);
+          if (lblEl) lblEl.textContent = tdDurationLabel(daysNum);
+          if (nativeRange) nativeRange.value = String(daysNum);
+          if (sliderVisual) sliderVisual.setAttribute('aria-valuenow', String(daysNum));
+
+          var pct = (daysNum - 0.25) / (14 - 0.25) * 100;
+          if (fill) fill.style.width = pct + '%';
+          if (thumb) thumb.style.left = pct + '%';
+
+          // Update tick active state
+          var ticks = canvasEl.querySelectorAll('#td-panel-ticks .tick');
+          for (var k = 0; k < ticks.length; k++) {
+            var tickVal = parseFloat(ticks[k].getAttribute('data-val'));
+            ticks[k].classList.toggle('active', tickVal === daysNum);
+          }
+        });
+      })(_tdDurationChips[dc]);
+    }
+  }
+
+  // ── Date validation: prevent past dates ────────────────────────────
+  // Set min on the date input to today so the browser's date picker
+  // won't allow selecting past dates.
+  var _tdDateInput = canvasEl.querySelector('#td-panel-start-date');
+  var _todayStr = new Date().toISOString().split('T')[0];
+  if (_tdDateInput) {
+    _tdDateInput.setAttribute('min', _todayStr);
+  }
+
+  // ── Dynamic time chips: hide past times when date is today ─────────
+  // Time chip data attributes map hour → label for filtering.
+  var _tdTimeChipsList = Array.prototype.slice.call(canvasEl.querySelectorAll('#td-time-chips .td-time-chip:not(.td-time-custom)'));
+  function _tdFilterTimeChips() {
+    var selectedDate = _tdDateInput ? _tdDateInput.value : '';
+    var isToday = selectedDate === _todayStr;
+    var currentHour = new Date().getHours();
+    for (var f = 0; f < _tdTimeChipsList.length; f++) {
+      var chip = _tdTimeChipsList[f];
+      var chipHour = parseInt(chip.getAttribute('data-time').split(':')[0], 10);
+      var shouldHide = isToday && chipHour < currentHour;
+      chip.style.display = shouldHide ? 'none' : '';
+    }
+    // If the currently active chip is now hidden, activate the first
+    // visible non-custom chip, or fall back to Custom.
+    var active = canvasEl.querySelector('#td-time-chips .td-time-chip.active');
+    if (active && active.style.display === 'none') {
+      active.classList.remove('active');
+      active.setAttribute('aria-checked', 'false');
+      var firstVisible = canvasEl.querySelector('#td-time-chips .td-time-chip:not(.td-time-custom):not([style*="display: none"])');
+      if (firstVisible) {
+        firstVisible.classList.add('active');
+        firstVisible.setAttribute('aria-checked', 'true');
+      } else {
+        // No preset times available — activate Custom
+        var customChip = canvasEl.querySelector('#td-time-chips .td-time-custom');
+    if (customChip) {
+      tdSetActive(customChip, true, 'checked');
+      if (_tdCustomTimeWrap) _tdCustomTimeWrap.removeAttribute('hidden');
+    }
+      }
+    }
+  }
+  // Run on mount and whenever the date changes
+  _tdFilterTimeChips();
+  if (_tdDateInput) {
+    _tdDateInput.addEventListener('change', _tdFilterTimeChips);
+  }
+
+  // Wire the ✓ Apply button to validate date isn't in the past before
+  // accepting the timing selection.
+  var _tdTimingApply = canvasEl.querySelector('#td-timing-save');
+  if (_tdTimingApply) {
+    _tdTimingApply.addEventListener('click', function () {
+      var dateVal = _tdDateInput ? _tdDateInput.value : '';
+      if (dateVal && dateVal < _todayStr) {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('⛔ Trip cannot start in the past. Please pick a future date.', 'error');
+        }
+        return;
+      }
+      // Date is valid — close the panel
+      var panel = document.getElementById('td-timing-panel');
+      if (panel) {
+        panel.setAttribute('hidden', '');
+        panel.setAttribute('aria-hidden', 'true');
+      }
+    });
+  }
 
   if (typeof window.globalRenderScenarioBanners === 'function') {
     try {
@@ -3342,7 +3542,7 @@ function tdSyncPanelFromState(canvasEl) {
     sliderVisual.setAttribute('aria-valuenow', String(days));
   }
 
-  var pct = (days - 0.5) / (14 - 0.5) * 100;
+  var pct = (days - 0.25) / (14 - 0.25) * 100;
   if (fill) fill.style.width = pct + '%';
   if (thumb) thumb.style.left = pct + '%';
 
@@ -5689,6 +5889,117 @@ function globalUnmountTripDesignerView(canvasEl) {
   if (shellRail) shellRail.style.display = '';
   // Clear shared state via the store (resets _raw, drops stale Proxy).
   try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
+}
+
+// ─── Location search validation ────────────────────────────────────────────
+// Wires the ✓ VALIDATE button and Enter key on the location picker search
+// input to call the server-side validateLocation RPC. Uses event delegation
+// on the picker panel so it works regardless of mount timing.
+function tdWireLocationSearchValidation() {
+  var panel = document.getElementById('td-picker-panel');
+  if (!panel) return;
+  var searchInput = document.getElementById('td-picker-search');
+  var validateBtn = document.getElementById('td-picker-search-validate-btn');
+  if (!searchInput || !validateBtn) return;
+
+  var _lastValue = '';
+
+  function _executeSearch() {
+    var val = searchInput.value.trim();
+    if (!val || val.length < 2 || val === _lastValue) return;
+    _lastValue = val;
+
+    // Show loading state
+    validateBtn.textContent = '⏳';
+    validateBtn.style.opacity = '0.6';
+    validateBtn.disabled = true;
+
+    var rpc = (typeof window !== 'undefined' && window.API && typeof window.API.rpc === 'function')
+      ? window.API.rpc
+      : (typeof window.cachedRpc === 'function' ? window.cachedRpc : null);
+
+    if (!rpc) {
+      // Fallback: accept the name optimistically
+      validateBtn.textContent = '✓ VALIDATE';
+      validateBtn.style.opacity = '';
+      validateBtn.disabled = false;
+      _acceptValidatedLocation(val);
+      return;
+    }
+
+    rpc('validateLocation', val).then(function (res) {
+      validateBtn.textContent = '✓ VALIDATE';
+      validateBtn.style.opacity = '';
+      validateBtn.disabled = false;
+
+      if (res && res.success) {
+        var displayName = res.name || val;
+        _acceptValidatedLocation(displayName);
+        // Show a success indicator
+        searchInput.dataset.validated = 'true';
+        searchInput.style.borderColor = 'rgba(16, 185, 129, 0.5)';
+        setTimeout(function () {
+          searchInput.style.borderColor = '';
+        }, 2000);
+      } else {
+        // Show error state
+        searchInput.dataset.validated = 'false';
+        validateBtn.textContent = '⚠️ RETRY';
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Could not validate location: ' + ((res && res.error) || 'unknown'), 'error');
+        }
+      }
+    }).catch(function (err) {
+      validateBtn.textContent = '✓ VALIDATE';
+      validateBtn.style.opacity = '';
+      validateBtn.disabled = false;
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Location validation failed: ' + (err && err.message ? err.message : 'network error'), 'error');
+      }
+    });
+  }
+
+  // Click on validate button
+  validateBtn.addEventListener('click', function (ev) {
+    ev.preventDefault();
+    _executeSearch();
+  });
+
+  // Enter key on search input
+  searchInput.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      _executeSearch();
+    }
+  });
+}
+
+// Accept a validated location name and set it in the form via the active
+// field (origin or destination). Updates the pill text and hidden input.
+function _acceptValidatedLocation(name) {
+  var activeField = window.__activePickerField || 'origin';
+  var pillTextEl = document.getElementById('td-pill-' + activeField + '-text');
+  var hiddenInput = document.getElementById('td-' + activeField);
+  if (pillTextEl) pillTextEl.textContent = name;
+  if (hiddenInput) hiddenInput.value = name;
+  // Update the trip designer state
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  if (state) {
+    var field = (activeField === 'origin') ? 'origin' : 'destination';
+    state[field] = name;
+    if (typeof tdSetField === 'function') {
+      tdSetField(document.getElementById('tripdesigner-view'), field, name);
+    }
+  }
+  // Close the picker
+  var pickerPanel = document.getElementById('td-picker-panel');
+  if (pickerPanel) {
+    pickerPanel.setAttribute('hidden', '');
+    pickerPanel.setAttribute('aria-hidden', 'true');
+  }
+  if (typeof window.globalShowToast === 'function') {
+    window.globalShowToast('📍 Location set: ' + name, 'success');
+  }
 }
 
 // ─── Auto-registration ──────────────────────────────────────────────────────

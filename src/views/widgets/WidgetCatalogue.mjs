@@ -152,12 +152,6 @@
     pluginId: 'map'
   });
 
-  WR.registerMeta('Pitch', {
-    label: 'Pitch Assistant', icon: '🏕️', accent: '#06b6d4',
-    category: 'activity', type: 'grid',
-    desc: 'Tent pitch analysis with wind protection, level ground, and view scoring.',
-    pluginId: 'pitch'
-  });
 
   WR.registerMeta('Achievements', {
     label: 'Achievements', icon: '🏆', accent: '#f59e0b',

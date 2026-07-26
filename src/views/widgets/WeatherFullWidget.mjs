@@ -291,13 +291,57 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null
       warningsHtml;
 
     slotEl.innerHTML = window.BaseWidget.container(headerHtml + '<div class="widget-body" style="padding:2px 0 0;">' + body + '</div>', 'weather-full-widget');
+
+    // Subscribe to weather plugin data updates (re-render when fresh data arrives)
+    if (typeof window !== 'undefined' && window.PluginEventBus &&
+        typeof window.PluginEventBus.on === 'function') {
+      try { window.PluginEventBus.on('weather', 'data:updated', _handleWeatherRefresh); } catch (_) {}
+    }
   }
 
   function unmountWeatherFull(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (slotEl) {
+      // Unsubscribe from plugin events
+      if (typeof window !== 'undefined' && window.PluginEventBus &&
+          typeof window.PluginEventBus.off === 'function') {
+        try { window.PluginEventBus.off('weather', 'data:updated', _handleWeatherRefresh); } catch (_) {}
+      }
+      slotEl.innerHTML = '';
+    }
   }
 
+  // Plugin event handler — re-render when weather data arrives
+  function _handleWeatherRefresh(evt) {
+    if (!evt || !evt.data) return;
+    // Re-read from the weather service to get updated data
+    try {
+      var draft = (typeof window !== 'undefined' && window.atReadTripDraft)
+        ? window.atReadTripDraft() : null;
+      var fresh = _fetchWeatherData(draft);
+      if (!fresh) return;
+      // Find all mounted Weather slots and refresh them
+      var slots = document.querySelectorAll('[data-widget="Weather"], #at-insp-weather');
+      for (var si = 0; si < slots.length; si++) {
+        mountWeatherFull(slots[si], { weatherData: fresh, draft: draft });
+      }
+    } catch (_) {}
+  }
+
+  // ─── Template exposure ──────────────────────────────────────────
+  // Provides the wrapper element (#at-insp-weather) that the inspector
+  // template concatenates, plus mount/unmount for runtime hydration.
+  var TEMPLATE = '' +
+    '<div class="at-insp-panel" id="at-insp-weather">' +
+      '<div class="at-insp-panel-head">' +
+        '<span class="at-insp-panel-icon">\uD83C\uDF21</span>' +
+        '<span class="at-insp-panel-title">Weather Detail</span>' +
+        '<span class="at-insp-panel-badge">Conditions</span>' +
+      '</div>' +
+      '<div id="at-insp-weather-body"></div>' +
+    '</div>';
+
   if (typeof window !== 'undefined') {
+    window.WeatherFullTemplate = TEMPLATE;
     window.mountWeatherFull = mountWeatherFull;
     window.unmountWeatherFull = unmountWeatherFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {

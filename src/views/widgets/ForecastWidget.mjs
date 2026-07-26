@@ -311,7 +311,33 @@
   }
 
   function unmountForecastWidget(slotEl) {
-    if (slotEl) slotEl.innerHTML = '';
+    if (slotEl) {
+      // Unsubscribe from plugin events
+      if (typeof window !== 'undefined' && window.PluginEventBus &&
+          typeof window.PluginEventBus.off === 'function') {
+        try { window.PluginEventBus.off('weather', 'data:updated', _handleWeatherUpdate); } catch (_) {}
+      }
+      slotEl.innerHTML = '';
+    }
+  }
+
+  // Plugin event handler — re-render when weather data arrives
+  function _handleWeatherUpdate(evt) {
+    if (!evt || !evt.data) return;
+    // Re-read from the weather service to get full forecast data
+    try {
+      var homeLoc = getHomeLocation();
+      if (homeLoc && typeof window !== 'undefined' && window.__tdWeatherService &&
+          typeof window.__tdWeatherService.getWeatherData === 'function') {
+        var weather = window.__tdWeatherService.getWeatherData(homeLoc, false, 'live');
+        if (weather && weather.days && weather.days.length > 0) {
+          var slots = document.querySelectorAll('[data-widget="Forecast"]');
+          for (var si = 0; si < slots.length; si++) {
+            _renderData(slots[si], weather);
+          }
+        }
+      }
+    } catch (_) {}
   }
 
   function refreshForecastWidget(slotEl, data) {

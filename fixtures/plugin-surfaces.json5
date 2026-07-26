@@ -563,9 +563,7 @@
     location: 'plugin',
     surfaces: {
       sidebar: [],
-      widget: [
-        { slot: 'slot-pitch', span: 1, tint: 'teal', label: 'Pitch Guide', focus: ['active'] },
-      ],
+      widget: [],
       active: [
         { panel: 'pitch', atRef: 'AT-30', dataPanelName: 'pitch' },
       ],
