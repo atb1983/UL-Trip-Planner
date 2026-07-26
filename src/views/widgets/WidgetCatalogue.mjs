@@ -177,20 +177,28 @@
     desc: 'Sunrise/sunset timeline and golden-hour windows for your location.'
   });
 
+  WR.registerMeta('Forecast', {
+    label: 'Weather Window', icon: '🌤️', accent: '#3b82f6',
+    category: 'cond', type: 'grid',
+    desc: 'Multi-day forecast with temperature trends and precipitation outlook.',
+    pluginId: 'weather'
+  });
+
   // ── Active Trip workspace widgets ──────────────────────────────────
   // These appear in the ActiveTripView overview grid.
 
   WR.registerMeta('Insights', {
-    label: 'Insights & Trends', icon: '📈', accent: '#a78bfa',
-    category: 'gear', type: 'grid',
-    desc: 'Pace metrics, gear efficiency ratios, and elevation gain analytics.',
+    label: 'Trip Insights & Warnings', icon: '🛡️', accent: '#06b6d4',
+    category: 'activity', type: 'grid',
+    desc: 'Tactical warnings, advisories, and safety highlights for your trip.',
     pluginId: 'insights'
   });
 
   WR.registerMeta('Score', {
-    label: 'Trip Score', icon: '📊', accent: '#06b6d4',
+    label: 'Trip Score', icon: '🛡️', accent: '#10b981',
     category: 'activity', type: 'grid',
-    desc: 'Safety, gear-readiness, and planning completeness score.'
+    desc: 'Weather safety score with wind, rain, and temperature deductions.',
+    pluginId: 'system'
   });
 
   WR.registerMeta('Today', {

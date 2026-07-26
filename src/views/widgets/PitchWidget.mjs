@@ -263,20 +263,18 @@
              '</div>';
       }).join('');
 
-      // ── Assemble HTML ──
-      // Header
-      var header = '<div class="pitch-toggle" id="pitch-toggle" role="button" tabindex="0" aria-expanded="true" style="display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;padding:2px 0 4px;">' +
-        '<div style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;background:' + severityColor.bg + ';border:1px solid ' + severityColor.border + ';flex-shrink:0;">' + weatherIcon.icon + '</div>' +
-        '<div style="flex:1;min-width:0;">' +
-          '<div style="display:flex;align-items:center;gap:8px;">' +
-            '<span class="w-title" id="pitch-widget-title" data-i18n="dashboard.widget.pitch.title">Pitch Guide</span>' +
-            '<span style="display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:800;padding:2px 8px;border-radius:20px;letter-spacing:0.4px;text-transform:uppercase;background:' + severityColor.bg + ';color:' + severityColor.text + ';border:1px solid ' + severityColor.border + ';">' + severityColor.icon + ' ' + severityLabel + '</span>' +
-          '</div>' +
-          '<div style="font-size:10px;font-weight:600;color:' + severityColor.text + ';margin-top:1px;">' + pitchType + '</div>' +
-        '</div>' +
-        '<span class="widget-actions" style="flex-shrink:0;">' +
-          '<span id="pitch-chevron" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);transition:transform 0.2s ease;">▾</span>' +
-        '</span>' +
+      // ── Canonical BaseWidget header with severity badge as meta ──
+      var severityMeta = '<span class="w-meta" style="background:' + severityColor.bg + ';color:' + severityColor.text + ';border:1px solid ' + severityColor.border + ';">' + severityColor.icon + ' ' + severityLabel + '</span>';
+      var h = window.BaseWidget.header('🏕️', 'Pitch Guide', null, {
+        titleId: 'pitch-widget-title',
+        metaHtml: severityMeta
+      });
+
+      // ── Summary row: weather icon + pitch recommendation + chevron toggle ──
+      var summaryRow = '<div id="pitch-toggle" role="button" tabindex="0" aria-expanded="true" style="display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;padding:4px 0;margin-top:-2px;margin-bottom:2px;">' +
+        '<span aria-hidden="true" style="font-size:20px;width:28px;text-align:center;flex-shrink:0;">' + weatherIcon.icon + '</span>' +
+        '<span style="flex:1;font-size:11px;font-weight:600;color:' + severityColor.text + ';">' + pitchType + '</span>' +
+        '<span id="pitch-chevron" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);transition:transform 0.2s ease;">▾</span>' +
       '</div>';
 
       // Stats row with gauge fills
@@ -330,7 +328,7 @@
         stats + adviceSection +
       '</div>';
 
-      var html = applyI18n(window.BaseWidget.container(header + body, 'pitch-widget', { labelledBy: 'pitch-widget-title' }), locale);
+      var html = applyI18n(window.BaseWidget.container(h + summaryRow + body, 'pitch-widget', { labelledBy: 'pitch-widget-title' }), locale);
 
       slotEl.innerHTML = html;
 

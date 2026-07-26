@@ -326,6 +326,7 @@ var WIDGET_GRID_TEMPLATE = `
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
       <div id="slot-conditions" data-widget="Conditions" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
+      <div id="slot-forecast" data-widget="Forecast" class="grid-span-2" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
       <div id="slot-last-adventure" data-widget="LastAdventure" class="grid-span-1" data-widget-cat="trips" data-widget-tint="green"></div>
       <div id="slot-stats" data-widget="LifetimeStats" class="grid-span-3" data-widget-cat="gear" data-widget-tint="purple"></div>
@@ -337,6 +338,8 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-checklist" data-widget="GearChecklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
+      <div id="slot-insights" data-widget="Insights" class="grid-span-2" data-widget-cat="planning" data-widget-tint="cyan"></div>
+      <div id="slot-score" data-widget="Score" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
       <div id="slot-pitch" data-widget="Pitch" class="grid-span-1" data-widget-cat="planning" data-widget-tint="teal"></div>
       <div id="slot-favourites-rotor" data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="cyan"></div>
@@ -366,7 +369,8 @@ var WIDGET_GRID_TEMPLATE = `
 var DW_ALL_SLOTS = ['slot-conditions', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history',
-  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet', 'slot-mission-tips',
+  'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet',  'slot-insights', 'slot-score',
+  'slot-mission-tips',
   'slot-trip-prep', 'slot-trip-quick',
   'slot-pitch',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-support', 'slot-sponsor',
@@ -410,6 +414,7 @@ var WIDGET_NAME_TO_PLUGIN = {
   'LunarPhase': 'lunar',
   'Pitch': 'pitch',
   'Achievements': 'lifetime',
+  'Insights': 'insights',
   'Map': 'map',
   'UserLocation': 'geolocation',
 };
@@ -430,6 +435,8 @@ var WIDGET_NAME_TO_SLOTID = {
   'LunarPhase': 'slot-lunar-phase',
   'GearChecklist': 'slot-gear-checklist',
   'GearCloset': 'slot-gear-closet',
+  'Insights': 'slot-insights',
+  'Score': 'slot-score',
   'MissionTips': 'slot-mission-tips',
   'Pitch': 'slot-pitch',
   'FavouritesRotor': 'slot-favourites-rotor',

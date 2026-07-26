@@ -18,12 +18,13 @@
 (function () {
   'use strict';
 
-  var TEMPLATE =
-    '<div class="ov-card" id="ov-score-card">' +
-      '<div class="ov-card-head">' +
-        '<div class="ov-card-title"><span aria-hidden="true">🛡️</span> Trip Score</div>' +
-        '<span class="ov-badge warning" id="ov-scorecard-badge" data-bind="ov-scorecard-badge">--</span>' +
-      '</div>' +
+  var TEMPLATE = (function () {
+    var h = window.BaseWidget.header('🛡️', 'Trip Score', null, {
+      titleId: 'score-title',
+      metaHtml: '<span class="w-meta" id="ov-scorecard-badge" data-bind="ov-scorecard-badge" style="background:rgba(6,182,212,0.12);color:#67e8f9;">--</span>'
+    });
+    return window.BaseWidget.container(
+      h +
       '<div class="ov-scorecard-top">' +
         '<div class="ov-score-dial" id="ov-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">' +
           '<div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">--</b><div class="den">/ 100</div></div>' +
@@ -41,8 +42,11 @@
         '<span>Deductions <b id="ov-score-ded-total" data-bind="ov-score-ded-total" style="color:#ff7675;">--</b></span>' +
       '</div>' +
       '<div class="ov-score-window" id="ov-score-window" data-bind="ov-score-window">--</div>' +
-      '<button type="button" class="ov-open-link" id="ov-score-expand">Open trip score <span class="arw" aria-hidden="true">→</span></button>' +
-    '</div>';
+      '<button type="button" class="ov-open-link" id="ov-score-expand">Open trip score <span class="arw" aria-hidden="true">→</span></button>',
+      null,
+      { labelledBy: 'score-title' }
+    );
+  })();
 
   function setBind(slotEl, key, value) {
     if (value == null) return;
@@ -109,17 +113,11 @@
     }
 
     // Badge
-    var badgeLabel, badgeClass;
-    if (score >= 80) { badgeLabel = 'Good'; badgeClass = 'success'; }
-    else if (score >= 60) { badgeLabel = 'Caution'; badgeClass = 'warning'; }
-    else { badgeLabel = 'Danger'; badgeClass = ''; }
+    var badgeLabel;
+    if (score >= 80) { badgeLabel = 'Good'; }
+    else if (score >= 60) { badgeLabel = 'Caution'; }
+    else { badgeLabel = 'Danger'; }
     setBind(slotEl, 'ov-scorecard-badge', badgeLabel);
-    var badge = slotEl.querySelector('#ov-scorecard-badge');
-    if (badge && badge.classList) {
-      badge.classList.remove('success', 'warning', 'accent');
-      if (badgeClass) badge.classList.add(badgeClass);
-      else badge.classList.add('accent');
-    }
 
     // Advice
     var advice = score >= 80 ? 'Good conditions, no major concerns'
@@ -187,8 +185,14 @@
     var intensityLabels = { low: 'Mild conditions', mod: 'Moderate conditions', high: 'Challenging conditions' };
     setBind(slotEl, 'ov-score-window', intensityLabels[draft.intensity] || '--');
 
-    var card = slotEl.querySelector('#ov-score-card');
-    if (card && card.style) card.style.borderLeft = '4px solid ' + (score >= 80 ? '#10b981' : (score >= 60 ? '#f1c40f' : '#ff7675'));
+    // Update badge in header with score + color grade
+    var badgeEl = slotEl.querySelector('#ov-scorecard-badge');
+    if (badgeEl && badgeEl.style) {
+      var badgeColor = score >= 80 ? '#10b981' : (score >= 60 ? '#f59e0b' : '#ef4444');
+      badgeEl.style.background = 'rgba(' + (score >= 80 ? '16,185,129' : (score >= 60 ? '245,158,11' : '239,68,68')) + ',0.15)';
+      badgeEl.style.color = badgeColor;
+      badgeEl.style.border = '1px solid ' + badgeColor;
+    }
 
     // ── Wire: Open score detail button ──────────────────────────────
     var expandBtn = slotEl.querySelector('#ov-score-expand');

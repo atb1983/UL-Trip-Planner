@@ -30,10 +30,22 @@
 (function () {
   'use strict';
 
+  // ─── Self-contained widget CSS ─────────────────────────────────────
+  var LASTADV_CSS = ''
+    + '.adv-card{display:flex;gap:10px;align-items:stretch;min-height:130px}'
+    + '.adv-img{width:92px;flex-shrink:0;border-radius:10px;background:linear-gradient(135deg,rgba(16,185,129,0.12) 0%,rgba(59,130,246,0.12) 100%),repeating-linear-gradient(0deg,rgba(255,255,255,0.03) 0px,rgba(255,255,255,0.03) 1px,transparent 1px,transparent 14px),repeating-linear-gradient(90deg,rgba(255,255,255,0.03) 0px,rgba(255,255,255,0.03) 1px,transparent 1px,transparent 14px),#1a2236;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-size:22px}'
+    + '.adv-body{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}'
+    + '.adv-name{font-family:Sora,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin:0;line-height:1.2}'
+    + '.adv-meta{font-size:10.5px;color:var(--text-secondary,#94a3b8);font-weight:600}'
+    + '.adv-stats{display:flex;gap:10px;margin-top:auto;padding-top:8px;font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700}'
+    + '.adv-stats span strong{color:var(--text-primary,#f8fafc);font-family:Sora,sans-serif;font-weight:850;margin-right:2px}'
+    + '.last-adventure-empty-body{padding:6px 0 4px}'
+    + '.last-adventure-empty-text{font-size:12px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin:0 0 14px}';
+
   // ─── Templates ────────────────────────────────────────────────────────
   var EMPTY_TEMPLATE = (function () {
     var h = window.BaseWidget.header('🤾', 'Last Adventure', 'None', { titleId: 'last-adventure-widget-title' });
-    return window.BaseWidget.container(
+    return '<style>' + LASTADV_CSS + '</style>' + window.BaseWidget.container(
       h + '<div class="widget-body" style="text-align:center;padding:10px 4px 4px;">'+
         '<div style="font-size:28px;margin-bottom:8px;opacity:0.85;">🏔️</div>'+
         '<div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;margin-bottom:6px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.lastAdventure.empty">Your first adventure awaits.</div>'+
@@ -49,7 +61,7 @@
     var h = window.BaseWidget.header('🤾', 'Last Adventure', null,
       { titleId: 'last-adventure-widget-title',
         metaHtml: '<span class="w-meta" data-bind="last-adventure-meta" style="color:#10b981;background:rgba(16,185,129,0.12);">Completed</span>' });
-    return window.BaseWidget.container(
+    return '<style>' + LASTADV_CSS + '</style>' + window.BaseWidget.container(
       h + '<div class="adv-card" style="display:flex;gap:12px;align-items:flex-start;">'+
         '<div class="adv-img" aria-hidden="true">⛰️</div>'+
         '<div class="adv-body">'+

@@ -90,7 +90,7 @@ var FAVOURITES_PANEL_ID = 'favourites';
         if (raw) places = JSON.parse(raw);
       } catch (_) {}
     }
-
+                            QW
 
 
     var home = _readHomeLocation();

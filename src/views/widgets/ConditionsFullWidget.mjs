@@ -80,11 +80,34 @@
 
       '</div>';
 
+    // Resolve location: prefer props.location, then localStorage home coords
+    var loc = props.location || null;
+    if (!loc) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          var coordsRaw = window.localStorage.getItem('user_location_coords');
+          if (coordsRaw) {
+            var coords = JSON.parse(coordsRaw);
+            if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
+              loc = { lat: coords.lat, lon: coords.lon };
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    if (!loc) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          var nameRaw = window.localStorage.getItem('user_location_name');
+          if (nameRaw) loc = nameRaw;
+        }
+      } catch (_) {}
+    }
+
     var weather = null;
     try {
       if (typeof window !== 'undefined' && window.__tdWeatherService &&
-          typeof window.__tdWeatherService.getWeatherData === 'function') {
-        var loc = props.location || '';
+          typeof window.__tdWeatherService.getWeatherData === 'function' && loc) {
         weather = window.__tdWeatherService.getWeatherData(loc, 'detail', 'live');
       }
     } catch (_) {}
@@ -106,14 +129,20 @@
       try {
         if (weather.days && weather.days.length > 0) {
           var d0 = weather.days[0];
-          if (d0.cold && typeof d0.cold.temp === 'number') low = Math.round(d0.cold.temp);
-          if (d0.peak && typeof d0.peak.temp === 'number') high = Math.round(d0.peak.temp);
+          if (d0.hourly && d0.hourly.length > 0) {
+            for (var dhi = 0; dhi < d0.hourly.length; dhi++) {
+              var hs = d0.hourly[dhi];
+              if (hs.slot && typeof hs.slot.temp === 'number') {
+                var ht = hs.slot.temp;
+                if (low === null || ht < low) low = ht;
+                if (high === null || ht > high) high = ht;
+              }
+            }
+          }
         }
       } catch (_) {}
-      if (low === null && typeof c.temp === 'number') low = Math.round(c.temp - 8);
-      if (high === null && typeof c.temp === 'number') high = Math.round(c.temp + 5);
-      setBind(slotEl, 'cfw-low', low != null ? low + '°' : '--');
-      setBind(slotEl, 'cfw-high', high != null ? high + '°' : '--');
+      setBind(slotEl, 'cfw-low', low != null ? Math.round(low) + '°' : '--');
+      setBind(slotEl, 'cfw-high', high != null ? Math.round(high) + '°' : '--');
     }
 
     var locRaw = '';

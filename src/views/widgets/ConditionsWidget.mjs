@@ -28,6 +28,51 @@
 (function () {
   'use strict';
 
+  // ─── Self-contained widget CSS — no external stylesheet dependency ────
+  var CONDITIONS_CSS = ''
+    + '.cond-hero{display:flex;align-items:center;gap:14px;margin:4px 0 12px}'
+    + '.cond-visual{display:flex;align-items:center;justify-content:center;width:72px;height:72px;flex-shrink:0;border-radius:18px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);box-shadow:inset 0 1px 0 rgba(255,255,255,0.04)}'
+    + '.cond-emoji{font-size:44px;line-height:1;display:inline-block;transition:opacity 0.25s ease}'
+    + '.cond-emoji[data-anim="sun"]{animation:cond-sun-pulse 3s ease-in-out infinite}'
+    + '.cond-emoji[data-anim="cloud"]{animation:cond-cloud-drift 4s ease-in-out infinite}'
+    + '.cond-emoji[data-anim="rain"]{animation:cond-rain-drop 1.2s ease-in-out infinite}'
+    + '.cond-emoji[data-anim="snow"]{animation:cond-snow-float 3s ease-in-out infinite}'
+    + '.cond-emoji[data-anim="storm"]{animation:cond-storm-flash 2s ease-in-out infinite}'
+    + '.cond-emoji[data-anim="moon"]{animation:cond-moon-glow 3s ease-in-out infinite}'
+    + '@keyframes cond-sun-pulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 8px rgba(251,191,36,0.3))}50%{transform:scale(1.08);filter:drop-shadow(0 0 16px rgba(251,191,36,0.5))}}'
+    + '@keyframes cond-cloud-drift{0%,100%{transform:translateX(0)}50%{transform:translateX(4px)}}'
+    + '@keyframes cond-rain-drop{0%,100%{transform:translateY(0);opacity:1}50%{transform:translateY(3px);opacity:0.8}}'
+    + '@keyframes cond-snow-float{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-3px) rotate(5deg)}}'
+    + '@keyframes cond-storm-flash{0%,80%,100%{opacity:1}85%{opacity:0.5}90%{opacity:1}}'
+    + '@keyframes cond-moon-glow{0%,100%{transform:scale(1);filter:drop-shadow(0 0 6px rgba(167,139,250,0.3))}50%{transform:scale(1.06);filter:drop-shadow(0 0 14px rgba(167,139,250,0.55))}}'
+    + '.cond-main{display:flex;flex-direction:column;gap:2px;min-width:0}'
+    + '.cond-temp{font-family:Outfit,sans-serif;font-weight:850;font-size:34px;line-height:1;letter-spacing:-0.5px;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;transition:color 0.3s ease;display:inline-flex;align-items:baseline}'
+    + '.cond-temp[data-temp-grade="freezing"]{color:#7dd3fc}'
+    + '.cond-temp[data-temp-grade="cold"]{color:#60a5fa}'
+    + '.cond-temp[data-temp-grade="mild"]{color:#2dd4bf}'
+    + '.cond-temp[data-temp-grade="warm"]{color:#fbbf24}'
+    + '.cond-temp[data-temp-grade="hot"]{color:#f87171}'
+    + '.cond-desc{font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;letter-spacing:0.3px;text-transform:capitalize}'
+    + '.cond-warnings{display:flex;align-items:center;gap:4px;margin-top:4px}'
+    + '.cond-warn-pill{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;font-size:13px;line-height:1;border-radius:6px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);cursor:help;transition:background 0.15s ease,transform 0.15s ease;flex-shrink:0}'
+    + '.cond-warn-pill:hover{background:rgba(245,158,11,0.28);border-color:rgba(245,158,11,0.5);transform:scale(1.1)}'
+    + '.cond-detail-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:8px 10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);border-radius:10px;font-size:11px;color:var(--text-secondary,#94a3b8);font-weight:600}'
+    + '.cond-feels,.cond-range{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8)}'
+    + '.cond-feels-ico,.cond-range-ico{font-size:13px;line-height:1;flex-shrink:0}'
+    + '.cond-feels-lbl{font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;margin-right:2px}'
+    + '.cond-range{color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
+    + '.cond-icon-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:auto}'
+    + '.cond-icon-cell{display:flex;flex-direction:column;align-items:center;gap:3px;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.05);border-radius:10px;padding:10px 6px 9px;text-align:center;transition:background 0.15s ease,border-color 0.15s ease}'
+    + '.cond-icon-cell:hover{background:rgba(6,182,212,0.06);border-color:rgba(6,182,212,0.15)}'
+    + '.cond-ic{font-size:20px;line-height:1}'
+    + '.cond-ic-v{font-family:Outfit,sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);line-height:1.2;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
+    + '.cond-ic-k{font-size:8px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.6px}'
+    + '.cond-footer{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.05);text-align:right}'
+    + '.cond-updated{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on}'
+    + '.conditions-empty-body{padding:4px 0;text-align:center}'
+    + '.conditions-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
+    + '@media (prefers-reduced-motion:reduce){.cond-emoji[data-anim]{animation:none!important}.cond-temp,.cond-icon-cell{transition:none!important}}';
+
   // ─── Templates ────────────────────────────────────────────────────────
   // The collapse/expand toggle is intentionally NOT rendered by this widget.
   // It is owned by the canonical src/views/widgets/WidgetActionMenu.mjs (the
@@ -103,7 +148,7 @@
         '<span class="cond-updated" data-bind="conditions-updated">—</span>' +
       '</div>';
 
-    return window.BaseWidget.container(
+    return '<style>' + CONDITIONS_CSS + '</style>' + window.BaseWidget.container(
       h + miniPreviewHtml + heroHtml + detailHtml + gridHtml + footerHtml,
       null,
       { labelledBy: 'conditions-widget-title' }
@@ -112,7 +157,7 @@
 
   const EMPTY_TEMPLATE = (function () {
     var h = window.BaseWidget.header('📍', 'Today\'s Conditions', null, { titleId: 'conditions-empty-title' });
-    return window.BaseWidget.container(
+    return '<style>' + CONDITIONS_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div class="conditions-empty-body">' +
         '<p class="conditions-empty-text" data-i18n="dashboard.widget.conditions.empty">Set your home location to see live weather</p>' +
@@ -336,7 +381,9 @@
       setText('conditions-temp', formatTemp(temp));
 
       // Set temperature color grade on the temp element
-      var grade = tempGradeClass(temp);
+      var grade = (typeof window.globalTempGradeClass === 'function')
+        ? window.globalTempGradeClass(temp)
+        : tempGradeClass(temp);
       var tempEls = slotEl.querySelectorAll('[data-bind="conditions-temp"]');
       for (var gi = 0; gi < tempEls.length; gi++) {
         if (typeof tempEls[gi].setAttribute === 'function') {
