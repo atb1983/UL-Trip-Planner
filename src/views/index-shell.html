@@ -1154,12 +1154,12 @@
   <?!= include('src/panels/InspirationConfigPanel.mjs'); ?>
   <?!= include('src/panels/ActivitiesConfigPanel.mjs'); ?>
   <?!= include('src/panels/NotificationsConfigPanel.mjs'); ?>
-  <?!= include('src/panels/NetworkConfigPanel.mjs'); ?>
-  <?!= include('src/panels/FontSizePanel.mjs'); ?>
+  <?!= include('src/panels/NetworkConfigPanel.mjs'); ?>  <?!= include('src/panels/FontSizePanel.mjs'); ?>
   <?!= include('src/panels/LanguagePanel.mjs'); ?>
   <?!= include('src/panels/ColorTintPanel.mjs'); ?>
-    <?!= include('src/panels/NotificationFeedPanel.mjs'); ?>
-    <?!= include('src/panels/WeatherPanel.mjs'); ?>
+  <?!= include('src/panels/NotificationFeedPanel.mjs'); ?>
+  <?!= include('src/panels/WeatherPanel.mjs'); ?>
+  <?!= include('src/panels/BriefingPanel.mjs'); ?>
 
   if (typeof window !== 'undefined' && window.globalRightInspector) {
       try {
@@ -1179,6 +1179,7 @@
         if (window.ProfilePanel) window.globalRightInspector.registerPanel('profile', window.ProfilePanel);
         if (window.SetLocationPanel) window.globalRightInspector.registerPanel('set-location', window.SetLocationPanel);
         if (window.WeatherPanel) window.globalRightInspector.registerPanel('weather', window.WeatherPanel);
+        if (window.BriefingPanel) window.globalRightInspector.registerPanel('briefing', window.BriefingPanel);
         if (window.InspirationConfigPanel) window.globalRightInspector.registerPanel('inspiration-config', window.InspirationConfigPanel);
         if (window.ActivitiesConfigPanel) window.globalRightInspector.registerPanel('activities-config', window.ActivitiesConfigPanel);
         if (window.NotificationsConfigPanel) window.globalRightInspector.registerPanel('notifications-config', window.NotificationsConfigPanel);
