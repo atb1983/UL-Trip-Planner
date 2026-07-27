@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gear Pack — v3 Visual</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@400;700;800;850;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080c14;
+      --surface: #0f1629;
+      --surface-hover: #151e38;
+      --card: rgba(15,23,42,0.65);
+      --card-border: rgba(255,255,255,0.06);
+      --card-border-hover: rgba(255,255,255,0.12);
+      --text: #f1f5f9;
+      --text-secondary: #8896b0;
+      --text-tertiary: #55607a;
+      --accent: #06b6d4;
+      --cyan-glow: rgba(6,182,212,0.15);
+      --cyan-soft: rgba(6,182,212,0.08);
+      --success: #10b981;
+      --warning: #f59e0b;
+      --critical: #ef4444;
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+
+    body {
+      background:
+        radial-gradient(ellipse at 15% 10%, rgba(6,182,212,0.07) 0%, transparent 45%),
+        radial-gradient(ellipse at 85% 90%, rgba(59,130,246,0.05) 0%, transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 28px 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Layout ─────────────────────────────────── */
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 16px;
+      max-width: 1280px;
+      width: 100%;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+    /* ── Hero (compact, beautiful) ──────────────── */
+    .hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 0 14px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      margin-bottom: 6px;
+    }
+    .hero-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(6,182,212,0.25), rgba(59,130,246,0.10));
+      border: 1px solid rgba(6,182,212,0.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(6,182,212,0.08);
+    }
+    .hero-info { flex: 1; min-width: 0; }
+    .hero-info h1 {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 850; font-size: 18px;
+      background: linear-gradient(135deg, #f1f5f9 50%, #8896b0);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 2px;
+    }
+    .hero-info .meta { font-size: 11px; color: var(--text-tertiary); display: flex; gap: 10px; align-items: center; }
+    .hero-info .meta span { display: flex; align-items: center; gap: 3px; }
+    .hero-steps { display: flex; gap: 3px; align-items: center; flex-shrink: 0; }
+    .hero-step {
+      padding: 4px 8px; border-radius: 6px; font-size: 9px; font-weight: 800;
+      border: 1px solid rgba(255,255,255,0.04);
+      background: rgba(0,0,0,0.15);
+      color: var(--text-tertiary);
+      display: flex; align-items: center; gap: 3px;
+    }
+    .hero-step.done { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.15); color: var(--success); }
+    .hero-step.active { background: rgba(6,182,212,0.10); border-color: rgba(6,182,212,0.2); color: var(--accent); }
+
+    /* ── Main card ──────────────────────────────── */
+    .main-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .main-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .main-header .left { display: flex; align-items: center; gap: 10px; }
+    .main-header .left h2 {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 850; font-size: 14px;
+      letter-spacing: 1px; text-transform: uppercase;
+    }
+    .main-header .packed-badge {
+      font-size: 9px; font-weight: 800; letter-spacing: 0.4px;
+      padding: 3px 8px; border-radius: 99px;
+      background: rgba(16,185,129,0.10);
+      border: 1px solid rgba(16,185,129,0.15);
+      color: #34d399;
+    }
+    .main-header .action-btn {
+      padding: 5px 12px; border-radius: 6px;
+      font-size: 9px; font-weight: 800; letter-spacing: 0.5px;
+      text-transform: uppercase;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .main-header .action-btn:hover { background: rgba(6,182,212,0.10); border-color: rgba(6,182,212,0.2); color: var(--accent); }
+
+    /* ── Weather context ────────────────────────── */
+    .weather-context {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px 14px;
+      background: linear-gradient(135deg, rgba(6,182,212,0.06) 0%, transparent 100%);
+      border: 1px solid rgba(6,182,212,0.10);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+    }
+    .weather-context .w-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+    .weather-context .w-text { font-size: 11.5px; line-height: 1.5; color: var(--text-secondary); }
+    .weather-context .w-text strong { color: var(--text); }
+    .weather-context .w-text .highlight { color: var(--accent); font-weight: 700; }
+    .weather-context .w-text .must { color: #ff7675; font-weight: 700; }
+    .weather-context .w-text .auto { color: #67e8f9; font-weight: 700; }
+
+    /* ── Forecast pills ─────────────────────────── */
+    .forecast-strip {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .fc-pill {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 8px 4px;
+      background: rgba(0,0,0,0.15);
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: var(--radius-sm);
+      transition: all 0.2s;
+    }
+    .fc-pill:hover { border-color: rgba(255,255,255,0.08); background: rgba(0,0,0,0.2); }
+    .fc-pill .l { font-size: 7.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--text-tertiary); }
+    .fc-pill .v { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 14px; }
+    .fc-pill .v.cold { color: #67e8f9; }
+    .fc-pill .v.wet { color: #93c5fd; }
+    .fc-pill .v.warm { color: #fdba74; }
+
+    /* ── Progress ───────────────────────────────── */
+    .progress-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .progress-section .track {
+      flex: 1;
+      height: 8px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 99px;
+      position: relative;
+      overflow: hidden;
+    }
+    .progress-section .track .fill {
+      position: absolute; inset: 0;
+      border-radius: 99px;
+      transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .progress-section .count {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 850; font-size: 15px;
+      white-space: nowrap;
+    }
+    .progress-section .count .sep { color: var(--text-tertiary); font-weight: 400; }
+    .progress-section .count .total { color: var(--text-tertiary); }
+
+    /* ── Gear category ──────────────────────────── */
+    .gear-group {
+      margin-bottom: 6px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.04);
+      transition: border-color 0.2s;
+    }
+    .gear-group:hover { border-color: rgba(255,255,255,0.08); }
+    .gear-group:last-child { margin-bottom: 0; }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.02);
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s;
+    }
+    .group-header:hover { background: rgba(255,255,255,0.03); }
+    .group-header .label {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800; font-size: 11px;
+      letter-spacing: 1.2px; text-transform: uppercase;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .group-header .label .g-icon { font-size: 15px; }
+    .group-header .label .g-count {
+      font-size: 8px; font-weight: 700; letter-spacing: 0.5px;
+      padding: 1px 6px; border-radius: 99px;
+      background: rgba(255,255,255,0.04);
+      color: var(--text-tertiary);
+    }
+    .group-header .right { display: flex; align-items: center; gap: 8px; }
+    .group-header .right .pack-btn {
+      font-size: 9px; font-weight: 700; letter-spacing: 0.3px;
+      padding: 3px 8px; border-radius: 5px;
+      background: rgba(255,255,255,0.03); color: var(--text-tertiary);
+      cursor: pointer; transition: all 0.15s;
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+    .group-header .right .pack-btn:hover { background: rgba(16,185,129,0.10); color: var(--success); border-color: rgba(16,185,129,0.15); }
+    .group-header .right .add-icon {
+      font-size: 15px; color: var(--text-tertiary);
+      cursor: pointer; transition: all 0.15s;
+      width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+      border-radius: 5px;
+    }
+    .group-header .right .add-icon:hover { color: var(--accent); background: rgba(6,182,212,0.08); }
+    .group-header .right .chevron {
+      font-size: 8px; color: var(--text-tertiary);
+      transition: transform 0.2s ease;
+    }
+    .group-header .right .chevron.open { transform: rotate(90deg); }
+
+    .group-body { padding: 4px 0; }
+
+    /* ── Individual item (BEAUTIFUL!) ───────────── */
+    .gear-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      margin: 1px 4px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .gear-item:hover {
+      background: rgba(6,182,212,0.04);
+    }
+    .gear-item:active {
+      background: rgba(6,182,212,0.06);
+      transform: scale(0.995);
+    }
+
+    /* Left color strip indicating sub-category / layer */
+    .gear-item .layer-strip {
+      width: 3px;
+      height: 24px;
+      border-radius: 99px;
+      flex-shrink: 0;
+      opacity: 0.6;
+    }
+    .layer-strip.active { background: #fdba74; }
+    .layer-strip.insulation { background: #fca5a5; }
+    .layer-strip.shell { background: #93c5fd; }
+    .layer-strip.bottom { background: #6ee7b7; }
+    .layer-strip.shoes { background: #fcd34d; }
+    .layer-strip.socks { background: #c4b5fd; }
+    .layer-strip.pad { background: #67e8f9; }
+    .layer-strip.bag { background: #fdba74; }
+    .layer-strip.tent { background: #d8b4fe; }
+    .layer-strip.accessory { background: #7dd3fc; }
+    .layer-strip.carry { background: #86efac; }
+
+    /* Item thumbnail/icon */
+    .gear-item .thumb {
+      width: 28px; height: 28px; border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+
+    /* Checkbox — large, satisfying */
+    .gear-item .cb {
+      width: 20px; height: 20px; border-radius: 6px;
+      border: 2px solid rgba(255,255,255,0.12);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      background: transparent;
+      cursor: pointer;
+    }
+    .gear-item .cb:hover { border-color: rgba(255,255,255,0.25); }
+    .gear-item.checked .cb {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: #10b981;
+      box-shadow: 0 0 12px rgba(16,185,129,0.35);
+    }
+    .gear-item.checked .cb::before {
+      content: '✓';
+      color: #fff;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    /* Item name + sub-layer label below */
+    .gear-item .info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .gear-item .info .name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .gear-item.checked .info .name {
+      color: var(--text-secondary);
+      text-decoration: line-through;
+    }
+    .gear-item .info .sub {
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: var(--text-tertiary);
+    }
+
+    .gear-item .weight {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10px;
+      color: var(--text-tertiary);
+      flex-shrink: 0;
+    }
+
+    /* Badges */
+    .badge {
+      font-size: 7.5px; font-weight: 800; letter-spacing: 0.3px;
+      padding: 2px 6px; border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .badge.must { background: rgba(239,68,68,0.12); color: #fca5a5; border: 1px solid rgba(239,68,68,0.15); }
+    .badge.auto { background: rgba(6,182,212,0.10); color: #67e8f9; border: 1px solid rgba(6,182,212,0.12); }
+
+    /* Tap hint */
+    .gear-item .tap {
+      font-size: 9px; color: var(--text-tertiary);
+      opacity: 0; transition: opacity 0.15s;
+      flex-shrink: 0;
+    }
+    .gear-item:hover .tap { opacity: 0.5; }
+
+    /* ── Pin row ────────────────────────────────── */
+    .pin-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 14px;
+      margin-top: 14px;
+      background: linear-gradient(135deg, rgba(6,182,212,0.04) 0%, transparent 100%);
+      border: 1px solid rgba(6,182,212,0.08);
+      border-radius: var(--radius-sm);
+      font-size: 10.5px; color: var(--text-secondary);
+    }
+    .pin-row .ico { font-size: 14px; }
+    .pin-row .link { color: var(--accent); font-weight: 600; cursor: pointer; }
+    .pin-row .link:hover { text-decoration: underline; }
+
+    /* ── Detail popover ─────────────────────────── */
+    .detail-hover {
+      display: none;
+      position: absolute;
+      left: calc(100% + 12px);
+      top: -8px;
+      width: 240px;
+      background: #131d2f;
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      z-index: 50;
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+    }
+    .gear-item:hover .detail-hover { display: block; }
+    .detail-hover .dt { font-family: 'Outfit', sans-serif; font-weight: 850; font-size: 13px; margin-bottom: 4px; }
+    .detail-hover .dm { font-size: 10px; color: var(--text-secondary); line-height: 1.6; }
+    .detail-hover .dla { display: flex; gap: 6px; margin-top: 10px; }
+    .detail-hover .dla button {
+      flex: 1; padding: 6px 8px; border-radius: 6px;
+      font-size: 9px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.3px; cursor: pointer; border: none;
+      transition: filter 0.15s;
+    }
+    .detail-hover .dla .swap { background: rgba(6,182,212,0.12); color: var(--accent); }
+    .detail-hover .dla .swap:hover { filter: brightness(1.3); }
+    .detail-hover .dla .unpin { background: rgba(239,68,68,0.08); color: #fca5a5; }
+    .detail-hover .dla .unpin:hover { filter: brightness(1.3); }
+
+    /* ═══════════ SIDE PANEL ═══════════ */
+    .side-panel { display: flex; flex-direction: column; gap: 12px; }
+
+    .side-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 3px solid var(--accent);
+    }
+
+    .side-card .sh {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .side-card .sh .sl {
+      display: flex; align-items: center; gap: 7px;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase;
+    }
+    .side-card .sh .sl .e { font-size: 14px; }
+    .side-card .sh .total-weight {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 850; font-size: 16px;
+      color: var(--accent);
+    }
+
+    .wr { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed rgba(255,255,255,0.04); font-size: 11px; }
+    .wr:last-child { border-bottom: none; }
+    .wr .wl { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); }
+    .wr .wl .d { width: 8px; height: 8px; border-radius: 99px; flex-shrink: 0; }
+    .wr .wv { font-family: 'Outfit', sans-serif; font-weight: 850; color: var(--text); font-size: 12px; }
+    .wr.total { padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); border-bottom: none; margin-top: 2px; }
+    .wr.total .wv { color: var(--accent); font-size: 14px; }
+    .wr.target { padding-top: 8px; margin-top: 6px; border-top: 1px dashed rgba(255,255,255,0.06); }
+    .wr.target .wl { color: var(--text-tertiary); font-weight: 600; }
+    .wr.target .wv.over { color: var(--warning); }
+    .wr.target .wv.under { color: var(--success); }
+
+    .weight-scale { height: 5px; background: rgba(255,255,255,0.04); border-radius: 99px; position: relative; overflow: hidden; margin: 6px 0 3px; }
+    .weight-scale .fill { position: absolute; inset: 0; border-radius: 99px; }
+    .weight-labels { display: flex; justify-content: space-between; font-size: 6.5px; color: var(--text-tertiary); font-weight: 800; letter-spacing: 0.3px; }
+
+    .opt-tip {
+      margin-top: 10px; padding: 8px 10px; border-radius: var(--radius-sm);
+      background: rgba(6,182,212,0.04); border: 1px solid rgba(6,182,212,0.08);
+      font-size: 10px; line-height: 1.5; display: flex; gap: 8px;
+    }
+
+    /* ── Category summary ───────────────────────── */
+    .cat-summary {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .cat-summary .cs-row {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .cat-summary .cs-row .cs-icon { font-size: 11px; width: 18px; text-align: center; }
+    .cat-summary .cs-row .cs-bar {
+      flex: 1; height: 5px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 99px;
+      position: relative; overflow: hidden;
+    }
+    .cat-summary .cs-row .cs-bar .cs-fill {
+      position: absolute; left: 0; top: 0; height: 100%;
+      border-radius: 99px;
+      transition: width 0.5s ease;
+    }
+    .cat-summary .cs-row .cs-count {
+      font-size: 9px; font-weight: 700;
+      color: var(--text-tertiary);
+      width: 28px; text-align: right;
+    }
+
+    .legend {
+      padding: 0 2px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 8px;
+      color: var(--text-tertiary);
+    }
+    .legend span { display: flex; align-items: center; gap: 3px; }
+    .legend .dot { width: 6px; height: 6px; border-radius: 99px; }
+
+    /* ── Animations ─────────────────────────────── */
+    @media (prefers-reduced-motion: no-preference) {
+      .main-card, .side-card { animation: slideUp 0.4s ease-out both; }
+      .side-card:nth-child(2) { animation-delay: 0.08s; }
+      .gear-group { animation: fadeIn 0.3s ease-out both; }
+      .gear-group:nth-child(1) { animation-delay: 0.05s; }
+      .gear-group:nth-child(2) { animation-delay: 0.10s; }
+      .gear-group:nth-child(3) { animation-delay: 0.15s; }
+      .gear-group:nth-child(4) { animation-delay: 0.20s; }
+      @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+      .gear-item { animation: itemIn 0.25s ease-out both; }
+      .gear-item:nth-child(1) { animation-delay: 0.02s; }
+      .gear-item:nth-child(2) { animation-delay: 0.04s; }
+      .gear-item:nth-child(3) { animation-delay: 0.06s; }
+      @keyframes itemIn { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: translateX(0); } }
+    }
+  </style>
+</head>
+<body>
+
+<div class="layout">
+  <!-- ═══════ MAIN CANVAS ═══════ -->
+  <div style="display:flex;flex-direction:column;gap:14px;">
+
+    <!-- Compact hero -->
+    <div class="hero">
+      <div class="hero-icon">🏔️</div>
+      <div class="hero-info">
+        <h1>Mount Whitney</h1>
+        <div class="meta">
+          <span>📍 Sequoia NP</span>
+          <span>📏 15 km</span>
+          <span>⛰️ +860 m</span>
+          <span>⏳ 3 days</span>
+        </div>
+      </div>
+      <div class="hero-steps">
+        <div class="hero-step done">🌤️ ✓</div>
+        <div class="hero-step active">🎒 Pack</div>
+        <div class="hero-step">🚀 Go</div>
+        <div class="hero-step">🥾 Trek</div>
+        <div class="hero-step">📊 Review</div>
+      </div>
+    </div>
+
+    <!-- Main Gear Pack card -->
+    <div class="main-card">
+      <div class="main-header">
+        <div class="left">
+          <h2>🎒 Gear Pack</h2>
+          <span class="packed-badge">9 / 14 packed</span>
+        </div>
+        <button class="action-btn">⚖ Auto-balance</button>
+      </div>
+
+      <!-- Weather context (beautiful!) -->
+      <div class="weather-context">
+        <span class="w-icon">🌡️</span>
+        <div class="w-text">
+          <strong>Weather-driven recommendations</strong> · Summit night drops to <strong class="highlight">-4°C</strong> →
+          <span class="must">3 items auto-flagged as Must-pack</span> (20°F quilt, puffy jacket, gloves).
+          Rain chance <span class="auto">10%</span> — shell flagged as precaution.
+        </div>
+      </div>
+
+      <!-- Forecast pills -->
+      <div class="forecast-strip">
+        <div class="fc-pill"><span class="l">🌡 Day</span><span class="v warm">8°C</span></div>
+        <div class="fc-pill"><span class="l">🌙 Night</span><span class="v cold">-4°C</span></div>
+        <div class="fc-pill"><span class="l">💨 Wind</span><span class="v">25 km/h</span></div>
+        <div class="fc-pill"><span class="l">🌧 Precip</span><span class="v wet">10%</span></div>
+        <div class="fc-pill"><span class="l">☁️ Sky</span><span class="v">⛅</span></div>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-section">
+        <div class="track">
+          <div class="fill" style="width:64%;background:linear-gradient(90deg,var(--success),#34d399);box-shadow:0 0 8px rgba(16,185,129,0.25);"></div>
+        </div>
+        <div class="count">9<span class="sep">/</span><span class="total">14</span></div>
+      </div>
+
+      <!-- ── 🧥 Clothing ── -->
+      <div class="gear-group">
+        <div class="group-header">
+          <span class="label"><span class="g-icon">🧥</span>Clothing<span class="g-count">6 items</span></span>
+          <div class="right">
+            <span class="pack-btn">📦 Pack all</span>
+            <span class="add-icon" title="Add item">✚</span>
+            <span class="chevron open">▶</span>
+          </div>
+        </div>
+        <div class="group-body">
+          <div class="gear-item checked">
+            <span class="layer-strip active"></span>
+            <span class="thumb">👕</span>
+            <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Sun hoody</span>
+              <span class="sub">Active layer · Baselayer</span>
+            </div>
+            <span class="weight">150g</span>
+            <span class="tap">ⓘ</span>
+            <div class="detail-hover">
+              <div class="dt">Sun hoody</div>
+              <div class="dm">🧥 Active layer · Baselayer<br>⚖️ 150g · 🏷️ Patagonia Capilene</div>
+              <div class="dla">
+                <button class="swap">🔄 Swap</button>
+                <button class="unpin">✕ Unpin</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="gear-item checked">
+            <span class="layer-strip insulation"></span>
+            <span class="thumb">🧥</span>
+            <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Puffy — Patagonia DAS <span class="badge must">⚠ MUST</span></span>
+              <span class="sub">Insulation layer · Static</span>
+            </div>
+            <span class="weight">285g</span>
+            <span class="tap">ⓘ</span>
+            <div class="detail-hover">
+              <div class="dt">Patagonia DAS</div>
+              <div class="dm">🧥 Insulation · Static layer<br>⚖️ 285g · 🏷️ Patagonia<br>🌡️ Auto-flagged for -4°C</div>
+              <div class="dla">
+                <button class="swap">🔄 Swap</button>
+                <button class="unpin">✕ Unpin</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="gear-item">
+            <span class="layer-strip shell"></span>
+            <span class="thumb">🧥</span>
+            <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Rain shell <span class="badge auto">⚡ AUTO</span></span>
+              <span class="sub">Shell layer · Weather protection</span>
+            </div>
+            <span class="weight">180g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+
+          <div class="gear-item">
+            <span class="layer-strip bottom"></span>
+            <span class="thumb">👖</span>
+            <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Hiking pants</span>
+              <span class="sub">Bottom layer · Legs</span>
+            </div>
+            <span class="weight">220g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+
+          <div class="gear-item">
+            <span class="layer-strip shoes"></span>
+            <span class="thumb">🥾</span>
+            <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Microspikes <span class="badge auto">⚡ AUTO</span></span>
+              <span class="sub">Footwear · Traction</span>
+            </div>
+            <span class="weight">220g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+
+          <div class="gear-item">
+            <span class="layer-strip socks"></span>
+            <span class="thumb">🧦</span>
+            <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Merino socks</span>
+              <span class="sub">Socks · Feet</span>
+            </div>
+            <span class="weight">65g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 🛌 Sleep System ── -->
+      <div class="gear-group">
+        <div class="group-header">
+          <span class="label"><span class="g-icon">🛌</span>Sleep System<span class="g-count">3 items</span></span>
+          <div class="right">
+            <span class="pack-btn">📦 Pack all</span>
+            <span class="add-icon" title="Add item">✚</span>
+            <span class="chevron open">▶</span>
+          </div>
+        </div>
+        <div class="group-body">
+          <div class="gear-item checked">
+            <span class="layer-strip pad"></span>
+            <span class="thumb">🛌</span>
+            <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+            <div class="info">
+              <span class="name">NeoAir XLite NXT</span>
+              <span class="sub">Sleep pad · Insulation</span>
+            </div>
+            <span class="weight">354g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+          <div class="gear-item checked">
+            <span class="layer-strip bag"></span>
+            <span class="thumb">🛌</span>
+            <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Aegismax 20°F quilt <span class="badge must">⚠ MUST</span></span>
+              <span class="sub">Sleeping bag · Warmth (for -4°C)</span>
+            </div>
+            <span class="weight">540g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+          <div class="gear-item">
+            <span class="layer-strip tent"></span>
+            <span class="thumb">⛺</span>
+            <div class="cb" role="checkbox" aria-checked="false" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Tarptent ProTrail</span>
+              <span class="sub">Shelter · Tent</span>
+            </div>
+            <span class="weight">820g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ⛺ Shelter ── -->
+      <div class="gear-group">
+        <div class="group-header">
+          <span class="label"><span class="g-icon">⛺</span>Shelter<span class="g-count">3 items</span></span>
+          <div class="right">
+            <span class="pack-btn">📦 Pack all</span>
+            <span class="chevron open">▶</span>
+          </div>
+        </div>
+        <div class="group-body">
+          <div class="gear-item checked">
+            <span class="layer-strip tent"></span>
+            <span class="thumb">⛺</span>
+            <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Trekking pole tent</span>
+              <span class="sub">Shelter · Main structure</span>
+            </div>
+            <span class="weight">820g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+          <div class="gear-item checked">
+            <span class="layer-strip accessory"></span>
+            <span class="thumb">📐</span>
+            <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+            <div class="info">
+              <span class="name">Polycro groundsheet</span>
+              <span class="sub">Accessory · Floor protection</span>
+            </div>
+            <span class="weight">85g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+          <div class="gear-item checked">
+            <span class="layer-strip accessory"></span>
+            <span class="thumb">📍</span>
+            <div class="cb" role="checkbox" aria-checked="true" tabindex="0"></div>
+            <div class="info">
+              <span class="name">6x MSR Groundhog stakes</span>
+              <span class="sub">Accessory · Anchoring</span>
+            </div>
+            <span class="weight">120g</span>
+            <span class="tap">ⓘ</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pin row -->
+      <div class="pin-row">
+        <span class="ico">🔒</span>
+        <span><strong>3 auto-pinned</strong> from forecast (low temp + precip). <span class="link">Review pinned items</span> · <span class="link">Override</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ SIDE PANEL ═══════ -->
+  <div class="side-panel">
+
+    <!-- ⚖️ Weight Breakdown -->
+    <div class="side-card">
+      <div class="sh">
+        <span class="sl"><span class="e">⚖️</span>Weight</span>
+        <span class="total-weight">6.4 kg</span>
+      </div>
+
+      <div class="wr"><span class="wl"><span class="d" style="background:var(--accent);"></span>Carry</span><span class="wv">3.4 kg</span></div>
+      <div class="wr"><span class="wl"><span class="d" style="background:#94a3b8;"></span>Worn</span><span class="wv">1.6 kg</span></div>
+      <div class="wr"><span class="wl"><span class="d" style="background:var(--warning);"></span>Consumables</span><span class="wv">1.4 kg</span></div>
+      <div class="wr total"><span class="wl"><span class="d" style="background:var(--success);"></span>Base weight</span><span class="wv">6.4 kg</span></div>
+
+      <div class="wr target">
+        <span class="wl">🎯 UL target</span>
+        <span class="wv over">+1.4 kg over</span>
+      </div>
+
+      <div class="weight-scale">
+        <div class="fill" style="width:128%;background:linear-gradient(90deg,var(--success) 0%,var(--success) 78%,var(--warning) 78%,var(--warning) 100%,var(--critical) 100%);"></div>
+      </div>
+      <div class="weight-labels">
+        <span>0</span>
+        <span style="color:var(--success);">5</span>
+        <span style="color:var(--warning);">6.5</span>
+        <span style="color:var(--critical);">8+ kg</span>
+      </div>
+
+      <div class="opt-tip">
+        <span>💡</span>
+        <span><strong style="color:var(--accent);">Save 220g:</strong> Swap camp pillow for stuff-sack pillow (55g → 8g). Your puffy doubles as a pillow.</span>
+      </div>
+    </div>
+
+    <!-- 📊 Category Summary -->
+    <div class="side-card" style="border-top-color:var(--warning);">
+      <div class="sh">
+        <span class="sl"><span class="e">📊</span>Per Category</span>
+      </div>
+      <div class="cat-summary">
+        <div class="cs-row">
+          <span class="cs-icon">🧥</span>
+          <div class="cs-bar"><div class="cs-fill" style="width:50%;background:#e67e22;"></div></div>
+          <span class="cs-count">3/6</span>
+        </div>
+        <div class="cs-row">
+          <span class="cs-icon">🛌</span>
+          <div class="cs-bar"><div class="cs-fill" style="width:67%;background:#8b5cf6;"></div></div>
+          <span class="cs-count">2/3</span>
+        </div>
+        <div class="cs-row">
+          <span class="cs-icon">⛺</span>
+          <div class="cs-bar"><div class="cs-fill" style="width:100%;background:#10b981;"></div></div>
+          <span class="cs-count">3/3 ✓</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <span><span class="dot" style="background:#ff7675;"></span> Must-pack</span>
+      <span><span class="dot" style="background:#67e8f9;"></span> Auto</span>
+      <span style="font-size:7px;opacity:0.6;">Tap ⓘ to swap or detail</span>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

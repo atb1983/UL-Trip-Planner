@@ -1,244 +1,1351 @@
 /**
- * GearOptimizerPanel — P5.4 / P.1 / T.15 PR-N — inspector-slot adapter for Gear Optimizer.
- * ==================================================================================
+ * GearOptimizerPanel — P5.4 / T.15 PR-N — Gear Logic & Rules Engine panel.
+ * =========================================================================
+ * Full UI/UX rewrite following the v4 mockup design + DiscoveryPanel dual-pane pattern.
  *
- * Renders gear closet stats into the inspector slot. Shows item count,
- * total weight, and category breakdown + a CTA to open the full optimizer.
+ * Condensed view (420px right panel):
+ *   - Header with icon, title, rule counts
+ *   - Weather context bar (compact)
+ *   - "Open Full Rules Engine ⛶" CTA
  *
- * P.1: Removed auto-call to globalChangeStep('gear-optimizer') (opens in
- * the permanently hidden #setup-view). Content now renders in the inspector slot.
+ * Full view (fullscreen):
+ *   - Panel header with 4-color gradient border, weather context, view toggle, ⋯ menu
+ *   - Two tabs: 🧥 Clothing & Activities, 🛌 Sleep System (each with rule count badges)
+ *   - Weather context bar with forecast pills
+ *   - Filter/Group/Sort toolbar
+ *   - Table View: rules table with individual clickable gear items, checkboxes, row actions
+ *   - Grid View: card grid with layer dots
+ *   - Empty state when no rules
+ *   - Bulk actions bar for multi-select delete
  *
- * A.1: Unified with the other panel adapters — extract `_gearOptimizerPanelBuildBodyHtml()`
- * so `mount()` and `getContent()` both reuse the same HTML builder. Mirrors
- * CelestialOutlookPanel / PreferencesPanel / FavouritesPanel / CrewPanel pattern.
+ * Individual gear items within each cell are clickable — tapping one opens the
+ * globalEditLogicRule dialog for that specific layer, enabling per-item swap.
  *
- * A.6 closeout: removed the "Open Full Optimizer" CTA — unlike Map /
- * Celestial / Lunar / Favourites / Crew / Widgets (which all have a real
- * full-view opener like globalOpenMapView, globalOpenAstroEventsInline, etc.),
- * GearOptimizer does NOT have a separate full-view destination. The inspector
- * slot IS the full view. Adding a CTA that called globalShowPanel
- * ('gear-optimizer') would loop back to the same panel (a no-op), and no
- * globalOpenGearOptimizer / globalOptimizeGear exists anywhere in src/.
- * Mirrors HistoryPanel's A.4 closeout decision.
- *
- * T.15: In designing-mode context (props.designingContext === true, set by
- * RailMounts.mjs designing-mode handler when clicking the Gear Closet rail
- * tab), prepend a purple header bar with a "Back to Trip Designer" CTA
- * that closes the inspector and flips globalShellMode back to 'designing'.
+ * Data: window.cachedLogicRules / window.cachedSleepRules + async API.rpc fallback.
+ * CRUD: delegates to window.gearLogicActions.mjs functions.
+ * Core: uses window.GearLogicCore for sort/temp-normalization.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: src/shell/shell.tests.js, src/panels/panel-content.tests.js
+ * Window-attached; registered as 'gear-optimizer' in index-shell.html.
  */
 
 var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
-function _escG(s) {
-  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+(function () {
+  'use strict';
 
+  // ═══ Module-level state (survives soft refreshes) ═══════════════════════
+  var _activeTab = 'clothing';        // 'clothing' | 'sleep'
+  var _viewMode = 'table';            // 'table' | 'grid'
+  var _sortField = 'temp';            // 'temp' | 'activity' | 'mode'
+  var _sortDir = 'asc';               // 'asc' | 'desc'
+  var _groupField = '';               // '' | 'temp' | 'activity' | 'mode'
+  var _activeActivity = 'all';        // 'all' | 'Hiking' | 'Running'
+  var _activeMode = 'all';            // 'all' | 'comfort' | 'ultralight'
+  var _selectedKeys = {};             // { key: true }
+  var _clothingRules = [];
+  var _sleepRules = [];
+  var _weatherCtx = null;             // { dayTemp, nightTemp, wind, precip, sky, tempLow, tempHigh, rain }
 
-/**
- * Build the panel body HTML string. Extracted from mount() so `getContent()`
- * (called by `globalShowPanel('gear-optimizer')`) can return the same markup
- * without mutating any DOM node.
- * @param {object} [props]
- * @returns {string} HTML markup
- */
-function _gearOptimizerPanelBuildBodyHtml(props) {
-  var backBar = '';
-  if (props && props.designingContext === true) {
-    backBar = '<div data-td-designing-context="1" style="background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.35);padding:10px 14px;margin-bottom:12px;border-radius:10px;display:flex;align-items:center;gap:8px;"><button type="button" id="gear-panel-back-to-td" style="background:transparent;border:none;color:var(--accent-purple,#a78bfa);cursor:pointer;font-size:12px;font-weight:800;padding:0;font-family:\'Outfit\',sans-serif;">← Back to Trip Designer</button></div>';
+  // ═══ Persistence keys ═══════════════════════════════════════════════════
+  var STORAGE_PREFIX = 'td_gop_';
+
+  function _loadState() {
+    try {
+      if (!window.localStorage) return;
+      var v = localStorage.getItem(STORAGE_PREFIX + 'view');
+      if (v === 'table' || v === 'grid') _viewMode = v;
+      var sf = localStorage.getItem(STORAGE_PREFIX + 'sort');
+      if (sf) { var p = JSON.parse(sf); _sortField = p.field || 'temp'; _sortDir = p.dir || 'asc'; }
+      var g = localStorage.getItem(STORAGE_PREFIX + 'group');
+      if (g) _groupField = g;
+      var t = localStorage.getItem(STORAGE_PREFIX + 'tab');
+      if (t === 'clothing' || t === 'sleep') _activeTab = t;
+    } catch (_) {}
   }
 
-  // 1. Build stats data
-  var totalItems = 0;
-  var totalWeight = 0;
-  var categories = {};
-  try {
-    var repo = window.GearRepository;
-    if (repo && typeof repo.getAll === 'function') {
-      var all = repo.getAll();
-      if (Array.isArray(all)) {
-        totalItems = all.length;
-        for (var i = 0; i < all.length; i++) {
-          var item = all[i];
-          var w = (typeof item.weight === 'number') ? item.weight : 0;
-          totalWeight += w;
-          var cat = item.category || 'Other';
-          categories[cat] = (categories[cat] || 0) + 1;
-        }
-      }
+  function _saveViewState() {
+    try {
+      if (!window.localStorage) return;
+      localStorage.setItem(STORAGE_PREFIX + 'view', _viewMode);
+      localStorage.setItem(STORAGE_PREFIX + 'sort', JSON.stringify({ field: _sortField, dir: _sortDir }));
+      localStorage.setItem(STORAGE_PREFIX + 'group', _groupField);
+      localStorage.setItem(STORAGE_PREFIX + 'tab', _activeTab);
+    } catch (_) {}
+  }
+
+  _loadState();
+
+  // ═══ Helpers ════════════════════════════════════════════════════════════
+
+  function _esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function _escAttr(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // ═══ Data layer ═════════════════════════════════════════════════════════
+
+  function _getCachedRules(isSleep) {
+    if (isSleep) {
+      if (window.cachedSleepRules && Array.isArray(window.cachedSleepRules)) return window.cachedSleepRules;
+      if (window.parent && window.parent.cachedSleepRules && Array.isArray(window.parent.cachedSleepRules)) return window.parent.cachedSleepRules;
+    } else {
+      if (window.cachedLogicRules && Array.isArray(window.cachedLogicRules)) return window.cachedLogicRules;
+      if (window.parent && window.parent.cachedLogicRules && Array.isArray(window.parent.cachedLogicRules)) return window.parent.cachedLogicRules;
     }
-  } catch (_) { }
-
-  var catKeys = Object.keys(categories);
-  var statsHtml = '';
-
-  if (totalItems > 0) {
-    statsHtml += '<div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:8px;margin-bottom:14px;">'
-      + '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">'
-      + '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + totalItems + '</div>'
-      + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Items</div>'
-      + '</div>'
-      + '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">'
-      + '<div style="font-size:16px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + (totalWeight / 1000).toFixed(1) + ' <span style="font-size:10px;color:var(--text-secondary,#94a3b8);">kg</span></div>'
-      + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Total Weight</div>'
-      + '</div>'
-      + '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">'
-      + '<div style="font-size:16px;font-weight:800;color:var(--success,#10b981);font-family:\'Outfit\',sans-serif;">' + catKeys.length + '</div>'
-      + '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Categories</div>'
-      + '</div>'
-      + '</div>';
-
-    if (catKeys.length) {
-      catKeys.sort(function (a, b) { return categories[b] - categories[a]; });
-      statsHtml += '<div style="background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:12px;padding:14px;margin-bottom:14px;">'
-        + '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;">Closet Breakdown</div>';
-      var maxCat = categories[catKeys[0]] || 1;
-      for (var j = 0; j < Math.min(catKeys.length, 5); j++) {
-        var c = catKeys[j];
-        var pct = Math.round((categories[c] / maxCat) * 100);
-        statsHtml += '<div style="margin-bottom:8px;">'
-          + '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary,#94a3b8);margin-bottom:3px;"><span style="font-weight:600;">' + _escG(c) + '</span><span style="font-weight:700;color:var(--text-primary,#f8fafc);">' + categories[c] + '</span></div>'
-          + '<div style="height:5px;border-radius:3px;background:rgba(255,255,255,0.06);overflow:hidden;"><div style="height:100%;width:' + pct + '%;border-radius:3px;background:linear-gradient(90deg,#06b6d4,#3b82f6);transition:width 0.3s;"></div></div>'
-          + '</div>';
-      }
-      statsHtml += '</div>';
-    }
-  } else {
-    statsHtml += '<div style="padding:24px 16px;text-align:center;color:var(--text-secondary,#94a3b8);font-size:12px;background:rgba(255,255,255,0.02);border-radius:12px;border:1px solid rgba(255,255,255,0.05);margin-bottom:14px;">'
-      + '<div style="font-size:24px;margin-bottom:6px;">🎒</div>'
-      + '<div style="font-weight:700;color:var(--text-primary,#f8fafc);">No gear in your closet yet</div>'
-      + '<div style="font-size:11px;margin-top:2px;">Import gear items or add custom packing rules below.</div></div>';
+    return [];
   }
 
-  // 2. Condensed wrapper (Right Inspector Panel)
-  var condensed = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;padding:12px;">'
-    + backBar
-    + '<div style="padding:14px 16px;background:linear-gradient(135deg, rgba(6,182,212,0.12) 0%, rgba(168,85,247,0.08) 100%);border:1px solid rgba(6,182,212,0.25);border-radius:14px;margin-bottom:14px;">'
-    + '<div style="display:flex;align-items:center;gap:10px;">'
-    + '<div style="width:38px;height:38px;border-radius:10px;background:rgba(6,182,212,0.2);border:1px solid rgba(6,182,212,0.35);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">⚖️</div>'
-    + '<div>'
-    + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">Gear Optimizer</div>'
-    + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Pack weight rules & auto-item swaps</div>'
-    + '</div>'
-    + '</div>'
-    + '</div>'
-    + statsHtml
-    + '<div style="display:flex;flex-direction:column;gap:8px;">'
-    + '<button type="button" id="gear-optimizer-open-full" style="width:100%;padding:10px;border:1px solid rgba(6,182,212,0.4);border-radius:10px;background:linear-gradient(135deg, rgba(6,182,212,0.15), rgba(59,130,246,0.1));color:var(--accent,#06b6d4);font-size:12px;font-weight:800;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;">Open Full Rules Engine ⛶</button>'
-    + '<button type="button" onclick="window.globalAddNewLogicRulePrompt && window.globalAddNewLogicRulePrompt(\'clothing\')" style="width:100%;padding:8px;border:1px solid rgba(255,255,255,0.08);border-radius:10px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:700;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;">➕ Add Custom Packing Rule</button>'
-    + '</div>'
-    + '</div>';
-
-  // 3. Fullscreen wrapper — placeholder pending new GearLogicManagerPanel redesign.
-  // The server-side gearLogicRenderer still handles getGearLogicHtml RPC,
-  // but the old interactive table (swap dialogs, inline filters, bulk bar)
-  // is being replaced with a new glassmorphic panel built on GearLogicCore.
-  var fullScreen = '<div class="sheet-full-only" style="padding:20px;height:100%;display:flex;flex-direction:column;font-family:\'Inter\',sans-serif;">'
-    + '<div style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(15,23,42,0.8);padding:14px 18px;border-radius:12px;border:1px solid rgba(255,255,255,0.08);">'
-    + '  <div>'
-    + '    <h3 style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:18px;margin:0;color:#fff;display:flex;align-items:center;gap:8px;">⚙️ Gear Logic & Rules Engine</h3>'
-    + '    <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Temperature-based clothing & sleep system recommendation rules.</div>'
-    + '  </div>'
-    + '  <div style="display:flex;gap:8px;">'
-    + '    <button type="button" onclick="window.globalAddNewLogicRulePrompt && window.globalAddNewLogicRulePrompt(\'clothing\')" style="background:var(--accent,#06b6d4);color:#0b0f19;border:none;padding:8px 16px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer;font-family:\'Outfit\',sans-serif;">➕ New Rule</button>'
-    + '    <button type="button" onclick="window.globalImportDefaultRules && window.globalImportDefaultRules(\'all\')" style="background:rgba(255,255,255,0.06);color:#fff;border:1px solid rgba(255,255,255,0.12);padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;font-family:\'Outfit\',sans-serif;">📥 Import Defaults</button>'
-    + '  </div>'
-    + '</div>'
-    + '<div id="gear-optimizer-rules-container" style="flex:1;overflow:auto;border:1px solid var(--border-soft,rgba(255,255,255,0.08));border-radius:12px;background:rgba(0,0,0,0.2);display:flex;align-items:center;justify-content:center;">'
-    + '  <div style="text-align:center;padding:60px 30px;max-width:420px;">'
-    + '    <div style="font-size:48px;margin-bottom:16px;opacity:0.5;">🔧</div>'
-    + '    <div style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:15px;color:#f8fafc;margin-bottom:8px;">Rules Engine Under Reconstruction</div>'
-    + '    <div style="font-size:12px;color:#94a3b8;line-height:1.6;margin-bottom:20px;">The interactive rules table is being rebuilt with a new glassmorphic design powered by GearLogicCore. Rule editing, swap dialogs, and bulk operations will return in the next update.</div>'
-    + '    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">'
-    + '      <button type="button" onclick="window.globalShowPanel && window.globalShowPanel(\'gear-closet\')" style="background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.3);color:#a78bfa;padding:8px 14px;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer;font-family:\'Outfit\',sans-serif;">📦 Open Gear Closet</button>'
-    + '      <button type="button" onclick="window.globalAddNewLogicRulePrompt && window.globalAddNewLogicRulePrompt(\'clothing\')" style="background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:#06b6d4;padding:8px 14px;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer;font-family:\'Outfit\',sans-serif;">➕ Add Rule Manually</button>'
-    + '    </div>'
-    + '  </div>'
-    + '</div>'
-    + '</div>';
-
-  return condensed + fullScreen;
-}
-
-/**
- * Mount the Gear Optimizer panel into the inspector slot.
- * @param {HTMLElement} slotEl
- * @param {object} [props]
- */
-function gearOptimizerPanelMount(slotEl, props) {
-  if (!slotEl) return;
-  slotEl.innerHTML = _gearOptimizerPanelBuildBodyHtml(props);
-  // T.15 — designing-context back-to-designer CTA.
-  var backBtn = slotEl.querySelector('#gear-panel-back-to-td');
-  if (backBtn) {
-    backBtn.addEventListener('click', function () {
-      try {
-        if (window.globalRightInspector && typeof window.globalRightInspector.close === 'function') {
-          window.globalRightInspector.close();
-        }
-        if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
-          window.globalShellMode.set('designing');
-        }
-      } catch (err) { console.warn('[GearOptimizerPanel] back-to-td click threw:', err); }
-    });
-  }
-  var openFullBtn = slotEl.querySelector('#gear-optimizer-open-full');
-  if (openFullBtn) {
-    openFullBtn.addEventListener('click', function () {
-      var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
-      if (wrapper) wrapper.classList.add('fullscreen');
-    });
-  }
-
-  // Asynchronously load the rules list/table from server with client fallback
-  var rulesContainer = slotEl.querySelector('#gear-optimizer-rules-container');
-  if (rulesContainer) {
-    var currentActivity = (window.lastApiResult && window.lastApiResult.activity) ? window.lastApiResult.activity : 'hiking';
-    var dogComing = !!(window.lastApiResult && window.lastApiResult.dogComing);
-    var clientOverrides = (window.lastApiResult && window.lastApiResult.clientOverrides) ? window.lastApiResult.clientOverrides : null;
-
-    function _renderRulesClientFallback() {
-      // GLM.render() removed during god-file decomposition. The server-side
-      // gearLogicRenderer handles all HTML generation. If the RPC fails,
-      // show the error state — no client-side fallback renderer exists.
-      return false;
-    }
-
-    if (window.API && typeof window.API.rpc === 'function') {
-      window.API.rpc('getGearLogicHtml', clientOverrides, currentActivity, dogComing)
-        .then(function (html) {
-          if (html) {
-            rulesContainer.innerHTML = html;
-          } else if (!_renderRulesClientFallback()) {
-            rulesContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:12px;">Failed to load rules logic view.</div>';
+  function _readWeatherContext() {
+    var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '--',
+                tempHigh: null, tempLow: null, rain: null, hasLive: false };
+    try {
+      if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
+        var draft = null;
+        try {
+          var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
+          if (raw) draft = JSON.parse(raw);
+        } catch (_) {}
+        var origin = (draft && draft.origin) || '';
+        var source = (draft && draft.forecastSource) || 'live';
+        var wData = window.__tdWeatherService.getWeatherData(origin, false, source);
+        if (wData && wData.current) {
+          ctx.hasLive = true;
+          var c = wData.current;
+          if (typeof c.temp === 'number') { ctx.tempHigh = c.temp; ctx.dayTemp = Math.round(c.temp) + '°C'; }
+          if (typeof c.lo === 'number') { ctx.tempLow = c.lo; ctx.nightTemp = Math.round(c.lo) + '°C'; }
+          if (typeof c.wind === 'number') ctx.wind = c.wind + ' km/h';
+          if (typeof c.rain === 'number') { ctx.rain = c.rain; ctx.precip = c.rain + '%'; }
+          if (wData.icon) ctx.sky = wData.icon;
+          if (wData.condition) ctx.sky = wData.condition;
+          if (wData.daily && wData.daily.length > 0) {
+            var d0 = wData.daily[0];
+            if (d0.low != null) { ctx.tempLow = d0.low; ctx.nightTemp = Math.round(d0.low) + '°C'; }
+            if (d0.high != null) { ctx.tempHigh = d0.high; ctx.dayTemp = Math.round(d0.high) + '°C'; }
+            if (d0.rain != null) { ctx.rain = d0.rain; ctx.precip = d0.rain + '%'; }
+            if (d0.wind != null) ctx.wind = d0.wind + ' km/h';
           }
-        })
-        .catch(function (err) {
-          console.warn('[GearOptimizerPanel] RPC getGearLogicHtml unavailable, rendering client fallback:', err);
-          if (!_renderRulesClientFallback()) {
-            rulesContainer.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:12px;">Error fetching rules engine table.</div>';
+        }
+      }
+    } catch (_) {}
+    return ctx;
+  }
+
+  function _matchesWeather(rule) {
+    if (!_weatherCtx || !_weatherCtx.hasLive) return false;
+    var tempLow = _weatherCtx.tempLow;
+    if (tempLow == null) return false;
+    // Parse the rule's temp range: e.g. "5–8°C" → { min: 5, max: 8 }
+    var label = rule.temp || '';
+    var norm = (window.GearLogicCore && window.GearLogicCore.normalizeTempLabel)
+      ? window.GearLogicCore.normalizeTempLabel(label) : label.toLowerCase();
+    var parts = norm.split('_');
+    if (label.indexOf('>18') >= 0) return tempLow > 18;
+    if (label.indexOf('<0') >= 0) return tempLow < 0;
+    var min = parts[0] ? parseFloat(parts[0]) : NaN;
+    var max = parts[1] ? parseFloat(parts[1]) : NaN;
+    if (!isNaN(min) && !isNaN(max)) return tempLow >= min && tempLow <= max;
+    if (!isNaN(min)) return tempLow >= min;
+    return false;
+  }
+
+  // ═══ Visual mappings ════════════════════════════════════════════════════
+
+  var TEMP_COLORS = {
+    'gt18':  { bg: 'rgba(251,191,36,0.10)', border: 'rgba(251,191,36,0.18)', color: '#fcd34d', cls: 'gt18' },
+    'r15':   { bg: 'rgba(251,191,36,0.08)', border: 'rgba(251,191,36,0.15)', color: '#fbbf24', cls: 'gt18' },
+    'r12':   { bg: 'rgba(52,211,153,0.10)', border: 'rgba(52,211,153,0.18)', color: '#34d399', cls: 'r8' },
+    'r8':    { bg: 'rgba(34,211,238,0.10)', border: 'rgba(34,211,238,0.18)', color: '#67e8f9', cls: 'r8' },
+    'r5':    { bg: 'rgba(34,211,238,0.10)', border: 'rgba(34,211,238,0.18)', color: '#67e8f9', cls: 'r8' },
+    'r2':    { bg: 'rgba(192,132,252,0.10)', border: 'rgba(192,132,252,0.18)', color: '#c4b5fd', cls: 'r2' },
+    'r0':    { bg: 'rgba(192,132,252,0.10)', border: 'rgba(192,132,252,0.18)', color: '#c4b5fd', cls: 'r2' },
+    'lt0':   { bg: 'rgba(248,113,113,0.10)', border: 'rgba(248,113,113,0.18)', color: '#fca5a5', cls: 'lt0' }
+  };
+
+  function _tempBadgeCls(tempLabel) {
+    var label = String(tempLabel || '');
+    if (label.indexOf('>18') >= 0 || label.indexOf('gt18') >= 0) return 'gt18';
+    if (label.indexOf('15') >= 0) return 'gt18';
+    if (label.indexOf('12') >= 0) return 'r8';
+    if (label.indexOf('5') >= 0 || label.indexOf('8') >= 0) return 'r8';
+    if (label.indexOf('2') >= 0) return 'r2';
+    if (label.indexOf('0') >= 0) return 'r2';
+    if (label.indexOf('<0') >= 0 || label.indexOf('lt0') >= 0) return 'lt0';
+    return 'r8';
+  }
+
+  function _tempBadgeHtml(tempLabel, isMatch) {
+    var cls = _tempBadgeCls(tempLabel);
+    return '<span class="gop-temp-badge gop-tb-' + cls + (isMatch ? ' gop-tb-match' : '') + '">' + _esc(tempLabel) + '</span>';
+  }
+
+  function _actBadgeHtml(activity) {
+    if (!activity || activity === '-') return '<span style="color:var(--text-tertiary,#64748b);font-size:10px;">—</span>';
+    var cls = activity.toLowerCase().indexOf('run') >= 0 ? 'run' : 'hike';
+    return '<span class="gop-act-badge gop-ab-' + cls + '">' + _esc(activity) + '</span>';
+  }
+
+  function _modeBadgeHtml(loadout) {
+    if (!loadout) return '';
+    var cls = loadout.toLowerCase().indexOf('ultra') >= 0 ? 'ultralight' : 'comfort';
+    return '<span class="gop-mode-badge gop-mb-' + cls + '">' + _esc(loadout) + '</span>';
+  }
+
+  var GEAR_ICONS = {
+    'active': '👕', 'static': '🧥', 'shell': '🛡️', 'bottom': '👖',
+    'socks': '🧦', 'shoes': '🥾', 'gloves': '🧤', 'accessories': '🧣',
+    'pad': '🛌', 'tent': '⛺', 'bag': '😴', 'base': '👕'
+  };
+
+  // ═══ Filter / Sort / Group logic ════════════════════════════════════════
+
+  function _normalizeTempForSort(label) {
+    var norm = (window.GearLogicCore && window.GearLogicCore.normalizeTempLabel)
+      ? window.GearLogicCore.normalizeTempLabel(label) : String(label || '').toLowerCase();
+    if (norm.indexOf('>18') >= 0) return 25;
+    if (norm.indexOf('<0') >= 0) return -5;
+    if (norm.indexOf('15') >= 0) return 16.5;
+    if (norm.indexOf('12') >= 0) return 13.5;
+    if (norm.indexOf('8') >= 0) return 10;
+    if (norm.indexOf('5') >= 0) return 6.5;
+    if (norm.indexOf('2') >= 0) return 3.5;
+    if (norm.indexOf('0') >= 0) return 1;
+    return 15;
+  }
+
+  function _filterAndSort(isSleep) {
+    var rules = isSleep ? _sleepRules.slice() : _clothingRules.slice();
+    // Filter by activity
+    if (_activeActivity !== 'all') {
+      rules = rules.filter(function (r) {
+        return (r.activity || '').toLowerCase().indexOf(_activeActivity.toLowerCase()) >= 0;
+      });
+    }
+    // Filter by mode/loadout
+    if (_activeMode !== 'all') {
+      rules = rules.filter(function (r) {
+        return (r.loadout || '').toLowerCase().indexOf(_activeMode.toLowerCase()) >= 0;
+      });
+    }
+    // Sort
+    rules.sort(function (a, b) {
+      var va, vb;
+      if (_sortField === 'activity') {
+        va = (a.activity || '').toLowerCase();
+        vb = (b.activity || '').toLowerCase();
+        return _sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+      } else if (_sortField === 'mode') {
+        va = (a.loadout || '').toLowerCase();
+        vb = (b.loadout || '').toLowerCase();
+        return _sortDir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+      } else {
+        va = _normalizeTempForSort(a.temp);
+        vb = _normalizeTempForSort(b.temp);
+        return _sortDir === 'asc' ? va - vb : vb - va;
+      }
+    });
+    return rules;
+  }
+
+  function _groupRules(rules) {
+    if (!_groupField) return { '': rules };
+    var groups = {};
+    for (var i = 0; i < rules.length; i++) {
+      var key;
+      if (_groupField === 'activity') {
+        key = rules[i].activity || 'Unknown';
+      } else if (_groupField === 'mode') {
+        key = rules[i].loadout || 'Comfort';
+      } else {
+        key = rules[i].temp || 'Any';
+      }
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(rules[i]);
+    }
+    return groups;
+  }
+
+  // ═══ Build helpers ══════════════════════════════════════════════════════
+
+  var CLOTHING_COLS = ['active', 'static', 'shell', 'bottom', 'socks', 'shoes', 'gloves', 'accessories'];
+  var SLEEP_COLS = ['pad', 'tent', 'bag', 'base', 'accessories'];
+  var CLOTHING_LABELS = { active: 'Active', static: 'Static/Carry', shell: 'Shell', bottom: 'Bottom', socks: 'Socks', shoes: 'Shoes', gloves: 'Gloves', accessories: 'Acc' };
+  var SLEEP_LABELS = { pad: 'Pad', tent: 'Tent', bag: 'Bag', base: 'Base Layer', accessories: 'Acc' };
+
+  function _buildGearCellHtml(rule, colKey, isSleep) {
+    var val = (rule[colKey] || '-').toString();
+    var hasOverride = rule.override && rule.override[colKey];
+    if (val === '-' || val === '—' || val === '') {
+      return '<span class="gop-gear-cell gop-gear-empty">—</span>';
+    }
+    var items = val.split(/\s*\+\s*|\s*,\s*|\s+or\s+/);
+    var parts = [];
+    for (var i = 0; i < items.length; i++) {
+      var itemName = items[i].trim();
+      if (!itemName || itemName === '-') { parts.push('—'); continue; }
+      var ico = GEAR_ICONS[colKey] || '📦';
+      parts.push(
+        '<span class="gop-gear-item" data-gop-key="' + _escAttr(rule.key) + '" data-gop-layer="' + _escAttr(colKey) + '" title="Tap to swap ' + _escAttr(itemName) + '">' +
+        '<span class="gop-gi-ico">' + ico + '</span>' +
+        '<span class="gop-gi-name">' + _esc(itemName) + '</span>' +
+        (hasOverride ? '<span class="gop-ov-dot" title="User override"></span>' : '') +
+        '</span>'
+      );
+    }
+    return '<div class="gop-gear-cell">' + parts.join('') + '</div>';
+  }
+
+  function _buildTableRowHtml(rule, isSleep, idx) {
+    var isChecked = !!_selectedKeys[rule.key];
+    var isMatch = _matchesWeather(rule);
+    var cols = isSleep ? SLEEP_COLS : CLOTHING_COLS;
+    var labels = isSleep ? SLEEP_LABELS : CLOTHING_LABELS;
+    var hasAnyOverride = rule.override && Object.keys(rule.override).some(function (k) { return rule.override[k]; });
+
+    var html = '<tr class="gop-row' + (isChecked ? ' gop-row-selected' : '') +
+      (isMatch ? ' gop-row-match' : '') + '" data-gop-key="' + _escAttr(rule.key) + '" data-gop-idx="' + idx + '">';
+
+    // Checkbox cell
+    html += '<td class="gop-td-cb"><div class="gop-row-cb' + (isChecked ? ' gop-row-cb-checked' : '') +
+      '" data-gop-check="' + _escAttr(rule.key) + '" role="checkbox" aria-checked="' + (isChecked ? 'true' : 'false') + '" tabindex="0"></div></td>';
+
+    // Temp badge
+    html += '<td class="gop-td-temp">' + _tempBadgeHtml(rule.temp, isMatch) + '</td>';
+
+    if (!isSleep) {
+      html += '<td class="gop-td-act">' + _actBadgeHtml(rule.activity) + '</td>';
+    }
+
+    // Mode badge
+    html += '<td class="gop-td-mode">' + _modeBadgeHtml(rule.loadout) + '</td>';
+
+    // Gear columns
+    for (var c = 0; c < cols.length; c++) {
+      html += '<td class="gop-td-gear" data-gop-col="' + cols[c] + '">' +
+        _buildGearCellHtml(rule, cols[c], isSleep) + '</td>';
+    }
+
+    // Actions
+    html += '<td class="gop-td-actions">' +
+      '<div class="gop-row-actions">' +
+      (hasAnyOverride ? '<button class="gop-act-btn gop-act-override" title="Reset overrides" data-gop-reset="' + _escAttr(rule.key) + '">↺</button>' : '') +
+      '<button class="gop-act-btn" title="Edit rule" data-gop-edit="' + _escAttr(rule.key) + '">✎</button>' +
+      '<button class="gop-act-btn" title="Copy rule" data-gop-copy="' + _escAttr(rule.key) + '">⇄</button>' +
+      '<button class="gop-act-btn gop-act-preview" title="Preview" data-gop-preview="' + _escAttr(rule.key) + '">👁</button>' +
+      '</div></td>';
+
+    html += '</tr>';
+    return html;
+  }
+
+  function _buildGridViewHtml(rules, isSleep) {
+    var cols = isSleep ? SLEEP_COLS : CLOTHING_COLS;
+    var labels = isSleep ? SLEEP_LABELS : CLOTHING_LABELS;
+    var html = '<div class="gop-grid-view">';
+
+    for (var i = 0; i < rules.length; i++) {
+      var rule = rules[i];
+      var isChecked = !!_selectedKeys[rule.key];
+      var isMatch = _matchesWeather(rule);
+      var hasAnyOverride = rule.override && Object.keys(rule.override).some(function (k) { return rule.override[k]; });
+
+      html += '<div class="gop-grid-card' + (isChecked ? ' gop-grid-selected' : '') +
+        (isMatch ? ' gop-grid-match' : '') + '" data-gop-key="' + _escAttr(rule.key) + '">';
+
+      // Header
+      html += '<div class="gop-gc-head">' +
+        '<div class="gop-gc-head-left">' +
+        '<div class="gop-row-cb' + (isChecked ? ' gop-row-cb-checked' : '') + '" data-gop-check="' + _escAttr(rule.key) + '" role="checkbox" aria-checked="' + (isChecked ? 'true' : 'false') + '" tabindex="0"></div>' +
+        _tempBadgeHtml(rule.temp, isMatch) +
+        '</div>' +
+        '<div class="gop-gc-badges">' +
+        (!isSleep ? _actBadgeHtml(rule.activity) : '') +
+        _modeBadgeHtml(rule.loadout) +
+        '</div></div>';
+
+      // Layers
+      html += '<div class="gop-gc-layers">';
+      var layerColors = ['#fdba74', '#fca5a5', '#93c5fd', '#6ee7b7', '#c4b5fd', '#fcd34d', '#fda4af', '#7dd3fc'];
+      for (var c = 0; c < cols.length; c++) {
+        var val = (rule[cols[c]] || '-').toString();
+        var isEmpty = val === '-' || val === '—' || val === '';
+        var itemName = isEmpty ? '—' : val.split(/\s*\+\s*|\s*,\s*|\s+or\s+/)[0].trim();
+        html += '<div class="gop-gc-layer' + (isEmpty ? ' gop-gcl-empty' : '') + '" data-gop-key="' + _escAttr(rule.key) +
+          '" data-gop-layer="' + _escAttr(cols[c]) + '" title="' + _escAttr(labels[cols[c]] || cols[c]) + ': ' + _escAttr(val) + '">' +
+          '<span class="gop-gcl-dot" style="background:' + (layerColors[c] || '#94a3b8') + ';"></span>' +
+          '<span class="gop-gcl-label">' + _esc(labels[cols[c]] || cols[c]) + '</span>' +
+          '<span class="gop-gcl-name">' + _esc(itemName) + '</span>' +
+          '</div>';
+      }
+      html += '</div>';
+
+      // Footer
+      html += '<div class="gop-gc-foot">' +
+        (hasAnyOverride ? '<span class="gop-gc-override"><span class="gop-ov-dot"></span> Overridden</span>' : '<span></span>') +
+        '<div class="gop-gc-cta">' +
+        '<button class="gop-act-btn" title="Edit" data-gop-edit="' + _escAttr(rule.key) + '">✎</button>' +
+        '<button class="gop-act-btn" title="Copy" data-gop-copy="' + _escAttr(rule.key) + '">⇄</button>' +
+        '<button class="gop-act-btn gop-act-override" title="Delete" data-gop-delete="' + _escAttr(rule.key) + '">🗑</button>' +
+        '</div></div>';
+
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function _buildForecastPillsHtml() {
+    if (!_weatherCtx || !_weatherCtx.hasLive) return '';
+    var nightClass = '';
+    if (_weatherCtx.tempLow != null && _weatherCtx.tempLow < 0) nightClass = ' gop-wp-cold';
+    var precipClass = '';
+    if (_weatherCtx.rain != null && _weatherCtx.rain > 30) precipClass = ' gop-wp-wet';
+
+    return '<div class="gop-wx-bar">' +
+      '<span class="gop-wx-ico">🌡️</span>' +
+      '<span class="gop-wx-txt">' +
+        '<strong>Weather-driven rules</strong> — Live forecast matches rules below.' +
+      '</span>' +
+      '<div class="gop-wx-pills">' +
+        '<div class="gop-wx-pill"><span class="gop-wp-l">🌡 Day</span><span class="gop-wp-v">' + _esc(_weatherCtx.dayTemp || '--') + '</span></div>' +
+        '<div class="gop-wx-pill"><span class="gop-wp-l">🌙 Night</span><span class="gop-wp-v' + nightClass + '">' + _esc(_weatherCtx.nightTemp || '--') + '</span></div>' +
+        '<div class="gop-wx-pill"><span class="gop-wp-l">💨 Wind</span><span class="gop-wp-v">' + _esc(_weatherCtx.wind || '--') + '</span></div>' +
+        '<div class="gop-wx-pill"><span class="gop-wp-l">🌧 Precip</span><span class="gop-wp-v' + precipClass + '">' + _esc(_weatherCtx.precip || '--') + '</span></div>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function _buildEmptyState(isSleep) {
+    return '<div class="gop-empty-state">' +
+      '<div class="gop-es-ico">' + (isSleep ? '🛌' : '🧥') + '</div>' +
+      '<div class="gop-es-title">' + (isSleep ? 'No sleep system rules yet' : 'No clothing rules yet') + '</div>' +
+      '<div class="gop-es-desc">' +
+        (isSleep
+          ? 'Sleep system rules map temperature ranges to recommended sleeping pads, tents, bags, and accessories.'
+          : 'Clothing rules recommend specific layers based on temperature, activity, and loadout mode.') +
+      '</div>' +
+      '<div class="gop-es-actions">' +
+        '<button class="gop-es-btn gop-es-btn-primary" data-gop-add-rule="' + (isSleep ? 'sleep' : 'clothing') + '">➕ Create First Rule</button>' +
+        '<button class="gop-es-btn" data-gop-import-defaults="' + (isSleep ? 'sleep' : 'clothing') + '">📥 Import Defaults</button>' +
+      '</div></div>';
+  }
+
+  function _buildBulkBar() {
+    var count = Object.keys(_selectedKeys).length;
+    return '<div class="gop-bulk-bar' + (count > 0 ? ' gop-bulk-visible' : '') + '" id="gop-bulk-bar">' +
+      '<span class="gop-bulk-count" id="gop-bulk-count">' + count + ' selected</span>' +
+      '<div class="gop-bulk-actions">' +
+        '<button class="gop-bulk-btn gop-bulk-delete" id="gop-bulk-delete">🗑 Delete</button>' +
+        '<button class="gop-bulk-btn gop-bulk-cancel" id="gop-bulk-cancel">Cancel</button>' +
+      '</div></div>';
+  }
+
+  // ═══ Main build ═════════════════════════════════════════════════════════
+
+  function _buildHtml(props) {
+    _clothingRules = _getCachedRules(false);
+    _sleepRules = _getCachedRules(true);
+    _weatherCtx = _readWeatherContext();
+
+    var cTotal = _clothingRules.length;
+    var sTotal = _sleepRules.length;
+
+    // ═══ CONDENSED VIEW ═══════════════════════════════════════════════════
+    var html = '<div class="gop-root"><div class="sheet-condensed">';
+
+    // Header
+    html += '<div style="padding:16px 16px 10px;">' +
+      '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">' +
+        '<div style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,rgba(6,182,212,0.2),rgba(59,130,246,0.12));border:1px solid rgba(6,182,212,0.30);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">⚙️</div>' +
+        '<div>' +
+          '<div style="font-family:\'Outfit\',sans-serif;font-weight:850;font-size:16px;color:var(--text-primary,#f8fafc);">Gear Logic &amp; Rules</div>' +
+          '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Temperature-based recommendations</div>' +
+        '</div>' +
+      '</div>' +
+      '</div>';
+
+    // Mini stats
+    html += '<div style="padding:0 16px 12px;"><div style="display:flex;gap:8px;">' +
+      '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">' +
+        '<div style="font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;">' + cTotal + '</div>' +
+        '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">🧥 Clothing</div></div>' +
+      '<div style="flex:1;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center;">' +
+        '<div style="font-size:18px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + sTotal + '</div>' +
+        '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">🛌 Sleep</div></div>' +
+      '</div></div>';
+
+    // Weather mini-bar
+    if (_weatherCtx && _weatherCtx.hasLive) {
+      html += '<div style="padding:0 16px 10px;"><div style="display:flex;gap:6px;padding:8px 10px;background:rgba(6,182,212,0.05);border:1px solid rgba(6,182,212,0.10);border-radius:10px;font-size:10px;color:var(--text-secondary,#94a3b8);align-items:center;">' +
+        '<span>🌡️</span>' +
+        '<span style="font-weight:700;color:var(--text-primary,#f8fafc);">' + _esc(_weatherCtx.nightTemp) + ' night</span>' +
+        '<span style="margin-left:auto;font-weight:600;color:var(--accent,#06b6d4);">' +
+          (function () {
+            var m = 0;
+            for (var ci = 0; ci < _clothingRules.length; ci++) { if (_matchesWeather(_clothingRules[ci])) m++; }
+            for (var si = 0; si < _sleepRules.length; si++) { if (_matchesWeather(_sleepRules[si])) m++; }
+            return m + ' rules match';
+          })() +
+        '</span>' +
+        '</div></div>';
+    }
+
+    html += '<div style="padding:0 16px 16px;display:flex;flex-direction:column;gap:8px;">' +
+      '<button type="button" id="gop-open-full" style="width:100%;padding:10px;border:1px solid rgba(6,182,212,0.4);border-radius:10px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.1));color:var(--accent,#06b6d4);font-size:12px;font-weight:800;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;">Open Full Rules Engine ⛶</button>' +
+      '<button type="button" id="gop-add-rule-condensed" style="width:100%;padding:8px;border:1px solid rgba(255,255,255,0.08);border-radius:10px;background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-size:11px;font-weight:700;cursor:pointer;font-family:\'Outfit\',sans-serif;transition:all 0.15s;">➕ Add Rule</button>' +
+      '</div>';
+
+    html += '</div>'; // close .sheet-condensed
+
+    // ═══ FULL VIEW ═════════════════════════════════════════════════════════
+    html += '<div class="sheet-full-only">';
+
+    // Header bar
+    html += '<div class="gop-full-header">' +
+      '<div class="gop-fh-left">' +
+        '<div class="gop-fh-icon">⚙️</div>' +
+        '<div>' +
+          '<div class="gop-fh-title">Gear Logic &amp; Rules Engine</div>' +
+          '<div class="gop-fh-sub">' + (_weatherCtx && _weatherCtx.hasLive
+            ? 'Weather-driven rules for <strong>' + _esc(_weatherCtx.nightTemp) + '</strong> night temps'
+            : 'Temperature-based clothing &amp; sleep system rules') + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="gop-fh-actions">' +
+        '<div class="gop-view-toggle" id="gop-view-toggle">' +
+          '<button class="gop-view-tg' + (_viewMode === 'table' ? ' gop-view-active' : '') + '" data-gop-view="table">📋 Table</button>' +
+          '<button class="gop-view-tg' + (_viewMode === 'grid' ? ' gop-view-active' : '') + '" data-gop-view="grid">🃏 Grid</button>' +
+        '</div>' +
+        '<div class="gop-more-wrap">' +
+          '<button class="gop-more-btn" id="gop-more-btn" aria-label="More actions">⋯</button>' +
+          '<div class="gop-more-menu" id="gop-more-menu">' +
+            '<button class="gop-more-item" data-gop-import-csv="' + _activeTab + '"><span class="gop-mi-ic">📥</span>Import CSV</button>' +
+            '<button class="gop-more-item" data-gop-export-csv="' + _activeTab + '"><span class="gop-mi-ic">📤</span>Export CSV</button>' +
+            '<div class="gop-more-sep"></div>' +
+            '<button class="gop-more-item" id="gop-more-add-rule"><span class="gop-mi-ic">➕</span>Add New Rule</button>' +
+            '<button class="gop-more-item" data-gop-import-defaults="' + _activeTab + '"><span class="gop-mi-ic">🔄</span>Import Defaults</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '</div>';
+
+    // Tabs
+    html += '<div class="gop-tab-bar">' +
+      '<button class="gop-tab' + (_activeTab === 'clothing' ? ' gop-tab-active' : '') + '" data-gop-tab="clothing">' +
+        '<span class="gop-tb-ico">🧥</span>Clothing &amp; Activities<span class="gop-tb-cnt">' + cTotal + '</span></button>' +
+      '<button class="gop-tab' + (_activeTab === 'sleep' ? ' gop-tab-active' : '') + '" data-gop-tab="sleep">' +
+        '<span class="gop-tb-ico">🛌</span>Sleep System<span class="gop-tb-cnt">' + sTotal + '</span></button>' +
+      '</div>';
+
+    // Weather bar
+    html += _buildForecastPillsHtml();
+
+    // Toolbar
+    var isSleep = _activeTab === 'sleep';
+    var filtered = _filterAndSort(isSleep);
+    html += '<div class="gop-toolbar">' +
+      '<div class="gop-tb-left">' +
+        (!isSleep ? '<button class="gop-fl-drop' + (_activeActivity !== 'all' ? ' gop-fl-active' : '') + '" id="gop-fl-activity">Activity<span class="gop-fl-arrow">▾</span></button>' : '') +
+        '<button class="gop-fl-drop' + (_activeMode !== 'all' ? ' gop-fl-active' : '') + '" id="gop-fl-mode">Mode<span class="gop-fl-arrow">▾</span></button>' +
+        '<button class="gop-sg-pill' + (_groupField === 'temp' ? ' gop-sg-active' : '') + '" data-gop-group="temp">Group: Temp</button>' +
+        (!isSleep ? '<button class="gop-sg-pill' + (_groupField === 'activity' ? ' gop-sg-active' : '') + '" data-gop-group="activity">Group: Activity</button>' : '') +
+        '<button class="gop-sg-pill' + (_groupField === 'mode' ? ' gop-sg-active' : '') + '" data-gop-group="mode">Group: Mode</button>' +
+        (_groupField ? '<button class="gop-sg-pill" data-gop-group="">✕ Clear</button>' : '') +
+      '</div>' +
+      '<div class="gop-tb-right">' +
+        '<button class="gop-select-all-btn" id="gop-select-all">' +
+          (Object.keys(_selectedKeys).filter(function (k) { return _filterAndSort(isSleep).some(function (r) { return r.key === k; }); }).length > 0
+            ? 'Deselect All' : 'Select All') +
+        '</button>' +
+        '<span class="gop-sg-pill' + (_sortField === 'temp' ? ' gop-sg-active' : '') + '" data-gop-sort="temp">Sort: Temp<span class="gop-sg-arr">' + (_sortField === 'temp' ? (_sortDir === 'asc' ? '↑' : '↓') : '') + '</span></span>' +
+      '</div>' +
+      '</div>';
+
+    // Bulk bar
+    html += _buildBulkBar();
+
+    // Content area
+    html += '<div class="gop-content" id="gop-content-area">';
+
+    if (filtered.length === 0) {
+      html += _buildEmptyState(isSleep);
+    } else if (_viewMode === 'table') {
+      // Build grouped table
+      var groups = _groupRules(filtered);
+      var groupKeys = Object.keys(groups);
+      if (_groupField === 'temp') {
+        // Sort temp groups coldest first
+        groupKeys.sort(function (a, b) {
+          return _normalizeTempForSort(b) - _normalizeTempForSort(a);
+        });
+      }
+
+      for (var gi = 0; gi < groupKeys.length; gi++) {
+        var gk = groupKeys[gi];
+        var gr = groups[gk];
+
+        if (gk) {
+          var gkIcon = (window.GearLogicCore && window.GearLogicCore.getTempIconFromLabel)
+            ? window.GearLogicCore.getTempIconFromLabel(gk) : '🌡️';
+          html += '<div class="gop-group-hdr">' +
+            '<span class="gop-gh-label">' + gkIcon + ' ' + _esc(gk) + '</span>' +
+            '<span class="gop-gh-cnt">' + gr.length + ' rule' + (gr.length !== 1 ? 's' : '') + '</span>' +
+            '</div>';
+        }
+
+        html += '<div class="gop-table-wrap"><table class="gop-table">' +
+          '<thead><tr>' +
+          '<th class="gop-th-cb"><div class="gop-row-cb gop-hdr-cb" data-gop-select-group="' + _escAttr(gk) + '" role="checkbox" tabindex="0"></div></th>' +
+          '<th class="gop-th-temp">Temp' + (_sortField === 'temp' ? ' <span class="gop-sort-arr">' + (_sortDir === 'asc' ? '↑' : '↓') + '</span>' : '') + '</th>' +
+          (!isSleep ? '<th class="gop-th-act">Activity' + (_sortField === 'activity' ? ' <span class="gop-sort-arr">' + (_sortDir === 'asc' ? '↑' : '↓') + '</span>' : '') + '</th>' : '') +
+          '<th class="gop-th-mode">Mode' + (_sortField === 'mode' ? ' <span class="gop-sort-arr">' + (_sortDir === 'asc' ? '↑' : '↓') + '</span>' : '') + '</th>';
+
+        var colDefs = isSleep ? SLEEP_COLS : CLOTHING_COLS;
+        var colLabels = isSleep ? SLEEP_LABELS : CLOTHING_LABELS;
+        for (var cd = 0; cd < colDefs.length; cd++) {
+          html += '<th class="gop-th-gear">' + _esc(colLabels[colDefs[cd]] || colDefs[cd]) + '</th>';
+        }
+
+        html += '<th class="gop-th-act"></th></tr></thead><tbody>';
+
+        for (var ri = 0; ri < gr.length; ri++) {
+          html += _buildTableRowHtml(gr[ri], isSleep, ri);
+        }
+
+        html += '</tbody></table></div>';
+      }
+    } else {
+      html += _buildGridViewHtml(filtered, isSleep);
+    }
+
+    html += '</div>'; // .gop-content
+
+    html += '</div>'; // .sheet-full-only
+    html += '</div>'; // .gop-root
+
+    return html;
+  }
+
+  // ═══ Event binding ══════════════════════════════════════════════════════
+
+  function _softRefresh(container, props) {
+    if (!container) return;
+    var gopRoot = container.querySelector('.gop-root') || container;
+    gopRoot.innerHTML = _buildHtml(props);
+    _bindEvents(gopRoot, props);
+  }
+
+  function _toggleCheckbox(key) {
+    if (_selectedKeys[key]) {
+      delete _selectedKeys[key];
+    } else {
+      _selectedKeys[key] = true;
+    }
+  }
+
+  function _updateBulkBar(container) {
+    var bar = container.querySelector('#gop-bulk-bar');
+    if (!bar) return;
+    var countEl = container.querySelector('#gop-bulk-count');
+    var count = Object.keys(_selectedKeys).length;
+    if (count > 0) {
+      bar.classList.add('gop-bulk-visible');
+      if (countEl) countEl.textContent = count + ' selected';
+    } else {
+      bar.classList.remove('gop-bulk-visible');
+    }
+  }
+
+  function _executeBulkDelete(container) {
+    var isSleep = _activeTab === 'sleep';
+    var section = isSleep ? 'sleep' : 'clothing';
+    var keys = Object.keys(_selectedKeys);
+    if (keys.length === 0) return;
+
+    if (typeof window.globalShowDeleteConfirmModal === 'function') {
+      window.globalShowDeleteConfirmModal({
+        title: 'Delete ' + keys.length + ' Rule' + (keys.length > 1 ? 's' : ''),
+        message: 'Are you sure you want to delete ' + keys.length + ' rule' + (keys.length > 1 ? 's' : '') + '? This cannot be undone.',
+        confirmLabel: 'Delete',
+        onConfirm: function () {
+          _doDeleteBulk(section, keys, container);
+        }
+      });
+    } else {
+      if (confirm('Delete ' + keys.length + ' rules?')) {
+        _doDeleteBulk(section, keys, container);
+      }
+    }
+  }
+
+  function _doDeleteBulk(section, keys, container) {
+    // Filter cached arrays in place so remaining rules survive the soft refresh
+    if (window.cachedLogicRules && Array.isArray(window.cachedLogicRules)) {
+      window.cachedLogicRules = window.cachedLogicRules.filter(function (r) {
+        return keys.indexOf(r.key) === -1;
+      });
+    }
+    if (window.cachedSleepRules && Array.isArray(window.cachedSleepRules)) {
+      window.cachedSleepRules = window.cachedSleepRules.filter(function (r) {
+        return keys.indexOf(r.key) === -1;
+      });
+    }
+    window.cachedLogicHtml = null;
+
+    // Delete each key via RPC
+    var remaining = keys.length;
+    function onDone() {
+      remaining--;
+      if (remaining <= 0) {
+        _selectedKeys = {};
+        if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
+          window.globalUpdateGlmStatsAndFilters();
+        }
+        _softRefresh(container, null);
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(keys.length + ' rules deleted.');
+        }
+      }
+    }
+    for (var i = 0; i < keys.length; i++) {
+      if (window.API && typeof window.API.rpc === 'function') {
+        window.API.rpc('deleteLogicRule', section, keys[i]).then(onDone).catch(function () { onDone(); });
+      } else {
+        // Use the existing global function
+        try { window.globalDeleteLogicRuleRow(section, keys[i]); } catch (_) {}
+        onDone();
+      }
+    }
+  }
+
+  function _bindEvents(container, props) {
+    // ── Open Full button ──────────────────────────────────────────
+    var openFullBtn = container.querySelector('#gop-open-full');
+    if (openFullBtn) {
+      openFullBtn.addEventListener('click', function () {
+        var wrapper = container.closest ? container.closest('.rail-sheet-wrapper') : null;
+        if (wrapper) wrapper.classList.add('fullscreen');
+      });
+    }
+
+    // ── Refresh helper for after-add-rule callbacks ────────────
+    var _onRuleAdded = function () {
+      _clothingRules = _getCachedRules(false);
+      _sleepRules = _getCachedRules(true);
+      _softRefresh(container, props);
+    };
+
+    // ── Add Rule (condensed) ─────────────────────────────────────
+    var addRuleBtn = container.querySelector('#gop-add-rule-condensed');
+    if (addRuleBtn) {
+      addRuleBtn.addEventListener('click', function () {
+        if (typeof window.globalAddNewLogicRulePrompt === 'function') {
+          window.globalAddNewLogicRulePrompt(_activeTab === 'sleep' ? 'sleep' : 'clothing', null, _onRuleAdded);
+        }
+      });
+    }
+
+    // ── Tabs ─────────────────────────────────────────────────────
+    var tabs = container.querySelectorAll('[data-gop-tab]');
+    for (var t = 0; t < tabs.length; t++) {
+      (function (tab) {
+        tab.addEventListener('click', function () {
+          _activeTab = tab.getAttribute('data-gop-tab');
+          _selectedKeys = {};
+          _saveViewState();
+          _softRefresh(container, props);
+        });
+      })(tabs[t]);
+    }
+
+    // ── View toggle ──────────────────────────────────────────────
+    var viewBtns = container.querySelectorAll('[data-gop-view]');
+    for (var v = 0; v < viewBtns.length; v++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          _viewMode = btn.getAttribute('data-gop-view');
+          _saveViewState();
+          _softRefresh(container, props);
+        });
+      })(viewBtns[v]);
+    }
+
+    // ── More menu ────────────────────────────────────────────────
+    var moreBtn = container.querySelector('#gop-more-btn');
+    var moreMenu = container.querySelector('#gop-more-menu');
+    if (moreBtn && moreMenu) {
+      moreBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        // Update data attributes before showing
+        var items = moreMenu.querySelectorAll('[data-gop-import-csv],[data-gop-export-csv],[data-gop-import-defaults]');
+        for (var mi = 0; mi < items.length; mi++) {
+          var attr = items[mi].getAttribute('data-gop-import-csv') !== null ? 'data-gop-import-csv'
+            : items[mi].getAttribute('data-gop-export-csv') !== null ? 'data-gop-export-csv' : 'data-gop-import-defaults';
+          items[mi].setAttribute(attr, _activeTab);
+        }
+        moreMenu.classList.toggle('gop-menu-show');
+      });
+      // Close menu on outside click — use named handler + { once: true } to avoid listener leak.
+      // Re-register on each toggle via the mousedown capture phase.
+      moreBtn.addEventListener('click', function _closeOnOutside() {
+        function handler(ev) {
+          if (!moreMenu.classList.contains('gop-menu-show')) return;
+          if (moreBtn.contains(ev.target) || moreMenu.contains(ev.target)) return;
+          moreMenu.classList.remove('gop-menu-show');
+          document.removeEventListener('click', handler, true);
+        }
+        if (moreMenu.classList.contains('gop-menu-show')) {
+          document.addEventListener('click', handler, true);
+        } else {
+          document.removeEventListener('click', handler, true);
+        }
+      });
+    }
+
+    // ── More menu items ──────────────────────────────────────────
+    var importCsvBtns = container.querySelectorAll('[data-gop-import-csv]');
+    for (var ic = 0; ic < importCsvBtns.length; ic++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var section = btn.getAttribute('data-gop-import-csv') || _activeTab;
+          // Open the onboarding import dialog with our own onComplete so we can
+          // soft-refresh after the import updates cachedLogicRules/cachedSleepRules.
+          // globalTriggerCSVRuleImport hardcodes its own onComplete (which calls
+          // loadGearLogicManager), so we call globalOpenOnboardingImportDialog
+          // directly to inject both the default refresh AND our panel refresh.
+          if (typeof window.globalOpenOnboardingImportDialog === 'function') {
+            window.globalOpenOnboardingImportDialog({
+              expectedType: section,
+              onComplete: function () {
+                // Give the RPC + cache-update a moment to settle, then refresh.
+                setTimeout(function () {
+                  _clothingRules = _getCachedRules(false);
+                  _sleepRules = _getCachedRules(true);
+                  _softRefresh(container, props);
+                }, 800);
+              }
+            });
+          } else if (typeof window.globalTriggerCSVRuleImport === 'function') {
+            // Fallback to the convenience wrapper (won't auto-refresh our panel).
+            window.globalTriggerCSVRuleImport(section);
+          } else {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('CSV import unavailable. Try refreshing the page.');
+            }
           }
         });
-    } else {
-      _renderRulesClientFallback();
+      })(importCsvBtns[ic]);
+    }
+
+    var exportCsvBtns = container.querySelectorAll('[data-gop-export-csv]');
+    for (var ec = 0; ec < exportCsvBtns.length; ec++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var section = btn.getAttribute('data-gop-export-csv') || _activeTab;
+          // Delegate to the existing CSV export infrastructure in logicTuner.html.
+          // globalExportCSV shows a confirmation modal, fetches rules via API.rpc('exportLogicRules'),
+          // builds CSV content, and triggers a browser download.
+          if (typeof window.globalExportCSV === 'function') {
+            window.globalExportCSV(section);
+          } else if (window.API && typeof window.API.rpc === 'function') {
+            // Fallback: fetch rules directly and trigger download
+            window.API.rpc('exportLogicRules', section).then(function (values) {
+              if (!values || values.length === 0) {
+                if (typeof window.globalShowToast === 'function') {
+                  window.globalShowToast('No rules found to export.');
+                }
+                return;
+              }
+              var csvContent = values.map(function (row) {
+                return row.map(function (val) {
+                  var str = (val === null || val === undefined) ? '' : String(val);
+                  if (str.indexOf(',') >= 0 || str.indexOf('"') >= 0 || str.indexOf('\n') >= 0) {
+                    return '"' + str.replace(/"/g, '""') + '"';
+                  }
+                  return str;
+                }).join(',');
+              }).join('\n');
+              var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+              var url = URL.createObjectURL(blob);
+              var link = document.createElement('a');
+              link.setAttribute('href', url);
+              link.setAttribute('download', 'item_recommendation_' + section + '_rules.csv');
+              link.style.visibility = 'hidden';
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast('CSV exported successfully!');
+              }
+            }).catch(function (err) {
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast('Export failed: ' + ((err && err.message) || err));
+              }
+            });
+          } else {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('CSV export unavailable. Try refreshing the page.');
+            }
+          }
+        });
+      })(exportCsvBtns[ec]);
+    }
+
+    // Add Rule from more menu
+    var moreAddRule = container.querySelector('#gop-more-add-rule');
+    if (moreAddRule) {
+      moreAddRule.addEventListener('click', function () {
+        if (typeof window.globalAddNewLogicRulePrompt === 'function') {
+          window.globalAddNewLogicRulePrompt(_activeTab === 'sleep' ? 'sleep' : 'clothing', null, _onRuleAdded);
+        }
+      });
+    }
+
+    // Import Defaults
+    var importDefaultBtns = container.querySelectorAll('[data-gop-import-defaults]');
+    for (var idf = 0; idf < importDefaultBtns.length; idf++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var section = btn.getAttribute('data-gop-import-defaults');
+          if (typeof window.globalImportDefaultRules === 'function') {
+            window.globalImportDefaultRules(section);
+            setTimeout(function () { _softRefresh(container, props); }, 500);
+          }
+        });
+      })(importDefaultBtns[idf]);
+    }
+
+    // Empty state buttons
+    var addRuleEmptyBtns = container.querySelectorAll('[data-gop-add-rule]');
+    for (var are = 0; are < addRuleEmptyBtns.length; are++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var section = btn.getAttribute('data-gop-add-rule');
+          if (typeof window.globalAddNewLogicRulePrompt === 'function') {
+            window.globalAddNewLogicRulePrompt(section, null, _onRuleAdded);
+          }
+        });
+      })(addRuleEmptyBtns[are]);
+    }
+
+    // ── Group / Sort pills ──────────────────────────────────────
+    var groupPills = container.querySelectorAll('[data-gop-group]');
+    for (var gp = 0; gp < groupPills.length; gp++) {
+      (function (pill) {
+        pill.addEventListener('click', function () {
+          _groupField = pill.getAttribute('data-gop-group') || '';
+          if (_groupField === '') _groupField = '';
+          _saveViewState();
+          _softRefresh(container, props);
+        });
+      })(groupPills[gp]);
+    }
+
+    var sortPills = container.querySelectorAll('[data-gop-sort]');
+    for (var sp = 0; sp < sortPills.length; sp++) {
+      (function (pill) {
+        pill.addEventListener('click', function () {
+          var field = pill.getAttribute('data-gop-sort');
+          if (_sortField === field) {
+            _sortDir = _sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            _sortField = field;
+            _sortDir = 'asc';
+          }
+          _saveViewState();
+          _softRefresh(container, props);
+        });
+      })(sortPills[sp]);
+    }
+
+    // Table header sort clicks
+    var thSorts = container.querySelectorAll('[data-gop-sort]');
+    // Already handled above via sortPills
+
+    // ── Row checkboxes ──────────────────────────────────────────
+    var rowCbs = container.querySelectorAll('[data-gop-check]');
+    for (var rc = 0; rc < rowCbs.length; rc++) {
+      (function (cb) {
+        cb.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var key = cb.getAttribute('data-gop-check');
+          _toggleCheckbox(key);
+          _updateBulkBar(container);
+          // Toggle visual state
+          if (_selectedKeys[key]) {
+            cb.classList.add('gop-row-cb-checked');
+            cb.setAttribute('aria-checked', 'true');
+          } else {
+            cb.classList.remove('gop-row-cb-checked');
+            cb.setAttribute('aria-checked', 'false');
+          }
+        });
+      })(rowCbs[rc]);
+    }
+
+    // ── Select All ───────────────────────────────────────────────
+    var selectAllBtn = container.querySelector('#gop-select-all');
+    if (selectAllBtn) {
+      selectAllBtn.addEventListener('click', function () {
+        var isSleep = _activeTab === 'sleep';
+        var filtered = _filterAndSort(isSleep);
+        var allSelected = filtered.every(function (r) { return !!_selectedKeys[r.key]; });
+        if (allSelected) {
+          _selectedKeys = {};
+        } else {
+          for (var i = 0; i < filtered.length; i++) {
+            _selectedKeys[filtered[i].key] = true;
+          }
+        }
+        _softRefresh(container, props);
+      });
+    }
+
+    // ── Bulk bar buttons ─────────────────────────────────────────
+    var bulkDelete = container.querySelector('#gop-bulk-delete');
+    if (bulkDelete) {
+      bulkDelete.addEventListener('click', function () { _executeBulkDelete(container); });
+    }
+    var bulkCancel = container.querySelector('#gop-bulk-cancel');
+    if (bulkCancel) {
+      bulkCancel.addEventListener('click', function () {
+        _selectedKeys = {};
+        _softRefresh(container, props);
+      });
+    }
+
+    // ── Individual gear item clicks (swap) ───────────────────────
+    var gearItems = container.querySelectorAll('.gop-gear-item, .gop-gc-layer');
+    for (var gi2 = 0; gi2 < gearItems.length; gi2++) {
+      (function (el) {
+        el.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var key = el.getAttribute('data-gop-key');
+          var layer = el.getAttribute('data-gop-layer');
+          if (key && layer && typeof window.globalEditLogicRule === 'function') {
+            window.globalEditLogicRule(key, layer, e);
+          }
+        });
+      })(gearItems[gi2]);
+    }
+
+    // ── Row action buttons ───────────────────────────────────────
+    var editBtns = container.querySelectorAll('[data-gop-edit]');
+    for (var eb = 0; eb < editBtns.length; eb++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var key = btn.getAttribute('data-gop-edit');
+          if (key && typeof window.globalEditLogicRule === 'function') {
+            window.globalEditLogicRule(key, null, e);
+          }
+        });
+      })(editBtns[eb]);
+    }
+
+    var copyBtns = container.querySelectorAll('[data-gop-copy]');
+    for (var cp = 0; cp < copyBtns.length; cp++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var key = btn.getAttribute('data-gop-copy');
+          if (key && typeof window.globalCopyLogicRule === 'function') {
+            window.globalCopyLogicRule(key);
+          }
+        });
+      })(copyBtns[cp]);
+    }
+
+    var deleteBtns = container.querySelectorAll('[data-gop-delete]');
+    for (var db = 0; db < deleteBtns.length; db++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var key = btn.getAttribute('data-gop-delete');
+          var isSleep = _activeTab === 'sleep';
+          if (key && typeof window.globalDeleteLogicRuleRow === 'function') {
+            // globalDeleteLogicRuleRow handles DOM cleanup + tombstoning + soft-update
+            // internally via its own async RPC path. We refresh after a reasonable delay.
+            window.globalDeleteLogicRuleRow(isSleep ? 'sleep' : 'clothing', key);
+            // Refresh after delete RPC likely completes. The cached rules are
+            // tombstoned in localStorage by globalDeleteLogicRuleRow, so the
+            // soft refresh will pick up the updated state.
+            var refreshTimer = setTimeout(function () {
+              // Re-read cached rules in case they changed
+              _clothingRules = _getCachedRules(false);
+              _sleepRules = _getCachedRules(true);
+              _softRefresh(container, props);
+            }, 800);
+          }
+        });
+      })(deleteBtns[db]);
+    }
+
+    var previewBtns = container.querySelectorAll('[data-gop-preview]');
+    for (var pb = 0; pb < previewBtns.length; pb++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var key = btn.getAttribute('data-gop-preview');
+          if (key && typeof window.globalEditLogicRule === 'function') {
+            window.globalEditLogicRule(key, null, e);
+          }
+        });
+      })(previewBtns[pb]);
+    }
+
+    var resetBtns = container.querySelectorAll('[data-gop-reset]');
+    for (var rb = 0; rb < resetBtns.length; rb++) {
+      (function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var key = btn.getAttribute('data-gop-reset');
+          if (key && typeof window.globalResetCellFromRule === 'function') {
+            window.globalResetCellFromRule(key, null, e);
+            setTimeout(function () { _softRefresh(container, props); }, 500);
+          }
+        });
+      })(resetBtns[rb]);
+    }
+
+    // ── Filter dropdown toggles ──────────────────────────────────
+    var flActivity = container.querySelector('#gop-fl-activity');
+    if (flActivity) {
+      flActivity.addEventListener('click', function () {
+        var activities = ['all', 'Hiking', 'Running', 'Camping', 'Climbing'];
+        var curIdx = activities.indexOf(_activeActivity);
+        curIdx = (curIdx + 1) % activities.length;
+        _activeActivity = activities[curIdx];
+        _softRefresh(container, props);
+      });
+    }
+    var flMode = container.querySelector('#gop-fl-mode');
+    if (flMode) {
+      flMode.addEventListener('click', function () {
+        var modes = ['all', 'comfort', 'ultralight'];
+        var curIdx = modes.indexOf(_activeMode);
+        curIdx = (curIdx + 1) % modes.length;
+        _activeMode = modes[curIdx];
+        _softRefresh(container, props);
+      });
     }
   }
-}
 
-function gearOptimizerPanelUnmount() { /* no-op */ }
-function gearOptimizerPanelRefresh(slotEl, props) { gearOptimizerPanelMount(slotEl, props); }
+  // ═══ CSS Injection ═════════════════════════════════════════════════════
 
-var GearOptimizerPanel = {
-  mount: gearOptimizerPanelMount,
-  unmount: gearOptimizerPanelUnmount,
-  refresh: gearOptimizerPanelRefresh,
-  // A.1 — unified pattern. Same HTML as mount(), just no DOM mutation.
-  getContent: function (props) { return _gearOptimizerPanelBuildBodyHtml(props); }
-};
+  var _cssInjected = false;
+  function _injectCss() {
+    if (_cssInjected) return;
+    if (typeof document === 'undefined') return;
+    _cssInjected = true;
+    var style = document.createElement('style');
+    style.id = 'gop-panel-styles';
+    style.textContent = [
+      /* ── Root ──────────────────────────────── */
+      '.gop-root { font-family: \'Inter\', -apple-system, BlinkMacSystemFont, sans-serif; }',
 
-if (typeof window !== 'undefined') {
-  window.GearOptimizerPanel = GearOptimizerPanel;
-}
+      /* ── Full Header ──────────────────────── */
+      '.gop-full-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 22px 16px; position: relative; }',
+      '.gop-full-header::after { content: \'\'; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #22d3ee 0%, #60a5fa 35%, #c084fc 65%, #fbbf24 100%); opacity: 0.85; }',
+      '.gop-fh-left { display: flex; align-items: center; gap: 12px; }',
+      '.gop-fh-icon { width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, rgba(6,182,212,0.25), rgba(59,130,246,0.15)); border: 1.5px solid rgba(6,182,212,0.3); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; box-shadow: 0 0 20px rgba(6,182,212,0.15); }',
+      '.gop-fh-title { font-family: \'Outfit\', sans-serif; font-weight: 850; font-size: 18px; color: var(--text-primary, #f8fafc); }',
+      '.gop-fh-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }',
+      '.gop-fh-sub strong { color: var(--text-primary, #e2e8f0); }',
+      '.gop-fh-actions { display: flex; gap: 8px; align-items: center; }',
+
+      /* ── View toggle ──────────────────────── */
+      '.gop-view-toggle { display: flex; border-radius: 9px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); }',
+      '.gop-view-tg { padding: 7px 14px; font-size: 11.5px; cursor: pointer; background: rgba(255,255,255,0.02); color: var(--text-tertiary, #64748b); border: none; font-family: inherit; transition: all 0.15s; display: flex; align-items: center; gap: 5px; font-weight: 600; }',
+      '.gop-view-tg:first-child { border-right: 1px solid rgba(255,255,255,0.08); }',
+      '.gop-view-tg:hover { background: rgba(6,182,212,0.06); color: var(--text-secondary, #94a3b8); }',
+      '.gop-view-tg.gop-view-active { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); }',
+
+      /* ── More menu ─────────────────────────── */
+      '.gop-more-wrap { position: relative; }',
+      '.gop-more-btn { width: 36px; height: 36px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8); font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; font-family: inherit; }',
+      '.gop-more-btn:hover { background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.25); }',
+      '.gop-more-menu { display: none; position: absolute; right: 0; top: 44px; z-index: 50; min-width: 200px; background: rgba(10,15,28,0.96); border: 1px solid rgba(255,255,255,0.10); border-radius: var(--radius, 12px); padding: 6px; box-shadow: 0 20px 50px rgba(0,0,0,0.6); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); flex-direction: column; gap: 2px; }',
+      '.gop-more-menu.gop-menu-show { display: flex; }',
+      '.gop-more-item { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border-radius: 7px; font-size: 11.5px; font-weight: 600; color: var(--text-secondary, #94a3b8); cursor: pointer; transition: all 0.10s; border: none; background: none; font-family: inherit; width: 100%; text-align: left; }',
+      '.gop-more-item:hover { background: rgba(6,182,212,0.08); color: #e2e8f0; }',
+      '.gop-mi-ic { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }',
+      '.gop-more-sep { border-top: 1px solid rgba(255,255,255,0.06); margin: 4px 0; }',
+
+      /* ── Tabs ───────────────────────────────── */
+      '.gop-tab-bar { display: flex; gap: 0; padding: 0 22px; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.05); }',
+      '.gop-tab { padding: 11px 20px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.3px; color: var(--text-tertiary, #64748b); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.18s; display: flex; align-items: center; gap: 8px; font-family: \'Outfit\', sans-serif; background: none; }',
+      '.gop-tab:hover { color: var(--text-secondary, #94a3b8); }',
+      '.gop-tab.gop-tab-active { color: var(--accent, #06b6d4); border-bottom-color: var(--accent, #06b6d4); }',
+      '.gop-tb-ico { font-size: 16px; }',
+      '.gop-tb-cnt { font-size: 9px; font-weight: 800; letter-spacing: 0.3px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,0.03); color: var(--text-tertiary, #64748b); margin-left: 4px; border: 1px solid rgba(255,255,255,0.04); }',
+      '.gop-tab.gop-tab-active .gop-tb-cnt { background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.15); }',
+
+      /* ── Weather bar ────────────────────────── */
+      '.gop-wx-bar { display: flex; align-items: center; gap: 16px; padding: 10px 22px; margin: 0 22px 14px; background: linear-gradient(135deg, rgba(6,182,212,0.06) 0%, rgba(59,130,246,0.03) 50%, transparent 100%); border: 1px solid rgba(6,182,212,0.10); border-radius: var(--radius, 12px); }',
+      '.gop-wx-ico { font-size: 22px; flex-shrink: 0; }',
+      '.gop-wx-txt { font-size: 11.5px; color: var(--text-secondary, #94a3b8); line-height: 1.5; flex: 1; }',
+      '.gop-wx-txt strong { color: var(--text-primary, #e2e8f0); }',
+      '.gop-wx-pills { display: flex; gap: 6px; margin-left: auto; flex-shrink: 0; }',
+      '.gop-wx-pill { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 10px; border-radius: 7px; background: rgba(15,20,35,0.6); border: 1px solid rgba(255,255,255,0.05); transition: all 0.15s; }',
+      '.gop-wx-pill:hover { border-color: rgba(6,182,212,0.2); background: rgba(6,182,212,0.04); }',
+      '.gop-wp-l { font-size: 6.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-tertiary, #64748b); }',
+      '.gop-wp-v { font-family: \'Outfit\', sans-serif; font-weight: 850; font-size: 12px; color: var(--text-primary, #e2e8f0); }',
+      '.gop-wp-v.gop-wp-cold { color: #67e8f9; }',
+      '.gop-wp-v.gop-wp-wet { color: #93c5fd; }',
+
+      /* ── Toolbar ────────────────────────────── */
+      '.gop-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 22px 10px; }',
+      '.gop-tb-left { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; flex-shrink: 1; min-width: 0; }',
+      '.gop-tb-left::-webkit-scrollbar { display: none; }',
+      '.gop-tb-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }',
+      '.gop-fl-drop { display: flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.07); background: rgba(255,255,255,0.02); color: var(--text-secondary, #94a3b8); font-size: 10.5px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; transition: all 0.15s; }',
+      '.gop-fl-drop:hover { border-color: rgba(6,182,212,0.2); color: var(--text-primary, #f8fafc); background: rgba(6,182,212,0.04); }',
+      '.gop-fl-arrow { font-size: 7px; opacity: 0.4; margin-left: 2px; }',
+      '.gop-fl-drop.gop-fl-active { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.25); color: var(--accent, #06b6d4); }',
+      '.gop-sg-pill { padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.02); color: var(--text-tertiary, #64748b); font-size: 10.5px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; display: flex; align-items: center; gap: 5px; transition: all 0.15s; }',
+      '.gop-sg-pill:hover { color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); }',
+      '.gop-sg-pill.gop-sg-active { background: rgba(6,182,212,0.06); color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.18); }',
+      '.gop-sg-arr { font-size: 8px; opacity: 0.5; }',
+      '.gop-select-all-btn { font-size: 9.5px; font-weight: 700; letter-spacing: 0.3px; padding: 5px 11px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.07); background: rgba(255,255,255,0.02); color: var(--text-tertiary, #64748b); cursor: pointer; white-space: nowrap; font-family: inherit; transition: all 0.15s; }',
+      '.gop-select-all-btn:hover { color: var(--text-primary, #f8fafc); border-color: rgba(6,182,212,0.2); background: rgba(6,182,212,0.04); }',
+
+      /* ── Bulk bar ───────────────────────────── */
+      '.gop-bulk-bar { display: none; align-items: center; gap: 12px; padding: 10px 16px; margin: 0 22px 10px; background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.18); border-radius: var(--radius, 12px); }',
+      '.gop-bulk-bar.gop-bulk-visible { display: flex; }',
+      '.gop-bulk-count { font-size: 11.5px; font-weight: 700; color: #fca5a5; }',
+      '.gop-bulk-actions { display: flex; gap: 7px; margin-left: auto; }',
+      '.gop-bulk-btn { padding: 6px 14px; border-radius: 7px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.3px; cursor: pointer; border: 1px solid; font-family: inherit; transition: all 0.15s; }',
+      '.gop-bulk-btn.gop-bulk-delete { background: rgba(248,113,113,0.14); border-color: rgba(248,113,113,0.3); color: #fca5a5; }',
+      '.gop-bulk-btn.gop-bulk-delete:hover { background: rgba(248,113,113,0.22); }',
+      '.gop-bulk-btn.gop-bulk-cancel { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.08); color: var(--text-secondary, #94a3b8); }',
+      '.gop-bulk-btn.gop-bulk-cancel:hover { background: rgba(255,255,255,0.06); color: var(--text-primary, #f8fafc); }',
+
+      /* ── Content area ───────────────────────── */
+      '.gop-content { padding: 0 22px 22px; }',
+
+      /* ── Group header ───────────────────────── */
+      '.gop-group-hdr { display: flex; align-items: center; gap: 10px; padding: 9px 16px; margin-top: 10px; margin-bottom: 6px; border-radius: var(--radius-sm, 8px); background: linear-gradient(90deg, rgba(6,182,212,0.04) 0%, rgba(15,20,35,0.4) 100%); border: 1px solid rgba(6,182,212,0.06); }',
+      '.gop-gh-label { font-family: \'Outfit\', sans-serif; font-weight: 800; font-size: 10.5px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--text-secondary, #94a3b8); flex: 1; display: flex; align-items: center; gap: 7px; }',
+      '.gop-gh-cnt { font-size: 9.5px; font-weight: 700; color: var(--text-tertiary, #64748b); background: rgba(255,255,255,0.03); padding: 2px 8px; border-radius: 99px; }',
+
+      /* ── Table ──────────────────────────────── */
+      '.gop-table-wrap { overflow-x: auto; border-radius: var(--radius, 12px); border: 1px solid rgba(255,255,255,0.04); margin-bottom: 10px; }',
+      '.gop-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11px; }',
+      '.gop-table thead th { text-align: left; padding: 10px 6px; font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: var(--text-tertiary, #64748b); border-bottom: 1px solid rgba(255,255,255,0.05); background: rgba(255,255,255,0.015); white-space: nowrap; }',
+      '.gop-table tbody td { padding: 10px 6px; border-bottom: 1px solid rgba(255,255,255,0.025); vertical-align: middle; transition: background 0.15s; }',
+      '.gop-table tbody tr:hover td { background: rgba(6,182,212,0.03); }',
+      '.gop-table tbody tr.gop-row-selected td { background: rgba(6,182,212,0.05); }',
+      '.gop-table tbody tr.gop-row-match td { background: rgba(6,182,212,0.04); }',
+      '.gop-table tbody tr.gop-row-match td:first-of-type { border-left: 3px solid var(--accent, #06b6d4); }',
+      '.gop-td-cb { width: 30px; padding-left: 10px !important; }',
+      '.gop-th-cb { width: 30px; padding-left: 10px !important; }',
+
+      /* ── Checkbox ───────────────────────────── */
+      '.gop-row-cb { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid rgba(255,255,255,0.12); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.18s; flex-shrink: 0; }',
+      '.gop-row-cb:hover { border-color: rgba(6,182,212,0.4); background: rgba(6,182,212,0.06); }',
+      '.gop-row-cb.gop-row-cb-checked { background: linear-gradient(135deg, #22d3ee, #06b6d4); border-color: #22d3ee; box-shadow: 0 0 8px rgba(6,182,212,0.3); }',
+      '.gop-row-cb.gop-row-cb-checked::after { content: \'✓\'; color: #060b16; font-size: 12px; font-weight: 900; }',
+      '.gop-hdr-cb { margin: 0 auto; }',
+
+      /* ── Badges ─────────────────────────────── */
+      '.gop-temp-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; }',
+      '.gop-tb-gt18 { background: rgba(251,191,36,0.10); color: #fcd34d; border: 1px solid rgba(251,191,36,0.18); }',
+      '.gop-tb-r8 { background: rgba(34,211,238,0.10); color: #67e8f9; border: 1px solid rgba(34,211,238,0.18); }',
+      '.gop-tb-r2 { background: rgba(192,132,252,0.10); color: #c4b5fd; border: 1px solid rgba(192,132,252,0.18); }',
+      '.gop-tb-lt0 { background: rgba(248,113,113,0.10); color: #fca5a5; border: 1px solid rgba(248,113,113,0.18); }',
+      '.gop-tb-match { box-shadow: 0 0 12px rgba(6,182,212,0.3); border-color: var(--accent, #06b6d4) !important; }',
+      '.gop-act-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 9px; border-radius: 5px; font-size: 9px; font-weight: 700; white-space: nowrap; }',
+      '.gop-ab-hike { background: rgba(52,211,153,0.10); color: #34d399; border: 1px solid rgba(52,211,153,0.18); }',
+      '.gop-ab-run { background: rgba(248,113,113,0.10); color: #fca5a5; border: 1px solid rgba(248,113,113,0.18); }',
+      '.gop-mode-badge { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 4px; font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }',
+      '.gop-mb-comfort { background: rgba(34,211,238,0.08); color: #67e8f9; border: 1px solid rgba(34,211,238,0.15); }',
+      '.gop-mb-ultralight { background: rgba(251,191,36,0.08); color: #fcd34d; border: 1px solid rgba(251,191,36,0.15); }',
+
+      /* ── Gear cell ──────────────────────────── */
+      '.gop-gear-cell { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }',
+      '.gop-gear-cell.gop-gear-empty { color: var(--text-tertiary, #64748b); font-style: italic; font-size: 10px; opacity: 0.5; }',
+      '.gop-gear-item { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.05); background: rgba(255,255,255,0.02); cursor: pointer; transition: all 0.15s; font-size: 10.5px; white-space: nowrap; }',
+      '.gop-gear-item:hover { border-color: rgba(6,182,212,0.3); background: rgba(6,182,212,0.08); color: var(--accent, #06b6d4); }',
+      '.gop-gi-ico { font-size: 12px; opacity: 0.6; flex-shrink: 0; }',
+      '.gop-gi-name { font-weight: 600; color: var(--text-primary, #e2e8f0); max-width: 100px; overflow: hidden; text-overflow: ellipsis; }',
+      '.gop-ov-dot { width: 7px; height: 7px; border-radius: 50%; background: #fbbf24; display: inline-block; flex-shrink: 0; margin-left: 2px; box-shadow: 0 0 6px rgba(251,191,36,0.4); }',
+
+      /* ── Row actions ────────────────────────── */
+      '.gop-row-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; white-space: nowrap; }',
+      '.gop-table tbody tr:hover .gop-row-actions { opacity: 1; }',
+      '.gop-act-btn { width: 24px; height: 24px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.03); color: var(--text-tertiary, #64748b); font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }',
+      '.gop-act-btn:hover { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.25); }',
+      '.gop-act-btn.gop-act-override { color: #fbbf24; border-color: rgba(251,191,36,0.2); }',
+      '.gop-act-btn.gop-act-override:hover { background: rgba(251,191,36,0.10); }',
+      '.gop-act-btn.gop-act-preview { color: #c084fc; }',
+      '.gop-act-btn.gop-act-preview:hover { background: rgba(192,132,252,0.12); color: #c084fc; border-color: rgba(192,132,252,0.25); }',
+
+      /* ── Grid view ──────────────────────────── */
+      '.gop-grid-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }',
+      '.gop-grid-card { background: linear-gradient(180deg, rgba(20,28,48,0.7) 0%, rgba(12,18,30,0.6) 100%); border: 1px solid rgba(255,255,255,0.05); border-radius: var(--radius, 12px); padding: 14px; transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1.2); cursor: pointer; }',
+      '.gop-grid-card:hover { border-color: rgba(6,182,212,0.2); background: linear-gradient(180deg, rgba(24,34,56,0.8) 0%, rgba(14,22,36,0.7) 100%); transform: translateY(-3px); box-shadow: 0 12px 35px rgba(0,0,0,0.4); }',
+      '.gop-grid-card.gop-grid-selected { border-color: var(--accent, #06b6d4); background: rgba(6,182,212,0.04); }',
+      '.gop-grid-card.gop-grid-match { border-left: 3px solid var(--accent, #06b6d4); box-shadow: 0 0 15px rgba(6,182,212,0.08); }',
+      '.gop-gc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }',
+      '.gop-gc-head-left { display: flex; align-items: center; gap: 8px; }',
+      '.gop-gc-badges { display: flex; gap: 4px; align-items: center; }',
+      '.gop-gc-layers { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 10px; }',
+      '.gop-gc-layer { background: rgba(0,0,0,0.2); border-radius: 7px; padding: 6px 8px; display: flex; align-items: center; gap: 5px; font-size: 10.5px; border: 1px solid rgba(255,255,255,0.03); transition: all 0.12s; cursor: pointer; }',
+      '.gop-gc-layer:hover { border-color: rgba(6,182,212,0.2); background: rgba(6,182,212,0.05); }',
+      '.gop-gc-layer.gop-gcl-empty { color: var(--text-tertiary, #64748b); font-style: italic; opacity: 0.4; }',
+      '.gop-gcl-dot { width: 4px; height: 20px; border-radius: 99px; flex-shrink: 0; }',
+      '.gop-gcl-label { font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; color: var(--text-tertiary, #64748b); min-width: 24px; flex-shrink: 0; }',
+      '.gop-gcl-name { font-weight: 600; color: var(--text-primary, #e2e8f0); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+      '.gop-gc-foot { display: flex; align-items: center; justify-content: space-between; }',
+      '.gop-gc-override { font-size: 8.5px; color: #fbbf24; font-weight: 700; display: flex; align-items: center; gap: 4px; }',
+      '.gop-gc-cta { display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; }',
+      '.gop-grid-card:hover .gop-gc-cta { opacity: 1; }',
+
+      /* ── Empty state ────────────────────────── */
+      '.gop-empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px; text-align: center; }',
+      '.gop-es-ico { font-size: 56px; margin-bottom: 14px; opacity: 0.5; filter: drop-shadow(0 8px 20px rgba(6,182,212,0.15)); }',
+      '.gop-es-title { font-family: \'Outfit\', sans-serif; font-weight: 850; font-size: 17px; color: var(--text-primary, #e2e8f0); margin-bottom: 8px; background: linear-gradient(135deg, #22d3ee, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }',
+      '.gop-es-desc { font-size: 12.5px; color: var(--text-secondary, #94a3b8); line-height: 1.7; max-width: 400px; margin-bottom: 22px; }',
+      '.gop-es-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }',
+      '.gop-es-btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8); font-family: inherit; transition: all 0.15s; }',
+      '.gop-es-btn:hover { background: rgba(6,182,212,0.08); color: var(--text-primary, #f8fafc); border-color: rgba(6,182,212,0.2); }',
+      '.gop-es-btn.gop-es-btn-primary { background: var(--accent, #06b6d4); color: #0b0f19; border-color: var(--accent, #06b6d4); font-weight: 800; }',
+      '.gop-es-btn.gop-es-btn-primary:hover { background: #22d3ee; }',
+
+      /* ── Sort arrows in table headers ───────── */
+      '.gop-sort-arr { font-size: 9px; opacity: 0.7; }',
+    ].join('\n');
+
+    document.head.appendChild(style);
+  }
+
+  // ═══ Mount / Unmount / Refresh / GetContent ════════════════════════════
+
+  function mount(slotEl, props) {
+    if (!slotEl) return;
+    _injectCss();
+    slotEl.innerHTML = _buildHtml(props);
+    _bindEvents(slotEl, props);
+  }
+
+  function unmount() { /* no-op — CSS stays injected */ }
+
+  function refresh(slotEl, props) { mount(slotEl, props); }
+
+  var GearOptimizerPanel = {
+    mount: mount,
+    unmount: unmount,
+    refresh: refresh,
+    getContent: function (props) { _injectCss(); return _buildHtml(props); }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.GearOptimizerPanel = GearOptimizerPanel;
+  }
+})();

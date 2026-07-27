@@ -148,7 +148,7 @@ var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">
 // below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.GearChecklistFullTemplate || '') + (window.GearPackFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.GearFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + '</div>';
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.GearFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + '</div>';
 
 // AT_OVERVIEW_TEMPLATE REMOVED — merged into AT_HERO_TEMPLATE above.
 
@@ -172,6 +172,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
     <div id="slot-map-at" data-widget="Map" style="display:none"></div>
     <div id="slot-celestial-at" data-widget="Celestial" style="display:none"></div>
     <div id="slot-debrief-at" data-widget="Debrief" style="display:none"></div>
+    <div id="slot-gearpack-at" data-widget="GearPack" class="span-2"></div>
   </div>
   <div class="ov-empty-state" id="ov-focus-empty" hidden aria-hidden="true">
     <span class="ov-empty-ic" aria-hidden="true">🎯</span>
@@ -222,6 +223,17 @@ var AT_CANVAS_TEMPLATE = AT_HERO_TEMPLATE +
           '<p style="margin-bottom:10px;color:#94a3b8;">Select a panel from the sidebar to view details.</p>' +
         '</div>' +
         '<div id="at-canvas-inspector"></div>' +
+      '</div>' +
+      '<div class="at-side-card" id="at-side-gear-weight" style="margin-top:12px;border-top:3px solid var(--accent,#06b6d4);display:none;">' +
+        '<div id="at-side-weight-content"></div>' +
+      '</div>' +
+      '<div class="at-side-card" id="at-side-gear-category" style="margin-top:12px;border-top:3px solid var(--warning,#f59e0b);display:none;">' +
+        '<div id="at-side-category-content"></div>' +
+      '</div>' +
+      '<div class="at-side-legend" id="at-side-gear-legend" style="display:none;">' +
+        '<span><span class="gp-legend-dot" style="background:#fca5a5;"></span> Must-pack</span>' +
+        '<span><span class="gp-legend-dot" style="background:#67e8f9;"></span> Auto</span>' +
+        '<span style="font-size:7px;opacity:0.6;">Tap ⓘ to detail</span>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -2009,10 +2021,9 @@ function globalActiveTripOnModeChange(mode) {
       typeof window.WidgetRegistry.mountSlots === 'function') {
     // B7 PR-N: define state-based widget profiles (runs once — duplicate calls are no-ops).
     var wr = window.WidgetRegistry;
-    if (typeof wr.setProfile === 'function') {
-      wr.setProfile('at-pre-deploy', ['Insights', 'Score', 'Pitch']);
-      wr.setProfile('at-active', ['Today', 'Timer', 'Map', 'Hydration', 'Pitch']);
-      wr.setProfile('at-complete', ['Debrief', 'Insights', 'Score']);
+    if (typeof wr.setProfile === 'function') {        wr.setProfile('at-pre-deploy', ['GearPack', 'Insights', 'Score', 'Pitch']);
+        wr.setProfile('at-active', ['GearPack', 'Today', 'Timer', 'Map', 'Hydration', 'Pitch']);
+        wr.setProfile('at-complete', ['Debrief', 'Insights', 'Score']);
     }
     // Mount only widgets for the current trip state profile. Falls back to
     // mountSlots when mountProfile isn't available (older WidgetRegistry builds).
@@ -2128,7 +2139,6 @@ function globalActiveTripOnModeChange(mode) {
   // Mount Full widgets (extracted inspector panels) — each reads draft + hydrates.
   try { if (window.mountWeatherFull) window.mountWeatherFull(document.getElementById('at-insp-weather')); } catch (_) {}
   try { if (window.mountTodayWeatherFull) window.mountTodayWeatherFull(document.getElementById('at-insp-todayweather')); } catch (_) {}
-  try { if (window.mountGearChecklistFull) window.mountGearChecklistFull(document.getElementById('at-insp-gear-checklist')); } catch (_) {}
   try { if (window.mountInsightsFull) window.mountInsightsFull(document.getElementById('at-insp-insights')); } catch (_) {}
   try { if (window.mountTodayFull) window.mountTodayFull(document.getElementById('at-insp-today')); } catch (_) {}
   try { if (window.mountScoreFull) window.mountScoreFull(document.getElementById('at-insp-score')); } catch (_) {}
@@ -2139,6 +2149,32 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountMapFull) window.mountMapFull(document.getElementById('at-insp-map')); } catch (_) {}
   try { if (window.mountDebriefFull) window.mountDebriefFull(document.getElementById('at-insp-debrief')); } catch (_) {}
   try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
+
+  // ── Show side panel gear cards only when GearPack is in the active profile ──
+  var gearPackSlot = canvas.querySelector && canvas.querySelector('#slot-gearpack-at');
+  var gearPackVisible = gearPackSlot && gearPackSlot.children.length > 0 &&
+    gearPackSlot.querySelector('.at-card');
+  if (gearPackVisible) {
+    var gwCard = document.getElementById('at-side-gear-weight');
+    if (gwCard) gwCard.style.display = '';
+    var gcCard = document.getElementById('at-side-gear-category');
+    if (gcCard) gcCard.style.display = '';
+    var glLegend = document.getElementById('at-side-gear-legend');
+    if (glLegend) glLegend.style.display = '';
+    try {
+      var gwSlot = document.getElementById('at-side-weight-content');
+      if (gwSlot && typeof window.mountGearWeightWidget === 'function') {
+        window.mountGearWeightWidget(gwSlot);
+      }
+    } catch (_) {}
+    try {
+      var gcSlot = document.getElementById('at-side-category-content');
+      if (gcSlot && typeof window.mountGearCategoryWidget === 'function') {
+        window.mountGearCategoryWidget(gcSlot);
+      }
+    } catch (_) {}
+  }
+
   // AT-30: Register panels and show the default panel based on trip state.
   var _defaultPanel = 'briefing';
   try {
@@ -2613,14 +2649,13 @@ var AT_SIDE_ICONS = {
   map: '🗺️', celestial: '🌌', today: '☀️', score: '🎯',
   timer: '⏱', hydration: '💧', insights: '🛡️', debrief: '📊',
   pitch: '⛺', advisory: '🚩', 'trip-history': '📜',
-  'gear-checklist': '✅',
+  'gear-checklist': '🎒',
   plan: '📅'
 };
 
 // Deployed rail tab IDs that route to a window mount function instead of a
 // registered panel object. Maps tab ID to the mount function name on window.
 var AT_RAIL_MOUNT_FNS = {
-  'gear-checklist': 'mountGearPackFull',
   'journal': 'mountJournalFull',
   'active': 'mountActiveTripFull',
   'summary': 'mountSummaryFull'
