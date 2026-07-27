@@ -1,0 +1,424 @@
+/**
+ * SummaryFullWidget.mjs — Trip Summary panel for the active trip inspector.
+ * ==============================================================================
+ *
+ * Shows a post-trip or in-progress summary with:
+ *   - Trip Score (ring + sub-scores)
+ *   - Trip Stats (distance, ascent, duration, camps, pace, water)
+ *   - Gear Performance (items used/not-used with optimization tips)
+ *
+ * Data sources:
+ *   - Trip draft:   window.atReadTripDraft()
+ *   - Gear list:    window.appDataStore.getGearList()
+ *   - Score:        window.atComputeWeatherScore(draft)
+ *   - Checklist:    localStorage 'td_gear_checklist'
+ *
+ * Mount contract:
+ *   window.mountSummaryFull(slotEl, props) → fills slot.innerHTML
+ *   window.unmountSummaryFull(slotEl) → clears slot
+ */
+
+(function () {
+  'use strict';
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
+  function _esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function _getDraft() {
+    try {
+      if (typeof window !== 'undefined' && window.atReadTripDraft) {
+        return window.atReadTripDraft();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function _getGearList() {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getGearList === 'function') {
+        return window.appDataStore.getGearList();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function _getChecklist() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_gear_checklist');
+        if (raw) {
+          var data = JSON.parse(raw);
+          return (data && typeof data === 'object') ? data : {};
+        }
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function _getScore(draft) {
+    try {
+      if (typeof window !== 'undefined' && window.atComputeWeatherScore) {
+        return window.atComputeWeatherScore(draft);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function _getTripState() {
+    try {
+      if (typeof window !== 'undefined' && window.atDeriveTripState) {
+        return window.atDeriveTripState();
+      }
+    } catch (_) {}
+    return 'pre-deploy';
+  }
+
+  // ── Inject CSS ───────────────────────────────────────────────────────────
+
+  var _cssInjected = false;
+
+  function _injectCSS() {
+    if (_cssInjected) return;
+    _cssInjected = true;
+    var css =
+      '.sf-panel { font-family:\'Inter\',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:10px;padding:12px; }' +
+      '.sf-card { background:var(--glass-strong,rgba(7,10,19,0.75));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-lg,16px);padding:14px 16px;box-shadow:var(--shadow-card,0 8px 32px rgba(0,0,0,0.3));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px); }' +
+      '.sf-head { display:flex;align-items:center;justify-content:space-between;margin-bottom:10px; }' +
+      '.sf-head-l { display:flex;align-items:center;gap:8px; }' +
+      '.sf-head-icon { font-size:16px; }' +
+      '.sf-head-title { font-family:\'Outfit\',sans-serif;font-weight:800;font-size:11px;letter-spacing:1px;text-transform:uppercase; }' +
+      '.sf-badge { font-size:8px;font-weight:800;padding:1px 5px;border-radius:3px;letter-spacing:0.4px; }' +
+      '.sf-badge-green { background:rgba(16,185,129,0.12);color:var(--success,#10b981); }' +
+      '.sf-badge-amber { background:rgba(245,158,11,0.12);color:var(--warning,#f59e0b); }' +
+      '.sf-ic { background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);padding:3px 9px;border-radius:99px;font-size:9.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.15s ease;font-family:inherit; }' +
+      '.sf-ic:hover { color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.15);background:rgba(255,255,255,0.08); }' +
+      '.sf-ic-corr { color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.3); }' +
+      '.sf-ic-corr:hover { background:rgba(6,182,212,0.1); }' +
+      // Score ring
+      '.sf-ring-wrap { display:flex;align-items:center;gap:14px;margin-bottom:6px; }' +
+      '.sf-ring { width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative; }' +
+      '.sf-ring-inner { width:48px;height:48px;border-radius:50%;background:var(--glass-strong,rgba(7,10,19,0.75));display:flex;align-items:center;justify-content:center;flex-direction:column; }' +
+      '.sf-ring-val { font-family:\'Outfit\',sans-serif;font-weight:900;font-size:18px;color:#f8fafc;line-height:1; }' +
+      '.sf-ring-label { font-size:7px;color:var(--text-tertiary,#64748b);font-weight:700; }' +
+      '.sf-verdict { font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:2px; }' +
+      '.sf-verdict-sub { font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4; }' +
+      // Sub-scores
+      '.sf-subs { }' +
+      '.sf-subrow { display:flex;align-items:center;gap:8px;padding:4px 0;font-size:11px; }' +
+      '.sf-subrow .si { font-size:11px;flex-shrink:0; }' +
+      '.sf-subrow .sl { flex:1;min-width:0;color:var(--text-secondary,#94a3b8); }' +
+      '.sf-subrow .sv { font-family:\'Outfit\',sans-serif;font-weight:850;font-size:11px;flex-shrink:0; }' +
+      '.sf-strack { width:60px;height:4px;border-radius:99px;background:rgba(255,255,255,0.06);overflow:hidden;flex-shrink:0; }' +
+      '.sf-sfill { height:100%;border-radius:99px;transition:width 0.5s ease; }' +
+      // Divider
+      '.sf-divider { height:1px;background:rgba(255,255,255,0.05);margin:8px 0; }' +
+      // Big number
+      '.sf-big { text-align:center;padding:8px 0; }' +
+      '.sf-big-num { font-family:\'Outfit\',sans-serif;font-weight:900;font-size:32px;background:linear-gradient(135deg,var(--success,#10b981),var(--accent,#06b6d4));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1; }' +
+      '.sf-big-label { font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px; }' +
+      // Stat rows
+      '.sf-row { display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:11px; }' +
+      '.sf-row:last-child { border-bottom:none; }' +
+      '.sf-row .k { display:flex;align-items:center;gap:6px;color:var(--text-secondary,#94a3b8); }' +
+      '.sf-row .v { font-family:\'Outfit\',sans-serif;font-weight:850;color:var(--text-primary,#f8fafc);font-size:12px; }' +
+      // Tag
+      '.sf-tag { display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:4px;font-size:8px;font-weight:800;letter-spacing:0.3px; }' +
+      '.sf-tag-green { background:rgba(16,185,129,0.12);color:var(--success,#10b981); }' +
+      '.sf-tag-blue { background:rgba(59,130,246,0.12);color:#60a5fa; }' +
+      '.sf-tag-amber { background:rgba(245,158,11,0.12);color:var(--warning,#f59e0b); }' +
+      // Tip
+      '.sf-tip { margin-top:8px;padding:6px 10px;border-radius:6px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.15);font-size:10px;display:flex;gap:7px; }' +
+      '.sf-tip-i { font-size:12px;flex-shrink:0;margin-top:1px; }' +
+      '.sf-tip-t { color:var(--text-secondary,#94a3b8);flex:1;min-width:0; }';
+
+    var styleEl = document.createElement('style');
+    styleEl.textContent = css;
+    styleEl.setAttribute('data-sf-css', '');
+    document.head.appendChild(styleEl);
+  }
+
+  // ── Score helpers ────────────────────────────────────────────────────────
+
+  function _computeSubScores(sc) {
+    if (sc == null) return null;
+    var ded = Math.max(0, 100 - sc);
+    return {
+      weather: Math.max(0, 100 - Math.round(ded * 0.4)),
+      gear: Math.max(0, 100 - Math.round(ded * 0.15)),
+      route: Math.max(0, 100 - Math.round(ded * 0.2)),
+      safety: Math.max(0, 100 - Math.round(ded * 0.15)),
+      hydration: Math.max(0, 100 - Math.round(ded * 0.1)),
+      verdict: sc >= 80 ? 'Well dialed ✓' : (sc >= 60 ? 'Some caution needed' : 'Challenging conditions'),
+      sub: sc >= 80 ? 'Strong readiness. No major concerns.' :
+           (sc >= 60 ? 'Good conditions, but review weather advisories.' :
+            'Difficult conditions — consider adjusting route.'),
+      color: sc >= 80 ? '#10b981' : (sc >= 60 ? '#f59e0b' : '#ef4444')
+    };
+  }
+
+  function _buildScoreRingHtml(sc) {
+    var subs = _computeSubScores(sc);
+    if (!subs) {
+      return '<div class="sf-card">' +
+        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">🎯</span><span class="sf-head-title">Trip Score</span></div></div>' +
+        '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">Load trip data to see your score.</div>' +
+        '</div>';
+    }
+
+    var subRows = '';
+    var subData = [
+      { icon: '🌤️', label: 'Weather', key: 'weather' },
+      { icon: '🎒', label: 'Gear', key: 'gear' },
+      { icon: '🗺️', label: 'Route', key: 'route' },
+      { icon: '🛡️', label: 'Safety', key: 'safety' },
+      { icon: '💧', label: 'Hydration', key: 'hydration' }
+    ];
+    var colorMap = { weather: '#10b981', gear: '#06b6d4', route: '#3b82f6', safety: '#10b981', hydration: '#06b6d4' };
+    for (var si = 0; si < subData.length; si++) {
+      var sd = subData[si];
+      var val = subs[sd.key];
+      subRows += '<div class="sf-subrow">' +
+        '<span class="si">' + sd.icon + '</span>' +
+        '<span class="sl">' + sd.label + '</span>' +
+        '<span class="sv" style="color:' + (val >= 80 ? colorMap[sd.key] : val >= 60 ? '#f59e0b' : '#ef4444') + ';">' + val + '/100</span>' +
+        '<div class="sf-strack"><div class="sf-sfill" style="width:' + val + '%;background:' + colorMap[sd.key] + ';"></div></div>' +
+        '</div>';
+    }
+
+    return '<div class="sf-card">' +
+        '<div class="sf-head">' +
+          '<div class="sf-head-l">' +
+            '<span class="sf-head-icon">🎯</span>' +
+            '<span class="sf-head-title">Trip Score</span>' +
+            '<span class="sf-badge sf-badge-green">' + sc + '/100</span>' +
+          '</div>' +
+          '<span class="sf-ic sf-ic-corr" id="sf-detail-btn">View breakdown</span>' +
+        '</div>' +
+
+        '<div class="sf-ring-wrap">' +
+          '<div class="sf-ring" style="background:conic-gradient(' + subs.color + ' 0% ' + sc + '%, rgba(255,255,255,0.06) ' + sc + '% 100%);">' +
+            '<div class="sf-ring-inner">' +
+              '<span class="sf-ring-val">' + sc + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div class="sf-verdict">' + subs.verdict + '</div>' +
+            '<div class="sf-verdict-sub">' + subs.sub + '</div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="sf-divider"></div>' +
+
+        '<div class="sf-subs">' + subRows + '</div>' +
+      '</div>';
+  }
+
+  // ── Build trip stats ─────────────────────────────────────────────────────
+
+  function _buildStatsHtml(draft) {
+    if (!draft) {
+      return '<div class="sf-card">' +
+        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">📈</span><span class="sf-head-title">Trip Stats</span></div></div>' +
+        '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">Load trip data to see stats.</div>' +
+        '</div>';
+    }
+
+    var dist = draft.distance || draft.tripDistance || '--';
+    var ascent = draft.ascent || draft.tripAscent || '--';
+    var duration = draft.duration || draft.tripDays || '--';
+    var distStr = typeof dist === 'number' ? dist.toFixed(1) + ' km' : dist;
+    var ascStr = typeof ascent === 'number' ? '+' + ascent + ' m' : ascent;
+    var durStr = typeof duration === 'number' ? duration + ' days' : duration;
+    var camps = typeof duration === 'number' ? Math.max(0, duration - 1) + ' nights' : '--';
+    var pace = typeof dist === 'number' && typeof duration === 'number' && duration > 0 ?
+      (dist / (duration * 6)).toFixed(1) + ' km/h' : '--'; // rough: ~6h hiking per day
+    var state = _getTripState();
+
+    return '<div class="sf-card">' +
+        '<div class="sf-head">' +
+          '<div class="sf-head-l">' +
+            '<span class="sf-head-icon">📈</span>' +
+            '<span class="sf-head-title">Trip Stats</span>' +
+          '</div>' +
+          '<span class="sf-badge sf-badge-green">' +
+            (state === 'complete' ? 'Completed' : state === 'active' ? 'In Progress' : 'Planned') +
+          '</span>' +
+        '</div>' +
+
+        '<div class="sf-big">' +
+          '<div class="sf-big-num">' + (typeof dist === 'number' ? dist.toFixed(1) : '--') + '</div>' +
+          '<div class="sf-big-label">kilometers covered</div>' +
+        '</div>' +
+
+        '<div class="sf-row"><span class="k">⛰️ Total ascent</span><span class="v">' + _esc(ascStr) + '</span></div>' +
+        '<div class="sf-row"><span class="k">⬇️ Total descent</span><span class="v">' + _esc(ascStr) + '</span></div>' +
+        '<div class="sf-row"><span class="k">⏱ Duration</span><span class="v">' + _esc(durStr) + '</span></div>' +
+        '<div class="sf-row"><span class="k">🏕️ Camps</span><span class="v">' + _esc(camps) + '</span></div>' +
+        '<div class="sf-row"><span class="k">🔥 Avg pace</span><span class="v">' + _esc(pace) + '</span></div>' +
+        '<div class="sf-row"><span class="k">💧 Water consumed</span><span class="v">--</span></div>' +
+      '</div>';
+  }
+
+  // ── Build gear performance ───────────────────────────────────────────────
+
+  function _buildGearHtml(gearList) {
+    if (!gearList || !gearList.length) {
+      return '<div class="sf-card">' +
+        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">⚙️</span><span class="sf-head-title">Gear Performance</span><span class="sf-badge">0 items</span></div></div>' +
+        '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">No gear items loaded.</div>' +
+        '</div>';
+    }
+
+    var checklist = _getChecklist();
+    var totalWt = 0;
+    var gearRows = '';
+    var unusedItems = [];
+    var usedCount = 0;
+
+    // Group by category and show a few key items
+    var cats = {};
+    for (var gi = 0; gi < gearList.length; gi++) {
+      var g = gearList[gi];
+      if (!g) continue;
+      var cat = (g && g.category) || 'Uncategorized';
+      if (!cats[cat]) cats[cat] = [];
+      cats[cat].push(g);
+      totalWt += (g.weight != null) ? Number(g.weight) : 0;
+    }
+
+    var catOrder = ['Shelter', 'Sleep System', 'Pack', 'Clothing', 'Cook System', 'Hydration', 'Essentials', 'Electronics', 'Tools', 'Navigation'];
+    var shown = 0;
+    for (var ci = 0; ci < catOrder.length && shown < 7; ci++) {
+      var cn = catOrder[ci];
+      var items = cats[cn] || cats[cn.toLowerCase()] || null;
+      if (!items) continue;
+      for (var ii = 0; ii < items.length && shown < 7; ii++) {
+        var item = items[ii];
+        if (!item) continue;
+        var isPacked = checklist[item.name] === true || item.packed === true;
+        if (isPacked) usedCount++;
+        if (!isPacked) unusedItems.push(item.name);
+
+        var tagClass = 'sf-tag-green';
+        var tagText = '✓ Used';
+        if (!isPacked) { tagClass = 'sf-tag-amber'; tagText = 'Not used'; }
+
+        gearRows += '<div class="sf-row">' +
+          '<span class="k">' + _getItemIcon(cn) + ' ' + _esc(item.name.substring(0, 22)) + '</span>' +
+          '<span class="v"><span class="sf-tag ' + tagClass + '">' + tagText + '</span></span>' +
+          '</div>';
+        shown++;
+      }
+    }
+
+    // If showing all items didn't reach 7, show remaining
+    if (shown < 7) {
+      for (var catName in cats) {
+        if (catOrder.indexOf(catName) >= 0 || catOrder.indexOf(catName.toLowerCase()) >= 0) continue;
+        var remaining = cats[catName];
+        for (var ri = 0; ri < remaining.length && shown < 7; ri++) {
+          var rItem = remaining[ri];
+          if (!rItem) continue;
+          var rPacked = checklist[rItem.name] === true || rItem.packed === true;
+          if (rPacked) usedCount++;
+          var rTag = rPacked ? '<span class="sf-tag sf-tag-green">✓ Used</span>' : '<span class="sf-tag sf-tag-amber">Not used</span>';
+          gearRows += '<div class="sf-row"><span class="k">📦 ' + _esc(rItem.name.substring(0, 22)) + '</span><span class="v">' + rTag + '</span></div>';
+          shown++;
+        }
+      }
+    }
+
+    var wtStr = totalWt > 0 ? (totalWt >= 1000 ? (totalWt / 1000).toFixed(1) + ' kg' : totalWt + ' g') : '--';
+    var tipHtml = '';
+    if (unusedItems.length > 0) {
+      tipHtml = '<div class="sf-tip">' +
+        '<span class="sf-tip-i">💡</span>' +
+        '<span class="sf-tip-t">' + _esc(unusedItems.slice(0, 2).join(' and ')) +
+        (unusedItems.length > 2 ? ' (and ' + (unusedItems.length - 2) + ' more)' : '') +
+        ' were not used — consider leaving them behind for similar conditions next trip.</span>' +
+        '</div>';
+    }
+
+    return '<div class="sf-card">' +
+        '<div class="sf-head">' +
+          '<div class="sf-head-l">' +
+            '<span class="sf-head-icon">⚙️</span>' +
+            '<span class="sf-head-title">Gear Performance</span>' +
+            '<span class="sf-badge">' + gearList.length + ' items</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sf-row"><span class="k">🎒 Total pack weight</span><span class="v">' + wtStr + '</span></div>' +
+        gearRows +
+        tipHtml +
+      '</div>';
+  }
+
+  var ITEM_ICONS = {
+    'shelter': '⛺', 'sleep': '🛌', 'pack': '🎒', 'clothing': '🧥',
+    'cook': '🍳', 'hydration': '💧', 'essentials': '🩹', 'electronics': '🔋',
+    'tools': '🔧', 'navigation': '🧭'
+  };
+
+  function _getItemIcon(cat) {
+    var lower = (cat || '').toLowerCase();
+    for (var key in ITEM_ICONS) {
+      if (lower.indexOf(key) >= 0) return ITEM_ICONS[key];
+    }
+    return '📦';
+  }
+
+  // ── Main mount ───────────────────────────────────────────────────────────
+
+  function mountSummaryFull(slotEl, props) {
+    if (!slotEl) return;
+    props = props || {};
+    _injectCSS();
+
+    var draft = props.draft || _getDraft();
+    var gearList = _getGearList();
+    var sc = _getScore(draft);
+
+    var scoreHtml = _buildScoreRingHtml(sc);
+    var statsHtml = _buildStatsHtml(draft);
+    var gearHtml = _buildGearHtml(gearList);
+
+    slotEl.innerHTML = '<div class="sf-panel" id="sf-panel">' +
+      scoreHtml + statsHtml + gearHtml +
+      '</div>';
+
+    // Wire "View breakdown" button
+    var panel = slotEl.querySelector('#sf-panel');
+    if (!panel) return;
+    var detailBtn = panel.querySelector('#sf-detail-btn');
+    if (detailBtn) {
+      detailBtn.addEventListener('click', function () {
+        if (typeof window.globalShowPanel === 'function') {
+          try { window.globalShowPanel('score'); } catch (_) {}
+        }
+      });
+    }
+  }
+
+  function unmountSummaryFull(slotEl) {
+    if (slotEl) slotEl.innerHTML = '';
+  }
+
+  // ── Register ─────────────────────────────────────────────────────────────
+
+  if (typeof window !== 'undefined') {
+    window.SummaryFullTemplate = null;
+    window.mountSummaryFull = mountSummaryFull;
+    window.unmountSummaryFull = unmountSummaryFull;
+    if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
+      window.WidgetRegistry.register('SummaryFull', {
+        mount: mountSummaryFull,
+        unmount: unmountSummaryFull
+      });
+    }
+  }
+})();

@@ -386,7 +386,8 @@ function globalMountRail(container) {
         scrollHtml = middleHtml.slice(firstSepIdx + sepMarker.length);
       } else {
         pinnedTopHtml = middleHtml;
-      } else if (isDeployed) {
+      }
+    } else if (isDeployed) {
         const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
         // Build pinned top (Trip Designer)
         pinnedTopHtml = DEPLOYED_PINNED_TOP.map(function (tab) {
@@ -414,11 +415,9 @@ function globalMountRail(container) {
               <span aria-hidden="true">${tab.icon}</span>
               <span class="rail-tab-label">${tab.label}</span>
             </button>
-          </li>`;
-        }).join('');
+          </li>`;        }).join('');
       }
-    }
-
+    
     container.innerHTML = `
     <div class="rail-inner">
       ${isDashboard ? `

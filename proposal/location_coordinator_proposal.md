@@ -1,14 +1,14 @@
 # LocationCoordinator — Proposed Architecture
 
 **Date:** 2026-07-25  
-**Scope:** Extract location logic from `WeatherCoordinator.mjs` and scattered controllers into a single `LocationCoordinator.mjs`  
+**Updated:** 2026-07-27 (display normalization added)  
 **Status:** Proposal  
 
 ---
 
 ## 1. Problem Statement
 
-Location logic is currently scattered across 5+ files with no single owner:
+Location logic is currently scattered across 5+ files with no single owner. Location **display** is even worse: 15+ call sites show raw `lat, lon` strings to users instead of human-readable names.
 
 | Concern | Where it lives now | Problems |
 |---|---|---|
@@ -20,8 +20,23 @@ Location logic is currently scattered across 5+ files with no single owner:
 | Destination location save/restore | `DashboardController.html` (`dest_location_*` keys) | No coordinator, no pub/sub, no validation |
 | GPS capture + name enrichment | `DashboardController.html:1760-1828` | 70-line inline flow that should be reusable |
 | Caching (6h TTL for reverse geocode) | `cachedRpc('reverseGeocode', ..., { ttl: 21600 })` at 3 call sites | Every caller must remember the TTL; easy to get wrong |
+| **Display normalization** | `ChromeMounts.mjs:723`, `FavouritesPanel.mjs:164`, `MapPanel.mjs:65`, `SetLocationPanel.mjs:60`, `BriefingPanel.mjs:58`, `PlanPanel.mjs:58`, `GlobalCore.html:174`, etc. | **15+ inline `toFixed()` coord strings — no single method to show name/country instead of raw `lat, lon`** |
 
-**Consequence:** Adding a new location-aware feature (e.g. "save favorite place", "compare two locations") requires copy-pasting coord validation, reverse geocode race guards, and localStorage writes from 3 different places.
+**Consequence:** Adding a new location-aware feature requires copy-pasting coord validation, reverse geocode race guards, and localStorage writes from 3 different places. Showing a location name consistently across the app requires the same `toFixed` pattern to be copy-pasted to every file that renders a location — each with different decimal precision and formatting.
+
+---
+
+## 2. What `WeatherCoordinator` Should Own (After Extraction)
+
+```js
+// src/services/WeatherCoordinator.mjs  (post-extraction)
+export const WeatherCoordinator = {
+  verifyOpenWeatherKey() { ... },
+  renderPitchAssistantContent(moonPhase, windDeg, isOvernight, windSpeed, temp, humidity, month, moonrise, moonset, rain, recentRain) { ... }
+};
+```
+
+Everything else moves to `LocationCoordinator`.
 
 ---
 
@@ -115,13 +130,32 @@ export const LocationCoordinator = {
    * Options: { enableHighAccuracy, timeout, maximumAge }
    * Returns { lat, lon, accuracy } or throws.
    */
-  captureGps(options) { ... },
-};
-```
+   captureGps(options) { ... },
+ 
+   // ── Display normalization ──────────────────────────────
 
----
+   /**
+    * Return a human-readable location label for display.
+    * Priority: name > enriched title > city + country > compact "lat, lon" fallback.
+    * @param {{ lat, lon, name?, city?, country?, title? }} coords
+    * @returns {string} e.g. "Madrid, Spain" or "40.41, -3.70"
+    */
+   formatLocation(coords) { ... },
 
-## 4. Internal Structure
+   // ── Location enrichment ──────────────────────────────
+
+   /**
+    * Fetch rich metadata for a coordinate pair from Wikidata / GeoNames.
+    * Returns { name, title?, summary?, photos?: string[], country?, type? } or null.
+    * Results are cached (6h TTL, same as reverseGeocode).
+    */
+   enrichLocation(lat, lon) { ... },
+ };
+ ```
+ 
+ ---
+ 
+ ## 4. Internal Structure
 
 ```
 src/services/LocationCoordinator.mjs
@@ -162,6 +196,12 @@ src/services/LocationCoordinator.mjs
 │   ├── getDestination()           (reads dest_location_coords/name)
 │   ├── setDestination(coords, [name])
 │   └── onDestinationChange(cb)
+│
+├── Display normalization
+│   ├── formatLocation(coords)   (human-readable label: name, city, country)
+│   └── enrichLocation(lat, lon)  (fetches Wikipedia summary, photos, country code, type)
+│       ├── cache hit → return enriched data
+│       └── cache miss → Wikidata/GeoNames RPC → cache → return
 │
 └── GPS
     └── captureGps(options)        (navigator.geolocation wrapper)
@@ -288,7 +328,28 @@ var loc = window.globalLocationStore.getHomeLocation();
 var loc = LocationCoordinator.getHomeLocation();
 ```
 
-(API-compatible — same return shape.)
+ (API-compatible — same return shape.)
+
+---
+
+### 5.7 Display Normalization (replaces 15+ inline `toFixed()` patterns)
+
+Every call site that shows raw `lat, lon` to users should use `LocationCoordinator.formatLocation()` instead.
+
+| File | Line(s) | Old Pattern | New Pattern |
+|---|---|---|---|
+| `ChromeMounts.mjs` | 327, 723, 767 | `coord.lat.toFixed(4) + ', ' + coord.lon.toFixed(4)` | `LocationCoordinator.formatLocation(coord)` |
+| `ChromeMounts.mjs` | 764-767 | `homedLoc.lat.toFixed(1) + ', ' + homedLoc.lon.toFixed(1)` | `LocationCoordinator.formatLocation(homedLoc)` |
+| `FavouritesPanel.mjs` | 164, 619 | `placeObj.lat.toFixed(4) + ', ' + placeObj.lon.toFixed(4)` | `LocationCoordinator.formatLocation(placeObj)` |
+| `MapPanel.mjs` | 65, 86 | `lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°'` | `LocationCoordinator.formatLocation({ lat, lon, name })` |
+| `BriefingPanel.mjs` | 82 | `lat.toFixed(2) + ', ' + lon.toFixed(2)` | `LocationCoordinator.formatLocation({ lat, lon })` |
+| `PlanPanel.mjs` | 58 | `lat.toFixed(2) + ', ' + lon.toFixed(2)` | `LocationCoordinator.formatLocation({ lat, lon })` |
+| `SetLocationPanel.mjs` | 60-61, 110-111 | `home.lat.toFixed(4) + ', ' + home.lon.toFixed(4)` | `LocationCoordinator.formatLocation(home)` |
+| `GlobalCore.html` | 174, 222-223, 374 | `lat.toFixed(4) + ', ' + lon.toFixed(4)` | `LocationCoordinator.formatLocation(...)` |
+| `UiRenderers.html` | 925 | `locDetails.lat.toFixed(4) + ', ' + locDetails.lon.toFixed(4)` | `LocationCoordinator.formatLocation(locDetails)` |
+| `LunarPhasePresenter.mjs` | 97 | `coords.lat.toFixed(2)` | `LocationCoordinator.formatLocation(coords)` |
+
+When `enrichLocation()` has been called for a coordinate, `formatLocation()` uses the enriched metadata to produce richer labels like `"Madrid, Spain 🇪🇸"` instead of just `"40.41, -3.70"`.
 
 ---
 
@@ -302,6 +363,8 @@ var loc = LocationCoordinator.getHomeLocation();
 | Location picker with validation | `validateCoords()` is centralized |
 | Offline mode fallback | `resolve()` tries IP → cached coords → null, no caller needs to know |
 | Cross-component location sync | One `location:changed` event replaces 5 different `storage` listeners |
+| Location display normalization | `LocationCoordinator.formatLocation()` shows name/country instead of raw `lat, lon` — replaces 15+ inline `toFixed()` patterns across the codebase |
+| Location enrichment | `LocationCoordinator.enrichLocation()` fetches Wikipedia summary, photos, country code, and type — cached with same 6h TTL |
 
 ---
 
@@ -319,11 +382,19 @@ var loc = LocationCoordinator.getHomeLocation();
 | **Modify** | `src/panels/SetLocationPanel.mjs` | Replace `globalLocationStore` reads with `LocationCoordinator` |
 | **Modify** | `src/panels/SkytimePanel.mjs` | Replace `globalLocationStore` reads with `LocationCoordinator` |
 | **Modify** | `src/panels/MapPanel.mjs` | Replace `globalLocationStore` reads with `LocationCoordinator` |
-| **Modify** | `src/shell/chrome/ChromeMounts.mjs` | Replace `globalLocationStore.onChange` with `LocationCoordinator.onHomeLocationChange` |
-| **Modify** | `src/views/widgets/UserLocationWidget.mjs` | Replace `globalLocationStore.getHomeLocation()` with `LocationCoordinator.getHomeLocation()` |
-| **Keep** | `src/utils/GlobalLocationStore.mjs` | Deprecate but keep for one release cycle — `LocationCoordinator` wraps it internally |
-| **Keep** | `server/server.js` | `reverseGeocode` RPC stays as-is (coordinator calls it via `cachedRpc`) |
-| **Keep** | `src/services/weather-providers/` | Provider `reverseGeocode()` methods stay — coordinator delegates to them |
+ | **Modify** | `src/shell/chrome/ChromeMounts.mjs` | Replace `globalLocationStore.onChange` with `LocationCoordinator.onHomeLocationChange`; replace `toFixed()` coord display with `formatLocation()` |
+ | **Modify** | `src/views/widgets/UserLocationWidget.mjs` | Replace `globalLocationStore.getHomeLocation()` with `LocationCoordinator.getHomeLocation()`; use `formatLocation()` for display |
+ | **Modify** | `src/panels/FavouritesPanel.mjs` | Replace `toFixed()` coord display with `LocationCoordinator.formatLocation()` |
+ | **Modify** | `src/panels/MapPanel.mjs` | Replace `toFixed()` coord display with `LocationCoordinator.formatLocation()` |
+ | **Modify** | `src/panels/BriefingPanel.mjs` | Replace `toFixed()` coord display with `LocationCoordinator.formatLocation()` |
+ | **Modify** | `src/panels/PlanPanel.mjs` | Replace `toFixed()` coord display with `LocationCoordinator.formatLocation()` |
+ | **Modify** | `src/panels/SetLocationPanel.mjs` | Replace `toFixed()` coord display with `LocationCoordinator.formatLocation()` |
+ | **Modify** | `src/utils/GlobalCore.html` | Replace `toFixed()` coord display with `LocationCoordinator.formatLocation()` |
+ | **Modify** | `src/utils/UiRenderers.html` | Replace `toFixed()` coord display with `LocationCoordinator.formatLocation()` |
+ | **Modify** | `src/presenters/LunarPhasePresenter.mjs` | Replace `toFixed()` coord display with `LocationCoordinator.formatLocation()` |
+ | **Keep** | `src/utils/GlobalLocationStore.mjs` | Deprecate but keep for one release cycle — `LocationCoordinator` wraps it internally |
+ | **Keep** | `server/server.js` | `reverseGeocode` RPC stays as-is (coordinator calls it via `cachedRpc`) |
+ | **Keep** | `src/services/weather-providers/` | Provider `reverseGeocode()` methods stay — coordinator delegates to them |
 
 ---
 
@@ -376,15 +447,17 @@ This means:
 
 ## 10. Implementation Order
 
-1. Create `LocationCoordinator.mjs` with `resolve`, `validateCoords`, `reverseGeocode`, `getHomeLocation`, `setHomeLocation`
+1. Create `LocationCoordinator.mjs` with `resolve`, `validateCoords`, `reverseGeocode`, `getHomeLocation`, `setHomeLocation`, `formatLocation`, `enrichLocation` + TTL cache
 2. Migrate `ModalsController.html` (single call site, lowest risk)
 3. Migrate `DashboardController.html` GPS flow (highest value — deduplicates 70 lines)
 4. Migrate `DialogSavedLocation.html` (2 call sites)
 5. Migrate `MapView.html`, `DiscoveryPanel.mjs`, `SetLocationPanel.mjs`, `SkytimePanel.mjs`, `MapPanel.mjs`
 6. Migrate `ChromeMounts.mjs`, `UserLocationWidget.mjs`
-7. Slim down `WeatherCoordinator.mjs` (remove `reverseGeocode`, `getIpLocation`)
-8. Deprecation notice in `GlobalLocationStore.mjs` header comment
-9. Follow-up PR: remove `GlobalLocationStore.mjs` once all call sites use `LocationCoordinator`
+7. Migrate display normalization: replace 15+ inline `toFixed()` patterns across `FavouritesPanel`, `BriefingPanel`, `PlanPanel`, `SetLocationPanel`, `GlobalCore.html`, `UiRenderers.html`, `LunarPhasePresenter` with `LocationCoordinator.formatLocation()`
+8. Add enrichment integration: wire `enrichLocation()` results into `formatLocation()` for richer labels (Wikipedia summary, photo URL, country flag)
+9. Slim down `WeatherCoordinator.mjs` (remove `reverseGeocode`, `getIpLocation`)
+10. Deprecation notice in `GlobalLocationStore.mjs` header comment
+11. Follow-up PR: remove `GlobalLocationStore.mjs` once all call sites use `LocationCoordinator`
 
 ---
 
@@ -397,6 +470,8 @@ This means:
 - **Centralizes coord validation** so every caller gets the same bounds checking
 - **Adds destination location** as a first-class concept (currently missing)
 - **Makes GPS capture reusable** — currently 70 lines of inline code in `DashboardController`
+- **Normalizes location display** — `formatLocation()` replaces 15+ inline `toFixed()` patterns, showing name/country instead of raw `lat, lon`
+- **Adds location enrichment** — `enrichLocation()` fetches Wikipedia summary, photos, country code, and type from Wikidata/GeoNames, cached alongside reverse geocode
 - **Preserves backwards compat** — `GlobalLocationStore` stays for one release cycle
 
-The migration is mechanical: 3 `cachedRpc('reverseGeocode', ...)` calls become `LocationCoordinator.reverseGeocode(...)` calls. No RPC schema changes, no server changes, no breaking changes to existing callers.
+The migration is mechanical for the core path (3 `cachedRpc('reverseGeocode', ...)` calls become `LocationCoordinator.reverseGeocode(...)` calls). Display normalization is a parallel sweep across all rendering call sites. No RPC schema changes, no server changes, no breaking changes to existing callers.
