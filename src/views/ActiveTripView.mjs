@@ -2643,15 +2643,92 @@ function globalUpdateTripUI(canvas) {
 // discovered dynamically after setContent(). Uses live querySelector
 // each call (not a cached panelRegistry) to stay robust across
 // inspector re-mounts.
+// ── AT side panel panel routing ──────────────────────────────────
+// When the AT canvas inspector exists (#at-canvas-inspector), route
+// registered panels (Briefing, Weather, Gear, etc.) into the side
+// panel instead of the shell-level overlay. The side panel already
+// has a .at-side-panel with .at-side-head (icon + title + badge) and
+// #at-canvas-inspector as the content area.
+var AT_SIDE_ICONS = {
+  briefing: '📋', weather: '⛅', gear: '🎒', journal: '📝',
+  map: '🗺️', celestial: '🌌', today: '☀️', score: '🎯',
+  timer: '⏱', hydration: '💧', insights: '🛡️', debrief: '📊',
+  pitch: '⛺', advisory: '🚩', 'trip-history': '📜'
+};
+
+function atRoutePanelToSideInspector(panelName) {
+  if (typeof window === 'undefined') return false;
+  var target = document.getElementById('at-canvas-inspector');
+  if (!target) return false;
+
+  // Find the panel definition — try __atInspector first, then globalRightInspector, then window.
+  var panel = null;
+  if (window.__atInspector && typeof window.__atInspector.getPanel === 'function') {
+    panel = window.__atInspector.getPanel(panelName);
+  }
+  if (!panel && window.globalRightInspector && typeof window.globalRightInspector.getPanel === 'function') {
+    panel = window.globalRightInspector.getPanel(panelName);
+  }
+  if (!panel) {
+    // Try global window variable (e.g. window.BriefingPanel)
+    var capName = panelName.charAt(0).toUpperCase() + panelName.slice(1) + 'Panel';
+    if (typeof window[capName] === 'object' && window[capName] && typeof window[capName].mount === 'function') {
+      panel = window[capName];
+    }
+  }
+  if (!panel) return false;
+
+  // Update side panel header.
+  var sidePanel = target.closest('.at-side-panel');
+  if (sidePanel) {
+    var iconEl = sidePanel.querySelector('.at-side-title .emoji');
+    var titleEl = sidePanel.querySelector('.at-side-title');
+    var badgeEl = sidePanel.querySelector('.at-side-badge');
+    var ico = AT_SIDE_ICONS[panelName] || '📋';
+    if (iconEl) iconEl.textContent = ico;
+    if (titleEl) {
+      // Replace emoji + text: keep emoji span, update text after it.
+      var titleText = titleEl.childNodes[1];
+      if (titleText) titleText.textContent = ' ' + panelName.charAt(0).toUpperCase() + panelName.slice(1).replace(/-/g, ' ');
+    }
+    if (badgeEl) badgeEl.textContent = 'Active';
+  }
+
+  // Mount panel content into target.
+  target.innerHTML = '';
+  try {
+    // Prefer mount() over getContent() — mount() includes inline styles
+    // that many panels (e.g. BriefingPanel) inject only during mount.
+    if (typeof panel.mount === 'function') {
+      panel.mount(target);
+    } else if (typeof panel.getContent === 'function') {
+      target.innerHTML = panel.getContent();
+    }
+  } catch (_) {
+    target.innerHTML = '<div style="padding:12px;color:#64748b;font-size:12px;">Failed to load panel.</div>';
+  }
+  return true;
+}
+
 function globalShowPanel(panelName) {
-  // P7.1 — Delegate to InspectorSlot for registered panels (BriefingPanel,
-  // bridge FullWidgets). This lets rail tabs (Briefing, Gearlist, etc.)
-  // mount their content in the right-side inspector rail sheet via
-  // globalRightInspector.mountPanel() when a panel is registered, while
-  // unregistered panels fall through to the legacy inline [data-panel-name]
-  // system below. ActiveTripView overrides InspectorSlot's globalShowPanel
-  // (loaded later in the include order), so without this routing the
-  // BriefingPanel would never be reached via rail tab clicks.
+  // In deployed mode when #at-canvas-inspector exists, route panels to
+  // the AT side panel instead of the shell-level overlay.
+  if (typeof document !== 'undefined' && document.getElementById('at-canvas-inspector')) {
+    if (atRoutePanelToSideInspector(panelName)) {
+      // Update shell rail active state for the sidebar buttons.
+      var shellRail = document.getElementById('shell-rail');
+      if (shellRail) {
+        var railTabs = shellRail.querySelectorAll('.rail-tab[data-tab]');
+        railTabs.forEach(function (tab) {
+          tab.setAttribute('aria-selected', tab.getAttribute('data-tab') === panelName ? 'true' : 'false');
+          tab.setAttribute('tabindex', tab.getAttribute('data-tab') === panelName ? '0' : '-1');
+        });
+      }
+      return;
+    }
+  }
+
+  // Fallback: delegate to InspectorSlot for registered panels.
   if (typeof window !== 'undefined' && window.globalRightInspector &&
       typeof window.globalRightInspector.getPanel === 'function' &&
       window.globalRightInspector.getPanel(panelName)) {
@@ -2661,28 +2738,25 @@ function globalShowPanel(panelName) {
     return;
   }
 
+  // Legacy: inline [data-panel-name] panels.
   var inspector = document.querySelector('.inspector, #at-inspector-panels, [data-panel-name]');
   if (!inspector) return;
 
-  // Discover panels dynamically via [data-panel-name].
   var panels = inspector.querySelectorAll('[data-panel-name]');
   var panelEls = {};
   panels.forEach(function (p) {
     panelEls[p.getAttribute('data-panel-name')] = p;
   });
 
-  // Fallback: if panelName doesn't exist, default to first available.
   var keys = Object.keys(panelEls);
   if (!panelEls[panelName] && keys.length > 0) {
     panelName = keys[0];
   }
 
-  // Toggle panels.
   Object.keys(panelEls).forEach(function (name) {
     panelEls[name].style.display = name === panelName ? '' : 'none';
   });
 
-  // Update shell rail active state (rail moved to #shell-rail).
   var shellRail = document.getElementById('shell-rail');
   if (shellRail) {
     var railTabs = shellRail.querySelectorAll('.rail-tab[data-tab]');
