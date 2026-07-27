@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Active Trip Layout v3 — Mockup</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0b0f19;
+    font-family: 'Inter', -apple-system, system-ui, sans-serif;
+    color: #f8fafc;
+    padding: 24px;
+  }
+  .container { max-width: 1400px; margin: 0 auto; }
+
+  /* ── Utility ── */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 12px;
+  }
+  .tag .dot { width: 8px; height: 8px; border-radius: 50%; background: #06b6d4; }
+
+  .annotation {
+    margin-top: 24px;
+    padding: 16px 20px;
+    background: rgba(6,182,212,0.04);
+    border-left: 3px solid #06b6d4;
+    border-radius: 0 10px 10px 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #cbd5e1;
+  }
+  .annotation strong { color: #06b6d4; }
+  .annotation ol { margin: 8px 0 0 20px; }
+  .annotation li { margin-bottom: 6px; }
+
+  /* ═══════════════════════════════════════════════
+     PROPOSED LAYOUT v3
+     ═══════════════════════════════════════════════ */
+  .proposed {
+    background: linear-gradient(135deg, rgba(6,182,212,0.03), transparent);
+    border: 1px solid rgba(6,182,212,0.15);
+    border-radius: 20px;
+    padding: 20px;
+  }
+
+  /* ── HERO BANNER ────────────────────────────────── */
+  .at-hero {
+    background:
+      radial-gradient(circle at 90% -10%, rgba(167,139,250,0.12), transparent 45%),
+      linear-gradient(135deg, rgba(6,182,212,0.12) 0%, rgba(59,130,246,0.06) 100%);
+    border: 1px solid rgba(6,182,212,0.24);
+    border-radius: 18px;
+    padding: 24px 26px 22px;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 16px;
+    box-shadow: 0 12px 48px rgba(6,182,212,0.08), 0 8px 32px rgba(0,0,0,0.35);
+  }
+  .at-hero::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #06b6d4 0%, #3b82f6 50%, #a78bfa 100%);
+    opacity: 0.92;
+  }
+
+  /* ── Row A: Trip Identity ── */
+  .hero-row-a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .hero-icon {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.35), rgba(59,130,246,0.2));
+    border: 1px solid rgba(6,182,212,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+    box-shadow: 0 0 24px rgba(6,182,212,0.25);
+  }
+  .hero-title-block { flex: 1; min-width: 0; }
+  .hero-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 20px;
+    background: linear-gradient(135deg, #f8fafc, #cbd5e1);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero-sub {
+    font-size: 11.5px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+
+  .hero-chips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+    white-space: nowrap;
+  }
+  .pill .num { color: #06b6d4; font-family: 'Sora', sans-serif; font-weight: 850; }
+  .pill.live {
+    background: rgba(6,182,212,0.1);
+    border-color: rgba(6,182,212,0.25);
+    color: #06b6d4;
+  }
+  .pill.live .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #06b6d4;
+    animation: pulse-dot 2s infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  /* ── Row B: Roadmap section + Score ── */
+  .hero-row-b {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 20px;
+    align-items: start;
+  }
+
+  /* The roadmap — horizontal flow */
+  .roadmap {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .rm-step {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 10px;
+    padding: 12px 10px 10px;
+    position: relative;
+    transition: all 0.2s ease;
+    cursor: default;
+  }
+  .rm-step.active {
+    background: rgba(6,182,212,0.1);
+    border-color: rgba(6,182,212,0.35);
+    box-shadow: 0 0 16px rgba(6,182,212,0.12), inset 0 1px 0 rgba(6,182,212,0.15);
+  }
+  .rm-step.done {
+    background: rgba(16,185,129,0.06);
+    border-color: rgba(16,185,129,0.2);
+  }
+  .rm-step.locked {
+    opacity: 0.55;
+  }
+
+  .rm-step-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    min-height: 20px;
+  }
+  .rm-step-icon { font-size: 14px; line-height: 1; }
+  .rm-step-label {
+    font-family: 'Sora', sans-serif;
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rm-step.active .rm-step-label { color: #67e8f9; }
+  .rm-step.done .rm-step-label { color: #6ee7b7; }
+
+  .rm-step-badge {
+    margin-left: auto;
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .rm-step.active .rm-step-badge {
+    background: rgba(6,182,212,0.2);
+    color: #06b6d4;
+  }
+  .rm-step.done .rm-step-badge {
+    background: rgba(16,185,129,0.15);
+    color: #10b981;
+  }
+  .rm-step.locked .rm-step-badge {
+    background: rgba(255,255,255,0.04);
+    color: #475569;
+  }
+
+  .rm-step-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .rm-step-info {
+    font-size: 10px;
+    color: #64748b;
+    line-height: 1.3;
+    min-height: 26px;
+  }
+  .rm-step.active .rm-step-info { color: #94a3b8; }
+
+  /* CTA button per step */
+  .rm-step-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: none;
+    font-family: inherit;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: rgba(255,255,255,0.06);
+    color: #64748b;
+  }
+  .rm-step-btn:hover {
+    background: rgba(255,255,255,0.1);
+    color: #cbd5e1;
+  }
+  .rm-step.active .rm-step-btn {
+    background: linear-gradient(135deg, #06b6d4, #0891b2);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(6,182,212,0.3);
+  }
+  .rm-step.active .rm-step-btn:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+  }
+  .rm-step.done .rm-step-btn {
+    background: rgba(16,185,129,0.12);
+    color: #10b981;
+    border: 1px solid rgba(16,185,129,0.2);
+  }
+  .rm-step-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    filter: none;
+    transform: none !important;
+  }
+
+  /* Arrows between steps */
+  .rm-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 20px;
+    color: rgba(255,255,255,0.1);
+    font-size: 14px;
+  }
+  .rm-arrow.active { color: rgba(6,182,212,0.4); }
+  .rm-arrow.done { color: rgba(16,185,129,0.3); }
+
+  /* ── Score Ring (prominent) ── */
+  .score-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px 8px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px;
+    flex-shrink: 0;
+    min-width: 110px;
+  }
+  .score-ring {
+    --pct: 86;
+    --color: #10b981;
+    position: relative;
+    width: 68px;
+    height: 68px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: conic-gradient(var(--color) calc(var(--pct) * 1%), rgba(255,255,255,0.06) 0);
+    filter: drop-shadow(0 0 10px rgba(16,185,129,0.35));
+  }
+  .score-ring::before {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: 50%;
+    background: rgba(10,15,26,0.92);
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .score-val {
+    position: relative; z-index: 1;
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 22px;
+    color: #f8fafc;
+    line-height: 1;
+  }
+  .score-label {
+    font-family: 'Sora', sans-serif;
+    font-size: 8px;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+  .score-trend {
+    font-size: 9px;
+    font-weight: 700;
+    color: #10b981;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  /* ── Row C: Small info pills ── */
+  .hero-row-c {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    flex-wrap: wrap;
+  }
+  .info-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .info-pill .ico { font-size: 11px; }
+  .info-pill .vl {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    color: #94a3b8;
+  }
+  .info-pill-sep {
+    width: 1px;
+    height: 14px;
+    background: rgba(255,255,255,0.06);
+  }
+
+  /* ── Row D: Weather chip (embedded in hero) ── */
+  .hero-weather {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px 4px 8px;
+    background: rgba(6,182,212,0.08);
+    border: 1px solid rgba(6,182,212,0.15);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #94a3b8;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .hero-weather:hover {
+    background: rgba(6,182,212,0.14);
+    border-color: rgba(6,182,212,0.3);
+  }
+  .hero-weather .wx-ico { font-size: 15px; }
+  .hero-weather .wx-temp {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 13px;
+    color: #f8fafc;
+  }
+
+  /* ── 2-COLUMN GRID (below hero) ── */
+  .at-canvas-grid {
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .at-canvas-main {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .at-canvas-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 6px;
+    border-bottom: 1px dashed rgba(255,255,255,0.06);
+  }
+  .at-canvas-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 12px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    margin: 0;
+  }
+  .at-canvas-count {
+    font-size: 10px; color: #64748b;
+  }
+
+  .at-card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .at-card {
+    background: rgba(15,23,42,0.4);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    backdrop-filter: blur(16px);
+    transition: all 0.25s ease;
+    cursor: pointer;
+    min-height: 90px;
+  }
+  .at-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(6,182,212,0.25);
+    box-shadow: 0 12px 30px rgba(6,182,212,0.12);
+  }
+  .at-card h4 {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .at-card h4 .emoji { font-size: 14px; }
+  .at-card .body {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #cbd5e1;
+  }
+  .at-card .body .muted {
+    font-size: 10px;
+    color: #64748b;
+    margin-top: 4px;
+  }
+  .at-card.wide { grid-column: 1 / -1; }
+
+  /* ── Side Panel ── */
+  .at-canvas-side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    position: sticky;
+    top: 14px;
+  }
+  .at-side-panel {
+    background: rgba(7,10,19,0.75);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    backdrop-filter: blur(16px);
+  }
+  .at-side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .at-side-title {
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #94a3b8;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .at-side-title .emoji { font-size: 16px; }
+  .at-side-badge {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 9px;
+    font-weight: 800;
+    color: #94a3b8;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 1080px) {
+    .at-canvas-grid { grid-template-columns: 1fr; }
+    .at-canvas-side {
+      position: static;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .at-card-grid { grid-template-columns: 1fr; }
+    .hero-row-b { grid-template-columns: 1fr; }
+    .roadmap { flex-wrap: wrap; gap: 6px; }
+    .rm-arrow { display: none; }
+    .rm-step { min-width: 120px; }
+    .score-block { flex-direction: row; gap: 12px; padding: 10px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <h1 style="font-family:'Sora',sans-serif;font-weight:850;font-size:28px;margin-bottom:6px;background:linear-gradient(135deg,#f8fafc,#cbd5e1);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">Active Trip Hero v3</h1>
+  <p style="color:#64748b;font-size:13px;margin-bottom:24px;">Roadmap flow + prominent score + compact info pills + action buttons per step.</p>
+
+  <div class="proposed">
+
+    <!-- ════════════ HERO BANNER ════════════ -->
+    <div class="at-hero">
+
+      <!-- Row A: Trip identity -->
+      <div class="hero-row-a">
+        <div class="hero-icon">🏔️</div>
+        <div class="hero-title-block">
+          <div class="hero-title">Sierra Nevada Traverse</div>
+          <div class="hero-sub">📍 Granada, Spain &middot; 3 days &middot; Light pack</div>
+        </div>
+        <div class="hero-chips">
+          <span class="pill live"><span class="dot"></span> Live</span>
+          <span class="pill">⏱ Day <span class="num">2</span>/3</span>
+          <span class="pill">🎒 <span class="num">7.2</span>kg</span>
+        </div>
+      </div>
+
+      <!-- Row B: Roadmap + Score -->
+      <div class="hero-row-b">
+
+        <!-- ─── ROADMAP (5-step flow) ─── -->
+        <div class="roadmap">
+
+          <!-- Step 1: Weather — DONE -->
+          <div class="rm-step done" style="border-top-left-radius:12px;border-bottom-left-radius:12px;">
+            <div class="rm-step-header">
+              <span class="rm-step-icon">🌤️</span>
+              <span class="rm-step-label">Check Weather</span>
+              <span class="rm-step-badge">✓ Done</span>
+            </div>
+            <div class="rm-step-body">
+              <div class="rm-step-info">Clear skies · 22°/12°C</div>
+              <button class="rm-step-btn" tabindex="-1" disabled>✓ Complete</button>
+            </div>
+          </div>
+
+          <div class="rm-arrow done">▶</div>
+
+          <!-- Step 2: Gear — DONE -->
+          <div class="rm-step done">
+            <div class="rm-step-header">
+              <span class="rm-step-icon">🎒</span>
+              <span class="rm-step-label">Pack Gear</span>
+              <span class="rm-step-badge">✓ Done</span>
+            </div>
+            <div class="rm-step-body">
+              <div class="rm-step-info">7.2kg · 14 items packed</div>
+              <button class="rm-step-btn" tabindex="-1" disabled>✓ Complete</button>
+            </div>
+          </div>
+
+          <div class="rm-arrow active">▶</div>
+
+          <!-- Step 3: Start — ACTIVE -->
+          <div class="rm-step active">
+            <div class="rm-step-header">
+              <span class="rm-step-icon">🚀</span>
+              <span class="rm-step-label">Depart</span>
+              <span class="rm-step-badge">● Active</span>
+            </div>
+            <div class="rm-step-body">
+              <div class="rm-step-info">Ready to go · 05:30 start</div>
+              <button class="rm-step-btn">▶ Start Mission</button>
+            </div>
+          </div>
+
+          <div class="rm-arrow">▶</div>
+
+          <!-- Step 4: On Trail — LOCKED -->
+          <div class="rm-step locked">
+            <div class="rm-step-header">
+              <span class="rm-step-icon">🥾</span>
+              <span class="rm-step-label">On Trail</span>
+              <span class="rm-step-badge">Locked</span>
+            </div>
+            <div class="rm-step-body">
+              <div class="rm-step-info">14km · +680m elevation</div>
+              <button class="rm-step-btn" disabled>🔒 Locked</button>
+            </div>
+          </div>
+
+          <div class="rm-arrow">▶</div>
+
+          <!-- Step 5: Summary — LOCKED -->
+          <div class="rm-step locked" style="border-top-right-radius:12px;border-bottom-right-radius:12px;">
+            <div class="rm-step-header">
+              <span class="rm-step-icon">📊</span>
+              <span class="rm-step-label">Summary</span>
+              <span class="rm-step-badge">Locked</span>
+            </div>
+            <div class="rm-step-body">
+              <div class="rm-step-info">Results &amp; debrief</div>
+              <button class="rm-step-btn" disabled>🔒 Locked</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ─── SCORE (prominent) ─── -->
+        <div class="score-block">
+          <div class="score-ring">
+            <div class="score-val">86</div>
+          </div>
+          <div>
+            <div class="score-label">Score</div>
+            <span class="score-trend">↑ +2 &nbsp;·&nbsp; Trend</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row C: Compact info pills + weather -->
+      <div class="hero-row-c">
+        <span class="info-pill"><span class="ico">📏</span> <span class="vl">14</span> km</span>
+        <span class="info-pill-sep"></span>
+        <span class="info-pill"><span class="ico">⛰️</span> <span class="vl">+680</span>m · <span class="vl">−890</span>m</span>
+        <span class="info-pill-sep"></span>
+        <span class="info-pill"><span class="ico">⏳</span> <span class="vl">5:30</span> hrs est.</span>
+        <span class="info-pill-sep"></span>
+        <span class="info-pill"><span class="ico">💧</span> <span class="vl">2.5</span>L needed</span>
+        <span class="info-pill-sep"></span>
+        <span class="info-pill"><span class="ico">🏕️</span> Mulhacén Base</span>
+
+        <!-- Weather pill (right-aligned via margin-left) -->
+        <div class="hero-weather" style="margin-left:auto;">
+          <span class="wx-ico">☀️</span>
+          <span class="wx-temp">22°</span>
+          <span style="font-weight:400;color:#64748b;font-size:10px;">/ 12°</span>
+          <span style="font-weight:400;color:#64748b;font-size:9px;">· Clear</span>
+        </div>
+      </div>
+    </div>
+    <!-- ════════ END HERO ════════ -->
+
+    <!-- 2-COLUMN GRID -->
+    <div class="at-canvas-grid">
+      <div class="at-canvas-main">
+        <div class="at-canvas-head">
+          <h2 class="at-canvas-title">Trip Briefing</h2>
+          <span class="at-canvas-count">6 cards</span>
+        </div>
+        <div class="at-card-grid">
+          <div class="at-card">
+            <h4><span class="emoji">🌤️</span> Today's Conditions</h4>
+            <div class="body"><strong>22°C / 12°C</strong> — Partly cloudy<div class="muted">Wind: 12km/h SW &middot; Humidity: 45%</div></div>
+          </div>
+          <div class="at-card">
+            <h4><span class="emoji">🌙</span> Lunar Phase</h4>
+            <div class="body">Waxing Gibbous &middot; 78% illumination<div class="muted">Moonrise: 19:23 &middot; Set: 06:12</div></div>
+          </div>
+          <div class="at-card wide">
+            <h4><span class="emoji">🛡️</span> Trip Insights &amp; Warnings</h4>
+            <div class="body">2 HIGH alerts &middot; 3 MED advisories<div class="muted">⚠️ Heat risk afternoon &middot; 🚱 Limited water sources</div></div>
+          </div>
+          <div class="at-card">
+            <h4><span class="emoji">🎯</span> Score Trend</h4>
+            <div class="body"><strong>86</strong>/100 — Excellent<div class="muted">+2 from yesterday &middot; Trending up</div></div>
+          </div>
+          <div class="at-card">
+            <h4><span class="emoji">⛺</span> Pitch Guide</h4>
+            <div class="body">NW exposure &middot; Sheltered<div class="muted">Ground: Firm soil &middot; Good staking</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="at-canvas-side">
+        <div class="at-side-panel" style="border-top:3px solid #06b6d4;">
+          <div class="at-side-head">
+            <div class="at-side-title"><span class="emoji">📋</span> Briefing</div>
+            <span class="at-side-badge">Active</span>
+          </div>
+          <div style="font-size:12px;line-height:1.6;color:#cbd5e1;">
+            <p style="margin-bottom:10px;"><strong style="color:#f8fafc;">Day 2 — Mulhacén Base to Capileira</strong><br>14km &middot; +680m / −890m</p>
+            <p style="margin-bottom:10px;color:#94a3b8;">⚠️ <strong style="color:#f59e0b;">Heat warning</strong> — peak 34°C at 14:00</p>
+            <div style="padding:8px 10px;background:rgba(6,182,212,0.06);border-left:3px solid #06b6d4;border-radius:0 8px 8px 0;">
+              <span style="font-size:10.5px;color:#94a3b8;">Window: <strong style="color:#06b6d4;">05:30 – 19:45</strong></span>
+            </div>
+          </div>
+        </div>
+        <div class="at-side-panel">
+          <div class="at-side-head">
+            <div class="at-side-title"><span class="emoji">📝</span> Quick Note</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
+            <input type="text" placeholder="Add a note..." value="Steep section after the pass"
+              style="flex:1;height:36px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:9px 11px;color:#f8fafc;font-size:12px;outline:none;font-family:inherit;">
+            <button style="background:linear-gradient(135deg,#06b6d4,#0891b2);color:#fff;border:1px solid rgba(6,182,212,0.3);padding:8px 12px;border-radius:8px;font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;cursor:pointer;font-family:inherit;">Save</button>
+          </div>
+          <div style="font-size:12px;line-height:1.5;color:#cbd5e1;">
+            <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:9px;color:#64748b;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:6px;">Latest</div>
+            Steep section after the pass — recommend microspikes.
+            <div style="font-size:10px;color:#64748b;margin-top:6px;">📅 10 min ago</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="annotation">
+    <strong>🎯 Design rationale:</strong>
+    <ol>
+      <li><strong>Roadmap flow</strong> — 5 horizontal cards connected by arrows, each with a <strong>CTA button</strong> (Complete / Start Mission / Locked). Steps flow left→right in sequence. Active step glows cyan.</li>
+      <li><strong>Score prominent</strong> — ring gauge with large 86 value, green trend indicator (+2), sits to the right of the roadmap</li>
+      <li><strong>Info pills</strong> — secondary metrics (distance, elevation, duration, water, campsite) are <strong>small inline pills</strong> in a compact row, not big metric cards</li>
+      <li><strong>Weather</strong> — compact chip at the end of the info row, clickable for more detail</li>
+      <li><strong>Below hero</strong> — 2-column grid matches Trip Designer: main canvas (briefing cards) + side panel (420px, sticky)</li>
+    </ol>
+  </div>
+
+</div>
+</body>
+</html>
