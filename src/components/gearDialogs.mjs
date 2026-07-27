@@ -466,6 +466,18 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
               ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules) || [])
               : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
             if (Array.isArray(targetCacheAdd)) targetCacheAdd.push(newGear);
+            // Persist the array reference back to window so readers find the new rule.
+            // If the cache didn't exist yet (|| [] created a temporary array), this
+            // assigns the live array to window so _getCachedRules picks it up.
+            if (isSleepRule) {
+              if (!window.cachedSleepRules && !(window.parent && window.parent.cachedSleepRules)) {
+                window.cachedSleepRules = targetCacheAdd;
+              }
+            } else {
+              if (!window.cachedLogicRules && !(window.parent && window.parent.cachedLogicRules)) {
+                window.cachedLogicRules = targetCacheAdd;
+              }
+            }
             if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ New recommendation rule created!");
             if (typeof onComplete === 'function') {
               try { onComplete(); } catch (_) { /* best-effort callback */ }
@@ -535,22 +547,48 @@ export function globalShowRowPreview(key, isSleep, event, isEditable) {
     const rowId = isSleep ? 'sleep-logic-row-' + key : 'logic-row-' + key;
     row = doc.getElementById(rowId);
   }
-  if (!row) return;
+  // Fallback: if no old DOM row exists (e.g. GearOptimizerPanel), read the
+  // rule from the in-memory cached arrays. This makes hotspot clicks work
+  // in contexts where the old table-based Logic Tuner DOM is absent.
+  var _cachedRule = null;
+  if (!row) {
+    var _rules = isSleep
+      ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules))
+      : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules));
+    if (_rules && Array.isArray(_rules)) {
+      for (var _ri = 0; _ri < _rules.length; _ri++) {
+        if (_rules[_ri].key === key) { _cachedRule = _rules[_ri]; break; }
+      }
+    }
+  }
+  if (!row && !_cachedRule) return;
 
-  const tempText = row.getAttribute('data-temp') || 'any';
-  const tempStyles = row.querySelector('.badge-temp') ? row.querySelector('.badge-temp').getAttribute('style') || '' : '';
+  const tempText = _cachedRule
+    ? (_cachedRule.temp || 'any')
+    : (row.getAttribute('data-temp') || 'any');
+  const tempStyles = _cachedRule
+    ? ''
+    : (row.querySelector('.badge-temp') ? row.querySelector('.badge-temp').getAttribute('style') || '' : '');
 
   let activityText = '';
   let activityStyles = '';
   let loadout = 'comfort';
 
   if (isSleep) {
-    loadout = row.getAttribute('data-loadout') || 'comfort';
+    loadout = _cachedRule
+      ? (_cachedRule.loadout || 'comfort')
+      : (row.getAttribute('data-loadout') || 'comfort');
     activityText = loadout;
-    activityStyles = row.querySelector('.badge-activity') ? row.querySelector('.badge-activity').getAttribute('style') || '' : '';
+    activityStyles = _cachedRule
+      ? ''
+      : (row.querySelector('.badge-activity') ? row.querySelector('.badge-activity').getAttribute('style') || '' : '');
   } else {
-    activityText = row.getAttribute('data-activity') || 'All';
-    activityStyles = row.querySelector('.badge-activity') ? row.querySelector('.badge-activity').getAttribute('style') || '' : '';
+    activityText = _cachedRule
+      ? (_cachedRule.activity || 'All')
+      : (row.getAttribute('data-activity') || 'All');
+    activityStyles = _cachedRule
+      ? ''
+      : (row.querySelector('.badge-activity') ? row.querySelector('.badge-activity').getAttribute('style') || '' : '');
   }
 
   function getCellCleanValue(cell) {
@@ -568,7 +606,15 @@ export function globalShowRowPreview(key, isSleep, event, isEditable) {
   }
 
   let gear = {};
-  if (isSleep) {
+  if (_cachedRule) {
+    // Build gear from the cached rule (GearOptimizerPanel path — no DOM rows).
+    var _cols = isSleep
+      ? ['tent','pad','bag','base','accessories','dog']
+      : ['active','static','shell','bottom','socks','shoes','gloves','accessories','dog'];
+    for (var _ci = 0; _ci < _cols.length; _ci++) {
+      gear[_cols[_ci]] = (_cachedRule[_cols[_ci]] || '-').toString();
+    }
+  } else if (isSleep) {
     gear = {
       tent: getCellCleanValue(row.querySelector('.col-tent')),
       pad: getCellCleanValue(row.querySelector('.col-pad')),
@@ -653,7 +699,36 @@ export function globalShowRowPreview(key, isSleep, event, isEditable) {
             if (typeof _loadFn === 'function') {
               _loadFn();
             }
+            // Update in-memory cached rules so consumers (e.g. GearOptimizerPanel)
+            // see the new gear values immediately without a full re-fetch.
+            // NOTE: _targetCache is a SHARED array reference (returned by
+            // _getCachedRules). Mutating it in-place is safe because all
+            // consumers read the same reference. If _getCachedRules ever
+            // returns a copy, this mutation must be moved to the source.
+            var _targetCache = isSleep
+              ? (window.cachedSleepRules || (window.parent && window.parent.cachedSleepRules))
+              : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules));
+            if (_targetCache && Array.isArray(_targetCache)) {
+              for (var _ui = 0; _ui < _targetCache.length; _ui++) {
+                if (_targetCache[_ui].key === key) {
+                  for (var _gk in updatedGear) {
+                    if (updatedGear.hasOwnProperty(_gk)) _targetCache[_ui][_gk] = updatedGear[_gk];
+                  }
+                  if (newAct !== undefined) _targetCache[_ui].activity = newAct;
+                  if (newTemp !== undefined) _targetCache[_ui].temp = newTemp;
+                  if (newLoadout !== undefined) _targetCache[_ui].loadout = newLoadout;
+                  break;
+                }
+              }
+            }
             if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Recommendation updated successfully!");
+            // Trigger GearOptimizerPanel soft-refresh so the user sees updated data
+            // immediately without a full page reload.
+            if (typeof window._triggerGopRefresh === 'function') {
+              try { window._triggerGopRefresh(); } catch (_) {}
+            } else if (window.parent && typeof window.parent._triggerGopRefresh === 'function') {
+              try { window.parent._triggerGopRefresh(); } catch (_) {}
+            }
             // Soft refresh parent calculations
             if (window.parent && typeof window.parent.globalProcessMission === 'function') {
               const activeTab = window.parent.localStorage.getItem('last_active_tab') || 'gear';

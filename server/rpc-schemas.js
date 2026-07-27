@@ -45,9 +45,10 @@ const deleteLogicRule = z.tuple([stringKey, stringKey]);
 const addLogicRule = z.tuple([z.string().min(1), looseObj]);
 const importCSVRules = z.tuple([z.array(looseObj)]);
 const exportLogicRules = z.tuple([z.string().optional()]);
-const importDefaultRules = z.tuple([z.string().optional()]);
-const getSleepLogicData = z.tuple([]);
-const getClothingLogicData = z.tuple([]);
+const importDefaultRules = z.tuple([z.string().min(1)]);
+const getUserLogicRules = z.tuple([]);
+const getSleepLogicData = z.tuple([looseObj.optional(), z.string().optional()]);
+const getClothingLogicData = z.tuple([looseObj.optional()]);
 const updateGearOverride = z.tuple([z.string(), z.string(), looseObj]);
 const resetGearOverride = z.tuple([z.string(), z.string()]);
 
@@ -81,11 +82,17 @@ const getGearLibraryFull = z.tuple([]);
 const seedCategoryServer = z.tuple([stringKey, z.array(z.any())]);
 const importGearBatch = z.tuple([z.string(), z.array(z.any())]);
 const importFullPackWizardLibrary = z.tuple([z.array(z.any())]);
-const setGearWeightTypeServer = z.tuple([z.string()]);
-const bulkModifyGearLibraryCsvServer = z.tuple([z.array(z.any())]);
+const setGearWeightTypeServer = z.tuple([z.string(), z.string().optional()]);
+const bulkModifyGearLibraryCsvServer = z.tuple([z.array(z.any()), z.any().optional()]);
 const deleteGearItemServer = z.tuple([stringKey]);
 const editGearItemServer = z.tuple([stringKey, looseObj]);
 const addGearItemServer = z.tuple([looseObj]);
+const getGearItems = z.tuple([]);
+const importGearItemsBulk = z.tuple([z.array(looseObj)]);
+const saveTripDraft = z.tuple([z.string().optional(), looseObj]);
+const getTripDraft = z.tuple([z.string().optional()]);
+const saveMissionState = z.tuple([looseObj]);
+const getMissionState = z.tuple([]);
 // Phase 37 PR-N: accept either a per-item boolean array (every item has
 // its own packed state) OR a single broadcast boolean (all items share the
 // same target packed state). The legacy client-side batch-sync path sends
@@ -190,6 +197,12 @@ const rpcSchemas = {
   deleteGearItemServer,
   editGearItemServer,
   addGearItemServer,
+  getGearItems,
+  importGearItemsBulk,
+  saveTripDraft,
+  getTripDraft,
+  saveMissionState,
+  getMissionState,
   toggleMultipleItemsPacked,
 
   // ── gear logic rules ────────────────────────────────────────────────
@@ -205,6 +218,7 @@ const rpcSchemas = {
   importDefaultRules,
   updateGearOverride,
   resetGearOverride,
+  getUserLogicRules,
 
   // ── mission state ───────────────────────────────────────────────────
   setMissionLockState,

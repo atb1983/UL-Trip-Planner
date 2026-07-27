@@ -228,7 +228,10 @@ export function globalCopyLogicRule(key) {
 //    (iframe-aware LT version: uses globalShowDeleteConfirmModal, API.rpc,
 //     DOM cleanup, tombstoning via PreferenceManager, soft-update refresh)
 // ═══════════════════════════════════════════════════════════════════════════
-export function globalDeleteLogicRuleRow(section, key) {
+export function globalDeleteLogicRuleRow(section, key, onComplete) {
+  // Normalise: onComplete can be passed as the second arg (v2 signature).
+  if (typeof onComplete !== 'function') onComplete = null;
+
   if (typeof window.globalShowDeleteConfirmModal === 'function') {
     window.globalShowDeleteConfirmModal({
       title: 'Delete Recommendation Rule',
@@ -285,10 +288,16 @@ export function globalDeleteLogicRuleRow(section, key) {
         if (typeof window.globalUpdateSelectAllState === 'function') window.globalUpdateSelectAllState();
         if (typeof window.globalUpdateGlmStatsAndFilters === 'function') window.globalUpdateGlmStatsAndFilters();
         window.cachedLogicHtml = null;
+        if (typeof onComplete === 'function') {
+          try { onComplete(); } catch (_) { /* best-effort callback */ }
+        }
       })
       .catch(function (err) {
         if (spinner) spinner.classList.add('hidden');
         alert('Failed to delete rule: ' + ((err && err.message) || err));
+        if (typeof onComplete === 'function') {
+          try { onComplete(); } catch (_) {}
+        }
       });
   }
 }
@@ -298,7 +307,9 @@ export function globalDeleteLogicRuleRow(section, key) {
 //    (iframe-aware LT version: uses confirm(), API.rpc('copyLogicRule'),
 //     soft-update + stats/filter refresh)
 // ═══════════════════════════════════════════════════════════════════════════
-export function globalCopyLogicRuleRow(section, key) {
+export function globalCopyLogicRuleRow(section, key, onComplete) {
+  if (typeof onComplete !== 'function') onComplete = null;
+
   if (!confirm('Are you sure you want to duplicate this recommendation rule?')) {
     return;
   }
@@ -310,8 +321,11 @@ export function globalCopyLogicRuleRow(section, key) {
     .then(function () {
       if (spinner) spinner.classList.add('hidden');
       cachedLogicHtml = null;
-      if (typeof loadGearLogicManager === 'function') {
-        loadGearLogicManager();
+      // Invalidate cached rules arrays so the consumer re-fetches fresh data.
+      window.cachedLogicRules = undefined;
+      window.cachedSleepRules = undefined;
+      if (typeof onComplete === 'function') {
+        try { onComplete(); } catch (_) {}
       }
       if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
         window.globalUpdateGlmStatsAndFilters();
@@ -334,7 +348,9 @@ export function globalCopyLogicRuleRow(section, key) {
 // ═══════════════════════════════════════════════════════════════════════════
 // 10. globalImportDefaultRules — import default rules for a section
 // ═══════════════════════════════════════════════════════════════════════════
-export function globalImportDefaultRules(section) {
+export function globalImportDefaultRules(section, onComplete) {
+  if (typeof onComplete !== 'function') onComplete = null;
+
   const doc = window.globalGetActiveDocument ? window.globalGetActiveDocument() : document;
   const spinner = doc.getElementById('glm-loading-spinner');
   if (spinner) spinner.classList.remove('hidden');
@@ -343,8 +359,13 @@ export function globalImportDefaultRules(section) {
     .then(function () {
       if (spinner) spinner.classList.add('hidden');
       cachedLogicHtml = null;
-      if (typeof loadGearLogicManager === 'function') {
-        loadGearLogicManager();
+      // Invalidate cached rules arrays so the consumer re-fetches fresh data.
+      // The old path called loadGearLogicManager() which no longer works
+      // (logic-manager-root doesn't exist in the new panel architecture).
+      window.cachedLogicRules = undefined;
+      window.cachedSleepRules = undefined;
+      if (typeof onComplete === 'function') {
+        try { onComplete(); } catch (_) {}
       }
       if (typeof window.globalUpdateGlmStatsAndFilters === 'function') {
         window.globalUpdateGlmStatsAndFilters();

@@ -467,16 +467,6 @@ html += '<button type="button" class="panel-open-full-btn" id="gear-closet-panel
       if (e) e.preventDefault();
       var wrapper = slotEl.closest ? (slotEl.closest('.rail-sheet-wrapper') || slotEl.closest('#shell-inspector') || slotEl.closest('.inspector-slot') || slotEl.closest('.rail-sheet') || slotEl.parentElement) : null;
       if (wrapper) wrapper.classList.add('fullscreen');
-      try {
-        if (typeof window.globalOpenGearClosetInline === 'function') {
-          window.globalOpenGearClosetInline();
-        }
-        if (typeof window.loadAllGearManager === 'function') {
-          window.loadAllGearManager();
-        } else if (typeof window.globalShowPanel === 'function') {
-          window.globalShowPanel('gear-closet');
-        }
-      } catch (err) { console.warn('[GearClosetPanel] open-full click threw:', err); }
     };
 
     var ctas = slotEl.querySelectorAll('#gear-closet-panel-open-full, .gc-open-full-btn');

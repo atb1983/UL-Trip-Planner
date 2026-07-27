@@ -1384,6 +1384,8 @@ function tdSaveDraft(state, keyChanged, valChanged) {
     try {
       window.localStorage.setItem(DESIGNER_DRAFT_KEY, serialized);
       window.__tdDraftJustSaved = true;
+      // Phase 136 — persist draft to MongoDB for cross-device sync
+      try { window.API && window.API.rpc('saveTripDraft', 'active', JSON.parse(serialized)).catch(function(){}); } catch (_) {}
       try { window.__tdDraftLastSavedAt = Date.now(); } catch (_) {}
       if (_tdCanvasEl) tdRefreshDraftPill(_tdCanvasEl);
     } catch (err) {
@@ -2061,6 +2063,8 @@ function tdWireHeader(canvasEl) {
         window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
         // PR-TD.4: Show draft pill after save with descriptive content.
         window.__tdDraftJustSaved = true;
+        // Phase 136 — persist draft to MongoDB for cross-device sync
+        try { window.API && window.API.rpc('saveTripDraft', 'active', draft).catch(function(){}); } catch (_) {}
         tdRefreshDraftPill(canvasEl);
       } catch (_) { /* quota exceeded — non-critical */ }
     }
