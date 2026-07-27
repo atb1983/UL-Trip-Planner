@@ -37,8 +37,8 @@
   // These appear in the dashboard's 3-column widget grid (data-widget in
   // DashboardView.html / DashboardView.mjs).
 
-  WR.registerMeta('Conditions', {
-    label: 'Conditions', icon: '🌡️', accent: '#3b82f6',
+  WR.registerMeta('TodayWeather', {
+    label: 'Today\'s Weather', icon: '🌡️', accent: '#3b82f6',
     category: 'cond', type: 'grid',
     desc: 'Hourly weather, wind, and atmospheric conditions at your location.',
     pluginId: 'weather'
@@ -152,6 +152,12 @@
     pluginId: 'map'
   });
 
+  WR.registerMeta('Pitch', {
+    label: 'Pitch Guide', icon: '🏕️', accent: '#06b6d4',
+    category: 'cond', type: 'grid',
+    desc: 'Wind-optimized tent placement guide with quality score and campsite conditions.',
+    pluginId: 'pitch'
+  });
 
   WR.registerMeta('Achievements', {
     label: 'Achievements', icon: '🏆', accent: '#f59e0b',
@@ -200,13 +206,6 @@
     label: 'Trip Timer', icon: '⏱️', accent: '#f59e0b',
     category: 'activity', type: 'grid',
     desc: 'Elapsed time tracker with split/lap recording.'
-  });
-
-  WR.registerMeta('Weather', {
-    label: 'Weather Snapshot', icon: '🌡️', accent: '#3b82f6',
-    category: 'cond', type: 'grid',
-    desc: 'Live local forecast with sunrise, sunset, and conditions.',
-    pluginId: 'weather'
   });
 
   WR.registerMeta('Gear', {

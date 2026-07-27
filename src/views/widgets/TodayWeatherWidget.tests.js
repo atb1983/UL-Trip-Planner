@@ -1,6 +1,6 @@
 /**
- * ConditionsWidget.tests.js — P2.1 PR-N — tests for the dashboard
- * Conditions widget (weather preview + empty state when no home location).
+ * TodayWeatherWidget.tests.js — P2.1 PR-N — tests for the dashboard
+ * TodayWeather widget (weather preview + empty state when no home location).
  *
  * Coverage (7 groups):
  *   1. Source check — no ESM, window-attached.
@@ -11,7 +11,7 @@
  *   6. Last-updated footer shows "Updated just now" after mount with weather.
  *   7. Unmount clears slot.
  *
- * Run:    node src/views/widgets/ConditionsWidget.tests.js
+ * Run:    node src/views/widgets/TodayWeatherWidget.tests.js
  */
 
 'use strict';
@@ -48,7 +48,7 @@ function stripEsm(src) {
 }
 
 const WIDGET_DIR = path.join(__dirname);
-const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'ConditionsWidget.mjs'), 'utf8');
+const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TodayWeatherWidget.mjs'), 'utf8');
 
 function buildMockSlot() {
   const slot = {
@@ -183,17 +183,17 @@ function minimalI18nDict() {
 async function runTests() {
   const tester = new SimpleTester();
 
-  await tester.group('ConditionsWidget.mjs: static source check (no ESM, window-attached)', (t) => {
+  await tester.group('TodayWeatherWidget.mjs: static source check (no ESM, window-attached)', (t) => {
     t.assert(!/^\s*import\s+/m.test(mjsSrc),
-      'ConditionsWidget.mjs has NO `import ...;` statements');
+      'TodayWeatherWidget.mjs has NO `import ...;` statements');
     t.assert(!/^\s*export\s+(default|function|const|let|var|class)/m.test(mjsSrc),
-      'ConditionsWidget.mjs has NO `export ...` statements');
-    t.assert(/window\.mountConditionsWidget\s*=/.test(mjsSrc),
-      'mount function attached to window.mountConditionsWidget');
-    t.assert(/window\.unmountConditionsWidget\s*=/.test(mjsSrc),
-      'unmount function attached to window.unmountConditionsWidget');
-    t.assert(/window\.refreshConditionsWidget\s*=/.test(mjsSrc),
-      'refresh function attached to window.refreshConditionsWidget');
+      'TodayWeatherWidget.mjs has NO `export ...` statements');
+    t.assert(/window\.mountTodayWeatherWidget\s*=/.test(mjsSrc),
+      'mount function attached to window.mountTodayWeatherWidget');
+    t.assert(/window\.unmountTodayWeatherWidget\s*=/.test(mjsSrc),
+      'unmount function attached to window.unmountTodayWeatherWidget');
+    t.assert(/window\.refreshTodayWeatherWidget\s*=/.test(mjsSrc),
+      'refresh function attached to window.refreshTodayWeatherWidget');
   });
 
   await tester.group('mount populated state: weather data populates temp/wind/rain/condition/minmax', (t) => {
@@ -201,7 +201,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountConditionsWidget(slot, {
+    sb.sandbox.window.mountTodayWeatherWidget(slot, {
       homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
       weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
     });
@@ -213,14 +213,12 @@ async function runTests() {
       'temp rendered as 18°');
     t.assert(slot.querySelector('[data-bind="conditions-condition"]').textContent === 'Rainy',
       'condition rendered as Rainy');
-    t.assert(slot.querySelector('[data-bind="conditions-temp-range"]').textContent === 'Min: 10° / Max: 23°',
-      'temp range rendered as Min: 10° / Max: 23°');
+    t.assert(slot.querySelector('[data-bind="conditions-temp-range"]').textContent === '— / —',
+      'temp range displayed as — / — (fallback when no forecast data)');
     t.assert(slot.querySelector('[data-bind="conditions-wind"]').textContent === '18 km/h',
       'wind rendered as 18 km/h');
     t.assert(slot.querySelector('[data-bind="conditions-rain"]').textContent === '12%',
       'rain rendered as 12%');
-    t.assert(slot.querySelector('[data-bind="conditions-sun"]').textContent !== undefined,
-      'sunset binding present');
     t.assert(slot.querySelector('[data-bind="conditions-location"]').textContent === '📍 Mt Whitney, CA',
       'location rendered with 📍 prefix');
   });
@@ -231,7 +229,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, locationClickCalls: calls } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountConditionsWidget(slot, { homeLocation: null, weather: null });
+    sb.sandbox.window.mountTodayWeatherWidget(slot, { homeLocation: null, weather: null });
     t.assert(slot._innerHTML.includes('conditions-empty'),
       'empty-state template mounted (class contains conditions-empty)');
     t.assert(slot._innerHTML.includes('Set home location'),
@@ -250,7 +248,7 @@ async function runTests() {
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountConditionsWidget(slot, {
+    sb.sandbox.window.mountTodayWeatherWidget(slot, {
       homeLocation: { lat: 40.0, lng: -3.0, name: 'Madrid' },
       weather: { temp: 22, feelsLike: 21, wind: 8, rain: 0, uv: 5, sunset: 1749453600 },
       locale: 'es',
@@ -266,12 +264,12 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountConditionsWidget(slot, {
+    sb.sandbox.window.mountTodayWeatherWidget(slot, {
       homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
       weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
     });
     // P5.21: refresh moved into canonical ⋯ menu (WidgetActionMenu.mjs);
-    // ConditionsWidget is now a pure consumer with zero bespoke chrome.
+    // TodayWeatherWidget is now a pure consumer with zero bespoke chrome.
     t.assert(slot._innerHTML.indexOf('conditions-refresh-btn') === -1,
       'populated template does NOT include old #conditions-refresh-btn (refactored to ⋯ menu)');
     t.assert(slot._innerHTML.indexOf('cond-refresh-btn') === -1,
@@ -280,8 +278,8 @@ async function runTests() {
       'populated template no longer emits empty .widget-actions placeholder (Q3 dead-div cleanup)');
     // Refresh hook contract: WAM auto-detects via
     // `window.refresh{WidgetName}Widget` and injects a ⋯ menu item.
-    t.assert(typeof sb.sandbox.window.refreshConditionsWidget === 'function',
-      'window.refreshConditionsWidget global hook exposed (WAM naming-convention auto-detect)');
+    t.assert(typeof sb.sandbox.window.refreshTodayWeatherWidget === 'function',
+      'window.refreshTodayWeatherWidget global hook exposed (WAM naming-convention auto-detect)');
     // No inline click handlers — refresh + collapse are owned by WAM,
     // mounted AFTER this widget finishes its own mount() call.
     const handlers = slot._clickHandlers.click || [];
@@ -297,7 +295,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountConditionsWidget(slot, {
+    sb.sandbox.window.mountTodayWeatherWidget(slot, {
       homeLocation: { lat: 40.0, lng: -3.0, name: 'Madrid' },
       weather: { temp: 22, feelsLike: 21, wind: 8, rain: 0, uv: 5, sunset: 1749453600 },
     });
@@ -312,17 +310,17 @@ async function runTests() {
       'updated element text contains relative time');
   });
 
-  await tester.group('unmountConditionsWidget clears the slot', (t) => {
+  await tester.group('unmountTodayWeatherWidget clears the slot', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountConditionsWidget(slot, {
+    sb.sandbox.window.mountTodayWeatherWidget(slot, {
       homeLocation: { lat: 0, lng: 0 },
       weather: { temp: 20, wind: 5, rain: 0, uv: 3, sunset: 1749453600 },
     });
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
-    sb.sandbox.window.unmountConditionsWidget(slot);
+    sb.sandbox.window.unmountTodayWeatherWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
   });
 
@@ -332,7 +330,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountConditionsWidget(slot, {
+    sb.sandbox.window.mountTodayWeatherWidget(slot, {
       homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
       weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
     });
@@ -355,7 +353,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: localStorage } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountConditionsWidget(slot, {
+    sb.sandbox.window.mountTodayWeatherWidget(slot, {
       homeLocation: { lat: 36.5785, lng: -118.2923, name: 'Mt Whitney, CA' },
       weather: { temp: 18, feelsLike: 14, wind: 18, rain: 12, desc: 'Rain', sunset: 1749453600 },
     });

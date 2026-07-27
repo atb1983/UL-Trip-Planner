@@ -16,7 +16,7 @@
 
     var WIDGETS = [
       // ── Dashboard grid widgets ──
-      { id: 'slot-conditions', label: 'Conditions', icon: '🌡️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
+      { id: 'slot-todayweather', label: 'Today\'s Weather', icon: '🌡️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Hourly weather, wind, and atmospheric conditions at your location.' },
       { id: 'slot-last-adventure', label: 'Last Adventure', icon: '🏔️', accent: '#10b981', category: 'trips', type: 'grid', pluginId: 'history', desc: 'Summary card of your most recent completed trip.' },
       { id: 'slot-stats', label: 'Lifetime Stats', icon: '📊', accent: '#a78bfa', category: 'gear', type: 'grid', pluginId: 'lifetime', desc: 'Cumulative trip stats: total distance, trips, and adventure summary.' },
       { id: 'slot-inspiration', label: 'Inspiration Card', icon: '✨', accent: '#f59e0b', category: 'planning', type: 'grid', pluginId: 'inspiration', desc: 'Featured trail recommendations, seasonal ideas, and nearby hikes.' },
@@ -39,6 +39,7 @@
       { id: 'slot-map', label: 'Map', icon: '🗺️', accent: '#10b981', category: 'discovery', type: 'grid', pluginId: 'map', desc: 'Topographic map with planned route, waypoints, and GPX overlay.' },
       { id: 'slot-achievements', label: 'Achievements', icon: '🏆', accent: '#f59e0b', category: 'gear', type: 'grid', pluginId: 'achievements', desc: 'Milestones, badges, and adventure goals tracker.' },
       { id: 'slot-forecast', label: 'Weather Window', icon: '🌤️', accent: '#3b82f6', category: 'weather', type: 'grid', pluginId: 'weather', desc: 'Multi-day forecast with temperature trends and precipitation outlook.' },
+      { id: 'slot-pitch', label: 'Pitch Guide', icon: '🏕️', accent: '#06b6d4', category: 'weather', type: 'grid', pluginId: 'pitch', desc: 'Wind-optimized tent placement guide with quality score and campsite conditions.' },
     ];
 
     window.__WIDGETS_CATALOGUE = WIDGETS;

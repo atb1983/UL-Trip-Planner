@@ -15,7 +15,7 @@
  *   window.refreshForecastWidget(slotEl, data)
  *
  * Pattern: renders UI structure first with -- placeholders, then fills
- * data from __tdWeatherService.getWeatherData() (mirrors ConditionsWidget).
+ * data from __tdWeatherService.getWeatherData() (mirrors TodayWeatherWidget).
  * Only shows the "Set your home location" empty state when location is
  * truly missing — not when weather data hasn't loaded yet.
  *
@@ -259,7 +259,7 @@
       return;
     }
 
-    // Seed the weather cache via cachedRpc first (mirrors ConditionsWidget
+    // Seed the weather cache via cachedRpc first (mirrors TodayWeatherWidget
     // pattern: cachedRpc populates the cache, then getWeatherData reads it).
     var doFetch = function () {
       if (!slotEl || !slotEl.isConnected) return;
@@ -287,7 +287,7 @@
     };
 
     // First, seed the cache by fetching current weather (async).
-    // This is what ConditionsWidget does — cachedRpc populates the
+    // This is what TodayWeatherWidget does — cachedRpc populates the
     // shared weather cache, then getWeatherData reads from it synchronously.
     try {
       if (typeof window !== 'undefined' && typeof window.cachedRpc === 'function') {

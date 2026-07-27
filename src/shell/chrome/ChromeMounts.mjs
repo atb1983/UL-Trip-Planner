@@ -833,7 +833,7 @@ function globalMountTopbar(container) {
   } catch (_) { /* swallow */ }
   // ── Weather pill — click opens the weather detail panel ─────────────
   // Matches the location badge + user pill click pattern: taps into
-  // globalRightInspector.mountPanel to open the weather panel (ConditionsFull
+  // globalRightInspector.mountPanel to open the weather panel (TodayWeatherFull
   // widget) with the user's home coords so real weather data is fetched.
   try {
     var weatherBtn = container.querySelector('#topbar-weather');

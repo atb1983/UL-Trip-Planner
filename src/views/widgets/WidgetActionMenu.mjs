@@ -175,8 +175,7 @@
 
   /**
    * Refresh the widget by invoking the widget-specific
-   * `window.refresh{WidgetName}Widget` hook. Conventionally exposes the
-   * canonical `refreshConditionsWidget(symbolEl)` shape per widget file;
+   * `window.refresh{WidgetName}Widget` hook. Conventionally exposes the    * canonical `refreshTodayWeatherWidget(symbolEl)` shape per widget file;
    * when the hook is absent the ⋯ menu simply doesn't render this item
    * (handled in buildMenuHTML above), so this handler is defensive.
    */

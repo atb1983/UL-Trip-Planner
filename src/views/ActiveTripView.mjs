@@ -118,7 +118,7 @@ var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">
 // below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.ConditionsFullTemplate || '') + (window.GearChecklistFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.GearFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + '</div>';
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.GearChecklistFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.GearFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + '</div>';
 
 // ── PR-AT.1: Mission overview panel ────────────────────────────────────
 // Mirrors the mockup's ov-hero card — at-a-glance trip context + weather
@@ -204,7 +204,6 @@ var AT_FOCUS_GRID_TEMPLATE = `
     <div id="slot-score-at" data-widget="Score"></div>
     <div id="slot-today-at" data-widget="Today"></div>
     <div id="slot-timer-at" data-widget="Timer"></div>
-    <div id="slot-weather-at" data-widget="Weather"></div>
     <div id="slot-pitch-at" data-widget="Pitch"></div>
     <div id="slot-hydration-at" data-widget="Hydration"></div>
     <div id="slot-map-at" data-widget="Map" style="display:none"></div>
@@ -430,6 +429,29 @@ function atComputeLunarPhase(draft) {
     const idx = Math.round(frac * 8) % 8;
     return { phaseName: AT_LUNAR_PHASE_NAMES[idx], illumination: illumination, fraction: frac };
   } catch (_) { return null; }
+}
+
+/**
+ * Extract the month (1-12) from a trip draft's startDate.
+ * Used by atDeriveAdvisories for seasonal logic and by lunar
+ * calculations. Returns null when the date is unparseable.
+ */
+function atGetDraftMonth(draft) {
+  if (!draft || !draft.startDate) return null;
+  try {
+    var parts = String(draft.startDate).split('T');
+    var ymd = (parts[0] || '').split('-').map(function (s) { return parseInt(s, 10); });
+    if (ymd.length >= 2 && typeof ymd[1] === 'number' && !isNaN(ymd[1])) return ymd[1];
+  } catch (_) {}
+  return null;
+}
+
+/**
+ * Parse a feels-like temperature value with fallback.
+ * Used by weather-related display logic throughout the view.
+ */
+function tdParseFeel(feel, fallback) {
+  return (feel != null && typeof feel === 'number') ? feel : (fallback != null ? fallback : null);
 }
 
 /**
@@ -1993,7 +2015,7 @@ function globalActiveTripOnModeChange(mode) {
     // B7 PR-N: define state-based widget profiles (runs once — duplicate calls are no-ops).
     var wr = window.WidgetRegistry;
     if (typeof wr.setProfile === 'function') {
-      wr.setProfile('at-pre-deploy', ['Insights', 'Score', 'Weather', 'Pitch']);
+      wr.setProfile('at-pre-deploy', ['Insights', 'Score', 'Pitch']);
       wr.setProfile('at-active', ['Today', 'Timer', 'Map', 'Hydration', 'Pitch']);
       wr.setProfile('at-complete', ['Debrief', 'Insights', 'Score']);
     }
@@ -2093,7 +2115,7 @@ function globalActiveTripOnModeChange(mode) {
     try { canvas.querySelector('[data-widget="Score"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Today"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Timer"]').innerHTML = '…'; } catch (_) {}
-    try { canvas.querySelector('[data-widget="Weather"]').innerHTML = '…'; } catch (_) {}
+
     try { canvas.querySelector('[data-widget="Hydration"]').innerHTML = '…'; } catch (_) {}
     try { canvas.querySelector('[data-widget="Pitch"]').innerHTML = '…'; } catch (_) {}
   }
@@ -2110,7 +2132,7 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountJournalFull) window.mountJournalFull(document.getElementById('at-insp-journal')); } catch (_) {}
   // Mount Full widgets (extracted inspector panels) — each reads draft + hydrates.
   try { if (window.mountWeatherFull) window.mountWeatherFull(document.getElementById('at-insp-weather')); } catch (_) {}
-  try { if (window.mountConditionsFull) window.mountConditionsFull(document.getElementById('at-insp-conditions')); } catch (_) {}
+  try { if (window.mountTodayWeatherFull) window.mountTodayWeatherFull(document.getElementById('at-insp-todayweather')); } catch (_) {}
   try { if (window.mountGearChecklistFull) window.mountGearChecklistFull(document.getElementById('at-insp-gear-checklist')); } catch (_) {}
   try { if (window.mountInsightsFull) window.mountInsightsFull(document.getElementById('at-insp-insights')); } catch (_) {}
   try { if (window.mountTodayFull) window.mountTodayFull(document.getElementById('at-insp-today')); } catch (_) {}
@@ -2672,8 +2694,6 @@ if (typeof window !== 'undefined') {
   window.atGetDraftMonth = atGetDraftMonth;
   window.atComputeLunarPhase = atComputeLunarPhase;
   window.tdParseFeel = tdParseFeel;
-  window.AT_SUN_TIMES = AT_SUN_TIMES;
-  window.AT_UV_BY_MONTH = AT_UV_BY_MONTH;
   window.AT_LUNAR_PHASE_NAMES = AT_LUNAR_PHASE_NAMES;
   // P4.5 — journal persistence + sticky CTA helpers.
   window.AT_JOURNAL_KEY = AT_JOURNAL_KEY;

@@ -50,7 +50,7 @@
   // Override DEFAULT_TTL per-method. Keys are RPC method names.
   // Values are TTL in seconds. 0 = never cache.
   var METHOD_TTLS = {
-    getCurrentWeather:   900,    // 15m — weather changes fast
+    getCurrentWeather:   21600,    // 15m — weather changes fast
     getAstroEventsData: 43200,  // 12h — celestial events are stable
     reverseGeocode:     21600,  // 6h — location names rarely change
     getGearLibraryFull:  3600,  // 1h — gear library is admin-controlled
@@ -62,9 +62,7 @@
     searchUnsplash:       3600,  // 1h — Unsplash API is rate-limited (50 req/h free)
   };
 
-  /** Extract a short caller label from the call stack (skip cachedRpc internals).
-   *  Only call this on cache MISS/SKIP/FAIL — not on the hot HIT path — to
-   *  avoid the overhead of Error().stack parsing on every cache hit. */
+  /** Extract a short caller label from the call stack (skip cachedRpc internals). */
   function _callerLabel() {
     var caller = '';
     if (typeof new Error().stack !== 'string') return caller;
@@ -79,9 +77,7 @@
           line.indexOf('_cacheLog') >= 0 || line.indexOf('__cacheLog') >= 0) {
         continue;
       }
-      // Extract the basename of any .mjs file in the stack frame, e.g.:
-      //   "at mountWeatherFull (file:///.../WeatherFullWidget.mjs:123)" → "WeatherFullWidget.mjs"
-      //   "at Object.render (file:///.../widget-renderer.mjs:55)"      → "widget-renderer.mjs"
+      // Extract the basename of any .mjs file in the stack frame
       var mjsMatch = line.match(/([A-Za-z][A-Za-z0-9_-]*\.mjs):/);
       if (mjsMatch) { caller = mjsMatch[1]; break; }
       // Fallback: extract any non-trivial function name
@@ -93,12 +89,10 @@
     return caller;
   }
 
-  /** Log cache telemetry when __cacheLog is available.
-   *  Caller label is only resolved on non-HIT events (MISS/SKIP/FAIL) to
-   *  avoid Error().stack overhead on the hot cache-hit path. */
+  /** Log cache telemetry when __cacheLog is available. Includes caller label. */
   function _cacheLog(eventType, method, detail) {
     if (typeof window !== 'undefined' && typeof window.__cacheLog === 'function') {
-      var c = (eventType !== 'HIT') ? _callerLabel() : '';
+      var c = _callerLabel();
       window.__cacheLog(eventType, 'cachedRpc', method, detail + (c ? ' caller=' + c : ''));
     }
   }

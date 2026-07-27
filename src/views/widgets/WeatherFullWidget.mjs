@@ -320,7 +320,7 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21', 'Weather Detail', null
       var fresh = _fetchWeatherData(draft);
       if (!fresh) return;
       // Find all mounted Weather slots and refresh them
-      var slots = document.querySelectorAll('[data-widget="Weather"], #at-insp-weather');
+      var slots = document.querySelectorAll('#at-insp-weather');
       for (var si = 0; si < slots.length; si++) {
         mountWeatherFull(slots[si], { weatherData: fresh, draft: draft });
       }
