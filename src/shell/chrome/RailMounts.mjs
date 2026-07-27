@@ -156,21 +156,36 @@ const _ICON_FOR_TAB = {
   'journal': '📓',
   'conditions': '🌦️',
   'gear-checklist': '✅',
+  'active': '🗺️',
+  'summary': '📊',
 };
 
 // Empty — the back button now lives in the TripDesignerView canvas header.
 // The rail column is collapsed to 0 via CSS (.shell-mode-designing).
 const DESIGNING_TABS = [];
 
+// Deployed (active trip) sidebar — 3 sections:
+//   Top pinned:   Trip Designer (navigates back to designing mode)
+//   Middle:       5 content tabs (Briefing, Gearlist, Active, Journal, Summary)
+//   Bottom pinned: Exit to Dashboard
+const DEPLOYED_PINNED_TOP = [
+  { id: 'td-back', icon: '✏️', label: 'Trip Designer', cmd: 'back-to-designer' },
+];
 const DEPLOYED_TABS = [
-  { id: 'briefing',      icon: '📋', label: 'Briefing'             },
-  { id: 'gear-checklist', icon: '✅', label: 'Gearlist'            },
-  { id: 'plan',          icon: '📅', label: 'Plan'                 },
-  { id: 'journal',       icon: '📓', label: 'Journal'              },
+  { id: 'briefing',        icon: '📋', label: 'Briefing'             },
+  { id: 'gear-checklist',  icon: '✅', label: 'Gearlist'            },
+  { id: 'active',          icon: '🗺️', label: 'Active'              },
+  { id: 'journal',         icon: '📓', label: 'Journal'              },
+  { id: 'summary',         icon: '📊', label: 'Summary'              },
+];
+const DEPLOYED_PINNED_BOTTOM = [
+  { id: 'exit-dashboard', icon: '🚪', label: 'Exit to Dashboard', cmd: 'back-to-dashboard' },
 ];
 
-// Backward-compat alias — deployed tabs are the canonical
+// Backward-compat alias — deployed middle tabs are the canonical
 // RAIL_TABS that legacy consumers (window.RAIL_TABS) expect.
+// Pinned navigation items (td-back, exit-dashboard) are excluded
+// because they don't open content panels.
 const RAIL_TABS = DEPLOYED_TABS;
 
 // Canonical panel registry — single source of truth for every panel
@@ -300,7 +315,7 @@ function globalMountRail(container) {
   function tabsForMode(mode) {
     if (mode === 'dashboard') return buildDashboardTabs();
     if (mode === 'designing') return DESIGNING_TABS;
-    if (mode === 'deployed') return DEPLOYED_TABS;
+    if (mode === 'deployed') return [...DEPLOYED_PINNED_TOP, ...DEPLOYED_TABS, ...DEPLOYED_PINNED_BOTTOM];
     return buildDashboardTabs(); // fallback
   }
 
@@ -371,6 +386,36 @@ function globalMountRail(container) {
         scrollHtml = middleHtml.slice(firstSepIdx + sepMarker.length);
       } else {
         pinnedTopHtml = middleHtml;
+      } else if (isDeployed) {
+        const sepMarker = '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>';
+        // Build pinned top (Trip Designer)
+        pinnedTopHtml = DEPLOYED_PINNED_TOP.map(function (tab) {
+          return `<li role="presentation">
+            <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="false" tabindex="-1" title="${tab.label}">
+              <span aria-hidden="true">${tab.icon}</span>
+              <span class="rail-tab-label">${tab.label}</span>
+            </button>
+          </li>`;
+        }).join('');
+        // Build scrollable middle (5 content tabs)
+        scrollHtml = DEPLOYED_TABS.map(function (tab) {
+          return `<li role="presentation">
+            <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="${tab.id === defaultTab ? 'true' : 'false'}" tabindex="${tab.id === defaultTab ? '0' : '-1'}" title="${tab.label}">
+              <span aria-hidden="true">${tab.icon}</span>
+              <span class="rail-tab-label">${tab.label}</span>
+              <span class="rail-badge" data-badge-for="${tab.id}" style="display:none">0</span>
+            </button>
+          </li>`;
+        }).join('');
+        // Build bottom pinned (Exit to Dashboard) with separator above
+        bottomHtml = sepMarker + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
+          return `<li role="presentation">
+            <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="false" tabindex="-1" title="${tab.label}">
+              <span aria-hidden="true">${tab.icon}</span>
+              <span class="rail-tab-label">${tab.label}</span>
+            </button>
+          </li>`;
+        }).join('');
       }
     }
 
@@ -384,11 +429,19 @@ function globalMountRail(container) {
       </div>
       <ul class="rail-tablist rail-tablist-scroll" role="presentation">
         ${scrollHtml}
+      </ul>` : isDeployed ? `
+      <div class="rail-pinned-top">
+        <ul class="rail-tablist" role="tablist" aria-label="Trip workspace">
+          ${pinnedTopHtml}
+        </ul>
+      </div>
+      <ul class="rail-tablist rail-tablist-scroll" role="tablist" aria-label="Trip sections">
+        ${scrollHtml}
       </ul>` : `
-      <ul class="rail-tablist" role="tablist" aria-label="${isDeployed ? 'Trip workspace (' + tabList.map(t => t.label).join(' · ') + ')' : 'Trip planner sections (' + tabList.map(t => t.label).join(' · ') + ')'}">
+      <ul class="rail-tablist" role="tablist" aria-label="${'Trip planner sections (' + tabList.map(t => t.label).join(' · ') + ')'}">
         ${tabsHtml}
       </ul>`}
-      ${isDashboard && bottomHtml ? `
+      ${(isDashboard || isDeployed) && bottomHtml ? `
       <div class="rail-bottom-pinned">
         <ul class="rail-tablist rail-tablist-bottom" role="presentation">
           ${bottomHtml}
@@ -482,29 +535,41 @@ function globalMountRail(container) {
       }
     } else if (isDeployed) {
       // Deployed tabs: route to globalShowPanel for inspector panels.
-      for (const tab of tabList) {
-        const btn = container.querySelector(`.rail-tab[data-tab="${tab.id}"]`);
+      // Iterate over ALL sections (merged tabList) so pinned items get wired too.
+      var _allDeployedTabs = [...DEPLOYED_PINNED_TOP, ...DEPLOYED_TABS, ...DEPLOYED_PINNED_BOTTOM];
+      for (var _di = 0; _di < _allDeployedTabs.length; _di++) {
+        var tab = _allDeployedTabs[_di];
+        var btn = container.querySelector('.rail-tab[data-tab="' + tab.id + '"]');
         if (!btn) continue;
-        btn.addEventListener('click', () => {
-          if (tab.cmd === 'back-to-dashboard') {
-            if (typeof window !== 'undefined' && typeof window.globalShellMode === 'object'
-                && typeof window.globalShellMode.set === 'function') {
-              try { window.globalShellMode.set('dashboard'); } catch (_) { /* best-effort */ }
+        btn.addEventListener('click', function (t) {
+          return function () {
+            if (t.cmd === 'back-to-dashboard') {
+              if (typeof window !== 'undefined' && typeof window.globalShellMode === 'object'
+                  && typeof window.globalShellMode.set === 'function') {
+                try { window.globalShellMode.set('dashboard'); } catch (_) { /* best-effort */ }
+              }
+              return;
             }
-            return;
-          }
-          persistActiveTab(tab.id);
-          setActiveTab(container, tab.id);
-          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-            try { window.globalShowPanel(tab.id); } catch (err) {
-              console.warn(`[RailMounts] globalShowPanel(${tab.id}) threw:`, err);
+            if (t.cmd === 'back-to-designer') {
+              if (typeof window !== 'undefined' && typeof window.globalShellMode === 'object'
+                  && typeof window.globalShellMode.set === 'function') {
+                try { window.globalShellMode.set('designing'); } catch (_) { /* best-effort */ }
+              }
+              return;
             }
-          }
-        });
+            persistActiveTab(t.id);
+            setActiveTab(container, t.id);
+            if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+              try { window.globalShowPanel(t.id); } catch (err) {
+                console.warn('[RailMounts] globalShowPanel(' + t.id + ') threw:', err);
+              }
+            }
+          };
+        }(tab));
       }
 
-      // Keyboard nav for deployed tabs.
-      wireDeployedKeyboardNav(container, tabList);
+      // Keyboard nav for deployed middle tabs only (pinned items are navigation commands).
+      wireDeployedKeyboardNav(container, DEPLOYED_TABS);
 
       // Resolve the initial active tab.
       const initialTab = resolveActiveTab();
@@ -590,9 +655,15 @@ function globalMountRail(container) {
   };
 }
 
-/** Keyboard navigation for deployed tabs (roving tabindex + arrows). */
+/** Keyboard navigation for deployed middle tabs (roving tabindex + arrows).
+ *  Listens on the scrollable middle tablist since the 3-section layout
+ *  has separate .rail-tablist elements in pinned-top / scroll / pinned-bottom.
+ *  Only the middle (DEPLOYED_TABS) tabs are keyboard-navigable — pinned
+ *  items (Trip Designer, Exit to Dashboard) are navigation commands that
+ *  are always mouse-clickable.
+ */
 function wireDeployedKeyboardNav(container, tabList) {
-  const tablist = container.querySelector('.rail-tablist');
+  const tablist = container.querySelector('.rail-tablist-scroll');
   if (!tablist) return;
   tablist.addEventListener('keydown', (event) => {
     const currentTab = resolveActiveTab();
@@ -608,19 +679,16 @@ function wireDeployedKeyboardNav(container, tabList) {
     event.preventDefault();
     const nextTabId = tabList[nextIdx].id;
     for (const t of tabList) {
-      const btn = container.querySelector(`.rail-tab[data-tab="${t.id}"]`);
+      const btn = container.querySelector('.rail-tab[data-tab="' + t.id + '"]');
       if (btn) btn.setAttribute('tabindex', t.id === nextTabId ? '0' : '-1');
     }
-    const nextBtn = container.querySelector(`.rail-tab[data-tab="${nextTabId}"]`);
+    const nextBtn = container.querySelector('.rail-tab[data-tab="' + nextTabId + '"]');
     if (nextBtn) nextBtn.focus();
-    // Skip callback for td-back — it's a dashboard navigation cmd.
-    if (nextTabId !== 'td-back') {
-      persistActiveTab(nextTabId);
-      setActiveTab(container, nextTabId);
-      if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-        try { window.globalShowPanel(nextTabId); } catch (err) {
-          console.warn(`[RailMounts] globalShowPanel(${nextTabId}) threw:`, err);
-        }
+    persistActiveTab(nextTabId);
+    setActiveTab(container, nextTabId);
+    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      try { window.globalShowPanel(nextTabId); } catch (err) {
+        console.warn('[RailMounts] globalShowPanel(' + nextTabId + ') threw:', err);
       }
     }
   });

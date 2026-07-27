@@ -72,13 +72,10 @@ var AT_HERO_TEMPLATE = `
       <span class="pill" data-bind="at-hero-chip-day">⏱ Day --</span>
     </div>
     <div class="at-trip-more">
-      <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="More trip actions">⋯</button>
+      <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Share or export this trip">⋯</button>
       <div class="at-trip-more-menu" id="at-trip-more-menu" role="menu">
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="edit">✏️ Edit trip</button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="share">📤 Share</button>
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="save">📍 Save</button>
-        <div class="at-more-sep" role="separator"></div>
-        <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">🗑️ Discard trip</button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">📄 Export PDF</button>
       </div>
     </div>
   </div>
@@ -1040,29 +1037,18 @@ function atWireHeaderMore(canvas) {
     items[i].addEventListener('click', function (ev) {
       ev.stopPropagation();
       var action = this.getAttribute('data-at-action');
-      if (action === 'edit') {
-        // Back to designer to edit
-        try { window.globalShellMode.set('designing'); } catch (_) {}
-      } else if (action === 'share') {
+      if (action === 'share') {
         try {
           if (typeof window.globalOpenShareCard === 'function') window.globalOpenShareCard();
         } catch (_) {}
-      } else if (action === 'save') {
+      } else if (action === 'export-pdf') {
         try {
-          if (typeof window.globalSaveFavouriteLocation === 'function') window.globalSaveFavouriteLocation();
+          if (typeof window.globalDownloadJournalOnlyPdf === 'function') {
+            window.globalDownloadJournalOnlyPdf();
+          } else if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
+            window.Global_PDF_Service.exportPdf();
+          }
         } catch (_) {}
-      } else if (action === 'discard') {
-        if (typeof window.globalShowConfirmDialogV2 === 'function') {
-          window.globalShowConfirmDialogV2(
-            'DISCARD TRIP?',
-            'This will permanently delete this trip and all its data. It cannot be undone.',
-            'YES, DISCARD',
-            'KEEP TRIP',
-            'globalDiscardActiveTrip',
-            '🗑️',
-            '#ef4444'
-          );
-        }
       }
       moreMenu.classList.remove('show');
       moreBtn.setAttribute('aria-expanded', 'false');
