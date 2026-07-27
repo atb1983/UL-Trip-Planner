@@ -91,14 +91,17 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
   // ═══ Data layer ═════════════════════════════════════════════════════════
 
   function _getCachedRules(isSleep) {
+    // Distinguish "not loaded" (undefined) from "loaded but empty" ([]).
+    // Using !== undefined + Array.isArray so that once _fetchRulesFromServer
+    // sets the cache (even to []), we skip the fetch on subsequent mounts.
     if (isSleep) {
-      if (window.cachedSleepRules && Array.isArray(window.cachedSleepRules)) return window.cachedSleepRules;
-      if (window.parent && window.parent.cachedSleepRules && Array.isArray(window.parent.cachedSleepRules)) return window.parent.cachedSleepRules;
+      if (window.cachedSleepRules !== undefined && Array.isArray(window.cachedSleepRules)) return window.cachedSleepRules;
+      if (window.parent && window.parent.cachedSleepRules !== undefined && Array.isArray(window.parent.cachedSleepRules)) return window.parent.cachedSleepRules;
     } else {
-      if (window.cachedLogicRules && Array.isArray(window.cachedLogicRules)) return window.cachedLogicRules;
-      if (window.parent && window.parent.cachedLogicRules && Array.isArray(window.parent.cachedLogicRules)) return window.parent.cachedLogicRules;
+      if (window.cachedLogicRules !== undefined && Array.isArray(window.cachedLogicRules)) return window.cachedLogicRules;
+      if (window.parent && window.parent.cachedLogicRules !== undefined && Array.isArray(window.parent.cachedLogicRules)) return window.parent.cachedLogicRules;
     }
-    return [];
+    return null;  // null = not loaded yet; [] = loaded but empty
   }
 
   function _readWeatherContext() {
@@ -219,7 +222,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
   }
 
   function _filterAndSort(isSleep) {
-    var rules = isSleep ? _sleepRules.slice() : _clothingRules.slice();
+    var rules = (isSleep ? _sleepRules : _clothingRules);
+    if (!rules || !rules.length) return [];
     // Filter by activity
     if (_activeActivity !== 'all') {
       rules = rules.filter(function (r) {
@@ -448,8 +452,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
   // ═══ Main build ═════════════════════════════════════════════════════════
 
   function _buildHtml(props) {
-    _clothingRules = _getCachedRules(false);
-    _sleepRules = _getCachedRules(true);
+    _clothingRules = _getCachedRules(false) || [];
+    _sleepRules = _getCachedRules(true) || [];
     _weatherCtx = _readWeatherContext();
 
     var cTotal = _clothingRules.length;
@@ -735,9 +739,11 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
     // ── Refresh helper for after-add-rule callbacks ────────────
     var _onRuleAdded = function () {
-      _clothingRules = _getCachedRules(false);
-      _sleepRules = _getCachedRules(true);
-      _softRefresh(container, props);
+      // Invalidate caches so _fetchRulesFromServer re-fetches fresh data
+      // from MongoDB (same pattern as importDefaults + importCsv handlers).
+      window.cachedLogicRules = undefined;
+      window.cachedSleepRules = undefined;
+      _fetchRulesFromServer(container, props);
     };
 
     // ── Add Rule (condensed) ─────────────────────────────────────
@@ -822,12 +828,11 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
             window.globalOpenOnboardingImportDialog({
               expectedType: section,
               onComplete: function () {
-                // Give the RPC + cache-update a moment to settle, then refresh.
-                setTimeout(function () {
-                  _clothingRules = _getCachedRules(false);
-                  _sleepRules = _getCachedRules(true);
-                  _softRefresh(container, props);
-                }, 800);
+                // Invalidate caches so _fetchRulesFromServer re-fetches fresh
+                // data from MongoDB (same pattern as the importDefaults handler).
+                window.cachedLogicRules = undefined;
+                window.cachedSleepRules = undefined;
+                _fetchRulesFromServer(container, props);
               }
             });
           } else if (typeof window.globalTriggerCSVRuleImport === 'function') {
@@ -913,8 +918,14 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         btn.addEventListener('click', function () {
           var section = btn.getAttribute('data-gop-import-defaults');
           if (typeof window.globalImportDefaultRules === 'function') {
-            window.globalImportDefaultRules(section);
-            setTimeout(function () { _softRefresh(container, props); }, 500);
+            // Clear caches so _fetchRulesFromServer will re-fetch fresh data
+            // after the import RPC completes. The old path called
+            // loadGearLogicManager() which silently fails in this panel.
+            window.cachedLogicRules = undefined;
+            window.cachedSleepRules = undefined;
+            window.globalImportDefaultRules(section, function () {
+              _fetchRulesFromServer(container, props);
+            });
           }
         });
       })(importDefaultBtns[idf]);
@@ -1019,7 +1030,9 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       });
     }
 
-    // ── Individual gear item clicks (swap) ───────────────────────
+    // ── Individual gear item clicks (swap) ──────────────────────
+    //    Opens the gear preview dialog directly with in-memory rule data,
+    //    bypassing globalShowRowPreview which relies on old DOM row format.
     var gearItems = container.querySelectorAll('.gop-gear-item, .gop-gc-layer');
     for (var gi2 = 0; gi2 < gearItems.length; gi2++) {
       (function (el) {
@@ -1027,9 +1040,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
           e.stopPropagation();
           var key = el.getAttribute('data-gop-key');
           var layer = el.getAttribute('data-gop-layer');
-          if (key && layer && typeof window.globalEditLogicRule === 'function') {
-            window.globalEditLogicRule(key, layer, e);
-          }
+          var isSleep = _activeTab === 'sleep';
+          if (key && layer) _openRulePreview(key, isSleep, container, props);
         });
       })(gearItems[gi2]);
     }
@@ -1041,9 +1053,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         btn.addEventListener('click', function (e) {
           e.stopPropagation();
           var key = btn.getAttribute('data-gop-edit');
-          if (key && typeof window.globalEditLogicRule === 'function') {
-            window.globalEditLogicRule(key, null, e);
-          }
+          var isSleep = _activeTab === 'sleep';
+          if (key) _openRulePreview(key, isSleep, container, props);
         });
       })(editBtns[eb]);
     }
@@ -1069,18 +1080,23 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
           var key = btn.getAttribute('data-gop-delete');
           var isSleep = _activeTab === 'sleep';
           if (key && typeof window.globalDeleteLogicRuleRow === 'function') {
-            // globalDeleteLogicRuleRow handles DOM cleanup + tombstoning + soft-update
-            // internally via its own async RPC path. We refresh after a reasonable delay.
-            window.globalDeleteLogicRuleRow(isSleep ? 'sleep' : 'clothing', key);
-            // Refresh after delete RPC likely completes. The cached rules are
-            // tombstoned in localStorage by globalDeleteLogicRuleRow, so the
-            // soft refresh will pick up the updated state.
-            var refreshTimer = setTimeout(function () {
-              // Re-read cached rules in case they changed
+            // ── Immediately filter the cached arrays so the soft refresh
+            //     doesn't resurrect the deleted rule. globalDeleteLogicRuleRow
+            //     handles the RPC + localStorage tombstone asynchronously.
+            if (window.cachedLogicRules && Array.isArray(window.cachedLogicRules)) {
+              window.cachedLogicRules = window.cachedLogicRules.filter(function (r) { return r.key !== key; });
+            }
+            if (window.cachedSleepRules && Array.isArray(window.cachedSleepRules)) {
+              window.cachedSleepRules = window.cachedSleepRules.filter(function (r) { return r.key !== key; });
+            }
+            window.cachedLogicHtml = null;
+            // Remove from _selectedKeys so the bulk bar doesn't count a deleted row.
+            delete _selectedKeys[key];
+            window.globalDeleteLogicRuleRow(isSleep ? 'sleep' : 'clothing', key, function () {
               _clothingRules = _getCachedRules(false);
               _sleepRules = _getCachedRules(true);
               _softRefresh(container, props);
-            }, 800);
+            });
           }
         });
       })(deleteBtns[db]);
@@ -1092,9 +1108,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         btn.addEventListener('click', function (e) {
           e.stopPropagation();
           var key = btn.getAttribute('data-gop-preview');
-          if (key && typeof window.globalEditLogicRule === 'function') {
-            window.globalEditLogicRule(key, null, e);
-          }
+          var isSleep = _activeTab === 'sleep';
+          if (key) _openRulePreview(key, isSleep, container, props);
         });
       })(previewBtns[pb]);
     }
@@ -1111,6 +1126,119 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
           }
         });
       })(resetBtns[rb]);
+    }
+
+    // ── Helper: open a rule preview from in-memory cache ─────────
+    //    globalShowRowPreview relies on old DOM rows (logic-row-{key})
+    //    which don't exist in this panel. Instead we look up the rule
+    //    from _clothingRules/_sleepRules and call globalShowGearPreview
+    //    directly with the rule's in-memory data.
+    function _openRulePreview(key, isSleep, container, props) {
+      var rules = isSleep ? _sleepRules : _clothingRules;
+      var rule = null;
+      for (var ri = 0; ri < rules.length; ri++) {
+        if (rules[ri].key === key) { rule = rules[ri]; break; }
+      }
+      if (!rule) {
+        // Fall back to the old path if rule not found in memory (e.g. stale key).
+        if (typeof window.globalShowRowPreview === 'function') {
+          window.globalShowRowPreview(key, isSleep, null, true);
+        }
+        return;
+      }
+
+      // Resolve globalShowGearPreview across realms.
+      var previewFn = (typeof window.globalShowGearPreview === 'function' && window.globalShowGearPreview)
+                    || (window.parent && typeof window.parent.globalShowGearPreview === 'function' && window.parent.globalShowGearPreview)
+                    || null;
+      if (!previewFn) {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Gear preview not available. Try refreshing the page.');
+        }
+        return;
+      }
+
+      // Build gear object from rule properties.
+      var cols = isSleep ? SLEEP_COLS : CLOTHING_COLS;
+      var gear = {};
+      for (var ci = 0; ci < cols.length; ci++) {
+        gear[cols[ci]] = (rule[cols[ci]] || '-').toString();
+      }
+
+      previewFn({
+        key: key,
+        isSleep: isSleep,
+        activityText: isSleep ? (rule.loadout || 'comfort') : (rule.activity || 'All'),
+        tempText: rule.temp || 'any',
+        activityStyles: '',
+        tempStyles: '',
+        gear: gear,
+        isEditable: true,
+        loadout: rule.loadout || 'comfort',
+        onSave: function (updatedGear, newAct, newTemp, newLoadout) {
+          // Save overrides to localStorage.
+          try {
+            if (window.globalPreferenceManager && typeof window.globalPreferenceManager.get === 'function') {
+              var overrides = window.globalPreferenceManager.get(
+                (window.globalPreferenceManager.KEYS && window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES) || 'gear_logic_overrides', {}
+              ) || {};
+              overrides[key] = updatedGear;
+              window.globalPreferenceManager.set(
+                (window.globalPreferenceManager.KEYS && window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES) || 'gear_logic_overrides', overrides
+              );
+            } else {
+              var raw = localStorage.getItem('gear_logic_overrides');
+              var obj = raw ? JSON.parse(raw) : {};
+              obj[key] = updatedGear;
+              localStorage.setItem('gear_logic_overrides', JSON.stringify(obj));
+            }
+          } catch (_) {}
+
+          // Helper: merge edits into the in-memory cached rule so the
+          // soft refresh renders the new values (not stale pre-edit data).
+          function _mergeIntoCache() {
+            var targetCache = isSleep ? window.cachedSleepRules : window.cachedLogicRules;
+            if (targetCache && Array.isArray(targetCache)) {
+              for (var ci2 = 0; ci2 < targetCache.length; ci2++) {
+                if (targetCache[ci2].key === key) {
+                  for (var gk2 in updatedGear) {
+                    if (updatedGear.hasOwnProperty(gk2)) targetCache[ci2][gk2] = updatedGear[gk2];
+                  }
+                  if (newAct !== undefined) targetCache[ci2].activity = newAct;
+                  if (newTemp !== undefined) targetCache[ci2].temp = newTemp;
+                  if (newLoadout !== undefined) targetCache[ci2].loadout = newLoadout;
+                  break;
+                }
+              }
+            }
+            window.cachedLogicHtml = null;
+            _clothingRules = _getCachedRules(false);
+            _sleepRules = _getCachedRules(true);
+            _softRefresh(container, props);
+          }
+
+          // Persist to server.
+          if (window.API && typeof window.API.rpc === 'function') {
+            window.API.rpc('updateGearOverride', isSleep ? 'sleep' : 'clothing', key, updatedGear)
+              .then(function () {
+                if (typeof window.globalShowToast === 'function') {
+                  window.globalShowToast('✅ Rule updated!');
+                }
+                _mergeIntoCache();
+              })
+              .catch(function (err) {
+                if (typeof window.globalShowToast === 'function') {
+                  window.globalShowToast('Save failed: ' + ((err && err.message) || err), 'error');
+                }
+              });
+          } else {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast('✅ Rule updated locally.');
+            }
+            _mergeIntoCache();
+          }
+        }
+      });
     }
 
     // ── Filter dropdown toggles ──────────────────────────────────
@@ -1320,6 +1448,9 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
       /* ── Sort arrows in table headers ───────── */
       '.gop-sort-arr { font-size: 9px; opacity: 0.7; }',
+
+      /* ── Loading spinner ────────────────────── */
+      '@keyframes gop-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }',
     ].join('\n');
 
     document.head.appendChild(style);
@@ -1327,14 +1458,93 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
   // ═══ Mount / Unmount / Refresh / GetContent ════════════════════════════
 
-  function mount(slotEl, props) {
-    if (!slotEl) return;
-    _injectCss();
-    slotEl.innerHTML = _buildHtml(props);
-    _bindEvents(slotEl, props);
+  var _fetchInProgress = false;
+  var _lastFetchedProps = null;
+
+  /**
+   * Fetch clothing + sleep rules from the server and cache them on window.
+   * Only runs once per mount — subsequent calls are no-ops.
+   */
+  function _fetchRulesFromServer(slotEl, props) {
+    if (_fetchInProgress) return;  // Already fetching.
+    var cLoaded = _getCachedRules(false);
+    var sLoaded = _getCachedRules(true);
+    if (cLoaded !== null && sLoaded !== null) return;  // Both caches already populated.
+
+    _fetchInProgress = true;
+    _lastFetchedProps = props;
+
+    // Guard: if the RPC transport isn't available (e.g. pre-auth bootstrap),
+    // bail out gracefully and show a fallback rather than crashing.
+    if (!window.API || typeof window.API.rpc !== 'function') {
+      _fetchInProgress = false;
+      window.cachedLogicRules = window.cachedLogicRules || [];
+      window.cachedSleepRules = window.cachedSleepRules || [];
+      if (slotEl && slotEl.isConnected) _softRefresh(slotEl, _lastFetchedProps || props);
+      return;
+    }
+
+    // Show a compact loading spinner immediately — don't go through _buildHtml.
+    if (slotEl) {
+      _injectCss();
+      slotEl.innerHTML =
+        '<div class="gop-root"><div class="sheet-condensed">' +
+          '<div style="display:flex;align-items:center;justify-content:center;padding:40px 20px;flex-direction:column;color:var(--text-tertiary,#64748b);">' +
+            '<div style="font-size:32px;margin-bottom:10px;animation:gop-spin 1s linear infinite;">⚙️</div>' +
+            '<div style="font-size:11px;font-weight:700;">Loading rules from server...</div>' +
+          '</div>' +
+        '</div></div>';
+    }
+
+    // Fetch user's logic rules from MongoDB — the single source of truth.
+    // (importDefaultRules seeds Google Sheets data into MongoDB; this panel
+    // now reads exclusively from the database, no Google Sheets merge needed.)
+    window.API.rpc('getUserLogicRules')
+      .then(function (data) {
+        _fetchInProgress = false;
+        window.cachedLogicRules = (data && data.clothing) || [];
+        window.cachedSleepRules = (data && data.sleep) || [];
+        if (slotEl && slotEl.isConnected) {
+          _softRefresh(slotEl, _lastFetchedProps || props);
+        }
+      })
+      .catch(function () {
+        _fetchInProgress = false;
+        window.cachedLogicRules = [];
+        window.cachedSleepRules = [];
+        if (slotEl && slotEl.isConnected) {
+          _softRefresh(slotEl, _lastFetchedProps || props);
+        }
+      });
   }
 
-  function unmount() { /* no-op — CSS stays injected */ }
+  function mount(slotEl, props) {
+    if (!slotEl) return;
+    // Store latest container + props so external callers (e.g. gear dialog
+    // onSave) can trigger a soft-refresh after updating cached rules.
+    window.__gopSlotEl = slotEl;
+    window.__gopProps = props;
+    _injectCss();
+
+    // Only render _buildHtml if cached rules are already loaded. Otherwise
+    // _fetchRulesFromServer will show a spinner and render when data arrives.
+    var cLoaded = _getCachedRules(false);
+    var sLoaded = _getCachedRules(true);
+    if (cLoaded !== null && sLoaded !== null) {
+      slotEl.innerHTML = _buildHtml(props);
+      _bindEvents(slotEl, props);
+    }
+    // If cached rules haven't been loaded from the server yet, kick off an async fetch.
+    // _fetchRulesFromServer renders a spinner immediately, then soft-refreshes
+    // with live data once the RPCs complete.
+    _fetchRulesFromServer(slotEl, props);
+  }
+
+  function unmount() {
+    // Clean up global references so stale slots don't persist across remounts.
+    window.__gopSlotEl = null;
+    window.__gopProps = null;
+  }
 
   function refresh(slotEl, props) { mount(slotEl, props); }
 
@@ -1347,5 +1557,17 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
   if (typeof window !== 'undefined') {
     window.GearOptimizerPanel = GearOptimizerPanel;
+    // Global soft-refresh trigger — called by gear dialogs after onSave
+    // updates the in-memory cached rules, so the panel re-renders without
+    // a full page reload.
+    window._triggerGopRefresh = function () {
+      var slot = window.__gopSlotEl;
+      var p = window.__gopProps;
+      if (slot && slot.isConnected) {
+        _clothingRules = _getCachedRules(false);
+        _sleepRules = _getCachedRules(true);
+        _softRefresh(slot, p);
+      }
+    };
   }
 })();

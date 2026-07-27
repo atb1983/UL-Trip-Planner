@@ -55,12 +55,23 @@ export async function globalImportDefaultGear() {
     const master2D = window.GearDataImporter.parseCSVTo2DArray(masterCsvText);
 
     if (typeof globalShowToast === 'function') globalShowToast("Importing gear items to server...", "info");
-    await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
+    try {
+      await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
+      var _seedOk = true;
+    } catch (e) {
+      console.error('Failed to sync gear items to server:', (e && e.message) || e);
+      if (typeof globalShowToast === 'function') {
+        globalShowToast('Server sync failed — gear saved locally only. Refresh to retry.', 'warning');
+      }
+      _seedOk = false;
+    }
 
     if (typeof globalShowToast === 'function') globalShowToast("Caching gear items locally...", "info");
     await window.GearDataImporter.cacheData('Master Gear', masterData);
 
-    if (typeof globalShowToast === 'function') globalShowToast("Gear library successfully imported!", "success");
+    if (typeof globalShowToast === 'function') {
+      globalShowToast(_seedOk ? "Gear library successfully imported!" : "Gear library saved locally.", _seedOk ? "success" : "warning");
+    }
 
     if (typeof window.loadAllGearManager === 'function') {
       window.loadAllGearManager();
@@ -368,6 +379,9 @@ export function globalSetGearWeightType(itemName, weightType, btnEl, event) {
     })
     .catch(function (err) {
       console.error('Failed to update weight type for ' + itemName + ': ' + ((err && err.message) || err));
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Failed to update weight type — server sync error.', 'error');
+      }
       if (controlEl) {
         controlEl.querySelectorAll('.agm-segment-btn').forEach(function (btn) { btn.classList.remove('active'); });
         const originalBtn = controlEl.querySelectorAll('.agm-segment-btn')[originalVal];
@@ -403,6 +417,9 @@ export function globalSetGearWeightTypeInline(itemName, selectEl, event) {
     })
     .catch(function (err) {
       console.error('Failed to update weight type for ' + itemName + ': ' + ((err && err.message) || err));
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast('Failed to update weight type — server sync error.', 'error');
+      }
       selectEl.value = originalVal;
     });
 }

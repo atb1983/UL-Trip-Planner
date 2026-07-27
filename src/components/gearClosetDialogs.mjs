@@ -319,6 +319,9 @@ export function globalDeleteGearItem(itemName, btnEl, event) {
           window.globalHideActionOverlay('agm-delete-loading-overlay');
         }
         console.error("Failed to delete " + itemName + ": " + ((err && err.message) || err));
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast('Failed to delete ' + itemName + '. Server sync error — try again.', 'error');
+        }
         if (row) {
           row.style.opacity = '1';
           row.style.pointerEvents = 'auto';

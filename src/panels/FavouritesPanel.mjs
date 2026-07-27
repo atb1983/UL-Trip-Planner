@@ -90,9 +90,6 @@ var FAVOURITES_PANEL_ID = 'favourites';
         if (raw) places = JSON.parse(raw);
       } catch (_) {}
     }
-                            QW
-
-
     var home = _readHomeLocation();
     for (var i = 0; i < places.length; i++) {
       var p = places[i];
@@ -236,13 +233,39 @@ var FAVOURITES_PANEL_ID = 'favourites';
 
     // ── Empty State ── when no places are saved yet ──
     if (total === 0) {
-      html += '<div class="fav-empty-state" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px;text-align:center;min-height:240px;">'
+      html += '<div class="fav-empty-state" id="fav-empty-state" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px;text-align:center;min-height:240px;">'
         + '<div style="width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(16,185,129,0.10));border:1px solid rgba(6,182,212,0.2);display:flex;align-items:center;justify-content:center;font-size:32px;margin-bottom:20px;box-shadow:0 0 32px rgba(6,182,212,0.12);">⭐</div>'
         + '<h3 style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:18px;color:var(--text-primary,#f8fafc);margin:0 0 8px;">No favourites saved yet</h3>'
         + '<p style="font-size:13px;color:var(--text-secondary,#94a3b8);max-width:340px;line-height:1.55;margin:0 0 24px;">Save trailheads, campsites, viewpoints and peaks from the map or trip planner to build your personal adventure map.</p>'
         + '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">'
         +   '<button type="button" id="fav-panel-add-btn-empty" style="padding:10px 18px;border-radius:10px;font-size:12px;font-weight:700;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,0.35);font-family:inherit;min-height:44px;">+ Add your first location</button>'
         +   '<button type="button" id="fav-panel-open-map-empty" style="padding:10px 18px;border-radius:10px;font-size:12px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;font-family:inherit;min-height:44px;">🗺️ Explore Map</button>'
+        + '</div>'
+        + '</div>';
+      html += '<div id="fav-add-section-wrapper" style="display:none;margin-bottom:16px;border:1px solid rgba(16,185,129,0.18);border-radius:12px;overflow:hidden;">'
+        + '<div id="fav-add-section" style="margin-bottom:16px;border:1px solid rgba(16,185,129,0.18);border-radius:12px;overflow:hidden;">'
+        +   '<button type="button" id="fav-add-toggle" style="width:100%;padding:11px 16px;background:rgba(16,185,129,0.06);border:none;color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;font-family:inherit;transition:background 0.15s;" onmouseover="this.style.background=\'rgba(16,185,129,0.12)\'" onmouseout="this.style.background=\'rgba(16,185,129,0.06)\'">'
+        +     '<span id="fav-add-toggle-ico" style="font-size:15px;transition:transform 0.2s;">+</span> Add New Location'
+        +   '</button>'
+        +   '<div id="fav-add-body" style="display:none;padding:14px 16px 16px;">'
+        +     '<div id="fav-add-loc-slot"></div>'
+        +     '<div id="fav-add-preview" style="display:none;margin-top:14px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;">'
+        +       '<div style="display:flex;gap:12px;">'
+        +         '<div id="fav-add-preview-img" style="width:80px;height:80px;border-radius:10px;background:rgba(255,255,255,0.04);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:28px;background-size:cover;background-position:center;">📍</div>'
+        +         '<div style="flex:1;min-width:0;">'
+        +           '<div id="fav-add-preview-name" style="font-family:\'Outfit\',sans-serif;font-weight:800;font-size:14px;color:var(--text-primary,#f8fafc);margin-bottom:4px;">—</div>'
+        +           '<div id="fav-add-preview-dist" style="font-size:11px;color:var(--accent,#06b6d4);font-weight:700;margin-bottom:6px;"></div>'
+        +           '<div id="fav-add-preview-excerpt" style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-line-orient:vertical;overflow:hidden;"></div>'
+        +           '<a id="fav-add-preview-wiki" href="#" target="_blank" rel="noopener" style="display:none;font-size:10.5px;color:var(--accent,#06b6d4);font-weight:700;text-decoration:none;margin-top:6px;">🌐 Wikipedia →</a>'
+        +         '</div>'
+        +       '</div>'
+        +       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">'
+        +         '<button type="button" id="fav-add-preview-save" style="padding:8px 14px;border-radius:8px;font-size:11px;font-weight:700;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;cursor:pointer;font-family:inherit;min-height:44px;">⭐ Save to Favourites</button>'
+        +         '<button type="button" id="fav-add-preview-map" style="padding:8px 14px;border-radius:8px;font-size:11px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);cursor:pointer;font-family:inherit;min-height:44px;">🗺️ View on Map</button>'
+        +         '<button type="button" id="fav-add-preview-copy" style="padding:8px 14px;border-radius:8px;font-size:11px;font-weight:700;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);cursor:pointer;font-family:inherit;min-height:44px;">📋 Copy Coords</button>'
+        +       '</div>'
+        +     '</div>'
+        +   '</div>'
         + '</div>'
         + '</div>';
       html += '</div>';
@@ -549,11 +572,18 @@ var FAVOURITES_PANEL_ID = 'favourites';
       addBtn.addEventListener('click', _openAddSection);
     }
 
-    // Wire empty state "+ Add your first location" → toggle the add section
-    // (the empty state also has its own CTA buttons — this mirrors the toolbar flow)
+    // Wire empty state "+ Add your first location" → show add section + open it
     var addBtnEmpty = slotEl.querySelector('#fav-panel-add-btn-empty');
     if (addBtnEmpty) {
-      addBtnEmpty.addEventListener('click', _openAddSection);
+      addBtnEmpty.addEventListener('click', function () {
+        var emptyState = slotEl.querySelector('#fav-empty-state');
+        var addWrapper = slotEl.querySelector('#fav-add-section-wrapper');
+        if (emptyState) emptyState.style.display = 'none';
+        if (addWrapper) {
+          addWrapper.style.display = 'block';
+          _openAddSection();
+        }
+      });
     }
 
     // Wire Add Section toggle header

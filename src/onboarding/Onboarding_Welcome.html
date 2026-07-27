@@ -1126,6 +1126,8 @@
     reportProgress(30, "Caching Clothing systems...");
     await window.GearDataImporter.cacheData('Clothing & Activities', clothingData);
     await window.API.rpc('seedCategoryServer', 'Clothing & Activities', clothing2D);
+    // Phase 136 — bulk-import into MongoDB gear_items for cross-device persistence
+    window.API.rpc('importGearItemsBulk', clothingData).catch(function() {});
     await new Promise(r => setTimeout(r, 400));
 
     // --- 2. SLEEP SYSTEM ---
@@ -1142,6 +1144,7 @@
     reportProgress(80, "Caching Sleep systems...");
     await window.GearDataImporter.cacheData('Sleep System', sleepData);
     await window.API.rpc('seedCategoryServer', 'Sleep System', sleep2D);
+    window.API.rpc('importGearItemsBulk', sleepData).catch(function() {});
     await new Promise(r => setTimeout(r, 400));
 
     // Master gear (atb1983's Pack) is intentionally NOT imported here. The
@@ -1195,6 +1198,7 @@
     reportProgress(60, "Caching Master Gear Pack...");
     await window.GearDataImporter.cacheData('Master Gear', masterData);
     await window.API.rpc('seedCategoryServer', 'Master Gear', master2D);
+    window.API.rpc('importGearItemsBulk', masterData).catch(function() {});
     await new Promise(r => setTimeout(r, 400));
 
     reportProgress(100, "Master Gear Pack ready!");

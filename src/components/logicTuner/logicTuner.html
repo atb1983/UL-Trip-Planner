@@ -236,7 +236,7 @@ const serverVersion = "Sync pending..."; // Mirror of getLastUpdatedTimestamp() 
       }
     }
     if (!container) {
-      console.warn("[LOGIC TUNER] loadGearLogicManager: logic-manager-root not found in document or iframe. Skipping refresh.");
+      // GearOptimizerPanel handles its own refresh — the old modal is not mounted.
       return;
     }
     console.log("[LOGIC TUNER] loadGearLogicManager: container found, cachedLogicHtml present:", !!cachedLogicHtml);

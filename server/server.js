@@ -1792,8 +1792,8 @@ try {
     if (typeof context.addLogicRule        !== 'function') { const f = _noOpLogicRuleRPC; context.addLogicRule        = f; globalThis.addLogicRule        = f; }
     if (typeof context.copyLogicRule       !== 'function') { const f = _noOpLogicRuleRPC; context.copyLogicRule       = f; globalThis.copyLogicRule       = f; }
     if (typeof context.duplicateLogicRule  !== 'function') { const f = _noOpLogicRuleRPC; context.duplicateLogicRule  = f; globalThis.duplicateLogicRule  = f; }
-    if (typeof context.importCSVRules      !== 'function') { const f = _noOpLogicRuleRPC; context.importCSVRules      = f; globalThis.importCSVRules      = f; }
-    if (typeof context.exportLogicRules    !== 'function') { const f = _noOpLogicRuleRPC; context.exportLogicRules    = f; globalThis.exportLogicRules    = f; }
+    // importCSVRules + exportLogicRules are now real MongoDB handlers in the
+    // /api/rpc inline-dispatch block (step 3); the no-op stubs are retired.
     if (typeof context.importDefaultRules  !== 'function') { const f = _noOpLogicRuleRPC; context.importDefaultRules  = f; globalThis.importDefaultRules  = f; }
 
     // Phase 32 PR-N: bridge the 12 allowlisted-but-unstubbed RPC methods
@@ -2259,6 +2259,24 @@ try {
       context.addGearItemServer = addGearItemServer;
       globalThis.addGearItemServer = addGearItemServer;
     }
+
+    // Phase 134 PR-N: register the 4 remaining gear-item CRUD stubs that were
+    // allowlisted in rpc-schemas.js but had no VM-context bindings. Without
+    // these, every gear-closet delete/edit/bulk-modify/weight-type operation
+    // hits a 500 "METHOD_NOT_REGISTERED" error.
+    //
+    // NOTE: addGearItemServer / editGearItemServer / deleteGearItemServer
+    // are now REAL MongoDB-backed handlers in the /api/rpc inline-dispatch
+    // block (see the 'gear_items' collection handlers below). The context
+    // stubs here are kept as FALLBACKS for the remaining 2 methods
+    // (bulkModifyGearLibraryCsvServer + setGearWeightTypeServer) whose
+    // client-side IndexedDB writes carry the user-facing state.
+    //
+    // Client callers:
+    //   bulkModifyGearLibraryCsvServer → gearClosetDialogs.mjs:481, gearClosetData.mjs:426
+    //   setGearWeightTypeServer    → gearClosetData.mjs:426
+    if (typeof context.bulkModifyGearLibraryCsvServer !== 'function') { const f = (itemNames, action) => ({ success: true, persisted: false, count: Array.isArray(itemNames) ? itemNames.length : 0, action: action || 'unknown', note: 'Phase 134 no-op stub (GearRepository bulk-write path pending)' }); context.bulkModifyGearLibraryCsvServer = f; globalThis.bulkModifyGearLibraryCsvServer = f; }
+    if (typeof context.setGearWeightTypeServer !== 'function') { const f = (itemName, weightType) => ({ success: true, persisted: false, item: itemName || 'unknown', weightType: weightType || 'unknown', note: 'Phase 134 no-op stub (GearRepository weight-type path pending)' }); context.setGearWeightTypeServer = f; globalThis.setGearWeightTypeServer = f; }
 
     // Phase 133 PR-N5: register `reverseGeocode` RPC — was previously
     // allowlisted in server/rpc-schemas.js (line 55) but had no VM-context
@@ -3473,6 +3491,493 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
         );
       }
       return res.json({ result: true });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // ── MongoDB-backed logic rule handlers ────────────────────────────
+  // Phase: replaces the Phase 31 no-op stubs. All 6 handlers use the
+  // `gear_logic_rules` collection scoped to `userId`.
+
+  // addLogicRule(section, payload) — insert a new rule
+  if (method === 'addLogicRule') {
+    const [section, payload] = validArgs;
+    try {
+      const col = db.collection('gear_logic_rules');
+      const key = typeof window === 'undefined' && typeof globalThis.globalBuildRuleKey === 'function'
+        ? globalThis.globalBuildRuleKey(payload.activity || 'All', payload.temp || 'any', payload.loadout || 'comfort')
+        : `${(payload.activity || 'All').toLowerCase()}_${(payload.temp || 'any').toLowerCase()}_${(payload.loadout || 'comfort').toLowerCase()}`.replace(/[^a-z0-9_]/g, '_');
+      await col.insertOne({ userId, section, key, ...payload, createdAt: new Date(), updatedAt: new Date() });
+      return res.json({ result: { success: true, persisted: true, key } });
+    } catch (e) {
+      // Duplicate key is non-fatal — the rule already exists.
+      if (e.code === 11000) return res.json({ result: { success: true, persisted: true, note: 'already exists' } });
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // deleteLogicRule(section, key) — remove a rule
+  if (method === 'deleteLogicRule') {
+    const [section, key] = validArgs;
+    try {
+      const col = db.collection('gear_logic_rules');
+      await col.deleteOne({ userId, section, key });
+      return res.json({ result: { success: true, persisted: true } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // copyLogicRule(section, key) — duplicate a rule
+  if (method === 'copyLogicRule') {
+    const [section, key] = validArgs;
+    try {
+      const col = db.collection('gear_logic_rules');
+      const original = await col.findOne({ userId, section, key });
+      if (!original) {
+        return res.json({ result: { success: true, persisted: false, note: 'original rule not found — nothing to copy' } });
+      }
+      const newKey = `${key}_${Date.now()}`;
+      const { _id, ...rest } = original;
+      await col.insertOne({ ...rest, key: newKey, createdAt: new Date() });
+      return res.json({ result: { success: true, persisted: true, newKey } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // ── MongoDB-backed gear item handlers ─────────────────────────────
+  // Phase 135: replaces the Phase 133/134 no-op stubs with real MongoDB
+  // persistence using the `gear_items` collection scoped to `userId`.
+  // Each item is keyed by (userId, name) — the canonical item name.
+  // A unique compound index on (userId, name) is created at first use.
+
+  // addGearItemServer(item) — insert a new gear item (or upsert by name)
+  if (method === 'addGearItemServer') {
+    const [item] = validArgs;
+    if (!item || typeof item !== 'object') return res.json({ error: 'Item object is required', code: 'VALIDATION_ERROR' });
+    var itemName = (item.name || item.item || '').toString().trim();
+    if (!itemName) return res.json({ error: 'Item name is required', code: 'VALIDATION_ERROR' });
+    try {
+      const col = db.collection('gear_items');
+      // Ensure the unique index exists (idempotent — no-op if already created).
+      try { await col.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (e) { if (!String(e.message || '').includes('already exists')) console.error('[gear_items] index creation failed:', e.message); }
+      var doc = {
+        name: itemName,
+        item: itemName,
+        brand: item.brand || '',
+        category: item.category || '',
+        description: item.description || item.desc || '',
+        imageUrl: item.imageUrl || item.imgUrl || '',
+        listSubtitle: item.listSubtitle || item.displayName || '',
+        listTitle: item.listTitle || '',
+        markedAsWeightType: item.markedAsWeightType != null ? item.markedAsWeightType : (item.isWorn ? 1 : (item.isConsumable ? 2 : 0)),
+        price: item.price || '',
+        quantity: item.quantity != null ? item.quantity : 1,
+        unit: item.unit || 'g',
+        url: item.url || '',
+        bestForTemp: item.bestForTemp || 'any',
+        bestForActivity: item.bestForActivity || 'any',
+        weight: item.weight != null ? item.weight : 0,
+        tags: Array.isArray(item.tags) ? item.tags : (item.tags ? String(item.tags).split(/\s*,\s*/) : []),
+        updatedAt: new Date()
+      };
+      await col.updateOne(
+        { userId, name: itemName },
+        { $set: doc, $setOnInsert: { createdAt: new Date() } },
+        { upsert: true }
+      );
+      return res.json({ result: { success: true, persisted: true, name: itemName } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // editGearItemServer(originalName, updatedItem) — update an existing gear item
+  if (method === 'editGearItemServer') {
+    const [originalName, updatedItem] = validArgs;
+    var origName = String(originalName || '').trim();
+    if (!origName) return res.json({ error: 'Original item name is required', code: 'VALIDATION_ERROR' });
+    if (!updatedItem || typeof updatedItem !== 'object') return res.json({ error: 'Updated item object is required', code: 'VALIDATION_ERROR' });
+    var newName = (updatedItem.name || updatedItem.item || '').toString().trim();
+    if (!newName) newName = origName;
+    try {
+      const col = db.collection('gear_items');
+      // Ensure the unique index exists (idempotent).
+      try { await col.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (_) {}
+
+      var existing = await col.findOne({ userId, name: origName });
+
+      var setFields = {
+        name: newName,
+        item: newName,
+        brand: updatedItem.brand || '',
+        category: updatedItem.category || '',
+        description: updatedItem.description || updatedItem.desc || '',
+        imageUrl: updatedItem.imageUrl || updatedItem.imgUrl || '',
+        listSubtitle: updatedItem.listSubtitle || updatedItem.displayName || '',
+        listTitle: updatedItem.listTitle || '',
+        markedAsWeightType: updatedItem.markedAsWeightType != null ? updatedItem.markedAsWeightType : (updatedItem.isWorn ? 1 : (updatedItem.isConsumable ? 2 : 0)),
+        price: updatedItem.price || '',
+        quantity: updatedItem.quantity != null ? updatedItem.quantity : 1,
+        unit: updatedItem.unit || 'g',
+        url: updatedItem.url || '',
+        bestForTemp: updatedItem.bestForTemp || 'any',
+        bestForActivity: updatedItem.bestForActivity || 'any',
+        weight: updatedItem.weight != null ? updatedItem.weight : 0,
+        tags: Array.isArray(updatedItem.tags) ? updatedItem.tags : (updatedItem.tags ? String(updatedItem.tags).split(/\s*,\s*/) : []),
+        updatedAt: new Date()
+      };
+
+      if (!existing) {
+        // Original not found — insert as new.
+        setFields.createdAt = new Date();
+        try {
+          await col.insertOne(Object.assign({ userId }, setFields));
+        } catch (insertErr) {
+          if (insertErr.code === 11000) {
+            // Name already exists under another userId or leftover — update it.
+            await col.updateOne({ userId, name: newName }, { $set: setFields });
+            return res.json({ result: { success: true, persisted: true, name: newName, note: 'original not found, name already exists — updated existing' } });
+          }
+          throw insertErr;
+        }
+        return res.json({ result: { success: true, persisted: true, name: newName, note: 'original not found — inserted as new' } });
+      }
+
+      if (newName.toLowerCase() !== origName.toLowerCase()) {
+        // Name changed: insert under new name FIRST, then delete old.
+        // This ensures no data loss if the new name collides (11000).
+        setFields.createdAt = existing.createdAt || new Date();
+        try {
+          await col.insertOne(Object.assign({ userId }, setFields));
+        } catch (insertErr) {
+          if (insertErr.code === 11000) {
+            // New name already exists — update that doc instead of inserting.
+            await col.updateOne({ userId, name: newName }, { $set: setFields });
+            // Still delete the old name (which is now a duplicate).
+            await col.deleteOne({ userId, name: origName });
+            return res.json({ result: { success: true, persisted: true, name: newName, originalName: origName, note: 'name already exists — merged into existing' } });
+          }
+          throw insertErr;
+        }
+        // Insert succeeded — safe to delete the old doc.
+        await col.deleteOne({ userId, name: origName });
+      } else {
+        // Same name — simple update.
+        await col.updateOne({ userId, name: origName }, { $set: setFields });
+      }
+      return res.json({ result: { success: true, persisted: true, name: newName, originalName: origName } });
+    } catch (e) {
+      if (e.code === 11000) return res.json({ result: { success: true, persisted: true, name: newName, note: 'name already exists — merged' } });
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // deleteGearItemServer(itemName) — remove a gear item by name
+  if (method === 'deleteGearItemServer') {
+    const [itemName] = validArgs;
+    var name = String(itemName || '').trim();
+    if (!name) return res.json({ error: 'Item name is required', code: 'VALIDATION_ERROR' });
+    try {
+      const col = db.collection('gear_items');
+      var result = await col.deleteOne({ userId, name: name });
+      return res.json({ result: { success: true, persisted: true, name: name, deletedCount: result.deletedCount || 0 } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // ── MongoDB-backed gear items + trip state persistence ────────────
+  // Phase 136 PR-N — unifies 3 localStorage-only domains (gear import,
+  // trip drafts, mission state) into MongoDB collections scoped to userId.
+
+  // getGearItems() — read all gear items for the current user
+  if (method === 'getGearItems') {
+    try {
+      var col = db.collection('gear_items');
+      var items = await col.find({ userId }).toArray();
+      return res.json({ result: items });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // importGearItemsBulk(items) — bulk upsert gear items into MongoDB
+  if (method === 'importGearItemsBulk') {
+    var [items] = validArgs;
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.json({ result: { success: true, persisted: true, count: 0, note: 'empty batch' } });
+    }
+    try {
+      var col = db.collection('gear_items');
+      try { await col.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (_) {}
+      var ops = [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (!it || !(it.name || it.item)) continue;
+        var itemName = String(it.name || it.item || '').trim();
+        if (!itemName) continue;
+        ops.push({
+          updateOne: {
+            filter: { userId, name: itemName },
+            update: { $set: Object.assign({ name: itemName, item: itemName, updatedAt: new Date() }, it), $setOnInsert: { userId: userId, createdAt: new Date() } },
+            upsert: true
+          }
+        });
+      }
+      var result = ops.length > 0 ? await col.bulkWrite(ops) : { upsertedCount: 0, modifiedCount: 0 };
+      return res.json({ result: { success: true, persisted: true, count: ops.length, upserted: result.upsertedCount || 0, modified: result.modifiedCount || 0 } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // saveTripDraft(draftKey, data) — upsert a trip draft document
+  if (method === 'saveTripDraft') {
+    var [draftKey, data] = validArgs;
+    var key = String(draftKey || 'active').trim();
+    if (!data || typeof data !== 'object') return res.json({ error: 'Draft data is required', code: 'VALIDATION_ERROR' });
+    try {
+      var col = db.collection('trip_drafts');
+      try { await col.createIndex({ userId: 1, draftKey: 1 }, { unique: true }); } catch (_) {}
+      await col.updateOne(
+        { userId, draftKey: key },
+        { $set: { data: data, updatedAt: new Date() }, $setOnInsert: { createdAt: new Date() } },
+        { upsert: true }
+      );
+      return res.json({ result: { success: true, persisted: true, draftKey: key } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // getTripDraft(draftKey) — read a trip draft document
+  if (method === 'getTripDraft') {
+    var [draftKey] = validArgs;
+    var key = String(draftKey || 'active').trim();
+    try {
+      var col = db.collection('trip_drafts');
+      var doc = await col.findOne({ userId, draftKey: key });
+      return res.json({ result: doc ? doc.data : null });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // saveMissionState(state) — upsert mission state document
+  if (method === 'saveMissionState') {
+    var [state] = validArgs;
+    if (!state || typeof state !== 'object') return res.json({ error: 'Mission state is required', code: 'VALIDATION_ERROR' });
+    try {
+      var col = db.collection('mission_states');
+      try { await col.createIndex({ userId: 1 }, { unique: true }); } catch (_) {}
+      await col.updateOne(
+        { userId },
+        { $set: { state: state, updatedAt: new Date() }, $setOnInsert: { createdAt: new Date() } },
+        { upsert: true }
+      );
+      return res.json({ result: { success: true, persisted: true } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // getMissionState() — read mission state document
+  if (method === 'getMissionState') {
+    try {
+      var col = db.collection('mission_states');
+      var doc = await col.findOne({ userId });
+      return res.json({ result: doc ? doc.state : null });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // updateGearOverride(section, key, gearObject) — update rule's gear overrides
+  if (method === 'updateGearOverride') {
+    const [section, key, updatedGear] = validArgs;
+    try {
+      const col = db.collection('gear_logic_rules');
+      const setFields = {};
+      for (var gk in updatedGear) { if (updatedGear.hasOwnProperty(gk)) setFields[`overrides.${key}.${gk}`] = updatedGear[gk]; }
+      await col.updateOne(
+        { userId, section: `${section}_overrides` },
+        { $set: setFields },
+        { upsert: true }
+      );
+      return res.json({ result: { success: true, persisted: true } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // getClothingLogicData(overrides) — return clothing rules from Google Sheets
+  // (the GearLogicService source-of-truth sheet, NOT MongoDB user rules).
+  if (method === 'getClothingLogicData') {
+    const [overridesArg] = validArgs;
+    const overrides = (overridesArg && typeof overridesArg === 'object' && !Array.isArray(overridesArg)) ? overridesArg : {};
+    try {
+      const svc = context.GearLogicService || globalThis.GearLogicService;
+      if (!svc) return res.json({ error: 'GearLogicService not available', code: 'RPC_EXECUTION_ERROR' });
+      const rules = await svc.getClothingLogicData(overrides);
+      return res.json({ result: rules });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // getSleepLogicData(overrides, activity) — return sleep rules from Google Sheets
+  if (method === 'getSleepLogicData') {
+    const [overridesArg, activity] = validArgs;
+    const overrides = (overridesArg && typeof overridesArg === 'object' && !Array.isArray(overridesArg)) ? overridesArg : {};
+    const cleanActivity = (activity || 'hiking').toString().toLowerCase().trim();
+    try {
+      const svc = context.GearLogicService || globalThis.GearLogicService;
+      if (!svc) return res.json({ error: 'GearLogicService not available', code: 'RPC_EXECUTION_ERROR' });
+      const rules = await svc.getSleepLogicData(overrides, cleanActivity);
+      return res.json({ result: rules });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // importDefaultRules(section) — import default rules from Google Sheets into user's collection
+  if (method === 'importDefaultRules') {
+    const [section] = validArgs;
+    try {
+      context.currentUser = { id: userId, email: req.user.email, isDeveloper: req.user.isDeveloper || false, apiKeys: req.user.apiKeys || {} };
+      globalThis.currentUser = context.currentUser;
+      if (context.GearRepositoryInstance) context.GearRepositoryInstance.userId = userId;
+
+      const svc = context.GearLogicService || globalThis.GearLogicService;
+      if (!svc) return res.json({ error: 'GearLogicService not available', code: 'RPC_EXECUTION_ERROR' });
+
+      const rules = section === 'sleep'
+        ? await svc.getSleepLogicData({}, 'hiking')
+        : await svc.getClothingLogicData({});
+
+      if (!Array.isArray(rules) || rules.length === 0) {
+        return res.json({ result: { success: true, persisted: true, count: 0, note: 'no default rules found in sheet' } });
+      }
+
+      const col = db.collection('gear_logic_rules');
+      const docs = rules.map(function (r) {
+        return { userId, section, key: r.key, activity: r.activity, temp: r.temp, loadout: r.loadout,
+          active: r.active, static: r.static, shell: r.shell, bottom: r.bottom,
+          socks: r.socks, shoes: r.shoes, gloves: r.gloves, accessories: r.accessories, dog: r.dog,
+          pad: r.pad, tent: r.tent, bag: r.bag, base: r.base,
+          createdAt: new Date(), updatedAt: new Date() };
+      });
+
+      // Use insertMany with ordered:false so duplicates don't block the rest
+      try { await col.insertMany(docs, { ordered: false }); } catch (bulkErr) {
+        // Only suppress when ALL failures are duplicate-key (11000).
+        // Any non-dupe write error means a real problem — re-throw.
+        if (bulkErr.writeErrors && bulkErr.writeErrors.length > 0) {
+          var nonDupes = bulkErr.writeErrors.filter(function (we) { return we.code !== 11000; });
+          if (nonDupes.length > 0) throw bulkErr;
+        } else if (bulkErr.code !== 11000) {
+          throw bulkErr;
+        }
+      }
+      return res.json({ result: { success: true, persisted: true, count: docs.length } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // getUserLogicRules() — return all user's logic rules from MongoDB
+  if (method === 'getUserLogicRules') {
+    try {
+      const col = db.collection('gear_logic_rules');
+      const clothingRules = await col.find({ userId, section: 'clothing' }).toArray();
+      const sleepRules = await col.find({ userId, section: 'sleep' }).toArray();
+      return res.json({ result: { clothing: clothingRules, sleep: sleepRules } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // resetGearOverride(section, key) — remove all overrides for a rule key.
+  if (method === 'resetGearOverride') {
+    const [section, key] = validArgs;
+    try {
+      const col = db.collection('gear_logic_rules');
+      await col.updateOne(
+        { userId, section: `${section}_overrides` },
+        { $unset: { [`overrides.${key}`]: '' } }
+      );
+      return res.json({ result: { success: true, persisted: true } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // importCSVRules(rows) — bulk-insert CSV-imported rules.
+  // rows is an array of rule objects; each must carry a `section` field.
+  if (method === 'importCSVRules') {
+    const [rows] = validArgs;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.json({ result: { success: true, count: 0, note: 'no rows to import' } });
+    }
+    try {
+      const col = db.collection('gear_logic_rules');
+      const docs = rows.map(function (r) {
+        // Strip MongoDB-internal fields to prevent duplicate _id errors on
+        // round-trip export→reimport flows.
+        var clean = {};
+        for (var k in r) {
+          if (k !== '_id' && k !== '__v' && k !== 'userId' && k !== 'createdAt' && k !== 'updatedAt') {
+            if (r.hasOwnProperty(k)) clean[k] = r[k];
+          }
+        }
+        return {
+          userId,
+          section: clean.section || 'clothing',
+          key: clean.key || '',
+          activity: clean.activity,
+          temp: clean.temp,
+          loadout: clean.loadout,
+          active: clean.active, static: clean.static, shell: clean.shell, bottom: clean.bottom,
+          socks: clean.socks, shoes: clean.shoes, gloves: clean.gloves, accessories: clean.accessories,
+          pad: clean.pad, tent: clean.tent, bag: clean.bag, base: clean.base,
+          createdAt: new Date(), updatedAt: new Date()
+        };
+      });
+      // ordered: false so duplicates don't block the rest.
+      try { await col.insertMany(docs, { ordered: false }); } catch (bulkErr) {
+        if (bulkErr.writeErrors && bulkErr.writeErrors.length > 0) {
+          var nonDupes = bulkErr.writeErrors.filter(function (we) { return we.code !== 11000; });
+          if (nonDupes.length > 0) throw bulkErr;
+        } else if (bulkErr.code !== 11000) {
+          throw bulkErr;
+        }
+      }
+      return res.json({ result: { success: true, persisted: true, count: docs.length } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // exportLogicRules(section?) — return rules as a 2-D array for CSV export.
+  if (method === 'exportLogicRules') {
+    const [section] = validArgs;
+    try {
+      const col = db.collection('gear_logic_rules');
+      const query = { userId };
+      if (section) query.section = section;
+      const rules = await col.find(query).toArray();
+      const cols = ['section', 'key', 'activity', 'temp', 'loadout',
+        'active', 'static', 'shell', 'bottom', 'socks', 'shoes', 'gloves', 'accessories',
+        'pad', 'tent', 'bag', 'base'];
+      const csvRows = [cols]; // header row
+      for (var ri = 0; ri < rules.length; ri++) {
+        var r = rules[ri];
+        csvRows.push(cols.map(function (c) { return r[c] != null ? String(r[c]) : ''; }));
+      }
+      return res.json({ result: csvRows });
     } catch (e) {
       return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
     }

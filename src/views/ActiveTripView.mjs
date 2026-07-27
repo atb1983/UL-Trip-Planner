@@ -2421,6 +2421,8 @@ function atSyncMissionLockState(mode) {
       var timePart = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
       var timestamp = datePart + ' ' + timePart;
       try { window.localStorage.setItem('mission_deployed_at', timestamp); } catch (_) {}
+      // Phase 136 — persist mission state to MongoDB for cross-device sync
+      try { window.API && window.API.rpc('saveMissionState', { isMissionLocked: true, missionDeployedAt: timestamp }).catch(function(){}); } catch (_) {}
       if (window.lastApiResult && typeof window.lastApiResult === 'object') {
         window.lastApiResult.deployedAt = timestamp;
       }
@@ -2434,6 +2436,8 @@ function atSyncMissionLockState(mode) {
       window.isMissionLocked = false;
       try { window.localStorage.removeItem('is_mission_locked'); } catch (_) {}
       try { window.localStorage.removeItem('mission_deployed_at'); } catch (_) {}
+      // Phase 136 — persist mission state to MongoDB for cross-device sync
+      try { window.API && window.API.rpc('saveMissionState', { isMissionLocked: false }).catch(function(){}); } catch (_) {}
       if (window.lastApiResult && typeof window.lastApiResult === 'object') {
         try { delete window.lastApiResult.deployedAt; } catch (_) {}
       }
