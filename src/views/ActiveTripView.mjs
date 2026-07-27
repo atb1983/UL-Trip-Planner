@@ -264,6 +264,9 @@ function atFormatLocation(value, fallback) {
     var lat = parseFloat(coordMatch[1]);
     var lon = parseFloat(coordMatch[2]);
     if (!isNaN(lat) && !isNaN(lon)) {
+      // Try to resolve to a home location name when available
+      var homeName = _resolveHomeLocationName();
+      if (homeName) return homeName;
       return lat.toFixed(2) + ', ' + lon.toFixed(2);
     }
   }
@@ -952,8 +955,14 @@ function atWireHeaderMore(canvas) {
   moreBtn.setAttribute('data-wired-more', '');
   moreBtn.addEventListener('click', function (ev) {
     ev.stopPropagation();
-    var isOpen = moreMenu.classList.contains('open');
-    moreMenu.classList.toggle('open');
+    var isOpen = moreMenu.classList.contains('show');
+    if (!isOpen) {
+      var btnRect = moreBtn.getBoundingClientRect();
+      moreMenu.style.top = (btnRect.bottom + 6) + 'px';
+      moreMenu.style.right = (window.innerWidth - btnRect.right) + 'px';
+      moreMenu.style.left = 'auto';
+    }
+    moreMenu.classList.toggle('show');
     moreBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
   });
   // Close when clicking outside — replace any previous handler to avoid leaks.
@@ -961,9 +970,9 @@ function atWireHeaderMore(canvas) {
     document.removeEventListener('click', _atMoreDocHandler);
   }
   _atMoreDocHandler = function (ev) {
-    if (!moreMenu.classList.contains('open')) return;
+    if (!moreMenu.classList.contains('show')) return;
     if (!moreBtn.contains(ev.target) && !moreMenu.contains(ev.target)) {
-      moreMenu.classList.remove('open');
+      moreMenu.classList.remove('show');
       moreBtn.setAttribute('aria-expanded', 'false');
     }
   };
@@ -986,7 +995,7 @@ function atWireHeaderMore(canvas) {
           if (typeof window.globalSaveFavouriteLocation === 'function') window.globalSaveFavouriteLocation();
         } catch (_) {}
       }
-      moreMenu.classList.remove('open');
+      moreMenu.classList.remove('show');
       moreBtn.setAttribute('aria-expanded', 'false');
     });
   }
@@ -1868,7 +1877,7 @@ function atWireTodayCard(canvas) {
 // Wire the score card's "Open trip score" button → scroll to hero score ring.
 function atWireScoreCard(canvas) {
   if (!canvas) return;
-  var btn = canvas.querySelector('#ov-score-expand');
+
   if (!btn || typeof btn.getAttribute !== 'function' || btn.getAttribute('data-wired-score') !== null) return;
   btn.setAttribute('data-wired-score', '');
   btn.addEventListener('click', function () {

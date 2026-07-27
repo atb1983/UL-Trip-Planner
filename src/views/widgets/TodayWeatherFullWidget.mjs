@@ -105,7 +105,7 @@
           hh += '<div style="flex:1;min-width:48px;text-align:center;padding:6px 4px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.05));border-radius:8px;">' +
             '<div style="font-size:9px;color:var(--text-tertiary,#64748b);margin-bottom:2px;">' + (h.time || (hi + 1) + 'h') + '</div>' +
             '<div style="font-size:16px;margin-bottom:2px;">' + hIcon + '</div>' +
-            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\\'Outfit\\',sans-serif;">' + (hTemp != null ? Math.round(hTemp) + '°' : '--') + '</div>' +
+            '<div style="font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;">' + (hTemp != null ? Math.round(hTemp) + '°' : '--') + '</div>' +
           '</div>';
         }
         hourlyGrid.innerHTML = hh;
@@ -164,11 +164,11 @@
     if (!slotEl) return;
     props = props || {};
     slotEl.innerHTML =
-      '<div class="cfw-panel" style="padding:16px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">' +
+      '<div class="cfw-panel" style="padding:16px;font-family:Inter,sans-serif;color:var(--text-primary,#f8fafc);">' +
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">' +
           '<span style="font-size:22px;">\uD83C\uDF1B\uFE0F</span>' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-family:\'Outfit\',sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Current Conditions</div>' +
+            '<div style="font-family:Outfit,sans-serif;font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);">Current Conditions</div>' +
             '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:1px;" data-bind="cfw-location">\uD83D\uDCCD --</div>' +
           '</div>' +
         '</div>' +
@@ -176,7 +176,7 @@
         '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:12px;">' +
           '<span data-bind="cfw-icon" style="font-size:36px;line-height:1;flex-shrink:0;">\u2600\uFE0F</span>' +
           '<div>' +
-            '<div data-bind="cfw-temp" style="font-family:\'Outfit\',sans-serif;font-size:28px;font-weight:850;line-height:1.1;">--\u00B0</div>' +
+            '<div data-bind="cfw-temp" style="font-family:Outfit,sans-serif;font-size:28px;font-weight:850;line-height:1.1;">--\u00B0</div>' +
             '<div data-bind="cfw-desc" style="font-size:12px;color:var(--text-secondary,#94a3b8);font-weight:600;margin-top:2px;">--</div>' +
           '</div>' +
         '</div>' +
@@ -189,27 +189,27 @@
         '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px;">' +
           '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
             '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Humidity</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-humidity">--</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-humidity">--</div>' +
           '</div>' +
           '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
             '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Wind</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-wind">--</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-wind">--</div>' +
           '</div>' +
           '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
             '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">UV Index</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-uv">--</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-uv">--</div>' +
           '</div>' +
           '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
             '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Visibility</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-visibility">--</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-visibility">--</div>' +
           '</div>' +
           '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
             '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Pressure</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-pressure">--</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-pressure">--</div>' +
           '</div>' +
           '<div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:8px;text-align:center;">' +
             '<div style="font-size:8px;color:var(--text-tertiary,#64748b);font-weight:800;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Sunset</div>' +
-            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;" data-bind="cfw-sunset">--</div>' +
+            '<div style="font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:Outfit,sans-serif;" data-bind="cfw-sunset">--</div>' +
           '</div>' +
         '</div>' +
 

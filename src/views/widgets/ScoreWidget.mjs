@@ -48,8 +48,7 @@
         '<span>Base score <b>100</b></span>' +
         '<span>Deductions <b id="ov-score-ded-total" data-bind="ov-score-ded-total" style="color:#ff7675;">--</b></span>' +
       '</div>' +
-      '<div class="ov-score-window" id="ov-score-window" data-bind="ov-score-window">--</div>' +
-      '<button type="button" class="panel-open-full-btn" id="ov-score-expand"><span>🛡️ Open Trip Score</span></button>',
+      '<div class="ov-score-window" id="ov-score-window" data-bind="ov-score-window">--</div>',
       null,
       { labelledBy: 'score-title' }
     );
@@ -224,16 +223,7 @@
       badgeEl.style.border = '1px solid ' + badgeColor;
     }
 
-    // ── Wire: Open score detail button ──────────────────────────────
-    var expandBtn = slotEl.querySelector('#ov-score-expand');
-    if (expandBtn && typeof expandBtn.getAttribute === 'function' && expandBtn.getAttribute('data-wired-score') === null) {
-      expandBtn.setAttribute('data-wired-score', '');
-      expandBtn.addEventListener('click', function () {
-        try {
-          if (typeof window.globalShowPanel === 'function') window.globalShowPanel('score');
-        } catch (_) {}
-      });
-    }
+
   }
 
   function unmountScoreWidget(slotEl) {
