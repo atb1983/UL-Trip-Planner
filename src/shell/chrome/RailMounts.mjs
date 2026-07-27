@@ -155,7 +155,7 @@ const _ICON_FOR_TAB = {
   'widgets': '🧩',
   'journal': '📓',
   'conditions': '🌦️',
-  'gear-checklist': '✅',
+  'gear-checklist': '🎒',
   'active': '🗺️',
   'summary': '📊',
 };
@@ -173,7 +173,7 @@ const DEPLOYED_PINNED_TOP = [
 ];
 const DEPLOYED_TABS = [
   { id: 'briefing',        icon: '📋', label: 'Briefing'             },
-  { id: 'gear-checklist',  icon: '✅', label: 'Gearlist'            },
+  { id: 'gear-checklist',  icon: '🎒', label: 'Gear Pack'           },
   { id: 'active',          icon: '🗺️', label: 'Active'              },
   { id: 'journal',         icon: '📓', label: 'Journal'              },
   { id: 'summary',         icon: '📊', label: 'Summary'              },

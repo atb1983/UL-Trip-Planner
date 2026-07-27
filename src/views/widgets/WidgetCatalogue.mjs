@@ -98,18 +98,30 @@
     pluginId: 'lunar'
   });
 
-  WR.registerMeta('GearChecklist', {
-    label: 'Gear Checklist', icon: '✅', accent: '#059669',
-    category: 'gear', type: 'grid',
-    desc: 'Essential gear checklist with check/uncheck tracking.',
-    pluginId: 'gearInventory'
-  });
-
   WR.registerMeta('GearCloset', {
     label: 'Gear Closet', icon: '🎒', accent: '#a78bfa',
     category: 'gear', type: 'grid',
     desc: 'Your personal gear catalog and pack weight tracker.',
     pluginId: 'gearInventory'
+  });
+
+  WR.registerMeta('GearPack', {
+    label: 'Gear Pack', icon: '🎒', accent: '#06b6d4',
+    category: 'gear', type: 'grid',
+    desc: 'Weather-driven gear recommendations with MUST/AUTO badges.',
+    pluginId: 'gearInventory'
+  });
+
+  WR.registerMeta('GearWeight', {
+    label: 'Gear Weight', icon: '⚖️', accent: '#10b981',
+    category: 'gear', type: 'side',
+    desc: 'Pack weight breakdown with carry/worn/consumable comparison.'
+  });
+
+  WR.registerMeta('GearCategory', {
+    label: 'Per Category', icon: '📊', accent: '#f59e0b',
+    category: 'gear', type: 'side',
+    desc: 'Per-category packing progress bars.'
   });
 
   WR.registerMeta('MissionTips', {

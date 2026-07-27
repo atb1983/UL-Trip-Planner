@@ -335,9 +335,14 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
 // ═══════════════════════════════════════════════════════════════════════════
 // 4. globalAddNewLogicRulePrompt — prompt to add a new logic rule
 // ═══════════════════════════════════════════════════════════════════════════
-export function globalAddNewLogicRulePrompt(section, initialActivity) {
-  if (initialActivity === undefined) initialActivity = null;
-  console.log("[LOGIC TUNER] globalAddNewLogicRulePrompt called | section:", section, "| initialActivity:", initialActivity);
+export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete) {
+  if (initialActivity === undefined || typeof initialActivity === 'function') {
+    // If initialActivity is actually a function, it's the onComplete callback (v2 signature)
+    onComplete = initialActivity;
+    initialActivity = null;
+  }
+  if (onComplete !== undefined && typeof onComplete !== 'function') onComplete = null;
+  console.log("[LOGIC TUNER] globalAddNewLogicRulePrompt called | section:", section, "| initialActivity:", initialActivity, "| hasOnComplete:", !!onComplete);
   let doc = document;
   const iframe = document.querySelector('#modal-body iframe');
   if (iframe && iframe.contentDocument) {
@@ -462,6 +467,9 @@ export function globalAddNewLogicRulePrompt(section, initialActivity) {
               : (window.cachedLogicRules || (window.parent && window.parent.cachedLogicRules) || []);
             if (Array.isArray(targetCacheAdd)) targetCacheAdd.push(newGear);
             if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ New recommendation rule created!");
+            if (typeof onComplete === 'function') {
+              try { onComplete(); } catch (_) { /* best-effort callback */ }
+            }
 
             // Soft refresh calculations
             try {
