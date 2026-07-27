@@ -356,7 +356,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-lunar-phase" data-widget="LunarPhase" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="blue"></div>
       <div id="slot-gear-checklist" data-widget="GearChecklist" class="grid-span-1" data-widget-cat="gear" data-widget-tint="emerald"></div>
       <div id="slot-gear-closet" data-widget="GearCloset" class="grid-span-1" data-widget-cat="gear" data-widget-tint="purple"></div>
-      <div id="slot-insights" data-widget="Insights" class="grid-span-2" data-widget-cat="planning" data-widget-tint="cyan"></div>
+      <div id="slot-insights" data-widget="Insights" class="grid-span-1" data-widget-cat="planning" data-widget-tint="cyan"></div>
       <div id="slot-score" data-widget="Score" class="grid-span-1" data-widget-cat="planning" data-widget-tint="green"></div>
       <div id="slot-mission-tips" data-widget="MissionTips" class="grid-span-1" data-widget-cat="planning" data-widget-tint="amber"></div>
       <div id="slot-favourites-rotor" data-widget="FavouritesRotor" class="grid-span-1" data-widget-cat="discovery" data-widget-tint="cyan"></div>

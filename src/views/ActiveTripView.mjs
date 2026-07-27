@@ -2619,6 +2619,23 @@ function globalUpdateTripUI(canvas) {
 // each call (not a cached panelRegistry) to stay robust across
 // inspector re-mounts.
 function globalShowPanel(panelName) {
+  // P7.1 — Delegate to InspectorSlot for registered panels (BriefingPanel,
+  // bridge FullWidgets). This lets rail tabs (Briefing, Gearlist, etc.)
+  // mount their content in the right-side inspector rail sheet via
+  // globalRightInspector.mountPanel() when a panel is registered, while
+  // unregistered panels fall through to the legacy inline [data-panel-name]
+  // system below. ActiveTripView overrides InspectorSlot's globalShowPanel
+  // (loaded later in the include order), so without this routing the
+  // BriefingPanel would never be reached via rail tab clicks.
+  if (typeof window !== 'undefined' && window.globalRightInspector &&
+      typeof window.globalRightInspector.getPanel === 'function' &&
+      window.globalRightInspector.getPanel(panelName)) {
+    if (typeof window.globalRightInspector.mountPanel === 'function') {
+      try { window.globalRightInspector.mountPanel(panelName); } catch (_) {}
+    }
+    return;
+  }
+
   var inspector = document.querySelector('.inspector, #at-inspector-panels, [data-panel-name]');
   if (!inspector) return;
 

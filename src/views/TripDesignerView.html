@@ -71,6 +71,7 @@
     text-transform: uppercase;
     color: var(--text-secondary, #94a3b8);
     margin: 0;
+    text-align: left;
   }
   /* ── Environment preview card (.td-canvas-env-card) ─────────────── */
   .td-canvas-env-card {
@@ -229,7 +230,13 @@
     }
 
     .td-canvas-side {
-      display: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: static;
+      grid-column: 1;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.06);
     }
   }
 
@@ -263,10 +270,11 @@
     --td-shadow-card: 0 8px 32px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.04);
     --td-shadow-hover: 0 12px 30px rgba(6, 182, 212, 0.14);
 
-    /* Structural layout — flex column with 12px gap + dark bg */
+    /* Structural layout — flex column with 12px gap + dark bg + horizontal breathing room */
     display: flex;
     flex-direction: column;
     gap: 12px;
+    padding: 0 24px;
     background: var(--td-bg-dark, #0b0f19);
 
     /* Standardized active state tokens — accent tint + border + glow.
@@ -606,7 +614,7 @@
   /* ── Hero ring label (tiny, below the number) ──────────────── */
   .td-hero-ring-label {
     position: absolute;
-    bottom: 12px;
+    bottom: 2px;
     left: 50%;
     transform: translateX(-50%);
     font-family: 'Inter', system-ui, sans-serif;
@@ -616,7 +624,10 @@
     text-transform: uppercase;
     color: var(--td-text-secondary, #94a3b8);
     white-space: nowrap;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    text-shadow:
+      0 0 1px rgba(0,0,0,0.9),
+      0 0 3px rgba(0,0,0,0.7),
+      0 1px 4px rgba(0,0,0,0.5);
   }
 
   .designer-card .quick-acts {
@@ -4676,12 +4687,15 @@
     /* ── Back button (.td-qa-btn-back) ───────────────────────────── */
     /* Distinct, quieter treatment than the CTA — same .td-qa-btn chrome
      but muted so it reads as "navigate back", not "primary action". */
-    .td-qa-btn-back {
-      color: var(--td-text-secondary);
-      padding: 1px 8px;
-      font-size: 9px;
-      min-width: auto;
-    }
+  .td-qa-btn-back {
+    color: var(--td-text-secondary);
+    padding: 6px 8px;
+    font-size: 9px;
+    min-width: auto;
+    /* Negative margins counteract .canvas-head padding (4px top + 6px bottom)
+       so the button visually fills the full canvas-head height. */
+    margin: -4px 0 -6px 0;
+  }
 
     .td-qa-btn-back:hover {
       color: var(--td-text-primary);

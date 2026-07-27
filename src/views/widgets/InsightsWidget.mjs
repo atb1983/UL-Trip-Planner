@@ -46,7 +46,7 @@
       '<div class="ov-advice-list" id="ov-advice-list">' +
         '<!-- Populated by mount -->' +
       '</div>',
-      'insights-widget span-2',
+      'insights-widget span-1',
       { labelledBy: 'insights-title' }
     );
 
