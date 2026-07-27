@@ -746,21 +746,21 @@
             // rationale; in short: zero flash UX + truthful verified
             // chrome during the ~50-500ms RPC.)
 
-            if (typeof window.API?.rpc === 'function') {
-              window.cachedRpc('reverseGeocode', { lat: res.lat, lon: res.lon }, { ttl: 21600 }).then(function (rpcOut) {
-                // ── RACE GUARDS (Phase 154 PR-N) ────────────────────────────────
-                if (input.value !== __p154_snapshotValue) return;
-                if (input.dataset.lat !== __p154_snapshotLat) return;
-                if (input.dataset.lon !== __p154_snapshotLon) return;
-                if (input.dataset.validated !== 'true') return;
-                // ────────────────────────────────────────────────────────────────
+             if (typeof window.LocationCoordinator === 'object' && typeof window.LocationCoordinator.reverseGeocode === 'function') {
+               window.LocationCoordinator.reverseGeocode(res.lat, res.lon).then(function (rpcOut) {
+                 // ── RACE GUARDS (Phase 154 PR-N) ────────────────────────────────
+                 if (input.value !== __p154_snapshotValue) return;
+                 if (input.dataset.lat !== __p154_snapshotLat) return;
+                 if (input.dataset.lon !== __p154_snapshotLon) return;
+                 if (input.dataset.validated !== 'true') return;
+                 // ────────────────────────────────────────────────────────────────
 
-                // Contract: plain string (name) OR object with .name. Phase 104
-                // DashboardController flow uses the string form; WeatherCoordinator
-                // often wraps as { name: '...' }. Normalize both.
-                let friendlyName = null;
-                if (typeof rpcOut === 'string' && rpcOut.trim()) friendlyName = rpcOut.trim();
-                else if (rpcOut && typeof rpcOut === 'object' && typeof rpcOut.name === 'string' && rpcOut.name.trim()) friendlyName = rpcOut.name.trim();
+                 // Contract: plain string (name) OR object with .name. Phase 104
+                 // DashboardController flow uses the string form; WeatherCoordinator
+                 // often wraps as { name: '...' }. Normalize both.
+                 let friendlyName = null;
+                 if (typeof rpcOut === 'string' && rpcOut.trim()) friendlyName = rpcOut.trim();
+                 else if (rpcOut && typeof rpcOut === 'object' && typeof rpcOut.name === 'string' && rpcOut.name.trim()) friendlyName = rpcOut.name.trim();
 
                 if (!friendlyName || friendlyName === __p154_snapshotValue) {
                   // RPC returned the same value (or empty) — no cosmetic swap

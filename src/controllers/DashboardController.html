@@ -1727,139 +1727,91 @@ window.globalHandleLocationBadgeClick = function(event, el) {
  * Phase 104 PR-N — Geolocation request handler.
  *
  * Called by globalHandleLocationBadgeClick (via the confirm dialog
- * onAllow callback) or directly if the confirm dialog helper is
- * unavailable. Wraps navigator.geolocation.getCurrentPosition with:
- *   - Feature detection (unsupported browser toast)
- *   - 10s timeout + 60s cache (enableHighAccuracy=true so the user
- *     gets a precise GPS fix, not a coarse network triangulation)
- *   - 4 distinct error messages keyed to GeolocationPositionError.code:
- *     1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
- *   - Reverse geocoding via the existing window.cachedRpc('reverseGeocode', null, { ttl: 21600 })
- *     contract (if available) so the dashboard greeting shows the city
- *     name; falls back to a "lat, lon" formatted string if the RPC
- *     fails or returns no name (the greeting already handles null name)
- *   - Updates the badge (globalUpdateStatusBadges) + dashboard greeting
- *     (globalUpdateDashboardDynamicGreeting) on success
- *   - All user-facing strings resolved via window.globalT (i18n)
- */
-window.globalRequestHomeLocation = function() {
-  const t = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
+  * onAllow callback) or directly if the confirm dialog helper is
+  * unavailable. Wraps LocationCoordinator.captureGps() with:
+  *   - Feature detection (unsupported browser toast)
+  *   - 4 distinct error messages keyed to GeolocationPositionError.code:
+  *     1 = PERMISSION_DENIED, 2 = POSITION_UNAVAILABLE, 3 = TIMEOUT
+  *   - Reverse geocoding via LocationCoordinator.reverseGeocode()
+  *     contract (if available) so the dashboard greeting shows the city
+  *     name; falls back to a "lat, lon" formatted string if the RPC
+  *     fails or returns no name (the greeting already handles null name)
+  *   - Updates the badge (globalUpdateStatusBadges) + dashboard greeting
+  *     (globalUpdateDashboardDynamicGreeting) on success
+  *   - All user-facing strings resolved via window.globalT (i18n)
+  */
+ window.globalRequestHomeLocation = function() {
+   const t = typeof window.globalT === 'function' ? window.globalT : (k, fb) => fb || k;
 
-  // Feature detection — geolocation API is HTTPS-only in modern browsers
-  // AND may be stripped from non-secure contexts. Show a toast instead
-  // of throwing a TypeError.
-  if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-    if (typeof globalShowToast === 'function') {
-      globalShowToast(t('dashboard.location.toast.supported', 'Geolocation is not supported in this browser.'), 'error');
-    }
-    return;
-  }
+   if (!navigator || !navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+     if (typeof globalShowToast === 'function') {
+       globalShowToast(t('dashboard.location.toast.supported', 'Geolocation is not supported in this browser.'), 'error');
+     }
+     return;
+   }
 
-  // In-flight indicator: brief "requesting" toast so the user knows the
-  // browser prompt is coming (the browser prompt itself can take 1-3s
-  // to appear on some platforms, which feels like a hang without this).
-  if (typeof globalShowToast === 'function') {
-    globalShowToast(t('dashboard.location.toast.requesting', 'Requesting GPS location…'), 'ready');
-  }
+   if (typeof globalShowToast === 'function') {
+     globalShowToast(t('dashboard.location.toast.requesting', 'Requesting GPS location…'), 'ready');
+   }
 
-  navigator.geolocation.getCurrentPosition(
-    // Success callback
-    function(pos) {
-      const lat = pos.coords.latitude;
-      const lon = pos.coords.longitude;
-      // Persist coords first so the badge update lands even if reverse
-      // geocoding fails. The badge check looks at user_location_coords
-      // only, so saving coords alone flips the badge to blue.
-      window.globalLocationStore.setHomeLocation({ lat: lat, lon: lon });
+   if (typeof window.LocationCoordinator === 'object' && typeof window.LocationCoordinator.captureGps === 'function') {
+     window.LocationCoordinator.captureGps({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 })
+       .then(function (gps) {
+         const lat = gps.lat;
+         const lon = gps.lon;
+         window.globalLocationStore.setHomeLocation({ lat: lat, lon: lon });
 
-      // finishSave: shared post-save UI refresh (badge + greeting + toast)
-      // so the RPC success and failure paths both trigger the same UI
-      // updates without duplicating the code. The `name` parameter is
-      // only set when the reverse-geocoding RPC returned a real name;
-      // null means "don't touch user_location_name" (preserves any
-      // previously-saved nice city name, avoids showing raw coords in
-      // the dashboard greeting).
-      const finishSave = function(name) {
-        if (name) window.globalLocationStore.setHomeLocation({ lat: lat, lon: lon }, name);
-        if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
-        if (typeof globalUpdateDashboardDynamicGreeting === 'function') globalUpdateDashboardDynamicGreeting();
-        if (typeof globalShowToast === 'function') {
-          const successBase = t('dashboard.location.toast.success', 'Home location saved successfully.');
-          // Phase 132 PR-N2: Pro users get lat/lon appended to the
-          // success toast for debugging visibility (their tier unlocks
-          // advanced features that depend on precise coords, e.g.
-          // AstroEventsDialog's NASA config-key distance-fallback and
-          // the lunar-phase illuminance calculator). Plain-text "lat,
-          // lon" with 4-decimal precision matches the
-          // `globalParseLocationInput` / `user_location_coords` round-to-4
-          // contract so the displayed coords round-trip cleanly when
-          // copied back into the location input. Non-Pro users see the
-          // simple "saved successfully" message — terse by design so a
-          // one-tap GPS lookup doesn't leak geo data via a screenshot.
-          const isPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
-          const toastMsg = isPro
-            ? successBase + ' (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')'
-            : successBase;
-          globalShowToast(toastMsg, 'success');
-        }
-      };
+         const finishSave = function (name) {
+           window.globalLocationStore.setHomeLocation({ lat: lat, lon: lon }, name || null);
+           if (typeof globalUpdateStatusBadges === 'function') globalUpdateStatusBadges();
+           if (typeof globalUpdateDashboardDynamicGreeting === 'function') globalUpdateDashboardDynamicGreeting();
+           if (typeof globalShowToast === 'function') {
+             const successBase = t('dashboard.location.toast.success', 'Home location saved successfully.');
+             const isPro = (typeof window.globalGetUserTier === 'function') && window.globalGetUserTier() === 'pro';
+             const toastMsg = isPro
+               ? successBase + ' (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')'
+               : successBase;
+             globalShowToast(toastMsg, 'success');
+             if (typeof window.globalSaveLocationToStorageV2 === 'function') {
+               try { window.globalSaveLocationToStorageV2(''); } catch (_) {}
+             }
+           }
+         };
 
-      // Try reverse geocoding via the existing RPC contract (used by
-      // src/views/DialogSavedLocation.html for the same purpose). If the RPC
-      // isn't available or fails, leave user_location_name UNCHANGED
-      // (don't overwrite a previously-saved nice city name with raw
-      // coordinates). Phase 104 PR-N code-reviewer finding: the previous
-      // fallback saved "lat, lon" as the name, which the dashboard
-      // greeting splits on comma and displays as the city name — so
-      // users with a failed RPC saw "Good Morning, Pathfinder near
-      // 37.7749" in the title. The greeting already handles null name
-      // (just doesn't include the location), so leaving it unchanged
-      // is the correct fallback behaviour.
-      if (window.API && typeof window.API.rpc === 'function') {
-        console.log('[REVGEO-CLIENT] calling API.rpc reverseGeocode with lat=' + lat.toFixed(4) + ' lon=' + lon.toFixed(4));
-        window.cachedRpc('reverseGeocode', { lat: lat, lon: lon }, { ttl: 21600 })
-          .then(function(res) {
-            console.log('[REVGEO-CLIENT] RPC resolved, res type=' + typeof res + ', res.name=' + (res && res.name ? res.name : 'MISSING') + ', full res=' + JSON.stringify(res).substring(0, 200));
-            const name = (res && typeof res === 'object' && res.name) ? res.name : (typeof res === 'string' ? res : null);
-            // Only overwrite user_location_name when the RPC returned a
-            // real name. On failure, leave the previous value (or null)
-            // intact so the dashboard greeting doesn't show raw coords.
-            finishSave(name);
-          })
-          .catch(function(err) {
-            console.error('[REVGEO-CLIENT] RPC failed:', err && err.message ? err.message : err);
-            // RPC failed: don't touch user_location_name.
-            finishSave(null);
-          });
-      } else {
-        // No RPC available: don't touch user_location_name.
-        finishSave(null);
-      }
-    },
-    // Error callback
-    function(err) {
-      let msg;
-      if (err && err.code === 1) {
-        msg = t('dashboard.location.toast.errDenied', 'Location permission denied. Enable it in your browser settings.');
-      } else if (err && err.code === 2) {
-        msg = t('dashboard.location.toast.errUnavail', 'Location unavailable. Try again outdoors.');
-      } else if (err && err.code === 3) {
-        msg = t('dashboard.location.toast.errTimeout', 'Location request timed out. Try again.');
-      } else {
-        msg = t('dashboard.location.toast.errGeneral', "Couldn't get your location.");
-      }
-      if (typeof globalShowToast === 'function') {
-        globalShowToast(msg, 'error');
-      }
-    },
-    // Options: high accuracy (GPS, not network triangulation) + 10s timeout
-    // + 60s cache so repeated clicks within a minute don't re-prompt
-    // the browser for permission. enableHighAccuracy=true costs more
-    // battery but gives a precise fix (important for the daylight/sun
-    // calculations that the home location drives).
-    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-  );
-};
+         if (typeof window.LocationCoordinator === 'object' && typeof window.LocationCoordinator.reverseGeocode === 'function') {
+           window.LocationCoordinator.reverseGeocode(lat, lon).then(function (rpcOut) {
+             const name = (rpcOut && typeof rpcOut === 'object' && typeof rpcOut.name === 'string' && rpcOut.name.trim())
+               ? rpcOut.name.trim() : null;
+             finishSave(name);
+           }).catch(function () {
+             finishSave(null);
+           });
+         } else {
+           finishSave(null);
+         }
+       })
+       .catch(function (err) {
+         let msg;
+         if (err && err.message && err.message.indexOf('denied') !== -1) {
+           msg = t('dashboard.location.toast.errDenied', 'Location permission denied. Enable it in your browser settings.');
+         } else if (err && err.message && err.message.indexOf('unavailable') !== -1) {
+           msg = t('dashboard.location.toast.errUnavail', 'Location unavailable. Try again outdoors.');
+         } else if (err && err.message && err.message.indexOf('timed out') !== -1) {
+           msg = t('dashboard.location.toast.errTimeout', 'Location request timed out. Try again.');
+         } else {
+           msg = t('dashboard.location.toast.errGeneral', "Couldn't get your location.");
+         }
+         if (typeof globalShowToast === 'function') {
+           globalShowToast(msg, 'error');
+         }
+       });
+   } else {
+     // Fallback if LocationCoordinator is not yet available
+     if (typeof globalShowToast === 'function') {
+       globalShowToast(t('dashboard.location.toast.supported', 'Location services are unavailable.'), 'error');
+     }
+   }
+ };
 
 window.globalRefreshDashboardExtras = globalRefreshDashboardExtras;
 

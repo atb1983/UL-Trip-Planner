@@ -56,20 +56,24 @@ function atSaveConfirmState() {
   } catch (_) {}
 }
 
-// ── AT-2: Hero banner (mockup-aligned from proposal/active_trip_layout_mockup.html) ──
-// Three-row hero: identity (Row A), roadmap + score (Row B), info pills + weather (Row C).
+// ── AT-2: Hero banner (Option A — compact, ~132px) ──────────────────
+// Three compact rows: identity+weather+score (Row 1), info pills (Row 2),
+// flat roadmap chips icon+label+badge (Row 3). No card body, no CTA buttons.
 var AT_HERO_TEMPLATE = `
 <section class="at-hero" id="at-hero" aria-label="Trip overview">
-  <!-- Row A: Trip identity -->
-  <div class="hero-row-a">
-    <div class="hero-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
-    <div class="hero-title-block">
-      <h1 class="hero-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h1>
-      <div class="hero-sub" data-bind="at-trip-sub">📍 Loading trip state…</div>
+  <!-- Row 1: Icon + Title + Weather pill + Chips + Score ring + Menu -->
+  <div class="ha-row1">
+    <div class="ha-icon" aria-hidden="true" data-bind="at-ov-icon">🏔️</div>
+    <h2 class="ha-title" id="at-trip-title" data-bind="at-trip-title">Trip Active</h2>
+    <div class="ha-spacer"></div>
+    <div class="ha-wx" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing">
+      <span aria-hidden="true" data-bind="at-header-wx-icon">☀️</span>
+      <span class="ha-wx-temp"><span data-bind="at-header-wx-temp">--</span>°</span>
     </div>
-    <div class="hero-chips">
-      <span class="pill live"><span class="dot"></span> Live</span>
-      <span class="pill" data-bind="at-hero-chip-day">⏱ Day --</span>
+    <span class="ha-badge live"><span class="dot"></span> Live</span>
+    <span class="ha-badge" data-bind="at-hero-chip-day">⏱ Day --</span>
+    <div class="ha-score" id="at-ov-score" style="--pct:0;--color:#06b6d4" role="img" aria-label="Trip score 0 of 100">
+      <span class="ha-score-val" data-bind="at-ov-score-value">--</span>
     </div>
     <div class="at-trip-more">
       <button type="button" class="at-trip-more-btn" id="at-trip-more-btn" aria-haspopup="true" aria-expanded="false" aria-label="Share or export this trip">⋯</button>
@@ -79,95 +83,46 @@ var AT_HERO_TEMPLATE = `
       </div>
     </div>
   </div>
-  <!-- Row B: Roadmap + Score -->
-  <div class="hero-row-b">
-    <!-- ROADMAP -->
-    <div class="roadmap" id="at-rm-stepper">
-      <div class="rm-step" id="rm-step-weather" data-rm-step="weather">
-        <div class="rm-step-header">
-          <span class="rm-step-icon">🌤️</span>
-          <span class="rm-step-label">Check Weather</span>
-          <span class="rm-step-badge" data-bind="rm-step-badge-weather">--</span>
-        </div>
-        <div class="rm-step-body">
-          <div class="rm-step-info" data-bind="rm-step-info-weather">--</div>
-          <button class="rm-step-btn" id="rm-btn-weather" type="button" data-rm-action="weather">--</button>
-        </div>
-      </div>
-      <div class="rm-arrow" id="rm-arrow-1">▶</div>
-      <div class="rm-step" id="rm-step-gear" data-rm-step="gear">
-        <div class="rm-step-header">
-          <span class="rm-step-icon">🎒</span>
-          <span class="rm-step-label">Pack Gear</span>
-          <span class="rm-step-badge" data-bind="rm-step-badge-gear">--</span>
-        </div>
-        <div class="rm-step-body">
-          <div class="rm-step-info" data-bind="rm-step-info-gear">--</div>
-          <button class="rm-step-btn" id="rm-btn-gear" type="button" data-rm-action="gear">--</button>
-        </div>
-      </div>
-      <div class="rm-arrow" id="rm-arrow-2">▶</div>
-      <div class="rm-step" id="rm-step-start" data-rm-step="start">
-        <div class="rm-step-header">
-          <span class="rm-step-icon">🚀</span>
-          <span class="rm-step-label">Depart</span>
-          <span class="rm-step-badge" data-bind="rm-step-badge-start">--</span>
-        </div>
-        <div class="rm-step-body">
-          <div class="rm-step-info" data-bind="rm-step-info-start">--</div>
-          <button class="rm-step-btn" id="rm-btn-start" type="button" data-rm-action="start">--</button>
-        </div>
-      </div>
-      <div class="rm-arrow" id="rm-arrow-3">▶</div>
-      <div class="rm-step" id="rm-step-trail" data-rm-step="trail">
-        <div class="rm-step-header">
-          <span class="rm-step-icon">🥾</span>
-          <span class="rm-step-label">On Trail</span>
-          <span class="rm-step-badge" data-bind="rm-step-badge-trail">--</span>
-        </div>
-        <div class="rm-step-body">
-          <div class="rm-step-info" data-bind="rm-step-info-trail">--</div>
-          <button class="rm-step-btn" id="rm-btn-trail" type="button" data-rm-action="trail" disabled>🔒 Locked</button>
-        </div>
-      </div>
-      <div class="rm-arrow" id="rm-arrow-4">▶</div>
-      <div class="rm-step" id="rm-step-summary" data-rm-step="summary">
-        <div class="rm-step-header">
-          <span class="rm-step-icon">📊</span>
-          <span class="rm-step-label">Summary</span>
-          <span class="rm-step-badge" data-bind="rm-step-badge-summary">--</span>
-        </div>
-        <div class="rm-step-body">
-          <div class="rm-step-info" data-bind="rm-step-info-summary">--</div>
-          <button class="rm-step-btn" id="rm-btn-summary" type="button" data-rm-action="summary" disabled>🔒 Locked</button>
-        </div>
-      </div>
-    </div>
-    <!-- SCORE -->
-    <div class="score-block" id="at-score-block">
-      <div class="score-ring" id="at-ov-score" style="--pct:0;--color:#06b6d4" role="img" aria-label="Trip score 0 of 100">
-        <div class="score-val" data-bind="at-ov-score-value">--</div>
-      </div>
-      <div>
-        <div class="score-label">Score</div>
-        <span class="score-trend" data-bind="at-ov-score-trend">--</span>
-      </div>
-    </div>
+  <!-- Row 2: Compact subtitle pills (location · distance · elevation · duration) -->
+  <div class="ha-row2">
+    <span class="ha-sm"><span class="ico">📍</span><span class="vl" data-bind="at-hero-sub">Loading trip state…</span></span>
+    <span class="ha-sep">·</span>
+    <span class="ha-sm"><span class="ico">📏</span><span class="vl" data-bind="at-hero-distance">--</span> km</span>
+    <span class="ha-sep">·</span>
+    <span class="ha-sm"><span class="ico">⛰️</span><span class="vl" data-bind="at-hero-elevation">--</span></span>
+    <span class="ha-sep">·</span>
+    <span class="ha-sm"><span class="ico">⏳</span><span class="vl" data-bind="at-hero-duration">--</span></span>
   </div>
-  <!-- Row C: Info pills + weather -->
-  <div class="hero-row-c">
-    <span class="info-pill"><span class="ico">📏</span> <span class="vl" data-bind="at-hero-distance">--</span> km</span>
-    <span class="info-pill-sep"></span>
-    <span class="info-pill"><span class="ico">⛰️</span> <span class="vl" data-bind="at-hero-elevation">--</span></span>
-    <span class="info-pill-sep"></span>
-    <span class="info-pill"><span class="ico">⏳</span> <span class="vl" data-bind="at-hero-duration">--</span></span>
-    <span class="info-pill-sep"></span>
-    <span class="info-pill" data-bind="at-hero-extra">--</span>
-    <div class="hero-weather" id="at-hero-weather" role="button" tabindex="0" aria-label="Open weather briefing" style="margin-left:auto;">
-      <span class="wx-ico" aria-hidden="true" data-bind="at-header-wx-icon">☀️</span>
-      <span class="wx-temp"><span data-bind="at-header-wx-temp">--</span>°</span>
-      <span style="font-weight:400;color:#64748b;font-size:10px;" data-bind="at-header-wx-lo">/ --</span>
-      <span style="font-weight:400;color:#64748b;font-size:9px;" data-bind="at-header-wx-desc">· --</span>
+  <!-- Row 3: Flat roadmap chips (icon + label + badge, no card body) -->
+  <div class="ha-roadmap" id="at-rm-stepper">
+    <div class="ha-step" id="rm-step-weather" data-rm-step="weather">
+      <span class="ha-si">🌤️</span>
+      <span class="ha-sl">Weather</span>
+      <span class="ha-sb" data-bind="rm-step-badge-weather">--</span>
+    </div>
+    <span class="ha-arw">▶</span>
+    <div class="ha-step" id="rm-step-gear" data-rm-step="gear">
+      <span class="ha-si">🎒</span>
+      <span class="ha-sl">Gear</span>
+      <span class="ha-sb" data-bind="rm-step-badge-gear">--</span>
+    </div>
+    <span class="ha-arw">▶</span>
+    <div class="ha-step" id="rm-step-start" data-rm-step="start">
+      <span class="ha-si">🚀</span>
+      <span class="ha-sl">Depart</span>
+      <span class="ha-sb" data-bind="rm-step-badge-start">--</span>
+    </div>
+    <span class="ha-arw">▶</span>
+    <div class="ha-step" id="rm-step-trail" data-rm-step="trail">
+      <span class="ha-si">🥾</span>
+      <span class="ha-sl">Trail</span>
+      <span class="ha-sb" data-bind="rm-step-badge-trail">--</span>
+    </div>
+    <span class="ha-arw">▶</span>
+    <div class="ha-step" id="rm-step-summary" data-rm-step="summary">
+      <span class="ha-si">📊</span>
+      <span class="ha-sl">Summary</span>
+      <span class="ha-sb" data-bind="rm-step-badge-summary">--</span>
     </div>
   </div>
 </section>
@@ -193,7 +148,7 @@ var AT_BRIEFING_TEMPLATE = '<div class="at-briefing-grid" id="at-briefing-grid">
 // below references window.*FullTemplate globals.
 
 // Combined inspector content — panels only (rail moved to shell rail).
-var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.GearChecklistFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.GearFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + '</div>';
+var AT_INSPECTOR_TEMPLATE = '<div class="at-inspector-panels" id="at-inspector-panels">' + (window.JournalFullTemplate || '') + (window.WeatherFullTemplate || '') + (window.TodayWeatherFullTemplate || '') + (window.GearChecklistFullTemplate || '') + (window.GearPackFullTemplate || '') + (window.ActiveTripFullTemplate || '') + (window.SummaryFullTemplate || '') + (window.InsightsFullTemplate || '') + (window.TodayFullTemplate || '') + (window.ScoreFullTemplate || '') + (window.CelestialFullTemplate || '') + (window.TimerFullTemplate || '') + (window.HydrationFullTemplate || '') + (window.GearFullTemplate || '') + (window.MapFullTemplate || '') + (window.DebriefFullTemplate || '') + (window.PitchFullTemplate || '') + '</div>';
 
 // AT_OVERVIEW_TEMPLATE REMOVED — merged into AT_HERO_TEMPLATE above.
 
@@ -547,14 +502,6 @@ function atHydrateOverview(canvas, draft) {
   var activityIcons = { walk: '🚶', hike: '🏔️', run: '🏃', cycle: '🚴' };
   var ovIcon = (draft.activity && activityIcons[draft.activity]) ? activityIcons[draft.activity] : '🏔️';
   atSetBind(canvas, 'at-ov-icon', ovIcon);
-  // Badge: dynamic trip state (AT-3 — derived from deployment status).
-  var tripState = atDeriveTripState();
-  var badge = atTripStateBadge(tripState);
-  atSetBind(canvas, 'at-ov-badge', badge.text);
-  var badgeEl = canvas.querySelector('[data-bind="at-ov-badge"]');
-  if (badgeEl) {
-    badgeEl.className = 'ov-badge' + (badge.className ? ' ' + badge.className : '') + ' ' + (tripState === 'active' ? 'success' : 'accent');
-  }
   // Score: live weather-driven (AT-4 followup: WPS integration).
   var score = atComputeWeatherScore(draft);
   atSetBind(canvas, 'at-ov-score-value', score);
@@ -1065,24 +1012,18 @@ function atHydrateStepper(canvas) {
   var gearDone = cs && cs.packedComplete;
 
   var steps = [
-    { key: 'weather', badge: wxConfirmed ? '✓ Done' : 'Pending', info: 'Clear skies', btnTxt: wxConfirmed ? '✓ Complete' : 'Review', cls: wxConfirmed ? 'done' : (state === 'pre-deploy' ? 'active' : ''), disabled: wxConfirmed },
-    { key: 'gear',    badge: gearDone ? '✓ Done' : (state === 'active' ? 'Packed' : 'Pending'), info: gearDone ? 'All packed' : '14 items', btnTxt: gearDone ? '✓ Complete' : 'Pack', cls: gearDone ? 'done' : (wxConfirmed && state === 'pre-deploy' ? 'active' : (state === 'active' ? 'done' : '')), disabled: gearDone },
-    { key: 'start',   badge: state === 'active' ? 'Started' : (wxConfirmed && gearDone ? 'Ready' : 'Locked'), info: state === 'active' ? 'On trail' : (wxConfirmed && gearDone ? 'Ready to go' : 'Complete prep first'), btnTxt: state === 'active' ? '▶ Start Mission' : (wxConfirmed && gearDone ? '▶ Start Mission' : '🔒 Locked'), cls: state === 'active' ? 'done' : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : 'locked'), disabled: !(wxConfirmed && gearDone) },
-    { key: 'trail',   badge: state === 'active' ? 'Active' : (state === 'complete' ? 'Done' : 'Locked'), info: state === 'active' ? '14km · +680m' : (state === 'complete' ? 'Returned safe' : 'Not started'), btnTxt: state === 'active' ? '▶ Track Progress' : '🔒 Locked', cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked'), disabled: state !== 'active' },
-    { key: 'summary', badge: state === 'complete' ? 'Ready' : 'Locked', info: state === 'complete' ? 'Results & debrief' : 'Complete the trip', btnTxt: state === 'complete' ? '▶ View Summary' : '🔒 Locked', cls: state === 'complete' ? 'active' : 'locked', disabled: state !== 'complete' }
+    { key: 'weather', badge: wxConfirmed ? '✓' : '--', cls: wxConfirmed ? 'done' : (state === 'pre-deploy' ? 'active' : '') },
+    { key: 'gear',    badge: gearDone ? '✓' : (state === 'active' ? 'Packed' : '--'), cls: gearDone ? 'done' : (wxConfirmed && state === 'pre-deploy' ? 'active' : (state === 'active' ? 'done' : '')) },
+    { key: 'start',   badge: state === 'active' ? '✓' : (wxConfirmed && gearDone ? 'Ready' : '🔒'), cls: state === 'active' ? 'done' : (wxConfirmed && gearDone && state === 'pre-deploy' ? 'active' : 'locked') },
+    { key: 'trail',   badge: state === 'active' ? 'Active' : (state === 'complete' ? '✓' : '🔒'), cls: state === 'active' ? 'active' : (state === 'complete' ? 'done' : 'locked') },
+    { key: 'summary', badge: state === 'complete' ? '✓' : '🔒', cls: state === 'complete' ? 'active' : 'locked' }
   ];
   for (var i = 0; i < steps.length; i++) {
     var s = steps[i];
-    var rm = canvas.querySelector('.rm-step[data-rm-step="' + s.key + '"]');
+    var rm = canvas.querySelector('.ha-step[data-rm-step="' + s.key + '"]');
     if (rm) {
-      rm.className = 'rm-step' + (s.cls ? ' ' + s.cls : '');
+      rm.className = 'ha-step' + (s.cls ? ' ' + s.cls : '');
       atSetBind(canvas, 'rm-step-badge-' + s.key, s.badge);
-      atSetBind(canvas, 'rm-step-info-' + s.key, s.info);
-      var btn = rm.querySelector('.rm-step-btn');
-      if (btn) {
-        btn.textContent = s.btnTxt;
-        if (s.disabled) { btn.setAttribute('disabled', 'disabled'); } else { btn.removeAttribute('disabled'); }
-      }
     }
   }
 }
@@ -1093,9 +1034,9 @@ function atWireStepper(canvas) {
   var stepper = canvas.querySelector('#at-rm-stepper');
   if (!stepper || stepper.getAttribute('data-wired-stepper') !== null) return;
   stepper.setAttribute('data-wired-stepper', '');
-  // Delegate click on rm-step (not on the btn, since btn may be disabled)
+  // Delegate click on ha-step chip
   stepper.addEventListener('click', function (ev) {
-    var rm = ev.target.closest('.rm-step[data-rm-step]');
+    var rm = ev.target.closest('.ha-step[data-rm-step]');
     if (!rm) return;
     var step = rm.getAttribute('data-rm-step');
     try {
@@ -2231,11 +2172,7 @@ function atHydrateHeaderFromDraft(canvas) {
     if (raw) draft = JSON.parse(raw);
   } catch (_) {}
   const titleEl = canvas.querySelector('[data-bind="at-trip-title"]');
-  const subEl = canvas.querySelector('[data-bind="at-trip-sub"]');
-  const activityEl = canvas.querySelector('[data-bind="at-strip-activity"]');
-  const durationEl = canvas.querySelector('[data-bind="at-strip-duration"]');
-  const forecastEl = canvas.querySelector('[data-bind="at-strip-forecast"]');
-  const statusEl = canvas.querySelector('[data-bind="at-strip-status"]');
+  const subEl = canvas.querySelector('[data-bind="at-hero-sub"]');
   if (draft && draft.origin) {
     if (titleEl) titleEl.textContent = (draft.destination
       ? (draft.origin + ' → ' + draft.destination)
@@ -2255,55 +2192,15 @@ function atHydrateHeaderFromDraft(canvas) {
       if (draft.intensity) pieces.push('⚡ ' + draft.intensity);
       subEl.textContent = pieces.join('  ·  ') || 'Trip deployed · awaiting Day 0';
     }
-    if (activityEl) activityEl.textContent = draft.activity || '—';
-    if (durationEl) durationEl.textContent = (typeof draft.durationDays === 'number')
-      ? draft.durationDays + 'd' : '—';
-    if (forecastEl) forecastEl.textContent = draft.forecastSource === 'live'
-      ? 'Live' : (draft.forecastSource === 'mock' ? 'Mock' : '—');
-    if (statusEl) statusEl.textContent = 'Tracker online';
-    // ── New: Route pills (origin → destination) ───────────────────
-    atSetBind(canvas, 'at-header-origin', atFormatLocation(draft.origin, 'Origin'));
-    if (draft.destination) {
-      atSetBind(canvas, 'at-header-dest', atFormatLocation(draft.destination, ''));
-    }
-    // ── New: Header weather block ──────────────────────────────────
+    // ── Header weather block ────────────────────────────────────────
     var intensity = draft.intensity || 'mod';
     var temp = atDeriveTemp(intensity);
-    var loTemp = temp - 8;
-    var wind = (draft.forecastSource === 'mock') ? 18 : 32;
-    var rain = (draft.forecastSource === 'mock') ? 10 : 30;
     var wxIcons = { low: '☀️', mod: '⛅', high: '🌬️' };
     atSetBind(canvas, 'at-header-wx-icon', wxIcons[intensity] || '⛅');
     atSetBind(canvas, 'at-header-wx-temp', temp);
-    atSetBind(canvas, 'at-header-wx-lo', ' / ' + loTemp + '\u00B0C');
-    atSetBind(canvas, 'at-header-wx-desc', 'Wind ' + wind + ' km/h \u00B7 ' + rain + '% rain');
-    atSetBind(canvas, 'at-header-wx-wind', '\uD83D\uDCA8 ' + wind + ' km/h');
-    atSetBind(canvas, 'at-header-wx-rain', '\uD83C\uDF27 ' + rain + '%');
-  // ── Trip state badge (AT-3: dynamic from deployment status) ────
-  var stateBadge = canvas.querySelector('[data-bind="at-trip-state-badge"]');
-  if (stateBadge) {
-    var hdrState = atDeriveTripState();
-    var hdrBadge = atTripStateBadge(hdrState);
-    stateBadge.textContent = hdrBadge.text;
-    stateBadge.className = 'at-trip-state-badge' + (hdrBadge.className ? ' ' + hdrBadge.className : '');
-  }
-    // ── Progress bar (derived from trip state) ─────────────────────
-    var progState = atDeriveTripState();
-    var progPct = progState === 'complete' ? '100%' : (progState === 'active' ? '65%' : '25%');
-    atSetBind(canvas, 'at-strip-progress', progPct);
-    var progBar = canvas.querySelector('#at-header-progress-bar');
-    if (progBar && progBar.style) {
-      progBar.style.width = progPct;
-    }
-    var progA11y = canvas.querySelector('#at-header-progress');
-    if (progA11y && typeof progA11y.setAttribute === 'function') {
-      var progNum = parseInt(progPct, 10) || 0;
-      progA11y.setAttribute('aria-valuenow', String(progNum));
-    }
   } else {
     if (titleEl) titleEl.textContent = 'Trip Active';
     if (subEl) subEl.textContent = 'Awaiting trip draft · create one from the Trip Designer.';
-    if (statusEl) statusEl.textContent = 'No draft';
   }
 }
 
@@ -2723,8 +2620,10 @@ var AT_SIDE_ICONS = {
 // Deployed rail tab IDs that route to a window mount function instead of a
 // registered panel object. Maps tab ID to the mount function name on window.
 var AT_RAIL_MOUNT_FNS = {
-  'gear-checklist': 'mountGearChecklistFull',
-  'journal': 'mountJournalFull'
+  'gear-checklist': 'mountGearPackFull',
+  'journal': 'mountJournalFull',
+  'active': 'mountActiveTripFull',
+  'summary': 'mountSummaryFull'
 };
 
 function atRoutePanelToSideInspector(panelName) {
