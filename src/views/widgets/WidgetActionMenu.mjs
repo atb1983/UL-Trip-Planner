@@ -395,25 +395,17 @@
       document.head.appendChild(wamStyleEl);
     }
 
-    // Inject trigger button inside .w-h (widget header), at the flex end.
-    // Falls back to slot-level if no .w-h found (defensive).
-    var headerEl = slotEl.querySelector('.widget .w-h') || slotEl.querySelector('.w-h');
-    if (headerEl) {
-      // Position .w-h as relative container so the dropdown menu positions below it.
-      // Add right padding so .w-meta (margin-left:auto) doesn't overlap the trigger.
-      headerEl.style.position = 'relative';
-      headerEl.style.paddingRight = '28px';
-      headerEl.insertAdjacentHTML('beforeend', TRIGGER_HTML);
-      triggerEl = headerEl.querySelector('.' + MENU_TRIGGER_CLASS);
-      // Inject dropdown menu into .w-h so top:100% = below header row.
-      headerEl.insertAdjacentHTML('beforeend', menuHTML);
-      menuEl = headerEl.querySelector('.' + MENU_CLASS);
-    } else {
+    // Inject trigger button and dropdown menu as direct children of .widget (the card).
+    // This places the ⋯ trigger at the top-right corner of the card, not inside the header.
+    var widgetEl = slotEl.querySelector('.widget');
+    if (widgetEl) {
       slotEl.style.position = 'relative';
       slotEl.insertAdjacentHTML('afterbegin', TRIGGER_HTML);
       triggerEl = slotEl.querySelector('.' + MENU_TRIGGER_CLASS);
       slotEl.insertAdjacentHTML('beforeend', menuHTML);
       menuEl = slotEl.querySelector('.' + MENU_CLASS);
+    } else {
+      return false;
     }
 
     if (!triggerEl || !menuEl) return false;
