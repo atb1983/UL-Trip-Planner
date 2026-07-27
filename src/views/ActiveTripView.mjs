@@ -228,10 +228,7 @@ var AT_FOCUS_GRID_TEMPLATE = `
 var AT_CANVAS_TEMPLATE = AT_HERO_TEMPLATE +
   '<div class="at-canvas-grid" id="at-canvas-grid">' +
     '<div class="at-canvas-main" id="at-canvas-main">' +
-      '<div class="at-canvas-head" id="at-canvas-head">' +
-        '<h2 class="at-canvas-title">Trip Briefing</h2>' +
-        '<span class="at-canvas-count" id="at-briefing-count" data-bind="at-briefing-count">--</span>' +
-      '</div>' +
+
       '<div class="at-card-grid" id="at-card-grid">' +
         AT_FOCUS_GRID_TEMPLATE +
       '</div>' +
@@ -2155,11 +2152,11 @@ function globalActiveTripOnModeChange(mode) {
   }
   // AT-31/32: Sync all UI from confirm state.
   globalUpdateTripUI(canvas);
-  // Open the inspector with the rail navigation + panels.
+  // Set inspector content so it's ready when user clicks to open, but
+  // don't auto-open — user opens panels from sidebar or roadmap buttons.
   if (window.globalRightInspector) {
     try {
       window.globalRightInspector.setContent(AT_INSPECTOR_TEMPLATE);
-      window.globalRightInspector.open();
     } catch (e) {}
   }
   // Mount Full widgets (journal + inspector panels)
