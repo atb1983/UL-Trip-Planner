@@ -279,9 +279,26 @@
      instead of flex-stretching to fill space. This keeps each tab
      compact and the scrollbar only appears when tabs exceed the
      available height. */
+  #shell-rail .rail-tablist-scroll {
+    gap: 6px !important;
+  }
   #shell-rail .rail-tablist-scroll > li {
     flex: 0 0 auto !important;
     max-height: none !important;
+  }
+
+  /* Icon sizing — consistent 28×28px container for all emoji icons.
+     Emojis have different natural proportions (e.g. 📊 vs 🌤️ vs 🎒)
+     so a fixed-size flex wrapper ensures every icon renders at the
+     same visual size regardless of the glyph's natural aspect ratio.
+     Applied to the bare <span aria-hidden="true"> inside each rail-tab. */
+  #shell-rail .rail-tab [aria-hidden="true"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 28px !important;
+    height: 28px !important;
+    flex-shrink: 0 !important;
   }
 
   /* Bottom-pinned group (Preferences + separator) — stays at the rail

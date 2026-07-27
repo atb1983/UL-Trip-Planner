@@ -6,7 +6,7 @@
  *   1. The WelcomeHero block from proposal/dashboard_mockup.html
  *      (time-of-day greeting + sub-quote + 5 meta chips + 3 actions).
  *   2. A responsive widget grid containing:
- *      - ConditionsWidget    (live weather preview + empty state)
+ *      - TodayWeatherWidget    (live weather preview + empty state)
  *      - LastAdventureWidget (most recent trip card + empty state)
  *      - InspirationWidget   (curated featured gradient card)
  *      - LifetimeStatsWidget (4 stat rows: distance/elevation/longest/weight)
@@ -37,7 +37,7 @@
  *   - Auto-registers itself with globalShellRegistry at module init.
  *
  * Tests: src/views/DashboardView.tests.js
- *         src/views/widgets/{ConditionsWidget,LastAdventureWidget,
+ *         src/views/widgets/{TodayWeatherWidget,LastAdventureWidget,
  *                            InspirationWidget,LifetimeStatsWidget,TripHistoryWidget,
  *                            TipsWidget,SponsorWidget,TripPrepWidget,TripQuickWidget}.tests.js
  */
@@ -325,7 +325,7 @@ var WIDGET_GRID_TEMPLATE = `
       <span class="dw-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="dashboard-widget-grid" id="dw-focus-grid">
-      <div id="slot-conditions" data-widget="Conditions" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
+      <div id="slot-todayweather" data-widget="TodayWeather" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-forecast" data-widget="Forecast" class="grid-span-2" data-widget-cat="weather" data-widget-tint="blue"></div>
       <div id="slot-skyline" data-widget="Skyline" class="grid-span-1" data-widget-cat="weather" data-widget-tint="amber"></div>
       <div id="slot-last-adventure" data-widget="LastAdventure" class="grid-span-1" data-widget-cat="trips" data-widget-tint="green"></div>
@@ -348,6 +348,7 @@ var WIDGET_GRID_TEMPLATE = `
       <div id="slot-achievements" data-widget="Achievements" class="grid-span-1" data-widget-cat="gear" data-widget-tint="amber"></div>
       <div id="slot-map" data-widget="DashboardMap" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
       <div id="slot-user-location" data-widget="UserLocation" class="grid-span-1" data-widget-cat="weather" data-widget-tint="blue"></div>
+      <div id="slot-pitch" data-widget="Pitch" class="grid-span-1" data-widget-cat="weather" data-widget-tint="cyan"></div>
       <div id="slot-near-events" data-widget="NearEvents" class="grid-span-1" data-widget-cat="celestial" data-widget-tint="amber"></div>
     </div>
   </div>
@@ -365,20 +366,20 @@ var WIDGET_GRID_TEMPLATE = `
 `;
 
 // Canonical widget slot IDs in display priority order.
-var DW_ALL_SLOTS = ['slot-conditions', 'slot-forecast', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
+var DW_ALL_SLOTS = ['slot-todayweather', 'slot-forecast', 'slot-skyline', 'slot-last-adventure', 'slot-stats',
   'slot-inspiration', 'slot-tips',
   'slot-history',
   'slot-lunar-phase', 'slot-gear-checklist', 'slot-gear-closet',  'slot-insights', 'slot-score',
   'slot-mission-tips',
   'slot-trip-prep',
   'slot-favourites-rotor', 'slot-discovery-rotor', 'slot-support', 'slot-sponsor',
-  'slot-achievements', 'slot-map', 'slot-user-location', 'slot-near-events'];
+  'slot-achievements', 'slot-map', 'slot-user-location', 'slot-near-events', 'slot-pitch'];
 
 // Widget slot → plugin ID mapping. Widgets whose plugin is disabled are
 // hidden from the dashboard. System-tier slots (trip-prep, trip-quick) are
 // omitted because they are always-on.
 var WIDGET_PLUGIN_MAP = {
-  'slot-conditions': 'weather',
+  'slot-todayweather': 'weather',
   'slot-forecast': 'weather',
   'slot-skyline': 'sky',
   'slot-last-adventure': 'lastAdventure',
@@ -394,12 +395,13 @@ var WIDGET_PLUGIN_MAP = {
   'slot-map': 'map',
   'slot-user-location': 'geolocation',
   'slot-near-events': 'celestial',
+  'slot-pitch': 'pitch',
 };
 
 // Widget name (data-widget attribute) → plugin ID for Settings action.
 // Built by reversing WIDGET_PLUGIN_MAP slot IDs into their display names.
 var WIDGET_NAME_TO_PLUGIN = {
-  'Conditions': 'weather',
+  'TodayWeather': 'weather',
   'Forecast': 'weather',
   'Skyline': 'sky',
   'LastAdventure': 'lastAdventure',
@@ -416,13 +418,14 @@ var WIDGET_NAME_TO_PLUGIN = {
   'Insights': 'insights',
   'Map': 'map',
   'UserLocation': 'geolocation',
+  'Pitch': 'pitch',
 };
 
 // Widget name (data-widget attribute) → slot ID for hide persistence.
 // Maps the display name to the canonical slot ID used by DW_ALL_SLOTS
 // and globalArrangeDashboardWidgets.
 var WIDGET_NAME_TO_SLOTID = {
-  'Conditions': 'slot-conditions',
+  'TodayWeather': 'slot-todayweather',
   'Forecast': 'slot-forecast',
   'Skyline': 'slot-skyline',
   'LastAdventure': 'slot-last-adventure',
@@ -446,6 +449,7 @@ var WIDGET_NAME_TO_SLOTID = {
   'Map': 'slot-map',
   'UserLocation': 'slot-user-location',
   'NearEvents': 'slot-near-events',
+  'Pitch': 'slot-pitch',
 };
 
 // Dashboard widget profiles — replace the old FALLBACK_FOCUS_MAP +
@@ -608,7 +612,7 @@ function globalArrangeDashboardWidgets() {
     // P5.21d — Defensive re-attach hook. mountProfile() (and the per-widget
     // mount functions it calls) writes slotEl.innerHTML, which silently
     // wipes the WAM-injected .wam-trigger + .wam-collapse-btn + .wam-menu
-    // DOM. Conditions widget re-renders on every weather refresh;
+    // DOM. TodayWeather widget re-renders on every weather refresh;
     // Inspiration widget re-renders on every cycle; profile changes and
     // visibility toggles call mountProfile too. Without this reset the ⋯
     // appears on initial dashboard load then disappears the moment any
@@ -830,7 +834,7 @@ function globalArrangeDashboardWidgets() {
   }
 
   // ── Deferred widget-state re-apply ──────────────────────────
-  // Async widgets (Conditions, Forecast, Inspiration, etc.) re-render
+  // Async widgets (TodayWeather, Forecast, Inspiration, etc.) re-render
   // their DOM via cachedRpc().then(...) AFTER the initial mount, which
   // wipes the data-widget-state-hidden attributes AND the WAM ⋯ menu
   // (both set by the attach loop above). Re-apply persisted mini state
@@ -932,7 +936,7 @@ function _wireWidgetFullPanelClicks() {
  *      Full widget as a temporary inspector panel.
  *   3. No Full variant found — no-op (widget keeps existing behavior).
  *
- * @param {string} widgetName — the data-widget name (e.g. "Conditions", "Achievements")
+ * @param {string} widgetName — the data-widget name (e.g. "TodayWeather", "Achievements")
  * @returns {boolean} — true if a panel was opened
  */
 function globalOpenWidgetFullPanel(widgetName) {
@@ -941,7 +945,7 @@ function globalOpenWidgetFullPanel(widgetName) {
   // ── Step 1: known dedicated inspector panels ────────────────
   var PANEL_MAP = {
     'Weather': 'weather',
-    'Conditions': 'weather',
+    'TodayWeather': 'weather',
     'Forecast': 'weather',
     'GearCloset': 'gear-closet',
     'Map': 'map',
@@ -2221,7 +2225,7 @@ function globalUnmountDashboardView(canvasEl) {
 /// function globalRefreshDashboardView(data)
 ///   - data.stats: { tripsCount, totalKm, level } — overrides localStorage
 ///   - data.trip: most recent trip log (for LastAdventureWidget refresh)
-///   - data.weather: weather data (for ConditionsWidget refresh)
+///   - data.weather: weather data (for TodayWeatherWidget refresh)
 ///
 /// R11: Debounced at 300ms to coalesce rapid successive calls (e.g.
 ///      from multiple widget refresh hooks) into a single re-mount.
@@ -2275,8 +2279,8 @@ function _globalRefreshDashboardViewImmediate(data) {
     } catch (_) { /* best-effort */ }
   }
   // Push data to widgets via their own refresh hooks (defensive).
-  if (data && data.weather && typeof window.refreshConditionsWidget === 'function') {
-    try { window.refreshConditionsWidget(canvasEl.querySelector('#slot-conditions'), { weather: data.weather }); } catch (_) {}
+  if (data && data.weather && typeof window.refreshTodayWeatherWidget === 'function') {
+    try { window.refreshTodayWeatherWidget(canvasEl.querySelector('#slot-todayweather'), { weather: data.weather }); } catch (_) {}
   }
 }
 

@@ -1,28 +1,28 @@
 /**
- * ConditionsWidget.mjs — P2.1 PR-N — dashboard Conditions widget.
+ * TodayWeatherWidget.mjs — P2.1 PR-N — dashboard TodayWeather widget.
  * ===============================================================
- * Visual "Today's Conditions" card:
+ * Visual "Today's Weather" card:
  *   - Big emoji + temperature with Outfit font
  *   - Condition text + feels like + min/max
  *   - 2x2 metric grid (wind, rain, UV, sunset)
  *   - Compact, clean, canonical fonts
  *
  * Mount contract:
- *   window.mountConditionsWidget(slotEl, props)
- *   window.unmountConditionsWidget(slotEl)
- *   window.refreshConditionsWidget(slotEl, data)
+ *   window.mountTodayWeatherWidget(slotEl, props)
+ *   window.unmountTodayWeatherWidget(slotEl)
+ *   window.refreshTodayWeatherWidget(slotEl, data)
  *
  * Chrome ownership (P5.21):
  *   The Refresh + Collapse/Restore actions on this widget live in the
  *   canonical ⋯ dropdown (src/views/widgets/WidgetActionMenu.mjs). WAM is
  *   auto-attached by DashboardView/ActiveTripView AFTER this widget's
- *   mount() returns. WAM detects `window.refreshConditionsWidget` via
+ *   mount() returns. WAM detects `window.refreshTodayWeatherWidget` via
  *   the `window.refresh{WidgetName}Widget` naming convention and renders
- *   a ⋯ menu Refresh item automatically. ConditionsWidget contributes
+ *   a ⋯ menu Refresh item automatically. TodayWeatherWidget contributes
  *   NO inline buttons — it is a pure data-binding consumer.
  *
  * NO `import` statements — GAS include-pipeline gotcha.
- * Tests: src/views/widgets/ConditionsWidget.tests.js
+ * Tests: src/views/widgets/TodayWeatherWidget.tests.js
  */
 
 (function () {
@@ -324,7 +324,7 @@
   }
 
   // ─── Mount ─────────────────────────────────────────────────────────────
-  function mountConditionsWidget(slotEl, props) {
+  function mountTodayWeatherWidget(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
     const locale = props.locale || detectLocale();
@@ -506,27 +506,27 @@
     }
   }
 
-  function unmountConditionsWidget(slotEl) {
+  function unmountTodayWeatherWidget(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
-  function refreshConditionsWidget(slotEl, data) {
+  function refreshTodayWeatherWidget(slotEl, data) {
     if (!slotEl) return;
     const props = {};
     if (data && data.weather) props.weather = data.weather;
     if (data && data.homeLocation) props.homeLocation = data.homeLocation;
-    mountConditionsWidget(slotEl, props);
+    mountTodayWeatherWidget(slotEl, props);
   }
 
   // ─── Window-attachment ────────────────────────────────────────────────
   if (typeof window !== 'undefined') {
-    window.mountConditionsWidget = mountConditionsWidget;
-    window.unmountConditionsWidget = unmountConditionsWidget;
-    window.refreshConditionsWidget = refreshConditionsWidget;
+    window.mountTodayWeatherWidget = mountTodayWeatherWidget;
+    window.unmountTodayWeatherWidget = unmountTodayWeatherWidget;
+    window.refreshTodayWeatherWidget = refreshTodayWeatherWidget;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('Conditions', {
-        mount: mountConditionsWidget,
-        unmount: unmountConditionsWidget
+      window.WidgetRegistry.register('TodayWeather', {
+        mount: mountTodayWeatherWidget,
+        unmount: unmountTodayWeatherWidget
       });
     }
   }

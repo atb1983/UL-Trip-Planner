@@ -493,7 +493,7 @@ function buildSandbox(opts) {
     mountQuickActionWidget: function (slotEl, _props) {
       widgetMountCalls.quickAction.push({ slot: slotEl, props: _props || {} });
     },
-    mountConditionsWidget: function (slotEl, _props) {
+    mountTodayWeatherWidget: function (slotEl, _props) {
       widgetMountCalls.conditions.push({ slot: slotEl, props: _props || {} });
     },
     mountLastAdventureWidget: function (slotEl, _props) {
@@ -739,8 +739,8 @@ async function runTests() {
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
     t.assert(sb.canvas._innerHTML.includes('dashboard-widget-grid'),
       'canvas contains the .dashboard-widget-grid container');
-    t.assert(sb.canvas._innerHTML.indexOf('id="slot-conditions"') !== -1,
-      'slot-conditions div present (ConditionsWidget target)');
+    t.assert(sb.canvas._innerHTML.indexOf('id="slot-todayweather"') !== -1,
+      'slot-todayweather div present (TodayWeatherWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-last-adventure"') !== -1,
       'slot-last-adventure div present (LastAdventureWidget target)');
     t.assert(sb.canvas._innerHTML.indexOf('id="slot-history"') !== -1,

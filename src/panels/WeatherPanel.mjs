@@ -1,9 +1,9 @@
 /**
- * WeatherPanel — P5.6 PR-N — inspector-slot adapter for ConditionsFullWidget.
+ * WeatherPanel — P5.6 PR-N — inspector-slot adapter for TodayWeatherFullWidget.
  * =========================================================================
- * Thin wrapper around ConditionsFullWidget's mount/unmount so it can be
+ * Thin wrapper around TodayWeatherFullWidget's mount/unmount so it can be
  * registered with globalRightInspector.registerPanel('weather', ...).
- * The weather detail view renders the ConditionsFull widget which shows
+ * The weather detail view renders the TodayWeatherFull widget which shows
  * current conditions (hero temp, humidity, wind, UV, visibility, pressure,
  * sunset, hourly forecast, and weather alerts) — this is the wired
  * conditions panel, not the WeatherFullWidget.
@@ -16,16 +16,16 @@
 
   function mount(slotEl, props) {
     if (!slotEl) return;
-    if (typeof window.mountConditionsFull === 'function') {
-      window.mountConditionsFull(slotEl, props);
+    if (typeof window.mountTodayWeatherFull === 'function') {
+      window.mountTodayWeatherFull(slotEl, props);
     } else {
       slotEl.innerHTML = '<div style="padding:20px;color:var(--text-secondary,#94a3b8);font-size:13px;">Current conditions loading…</div>';
     }
   }
 
   function unmount(slotEl) {
-    if (typeof window.unmountConditionsFull === 'function') {
-      window.unmountConditionsFull(slotEl);
+    if (typeof window.unmountTodayWeatherFull === 'function') {
+      window.unmountTodayWeatherFull(slotEl);
     } else if (slotEl) {
       slotEl.innerHTML = '';
     }

@@ -29,7 +29,7 @@ lines 117–138 + widgets under `src/views/widgets/`):
 - **Canvas head** — title + 4 filter pills (all / cond / gear / activity) that
   toggle widget visibility by `data-widget-cat` (line 291, wired 855–885).
 - **Widget grid** — 6 widgets across 3 rows:
-  - Row 1: `QuickActionWidget` (`#slot-quick-action`), `ConditionsWidget`
+  - Row 1: `QuickActionWidget` (`#slot-quick-action`), `TodayWeatherWidget`
     (`#slot-conditions`), `LastAdventureWidget` (`#slot-last-adventure`).
   - Row 2 (`.feature-row`): `InspirationWidget` (`#slot-inspiration`, featured
     span-2 feel), `LifetimeStatsWidget` (`#slot-stats`), `TripHistoryWidget`
@@ -72,8 +72,7 @@ These are the lines that must move to `window.appDataStore`:
    `globalShellMode.onChange` listener (lines 1077–1104).** Both call
    `window.UserStatsRepository.refresh()` and `window.AchievementRepository.refresh()`
    (lines 1006–1009, 1091–1099) directly, then re-mount.
-6. **Widgets' own reads.** Each widget (under `src/views/widgets/`) currently reads
-   its own source (e.g. `ConditionsWidget` ← weather/localStorage,
+6. **Widgets' own reads.** Each widget (under `src/views/widgets/`) currently reads    its own source (e.g. `TodayWeatherWidget` ← weather/localStorage,
    `LastAdventureWidget` ← `TripLogsRepository`, `LifetimeStatsWidget` ←
    `UserStatsRepository`, `SponsorWidget` ← sponsor data). Those are out of scope
    for THIS file but must be migrated in lockstep (see §7 cross-refs).
@@ -278,7 +277,7 @@ while keeping the rendered UI/UX byte-for-byte identical.
     (`#slot-last-adventure`) and `TripHistoryWidget` (`#slot-history`).
   - `getGearLibrary()` — used by `SponsorWidget`/widgets (shared with
     `GearClosetPanel`, see `GearClosetPanel.migration.md` §5.1).
-  - `getWeather()` — used by `ConditionsWidget` (`#slot-conditions`).
+  - `getWeather()` — used by `TodayWeatherWidget` (`#slot-todayweather`).
   - `getAchievements()` — used by stats widgets / the `onChange` refresh.
   - The store already preloads **favourites** (`preloadAppData` lines 57–87 +
     `getFavourites()` 97+). **Extend `preloadAppData()`** to also warm the above
@@ -367,7 +366,7 @@ while keeping the rendered UI/UX byte-for-byte identical.
 - Sibling views: `src/views/TripDesignerView.mjs` (P3.1, unregisters `canvas`),
   `src/views/ActiveTripView.mjs` (P4.1, unregisters `canvas`).
 - Widgets (migrate in lockstep): `src/views/widgets/QuickActionWidget.mjs`,
-  `ConditionsWidget.mjs`, `LastAdventureWidget.mjs`, `InspirationWidget.mjs`,
+  `TodayWeatherWidget.mjs`, `LastAdventureWidget.mjs`, `InspirationWidget.mjs`,
   `LifetimeStatsWidget.mjs`, `TripHistoryWidget.mjs`, `SponsorWidget.mjs`,
   `TripPrepWidget.mjs`, `TripQuickWidget.mjs`.
 - Panel migration companions (shared store pattern): `src/panels/*.migration.md`

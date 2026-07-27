@@ -638,7 +638,9 @@
     window.mountPitchFull = mountPitchFull;
     window.unmountPitchFull = unmountPitchFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('Pitch', {
+      // Register as 'PitchFull' (full inspector panel variant).
+      // The dashboard grid card registers as 'Pitch' via PitchWidget.mjs.
+      window.WidgetRegistry.register('PitchFull', {
         mount: mountPitchFull,
         unmount: unmountPitchFull
       });

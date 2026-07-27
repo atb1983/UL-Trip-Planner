@@ -163,21 +163,10 @@ const _ICON_FOR_TAB = {
 const DESIGNING_TABS = [];
 
 const DEPLOYED_TABS = [
-  { id: 'journal',        icon: '📓', label: 'Journal'             },
-  { id: 'weather',        icon: '🌤️', label: 'Weather Detail'      },
-  { id: 'conditions',     icon: '🌦️', label: 'Live Conditions'     },
-  { id: 'gear-checklist', icon: '✅', label: 'Gear Checklist'      },
-  { id: 'insights',       icon: '🛡️', label: 'Smart Insights'      },
-  { id: 'today',          icon: '📅', label: "Today's Plan"         },
-  { id: 'score',          icon: '🎯', label: 'Trip Score'          },
-  { id: 'celestial',      icon: '🌌', label: 'Celestial & Sky'     },
-  { id: 'timer',          icon: '⏱️', label: 'Trip Timer'          },
-  { id: 'hydration',      icon: '💧', label: 'Hydration'           },
-  { id: 'gear',           icon: '🎒', label: 'Gear Checklist'      },
-  { id: 'map',            icon: '🗺️', label: 'Route Map'           },
-  { id: 'debrief',        icon: '📄', label: 'Trip Summary'        },
-  { id: 'td-back',        icon: '⬅️', label: 'Back to Dashboard',
-    separator: true, cmd: 'back-to-dashboard' },
+  { id: 'briefing',      icon: '📋', label: 'Briefing'             },
+  { id: 'gear-checklist', icon: '✅', label: 'Gearlist'            },
+  { id: 'plan',          icon: '📅', label: 'Plan'                 },
+  { id: 'journal',       icon: '📓', label: 'Journal'              },
 ];
 
 // Backward-compat alias — deployed tabs are the canonical
@@ -212,7 +201,7 @@ const RAIL_PANEL_IDS = ['favourites', 'crew', 'map', 'celestial', 'lunar', 'trip
 // the legacy trip-flow's first tab = briefing). Per the same "no
 // behavior change" spec, this is hard-coded for P1.3; P2.1 lifts it
 // into the legacy-trip-state restore pipeline.
-const DEFAULT_ACTIVE_TAB = 'journal';
+const DEFAULT_ACTIVE_TAB = 'briefing';
 
 // localStorage key for P1.3-floor persistence. Same naming scheme as
 // the existing `td_shell_mode` / `td_shell_v2` keys (see ShellMode +
