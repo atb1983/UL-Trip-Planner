@@ -34,7 +34,30 @@ function _brReadDraft() {
   return null;
 }
 
-function _brReadHomeCoords() {
+/**
+ * Extract coordinates for the briefing, prioritising:
+ *   1. Trip draft originLat / originLon (explicit fields)
+ *   2. Trip draft origin parsed as "lat, lon" string
+ *   3. Home location from localStorage (fallback)
+ */
+function _brReadCoords() {
+  // Try trip draft's explicit lat/lon fields first.
+  var draft = _brReadDraft();
+  if (draft) {
+    if (typeof draft.originLat === 'number' && typeof draft.originLon === 'number') {
+      return { lat: draft.originLat, lon: draft.originLon };
+    }
+    // Try parsing origin as "lat, lon" string.
+    if (typeof draft.origin === 'string') {
+      var m = draft.origin.match(/^(-?\d{1,2}\.?\d*)\s*[,;\s]\s*(-?\d{1,3}\.?\d*)$/);
+      if (m) {
+        var lat = parseFloat(m[1]);
+        var lon = parseFloat(m[2]);
+        if (!isNaN(lat) && !isNaN(lon)) return { lat: lat, lon: lon };
+      }
+    }
+  }
+  // Fall back to home coordinates.
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
     var raw = window.localStorage.getItem('user_location_coords');
@@ -235,7 +258,7 @@ function _brBuildOverview(draft) {
   }
 
   // Sun times from origin coords
-  var coords = _brReadHomeCoords();
+  var coords = _brReadCoords();
   if (startDate && coords) {
     var sun = _brSunTimes(coords.lat, coords.lon, startDate);
     sunrise = sun.sunrise;
