@@ -77,6 +77,8 @@ var AT_HERO_TEMPLATE = `
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="edit">✏️ Edit trip</button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="share">📤 Share</button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="save">📍 Save</button>
+        <div class="at-more-sep" role="separator"></div>
+        <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">🗑️ Discard trip</button>
       </div>
     </div>
   </div>
@@ -224,6 +226,29 @@ var AT_FOCUS_GRID_TEMPLATE = `
     <span class="ov-empty-txt">No focus items configured.</span>
   </div>
 `;
+// ── AT-10: Everything-else section ────────────────────────────
+// Mirrors the mockup's .ov-section-head "Everything Else" label with
+// a secondary grid below the Focus section. Hosts remaining widgets
+// that don't fit in the Focus grid.
+var AT_SECONDARY_GRID_TEMPLATE = `
+  <div class="ov-section-head" id="ov-secondary-head">
+    <span class="lbl"><span class="ic" aria-hidden="true">📋</span>Everything Else</span>
+    <span class="rule" aria-hidden="true"></span>
+    <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">—</span>
+  </div>
+  <div class="ov-grid ov-secondary-grid" id="ov-secondary-grid">
+    <!-- Secondary cards populated by WidgetRegistry -->
+    <div id="slot-weather-at" data-widget="Weather"></div>
+    <div id="slot-lunar-at" data-widget="Lunar"></div>
+    <div id="slot-trends-at" data-widget="Trends"></div>
+    <div id="slot-advice-at" data-widget="Advice"></div>
+    <div id="slot-mission-tips-at" data-widget="MissionTips"></div>
+  </div>
+  <div class="ov-empty-state" id="ov-secondary-empty" hidden aria-hidden="true">
+    <span class="ov-empty-ic" aria-hidden="true">📋</span>
+    <span class="ov-empty-txt">No additional items configured.</span>
+  </div>
+`;
 // 2-column grid: hero full-width above, card grid + side panel below.
 var AT_CANVAS_TEMPLATE = AT_HERO_TEMPLATE +
   '<div class="at-canvas-grid" id="at-canvas-grid">' +
@@ -231,6 +256,7 @@ var AT_CANVAS_TEMPLATE = AT_HERO_TEMPLATE +
 
       '<div class="at-card-grid" id="at-card-grid">' +
         AT_FOCUS_GRID_TEMPLATE +
+        AT_SECONDARY_GRID_TEMPLATE +
       '</div>' +
       AT_BRIEFING_TEMPLATE +
     '</div>' +
@@ -1025,6 +1051,18 @@ function atWireHeaderMore(canvas) {
         try {
           if (typeof window.globalSaveFavouriteLocation === 'function') window.globalSaveFavouriteLocation();
         } catch (_) {}
+      } else if (action === 'discard') {
+        if (typeof window.globalShowConfirmDialogV2 === 'function') {
+          window.globalShowConfirmDialogV2(
+            'DISCARD TRIP?',
+            'This will permanently delete this trip and all its data. It cannot be undone.',
+            'YES, DISCARD',
+            'KEEP TRIP',
+            'globalDiscardActiveTrip',
+            '🗑️',
+            '#ef4444'
+          );
+        }
       }
       moreMenu.classList.remove('show');
       moreBtn.setAttribute('aria-expanded', 'false');
@@ -1200,10 +1238,9 @@ function atWireDeployBtn(canvas) {
           try { acP.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
         }
       } else if (!cs.weatherConfirmed) {
-        // No warnings → one-tap acknowledge.
-        if (typeof window.globalConfirmWeather === 'function') {
-          try { window.globalConfirmWeather(); } catch (_) {}
-        }
+        // Weather not confirmed — do NOT auto-confirm. User must explicitly
+        // confirm via the weather focus card or briefing panel.
+        if (typeof window.globalShowPanel === 'function') window.globalShowPanel('weather');
       } else if (!cs.packedComplete) {
         // Gear not complete → show gear panel.
         if (typeof window.globalShowPanel === 'function') {
@@ -2175,8 +2212,25 @@ function globalActiveTripOnModeChange(mode) {
   try { if (window.mountMapFull) window.mountMapFull(document.getElementById('at-insp-map')); } catch (_) {}
   try { if (window.mountDebriefFull) window.mountDebriefFull(document.getElementById('at-insp-debrief')); } catch (_) {}
   try { if (window.mountPitchFull) window.mountPitchFull(document.getElementById('at-insp-pitch')); } catch (_) {}
-  // AT-30: Register panels and show the default panel.
-  globalShowPanel('journal');
+  // AT-30: Register panels and show the default panel based on trip state.
+  var _defaultPanel = 'briefing';
+  try {
+    var _cs = tdTripConfirmState || atLoadConfirmState();
+    var _tripState = _cs.tripState || atDeriveTripState();
+    if (_tripState === 'active' || _tripState === 'complete') {
+      _defaultPanel = 'journal';
+    } else {
+      // pre-deploy: show the first uncompleted step
+      if (!_cs.weatherConfirmed) {
+        _defaultPanel = 'briefing';
+      } else if (!_cs.packedComplete) {
+        _defaultPanel = 'gear-checklist';
+      } else {
+        _defaultPanel = 'plan';
+      }
+    }
+  } catch (_) { _defaultPanel = 'briefing'; }
+  globalShowPanel(_defaultPanel);
   // Wire the journal sidebar input/button (defined in AT_INSPECTOR_TEMPLATE).
   atWireJournalSidebar();
 }
@@ -2544,7 +2598,32 @@ function globalFinishMission() {
   }
 }
 
-
+/**
+ * Discard the active trip and return to the dashboard.
+ * Called by the confirm dialog from the hero more menu.
+ * Clears all trip state, resets the confirm state machine,
+ * and navigates back to the dashboard overview.
+ */
+function globalDiscardActiveTrip() {
+  try {
+    var keysToRemove = [AT_DRAFT_KEY, AT_CONFIRM_STATE_KEY, AT_JOURNAL_KEY,
+      'is_mission_locked', 'mission_deployed_at', 'last_active_tab',
+      'td_rail_active', 'gear_checklist_state'];
+    for (var di = 0; di < keysToRemove.length; di++) {
+      try { window.localStorage.removeItem(keysToRemove[di]); } catch (_) {}
+    }
+    tdTripConfirmState = null;
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast('Trip discarded');
+    }
+    if (typeof window.globalReturnToDashboard === 'function') {
+      window.globalReturnToDashboard();
+    } else if (typeof window.globalShellMode !== 'undefined' &&
+               typeof window.globalShellMode.set === 'function') {
+      window.globalShellMode.set('dashboard');
+    }
+  } catch (_) {}
+}
 
 // Central UI sync — ported from mockup globalUpdateTripUI() :3246.
 // Updates all state-dependent elements from tdTripConfirmState:
@@ -2650,7 +2729,16 @@ var AT_SIDE_ICONS = {
   briefing: '📋', weather: '⛅', gear: '🎒', journal: '📝',
   map: '🗺️', celestial: '🌌', today: '☀️', score: '🎯',
   timer: '⏱', hydration: '💧', insights: '🛡️', debrief: '📊',
-  pitch: '⛺', advisory: '🚩', 'trip-history': '📜'
+  pitch: '⛺', advisory: '🚩', 'trip-history': '📜',
+  'gear-checklist': '✅',
+  plan: '📅'
+};
+
+// Deployed rail tab IDs that route to a window mount function instead of a
+// registered panel object. Maps tab ID to the mount function name on window.
+var AT_RAIL_MOUNT_FNS = {
+  'gear-checklist': 'mountGearChecklistFull',
+  'journal': 'mountJournalFull'
 };
 
 function atRoutePanelToSideInspector(panelName) {
@@ -2673,6 +2761,18 @@ function atRoutePanelToSideInspector(panelName) {
       panel = window[capName];
     }
   }
+  // Fallback: handle known AT rail tab IDs that don't have a registered panel object
+  // but expose a mount function on window (e.g. gear-checklist → mountGearChecklistFull).
+  if (!panel) {
+    var mountFnName = AT_RAIL_MOUNT_FNS[panelName];
+    if (mountFnName && typeof window[mountFnName] === 'function') {
+      panel = {
+        mount: function (el) {
+          window[mountFnName](el, {});
+        }
+      };
+    }
+  }
   if (!panel) return false;
 
   // Update side panel header.
@@ -2691,8 +2791,12 @@ function atRoutePanelToSideInspector(panelName) {
     if (badgeEl) badgeEl.textContent = 'Active';
   }
 
-  // Mount panel content into target.
+  // Mount panel content into target with enter animation.
   target.innerHTML = '';
+  // Trigger enter animation on the side panel and its content.
+  var _animSide = target.closest('.at-side-panel');
+  if (_animSide) _animSide.classList.add('animate');
+  target.classList.add('animate');
   try {
     // Prefer mount() over getContent() — mount() includes inline styles
     // that many panels (e.g. BriefingPanel) inject only during mount.
@@ -2704,6 +2808,12 @@ function atRoutePanelToSideInspector(panelName) {
   } catch (_) {
     target.innerHTML = '<div style="padding:12px;color:#64748b;font-size:12px;">Failed to load panel.</div>';
   }
+  // Clean up the animation class after the animation completes
+  // so re-opening the same panel re-triggers the animation.
+  setTimeout(function () {
+    if (_animSide) _animSide.classList.remove('animate');
+    target.classList.remove('animate');
+  }, 500);
   return true;
 }
 
@@ -2721,6 +2831,12 @@ function globalShowPanel(panelName) {
           tab.setAttribute('tabindex', tab.getAttribute('data-tab') === panelName ? '0' : '-1');
         });
       }
+      // Persist the active tab so it survives reloads (mirrors persistActiveTab in RailMounts.mjs).
+      try {
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem('td_rail_active', panelName);
+        }
+      } catch (_) {}
       return;
     }
   }
@@ -2776,6 +2892,7 @@ if (typeof window !== 'undefined') {
   window.AT_CANVAS_TEMPLATE = AT_CANVAS_TEMPLATE;
   window.AT_DRAFT_KEY = AT_DRAFT_KEY;
   window.AT_INSPECTOR_TEMPLATE = AT_INSPECTOR_TEMPLATE;
+  window.AT_SECONDARY_GRID_TEMPLATE = AT_SECONDARY_GRID_TEMPLATE;
   window.AT_JOURNAL_KEY = AT_JOURNAL_KEY;
   if (window.__tdDesignerDraftKey) {
     if (window.__tdDesignerDraftKey !== AT_DRAFT_KEY) {
@@ -2796,6 +2913,7 @@ if (typeof window !== 'undefined') {
   window.globalFinishPacking = globalFinishPacking;
   window.globalDeployMission = globalDeployMission;
   window.globalFinishMission = globalFinishMission;
+  window.globalDiscardActiveTrip = globalDiscardActiveTrip;
   window.globalUpdateTripUI = globalUpdateTripUI;
   window.globalMountActiveTripView = globalMountActiveTripView;
   window.globalUnmountActiveTripView = globalUnmountActiveTripView;
