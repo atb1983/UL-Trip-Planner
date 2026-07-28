@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Favourites Panel — Visual Mockup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #111a2e;
+      --accent: #06b6d4;
+      --accent-blue: #3b82f6;
+      --accent-purple: #a78bfa;
+      --accent-green: #10b981;
+      --warning: #f59e0b;
+      --critical: #ef4444;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-tertiary: #64748b;
+      --border-mockup: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.12);
+      --glass: rgba(15,23,42,0.55);
+      --glass-strong: rgba(7,10,19,0.78);
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --shadow-card: 0 10px 40px rgba(0,0,0,0.35);
+      --shadow-hover: 0 16px 40px rgba(6,182,212,0.15);
+      --surface: rgba(255,255,255,0.05);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: radial-gradient(1200px 800px at 20% 10%, rgba(6,182,212,0.12), transparent 60%),
+                  radial-gradient(900px 700px at 80% 30%, rgba(167,139,250,0.10), transparent 55%),
+                  var(--bg);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    .mockup-shell { max-width: 1280px; margin: 24px auto; padding: 0 20px; }
+    .mockup-chrome { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .mockup-chip { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); }
+    .mockup-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.08); }
+    .mockup-bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.06); }
+
+    .fav-manager { display: grid; grid-template-columns: 1fr 400px; gap: 20px; align-items: start; }
+    .fav-main {
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border: 1px solid var(--border-mockup);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+      backdrop-filter: blur(18px);
+    }
+    .fav-side {
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+      backdrop-filter: blur(18px);
+      position: sticky;
+      top: 20px;
+    }
+
+    .fav-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; gap: 16px; flex-wrap: wrap; }
+    .fav-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -0.2px; }
+    .fav-sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+
+    .hero-banner {
+      background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(16,185,129,0.05));
+      border: 1px solid rgba(6,182,212,0.18);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex; align-items: center; gap: 16px;
+    }
+    .hero-icon {
+      width: 50px; height: 50px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(6,182,212,0.20), rgba(16,185,129,0.12));
+      display: grid; place-items: center; font-size: 24px; flex-shrink: 0;
+      box-shadow: 0 0 24px rgba(6,182,212,0.15);
+    }
+    .hero-body { flex: 1; min-width: 0; }
+    .hero-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; margin-bottom: 6px; }
+    .hero-stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
+    .hero-stats strong { color: var(--text-primary); }
+    .hero-home { font-size: 11px; color: var(--text-tertiary); text-align: right; flex-shrink: 0; border-left: 1px solid rgba(255,255,255,0.06); padding-left: 14px; line-height: 1.5; }
+    .hero-home b { color: var(--text-secondary); font-weight: 700; font-size: 12px; }
+
+    .toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .search-wrap { position: relative; flex: 1; min-width: 180px; }
+    .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--text-tertiary); }
+    .search-input {
+      width: 100%; padding: 10px 12px 10px 34px; background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.10); border-radius: var(--radius-sm);
+      color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .search-input:focus { border-color: rgba(6,182,212,0.55); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
+    .search-input::placeholder { color: var(--text-tertiary); }
+
+    .view-toggle {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10); border-radius: var(--radius-sm);
+      padding: 4px; font-family: inherit;
+    }
+    .view-chip {
+      height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent;
+      background: transparent; color: var(--text-secondary); font-weight: 800; font-size: 11px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; transition: all .15s ease;
+    }
+    .view-chip.active {
+      background: rgba(6,182,212,0.12); color: var(--accent); border-color: rgba(6,182,212,0.35);
+      box-shadow: inset 0 0 0 1px rgba(6,182,212,0.20);
+    }
+
+    .sort-select {
+      padding: 0 12px; height: 36px; border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.04); color: var(--text-secondary); font-weight: 700; font-size: 11px;
+      cursor: pointer; font-family: inherit; outline: none;
+    }
+
+    .cat-chips { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
+    .cat-chip {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.03); color: var(--text-secondary); font-weight: 700; font-size: 11px;
+      cursor: pointer; white-space: nowrap; transition: all .15s ease; font-family: inherit;
+    }
+    .cat-chip.active { border-color: rgba(6,182,212,0.45); background: rgba(6,182,212,0.10); color: var(--accent); }
+
+    /* ---- GRID VIEW ---- */
+    .loc-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .loc-card {
+      position: relative;
+      background: linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+      border: 1px solid var(--border-mockup);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+    }
+    .loc-card::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(280px 180px at 50% 0%, rgba(6,182,212,0.10), transparent 70%);
+      opacity: 0; transition: opacity .3s ease; pointer-events: none;
+    }
+    .loc-card:hover { transform: translateY(-4px); border-color: rgba(6,182,212,0.35); box-shadow: var(--shadow-hover); }
+    .loc-card:hover::before { opacity: 1; }
+
+    .loc-card-img {
+      width: 100%; height: 140px; background-size: cover; background-position: center;
+      border-bottom: 1px solid var(--border-mockup); position: relative;
+    }
+    .loc-card-img .cat-badge {
+      position: absolute; top: 10px; left: 10px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(11,15,25,0.85); border: 1px solid rgba(255,255,255,0.20);
+      font-size: 11px; font-weight: 800; backdrop-filter: blur(8px);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .loc-card-img .dist-badge {
+      position: absolute; top: 10px; right: 10px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(11,15,25,0.85); border: 1px solid rgba(255,255,255,0.20);
+      font-size: 11px; font-weight: 800; color: var(--accent); backdrop-filter: blur(8px);
+    }
+    .loc-card-body { padding: 14px; }
+    .loc-card-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+    .loc-card-region { font-size: 11px; color: var(--text-secondary); margin-bottom: 8px; }
+    .loc-card-notes { font-size: 11px; color: var(--text-secondary); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .loc-card-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-top: 1px solid rgba(255,255,255,0.06); gap: 8px;
+    }
+    .loc-card-actions { display: inline-flex; gap: 6px; }
+
+    /* ---- TABLE VIEW ---- */
+    .fav-table { width: 100%; border-collapse: collapse; display: none; }
+    .fav-table th, .fav-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; vertical-align: middle; }
+    .fav-table th { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.7px; font-weight: 800; }
+    .fav-table tbody tr { transition: background .15s ease; }
+    .fav-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
+    .table-thumb { width: 44px; height: 44px; border-radius: 10px; background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.10); display: inline-block; vertical-align: middle; margin-right: 12px; }
+    .table-name { font-weight: 700; color: var(--text-primary); }
+    .table-meta { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+
+    /* ---- SIDE PANEL ---- */
+    .side-header { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; margin-bottom: 6px; }
+    .side-sub { font-size: 11px; color: var(--text-secondary); margin-bottom: 16px; line-height: 1.45; }
+
+    .field { margin-bottom: 14px; }
+    .field-label { display: block; font-size: 9px; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+    .field-input {
+      width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10);
+      border-radius: var(--radius-sm); padding: 10px 12px; color: var(--text-primary); font-size: 13px;
+      font-family: inherit; outline: none; transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .field-input:focus { border-color: rgba(6,182,212,0.55); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
+    .field-input::placeholder { color: var(--text-tertiary); }
+    textarea.field-input { resize: vertical; min-height: 80px; }
+
+    .loc-preview {
+      width: 100%; height: 120px; border-radius: var(--radius); margin-bottom: 14px;
+      background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.10);
+      background-color: rgba(255,255,255,0.03); display: grid; place-items: center; font-size: 40px;
+      position: relative; overflow: hidden;
+    }
+    .loc-preview .loc-badge {
+      position: absolute; bottom: 10px; left: 10px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(11,15,25,0.85); border: 1px solid rgba(255,255,255,0.20);
+      font-size: 11px; font-weight: 800; backdrop-filter: blur(8px);
+    }
+
+    .cat-select {
+      width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.05); color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none;
+    }
+
+    .actions { display: flex; gap: 8px; margin-top: 8px; }
+    .btn {
+      height: 44px; border-radius: var(--radius-sm); padding: 0 14px; font-weight: 800; font-size: 12px;
+      border: 1px solid transparent; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+      font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { flex: 1; background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.08)); border-color: rgba(6,182,212,0.40); color: var(--accent); }
+    .btn-primary:hover { box-shadow: 0 8px 22px rgba(6,182,212,0.18); }
+    .btn-ghost { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.10); color: var(--text-secondary); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.08); color: var(--text-primary); }
+    .btn-danger { background: rgba(239,68,68,0.10); border-color: rgba(239,68,68,0.30); color: #fca5a5; }
+    .btn-danger:hover { box-shadow: 0 8px 22px rgba(239,68,68,0.15); }
+
+    .toast-strip {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--glass-strong); border: 1px solid var(--border-strong); padding: 10px 14px;
+      border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--text-primary);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5); display: none; z-index: 50;
+    }
+
+    @media (max-width: 1100px) { .fav-manager { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) { .loc-cards { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .loc-cards { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="mockup-shell">
+    <div class="mockup-chrome" aria-hidden="true">
+      <div class="mockup-dot"></div>
+      <div class="mockup-bar" style="width:180px"></div>
+      <div class="mockup-chip" style="flex:1"></div>
+      <div class="mockup-chip" style="width:90px"></div>
+    </div>
+
+    <div class="fav-manager">
+      <!-- MAIN -->
+      <section class="fav-main" aria-labelledby="fav-title">
+        <div class="fav-header">
+          <div>
+            <div class="fav-title" id="fav-title">Saved Favourites</div>
+            <div class="fav-sub">📍 Ciudad Real, ES · 6 saved locations</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div class="hero-banner" style="margin:0; padding:12px 16px; flex:1; min-width:260px;">
+              <div class="hero-icon" aria-hidden="true">⭐</div>
+              <div class="hero-body">
+                <div class="hero-title">Your Favourite Locations</div>
+                <div class="hero-stats">
+                  <span>📍 <strong>6</strong> saved</span>
+                  <span>📐 <strong style="color:var(--accent)">142</strong> km nearest</span>
+                  <span>🏷️ <strong style="color:var(--warning)">4</strong> categories</span>
+                </div>
+              </div>
+              <div class="hero-home">
+                <div style="font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Home Base</div>
+                <b>Ciudad Real, ES</b>
+              </div>
+            </div>
+            <div class="view-toggle" role="group" aria-label="View mode">
+              <button class="view-chip active" data-view="grid" type="button">▦ Grid</button>
+              <button class="view-chip" data-view="table" type="button">☰ Table</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="toolbar">
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input class="search-input" type="text" placeholder="Search saved locations…" aria-label="Search saved locations" />
+          </div>
+          <select class="sort-select" aria-label="Sort order">
+            <option>🔤 A-Z</option>
+            <option>📍 Nearby</option>
+            <option>🆕 Recent</option>
+          </select>
+          <button class="btn btn-primary" id="open-add-panel" type="button"><span aria-hidden="true">＋</span> Add Location</button>
+        </div>
+
+        <!-- Category chips -->
+        <div class="cat-chips" role="group" aria-label="Category filter">
+          <button class="cat-chip active" type="button">All (6)</button>
+          <button class="cat-chip" type="button">⛰️ Peak</button>
+          <button class="cat-chip" type="button">🌊 Lake</button>
+          <button class="cat-chip" type="button">⛺ Camp</button>
+          <button class="cat-chip" type="button">🥾 Trail</button>
+          <button class="cat-chip" type="button">🏖️ Beach</button>
+          <button class="cat-chip" type="button">🔭 Viewpoint</button>
+        </div>
+
+        <!-- GRID VIEW -->
+        <div id="grid-view">
+          <div class="loc-cards">
+            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Sierra Nevada">
+              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop');">
+                <div class="cat-badge">⛰️ Peak</div>
+                <div class="dist-badge">📍 142 km</div>
+              </div>
+              <div class="loc-card-body">
+                <div class="loc-card-name">Sierra Nevada</div>
+                <div class="loc-card-region">Andalucía, ES</div>
+                <div class="loc-card-notes">Highest peak in mainland Spain. Great for alpine starts and stargazing.</div>
+              </div>
+              <div class="loc-card-footer">
+                <div class="loc-card-actions">
+                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
+                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Lake Banyoles">
+              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=600&h=400&fit=crop');">
+                <div class="cat-badge">🌊 Lake</div>
+                <div class="dist-badge">📍 85 km</div>
+              </div>
+              <div class="loc-card-body">
+                <div class="loc-card-name">Lake Banyoles</div>
+                <div class="loc-card-region">Catalonia, ES</div>
+                <div class="loc-card-notes">Calm morning paddles. Good for wild camping on the northern shore.</div>
+              </div>
+              <div class="loc-card-footer">
+                <div class="loc-card-actions">
+                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
+                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="loc-card" tabindex="0" role="button" aria-label="Edit El Campillo">
+              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop');">
+                <div class="cat-badge">⛺ Camp</div>
+                <div class="dist-badge">📍 32 km</div>
+              </div>
+              <div class="loc-card-body">
+                <div class="loc-card-name">El Campillo</div>
+                <div class="loc-card-region">Madrid, ES</div>
+                <div class="loc-card-notes">Low-impact campsite with fire ring and spring water access.</div>
+              </div>
+              <div class="loc-card-footer">
+                <div class="loc-card-actions">
+                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
+                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Camino de Santiago">
+              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop');">
+                <div class="cat-badge">🥾 Trail</div>
+                <div class="dist-badge">📍 210 km</div>
+              </div>
+              <div class="loc-card-body">
+                <div class="loc-card-name">Camino de Santiago</div>
+                <div class="loc-card-region">Galicia, ES</div>
+                <div class="loc-card-notes">Classic long-distance route. Good for resupply stops every 20 km.</div>
+              </div>
+              <div class="loc-card-footer">
+                <div class="loc-card-actions">
+                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
+                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Cala Macarella">
+              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=600&h=400&fit=crop');">
+                <div class="cat-badge">🏖️ Beach</div>
+                <div class="dist-badge">📍 310 km</div>
+              </div>
+              <div class="loc-card-body">
+                <div class="loc-card-name">Cala Macarella</div>
+                <div class="loc-card-region">Menorca, ES</div>
+                <div class="loc-card-notes">Protected cove with clear water. Best visited midweek in summer.</div>
+              </div>
+              <div class="loc-card-footer">
+                <div class="loc-card-actions">
+                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
+                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Mirador del Estrecho">
+              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop');">
+                <div class="cat-badge">🔭 Viewpoint</div>
+                <div class="dist-badge">📍 420 km</div>
+              </div>
+              <div class="loc-card-body">
+                <div class="loc-card-name">Mirador del Estrecho</div>
+                <div class="loc-card-region">Cádiz, ES</div>
+                <div class="loc-card-notes">Sunset viewpoint overlooking the Strait of Gibraltar.</div>
+              </div>
+              <div class="loc-card-footer">
+                <div class="loc-card-actions">
+                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
+                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TABLE VIEW -->
+        <div id="table-view" style="display:none;">
+          <table class="fav-table">
+            <thead>
+              <tr>
+                <th style="width:44px">#</th>
+                <th>Location</th>
+                <th>Category</th>
+                <th>Region</th>
+                <th style="width:110px">Distance</th>
+                <th style="width:140px">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
+                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=80&h=80&fit=crop')"></span><div><div class="table-name">Sierra Nevada</div><div class="table-meta">Highest peak in mainland Spain</div></div></div></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">⛰️ Peak</span></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">Andalucía</span></td>
+                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">142 km</div></td>
+                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
+              </tr>
+              <tr>
+                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
+                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=80&h=80&fit=crop')"></span><div><div class="table-name">Lake Banyoles</div><div class="table-meta">Calm morning paddles</div></div></div></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">🌊 Lake</span></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">Catalonia</span></td>
+                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">85 km</div></td>
+                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
+              </tr>
+              <tr>
+                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
+                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=80&h=80&fit=crop')"></span><div><div class="table-name">El Campillo</div><div class="table-meta">Low-impact campsite</div></div></div></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">⛺ Camp</span></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">Madrid</span></td>
+                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">32 km</div></td>
+                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
+              </tr>
+              <tr>
+                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
+                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=80&h=80&fit=crop')"></span><div><div class="table-name">Camino de Santiago</div><div class="table-meta">Classic long-distance route</div></div></div></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">🥾 Trail</span></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">Galicia</span></td>
+                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">210 km</div></td>
+                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
+              </tr>
+              <tr>
+                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
+                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=80&h=80&fit=crop')"></span><div><div class="table-name">Cala Macarella</div><div class="table-meta">Protected cove with clear water</div></div></div></td>
+                <td><span style="font-size:11px;color:var(--accent-purple)">🏖️ Beach</span></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">Menorca</span></td>
+                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent-purple)">310 km</div></td>
+                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
+              </tr>
+              <tr>
+                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
+                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=80&h=80&fit=crop')"></span><div><div class="table-name">Mirador del Estrecho</div><div class="table-meta">Sunset viewpoint</div></div></div></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">🔭 Viewpoint</span></td>
+                <td><span style="font-size:11px;color:var(--text-secondary)">Cádiz</span></td>
+                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">420 km</div></td>
+                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty state -->
+        <div id="empty-state" style="display:none; flex-direction:column; align-items:center; justify-content:center; padding:60px 24px; text-align:center; min-height:280px;">
+          <div style="width:80px;height:80px;border-radius:20px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(16,185,129,0.10));border:1px solid rgba(6,182,212,0.20);display:flex;align-items:center;justify-content:center;font-size:36px;margin-bottom:20px;box-shadow:0 0 32px rgba(6,182,212,0.12);">⭐</div>
+          <h3 style="font-family:'Outfit',sans-serif;font-weight:800;font-size:18px;color:var(--text-primary);margin:0 0 8px;">No favourites saved yet</h3>
+          <p style="font-size:13px;color:var(--text-secondary);max-width:340px;line-height:1.55;margin:0 0 24px;">Save trailheads, campsites, viewpoints and peaks from the map or trip planner to build your personal adventure map.</p>
+          <button class="btn btn-primary" type="button" style="height:44px; padding:0 18px;"><span aria-hidden="true">＋</span> Add your first location</button>
+        </div>
+      </section>
+
+      <!-- SIDE PANEL -->
+      <aside class="fav-side" id="add-edit-panel" aria-labelledby="panel-title">
+        <div class="side-header" id="panel-title">Add Location</div>
+        <div class="side-sub">Save your favourite spots. Add a name, category, and optional notes.</div>
+
+        <div class="loc-preview" id="loc-preview" style="background:linear-gradient(135deg, rgba(6,182,212,0.25), rgba(59,130,246,0.15));">
+          <span id="loc-preview-emoji">📍</span>
+          <div class="loc-badge" id="loc-badge">Other</div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="field-name">Name</label>
+          <input class="field-input" id="field-name" type="text" placeholder="e.g., Sierra Nevada" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="field-region">Region</label>
+          <input class="field-input" id="field-region" type="text" placeholder="e.g., Andalucía, ES" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="field-cat">Category</label>
+          <select class="cat-select" id="field-cat">
+            <option>Peak</option>
+            <option>Lake</option>
+            <option selected>Camp</option>
+            <option>Trail</option>
+            <option>Beach</option>
+            <option>Viewpoint</option>
+            <option>Desert</option>
+            <option>Other</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="field-lat">Latitude</label>
+          <input class="field-input" id="field-lat" type="number" step="any" placeholder="37.1649" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="field-lon">Longitude</label>
+          <input class="field-input" id="field-lon" type="number" step="any" placeholder="-3.5984" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="field-notes">Notes</label>
+          <textarea class="field-input" id="field-notes" placeholder="Access notes, best season, water sources..."></textarea>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="save-loc" type="button">Save</button>
+          <button class="btn btn-danger" id="delete-loc" type="button" style="display:none;">Delete</button>
+          <button class="btn btn-ghost" id="clear-loc" type="button">Clear</button>
+        </div>
+
+        <div id="toast" class="toast-strip" role="status" aria-live="polite"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const gridView = document.getElementById('grid-view');
+      const tableView = document.getElementById('table-view');
+      const viewChips = document.querySelectorAll('.view-chip');
+      const saveBtn = document.getElementById('save-loc');
+      const deleteBtn = document.getElementById('delete-loc');
+      const clearBtn = document.getElementById('clear-loc');
+      const toast = document.getElementById('toast');
+      const panelTitle = document.getElementById('panel-title');
+      const catSelect = document.getElementById('field-cat');
+      const locPreview = document.getElementById('loc-preview');
+      const locPreviewEmoji = document.getElementById('loc-preview-emoji');
+      const locBadge = document.getElementById('loc-badge');
+
+      let editingId = null;
+
+      const CAT_MAP = {
+        Peak: '⛰️', Lake: '🌊', Camp: '⛺', Trail: '🥾',
+        Beach: '🏖️', Viewpoint: '🔭', Desert: '🏜️', Other: '📍'
+      };
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 2200);
+      }
+
+      function updatePreview() {
+        const cat = catSelect.value;
+        const emoji = CAT_MAP[cat] || '📍';
+        locPreviewEmoji.textContent = emoji;
+        locBadge.textContent = cat;
+      }
+
+      viewChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          viewChips.forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          const view = chip.getAttribute('data-view');
+          if (view === 'grid') {
+            gridView.style.display = 'block';
+            tableView.style.display = 'none';
+          } else {
+            gridView.style.display = 'none';
+            tableView.style.display = 'block';
+          }
+        });
+      });
+
+      catSelect.addEventListener('change', updatePreview);
+
+      saveBtn.addEventListener('click', () => {
+        const name = document.getElementById('field-name').value.trim();
+        if (!name) {
+          showToast('Name is required.');
+          return;
+        }
+        const payload = {
+          id: editingId || 'fav-' + Date.now(),
+          name,
+          region: document.getElementById('field-region').value.trim(),
+          category: catSelect.value,
+          lat: parseFloat(document.getElementById('field-lat').value) || 0,
+          lon: parseFloat(document.getElementById('field-lon').value) || 0,
+          notes: document.getElementById('field-notes').value.trim(),
+          dist: 142
+        };
+        console.log('[mockup] save location', payload);
+        showToast(editingId ? 'Location updated.' : 'Location saved.');
+        editingId = null;
+        deleteBtn.style.display = 'none';
+        panelTitle.textContent = 'Add Location';
+      });
+
+      deleteBtn.addEventListener('click', () => {
+        console.log('[mockup] delete', editingId);
+        showToast('Location removed.');
+        editingId = null;
+        deleteBtn.style.display = 'none';
+        panelTitle.textContent = 'Add Location';
+      });
+
+      clearBtn.addEventListener('click', () => {
+        document.getElementById('field-name').value = '';
+        document.getElementById('field-region').value = '';
+        document.getElementById('field-lat').value = '';
+        document.getElementById('field-lon').value = '';
+        document.getElementById('field-notes').value = '';
+        catSelect.value = 'Camp';
+        editingId = null;
+        deleteBtn.style.display = 'none';
+        panelTitle.textContent = 'Add Location';
+        updatePreview();
+      });
+    })();
+  </script>
+</body>
+</html>

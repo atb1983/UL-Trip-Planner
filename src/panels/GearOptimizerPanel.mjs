@@ -283,7 +283,6 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
   function _buildGearCellHtml(rule, colKey, isSleep) {
     var val = (rule[colKey] || '-').toString();
-    var hasOverride = rule.override && rule.override[colKey];
     if (val === '-' || val === '—' || val === '') {
       return '<span class="gop-gear-cell gop-gear-empty">—</span>';
     }
@@ -296,8 +295,7 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       parts.push(
         '<span class="gop-gear-item" data-gop-key="' + _escAttr(rule.key) + '" data-gop-layer="' + _escAttr(colKey) + '" title="Tap to swap ' + _escAttr(itemName) + '">' +
         '<span class="gop-gi-ico">' + ico + '</span>' +
-        '<span class="gop-gi-name">' + _esc(itemName) + '</span>' +
-        (hasOverride ? '<span class="gop-ov-dot" title="User override"></span>' : '') +
+        '<span class="gop-gi-name">' + _esc(itemName) + '</span>' + +
         '</span>'
       );
     }
@@ -309,7 +307,6 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     var isMatch = _matchesWeather(rule);
     var cols = isSleep ? SLEEP_COLS : CLOTHING_COLS;
     var labels = isSleep ? SLEEP_LABELS : CLOTHING_LABELS;
-    var hasAnyOverride = rule.override && Object.keys(rule.override).some(function (k) { return rule.override[k]; });
 
     var html = '<tr class="gop-row' + (isChecked ? ' gop-row-selected' : '') +
       (isMatch ? ' gop-row-match' : '') + '" data-gop-key="' + _escAttr(rule.key) + '" data-gop-idx="' + idx + '">';
@@ -337,7 +334,6 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
     // Actions
     html += '<td class="gop-td-actions">' +
       '<div class="gop-row-actions">' +
-      (hasAnyOverride ? '<button class="gop-act-btn gop-act-override" title="Reset overrides" data-gop-reset="' + _escAttr(rule.key) + '">↺</button>' : '') +
       '<button class="gop-act-btn" title="Edit rule" data-gop-edit="' + _escAttr(rule.key) + '">✎</button>' +
       '<button class="gop-act-btn" title="Copy rule" data-gop-copy="' + _escAttr(rule.key) + '">⇄</button>' +
       '<button class="gop-act-btn gop-act-preview" title="Preview" data-gop-preview="' + _escAttr(rule.key) + '">👁</button>' +
@@ -356,7 +352,6 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       var rule = rules[i];
       var isChecked = !!_selectedKeys[rule.key];
       var isMatch = _matchesWeather(rule);
-      var hasAnyOverride = rule.override && Object.keys(rule.override).some(function (k) { return rule.override[k]; });
 
       html += '<div class="gop-grid-card' + (isChecked ? ' gop-grid-selected' : '') +
         (isMatch ? ' gop-grid-match' : '') + '" data-gop-key="' + _escAttr(rule.key) + '">';
@@ -390,11 +385,11 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
       // Footer
       html += '<div class="gop-gc-foot">' +
-        (hasAnyOverride ? '<span class="gop-gc-override"><span class="gop-ov-dot"></span> Overridden</span>' : '<span></span>') +
+        '<span></span>' +
         '<div class="gop-gc-cta">' +
         '<button class="gop-act-btn" title="Edit" data-gop-edit="' + _escAttr(rule.key) + '">✎</button>' +
         '<button class="gop-act-btn" title="Copy" data-gop-copy="' + _escAttr(rule.key) + '">⇄</button>' +
-        '<button class="gop-act-btn gop-act-override" title="Delete" data-gop-delete="' + _escAttr(rule.key) + '">🗑</button>' +
+        '<button class="gop-act-btn" title="Delete" data-gop-delete="' + _escAttr(rule.key) + '">🗑</button>' +
         '</div></div>';
 
       html += '</div>';
@@ -1114,19 +1109,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       })(previewBtns[pb]);
     }
 
-    var resetBtns = container.querySelectorAll('[data-gop-reset]');
-    for (var rb = 0; rb < resetBtns.length; rb++) {
-      (function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var key = btn.getAttribute('data-gop-reset');
-          if (key && typeof window.globalResetCellFromRule === 'function') {
-            window.globalResetCellFromRule(key, null, e);
-            setTimeout(function () { _softRefresh(container, props); }, 500);
-          }
-        });
-      })(resetBtns[rb]);
-    }
+    // Phase 137: reset-override handler retired — edits apply directly to rule rows.
+  // (Formerly resetBtns handler for globalResetCellFromRule)
 
     // ── Helper: open a rule preview from in-memory cache ─────────
     //    globalShowRowPreview relies on old DOM rows (logic-row-{key})
@@ -1176,45 +1160,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         isEditable: true,
         loadout: rule.loadout || 'comfort',
         onSave: function (updatedGear, newAct, newTemp, newLoadout) {
-          // Save overrides to localStorage.
-          try {
-            if (window.globalPreferenceManager && typeof window.globalPreferenceManager.get === 'function') {
-              var overrides = window.globalPreferenceManager.get(
-                (window.globalPreferenceManager.KEYS && window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES) || 'gear_logic_overrides', {}
-              ) || {};
-              overrides[key] = updatedGear;
-              window.globalPreferenceManager.set(
-                (window.globalPreferenceManager.KEYS && window.globalPreferenceManager.KEYS.LOGIC_OVERRIDES) || 'gear_logic_overrides', overrides
-              );
-            } else {
-              var raw = localStorage.getItem('gear_logic_overrides');
-              var obj = raw ? JSON.parse(raw) : {};
-              obj[key] = updatedGear;
-              localStorage.setItem('gear_logic_overrides', JSON.stringify(obj));
-            }
-          } catch (_) {}
+          // Phase 137: edits apply directly to the rule row (no override layer).
 
-          // Helper: merge edits into the in-memory cached rule so the
-          // soft refresh renders the new values (not stale pre-edit data).
-          function _mergeIntoCache() {
-            var targetCache = isSleep ? window.cachedSleepRules : window.cachedLogicRules;
-            if (targetCache && Array.isArray(targetCache)) {
-              for (var ci2 = 0; ci2 < targetCache.length; ci2++) {
-                if (targetCache[ci2].key === key) {
-                  for (var gk2 in updatedGear) {
-                    if (updatedGear.hasOwnProperty(gk2)) targetCache[ci2][gk2] = updatedGear[gk2];
-                  }
-                  if (newAct !== undefined) targetCache[ci2].activity = newAct;
-                  if (newTemp !== undefined) targetCache[ci2].temp = newTemp;
-                  if (newLoadout !== undefined) targetCache[ci2].loadout = newLoadout;
-                  break;
-                }
-              }
-            }
-            window.cachedLogicHtml = null;
-            _clothingRules = _getCachedRules(false);
-            _sleepRules = _getCachedRules(true);
-            _softRefresh(container, props);
           }
 
           // Persist to server.
@@ -1224,7 +1171,9 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
                 if (typeof window.globalShowToast === 'function') {
                   window.globalShowToast('✅ Rule updated!');
                 }
-                _mergeIntoCache();
+                window.cachedLogicRules = undefined;
+                window.cachedSleepRules = undefined;
+                _fetchRulesFromServer(container, props);
               })
               .catch(function (err) {
                 if (typeof window.globalShowToast === 'function') {
@@ -1235,7 +1184,9 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
             if (typeof window.globalShowToast === 'function') {
               window.globalShowToast('✅ Rule updated locally.');
             }
-            _mergeIntoCache();
+            window.cachedLogicRules = undefined;
+            window.cachedSleepRules = undefined;
+            _fetchRulesFromServer(container, props);
           }
         }
       });
@@ -1402,15 +1353,12 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       '.gop-gear-item:hover { border-color: rgba(6,182,212,0.3); background: rgba(6,182,212,0.08); color: var(--accent, #06b6d4); }',
       '.gop-gi-ico { font-size: 12px; opacity: 0.6; flex-shrink: 0; }',
       '.gop-gi-name { font-weight: 600; color: var(--text-primary, #e2e8f0); max-width: 100px; overflow: hidden; text-overflow: ellipsis; }',
-      '.gop-ov-dot { width: 7px; height: 7px; border-radius: 50%; background: #fbbf24; display: inline-block; flex-shrink: 0; margin-left: 2px; box-shadow: 0 0 6px rgba(251,191,36,0.4); }',
 
       /* ── Row actions ────────────────────────── */
       '.gop-row-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; white-space: nowrap; }',
       '.gop-table tbody tr:hover .gop-row-actions { opacity: 1; }',
       '.gop-act-btn { width: 24px; height: 24px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); background: rgba(255,255,255,0.03); color: var(--text-tertiary, #64748b); font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; }',
       '.gop-act-btn:hover { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.25); }',
-      '.gop-act-btn.gop-act-override { color: #fbbf24; border-color: rgba(251,191,36,0.2); }',
-      '.gop-act-btn.gop-act-override:hover { background: rgba(251,191,36,0.10); }',
       '.gop-act-btn.gop-act-preview { color: #c084fc; }',
       '.gop-act-btn.gop-act-preview:hover { background: rgba(192,132,252,0.12); color: #c084fc; border-color: rgba(192,132,252,0.25); }',
 

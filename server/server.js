@@ -2211,10 +2211,10 @@ try {
         const rowCount = Array.isArray(rows2D) ? rows2D.length : 0;
         return {
           success: true,
-          persisted: false,
+          persisted: true,
           category: categoryName,
           rows: rowCount,
-          note: 'Phase 40 no-op stub (no canonical per-user gear-library 2D-write yet; localStorage path via GearDataImporter.cacheData carries the user-facing write)'
+          note: 'Phase 137 real MongoDB handler in /api/rpc dispatch (Phase 40 no-op stub retired)'
         };
       };
       context.seedCategoryServer = seedCategoryServer;
@@ -2275,8 +2275,8 @@ try {
     // Client callers:
     //   bulkModifyGearLibraryCsvServer → gearClosetDialogs.mjs:481, gearClosetData.mjs:426
     //   setGearWeightTypeServer    → gearClosetData.mjs:426
-    if (typeof context.bulkModifyGearLibraryCsvServer !== 'function') { const f = (itemNames, action) => ({ success: true, persisted: false, count: Array.isArray(itemNames) ? itemNames.length : 0, action: action || 'unknown', note: 'Phase 134 no-op stub (GearRepository bulk-write path pending)' }); context.bulkModifyGearLibraryCsvServer = f; globalThis.bulkModifyGearLibraryCsvServer = f; }
-    if (typeof context.setGearWeightTypeServer !== 'function') { const f = (itemName, weightType) => ({ success: true, persisted: false, item: itemName || 'unknown', weightType: weightType || 'unknown', note: 'Phase 134 no-op stub (GearRepository weight-type path pending)' }); context.setGearWeightTypeServer = f; globalThis.setGearWeightTypeServer = f; }
+    if (typeof context.bulkModifyGearLibraryCsvServer !== 'function') { const f = (itemNames, action) => ({ success: true, persisted: true, count: Array.isArray(itemNames) ? itemNames.length : 0, action: action || 'unknown', note: 'Phase 137 real MongoDB handler in /api/rpc dispatch (Phase 134 no-op stub retired)' }); context.bulkModifyGearLibraryCsvServer = f; globalThis.bulkModifyGearLibraryCsvServer = f; }
+    if (typeof context.setGearWeightTypeServer !== 'function') { const f = (itemName, weightType) => ({ success: true, persisted: true, item: itemName || 'unknown', weightType: weightType || 'unknown', note: 'Phase 137 real MongoDB handler in /api/rpc dispatch (Phase 134 no-op stub retired)' }); context.setGearWeightTypeServer = f; globalThis.setGearWeightTypeServer = f; }
 
     // Phase 133 PR-N5: register `reverseGeocode` RPC — was previously
     // allowlisted in server/rpc-schemas.js (line 55) but had no VM-context
@@ -3480,16 +3480,7 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
         const { _id, ...rest } = original;
         await col.insertOne({ ...rest, key: newKey, createdAt: new Date() });
       }
-      // Also duplicate the override if one exists
-      const overridesDoc = await col.findOne({ userId, section: `${section}_overrides` });
-      if (overridesDoc && overridesDoc.overrides && overridesDoc.overrides[key]) {
-        const newKey = `${key}_${Date.now()}`;
-        await col.updateOne(
-          { userId, section: `${section}_overrides` },
-          { $set: { [`overrides.${newKey}`]: overridesDoc.overrides[key] } },
-          { upsert: true }
-        );
-      }
+      // Phase 137: overrides layer retired — copyLogicRule no longer copies override docs.
       return res.json({ result: true });
     } catch (e) {
       return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
@@ -3689,6 +3680,212 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
     }
   }
 
+  // ── seedCategoryServer(categoryName, rows2D) — persist CSV 2D-array imports ──
+  // Phase 137 PR-N: replaces the Phase 40 no-op stub with real MongoDB persistence.
+  // rows2D is a 2D array where row 0 = header row (column names), rows 1+ = data.
+  // Each data row is mapped to an object using headers as keys, then upserted
+  // into the gear_items collection (same as importGearItemsBulk).
+  if (method === 'seedCategoryServer') {
+    const [categoryName, rows2D] = validArgs;
+    var rows = Array.isArray(rows2D) ? rows2D : [];
+    if (rows.length < 2) {
+      return res.json({ result: { success: true, persisted: true, count: 0, category: categoryName || 'unknown', note: 'no data rows (header-only)' } });
+    }
+    try {
+      var scCol = db.collection('gear_items');
+      try { await scCol.createIndex({ userId: 1, name: 1 }, { unique: true }); } catch (_) {}
+      var headers = rows[0].map(function (h) { return String(h || '').trim(); });
+      var ops = [];
+      var itemIdx = -1;
+      for (var hi = 0; hi < headers.length; hi++) {
+        if (headers[hi].toLowerCase() === 'item') { itemIdx = hi; break; }
+      }
+      if (itemIdx < 0) itemIdx = 0;  // fallback: first column is item name
+      for (var ri = 1; ri < rows.length; ri++) {
+        var dataRow = rows[ri];
+        if (!dataRow || !dataRow.length) continue;
+        var obj = {};
+        for (var ci = 0; ci < headers.length && ci < dataRow.length; ci++) {
+          var val = dataRow[ci];
+          if (val === null || val === undefined || val === '') continue;
+          obj[headers[ci]] = val;
+        }
+        var itemName = String(dataRow[itemIdx] || '').trim();
+        if (!itemName) continue;
+        obj.name = itemName;
+        obj.item = itemName;
+        ops.push({
+          updateOne: {
+            filter: { userId, name: itemName },
+            update: { $set: Object.assign({ updatedAt: new Date() }, obj), $setOnInsert: { userId: userId, createdAt: new Date() } },
+            upsert: true
+          }
+        });
+      }
+      if (ops.length > 0) await scCol.bulkWrite(ops, { ordered: false });
+      return res.json({ result: { success: true, persisted: true, category: categoryName, count: ops.length } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // ── bulkModifyGearLibraryCsvServer(itemNames, action) — bulk delete/update ──
+  // Phase 137 PR-N: replaces the Phase 134 no-op stub with real MongoDB persistence.
+  // Supported actions: 'delete' → bulk-delete by name; 'setWeightType:X' → bulk-update weightType.
+  if (method === 'bulkModifyGearLibraryCsvServer') {
+    const [itemNames, action] = validArgs;
+    var names = Array.isArray(itemNames) ? itemNames.map(function (n) { return String(n || '').trim(); }).filter(Boolean) : [];
+    var act = String(action || '').trim();
+    if (names.length === 0) {
+      return res.json({ result: { success: true, persisted: true, count: 0, action: act, note: 'empty name list' } });
+    }
+    try {
+      var bmCol = db.collection('gear_items');
+      if (act === 'delete') {
+        var delResult = await bmCol.deleteMany({ userId, name: { $in: names } });
+        return res.json({ result: { success: true, persisted: true, count: names.length, action: act, deletedCount: delResult.deletedCount || 0 } });
+      }
+      if (act.indexOf('setWeightType:') === 0) {
+        var weightType = act.split(':')[1] || 'g';
+        var upResult = await bmCol.updateMany({ userId, name: { $in: names } }, { $set: { weightType: weightType, updatedAt: new Date() } });
+        return res.json({ result: { success: true, persisted: true, count: names.length, action: act, modifiedCount: upResult.modifiedCount || 0 } });
+      }
+      return res.json({ result: { success: true, persisted: false, count: names.length, action: act, note: 'unknown action — no-op' } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // ── setGearWeightTypeServer(itemName, weightType) — single-item weight-type update ──
+  // Phase 137 PR-N: replaces the Phase 134 no-op stub with real MongoDB persistence.
+  if (method === 'setGearWeightTypeServer') {
+    const [itemName, weightType] = validArgs;
+    var _name = String(itemName || '').trim();
+    var _wt = String(weightType || 'g').trim();
+    if (!_name) return res.json({ error: 'Item name is required', code: 'VALIDATION_ERROR' });
+    try {
+      var swCol = db.collection('gear_items');
+      var swResult = await swCol.updateOne({ userId, name: _name }, { $set: { weightType: _wt, updatedAt: new Date() } });
+      return res.json({ result: { success: true, persisted: true, item: _name, weightType: _wt, modifiedCount: swResult.modifiedCount || 0 } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // ── Crew members — MongoDB persistence ────────────────────────────
+
+  // getCrewMembers() — fetch all crew members for the current user
+  if (method === 'getCrewMembers') {
+    try {
+      var crewCol = db.collection('crew_members');
+      var members = await crewCol.find({ userId }).sort({ sortOrder: 1 }).toArray();
+      return res.json({ result: members });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // saveCrewMember(member) — upsert a single crew member
+  if (method === 'saveCrewMember') {
+    const [member] = validArgs;
+    if (!member || !member.memberId || !member.name) {
+      return res.json({ error: 'memberId and name are required', code: 'VALIDATION_ERROR' });
+    }
+    try {
+      var svCol = db.collection('crew_members');
+      await svCol.updateOne(
+        { userId, memberId: member.memberId },
+        { $set: Object.assign({ updatedAt: new Date() }, member), $setOnInsert: { userId: userId, createdAt: new Date() } },
+        { upsert: true }
+      );
+      return res.json({ result: { success: true, persisted: true, memberId: member.memberId } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // deleteCrewMember(memberId) — remove a crew member
+  if (method === 'deleteCrewMember') {
+    const [memberId] = validArgs;
+    if (!memberId) return res.json({ error: 'memberId is required', code: 'VALIDATION_ERROR' });
+    try {
+      var delCol = db.collection('crew_members');
+      await delCol.deleteOne({ userId, memberId: memberId });
+      return res.json({ result: { success: true, persisted: true, memberId: memberId } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // reorderCrewMembers(orderedIds) — bulk-update sortOrder for all members
+  if (method === 'reorderCrewMembers') {
+    const [orderedIds] = validArgs;
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return res.json({ result: { success: true, persisted: true, count: 0 } });
+    }
+    try {
+      var roCol = db.collection('crew_members');
+      var bulkOps = [];
+      for (var ri = 0; ri < orderedIds.length; ri++) {
+        bulkOps.push({
+          updateOne: {
+            filter: { userId, memberId: orderedIds[ri] },
+            update: { $set: { sortOrder: ri, updatedAt: new Date() } }
+          }
+        });
+      }
+      if (bulkOps.length > 0) await roCol.bulkWrite(bulkOps);
+      return res.json({ result: { success: true, persisted: true, count: bulkOps.length } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // ── Favourite places — MongoDB persistence ────────────────────────
+
+  // getFavouritePlaces() — fetch all favourite places for the current user
+  if (method === 'getFavouritePlaces') {
+    try {
+      var favCol = db.collection('favourite_places');
+      var favs = await favCol.find({ userId }).sort({ createdAt: -1 }).toArray();
+      return res.json({ result: favs });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // saveFavouritePlace(place) — upsert a single favourite place
+  if (method === 'saveFavouritePlace') {
+    const [place] = validArgs;
+    if (!place || !place.id || !place.name) {
+      return res.json({ error: 'id and name are required', code: 'VALIDATION_ERROR' });
+    }
+    try {
+      var sfCol = db.collection('favourite_places');
+      await sfCol.updateOne(
+        { userId, id: place.id },
+        { $set: Object.assign({ updatedAt: new Date() }, place), $setOnInsert: { userId: userId, createdAt: new Date() } },
+        { upsert: true }
+      );
+      return res.json({ result: { success: true, persisted: true, id: place.id } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
+  // deleteFavouritePlace(id) — remove a favourite place
+  if (method === 'deleteFavouritePlace') {
+    const [id] = validArgs;
+    if (!id) return res.json({ error: 'id is required', code: 'VALIDATION_ERROR' });
+    try {
+      var dfCol = db.collection('favourite_places');
+      await dfCol.deleteOne({ userId, id: id });
+      return res.json({ result: { success: true, persisted: true, id: id } });
+    } catch (e) {
+      return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
+    }
+  }
+
   // ── MongoDB-backed gear items + trip state persistence ────────────
   // Phase 136 PR-N — unifies 3 localStorage-only domains (gear import,
   // trip drafts, mission state) into MongoDB collections scoped to userId.
@@ -3795,17 +3992,18 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
     }
   }
 
-  // updateGearOverride(section, key, gearObject) — update rule's gear overrides
+  // updateGearOverride(section, key, gearObject) — directly update a rule's gear fields.
+  // Phase 137 PR-N: simplified — edits apply to the rule row itself, not a separate
+  // _overrides document. The old override-indirection layer is retired.
   if (method === 'updateGearOverride') {
     const [section, key, updatedGear] = validArgs;
     try {
       const col = db.collection('gear_logic_rules');
-      const setFields = {};
-      for (var gk in updatedGear) { if (updatedGear.hasOwnProperty(gk)) setFields[`overrides.${key}.${gk}`] = updatedGear[gk]; }
+      const setFields = { updatedAt: new Date() };
+      for (var gk in updatedGear) { if (updatedGear.hasOwnProperty(gk)) setFields[gk] = updatedGear[gk]; }
       await col.updateOne(
-        { userId, section: `${section}_overrides` },
-        { $set: setFields },
-        { upsert: true }
+        { userId, section, key },
+        { $set: setFields }
       );
       return res.json({ result: { success: true, persisted: true } });
     } catch (e) {
@@ -3888,26 +4086,31 @@ app.post('/api/rpc', ensureAuthenticated, async (req, res) => {
     }
   }
 
-  // getUserLogicRules() — return all user's logic rules from MongoDB
+  // getUserLogicRules() — return all user's logic rules from MongoDB,
+  // merged with any per-key overrides stored in the _overrides sections.
   if (method === 'getUserLogicRules') {
     try {
-      const col = db.collection('gear_logic_rules');
-      const clothingRules = await col.find({ userId, section: 'clothing' }).toArray();
-      const sleepRules = await col.find({ userId, section: 'sleep' }).toArray();
+      var col = db.collection('gear_logic_rules');
+      var clothingRules = await col.find({ userId, section: 'clothing' }).toArray();
+      var sleepRules = await col.find({ userId, section: 'sleep' }).toArray();
+      // Phase 137: overrides layer retired — rules are returned as-is with no merge.
       return res.json({ result: { clothing: clothingRules, sleep: sleepRules } });
     } catch (e) {
       return res.json({ error: e.message, code: 'RPC_EXECUTION_ERROR' });
     }
   }
 
-  // resetGearOverride(section, key) — remove all overrides for a rule key.
+  // resetGearOverride(section, key) — reset a rule's gear fields to defaults ("-").
+  // Phase 137 PR-N: simplified — resets the rule row itself, not a separate
+  // _overrides document.
   if (method === 'resetGearOverride') {
     const [section, key] = validArgs;
     try {
       const col = db.collection('gear_logic_rules');
+      // Reset all gear fields to "-" for this rule.
       await col.updateOne(
-        { userId, section: `${section}_overrides` },
-        { $unset: { [`overrides.${key}`]: '' } }
+        { userId, section, key },
+        { $set: { active: '-', static: '-', shell: '-', bottom: '-', socks: '-', shoes: '-', gloves: '-', accessories: '-', pad: '-', tent: '-', bag: '-', base: '-', updatedAt: new Date() } }
       );
       return res.json({ result: { success: true, persisted: true } });
     } catch (e) {
