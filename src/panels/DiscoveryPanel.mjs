@@ -591,6 +591,10 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
       })(mapBtns[b]);
     }
 
+    // ── Update sidebar badge with current discovery count ──
+    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
+      window.globalUpdateSidebarBadge('discovery', places.length);
+    }
 
   }
 
