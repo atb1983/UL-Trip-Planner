@@ -458,55 +458,26 @@ function stripHtmlBlockComments(content) {
  * @returns {string} — JS source with `import`/`export` stripped
  */
 function stripEsmKeywords(content) {
-  // We walk line-by-line and strip matching lines at the top level.
-  // This is intentionally simple: the codebase's .mjs files do not
-  // have `import`/`export` inside blocks, strings, or comments at
-  // the line-start position, so a line-based regex is sufficient.
+  // Strip `import` and `export` keywords from every line so the source
+  // can land inside a non-module <script> block. The codebase's .mjs
+  // files never nest `export`/`import` inside blocks, strings, or
+  // comments at the line-start position, so a simple line-based regex
+  // is sufficient. (The previous depth-tracking guard was removed in
+  // Phase 137 cleanup — it relied on a naive brace counter that broke
+  // on unbalanced braces caused by bulk text removals.)
   const lines = content.split('\n');
   const out = [];
-  // Track open-brace depth so we don't strip `export` inside nested blocks.
-  // (None of our .mjs files currently do this, but it's cheap insurance.)
-  let depth = 0;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const trimmed = line.trimStart();
-
-    // Count braces to track depth (rough — doesn't handle braces in
-    // strings/comments, but good enough for the flat .mjs files we have).
-    let openBraces = 0;
-    let closeBraces = 0;
-    for (let j = 0; j < line.length; j++) {
-      if (line[j] === '{') openBraces++;
-      if (line[j] === '}') closeBraces++;
+    // Drop `import ...` lines entirely
+    if (/^\s*import\b/.test(line)) {
+      continue;
     }
-    // Close before open so `} else {` doesn't underflow depth.
-    // Track excess close braces that exceed current depth — these
-    // get applied AFTER openBraces so balanced lines (e.g. template
-    // literals with `${...}`) produce net-zero depth change even
-    // when current depth < closeBraces on that line.
-    const effectiveClose = Math.min(closeBraces, depth);
-    depth -= effectiveClose;
-    const excessClose = closeBraces - effectiveClose;
-
-    // Only strip import/export at top level (depth === 0)
-    if (depth === 0) {
-      // Strip `import ...` lines
-      if (/^\s*import\b/.test(line)) {
-        depth += openBraces;
-        continue; // drop the import line
-      }
-      // Strip `export default ...`, `export const/var/let/function/class/async`
-      if (/^\s*export\s+(default\s+|const\s+|var\s+|let\s+|function\s+|class\s+|async\s+|\{)/.test(line)) {
-        // Remove the `export ` prefix, keeping the declaration
-        const stripped = line.replace(/^\s*export\s+/, '');
-        depth += openBraces;
-        out.push(stripped);
-        continue;
-      }
+    // Strip the `export ` prefix, keeping the declaration
+    if (/^\s*export\s+(default\s+|const\s+|var\s+|let\s+|function\s+|class\s+|async\s+|\{)/.test(line)) {
+      out.push(line.replace(/^\s*export\s+/, ''));
+      continue;
     }
-
-    depth += openBraces;
-    depth = Math.max(0, depth - excessClose);
     out.push(line);
   }
   return out.join('\n');
@@ -813,6 +784,49 @@ function build() {
     fs.copyFileSync(redirectsPath, path.join(PUBLIC_DIR, '_redirects'));
     console.log('  ✓ Copied: _redirects');
   }
+
+  // ── Post-build validation: ESM leak check ──────────────────────
+  // If any `export` or `import` keywords survive in ANY built HTML
+  // file, the browser will throw runtime errors (non-module <script>
+  // context). This guard catches a broken `stripEsmKeywords` before
+  // the page loads. Covers all 5 bundles + 3 fragments.
+  console.log('\n🔍 Post-build validation: checking for ESM leaks...');
+  const allBuiltHtml = [
+    'index.html', 'landing.html', 'modals.html', 'environment.html', 'import-dialog.html',
+    'fragments/logic-tuner.html', 'fragments/all-gear-manager.html', 'fragments/map-view.html'
+  ];
+  let totalLeaks = 0;
+  const leakyFiles = [];
+  for (const rel of allBuiltHtml) {
+    const filePath = path.join(PUBLIC_DIR, rel);
+    if (!fs.existsSync(filePath)) continue;
+    const built = fs.readFileSync(filePath, 'utf8');
+    const exportMatches = built.match(/^\s*export\s+/gm);
+    const importMatches = built.match(/^\s*import\s+/gm);
+    const leakCount = (exportMatches ? exportMatches.length : 0) + (importMatches ? importMatches.length : 0);
+    if (leakCount > 0) {
+      totalLeaks += leakCount;
+      leakyFiles.push({ rel, leakCount, exportMatches, importMatches });
+    }
+  }
+  if (totalLeaks > 0) {
+    console.error(`\n❌ ESM LEAK DETECTED: ${totalLeaks} export/import keyword(s) survived across ${leakyFiles.length} built file(s).`);
+    console.error('   This will cause runtime errors in non-module <script> contexts.');
+    console.error('   Check stripEsmKeywords in server/build-legacy-pipeline.js — it may have a bug.');
+    for (const lf of leakyFiles) {
+      console.error(`   ${lf.rel}: ${lf.leakCount} leak(s)`);
+      if (lf.exportMatches) lf.exportMatches.slice(0, 3).forEach(l => console.error(`     export: ${l.trim().substring(0, 80)}`));
+      if (lf.importMatches) lf.importMatches.slice(0, 3).forEach(l => console.error(`     import: ${l.trim().substring(0, 80)}`));
+    }
+    // Delete broken output so the dev server doesn't serve broken JS.
+    // The next `npm run build` or `npm run dev` will regenerate cleanly.
+    console.error('   Deleting broken build output…');
+    for (const lf of leakyFiles) {
+      try { fs.unlinkSync(path.join(PUBLIC_DIR, lf.rel)); } catch (_) {}
+    }
+    process.exit(1);
+  }
+  console.log('  ✓ Zero ESM keywords in all built output.');
 
   console.log('\n✅ Build complete!');
   console.log(`📁 Output directory: ${PUBLIC_DIR}`);

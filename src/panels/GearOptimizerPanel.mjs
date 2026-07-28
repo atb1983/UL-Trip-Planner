@@ -1162,8 +1162,6 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         onSave: function (updatedGear, newAct, newTemp, newLoadout) {
           // Phase 137: edits apply directly to the rule row (no override layer).
 
-          }
-
           // Persist to server.
           if (window.API && typeof window.API.rpc === 'function') {
             window.API.rpc('updateGearOverride', isSleep ? 'sleep' : 'clothing', key, updatedGear)
