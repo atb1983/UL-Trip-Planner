@@ -23,13 +23,14 @@
      *
      *  STRUCTURE:
      *    ├── ═ fp-root — Outer shell + grid layout
-     *    ├── ═ fp-header — Hero banner + view toggle (no redundant title)
-     *    ├── ═ fp-geo-bar — Location lookup input + Add button (reverse geocode)
-     *    ├── ═ fp-toolbar — Search + sort (filter existing locations)
+     *    ├── ═ fp-header — Hero banner + Add Location button (no redundant title)
+     *    ├── ═ fp-geo-bar — Location lookup input + view toggle (reverse geocode)
+     *    ├── ═ fp-toolbar — Select-all + Search + sort (filter existing locations)
      *    ├── ═ fp-chips — Category filter chips
-     *    ├── ═ fp-grid — Location card grid
-     *    ├── ═ fp-table — Table view
-     *    ├── ═ fp-edit — Side/edit panel form fields
+     *    ├── ═ fp-bulk-bar — Floating bulk-action bar (select-all / delete / clear)
+     *    ├── ═ fp-grid — Location card grid (with per-card selection checkbox)
+     *    ├── ═ fp-table — Table view (with per-row selection checkbox)
+     *    ├── ═ fp-edit — Side panel: two-step Locate → Details form
      *    ├── ═ fp-utils — Utility classes (toasts, empty state, icon buttons)
      *    └── ═ fp-breakpoints — Responsive breakpoints
      * ═════════════════════════════════════════════════════════════════════ */
@@ -112,7 +113,7 @@
     }
 
     /* ═════════════════════════════════════════════════════════════════════
-     *  fp-header — Hero banner + view toggle (no redundant title)
+     *  fp-header — Hero banner + Add Location button (no redundant title)
      * ═════════════════════════════════════════════════════════════════════ */
     .fp-header {
       display: flex;
@@ -192,7 +193,7 @@
     }
 
     /* ═════════════════════════════════════════════════════════════════════
-     *  fp-geo-bar — Location lookup (reverse geocode) + Add button
+     *  fp-geo-bar — Location lookup input + view toggle (reverse geocode)
      * ═════════════════════════════════════════════════════════════════════ */
     .fp-geo-bar {
       display: flex;
@@ -228,14 +229,36 @@
     .fp-geo-input::placeholder { color: var(--fp-text-tertiary); }
 
     /* ═════════════════════════════════════════════════════════════════════
-     *  fp-toolbar — Search + sort (filter existing locations)
+     *  fp-toolbar — Select-all + Search + sort (filter existing locations)
      * ═════════════════════════════════════════════════════════════════════ */
     .fp-toolbar {
       display: flex;
       gap: 8px;
       margin-bottom: 14px;
       flex-wrap: nowrap;
+      align-items: center;
     }
+
+    .fp-select-all {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      height: 36px;
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: var(--fp-sm, 8px);
+      background: rgba(255,255,255,0.04);
+      color: var(--fp-text-secondary);
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: color .15s ease, border-color .15s ease;
+    }
+    .fp-select-all:hover { color: var(--fp-text-primary); border-color: rgba(255,255,255,0.20); }
+    .fp-select-all input { accent-color: var(--fp-accent); width: 14px; height: 14px; cursor: pointer; margin: 0; }
 
     .fp-search-wrap {
       position: relative;
@@ -271,22 +294,66 @@
     }
     .fp-search-input::placeholder { color: var(--fp-text-tertiary); }
 
-    .fp-sort-select {
-      padding: 0 12px;
+    /* ─── Sort segmented control (replaces the old dropdown) ─── */
+    .fp-sort-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: var(--fp-sm, 8px);
+      padding: 3px;
+      flex-shrink: 0;
+    }
+    .fp-sort-seg-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--fp-text-secondary);
+      font-weight: 800;
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all .15s ease;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .fp-sort-seg-btn:hover { color: var(--fp-text-primary); }
+    .fp-sort-seg-btn.active {
+      background: rgba(6,182,212,0.12);
+      color: var(--fp-accent);
+      border-color: rgba(6,182,212,0.35);
+      box-shadow: inset 0 0 0 1px rgba(6,182,212,0.20);
+    }
+
+    /* ─── Group-by toggle (sits next to the sort control) ─── */
+    .fp-group-toggle {
       height: 36px;
+      padding: 0 12px;
       border-radius: var(--fp-sm, 8px);
       border: 1px solid rgba(255,255,255,0.10);
       background: rgba(255,255,255,0.04);
       color: var(--fp-text-secondary);
-      font-weight: 700;
+      font-weight: 800;
       font-size: 11px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all .15s ease;
       font-family: inherit;
-      outline: none;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
-    .fp-sort-select:hover {
-      color: var(--fp-text-primary);
-      border-color: rgba(255,255,255,0.20);
+    .fp-group-toggle:hover { color: var(--fp-text-primary); border-color: rgba(255,255,255,0.20); }
+    .fp-group-toggle.active {
+      background: rgba(6,182,212,0.12);
+      color: var(--fp-accent);
+      border-color: rgba(6,182,212,0.35);
     }
 
     .fp-btn {
@@ -404,7 +471,29 @@
     }
 
     /* ═════════════════════════════════════════════════════════════════════
-     *  fp-grid — Location cards (3-column by default)
+     *  fp-bulk-bar — Floating bulk-action bar (shown when ≥1 selected)
+     * ═════════════════════════════════════════════════════════════════════ */
+    .fp-bulk-bar {
+      position: sticky;
+      bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 16px;
+      padding: 10px 14px;
+      background: var(--fp-glass);
+      border: 1px solid var(--fp-border-strong);
+      border-radius: var(--fp-md, 12px);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      z-index: 20;
+    }
+    .fp-bulk-count { font-size: 12px; font-weight: 800; color: var(--fp-text-primary); flex: 1; }
+    .fp-bulk-count .n { color: var(--fp-accent); font-family: var(--fp-font-heading); font-size: 14px; }
+
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-grid — Location cards (3-column by default) + selection checkbox
      * ═════════════════════════════════════════════════════════════════════ */
     .fp-grid {
       display: grid;
@@ -435,6 +524,12 @@
     .fp-card:hover { transform: translateY(-4px); border-color: rgba(6,182,212,0.35); box-shadow: var(--fp-shadow-hover); }
     .fp-card:hover::before { opacity: 1; }
 
+    /* Selected state */
+    .fp-card.selected {
+      border-color: var(--fp-accent);
+      box-shadow: 0 0 0 1px var(--fp-accent), 0 16px 40px rgba(6,182,212,0.20);
+    }
+
     /* Image area */
     .fp-card-img {
       width: 100%;
@@ -444,6 +539,41 @@
       border-bottom: 1px solid var(--fp-border);
       position: relative;
     }
+
+    /* Per-card selection checkbox (overlays the image, top-left) */
+    .fp-card-checkbox {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 3;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(11,15,25,0.85);
+      border: 1px solid rgba(255,255,255,0.25);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .fp-card-checkbox input {
+      position: absolute;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      cursor: pointer;
+    }
+    .fp-card-checkbox .box { font-size: 13px; color: transparent; line-height: 1; font-weight: 900; }
+    .fp-card-checkbox.checked {
+      background: var(--fp-accent);
+      border-color: var(--fp-accent);
+    }
+    .fp-card-checkbox.checked .box { color: #0b0f19; }
+    /* Nudge the category badge right so it doesn't sit under the checkbox */
+    .fp-card.has-cb .fp-card-badge--cat { left: 42px; }
 
     /* Badges overlaying the image */
     .fp-card-badge {
@@ -473,7 +603,6 @@
       color: var(--fp-text-primary);
       margin-bottom: 4px;
     }
-    .fp-card-region { font-size: 11px; color: var(--fp-text-secondary); margin-bottom: 8px; }
     .fp-card-notes {
       font-size: 11px; color: var(--fp-text-secondary);
       line-height: 1.45; display: -webkit-box;
@@ -500,7 +629,7 @@
     .fp-ico-btn.danger:hover { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.30); color: var(--fp-critical); }
 
     /* ═════════════════════════════════════════════════════════════════════
-     *  fp-table — Tabular view
+     *  fp-table — Tabular view (with per-row selection checkbox)
      * ═════════════════════════════════════════════════════════════════════ */
     .fp-table { width: 100%; border-collapse: collapse; }
     .fp-table th, .fp-table td {
@@ -528,18 +657,61 @@
     .fp-table-dist { font-family: var(--fp-font-heading); font-weight: 800; color: var(--fp-accent); font-size: 13px; }
     .fp-table-cat { font-size: 11px; color: var(--fp-text-secondary); }
 
-    .fp-table-grip {
-      width: 20px; height: 20px; border-radius: 6px;
-      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10);
-      display: grid; place-items: center; font-size: 10px; cursor: grab; color: var(--fp-text-tertiary);
-    }
+    /* Row checkbox column — reuse .fp-card-checkbox but reset positioning + bg */
+    .fp-row-cb { width: 44px; }
+    .fp-row-cb .fp-card-checkbox { position: static; background: transparent; border-color: rgba(255,255,255,0.12); }
 
-    .fp-table-col-grip { width: 44px; }
     .fp-table-col-dist { width: 110px; }
     .fp-table-col-actions { width: 140px; }
 
+    /* ─── Group headers (grid + table) ─────────────────────────── */
+    .fp-group-header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 8px 0 4px;
+      padding: 6px 12px;
+      background: rgba(6,182,212,0.06);
+      border: 1px solid rgba(6,182,212,0.15);
+      border-radius: var(--fp-sm, 8px);
+      font-family: var(--fp-font-heading);
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--fp-text-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .fp-group-header .fp-group-ico { font-size: 16px; }
+    .fp-group-header .fp-group-count {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--fp-text-secondary);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .fp-table-group-row td {
+      padding: 8px 14px !important;
+      background: rgba(6,182,212,0.06);
+      border-bottom: 1px solid rgba(6,182,212,0.18);
+      font-family: var(--fp-font-heading);
+      font-weight: 800;
+      font-size: 11px;
+      color: var(--fp-text-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .fp-table-group-row .fp-group-ico { margin-right: 8px; font-size: 14px; }
+    .fp-table-group-row .fp-group-count { float: right; font-weight: 700; color: var(--fp-text-secondary); text-transform: none; letter-spacing: 0; }
+
     /* ═════════════════════════════════════════════════════════════════════
-     *  fp-edit — Side/edit panel form
+     *  fp-edit — Side panel: two-step Locate → Details form
+     *
+     *  Step 1 (Locate):  location preview + name + lat/lon + Validate button.
+     *                    Everything else hidden.
+     *  Step 2 (Details): revealed only after validation (green border + ✓).
+     *                    Category + notes + Save/Delete/Clear.
      * ═════════════════════════════════════════════════════════════════════ */
     .fp-edit-title {
       font-family: var(--fp-font-heading); font-weight: 800;
@@ -573,19 +745,44 @@
       background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px;
     }
 
+    /* Coordinate row (lat | lon side by side) */
+    .fp-coord-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Location preview — turns green + shows ✓ once validated */
     .fp-loc-preview {
       width: 100%; height: 120px; border-radius: var(--fp-md, 12px);
       margin-bottom: 14px; background-size: cover; background-position: center;
-      border: 1px solid rgba(255,255,255,0.10); background-color: rgba(255,255,255,0.03);
+      border: 2px solid rgba(255,255,255,0.10); background-color: rgba(255,255,255,0.03);
       display: grid; place-items: center; font-size: 40px;
       position: relative; overflow: hidden;
+      transition: border-color .2s ease, box-shadow .2s ease;
     }
+    .fp-loc-preview.validated {
+      border-color: var(--fp-accent-green);
+      box-shadow: 0 0 0 2px rgba(16,185,129,0.35);
+    }
+    .fp-loc-check {
+      position: absolute; top: 10px; right: 10px;
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--fp-accent-green);
+      color: #0b0f19; font-size: 16px; font-weight: 900;
+      display: none; place-items: center;
+      box-shadow: 0 4px 14px rgba(16,185,129,0.45);
+    }
+    .fp-loc-preview.validated .fp-loc-check { display: grid; }
     .fp-loc-badge {
       position: absolute; bottom: 10px; left: 10px;
       padding: 4px 10px; border-radius: 999px;
       background: rgba(11,15,25,0.85); border: 1px solid rgba(255,255,255,0.20);
       font-size: 11px; font-weight: 800; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
+
+    .fp-validate-btn { width: 100%; margin-bottom: 16px; }
+
+    /* Step 2 — hidden until the location is validated */
+    .fp-step-2 { display: none; }
+    .fp-step-2.revealed { display: block; }
+    .fp-form-hint { font-size: 11px; color: var(--fp-text-tertiary); margin: -6px 0 14px; line-height: 1.45; }
 
     .fp-edit-actions { display: flex; gap: 8px; margin-top: 8px; }
 
@@ -630,7 +827,8 @@
     }
     .fp-empty-desc {
       font-size: 13px; color: var(--fp-text-secondary);
-      max-width: 340px; line-height: 1.55; margin: 0 0 24px;
+      max-width: 340px; line-height: 1.55; margin: 0 auto 24px;
+      text-align: center;
     }
 
     /* ═════════════════════════════════════════════════════════════════════
@@ -663,9 +861,9 @@
       <!-- ── MAIN PANEL ────────────────────────────────────────────────── -->
       <section class="fp-main" aria-label="Saved Favourites panel">
 
-        <!-- ══ head: Hero banner + view toggle ──────────────────────
+        <!-- ══ head: Hero banner + Add Location button ─────────────
              No redundant title — the hero banner states everything.
-             Add locations via the geo-lookup bar below. ══ -->
+             Add locations from the button here, or via the geo-lookup bar below. ══ -->
         <header class="fp-header">
           <!-- Hero banner -->
           <div class="fp-hero">
@@ -683,11 +881,10 @@
               <div class="fp-hero-home-name">Ciudad Real, ES</div>
             </div>
           </div>
-          <!-- View toggle -->
-          <div class="fp-view-toggle" role="group" aria-label="View mode">
-            <button class="fp-view-chip active" data-view="grid" type="button" aria-pressed="true">▦ Grid</button>
-            <button class="fp-view-chip" data-view="table" type="button" aria-pressed="false">☰ Table</button>
-          </div>
+          <!-- Add Location (swapped here from the geo-bar) -->
+          <button class="fp-btn fp-btn-primary" id="fp-geo-add-btn" type="button">
+            <span aria-hidden="true">＋</span> Add Location
+          </button>
         </header>
 
         <!-- ══ fp-geo-bar — Location lookup via reverse geocode ══ -->
@@ -695,27 +892,38 @@
           <input class="fp-geo-input" id="fp-geo-input" type="text"
             placeholder="Search for a place to add… (e.g. &quot;Sierra Nevada, Spain&quot;)"
             aria-label="Search for a place to add via reverse geocode" autocomplete="off" />
-          <button class="fp-btn fp-btn-primary" id="fp-geo-add-btn" type="button">
-            <span aria-hidden="true">＋</span> Add Location
+          <!-- View toggle (swapped here from the header) -->
+          <div class="fp-view-toggle" id="fp-view-toggle" role="group" aria-label="View mode" style="display:none;">
+            <button class="fp-view-chip active" data-view="grid" type="button" aria-pressed="true">▦ Grid</button>
+            <button class="fp-view-chip" data-view="table" type="button" aria-pressed="false">☰ Table</button>
+          </div>
+        </div>
+
+        <!-- ══ fp-toolbar — Select-all + Search + sort segmented control ─
+             Shown only when locations exist. ══ -->
+        <div class="fp-toolbar" id="fp-toolbar-filter" style="display:none;">
+          <label class="fp-select-all" for="fp-select-all-cb">
+            <input type="checkbox" id="fp-select-all-cb" />
+            <span>Select all</span>
+          </label>
+          <div class="fp-search-wrap">
+            <span class="fp-search-icon" aria-hidden="true">🔍</span>
+            <input class="fp-search-input" id="fp-search-input" type="text" placeholder="Search saved locations…" aria-label="Search saved locations" />
+          </div>
+          <!-- Sort segmented control (A-Z / Recent / Nearby) -->
+          <div class="fp-sort-seg" id="fp-sort-seg" role="group" aria-label="Sort order">
+            <button class="fp-sort-seg-btn active" data-sort="az" type="button" aria-pressed="true">🔤 A–Z</button>
+            <button class="fp-sort-seg-btn" data-sort="recent" type="button" aria-pressed="false">🆕 Recent</button>
+            <button class="fp-sort-seg-btn" data-sort="nearby" type="button" aria-pressed="false">📍 Nearby</button>
+          </div>
+          <!-- Group-by-category toggle -->
+          <button class="fp-group-toggle" id="fp-group-toggle" type="button" aria-pressed="false" title="Group cards by category">
+            <span aria-hidden="true">🗂️</span> Group by category
           </button>
         </div>
 
-        <!-- ══ fp-toolbar — Filter existing locations ────────────
-             Shown only when locations exist. ══ -->
-        <div class="fp-toolbar" id="fp-toolbar-filter">
-          <div class="fp-search-wrap">
-            <span class="fp-search-icon" aria-hidden="true">🔍</span>
-            <input class="fp-search-input" type="text" placeholder="Search saved locations…" aria-label="Search saved locations" />
-          </div>
-          <select class="fp-sort-select" aria-label="Sort order">
-            <option>🔤 A–Z</option>
-            <option>📍 Nearby</option>
-            <option>🆕 Recent</option>
-          </select>
-        </div>
-
         <!-- ══ Category chips ══ -->
-        <div class="fp-chips" role="group" aria-label="Category filter">
+        <div class="fp-chips" id="fp-cat-chips" role="group" aria-label="Category filter" style="display:none;">
           <button class="fp-chip active" type="button">All (0)</button>
           <button class="fp-chip" type="button">⛰️ Peak</button>
           <button class="fp-chip" type="button">🌊 Lake</button>
@@ -725,7 +933,7 @@
           <button class="fp-chip" type="button">🔭 Viewpoint</button>
         </div>
 
-        <!-- ══ GRID VIEW (hidden by default — shown after first geo-add) ══ -->
+        <!-- ══ GRID VIEW (hidden by default — shown after first save) ══ -->
         <div id="fp-grid-view" style="display:none;">
           <div class="fp-grid"></div>
         </div>
@@ -735,16 +943,22 @@
           <table class="fp-table">
             <thead>
               <tr>
-                <th class="fp-table-col-grip" scope="col"><span class="sr-only">Reorder</span></th>
+                <th class="fp-row-cb" scope="col"><span class="sr-only">Select</span></th>
                 <th scope="col">Location</th>
                 <th scope="col">Category</th>
-                <th scope="col">Region</th>
                 <th class="fp-table-col-dist" scope="col">Distance</th>
                 <th class="fp-table-col-actions" scope="col">Actions</th>
               </tr>
             </thead>
             <tbody id="fp-table-body"></tbody>
           </table>
+        </div>
+
+        <!-- ══ BULK-ACTION BAR (shown when ≥1 location selected) ══ -->
+        <div class="fp-bulk-bar" id="fp-bulk-bar" style="display:none;">
+          <span class="fp-bulk-count" id="fp-bulk-count"><span class="n">0</span> selected</span>
+          <button class="fp-btn fp-btn-danger" id="fp-bulk-delete" type="button">🗑️ Delete</button>
+          <button class="fp-btn fp-btn-ghost" id="fp-bulk-clear" type="button">Clear</button>
         </div>
 
         <!-- ══ EMPTY STATE (shown by default) ══ -->
@@ -760,54 +974,63 @@
         </div>
       </section>
 
-      <!-- ── SIDE PANEL (Add/Edit Form) ────────────────────────────────── -->
+      <!-- ── SIDE PANEL — two-step Add/Edit form ───────────────────────────
+           Step 1 (Locate):  preview + name + lat/lon + Validate button.
+           Step 2 (Details): category + notes + Save/Delete/Clear — revealed
+           only after validation (preview turns green + ✓ checkmark). -->
       <aside class="fp-side" id="fp-edit-panel" aria-labelledby="fp-edit-title-el">
-        <h2 class="fp-edit-title" id="fp-edit-title-el">Location Details</h2>
-        <p class="fp-edit-sub">Review and edit the details for this saved location. Name, category, coordinates, and notes.</p>
+        <h2 class="fp-edit-title" id="fp-edit-title-el">Add Location</h2>
+        <p class="fp-edit-sub" id="fp-edit-sub">Search or enter coordinates, then validate to confirm the spot.</p>
 
+        <!-- Location preview (turns green + ✓ once validated) -->
         <div class="fp-loc-preview" id="fp-loc-preview" style="background:linear-gradient(135deg, rgba(6,182,212,0.25), rgba(59,130,246,0.15));">
           <span id="fp-loc-preview-emoji">📍</span>
-          <span class="fp-loc-badge" id="fp-loc-badge">Other</span>
+          <span class="fp-loc-check" aria-hidden="true">✓</span>
+          <span class="fp-loc-badge" id="fp-loc-badge">Unverified</span>
         </div>
 
+        <!-- ── STEP 1: Locate (always visible) ── -->
         <div class="fp-field">
-          <label class="fp-field-label" for="fp-field-name">Name</label>
+          <label class="fp-field-label" for="fp-field-name">Location name</label>
           <input class="fp-field-input" id="fp-field-name" type="text" placeholder="e.g., Sierra Nevada" autocomplete="off" />
         </div>
-        <div class="fp-field">
-          <label class="fp-field-label" for="fp-field-region">Region</label>
-          <input class="fp-field-input" id="fp-field-region" type="text" placeholder="e.g., Andalucía, ES" autocomplete="off" />
+        <div class="fp-coord-row">
+          <div class="fp-field">
+            <label class="fp-field-label" for="fp-field-lat">Latitude</label>
+            <input class="fp-field-input" id="fp-field-lat" type="number" step="any" placeholder="37.1649" />
+          </div>
+          <div class="fp-field">
+            <label class="fp-field-label" for="fp-field-lon">Longitude</label>
+            <input class="fp-field-input" id="fp-field-lon" type="number" step="any" placeholder="-3.5984" />
+          </div>
         </div>
-        <div class="fp-field">
-          <label class="fp-field-label" for="fp-field-cat">Category</label>
-          <select class="fp-field-select" id="fp-field-cat">
-            <option>Peak</option>
-            <option>Lake</option>
-            <option selected>Camp</option>
-            <option>Trail</option>
-            <option>Beach</option>
-            <option>Viewpoint</option>
-            <option>Desert</option>
-            <option>Other</option>
-          </select>
-        </div>
-        <div class="fp-field">
-          <label class="fp-field-label" for="fp-field-lat">Latitude</label>
-          <input class="fp-field-input" id="fp-field-lat" type="number" step="any" placeholder="37.1649" />
-        </div>
-        <div class="fp-field">
-          <label class="fp-field-label" for="fp-field-lon">Longitude</label>
-          <input class="fp-field-input" id="fp-field-lon" type="number" step="any" placeholder="-3.5984" />
-        </div>
-        <div class="fp-field">
-          <label class="fp-field-label" for="fp-field-notes">Notes</label>
-          <textarea class="fp-field-input" id="fp-field-notes" placeholder="Access notes, best season, water sources…" rows="3"></textarea>
-        </div>
+        <button class="fp-btn fp-btn-primary fp-validate-btn" id="fp-validate-btn" type="button">🔍 Validate location</button>
 
-        <div class="fp-edit-actions">
-          <button class="fp-btn fp-btn-primary" id="fp-save-btn" type="button">Save</button>
-          <button class="fp-btn fp-btn-danger" id="fp-delete-btn" type="button" style="display:none;">Delete</button>
-          <button class="fp-btn fp-btn-ghost" id="fp-clear-btn" type="button">Clear</button>
+        <!-- ── STEP 2: Details (hidden until validated) ── -->
+        <div class="fp-step-2" id="fp-step-2">
+          <p class="fp-form-hint">Location confirmed — add the details below.</p>
+          <div class="fp-field">
+            <label class="fp-field-label" for="fp-field-cat">Category</label>
+            <select class="fp-field-select" id="fp-field-cat">
+              <option>Peak</option>
+              <option>Lake</option>
+              <option>Camp</option>
+              <option>Trail</option>
+              <option>Beach</option>
+              <option>Viewpoint</option>
+              <option>Desert</option>
+              <option selected>Other</option>
+            </select>
+          </div>
+          <div class="fp-field">
+            <label class="fp-field-label" for="fp-field-notes">Notes</label>
+            <textarea class="fp-field-input" id="fp-field-notes" placeholder="Access notes, best season, water sources…" rows="3"></textarea>
+          </div>
+          <div class="fp-edit-actions">
+            <button class="fp-btn fp-btn-primary" id="fp-save-btn" type="button">Save Location</button>
+            <button class="fp-btn fp-btn-danger" id="fp-delete-btn" type="button" style="display:none;">Delete</button>
+            <button class="fp-btn fp-btn-ghost" id="fp-clear-btn" type="button">Clear</button>
+          </div>
         </div>
 
         <div id="fp-toast" class="fp-toast" role="status" aria-live="polite" style="display:none;"></div>
@@ -829,18 +1052,34 @@
       var tableBody = document.getElementById('fp-table-body');
       var emptyState = document.getElementById('fp-empty-state');
       var toolbarFilter = document.getElementById('fp-toolbar-filter');
+      var viewToggle = document.getElementById('fp-view-toggle');
       var viewChips = document.querySelectorAll('.fp-view-chip');
+      var catChipsContainer = document.getElementById('fp-cat-chips');
       var catChips = document.querySelectorAll('.fp-chip');
-      var searchInput = document.querySelector('.fp-search-input');
+      var searchInput = document.getElementById('fp-search-input');
+      var selectAllCb = document.getElementById('fp-select-all-cb');
+      var bulkBar = document.getElementById('fp-bulk-bar');
+      var bulkCount = document.getElementById('fp-bulk-count');
+      var bulkDeleteBtn = document.getElementById('fp-bulk-delete');
+      var bulkClearBtn = document.getElementById('fp-bulk-clear');
 
+      // Side-panel form refs
+      var validateBtn = document.getElementById('fp-validate-btn');
       var saveBtn = document.getElementById('fp-save-btn');
       var deleteBtn = document.getElementById('fp-delete-btn');
       var clearBtn = document.getElementById('fp-clear-btn');
       var toast = document.getElementById('fp-toast');
       var panelTitle = document.getElementById('fp-edit-title-el');
+      var editSub = document.getElementById('fp-edit-sub');
       var catSelect = document.getElementById('fp-field-cat');
+      var nameField = document.getElementById('fp-field-name');
+      var latField = document.getElementById('fp-field-lat');
+      var lonField = document.getElementById('fp-field-lon');
+      var notesField = document.getElementById('fp-field-notes');
+      var locPreview = document.getElementById('fp-loc-preview');
       var locPreviewEmoji = document.getElementById('fp-loc-preview-emoji');
       var locBadge = document.getElementById('fp-loc-badge');
+      var step2 = document.getElementById('fp-step-2');
       var geoInput = document.getElementById('fp-geo-input');
       var geoAddBtn = document.getElementById('fp-geo-add-btn');
       var emptyAddBtn = document.getElementById('fp-empty-add-btn');
@@ -849,18 +1088,21 @@
       var countNearest = document.getElementById('fp-count-nearest');
       var countCats = document.getElementById('fp-count-cats');
 
+      var DEFAULT_SUB = 'Search or enter coordinates, then validate to confirm the spot.';
+
       var editingId = null;
+      var validated = false;
       var locations = []; // array of location objects
+      var sortMode = 'az';   // 'az' | 'recent' | 'nearby'
+      var groupMode = false;  // group-by-category toggle
+
+      // Mock home base for distance calculation
+      var HOME = { lat: 38.9839, lon: -3.9306 };
 
       var CAT_EMOJI = {
         Peak: '\u26F0\uFE0F', Lake: '\uD83C\uDF0A', Camp: '\u26FA',
         Trail: '\uD83E\uDD75', Beach: '\uD83C\uDFD6\uFE0F',
         Viewpoint: '\uD83D\uDD2D', Desert: '\uD83C\uDFDC\uFE0F', Other: '\uD83D\uDCCD'
-      };
-
-      var CAT_COLORS = {
-        Peak: '#3b82f6', Lake: '#06b6d4', Camp: '#10b981',
-        Trail: '#f59e0b', Beach: '#a78bfa', Viewpoint: '#ef4444', Desert: '#eab308', Other: '#64748b'
       };
 
       var SAMPLE_IMAGES = [
@@ -872,18 +1114,32 @@
         'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop'
       ];
 
-      var SAMPLE_REGIONS = [
-        'Andaluc\u00EDa, ES', 'Catalonia, ES', 'Madrid, ES',
-        'Galicia, ES', 'Menorca, ES', 'C\u00E1diz, ES'
-      ];
-
-      var FULL_CATEGORIES = ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'];
+      // ─── Bulk-selection state ───────────────────────────────────
+      var selectedIds = {};
+      var bulkConfirming = false;
+      var bulkConfirmTimer = null;
 
       // ─── Helpers ───────────────────────────────────────────────
+      function _esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
       function showToast(msg) {
         toast.textContent = msg;
         toast.style.display = 'block';
         setTimeout(function () { toast.style.display = 'none'; }, 2200);
+      }
+
+      // Simple haversine distance (km) from the mock home base
+      function _distFromHome(lat, lon) {
+        if (lat == null || lon == null) return null;
+        var R = 6371, dLat = (lat - HOME.lat) * Math.PI / 180,
+          dLon = (lon - HOME.lon) * Math.PI / 180,
+          a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(HOME.lat * Math.PI / 180) * Math.cos(lat * Math.PI / 180) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
       }
 
       function updatePreview() {
@@ -910,6 +1166,8 @@
         gridView.style.display = hasLocations ? 'block' : 'none';
         tableView.style.display = 'none'; // default to grid
         toolbarFilter.style.display = hasLocations ? 'flex' : 'none';
+        viewToggle.style.display = hasLocations ? 'inline-flex' : 'none';
+        catChipsContainer.style.display = hasLocations ? 'flex' : 'none';
         catChips[0].textContent = 'All (' + locations.length + ')';
 
         // Reset view chips to grid
@@ -921,66 +1179,202 @@
         viewChips[0].setAttribute('aria-pressed', 'true');
       }
 
-      function renderGrid() {
-        var html = '';
-        locations.forEach(function (loc, idx) {
-          var img = loc.imgUrl || SAMPLE_IMAGES[idx % SAMPLE_IMAGES.length];
-          var cat = loc.category || 'Other';
-          var emoji = CAT_EMOJI[cat] || '\uD83D\uDCCD';
-          var distText = loc.dist != null ? '\uD83D\uDCCD ' + loc.dist + ' km' : '';
-          var notes = loc.notes || '';
-
-          html += '<article class="fp-card" tabindex="0" role="button" data-idx="' + idx + '" aria-label="Edit ' + _esc(loc.name) + '">' +
-            '<div class="fp-card-img" style="background-image:url(' + _esc(img) + ');">' +
-              '<span class="fp-card-badge fp-card-badge--cat">' + emoji + ' ' + _esc(cat) + '</span>' +
-              (distText ? '<span class="fp-card-badge fp-card-badge--dist">' + distText + '</span>' : '') +
-            '</div>' +
-            '<div class="fp-card-body">' +
-              '<div class="fp-card-name">' + _esc(loc.name) + '</div>' +
-              '<div class="fp-card-region">' + _esc(loc.region || '') + '</div>' +
-              (notes ? '<p class="fp-card-notes">' + _esc(notes) + '</p>' : '') +
-            '</div>' +
-            '<footer class="fp-card-footer">' +
-              '<div class="fp-card-actions">' +
-                '<button class="fp-ico-btn map-btn" aria-label="Open map" type="button">\uD83D\uDDFA\uFE0F</button>' +
-                '<button class="fp-ico-btn danger del-btn" aria-label="Delete location" type="button">\u2715</button>' +
-              '</div>' +
-            '</footer>' +
-          '</article>';
+      // ─── Bulk selection helpers ─────────────────────────────────
+      function visibleIds() {
+        var ids = [];
+        document.querySelectorAll('.fp-card').forEach(function (c) {
+          if (c.style.display !== 'none') {
+            var id = c.getAttribute('data-id');
+            if (id) ids.push(id);
+          }
         });
+        return ids;
+      }
+
+      function toggleSelect(id) {
+        if (selectedIds[id]) { delete selectedIds[id]; } else { selectedIds[id] = true; }
+      }
+
+      function clearSelection() { selectedIds = {}; }
+
+      function syncSelectAll() {
+        var vis = visibleIds();
+        if (vis.length === 0) { selectAllCb.checked = false; selectAllCb.indeterminate = false; return; }
+        var sel = 0;
+        vis.forEach(function (id) { if (selectedIds[id]) sel++; });
+        selectAllCb.checked = sel === vis.length;
+        selectAllCb.indeterminate = sel > 0 && sel < vis.length;
+      }
+
+      function updateBulkBar() {
+        var n = Object.keys(selectedIds).length;
+        bulkBar.style.display = n > 0 ? 'flex' : 'none';
+        bulkCount.innerHTML = '<span class="n">' + n + '</span> selected';
+        // Cancel any pending two-click confirm if the selection changed
+        if (bulkConfirming) {
+          bulkConfirming = false;
+          if (bulkConfirmTimer) { clearTimeout(bulkConfirmTimer); bulkConfirmTimer = null; }
+          bulkDeleteBtn.textContent = '\uD83D\uDDD1\uFE0F Delete';
+          bulkDeleteBtn.style.background = '';
+        }
+        syncSelectAll();
+      }
+
+      // Refresh just the checkbox/selected visuals without re-rendering cards
+      function refreshSelectionVisuals() {
+        document.querySelectorAll('.fp-card').forEach(function (card) {
+          var id = card.getAttribute('data-id');
+          var on = !!selectedIds[id];
+          card.classList.toggle('selected', on);
+          var cb = card.querySelector('.fp-card-checkbox');
+          if (cb) cb.classList.toggle('checked', on);
+        });
+        document.querySelectorAll('#fp-table-body tr').forEach(function (row) {
+          var id = row.getAttribute('data-id');
+          var cb = row.querySelector('.fp-card-checkbox');
+          if (cb) cb.classList.toggle('checked', !!selectedIds[id]);
+        });
+      }
+
+      // ─── Sort + grouping helpers ───────────────────────────────
+      function _sortPlaces(list) {
+        var sorted = list.slice();
+        if (sortMode === 'az') {
+          sorted.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+        } else if (sortMode === 'nearby') {
+          sorted.sort(function (a, b) { return (a.dist || 99999) - (b.dist || 99999); });
+        } else if (sortMode === 'recent') {
+          sorted.sort(function (a, b) {
+            var ta = parseInt((a.id || '').replace('fav-', ''), 10) || 0;
+            var tb = parseInt((b.id || '').replace('fav-', ''), 10) || 0;
+            return tb - ta;
+          });
+        }
+        return sorted;
+      }
+
+      // Group a sorted list by category, preserving per-group sort order.
+      // Returns [{ cat, emoji, items: [loc, ...] }, ...] sorted alphabetically
+      // by category name.
+      function _groupByCategory(list) {
+        var groups = {};
+        var order = [];
+        for (var i = 0; i < list.length; i++) {
+          var c = list[i].category || 'Other';
+          if (!groups[c]) { groups[c] = []; order.push(c); }
+          groups[c].push(list[i]);
+        }
+        order.sort();
+        var result = [];
+        for (var g = 0; g < order.length; g++) {
+          result.push({ cat: order[g], emoji: CAT_EMOJI[order[g]] || '\uD83D\uDCCD', items: groups[order[g]] });
+        }
+        return result;
+      }
+
+      // ─── Single-card / single-row builders (reused by grouped + flat) ──
+      function _buildGridCard(loc, idx) {
+        var img = loc.imgUrl || SAMPLE_IMAGES[idx % SAMPLE_IMAGES.length];
+        var cat = loc.category || 'Other';
+        var emoji = CAT_EMOJI[cat] || '\uD83D\uDCCD';
+        var distText = loc.dist != null ? '\uD83D\uDCCD ' + loc.dist + ' km' : '';
+        var notes = loc.notes || '';
+        var on = !!selectedIds[loc.id];
+        return '<article class="fp-card' + (on ? ' selected' : '') + ' has-cb" tabindex="0" role="button" data-idx="' + idx + '" data-id="' + loc.id + '" data-cat="' + _esc(cat) + '" aria-label="Edit ' + _esc(loc.name) + '">' +
+          '<div class="fp-card-img" style="background-image:url(' + _esc(img) + ');">' +
+            '<label class="fp-card-checkbox' + (on ? ' checked' : '') + '" aria-label="Select ' + _esc(loc.name) + '">' +
+              '<input type="checkbox"' + (on ? ' checked' : '') + ' />' +
+              '<span class="box">\u2713</span>' +
+            '</label>' +
+            '<span class="fp-card-badge fp-card-badge--cat">' + emoji + ' ' + _esc(cat) + '</span>' +
+            (distText ? '<span class="fp-card-badge fp-card-badge--dist">' + distText + '</span>' : '') +
+          '</div>' +
+          '<div class="fp-card-body">' +
+            '<div class="fp-card-name">' + _esc(loc.name) + '</div>' +
+            (notes ? '<p class="fp-card-notes">' + _esc(notes) + '</p>' : '') +
+          '</div>' +
+          '<footer class="fp-card-footer">' +
+            '<div class="fp-card-actions">' +
+              '<button class="fp-ico-btn map-btn" aria-label="Open map" type="button">\uD83D\uDDFA\uFE0F</button>' +
+              '<button class="fp-ico-btn danger del-btn" aria-label="Delete location" type="button">\u2715</button>' +
+            '</div>' +
+          '</footer>' +
+        '</article>';
+      }
+
+      function _buildTableRow(loc, idx) {
+        var img = loc.imgUrl || SAMPLE_IMAGES[idx % SAMPLE_IMAGES.length];
+        var cat = loc.category || 'Other';
+        var emoji = CAT_EMOJI[cat] || '\uD83D\uDCCD';
+        var distText = loc.dist != null ? loc.dist + ' km' : '\u2014';
+        var meta = loc.notes ? loc.notes.substring(0, 40) : '';
+        var on = !!selectedIds[loc.id];
+        return '<tr data-table-idx="' + idx + '" data-id="' + loc.id + '" data-cat="' + _esc(cat) + '">' +
+          '<td class="fp-row-cb"><label class="fp-card-checkbox' + (on ? ' checked' : '') + '" aria-label="Select ' + _esc(loc.name) + '">' +
+            '<input type="checkbox"' + (on ? ' checked' : '') + ' /><span class="box">\u2713</span></label></td>' +
+          '<td><div class="fp-table-cell"><span class="fp-table-thumb" style="background-image:url(' + _esc(img) + ')"></span>' +
+            '<div><div class="fp-table-name">' + _esc(loc.name) + '</div>' +
+            (meta ? '<div class="fp-table-meta">' + _esc(meta) + '</div>' : '') +
+          '</div></div></td>' +
+          '<td class="fp-table-cat">' + emoji + ' ' + _esc(cat) + '</td>' +
+          '<td><div class="fp-table-dist">' + distText + '</div></td>' +
+          '<td><div class="fp-card-actions">' +
+            '<button class="fp-ico-btn map-btn" aria-label="Open map" type="button">\uD83D\uDDFA\uFE0F</button>' +
+            '<button class="fp-ico-btn danger del-btn" aria-label="Delete" type="button">\u2715</button>' +
+          '</div></td>' +
+        '</tr>';
+      }
+
+      // ─── Render (flat or grouped) ───────────────────────────────
+      function renderGrid() {
+        var sorted = _sortPlaces(locations);
+        var html = '';
+        if (groupMode) {
+          var groups = _groupByCategory(sorted);
+          for (var g = 0; g < groups.length; g++) {
+            var grp = groups[g];
+            html += '<div class="fp-group-header" data-group-cat="' + _esc(grp.cat) + '">' +
+              '<span class="fp-group-ico" aria-hidden="true">' + grp.emoji + '</span>' +
+              '<span>' + _esc(grp.cat) + '</span>' +
+              '<span class="fp-group-count">' + grp.items.length + '</span>' +
+            '</div>';
+            for (var ci = 0; ci < grp.items.length; ci++) {
+              var idx = locations.indexOf(grp.items[ci]);
+              html += _buildGridCard(grp.items[ci], idx);
+            }
+          }
+        } else {
+          for (var i = 0; i < sorted.length; i++) {
+            var idx = locations.indexOf(sorted[i]);
+            html += _buildGridCard(sorted[i], idx);
+          }
+        }
         gridEl.innerHTML = html;
         wireCardEvents();
       }
 
       function renderTable() {
+        var sorted = _sortPlaces(locations);
         var html = '';
-        locations.forEach(function (loc, idx) {
-          var img = loc.imgUrl || SAMPLE_IMAGES[idx % SAMPLE_IMAGES.length];
-          var cat = loc.category || 'Other';
-          var emoji = CAT_EMOJI[cat] || '\uD83D\uDCCD';
-          var distText = loc.dist != null ? loc.dist + ' km' : '\u2014';
-          var meta = loc.notes ? loc.notes.substring(0, 40) : '';
-
-          html += '<tr data-table-idx="' + idx + '">' +
-            '<td><div class="fp-table-grip" aria-label="Drag to reorder">\u223E\u223E</div></td>' +
-            '<td><div class="fp-table-cell"><span class="fp-table-thumb" style="background-image:url(' + _esc(img) + ')"></span>' +
-              '<div><div class="fp-table-name">' + _esc(loc.name) + '</div>' +
-              (meta ? '<div class="fp-table-meta">' + _esc(meta) + '</div>' : '') +
-            '</div></div></td>' +
-            '<td class="fp-table-cat">' + emoji + ' ' + _esc(cat) + '</td>' +
-            '<td class="fp-table-cat">' + _esc(loc.region || '') + '</td>' +
-            '<td class="fp-table-dist">' + distText + '</td>' +
-            '<td><div class="fp-card-actions">' +
-              '<button class="fp-ico-btn map-btn" aria-label="Open map" type="button">\uD83D\uDDFA\uFE0F</button>' +
-              '<button class="fp-ico-btn danger del-btn" aria-label="Delete" type="button">\u2715</button>' +
-            '</div></td></tr>';
-        });
+        if (groupMode) {
+          var groups = _groupByCategory(sorted);
+          for (var g = 0; g < groups.length; g++) {
+            var grp = groups[g];
+            html += '<tr class="fp-table-group-row" data-group-cat="' + _esc(grp.cat) + '"><td colspan="5">' +
+              '<span class="fp-group-ico" aria-hidden="true">' + grp.emoji + '</span>' + _esc(grp.cat) +
+              '<span class="fp-group-count">' + grp.items.length + '</span></td></tr>';
+            for (var ri = 0; ri < grp.items.length; ri++) {
+              var idx = locations.indexOf(grp.items[ri]);
+              html += _buildTableRow(grp.items[ri], idx);
+            }
+          }
+        } else {
+          for (var i = 0; i < sorted.length; i++) {
+            var idx = locations.indexOf(sorted[i]);
+            html += _buildTableRow(sorted[i], idx);
+          }
+        }
         tableBody.innerHTML = html;
-      }
-
-      function _esc(s) {
-        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
       function renderAll() {
@@ -988,6 +1382,73 @@
         renderTable();
         updateHeroStats();
         toggleEmptyState();
+        updateBulkBar();
+      }
+
+      // ─── Side-panel: validation state ───────────────────────────
+      function setValidated(v) {
+        validated = v;
+        locPreview.classList.toggle('validated', v);
+        validateBtn.style.display = v ? 'none' : 'inline-flex';
+        if (v) {
+          step2.classList.add('revealed');
+          updatePreview();
+        } else {
+          step2.classList.remove('revealed');
+          locPreviewEmoji.textContent = '\uD83D\uDCCD';
+          locBadge.textContent = 'Unverified';
+        }
+      }
+
+      function resetForm() {
+        nameField.value = '';
+        latField.value = '';
+        lonField.value = '';
+        notesField.value = '';
+        catSelect.value = 'Other';
+        editingId = null;
+        deleteBtn.style.display = 'none';
+        setValidated(false);
+        panelTitle.textContent = 'Add Location';
+        editSub.textContent = DEFAULT_SUB;
+      }
+
+      // Guess a category from a place name (used after validation)
+      function _guessCategory(name) {
+        var lc = (name || '').toLowerCase();
+        if (/peak|mountain|nevada/.test(lc)) return 'Peak';
+        if (/lake|river/.test(lc)) return 'Lake';
+        if (/camp|canyon/.test(lc)) return 'Camp';
+        if (/trail|path|camino/.test(lc)) return 'Trail';
+        if (/beach|cala|cove/.test(lc)) return 'Beach';
+        if (/view|mirador/.test(lc)) return 'Viewpoint';
+        return 'Other';
+      }
+
+      function handleValidate() {
+        var name = nameField.value.trim();
+        var lat = latField.value, lon = lonField.value;
+        if (!name && !lat && !lon) {
+          showToast('Enter a place name or coordinates to validate.');
+          return;
+        }
+        if (!name) nameField.value = name = 'Dropped pin';
+        if (!lat || !lon) {
+          // Simulate reverse-geocode resolution
+          latField.value = parseFloat((Math.random() * 180 - 90).toFixed(4));
+          lonField.value = parseFloat((Math.random() * 360 - 180).toFixed(4));
+        }
+        catSelect.value = _guessCategory(name);
+        setValidated(true);
+        showToast('\u2705 Location verified \u2014 fill in the details.');
+      }
+
+      // ─── Side-panel: open add / edit flows ──────────────────────
+      function openAddPanel(prefillName) {
+        resetForm();
+        if (prefillName) nameField.value = prefillName;
+        document.getElementById('fp-edit-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(function () { nameField.focus(); }, 250);
       }
 
       function openEditForIndex(idx) {
@@ -995,27 +1456,45 @@
         if (!loc) return;
         editingId = loc.id;
         panelTitle.textContent = 'Edit: ' + loc.name;
-        document.getElementById('fp-field-name').value = loc.name;
-        document.getElementById('fp-field-region').value = loc.region || '';
-        document.getElementById('fp-field-notes').value = loc.notes || '';
-        document.getElementById('fp-field-lat').value = loc.lat || '';
-        document.getElementById('fp-field-lon').value = loc.lon || '';
+        editSub.textContent = 'Update the details for this saved location.';
+        nameField.value = loc.name;
+        latField.value = loc.lat || '';
+        lonField.value = loc.lon || '';
+        notesField.value = loc.notes || '';
         catSelect.value = loc.category || 'Other';
         deleteBtn.style.display = '';
-        updatePreview();
+        setValidated(true);
         document.getElementById('fp-edit-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
 
+      // ─── Card / row event wiring ────────────────────────────────
       function wireCardEvents() {
         document.querySelectorAll('.fp-card').forEach(function (card) {
-          card.addEventListener('click', function () {
+          card.addEventListener('click', function (e) {
+            // Don't open the edit panel when the checkbox or an action button is clicked
+            if (e.target.closest('.fp-card-checkbox') || e.target.closest('.fp-ico-btn')) return;
             openEditForIndex(parseInt(card.getAttribute('data-idx')));
           });
         });
 
-        // Table row click -> edit panel
+        // Per-card / per-row selection checkboxes
+        document.querySelectorAll('.fp-card-checkbox').forEach(function (cbx) {
+          cbx.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var holder = cbx.closest('.fp-card, tr');
+            var id = holder ? holder.getAttribute('data-id') : null;
+            if (!id) return;
+            toggleSelect(id);
+            refreshSelectionVisuals();
+            updateBulkBar();
+          });
+        });
+
+        // Table row click -> edit panel (skip group-header rows)
         document.querySelectorAll('.fp-table tbody tr').forEach(function (row) {
-          row.addEventListener('click', function () {
+          if (row.classList.contains('fp-table-group-row')) return;
+          row.addEventListener('click', function (e) {
+            if (e.target.closest('.fp-card-checkbox') || e.target.closest('.fp-ico-btn')) return;
             openEditForIndex(parseInt(row.getAttribute('data-table-idx')));
           });
         });
@@ -1031,55 +1510,19 @@
           });
         });
 
-        // Delete buttons
+        // Single-card delete buttons
         document.querySelectorAll('.fp-card .del-btn, .fp-table .del-btn').forEach(function (btn) {
           btn.addEventListener('click', function (e) {
             e.stopPropagation();
             var card = this.closest('.fp-card, tr');
             var idx = card ? parseInt(card.getAttribute('data-idx') || card.getAttribute('data-table-idx') || '0') : 0;
+            var loc = locations[idx];
             locations.splice(idx, 1);
+            if (loc && selectedIds[loc.id]) delete selectedIds[loc.id];
             renderAll();
             showToast('\u2715 Location removed');
           });
         });
-      }
-
-      // ─── Geo-add: simulate reverse geocode lookup ──────────────
-      function handleGeoAdd() {
-        var query = geoInput.value.trim();
-        if (!query) { showToast('Please type a place name to search.'); return; }
-
-        var category = 'Other';
-        var lc = query.toLowerCase();
-        if (lc.indexOf('peak') > -1 || lc.indexOf('mountain') > -1 || lc.indexOf('nevada') > -1) category = 'Peak';
-        else if (lc.indexOf('lake') > -1 || lc.indexOf('river') > -1) category = 'Lake';
-        else if (lc.indexOf('camp') > -1 || lc.indexOf('canyon') > -1) category = 'Camp';
-        else if (lc.indexOf('trail') > -1 || lc.indexOf('path') > -1 || lc.indexOf('camino') > -1) category = 'Trail';
-        else if (lc.indexOf('beach') > -1 || lc.indexOf('cala') > -1 || lc.indexOf('cove') > -1) category = 'Beach';
-        else if (lc.indexOf('view') > -1 || lc.indexOf('mirador') > -1) category = 'Viewpoint';
-
-        var region = 'Unknown Region';
-        if (lc.indexOf('spain') > -1) region = 'Spain';
-        else if (lc.indexOf('usa') > -1 || lc.indexOf('states') > -1 || lc.indexOf('california') > -1) region = 'USA';
-        else if (lc.indexOf('nepal') > -1) region = 'Nepal';
-        else if (lc.indexOf('peru') > -1) region = 'Peru';
-
-        var newLoc = {
-          id: 'fav-' + Date.now(),
-          name: query,
-          region: region,
-          category: category,
-          lat: parseFloat((Math.random() * 180 - 90).toFixed(4)),
-          lon: parseFloat((Math.random() * 360 - 180).toFixed(4)),
-          dist: Math.round(Math.random() * 500),
-          notes: 'Added via reverse geocode lookup from\u2026 ' + query,
-          imgUrl: SAMPLE_IMAGES[locations.length % SAMPLE_IMAGES.length]
-        };
-
-        locations.push(newLoc);
-        geoInput.value = '';
-        showToast('\u2705 Added ' + newLoc.name);
-        renderAll();
       }
 
       // ─── View toggle ───────────────────────────────────────────
@@ -1093,7 +1536,7 @@
           chip.setAttribute('aria-pressed', 'true');
           var view = chip.getAttribute('data-view');
           gridView.style.display = view === 'grid' ? 'block' : 'none';
-          tableView.style.display = view === 'table' ? 'table' : 'none';
+          tableView.style.display = view === 'table' ? 'block' : 'none';
         });
       });
 
@@ -1117,93 +1560,181 @@
           var loc = locations[idx];
           if (!loc) { card.style.display = 'none'; return; }
           var matchesCat = cat === 'All' || loc.category === cat;
-          var matchesSearch = !query ||
-            loc.name.toLowerCase().includes(query) ||
-            (loc.region || '').toLowerCase().includes(query);
+          var matchesSearch = !query || loc.name.toLowerCase().indexOf(query) > -1;
           card.style.display = (matchesCat && matchesSearch) ? '' : 'none';
         });
+
+        // Hide table rows that don't match
+        document.querySelectorAll('#fp-table-body tr').forEach(function (row) {
+          if (row.classList.contains('fp-table-group-row')) return; // handled separately
+          var idx = parseInt(row.getAttribute('data-table-idx'));
+          var loc = locations[idx];
+          if (!loc) { row.style.display = 'none'; return; }
+          var matchesCat = cat === 'All' || loc.category === cat;
+          var matchesSearch = !query || loc.name.toLowerCase().indexOf(query) > -1;
+          row.style.display = (matchesCat && matchesSearch) ? '' : 'none';
+        });
+
+        // When grouped, hide group headers whose entire section is empty
+        if (groupMode) {
+          document.querySelectorAll('.fp-group-header, .fp-table-group-row').forEach(function (hdr) {
+            var hasVisible = false;
+            // Grid: check sibling cards until the next header
+            if (hdr.classList.contains('fp-group-header')) {
+              var next = hdr.nextElementSibling;
+              while (next && !next.classList.contains('fp-group-header')) {
+                if (next.classList.contains('fp-card') && next.style.display !== 'none') { hasVisible = true; break; }
+                next = next.nextElementSibling;
+              }
+            } else {
+              // Table: check following rows until the next group row
+              var tr = hdr.nextElementSibling;
+              while (tr && !tr.classList.contains('fp-table-group-row')) {
+                if (tr.style.display !== 'none') { hasVisible = true; break; }
+                tr = tr.nextElementSibling;
+              }
+            }
+            hdr.style.display = hasVisible ? '' : 'none';
+          });
+        }
+
+        // Resync bulk bar / select-all against the now-visible set
+        updateBulkBar();
       }
 
-      // ─── Sort ────────────────────────────────────────────────
-      var sortSelect = document.querySelector('.fp-sort-select');
-      sortSelect.addEventListener('change', function () {
-        var val = sortSelect.value;
-        var sorted = [].concat(locations);
-        if (val.indexOf('A–Z') > -1 || val.indexOf('A-Z') > -1) {
-          sorted.sort(function (a, b) { return a.name.localeCompare(b.name); });
-        } else if (val.indexOf('Nearby') > -1) {
-          sorted.sort(function (a, b) { return (a.dist || 999) - (b.dist || 999); });
-        } else if (val.indexOf('Recent') > -1) {
-          sorted.sort(function (a, b) { return b.id.localeCompare(a.id); });
-        }
-        locations = sorted;
+      // ─── Sort segmented control ─────────────────────────────────
+      var sortSegBtns = document.querySelectorAll('.fp-sort-seg-btn');
+      sortSegBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          sortSegBtns.forEach(function (b) {
+            b.classList.remove('active');
+            b.setAttribute('aria-pressed', 'false');
+          });
+          btn.classList.add('active');
+          btn.setAttribute('aria-pressed', 'true');
+          sortMode = btn.getAttribute('data-sort') || 'az';
+          renderAll();
+        });
+      });
+
+      // ─── Group-by-category toggle ──────────────────────────────
+      var groupToggle = document.getElementById('fp-group-toggle');
+      groupToggle.addEventListener('click', function () {
+        groupMode = !groupMode;
+        groupToggle.classList.toggle('active', groupMode);
+        groupToggle.setAttribute('aria-pressed', groupMode ? 'true' : 'false');
         renderAll();
       });
 
       searchInput.addEventListener('input', filterCards);
       catSelect.addEventListener('change', updatePreview);
 
-      // ─── Geo-add ───────────────────────────────────────────────
-      geoAddBtn.addEventListener('click', handleGeoAdd);
-      geoInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') handleGeoAdd();
-      });
-      emptyAddBtn.addEventListener('click', function () {
-        geoInput.focus();
-      });
-
-      // ─── Save ──────────────────────────────────────────────────
-      saveBtn.addEventListener('click', function () {
-        var name = document.getElementById('fp-field-name').value.trim();
-        if (!name) { showToast('Please enter a name.'); return; }
-        if (!editingId) { showToast('Select a location or add one via the lookup above.'); return; }
-
-        var found = false;
-        locations.forEach(function (loc) {
-          if (loc.id === editingId) {
-            loc.name = name;
-            loc.region = document.getElementById('fp-field-region').value.trim();
-            loc.category = catSelect.value;
-            loc.lat = parseFloat(document.getElementById('fp-field-lat').value) || loc.lat;
-            loc.lon = parseFloat(document.getElementById('fp-field-lon').value) || loc.lon;
-            loc.notes = document.getElementById('fp-field-notes').value.trim();
-            found = true;
-          }
-        });
-        if (found) {
-          showToast('Location updated.');
-          renderAll();
+      // ─── Select-all ─────────────────────────────────────────────
+      selectAllCb.addEventListener('change', function () {
+        var vis = visibleIds();
+        if (selectAllCb.checked) {
+          vis.forEach(function (id) { selectedIds[id] = true; });
         } else {
-          showToast('Location not found.');
+          vis.forEach(function (id) { delete selectedIds[id]; });
         }
-        editingId = null;
-        deleteBtn.style.display = 'none';
-        panelTitle.textContent = 'Add Location';
+        refreshSelectionVisuals();
+        updateBulkBar();
+      });
+
+      // ─── Bulk delete (two-click confirm) + clear ────────────────
+      bulkDeleteBtn.addEventListener('click', function () {
+        var ids = Object.keys(selectedIds);
+        if (ids.length === 0) return;
+        if (!bulkConfirming) {
+          bulkConfirming = true;
+          bulkDeleteBtn.textContent = '\u26A0 Confirm? (' + ids.length + ')';
+          bulkDeleteBtn.style.background = 'rgba(239,68,68,0.25)';
+          bulkConfirmTimer = setTimeout(function () {
+            bulkConfirming = false;
+            bulkDeleteBtn.textContent = '\uD83D\uDDD1\uFE0F Delete';
+            bulkDeleteBtn.style.background = '';
+          }, 3000);
+          return;
+        }
+        clearTimeout(bulkConfirmTimer);
+        bulkConfirming = false;
+        bulkDeleteBtn.textContent = '\uD83D\uDDD1\uFE0F Delete';
+        bulkDeleteBtn.style.background = '';
+        locations = locations.filter(function (l) { return !selectedIds[l.id]; });
+        clearSelection();
+        renderAll();
+        showToast('\uD83D\uDDD1\uFE0F ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.');
+      });
+
+      bulkClearBtn.addEventListener('click', function () {
+        clearSelection();
+        refreshSelectionVisuals();
+        updateBulkBar();
+      });
+
+      // ─── Add-location entry points ──────────────────────────────
+      geoAddBtn.addEventListener('click', function () { openAddPanel(null); });
+      emptyAddBtn.addEventListener('click', function () { openAddPanel(null); });
+      geoInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          var q = geoInput.value.trim();
+          openAddPanel(q || null);
+          geoInput.value = '';
+        }
+      });
+
+      // ─── Side-panel buttons ─────────────────────────────────────
+      validateBtn.addEventListener('click', handleValidate);
+
+      saveBtn.addEventListener('click', function () {
+        if (!validated) { showToast('Validate the location first.'); return; }
+        var name = nameField.value.trim();
+        if (!name) { showToast('Enter a location name.'); return; }
+        var lat = parseFloat(latField.value) || 0;
+        var lon = parseFloat(lonField.value) || 0;
+        var cat = catSelect.value;
+        var notes = notesField.value.trim();
+
+        if (editingId) {
+          locations.forEach(function (loc) {
+            if (loc.id === editingId) {
+              loc.name = name; loc.lat = lat; loc.lon = lon;
+              loc.category = cat; loc.notes = notes;
+              loc.dist = _distFromHome(lat, lon);
+            }
+          });
+          showToast('Location updated.');
+        } else {
+          var newLoc = {
+            id: 'fav-' + Date.now(),
+            name: name,
+            category: cat,
+            lat: lat,
+            lon: lon,
+            notes: notes,
+            dist: _distFromHome(lat, lon),
+            imgUrl: SAMPLE_IMAGES[locations.length % SAMPLE_IMAGES.length]
+          };
+          locations.push(newLoc);
+          showToast('\u2B50 Location saved.');
+        }
+        renderAll();
+        resetForm();
       });
 
       deleteBtn.addEventListener('click', function () {
         if (!editingId) return;
         for (var i = 0; i < locations.length; i++) {
-          if (locations[i].id === editingId) {
-            locations.splice(i, 1);
-            break;
-          }
+          if (locations[i].id === editingId) { locations.splice(i, 1); break; }
         }
+        if (selectedIds[editingId]) delete selectedIds[editingId];
         showToast('Location removed.');
-        editingId = null;
-        deleteBtn.style.display = 'none';
-        panelTitle.textContent = 'Add Location';
+        resetForm();
         renderAll();
       });
 
       clearBtn.addEventListener('click', function () {
-        ['fp-field-name', 'fp-field-region', 'fp-field-lat', 'fp-field-lon', 'fp-field-notes']
-          .forEach(function (id) { document.getElementById(id).value = ''; });
-        catSelect.value = 'Camp';
-        editingId = null;
-        deleteBtn.style.display = 'none';
-        panelTitle.textContent = 'Add Location';
-        updatePreview();
+        resetForm();
       });
 
       // ─── Init ──────────────────────────────────────────────────
