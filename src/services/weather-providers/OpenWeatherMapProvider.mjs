@@ -34,6 +34,12 @@ import { BaseWeatherProvider } from './BaseWeatherProvider.mjs';
 // Lives in this provider's file (not WeatherService.mjs) — the provider owns its cache.
 const _geocodeCache = createTtlCache();
 
+// Forward-geocode cache — keyed by normalised location name (lowercased,
+// trimmed). Nominatim results are stable (place names don't move), so a
+// long TTL is safe. Separate instance from _geocodeCache (which stores
+// reverse-geocode strings keyed by lat/lon) to avoid type collisions.
+const _forwardGeocodeCache = createTtlCache();
+
 /**
  * OpenWeatherMapProvider — concrete IWeatherProvider implementation.
  * Calls the OpenWeatherMap 2.5 API for current + forecast, plus the
@@ -75,6 +81,56 @@ export class OpenWeatherMapProvider extends BaseWeatherProvider {
       console.warn("Nominatim suggestion fetch failed:", e.message);
     }
     return [];
+  }
+
+  /**
+   * geocode(name) — forward geocode a location name to {lat, lon} coordinates.
+   * Uses Nominatim (OpenStreetMap) as the geocoding backend. Called by the
+   * server-side validateLocation RPC handler to resolve user-typed names.
+   * Returns null when no match is found or the network request fails.
+   */
+  geocode(name) {
+    if (!name || typeof name !== 'string' || name.trim().length < 1) {
+      return null;
+    }
+    const trimmed = name.trim();
+    // Cache key: normalised name (lowercased + whitespace-collapsed).
+    // Nominatim is case-insensitive and tolerant of extra spaces, so
+    // "Ciudad Real, ES" and "ciudad real,es" resolve to the same place.
+    const cacheKey = 'fwd_' + trimmed.toLowerCase().replace(/\s+/g, ' ');
+    const cached = _forwardGeocodeCache.get(cacheKey);
+    if (cached) {
+      console.log('[GEOCODE-OWM] cache hit for "' + cacheKey + '" -> lat=' + cached.lat + ' lon=' + cached.lon);
+      return cached;
+    }
+    console.log('[GEOCODE-OWM] cache miss for "' + cacheKey + '", calling Nominatim...');
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(trimmed)}&format=json&limit=1`;
+      const options = {
+        muteHttpExceptions: true,
+        headers: {
+          'User-Agent': 'UL-Trip-Planner/1.4 (https://github.com/atb1983/UL-Trip-Planner)'
+        }
+      };
+      const response = httpFetch(url, options);
+      if (response.getResponseCode() === 200) {
+        const results = JSON.parse(response.getContentText());
+        if (results && results.length > 0 && results[0].lat && results[0].lon) {
+          const lat = parseFloat(results[0].lat);
+          const lon = parseFloat(results[0].lon);
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            const result = { lat, lon };
+            _forwardGeocodeCache.put(cacheKey, result, 21600); // 6-hour TTL — place coords don't change
+            console.log('[GEOCODE-OWM] Nominatim resolved "' + trimmed + '" -> lat=' + lat + ' lon=' + lon + ' display_name=' + (results[0].display_name || ''));
+            return result;
+          }
+        }
+      }
+      console.log('[GEOCODE-OWM] Nominatim returned no results for "' + trimmed + '"');
+    } catch (e) {
+      console.warn('[GEOCODE-OWM] Nominatim geocode failed for "' + trimmed + '":', e.message || e);
+    }
+    return null;
   }
 
   fetch(locationParams) {

@@ -190,7 +190,8 @@
         if (callback) callback(true);
       }).catch(function () {
         if (typeof globalShowToast === 'function') globalShowToast('⚠️ Save not synced to cloud — saved locally.', 'warning');
-        if (callback) callback(false);
+        // Local save already succeeded — return true so UI refreshes
+        if (callback) callback(true);
       });
     } else {
       if (callback) callback(true);
@@ -206,7 +207,8 @@
         if (callback) callback(true);
       }).catch(function () {
         if (typeof globalShowToast === 'function') globalShowToast('⚠️ Delete not synced to cloud.', 'warning');
-        if (callback) callback(false);
+        // Local delete already succeeded — return true so UI refreshes
+        if (callback) callback(true);
       });
     } else {
       if (callback) callback(true);
@@ -233,12 +235,81 @@
         if (callback) callback(true);
       }).catch(function () {
         if (typeof globalShowToast === 'function') globalShowToast('⚠️ Some deletes not synced to cloud.', 'warning');
-        if (callback) callback(false);
+        // Local deletes already succeeded — return true so UI refreshes
+        if (callback) callback(true);
       });
     } else {
       if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
       if (callback) callback(true);
     }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
+  // Confirmation helpers — route destructive delete UX through the app's
+  // shared globalShowConfirmDialogV2 (defined in ModalsController.html).
+  // Mirrors the WidgetActionMenu.handleHide pattern: defensive guard if the
+  // shared dialog module is unavailable (test env, early boot, or load-
+  // order race — FavouritesPanel.mjs is loaded AFTER ModalsController so
+  // the dialog is normally ready by the time the user can click delete).
+  // ═════════════════════════════════════════════════════════════════════
+
+  function _confirmAndDeletePlace(id, name, slotEl, props) {
+    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      window.globalShowConfirmDialogV2({
+        title: 'Delete "' + (name || 'this favourite') + '"?',
+        message: 'This favourite location will be removed from your saved places.',
+        confirmLabel: 'Delete',
+        cancelLabel: 'Cancel',
+        iconHtml: '🗑️',
+        type: 'danger',
+        onConfirm: function () {
+          // Guard against the user navigating away while the modal was open —
+          // slotEl.isConnected flips to false once FavouritesPanel.unmount()
+          // clears _slotEl/_props. Skip silently rather than calling
+          // mount() on a detached subtree or re-running the RPC.
+          if (!slotEl || !slotEl.isConnected) return;
+          _deletePlace(id, function (success) {
+            if (success) {
+              if (typeof globalShowToast === 'function') globalShowToast('🗑️ Location deleted.', 'info');
+              if (slotEl.isConnected) mount(slotEl, props);
+            }
+          });
+        }
+      });
+      return;
+    }
+    // Defensive fallback — dialog module not loaded yet (rare; load order is
+    // ModalsController before FavouritesPanel per index-shell.html). Don't
+    // silently delete: log only and let the user retry.
+    console.warn('[FavouritesPanel] globalShowConfirmDialogV2 unavailable — skipped delete of ' + id);
+  }
+
+  function _confirmAndDeletePlacesBatch(ids, slotEl, props) {
+    if (!ids || !ids.length) return;
+    var n = ids.length;
+    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      window.globalShowConfirmDialogV2({
+        title: n === 1 ? 'Delete selected favourite?' : 'Delete ' + n + ' favourites?',
+        message: 'These ' + n + ' favourite location' + (n > 1 ? 's' : '') + ' will be removed from your saved places.',
+        confirmLabel: 'Delete',
+        cancelLabel: 'Cancel',
+        iconHtml: '🗑️',
+        type: 'danger',
+        onConfirm: function () {
+          // Same stale-callback guard as the single-delete helper above —
+          // bail if the panel unmounted while the modal was visible.
+          if (!slotEl || !slotEl.isConnected) return;
+          _deletePlacesBatch(ids, function (success) {
+            if (success) {
+              _deselectAll();
+              if (slotEl.isConnected) mount(slotEl, props);
+            }
+          });
+        }
+      });
+      return;
+    }
+    console.warn('[FavouritesPanel] globalShowConfirmDialogV2 unavailable — skipped bulk delete of ' + n + ' favourite' + (n > 1 ? 's' : ''));
   }
 
   function _enrichPlaces(places) {
@@ -286,8 +357,14 @@
 
     // Only panel-specific CSS. Shared primitives (.panel-btn, .panel-card,
     // .panel-field, .panel-empty, .panel-bulk-bar, .panel-icon-btn,
-    // .panel-del-confirm, .panel-loc-preview, .sr-only) live in
+    // .panel-loc-preview, .sr-only) live in
     // src/styles/styles/_panel-primitives.css (synced via npm run sync:styles).
+    //
+    // The `.panel-del-confirm*` primitive in _panel-primitives.css became
+    // unused after this change (single + bulk delete now route through
+    // globalShowConfirmDialogV2 — see _confirmAndDeletePlace /
+    // _confirmAndDeletePlacesBatch below). Cleanup of the dead CSS rule is a
+    // separate follow-up so this PR stays scoped to the markup + JS change.
     var css =
       '.fav-v2-root{font-family:\'Inter\',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}' +
 
@@ -325,7 +402,7 @@
       '.fav-v2-geo-input::placeholder{color:var(--text-tertiary,#64748b)}' +
 
       // ── Toolbar (search + sort) ─────────────────────────────────
-      '.fav-v2-toolbar{display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:wrap}' +
+      '.fav-v2-toolbar{display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:nowrap}' +
       '.fav-v2-search-wrap{position:relative;flex:1;min-width:120px}' +
       '.fav-v2-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)}' +
       '.fav-v2-search-input{width:100%;padding:10px 12px 10px 34px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;transition:border-color .15s ease,box-shadow .15s ease;box-sizing:border-box}' +
@@ -367,11 +444,25 @@
       // ── Header add button ──────────────────────────────────────
       '.fav-v2-header-add-btn{flex-shrink:0}' +
 
+      // ── Toolbar element alignment overrides ────────────────────
+      // Override .panel-select-all-wrap (from _panel-primitives.css) to match
+      // the mockup's fp-select-all: 36px height, 12px padding, 8px gap.
+      // The primitive is 23px tall (padding 4px 8px, gap 5px) — too short for
+      // the toolbar row which uses 36px-tall sort-seg + group-toggle.
+      '.fav-v2-toolbar .panel-select-all-wrap{height:36px;padding:0 12px;gap:8px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);flex-shrink:0}' +
+
       // ── Group headers (grid + table) ───────────────────────────
       '.fav-v2-group-header{grid-column:1 / -1;display:flex;align-items:center;gap:10px;margin:8px 0 4px;padding:6px 12px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.15);border-radius:var(--radius-sm,8px);font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}' +
       '.fav-v2-group-header .fav-v2-group-count{margin-left:auto;font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:none;letter-spacing:0}' +
       '.fav-v2-table-group-row td{padding:8px 14px!important;background:rgba(6,182,212,0.06);border-bottom:1px solid rgba(6,182,212,0.18);font-family:\'Outfit\',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}' +
       '.fav-v2-table-group-row .fav-v2-group-count{float:right;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:none;letter-spacing:0}' +
+
+      // ── Bulk bar override: match mockup fp-bulk-bar ─────────────
+      // The .panel-bulk-bar primitive uses red tint + display:none/.show.
+      // Override to match the mockup: glass background, sticky bottom, z-index.
+      '.fav-v2-full .panel-bulk-bar{position:sticky;bottom:16px;margin-top:16px;background:rgba(7,10,19,0.78);border:1px solid rgba(255,255,255,0.12);border-radius:var(--radius,12px);box-shadow:0 12px 30px rgba(0,0,0,0.45);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);z-index:20}' +
+      '.fav-v2-full .panel-bulk-bar .panel-bulk-count{font-size:12px;font-weight:800;flex:1}' +
+      '.fav-v2-full .panel-bulk-bar .panel-bulk-count .n{color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;font-size:14px}' +
 
       // ── Sort segmented control ─────────────────────────────────
       '.fav-v2-sort-seg{display:inline-flex;align-items:center;gap:2px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);padding:3px;flex-shrink:0}' +
@@ -604,11 +695,6 @@
           '<button class="panel-icon-btn fav-edit-btn" data-id="' + p.id + '" aria-label="Edit" type="button">✎</button>' +
           '<button class="panel-icon-btn danger fav-del-btn" data-id="' + p.id + '" data-name="' + _esc(p.name) + '" aria-label="Delete" type="button">×</button>' +
         '</div>' +
-        '<span class="panel-del-confirm" data-del-confirm="' + p.id + '">' +
-          '<span>Delete?</span>' +
-          '<button class="panel-del-confirm-btn panel-del-confirm-yes" data-del-yes="' + p.id + '">Yes</button>' +
-          '<button class="panel-del-confirm-btn panel-del-confirm-no" data-del-no="' + p.id + '">No</button>' +
-        '</span>' +
       '</div>' +
     '</div>';
   }
@@ -635,11 +721,6 @@
           '<button class="panel-icon-btn fav-edit-btn" data-id="' + p.id + '" aria-label="Edit" type="button">✎</button>' +
           '<button class="panel-icon-btn danger fav-del-btn" data-id="' + p.id + '" data-name="' + _esc(p.name) + '" aria-label="Delete" type="button">×</button>' +
         '</div>' +
-        '<span class="panel-del-confirm" data-del-confirm="' + p.id + '">' +
-          '<span>Delete?</span>' +
-          '<button class="panel-del-confirm-btn panel-del-confirm-yes" data-del-yes="' + p.id + '">Yes</button>' +
-          '<button class="panel-del-confirm-btn panel-del-confirm-no" data-del-no="' + p.id + '">No</button>' +
-        '</span>' +
       '</td>' +
     '</tr>';
   }
@@ -951,26 +1032,266 @@
 
     // ── Validate button: check name + coords, then reveal step 2 ──
     if (validateBtn) {
+      // Capture the initial label BEFORE the click handler runs so the
+      // loading-state restore below always restores to the canonical
+      // "🔍 Validate location" string (not the spinner text from an in-
+      // flight RPC).
+      var initialValidateLabel = validateBtn.innerHTML || '\ud83d\udd0d Validate location';
       validateBtn.addEventListener('click', function () {
-        var name = (container.querySelector('#fav-field-name') || {}).value || '';
-        var latVal = (container.querySelector('#fav-field-lat') || {}).value;
-        var lonVal = (container.querySelector('#fav-field-lon') || {}).value;
+        var nameEl = container.querySelector('#fav-field-name');
+        var latEl = container.querySelector('#fav-field-lat');
+        var lonEl = container.querySelector('#fav-field-lon');
+        var name = nameEl ? String(nameEl.value || '').trim() : '';
+        var latVal = latEl ? (latEl.value || '') : '';
+        var lonVal = lonEl ? (lonEl.value || '') : '';
         var lat = parseFloat(latVal);
         var lon = parseFloat(lonVal);
-        if (!name.trim()) {
-          if (typeof globalShowToast === 'function') globalShowToast('Location name is required.', 'warning');
+        // Snapshot _validated at click time so the async callbacks can
+        // distinguish "user clicked Clear during RPC" (was true, now
+        // false) from the new-location case (was false, still false).
+        // The bare `if (!_validated)` check previously used for the
+        // stale-writeback guard incorrectly bailed in the new-location
+        // case, swallowing the user-facing error toast (see logs in
+        // PR-W review — "ciuad real" typo returned optimistic-fallback
+        // null coords and the guard fired instead of the toast).
+        var _validatedAtClick = _validated;
+
+        // ── DEBUG: log every click's raw inputs + dispatch state so a
+        // user-reported "validate doesn't work" can be diagnosed from
+        // DevTools alone (filter by "[FavouritesPanel][validate]").
+        console.log('[FavouritesPanel][validate] click fired', {
+          rawName: nameEl ? nameEl.value : '(no nameEl)',
+          trimmedName: name,
+          rawLat: latVal, rawLon: lonVal,
+          parsedLat: lat, parsedLon: lon,
+          latIsFinite: Number.isFinite(lat), lonIsFinite: Number.isFinite(lon),
+          _validatedAtClick: _validatedAtClick,
+          hasAPI: !!(window.API && typeof window.API.rpc === 'function'),
+          nameElExists: !!nameEl, latElExists: !!latEl, lonElExists: !!lonEl,
+          containerConnected: container.isConnected
+        });
+
+        // Already validated (edit-form open with existing valid coords)
+        // — skip the RPC round-trip + keep step 2 revealed. Mirrors the
+        // pre-existing "already validated" UX in active_trip_workspace_mockup.html.
+        if (_validated) {
+          console.log('[FavouritesPanel][validate] early-bail: _validated was already true');
+          if (typeof globalShowToast === 'function') globalShowToast('\u2713 Already validated.', 'info');
           return;
         }
-        if (isNaN(lat) || isNaN(lon)) {
-          if (typeof globalShowToast === 'function') globalShowToast('Valid latitude and longitude are required.', 'warning');
+        // Coords are "typed and valid" only when both parse cleanly AND
+        // sit within canonical Earth bounds. NaN + out-of-range are both
+        // rejected so the RPC fallback never reads garbage.
+        var coordsTyped = !isNaN(lat) && !isNaN(lon) &&
+          lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+        console.log('[FavouritesPanel][validate] dispatch decision', {
+          nameProvided: !!name, coordsTyped: coordsTyped,
+          willRouteTo: name ? 'Case 1 (forward-geocode)' : (coordsTyped ? 'Case 2 (reverse-geocode)' : 'Case 3 (toast warning)')
+        });
+
+        // ── Commit helper: write resolved values back to the inputs,
+        // flag the form validated, reveal step 2, toast. The save handler
+        // reads lat/lon via parseFloat on these same inputs (see below),
+        // so writing here flows through to the saved place automatically.
+        function _commitValidated(resolvedName, resolvedLat, resolvedLon) {
+          // Defense-in-depth: refuse null or non-finite coords. The
+          // happy-path numeric guard upstream catches the common case
+          // but a future callsite that bypasses it shouldn't be able
+          // to silently commit garbage into the form's lat/lon inputs.
+          if (resolvedLat == null || resolvedLon == null || !Number.isFinite(resolvedLat) || !Number.isFinite(resolvedLon)) {
+            console.warn('[FavouritesPanel][validate] _commitValidated refused non-finite coords', { resolvedName: resolvedName, resolvedLat: resolvedLat, resolvedLon: resolvedLon, latType: typeof resolvedLat, lonType: typeof resolvedLon });
+            return false;
+          }
+          console.log('[FavouritesPanel][validate] _commitValidated', { resolvedName: resolvedName, resolvedLat: resolvedLat, resolvedLon: resolvedLon });
+          if (nameEl && resolvedName != null) nameEl.value = String(resolvedName);
+          if (latEl && Number.isFinite(resolvedLat)) {
+            var latN = typeof resolvedLat === 'number' ? resolvedLat : parseFloat(resolvedLat);
+            if (!isNaN(latN)) latEl.value = latN.toFixed(4);
+          }
+          if (lonEl && Number.isFinite(resolvedLon)) {
+            var lonN = typeof resolvedLon === 'number' ? resolvedLon : parseFloat(resolvedLon);
+            if (!isNaN(lonN)) lonEl.value = lonN.toFixed(4);
+          }
+          _validated = true;
+          if (locPreview) locPreview.classList.add('fav-v2-loc-preview-validated');
+          if (locBadge) locBadge.textContent = 'Validated';
+          if (step2) step2.classList.add('revealed');
+          if (typeof globalShowToast === 'function') globalShowToast('\u2713 Location validated.', 'success');
+          // Disable the validate button + relabel so a re-click can't
+          // fire a redundant RPC and the user visually sees the success
+          // state. The early-bail at the top of the click handler stays
+          // as defense-in-depth for any programmatic re-entry (e.g.
+          // synthetic .click() from a test stub). Both signals matter:
+          // disabled chrome is the visible signal; the bail is the
+          // behavioural signal that survives Chrome's "enabled-but-
+          // visually-disabled" quirks (Safari allows programmatic clicks
+          // on disabled buttons via dispatchEvent).
+          if (validateBtn) {
+            validateBtn.disabled = true;
+            validateBtn.innerHTML = '\u2713 Validated';
+          }
+        }
+
+        // ── Loading-state helpers — disable + show spinner for the
+        // ~50–500ms RPC round-trip so a double-click can't fire a second
+        // geocode mid-flight.
+        function _loadingOn() {
+          console.log('[FavouritesPanel][validate] _loadingOn — disabling validate button');
+          validateBtn.disabled = true;
+          validateBtn.innerHTML = '\u23f3 Validating\u2026';
+        }
+        function _loadingOff() {
+          console.log('[FavouritesPanel][validate] _loadingOff — re-enabling validate button');
+          validateBtn.disabled = false;
+          validateBtn.innerHTML = initialValidateLabel;
+        }
+
+        // ─────────────────────────────────────────────────────────────
+        // Case 1: name provided → forward-geocode via validateLocation.
+        // Server contract (server.js:2356): returns { success, name,
+        // lat, lon, valid }. The RPC is the source of truth — typed
+        // lat/lon are a FALLBACK ONLY when the forward geocode fails,
+        // so an explicit name "Sierra Nevada" is never overwritten by
+        // the user's typed-but-stale coordinates.
+        // ─────────────────────────────────────────────────────────────
+        if (name) {
+          console.log('[FavouritesPanel][validate] Case 1 dispatch — starting validateLocation RPC for name=' + JSON.stringify(name));
+          // Guard against the synchronous-throw path: window.API.rpc may be
+          // unavailable mid-boot or after a load script failure. Diagnostic
+          // only \u2014 we abort BEFORE _loadingOn so the button doesn't get
+          // stranded in "Validating\u2026" if the RPC never fires.
+          if (!window.API || typeof window.API.rpc !== 'function') {
+            console.error('[FavouritesPanel][validate] Case 1: window.API.rpc missing/unavailable — RPC would throw synchronously. Aborting dispatch. ');
+            return;
+          }
+          _loadingOn();
+          window.API.rpc('validateLocation', name).then(function (res) {
+            _loadingOff();
+            console.log('[FavouritesPanel][validate] Case 1 RPC resolved', { name: name, res: res, ok: !!(res && res.success && typeof res.lat === 'number' && typeof res.lon === 'number'), resType: typeof res, latType: typeof (res && res.lat), lonType: typeof (res && res.lon) });
+            if (!container.isConnected) { console.warn('[FavouritesPanel][validate] Case 1: guard bailed — container detached from DOM'); return; }
+            // Catch Clear-during-RPC: Clear sets _validated=false,
+            // so the resolver bails instead of writing stale coords back
+            // into the just-cleared form. Mirrors the slotEl.isConnected
+            // defensive guard pattern from the panel-del-confirm fix.
+            if (_validatedAtClick && !_validated) { console.warn('[FavouritesPanel][validate] Case 1: guard bailed — _validated cleared (Clear-during-RPC)'); return; }
+            console.log('[FavouritesPanel][validate] Case 1: guards passed, branching on response shape');
+            if (res && res.success === true && res.valid === true && typeof res.lat === 'number' && typeof res.lon === 'number') {
+              // Preserve the user's typed name when it's longer/more
+              // specific than the geocoder's canonicalisation (e.g.
+              // "Sierra Nevada Campground" beats "Sierra Nevada, ES";
+              // empty input falls back to the server name).
+              var mergedName = (res.name && (!name || res.name.length >= name.length))
+                ? res.name
+                : name;
+              _commitValidated(mergedName, res.lat, res.lon);
+              return;
+            }
+            // RPC returned but no coords (server returns success:false or
+            // success:true with missing lat/lon). Honour the user's
+            // typed coords if they provided any, otherwise surface the
+            // error and leave the form dirty for retry.
+            if (coordsTyped) {
+              if (typeof globalShowToast === 'function') {
+                globalShowToast('\u26a0\ufe0f Could not geocode "' + name + '" — using typed coordinates.', 'warning');
+              }
+              _commitValidated(name, lat, lon);
+              return;
+            }
+            if (typeof globalShowToast === 'function') {
+              var _resMsg = (res && typeof res.error === 'string' && res.error)
+                           ? '\u26a0\ufe0f ' + res.error
+                           : (res && typeof res.note === 'string' && res.note)
+                           ? '\u26a0\ufe0f ' + res.note
+                           : 'Couldn\'t find "' + name + '". Try a different name or enter lat/lon manually.';
+              globalShowToast(_resMsg, 'warning');
+            }
+          }).catch(function () {
+            _loadingOff();
+            if (!container.isConnected) { console.warn('[FavouritesPanel][validate] Case 1 catch: guard bailed — container detached'); return; }
+            if (_validatedAtClick && !_validated) { console.warn('[FavouritesPanel][validate] Case 1 catch: guard bailed — _validated cleared'); return; }
+            console.log('[FavouritesPanel][validate] Case 1 catch: guards passed, branching on coordsTyped');
+            if (coordsTyped) {
+              if (typeof globalShowToast === 'function') {
+                globalShowToast('\u26a0\ufe0f Geocoding service unavailable — using typed coordinates.', 'warning');
+              }
+              _commitValidated(name, lat, lon);
+              return;
+            }
+            if (typeof globalShowToast === 'function') {
+              globalShowToast('Couldn\'t reach the geocoding service. Try again or enter lat/lon manually.', 'warning');
+            }
+          });
           return;
         }
-        // Validated — turn preview green + show ✓
-        _validated = true;
-        if (locPreview) locPreview.classList.add('fav-v2-loc-preview-validated');
-        if (locBadge) locBadge.textContent = 'Validated';
-        if (step2) step2.classList.add('revealed');
-        if (typeof globalShowToast === 'function') globalShowToast('✓ Location validated.', 'success');
+
+        // ─────────────────────────────────────────────────────────────
+        // Case 2: no name but typed coords valid — try a reverse-geocode
+        // so the saved favourite has a real name (e.g. "Madrid, ES")
+        // instead of the raw coord echo. Mirrors the active-trip GPS
+        // badge flow (DashboardController.html:globalRequestHomeLocation).
+        // If the reverse lookup falls back to a placeholder echo, we
+        // accept the coords silently (use the canonical toFixed(4) string
+        // as a placeholder name) so the user can add a friendly name in
+        // step 2.
+        // ─────────────────────────────────────────────────────────────
+        if (coordsTyped) {
+          console.log('[FavouritesPanel][validate] Case 2 dispatch — starting reverseGeocode RPC for lat=' + lat + ', lon=' + lon);
+          // Same hasAPI guard as Case 1 \u2014 see comment above for rationale.
+          if (!window.API || typeof window.API.rpc !== 'function') {
+            console.error('[FavouritesPanel][validate] Case 2: window.API.rpc missing/unavailable — RPC would throw synchronously. Aborting dispatch. ');
+            return;
+          }
+          _loadingOn();
+          window.API.rpc('reverseGeocode', { lat: lat, lon: lon }).then(function (res) {
+            _loadingOff();
+            console.log('[FavouritesPanel][validate] Case 2 RPC resolved', { lat: lat, lon: lon, res: res, hasFriendlyName: !!(res && typeof res === 'object' && typeof res.name === 'string'), resType: typeof res, nameType: typeof (res && res.name) });
+            if (!container.isConnected) { console.warn('[FavouritesPanel][validate] Case 2: guard bailed — container detached'); return; }
+            if (_validatedAtClick && !_validated) { console.warn('[FavouritesPanel][validate] Case 2: guard bailed — _validated cleared'); return; }
+            console.log('[FavouritesPanel][validate] Case 2: guards passed, branching on response shape');
+            // Surface the server's error/note when reverseGeocode fails —
+            // don't silently fall through to coordEcho placeholder commit
+            // (mirrors the Case 1 .then _resMsg enrichment above).
+            if (res && res.success === false) {
+              var _c2ResMsg = (res && typeof res.error === 'string' && res.error)
+                              ? res.error
+                              : (res && typeof res.note === 'string' && res.note)
+                              ? res.note
+                              : 'Reverse geocoding service unavailable';
+              if (typeof globalShowToast === 'function') {
+                globalShowToast(_c2ResMsg, 'warning');
+              }
+              return;
+            }
+            var coordEcho = lat.toFixed(4) + ', ' + lon.toFixed(4);
+            var friendly = (res && typeof res === 'object' && typeof res.name === 'string') ? res.name.trim() : '';
+            // Skip server echoes that look like "Unknown location" or the
+            // literal coord echo (server.js:2327, 2332 — the placeholder
+            // labels include both shapes when geocoding fails server-side).
+            if (friendly && !/^Unknown location$|^\(no-server-geocoder\) /.test(friendly) && friendly !== coordEcho) {
+              _commitValidated(friendly, lat, lon);
+            } else {
+              _commitValidated(coordEcho, lat, lon);
+              if (typeof globalShowToast === 'function') {
+                globalShowToast('\u2713 Coordinates accepted. Add a friendly name in step 2 if you like.', 'success');
+              }
+            }
+          }).catch(function () {
+            _loadingOff();
+            if (!container.isConnected) { console.warn('[FavouritesPanel][validate] Case 2 catch: guard bailed — container detached'); return; }
+            if (_validatedAtClick && !_validated) { console.warn('[FavouritesPanel][validate] Case 2 catch: guard bailed — _validated cleared'); return; }
+            console.log('[FavouritesPanel][validate] Case 2 catch: guards passed, committing coord echo');
+            _commitValidated(lat.toFixed(4) + ', ' + lon.toFixed(4), lat, lon);
+          });
+          return;
+        }
+
+        // ─────────────────────────────────────────────────────────────
+        // Case 3: nothing valid — single instructive toast.
+        // ─────────────────────────────────────────────────────────────
+        if (typeof globalShowToast === 'function') {
+          console.warn('[FavouritesPanel][validate] Case 3 — no name AND no valid coords. Showing instructive warning.');
+          globalShowToast('Enter a location name or latitude/longitude to validate.', 'warning');
+        }
       });
     }
 
@@ -1019,6 +1340,16 @@
         if (locPreview) locPreview.classList.remove('fav-v2-loc-preview-validated');
         if (locBadge) locBadge.textContent = 'Unverified';
         if (step2) step2.classList.remove('revealed');
+        // Clear also flips the validate button back to enabled + the
+        // canonical label. Without this, leaving it disabled (the pri-
+        // mary UX signal that re-validation is unnecessary) would trap
+        // a user who wants to edit + re-Validate a fresh entry — the
+        // click would no-op and they wouldn't know why. Symmetric to
+        // _commitValidated's disable-and-relabel flip.
+        if (validateBtn) {
+          validateBtn.disabled = false;
+          validateBtn.innerHTML = initialValidateLabel;
+        }
       });
     }
 
@@ -1075,6 +1406,7 @@
 
   var _slotEl = null;
   var _props = null;
+  var _cloudSynced = false;  // tracks whether getFavouritePlaces RPC has run
 
   // ═════════════════════════════════════════════════════════════════════
   // Mount
@@ -1085,11 +1417,22 @@
     _props = props;
     if (!slotEl) return;
 
-    var places = _enrichPlaces(_loadFromLocal() || []);
+    // Use cached cloud data if available, otherwise localStorage
+    var places = _enrichPlaces(_allPlaces || _loadFromLocal() || []);
 
     slotEl.innerHTML = _buildHtml(places);
 
     // ── Wire events ──────────────────────────────────────────────────
+
+    // Async cloud load on first mount — fetches from getFavouritePlaces RPC
+    // and re-renders if cloud data differs from localStorage. On subsequent
+    // mounts, _allPlaces is already cached so this is a no-op.
+    if (!_cloudSynced) {
+      _cloudSynced = true;
+      _loadPlaces(function () {
+        if (_slotEl === slotEl) mount(slotEl, props);
+      });
+    }
 
     // Open full button (condensed → fullscreen)
     var cta = slotEl.querySelector('#favourites-panel-open-full');
@@ -1202,16 +1545,20 @@
     });
 
     // ── Card clicks → open detail (ignore clicks on checkboxes/buttons) ─
+    // Look up by data-id (NOT data-fav-idx) because idx is the SORTED position
+    // which doesn't match the unsorted _allPlaces/_loadFromLocal() array when
+    // sort or group-by is active.
     slotEl.querySelectorAll('.fav-v2-card-item').forEach(function (card) {
       card.addEventListener('click', function (e) {
-        // Don't open detail when clicking checkbox or action buttons
-        if (e.target.closest('.fav-v2-card-chk') || e.target.closest('button') || e.target.closest('.panel-del-confirm')) return;
-        var idx = parseInt(card.getAttribute('data-fav-idx'));
+        if (e.target.closest('.fav-v2-card-chk') || e.target.closest('button')) return;
+        var id = card.getAttribute('data-id');
+        if (!id) return;
         var places = _allPlaces || _loadFromLocal();
-        var p = places[idx];
-        if (p) {
-          _openDetailSubpanel(p);
+        var p = null;
+        for (var k = 0; k < places.length; k++) {
+          if (places[k].id === id) { p = places[k]; break; }
         }
+        if (p) _openDetailSubpanel(p);
       });
     });
 
@@ -1250,48 +1597,17 @@
         e.stopPropagation();
         var id = btn.getAttribute('data-id');
         if (!id) return;
-        var confirmEl = slotEl.querySelector('[data-del-confirm="' + id + '"]');
-        if (confirmEl) {
-          confirmEl.classList.add('show');
-          var delActions = confirmEl.closest('.fav-v2-card-footer, td');
-          if (delActions) {
-            var actions = delActions.querySelector('.fav-v2-card-actions');
-            if (actions) actions.style.display = 'none';
-          }
-        }
+        var name = btn.getAttribute('data-name') || 'favourite';
+        _confirmAndDeletePlace(id, name, slotEl, props);
       });
     });
 
     // ── Delete confirmation Yes/No ───────────────────────────────────
-    slotEl.querySelectorAll('.panel-del-confirm-yes').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var id = btn.getAttribute('data-del-yes');
-        if (!id) return;
-        _deletePlace(id, function (success) {
-          if (success) {
-            if (typeof globalShowToast === 'function') globalShowToast('🗑️ Location deleted.', 'info');
-            mount(slotEl, props);
-          }
-        });
-      });
-    });
-    slotEl.querySelectorAll('.panel-del-confirm-no').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var id = btn.getAttribute('data-del-no');
-        if (!id) return;
-        var confirmEl = slotEl.querySelector('[data-del-confirm="' + id + '"]');
-        if (confirmEl) {
-          confirmEl.classList.remove('show');
-          var delActions = confirmEl.closest('.fav-v2-card-footer, td');
-          if (delActions) {
-            var actions = delActions.querySelector('.fav-v2-card-actions');
-            if (actions) actions.style.display = '';
-          }
-        }
-      });
-    });
+    // ── Delete confirmation ────────────────────────────────────────────
+    // Per-card delete now flows through the shared globalShowConfirmDialogV2
+    // via _confirmAndDeletePlace() above. The previous inline
+    // `.panel-del-confirm` Yes/No span was removed in favour of the global
+    // dialog (consistent with the widgetActionMenu handleHide pattern).
 
     // ── Select All checkbox ──────────────────────────────────────────
     var selectAllChk = slotEl.querySelector('#fav-select-all-cb');
@@ -1333,12 +1649,11 @@
       bulkDeleteBtn.addEventListener('click', function () {
         var ids = Object.keys(_selectedIds);
         if (!ids.length) return;
-        _deletePlacesBatch(ids, function (success) {
-          if (success) {
-            _deselectAll();
-            mount(slotEl, props);
-          }
-        });
+        // Wrap in the shared globalShowConfirmDialogV2 — bulk delete is
+        // destructive and previously fired with no confirmation. The bulk
+        // helper (_confirmAndDeletePlacesBatch) handles the dialog options
+        // including N-aware title/body copy and the danger style.
+        _confirmAndDeletePlacesBatch(ids, slotEl, props);
       });
     }
 
@@ -1396,14 +1711,18 @@
   // ═════════════════════════════════════════════════════════════════════
 
   function _filterByCategory(slotEl) {
+    // Use the data-cat attribute (set in _buildCatChips), NOT textContent —
+    // textContent includes the emoji prefix (e.g. "⛰️ Peak (2)") so the old
+    // textContent.replace() approach produced "⛰️ Peak" which never matched
+    // the card's data-cat value of "Peak".
     var activeChip = slotEl.querySelector('.fav-v2-cat-chip.active');
     if (!activeChip) return;
-    var cat = activeChip.textContent.replace(/\(\d+\)/, '').trim();
+    var cat = activeChip.getAttribute('data-cat') || 'all';
 
     var cards = slotEl.querySelectorAll('.fav-v2-card-item');
     cards.forEach(function (card) {
       var cardCat = card.getAttribute('data-cat') || 'Other';
-      card.style.display = (cat === 'All' || cardCat === cat) ? '' : 'none';
+      card.style.display = (cat === 'all' || cardCat === cat) ? '' : 'none';
     });
   }
 
@@ -1411,6 +1730,8 @@
   function unmount() {
     _slotEl = null;
     _props = null;
+    _cloudSynced = false;
+    _allPlaces = null;
   }
 
   function refresh(slotEl, props) {
