@@ -2387,7 +2387,7 @@ try {
               valid: true
             };
           }
-          // Try the weather service geocoder directly
+          // Forward-geocode via Nominatim (provider.geocode)
           try {
             const weatherService = context.ServiceRegistry ? context.ServiceRegistry.getWeatherService() : null;
             if (weatherService) {
@@ -2396,10 +2396,14 @@ try {
                 const coords = await provider.geocode(trimmed);
                 if (coords && coords.lat && coords.lon) {
                   console.log('[VALOC-SERVER] weather provider geocode resolved:', coords);
-                  const reverseName = await context.reverseGeocode({ lat: coords.lat, lon: coords.lon });
+                  // Keep the user's original name — the reverse geocode
+                  // resolves coords → a nearby place (e.g. "Miguelturra"
+                  // for "Ciudad Real"), which is a DIFFERENT location.
+                  // Don't silently rename what the user typed. The coords
+                  // are the validated output; the name stays as typed.
                   return {
                     success: true,
-                    name: (reverseName && reverseName.name) || trimmed,
+                    name: trimmed,
                     lat: coords.lat,
                     lon: coords.lon,
                     valid: true
