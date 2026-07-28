@@ -272,6 +272,9 @@
   function _injectCss() {
     if (_cssInjected) return;
     _cssInjected = true;
+    // Inject shared panel CSS (view-toggle, open-full-btn, panel-header) first
+    var S = window._sharedPanel;
+    if (S && typeof S.injectSharedCss === 'function') S.injectSharedCss();
     var s = document.createElement('style');
     s.id = 'fav-v2-css';
 
@@ -306,10 +309,8 @@
       '.fav-v2-hero-title{font-family:\'Outfit\',sans-serif;font-weight:800;font-size:16px;margin-bottom:6px;color:var(--text-primary,#f8fafc)}' +
       '.fav-v2-hero-stats{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary,#94a3b8)}' +
       '.fav-v2-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;border-left:1px solid rgba(255,255,255,0.06);padding-left:14px}' +
-      '.fav-v2-view-toggle{display:inline-flex;gap:4px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);padding:4px;flex-shrink:0}' +
-      '.fav-v2-view-chip{height:32px;padding:0 12px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-weight:800;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s ease;font-family:inherit}' +
-      '.fav-v2-view-chip:hover{color:var(--text-primary,#f8fafc)}' +
-      '.fav-v2-view-chip.active{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35);box-shadow:inset 0 0 0 1px rgba(6,182,212,0.20)}' +
+      // View toggle CSS now lives in _panel-primitives.css (.panel-view-toggle, .panel-view-chip)
+      // via window._sharedPanel.buildViewToggle() — see _shared-panel.mjs
 
       // ── Geo-bar (location lookup + add) ─────────────────────────
       '.fav-v2-geo-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:nowrap;background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);border-radius:var(--radius-sm,8px);padding:8px}' +
@@ -351,6 +352,54 @@
       '.fav-v2-table-meta{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px}' +
       '.fav-v2-table-dist{font-family:\'Outfit\',sans-serif;font-weight:800;font-size:13px;color:var(--accent,#06b6d4)}' +
       '.fav-v2-table-cat{font-size:11px;color:var(--text-secondary,#94a3b8)}' +
+
+      // ── Hero stat accent colors ────────────────────────────────
+      '.fav-v2-hero-accent{color:var(--accent,#06b6d4)}' +
+      '.fav-v2-hero-warning{color:var(--warning,#f59e0b)}' +
+      '.fav-v2-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}' +
+      '.fav-v2-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}' +
+
+      // ── Table row helpers ──────────────────────────────────────
+      '.fav-v2-drag-handle{width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary,#64748b)}' +
+      '.fav-v2-table-cell{display:flex;align-items:center}' +
+      '.fav-v2-table-thumb-fallback{background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.06));display:inline-flex;align-items:center;justify-content:center;font-size:18px}' +
+      '.fav-v2-th-narrow{width:44px}' +
+      '.fav-v2-th-dist{width:110px}' +
+      '.fav-v2-th-actions{width:140px}' +
+
+      // ── Empty state actions ────────────────────────────────────
+      '.fav-v2-empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}' +
+
+      // ── Edit form container ────────────────────────────────────
+      '.fav-v2-edit-form{padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc)}' +
+
+      // ── Condensed view extras ──────────────────────────────────
+      '.fav-v2-condensed-emoji{font-size:24px;margin-bottom:6px}' +
+      '.fav-v2-mini-stat .v--accent{color:var(--accent,#06b6d4)}' +
+      '.fav-v2-mini-stat .v--warning{color:var(--warning,#f59e0b)}' +
+      '.fav-v2-featured-ico{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0}' +
+      '.fav-v2-featured-body{flex:1;min-width:0}' +
+      '.fav-v2-featured-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.fav-v2-featured-region{font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.fav-v2-featured-dist{font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0}' +
+
+      // ── Open full button icon ──────────────────────────────────
+      '.fav-v2-open-full-ico{font-size:15px}' +
+
+      // ── Detail subpanel ────────────────────────────────────────
+      '.fav-v2-detail{padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc)}' +
+      '.fav-v2-detail-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))}' +
+      '.fav-v2-detail-ico{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3)}' +
+      '.fav-v2-detail-title{font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800}' +
+      '.fav-v2-detail-loc{font-size:12px;color:var(--accent,#06b6d4);font-weight:700;margin-top:2px}' +
+      '.fav-v2-detail-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}' +
+      '.fav-v2-detail-stat{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center}' +
+      '.fav-v2-detail-stat-v{font-size:16px;font-weight:800;font-family:\'Outfit\',sans-serif}' +
+      '.fav-v2-detail-stat-v--accent{color:var(--accent,#06b6d4)}' +
+      '.fav-v2-detail-stat-l{font-size:10px;color:var(--text-secondary,#94a3b8)}' +
+      '.fav-v2-detail-notes{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px}' +
+      '.fav-v2-detail-notes strong{color:var(--text-primary,#f8fafc)}' +
+      '.fav-v2-detail-actions{display:flex;gap:8px}' +
 
       // ── Card checkbox offset (scope to fav cards to avoid breaking other panels) ─
       '.fav-v2-card-item .panel-card-badge--cat{left:34px}' +
@@ -414,13 +463,13 @@
         '<div class="fav-v2-hero-title">Your Favourite Locations</div>' +
         '<div class="fav-v2-hero-stats">' +
           '<span>📍 <strong>' + total + '</strong> saved</span>' +
-          '<span>📐 <strong style="color:var(--accent,#06b6d4)">' + distText + '</strong> nearest</span>' +
-          '<span>🏷️ <strong style="color:var(--warning,#f59e0b)">' + _countCategories(places) + '</strong> categories</span>' +
+          '<span>📐 <strong class="fav-v2-hero-accent">' + distText + '</strong> nearest</span>' +
+          '<span>🏷️ <strong class="fav-v2-hero-warning">' + _countCategories(places) + '</strong> categories</span>' +
         '</div>' +
       '</div>' +
       '<div class="fav-v2-hero-home">' +
-        '<div style="font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)">Home Base</div>' +
-        '<b style="color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px">' + _esc(home.name) + '</b>' +
+        '<div class="fav-v2-hero-home-label">Home Base</div>' +
+        '<b class="fav-v2-hero-home-val">' + _esc(home.name) + '</b>' +
       '</div>' +
     '</div>';
   }
@@ -533,15 +582,14 @@
     var ico = CAT_EMOJI[p.category] || '📍';
     var imgSrc = p.image || p.imgUrl || SAMPLE_IMAGES[idx % SAMPLE_IMAGES.length];
     var hasImg = imgSrc && imgSrc.indexOf('http') === 0;
-    var thumbStyle = hasImg
-      ? ' style="background-image:url(\'' + _escUrl(imgSrc) + '\')"'
-      : ' style="background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.06));display:inline-flex;align-items:center;justify-content:center;font-size:18px"';
+    var thumbClass = hasImg ? 'fav-v2-table-thumb' : 'fav-v2-table-thumb fav-v2-table-thumb-fallback';
+    var thumbStyle = hasImg ? ' style="background-image:url(\'' + _escUrl(imgSrc) + '\')"' : '';
     var thumbContent = hasImg ? '' : ico;
 
     return '<tr class="fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '" data-region="' + _esc(p.region || 'Unknown') + '">' +
-      '<td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary,#64748b)">⋮⋮</div></td>' +
-      '<td><div style="display:flex;align-items:center">' +
-        '<span class="fav-v2-table-thumb"' + thumbStyle + '>' + thumbContent + '</span>' +
+      '<td><div class="fav-v2-drag-handle">⋮⋮</div></td>' +
+      '<td><div class="fav-v2-table-cell">' +
+        '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
         '<div><div class="fav-v2-table-name">' + _esc(p.name) + '</div><div class="fav-v2-table-meta">' + _esc((p.notes || '').slice(0, 60)) + '</div></div>' +
       '</div></td>' +
       '<td><span class="fav-v2-table-cat">' + ico + ' ' + _esc(p.category || 'Other') + '</span></td>' +
@@ -567,7 +615,7 @@
       '<div class="panel-empty-ico">⭐</div>' +
       '<h3 class="panel-empty-title">No favourites saved yet</h3>' +
       '<p class="panel-empty-desc">Save trailheads, campsites, viewpoints and peaks from the map or trip planner to build your personal adventure map.</p>' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' +
+      '<div class="fav-v2-empty-actions">' +
         '<button class="panel-btn panel-btn-primary" id="fav-empty-add-btn" type="button"><span aria-hidden="true">＋</span> Add your first location</button>' +
         '<button class="panel-btn panel-btn-ghost" id="fav-empty-map-btn" type="button">🗺️ Explore Map</button>' +
       '</div>' +
@@ -592,7 +640,7 @@
     var previewEmoji = CAT_EMOJI[catLabel] || '📍';
     var previewGrad = CAT_HERO[catLabel] || CAT_HERO['Other'];
 
-    return '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc)">' +
+    return '<div class="fav-v2-edit-form">' +
       '<div class="panel-edit-header" id="fav-edit-title">' + _esc(titleText) + '</div>' +
       '<div class="panel-edit-sub">' + subText + '</div>' +
       '<div class="panel-loc-preview" style="background:' + previewGrad + '">' +
@@ -643,14 +691,14 @@
 
     var html = '<div class="fav-v2-condensed">' +
       '<div class="fav-v2-condensed-header">' +
-        '<div style="font-size:24px;margin-bottom:6px">⭐</div>' +
+        '<div class="fav-v2-condensed-emoji">⭐</div>' +
         '<div class="fav-v2-condensed-title">Saved Favourites</div>' +
         '<div class="fav-v2-condensed-sub">📍 ' + _esc(home.name) + ' · ' + total + ' saved locations</div>' +
       '</div>' +
       '<div class="fav-v2-mini-stats">' +
         '<div class="fav-v2-mini-stat"><div class="v">' + total + '</div><div class="l">Saved</div></div>' +
-        '<div class="fav-v2-mini-stat"><div class="v" style="color:var(--accent,#06b6d4)">' + distText + '</div><div class="l">Nearest</div></div>' +
-        '<div class="fav-v2-mini-stat"><div class="v" style="color:#f59e0b">' + _countCategories(places) + '</div><div class="l">Categories</div></div>' +
+        '<div class="fav-v2-mini-stat"><div class="v v--accent">' + distText + '</div><div class="l">Nearest</div></div>' +
+        '<div class="fav-v2-mini-stat"><div class="v v--warning">' + _countCategories(places) + '</div><div class="l">Categories</div></div>' +
       '</div>' +
       '<div class="fav-v2-featured">' +
         '<div class="fav-v2-featured-title">Featured Places</div>';
@@ -658,16 +706,16 @@
       var p = places[k];
       var ico = CAT_EMOJI[p.category] || '📍';
       html += '<div class="fav-v2-featured-item fav-v2-card-item" data-fav-idx="' + k + '">' +
-        '<div style="width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0">' + ico + '</div>' +
-        '<div style="flex:1;min-width:0">' +
-          '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(p.name) + '</div>' +
-          '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + _esc(p.region || 'Saved Location') + '</div>' +
+        '<div class="fav-v2-featured-ico">' + ico + '</div>' +
+        '<div class="fav-v2-featured-body">' +
+          '<div class="fav-v2-featured-name">' + _esc(p.name) + '</div>' +
+          '<div class="fav-v2-featured-region">' + _esc(p.region || 'Saved Location') + '</div>' +
         '</div>' +
-        '<div style="font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
+        '<div class="fav-v2-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
       '</div>';
     }
     html += '</div>' +
-      '<button type="button" class="panel-open-full-btn" id="favourites-panel-open-full"><span style="font-size:15px">⤶</span> Open Favourites Gallery (' + total + ')</button>' +
+      '<button type="button" class="panel-open-full-btn" id="favourites-panel-open-full"><span class="fav-v2-open-full-ico" aria-hidden="true">⤶</span> Open Favourites Gallery (' + total + ')</button>' +
     '</div>';
     return html;
   }
@@ -680,6 +728,8 @@
 
     var sortOrder = _getSortOrder();
     var viewMode = _getViewMode();
+    var S = window._sharedPanel;
+    if (!S) console.warn('[FavouritesPanel] window._sharedPanel is undefined — view toggle will not render. Ensure _shared-panel.mjs is included before FavouritesPanel.mjs.');
 
     var home = _readHomeLocation();
     var catCount = _countCategories(places);
@@ -688,10 +738,7 @@
       // ── Header: hero banner + view toggle ──────────────────────
       '<div class="fav-v2-header">' +
         _buildHero(places) +
-        '<div class="fav-v2-view-toggle" role="group" aria-label="View mode">' +
-          '<button class="fav-v2-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid" type="button">▦ Grid</button>' +
-          '<button class="fav-v2-view-chip' + (viewMode === 'table' ? ' active' : '') + '" data-view="table" type="button">☰ Table</button>' +
-        '</div>' +
+        (S ? S.buildViewToggle('▦ Grid', '☰ Table', viewMode) : '') +
       '</div>' +
 
       // ── Geo-bar (location lookup + add) ────────────────────────
@@ -713,12 +760,12 @@
       // ── Table view ─────────────────────────────────────────────
       '<div id="fav-table-container" class="fav-v2-table-wrap"' + (viewMode === 'grid' ? ' style="display:none"' : '') + '>' +
         '<table class="fav-v2-table"><thead><tr>' +
-          '<th style="width:44px" scope="col"><span class="sr-only">Order</span></th>' +
+          '<th class="fav-v2-th-narrow" scope="col"><span class="sr-only">Order</span></th>' +
           '<th scope="col">Location</th>' +
           '<th scope="col">Category</th>' +
           '<th scope="col">Region</th>' +
-          '<th style="width:110px" scope="col">Distance</th>' +
-          '<th style="width:140px" scope="col">Actions</th>' +
+          '<th class="fav-v2-th-dist" scope="col">Distance</th>' +
+          '<th class="fav-v2-th-actions" scope="col">Actions</th>' +
         '</tr></thead><tbody>';
     for (var j = 0; j < places.length; j++) {
       html += _buildTableRow(places[j], j);
@@ -864,22 +911,22 @@
         typeof window.globalRightInspector.openSubPanel !== 'function') return;
 
     var ico = CAT_EMOJI[placeObj.category] || '📍';
-    var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc)">' +
-      '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08))">' +
-        '<div style="width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3)">' + ico + '</div>' +
+    var detailHtml = '<div class="fav-v2-detail">' +
+      '<div class="fav-v2-detail-header">' +
+        '<div class="fav-v2-detail-ico">' + ico + '</div>' +
         '<div>' +
-          '<div style="font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800">' + _esc(placeObj.name) + '</div>' +
-          '<div style="font-size:12px;color:var(--accent,#06b6d4);font-weight:700;margin-top:2px">📍 ' + _esc(placeObj.region || placeObj.category || '') + '</div>' +
+          '<div class="fav-v2-detail-title">' + _esc(placeObj.name) + '</div>' +
+          '<div class="fav-v2-detail-loc">📍 ' + _esc(placeObj.region || placeObj.category || '') + '</div>' +
         '</div>' +
       '</div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">' +
-        '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center"><div style="font-size:16px;font-weight:800;font-family:\'Outfit\',sans-serif;">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div style="font-size:10px;color:var(--text-secondary,#94a3b8)">From Home Base</div></div>' +
-        '<div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:10px;text-align:center"><div style="font-size:16px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;">' + _esc(placeObj.category || 'Other') + '</div><div style="font-size:10px;color:var(--text-secondary,#94a3b8)">Category</div></div>' +
+      '<div class="fav-v2-detail-stats">' +
+        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.dist != null ? placeObj.dist + ' km' : '—') + '</div><div class="fav-v2-detail-stat-l">From Home Base</div></div>' +
+        '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v fav-v2-detail-stat-v--accent">' + _esc(placeObj.category || 'Other') + '</div><div class="fav-v2-detail-stat-l">Category</div></div>' +
       '</div>' +
-      '<div style="display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px">' +
-        '<p><strong style="color:var(--text-primary,#f8fafc)">Notes:</strong> ' + _esc(placeObj.notes || 'No additional notes.') + '</p>' +
+      '<div class="fav-v2-detail-notes">' +
+        '<p><strong>Notes:</strong> ' + _esc(placeObj.notes || 'No additional notes.') + '</p>' +
       '</div>' +
-      '<div style="display:flex;gap:8px">' +
+      '<div class="fav-v2-detail-actions">' +
         '<button type="button" class="panel-btn panel-btn-primary fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '">🗺️ Open on Map</button>' +
       '</div>' +
     '</div>';
@@ -980,17 +1027,11 @@
     }
 
     // ── View toggle ──────────────────────────────────────────────────
-    var viewChips = slotEl.querySelectorAll('.fav-v2-view-chip');
     var gridContainer = slotEl.querySelector('#fav-grid-container');
     var tableContainer = slotEl.querySelector('#fav-table-container');
-    viewChips.forEach(function (chip) {
-      chip.addEventListener('click', function () {
-        var view = chip.getAttribute('data-view');
-        if (!view) return;
-        viewChips.forEach(function (c) {
-          c.classList.remove('active');
-        });
-        chip.classList.add('active');
+    var S2 = window._sharedPanel;
+    if (S2 && typeof S2.wireViewToggle === 'function') {
+      S2.wireViewToggle(slotEl, function (view) {
         _setViewMode(view);
         if (gridContainer) {
           gridContainer.style.display = view === 'grid' ? '' : 'none';
@@ -999,7 +1040,7 @@
           tableContainer.style.display = view === 'table' ? '' : 'none';
         }
       });
-    });
+    }
 
     // ── Category chips ───────────────────────────────────────────────
     var catChips = slotEl.querySelectorAll('.fav-v2-cat-chip');

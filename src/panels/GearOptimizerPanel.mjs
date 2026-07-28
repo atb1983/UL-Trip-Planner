@@ -516,9 +516,9 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
         '</div>' +
       '</div>' +
       '<div class="gop-fh-actions">' +
-        '<div class="gop-view-toggle" id="gop-view-toggle">' +
-          '<button class="gop-view-tg' + (_viewMode === 'table' ? ' gop-view-active' : '') + '" data-gop-view="table">📋 Table</button>' +
-          '<button class="gop-view-tg' + (_viewMode === 'grid' ? ' gop-view-active' : '') + '" data-gop-view="grid">🃏 Grid</button>' +
+        '<div class="panel-view-toggle" id="gop-view-toggle">' +
+          '<button class="panel-view-chip' + (_viewMode === 'table' ? ' active' : '') + '" data-gop-view="table">📋 Table</button>' +
+          '<button class="panel-view-chip' + (_viewMode === 'grid' ? ' active' : '') + '" data-gop-view="grid">🃏 Grid</button>' +
         '</div>' +
         '<div class="gop-more-wrap">' +
           '<button class="gop-more-btn" id="gop-more-btn" aria-label="More actions">⋯</button>' +
@@ -1248,11 +1248,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       '.gop-fh-actions { display: flex; gap: 8px; align-items: center; }',
 
       /* ── View toggle ──────────────────────── */
-      '.gop-view-toggle { display: flex; border-radius: 9px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); }',
-      '.gop-view-tg { padding: 7px 14px; font-size: 11.5px; cursor: pointer; background: rgba(255,255,255,0.02); color: var(--text-tertiary, #64748b); border: none; font-family: inherit; transition: all 0.15s; display: flex; align-items: center; gap: 5px; font-weight: 600; }',
-      '.gop-view-tg:first-child { border-right: 1px solid rgba(255,255,255,0.08); }',
-      '.gop-view-tg:hover { background: rgba(6,182,212,0.06); color: var(--text-secondary, #94a3b8); }',
-      '.gop-view-tg.gop-view-active { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); }',
+      // View toggle CSS now uses shared .panel-view-toggle from _panel-primitives.css
+      // View toggle button CSS now uses shared .panel-view-chip from _panel-primitives.css
 
       /* ── More menu ─────────────────────────── */
       '.gop-more-wrap { position: relative; }',

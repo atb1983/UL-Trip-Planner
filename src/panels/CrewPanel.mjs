@@ -269,10 +269,8 @@
       '.cv2-btn-primary:hover{box-shadow:0 8px 22px rgba(6,182,212,0.18);transform:translateY(-1px)}' +
       '.cv2-btn-ghost{background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);color:var(--text-secondary,#94a3b8)}' +
       '.cv2-btn-ghost:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc)}' +
-      '.cv2-view-toggle{display:inline-flex;border-radius:8px;border:1px solid rgba(255,255,255,0.08);overflow:hidden}' +
-      '.cv2-view-tg{padding:6px 12px;font-size:10px;font-weight:700;border:none;background:transparent;color:var(--text-secondary,#94a3b8);cursor:pointer;font-family:inherit;transition:all .15s}' +
-      '.cv2-view-tg.active{background:rgba(6,182,212,0.15);color:var(--accent,#06b6d4)}' +
-      '.cv2-view-tg:not(.active):hover{background:rgba(255,255,255,0.04)}' +
+      // View toggle CSS now uses shared .panel-view-toggle from _panel-primitives.css
+      // View toggle button CSS now uses shared .panel-view-chip from _panel-primitives.css
       '.cv2-emoji-opt{transition:all .15s}' +
       '.cv2-emoji-opt:hover{transform:scale(1.15)}' +
       '@media(max-width:1100px){.crew-v2-grid{grid-template-columns:repeat(4,1fr)}}' +
@@ -413,9 +411,9 @@
         '<div style="font-family:Outfit,sans-serif;font-weight:800;font-size:26px;letter-spacing:-0.2px">Adventure Crew</div>' +
         '<div style="color:var(--text-secondary,#94a3b8);font-size:12px;margin-top:2px">' + _explorers().length + ' explorers · ' + _partners().length + ' pet · ' + activeCount + ' active</div>' +
       '</div>' +
-      '<div class="cv2-view-toggle" style="align-self:center">' +
-        '<button class="cv2-view-tg' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid">🃏 Grid</button>' +
-        '<button class="cv2-view-tg' + (viewMode === 'table' ? ' active' : '') + '" data-view="table">📋 Table</button>' +
+      '<div class="panel-view-toggle" style="align-self:center">' +
+        '<button class="panel-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid">🃏 Grid</button>' +
+        '<button class="panel-view-chip' + (viewMode === 'table' ? ' active' : '') + '" data-view="table">📋 Table</button>' +
       '</div>' +
       '</div>';
 
