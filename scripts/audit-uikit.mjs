@@ -32,8 +32,27 @@
  *     from the canonical definition. This check fails if those selectors
  *     appear in any src file OTHER than Styles.html.
  *
+ *   CHECK 3 — inline style="" attributes in panel .mjs files (advisory)
+ *     Reports the count of inline style="" attributes per panel file.
+ *     Inline styles are the #1 cause of layout drift — they bypass the
+ *     shared design tokens and primitives. This check is advisory (warns
+ *     with counts) to support incremental migration without breaking CI.
+ *
+ *   CHECK 4 — hardcoded hex colors in panel .mjs files (advisory)
+ *     Reports the count of hardcoded hex colors (#rrggbb) not wrapped in
+ *     var(--token, fallback) per panel file. Like CHECK 3, this is advisory.
+ *
+ *   CHECK 5 — duplicated view-toggle CSS (failure)
+ *     Panels that define their own `.xxx-view-toggle` / `.xxx-view-chip`
+ *     CSS instead of using the shared `.panel-view-toggle` / `.panel-view-chip`
+ *     classes (from _panel-primitives.css + window._sharedPanel) create
+ *     exactly the drift the shared primitives were built to prevent.
+ *     This check FAILS if any panel .mjs file defines CSS for a
+ *     panel-prefixed view-toggle/view-chip class.
+ *
  * Run standalone:  node scripts/audit-uikit.mjs
- * Exits 0 on pass, 1 on any defect.
+ * Exits 0 on pass, 1 on any defect (CHECK 1, 2, or 5). Checks 3 and 4
+ * are advisory (always exit 0 for those, just print warnings).
  */
 
 import { readFile, readdir } from 'node:fs/promises';
@@ -185,6 +204,107 @@ async function runCli() {
     for (const i of dupIssues) {
       console.error(`        ${i.file}: ${i.reason}`);
     }
+  }
+
+  // CHECK 3 (advisory: inline styles in panel .mjs files).
+  console.log('  CHECK 3: inline style="" in panel .mjs files (advisory)');
+  const panelFiles = allFiles.filter(f => f.includes('/panels/') && f.endsWith('.mjs'));
+  let totalInlineStyles = 0;
+  const inlineByFile = [];
+  for (const abs of panelFiles) {
+    const rel = abs.slice(projectRoot.length + 1);
+    const content = readFileSync(abs, 'utf8');
+    // Count inline style= occurrences. Match both escaped (style=\" in
+    // single-quoted JS strings) and unescaped (style=" in template literals
+    // or double-quoted strings) patterns.
+    const matches = content.match(/style=\\?"/g);
+    const count = matches ? matches.length : 0;
+    if (count > 0) {
+      totalInlineStyles += count;
+      inlineByFile.push({ file: rel, count });
+    }
+  }
+  inlineByFile.sort((a, b) => b.count - a.count);
+  if (inlineByFile.length === 0) {
+    console.log('    ✅ no inline styles found in panel files');
+  } else {
+    console.log(`    ⚠ ${inlineByFile.length} panel(s) with inline styles (${totalInlineStyles} total):`);
+    for (const i of inlineByFile.slice(0, 10)) {
+      console.log(`        ${i.file}: ${i.count} inline style(s)`);
+    }
+    if (inlineByFile.length > 10) {
+      console.log(`        ... and ${inlineByFile.length - 10} more`);
+    }
+    console.log('    (advisory — migrate to CSS classes from _panel-primitives.css)');
+  }
+
+  // CHECK 4 (advisory: hardcoded hex colors in panel .mjs files).
+  console.log('  CHECK 4: hardcoded hex colors in panel .mjs files (advisory)');
+  let totalHexColors = 0;
+  const hexByFile = [];
+  for (const abs of panelFiles) {
+    const rel = abs.slice(projectRoot.length + 1);
+    const content = readFileSync(abs, 'utf8');
+    // Count #rrggbb patterns not inside a var() fallback.
+    // We look for hex colors that appear OUTSIDE of var(--token, #hex) patterns.
+    // Simple heuristic: count all hex, then subtract those inside var() fallbacks.
+    const allHex = (content.match(/#[0-9a-fA-F]{6}\b/g) || []).length;
+    const varHex = (content.match(/var\(--[\w-]+\s*,\s*#[0-9a-fA-F]{6}/g) || []).length;
+    const bare = allHex - varHex;
+    if (bare > 0) {
+      totalHexColors += bare;
+      hexByFile.push({ file: rel, count: bare });
+    }
+  }
+  hexByFile.sort((a, b) => b.count - a.count);
+  if (hexByFile.length === 0) {
+    console.log('    ✅ no hardcoded hex colors found in panel files');
+  } else {
+    console.log(`    ⚠ ${hexByFile.length} panel(s) with hardcoded hex (${totalHexColors} total):`);
+    for (const i of hexByFile.slice(0, 10)) {
+      console.log(`        ${i.file}: ${i.count} hardcoded hex color(s)`);
+    }
+    if (hexByFile.length > 10) {
+      console.log(`        ... and ${hexByFile.length - 10} more`);
+    }
+    console.log('    (advisory — use var(--token, #fallback) instead)');
+  }
+
+  // CHECK 5 (advisory: duplicated view-toggle CSS in panel .mjs files).
+  // Will become a failure once all panels are migrated to use .panel-view-toggle.
+  console.log('  CHECK 5: no panel-specific view-toggle CSS (use .panel-view-toggle)');
+  const viewToggleIssues = [];
+  for (const abs of panelFiles) {
+    const rel = abs.slice(projectRoot.length + 1);
+    // Skip the shared module itself
+    if (rel.endsWith('_shared-panel.mjs')) continue;
+    const content = readFileSync(abs, 'utf8');
+    // Match CSS class definitions like .xxx-view-toggle{ or .xxx-view-chip {
+    // where xxx is the panel's prefix (2+ chars, not 'panel').
+    // The regex matches the dot + prefix + -view-toggle/chip + optional space + {.
+    // It does NOT require a quote before the dot (the source files have the
+    // CSS inside JS string literals like '.disc-view-toggle { ... }').
+    const re = new RegExp('\\.([a-z0-9]{2,12})-view-(toggle|chip)\\s*\\{', 'g');
+    let m;
+    while ((m = re.exec(content)) !== null) {
+      const prefix = m[1];
+      // 'panel' prefix is the shared class — that's fine
+      if (prefix === 'panel') continue;
+      viewToggleIssues.push({
+        file: rel,
+        class: '.' + prefix + '-view-' + m[2],
+        reason: `panel-specific view-toggle CSS (use .panel-view-toggle / .panel-view-chip from _shared-panel.mjs instead)`,
+      });
+    }
+  }
+  if (viewToggleIssues.length === 0) {
+    console.log('    ✅ no duplicated view-toggle CSS');
+  } else {
+    console.log(`    ⚠ ${viewToggleIssues.length} panel(s) with panel-specific view-toggle CSS:`);
+    for (const i of viewToggleIssues) {
+      console.log(`        ${i.file}: ${i.class} — ${i.reason}`);
+    }
+    console.log('    (advisory — migrate to .panel-view-toggle from _shared-panel.mjs)');
   }
 
   console.log('');

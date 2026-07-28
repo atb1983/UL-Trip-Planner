@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-28T05:19:33.683Z
+  Generated: 2026-07-28T15:20:25.333Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -7645,6 +7645,124 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 
 /* ── Screen-reader only utility ──────────────────────────────────── */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+/* ═════════════════════════════════════════════════════════════════════
+ *  Shared view toggle (grid/table segmented control)
+ *  Used via window._sharedPanel.buildViewToggle() — see _shared-panel.mjs
+ * ═════════════════════════════════════════════════════════════════════ */
+.panel-view-toggle {
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: var(--radius-sm, 8px);
+  padding: 4px;
+  flex-shrink: 0;
+}
+.panel-view-chip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary, #94a3b8);
+  font-weight: 800;
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all .15s ease;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.panel-view-chip:hover { color: var(--text-primary, #f8fafc); }
+.panel-view-chip.active {
+  background: rgba(6,182,212,0.12);
+  color: var(--accent, #06b6d4);
+  border-color: rgba(6,182,212,0.35);
+  box-shadow: inset 0 0 0 1px rgba(6,182,212,0.20);
+}
+.panel-view-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* ═════════════════════════════════════════════════════════════════════
+ *  Open Full button — shared fullscreen-toggle CTA
+ *  Used via window._sharedPanel.buildOpenFullBtn() / wireOpenFullBtn()
+ *  Also used directly with class="panel-open-full-btn" by panels that
+ *  build their own button markup.
+ * ═════════════════════════════════════════════════════════════════════ */
+.panel-open-full-btn {
+  width: 100%;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgba(6,182,212,0.35);
+  border-radius: var(--radius-sm, 8px);
+  background: linear-gradient(135deg, rgba(6,182,212,0.12), rgba(6,182,212,0.04));
+  color: var(--accent, #06b6d4);
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all .15s ease;
+  font-family: inherit;
+  margin-top: 12px;
+}
+.panel-open-full-btn:hover { box-shadow: 0 8px 22px rgba(6,182,212,0.15); transform: translateY(-1px); }
+.panel-open-full-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
+/* ═════════════════════════════════════════════════════════════════════
+ *  Shared panel header — standardized icon + title + subtitle + actions
+ *  Used via window._sharedPanel.buildPanelHeader()
+ * ═════════════════════════════════════════════════════════════════════ */
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.panel-header-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(16,185,129,0.08));
+  border: 1px solid rgba(6,182,212,0.20);
+}
+.panel-header-body { flex: 1; min-width: 0; }
+.panel-header-title {
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--text-primary, #f8fafc);
+  margin: 0 0 4px;
+  line-height: 1.2;
+}
+.panel-header-sub {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.45;
+}
+.panel-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ═════════════════════════════════════════════════════════════════════
+ *  Shared layout-mode classes — applied to panel root elements
+ *  Used via window._sharedPanel.applyLayout()
+ *  Breakpoints: <500px = condensed, <860px = inspector, >=860px = full
+ * ═════════════════════════════════════════════════════════════════════ */
+.panel-layout-condensed .panel-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+.panel-layout-inspector .panel-header { flex-direction: column; align-items: flex-start; gap: 8px; }
 </style>
 
 <!-- ── shared-ui ──────────────────────────────────── -->

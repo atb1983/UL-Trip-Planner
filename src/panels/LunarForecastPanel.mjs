@@ -167,11 +167,7 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '.lunar-star{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;animation:starTwinkle 2s ease-in-out infinite}'
     + '.lunar-illum-ring{position:relative;width:56px;height:56px;flex-shrink:0}'
     + '.lunar-illum-ring svg{width:100%;height:100%;transform:rotate(-90deg)}'
-    + '.lunar-illum-ring .lunar-illum-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif}'
-    + '.lunar-view-toggle{display:inline-flex;border-radius:var(--radius-sm,8px);overflow:hidden;border:1px solid var(--border-mockup,rgba(255,255,255,0.08))}'
-    + '.lunar-view-toggle button{padding:7px 14px;font-size:11px;font-weight:600;border:none;cursor:pointer;transition:all 0.2s;background:transparent;color:var(--text-secondary,#94a3b8)}'
-    + '.lunar-view-toggle button.active{background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4)}'
-    + '.lunar-view-toggle button:hover:not(.active){background:rgba(255,255,255,0.04);color:var(--text-primary,#f8fafc)}'
+    + '.lunar-illum-ring .lunar-illum-value{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:"Outfit",sans-serif}'     // View toggle CSS now uses shared .panel-view-toggle from _panel-primitives.css
     + '.lunar-stat-pill{display:flex;align-items:center;gap:10px;padding:12px 16px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:12px;transition:all 0.25s}'
     + '.lunar-stat-pill:hover{background:rgba(255,255,255,0.05);border-color:rgba(6,182,212,0.2);transform:translateY(-1px)}'
     + '.lunar-stat-pill .lunar-stat-icon{font-size:22px;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.2);flex-shrink:0}'
@@ -271,10 +267,9 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     + '<div style="position:relative;flex:1;min-width:180px;">'
     + '<span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)">🔍</span>'
     + '<input type="text" id="lunar-panel-search" placeholder="Filter by date or phase name…" class="search-input-canonical" />'
-    + '</div>'
-    + '<div class="lunar-view-toggle">'
-    + '<button type="button" class="active" id="lunar-btn-grid">🧩 30-Day Grid</button>'
-    + '<button type="button" id="lunar-btn-table">📋 Log Table</button>'
+    + '</div>'     + '<div class="panel-view-toggle">'
+    + '<button type="button" class="panel-view-chip active" id="lunar-btn-grid">🧩 30-Day Grid</button>'
+    + '<button type="button" class="panel-view-chip" id="lunar-btn-table">📋 Log Table</button>'
     + '</div>'
     + '</div>';
 

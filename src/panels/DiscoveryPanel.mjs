@@ -180,10 +180,7 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
       '.disc-search-input::placeholder { color: var(--text-tertiary, #64748b); }' +
       '.disc-radius-select { height: 36px; padding: 0 12px; border-radius: var(--radius-sm, 8px); border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.04); color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 11px; cursor: pointer; font-family: inherit; outline: none; transition: border-color 0.15s ease, color 0.15s ease; }' +
       '.disc-radius-select:hover { color: var(--text-primary, #f8fafc); border-color: rgba(255,255,255,0.20); }' +
-      '.disc-view-toggle { display: inline-flex; align-items: center; gap: 4px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10); border-radius: var(--radius-sm, 8px); padding: 4px; }' +
-      '.disc-view-chip { height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--text-secondary, #94a3b8); font-weight: 800; font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s ease; font-family: inherit; }' +
-      '.disc-view-chip:hover { color: var(--text-primary, #f8fafc); }' +
-      '.disc-view-chip.active { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); border-color: rgba(6,182,212,0.35); }' +
+      // View toggle CSS now uses shared .panel-view-toggle / .panel-view-chip from _panel-primitives.css
       '.disc-cat-chips { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }' +
       '.disc-cat-chip { padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8); font-weight: 700; font-size: 11px; cursor: pointer; white-space: nowrap; transition: all 0.15s ease; font-family: inherit; flex-shrink: 0; }' +
       '.disc-cat-chip.active { border-color: rgba(6,182,212,0.45); background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4); }' +
@@ -416,9 +413,9 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
         '</div>' +
         '<div class="disc-header-actions">' +
           _buildHero(places) +
-          '<div class="disc-view-toggle" role="group" aria-label="View mode">' +
-            '<button class="disc-view-chip active" id="disc-btn-grid" data-view="grid" type="button">▦ Grid</button>' +
-            '<button class="disc-view-chip" id="disc-btn-table" data-view="table" type="button">☰ Table</button>' +
+          '<div class="panel-view-toggle" role="group" aria-label="View mode">' +
+            '<button class="panel-view-chip active" id="disc-btn-grid" data-view="grid" type="button">▦ Grid</button>' +
+            '<button class="panel-view-chip" id="disc-btn-table" data-view="table" type="button">☰ Table</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -530,7 +527,7 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
     }
 
     // Grid ⇄ Table View Toggle (CSS class based)
-    var viewChips = slotEl.querySelectorAll('.disc-view-chip');
+    var viewChips = slotEl.querySelectorAll('.panel-view-chip');
     var gridContainer = slotEl.querySelector('#disc-view-grid-container');
     var tableContainer = slotEl.querySelector('#disc-view-table-container');
 
