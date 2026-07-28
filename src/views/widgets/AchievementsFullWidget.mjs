@@ -1,5 +1,5 @@
 /**
- * ' + _t('stats.panel.achievements.title') + 'FullWidget.mjs — Extended ' + _t('stats.panel.achievements.title') + ' inspector panel.
+ * AchievementsFullWidget.mjs — Extended Achievements inspector panel.
  * Visual reskin with clean layout.
  */
 (function () {
@@ -108,14 +108,14 @@
     '</div>';
   }
 
-  function mount' + _t('stats.panel.achievements.title') + 'Full(slotEl, props) {
+  function mountAchievementsFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
 
     var badges = null;
     try {
-      if (typeof window !== 'undefined' && window.' + _t('stats.panel.achievements.title') + 'Service && typeof window.' + _t('stats.panel.achievements.title') + 'Service.list === 'function') {
-        badges = window.' + _t('stats.panel.achievements.title') + 'Service.list();
+      if (typeof window !== 'undefined' && window.AchievementsService && typeof window.AchievementsService.list === 'function') {
+        badges = window.AchievementsService.list();
       } else if (typeof window !== 'undefined' && window.AchievementRepository && typeof window.AchievementRepository.getAll === 'function') {
         badges = window.AchievementRepository.getAll();
       }
@@ -136,15 +136,15 @@
     slotEl.innerHTML = buildHtml(badges);
   }
 
-  function unmount' + _t('stats.panel.achievements.title') + 'Full(slotEl) {
+  function unmountAchievementsFull(slotEl) {
     if (slotEl) slotEl.innerHTML = '';
   }
 
   if (typeof window !== 'undefined') {
-    window.mount' + _t('stats.panel.achievements.title') + 'Full = mount' + _t('stats.panel.achievements.title') + 'Full;
-    window.unmount' + _t('stats.panel.achievements.title') + 'Full = unmount' + _t('stats.panel.achievements.title') + 'Full;
+    window.mountAchievementsFull = mountAchievementsFull;
+    window.unmountAchievementsFull = unmountAchievementsFull;
     if (window.WidgetRegistry && typeof window.WidgetRegistry.register === 'function') {
-      window.WidgetRegistry.register('' + _t('stats.panel.achievements.title') + 'Full', { mount: mount' + _t('stats.panel.achievements.title') + 'Full, unmount: unmount' + _t('stats.panel.achievements.title') + 'Full });
+      window.WidgetRegistry.register('AchievementsFull', { mount: mountAchievementsFull, unmount: unmountAchievementsFull });
     }
   }
 })();

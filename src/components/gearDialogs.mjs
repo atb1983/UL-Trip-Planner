@@ -269,6 +269,7 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
     const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
     logicOverrides[key] = cleanedClothingState;
     window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
+  }
   // Phase 137: override layer retired — localStorage gear_logic_overrides save removed.
 
   let rootContainer = document.getElementById('logic-manager-root');

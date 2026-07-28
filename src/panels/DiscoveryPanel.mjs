@@ -39,6 +39,32 @@ var DISCOVERY_PANEL_ID = 'dp-discovery';
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** URL-safe escape (no & → &amp; to avoid breaking query params in CSS url()) */
+  function _escUrl(s) {
+    return String(s || '').replace(/'/g, '\\\'').replace(/\\/g, '\\\\');
+  }
+
+  function _countSaved(places) {
+    var count = 0;
+    for (var i = 0; i < places.length; i++) {
+      if (places[i].saved) count++;
+    }
+    return count;
+  }
+
+  function _avgRating(places) {
+    var ratings = [];
+    for (var i = 0; i < places.length; i++) {
+      var r = places[i].rating;
+      if (r != null) {
+        var m = (String(r).match(/[\d.]+/) || [])[0];
+        if (m) ratings.push(parseFloat(m));
+      }
+    }
+    if (!ratings.length) return '—';
+    return (ratings.reduce(function (a, b) { return a + b; }, 0) / ratings.length).toFixed(1);
+  }
+
   /** Calculate Haversine distance in kilometers */
   function _haversine(lat1, lon1, lat2, lon2) {
     if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
