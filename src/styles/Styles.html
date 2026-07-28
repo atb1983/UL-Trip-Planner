@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-07-26T04:13:08.702Z
+  Generated: 2026-07-28T05:19:33.683Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -700,12 +700,6 @@
     letter-spacing: 1px;
     cursor: pointer;
     width: 100%;
-    box-sizing: border-box;
-  }
-
-  /* Override the global width:100% for flex-friendly buttons */
-  button.td-qa-btn {
-    width: auto;
   }
 
   /* ── Canonical "Open Full" panel button ──────────────────────────────
@@ -3587,11 +3581,14 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
    - Edit this file, then run: npm run sync:styles
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* ── Widget card chrome ───────────────────────────────────────── */
+/* ── Widget card chrome ─────────────────────────────────────────
+   Background is driven by --widget-card-bg so the parent slot's
+   [data-widget-tint] can inject a tint color into the card bg.
+   When no tint attr is present, the fallback gradient is used. */
 .widget {
     display: flex;
     flex-direction: column;
-    background: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%);
+    background: var(--widget-card-bg, linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%));
     border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: var(--radius-lg, 16px);
     padding: 16px 18px;
@@ -3625,16 +3622,19 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 /* ── Accent tint classes — data-driven via [data-widget-tint] attribute
      (set from plugin-surfaces.json5 widget entries). Also includes the
      original border-left accent + background wash for backward compat. ──── */
-[data-widget-tint="blue"]       { --widget-accent: rgba(59,130,246,0.7); background: rgba(59,130,246,0.12); }
-[data-widget-tint="green"]      { --widget-accent: rgba(16,185,129,0.7); background: rgba(16,185,129,0.12); }
-[data-widget-tint="purple"]     { --widget-accent: rgba(167,139,250,0.7); background: rgba(167,139,250,0.12); }
-[data-widget-tint="amber"]      { --widget-accent: rgba(245,158,11,0.7); background: rgba(245,158,11,0.12); }
-[data-widget-tint="teal"]       { --widget-accent: rgba(20,184,166,0.7); background: rgba(20,184,166,0.12); }
-[data-widget-tint="slate"]      { --widget-accent: rgba(100,116,139,0.7); background: rgba(100,116,139,0.12); }
-[data-widget-tint="indigo"]     { --widget-accent: rgba(99,102,241,0.7); background: rgba(99,102,241,0.12); }
-[data-widget-tint="emerald"]    { --widget-accent: rgba(5,150,105,0.7); background: rgba(5,150,105,0.12); }
-[data-widget-tint="cyan"]       { --widget-accent: rgba(6,182,212,0.7); background: rgba(6,182,212,0.12); }
-[data-widget-tint="rose"]       { --widget-accent: rgba(244,63,94,0.7); background: rgba(244,63,94,0.12); }
+/* Each tint sets --widget-accent (for the ::before line + meta badge) AND
+   --widget-card-bg (two-layer: base gradient + tint wash) so the .widget
+   card inherits the tint via the CSS custom property cascade. */
+[data-widget-tint="blue"]       { --widget-accent: rgba(59,130,246,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(59,130,246,0.12); }
+[data-widget-tint="green"]      { --widget-accent: rgba(16,185,129,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(16,185,129,0.12); }
+[data-widget-tint="purple"]     { --widget-accent: rgba(167,139,250,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(167,139,250,0.12); }
+[data-widget-tint="amber"]      { --widget-accent: rgba(245,158,11,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(245,158,11,0.12); }
+[data-widget-tint="teal"]       { --widget-accent: rgba(20,184,166,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(20,184,166,0.12); }
+[data-widget-tint="slate"]      { --widget-accent: rgba(100,116,139,0.7); --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(100,116,139,0.12); }
+[data-widget-tint="indigo"]     { --widget-accent: rgba(99,102,241,0.7);  --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(99,102,241,0.12); }
+[data-widget-tint="emerald"]    { --widget-accent: rgba(5,150,105,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(5,150,105,0.12); }
+[data-widget-tint="cyan"]       { --widget-accent: rgba(6,182,212,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(6,182,212,0.12); }
+[data-widget-tint="rose"]       { --widget-accent: rgba(244,63,94,0.7);   --widget-card-bg: linear-gradient(160deg, rgba(22,32,56,0.72) 0%, rgba(10,18,36,0.82) 100%), rgba(244,63,94,0.12); }
 
 /* ── Header row (emoji + title + meta badge + separator) ────── */
 .widget .w-h {
@@ -3804,8 +3804,7 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
     padding: 2px 6px;
 }
 
-[data-widget-state="mini"] .wam-trigger,
-[data-widget-state="mini"] .wam-collapse-btn {
+[data-widget-state="mini"] .wam-trigger {
     opacity: 1;
 }
 
@@ -3818,7 +3817,6 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
    When the widget is in [data-widget-state="mini"]:
    - Hide the verbose body content (hero, detail, grid, footer).
    - Show the .widget-mini-preview slot that the widget template includes.
-   - Inherit the chevron rotation defined for .wam-collapse-btn elsewhere.
    This is widget-scoped to .widget[role="region"] so it doesn't bleed into
    other surfaces (e.g. the widgetPanel inspector sheet). */
 .widget[role="region"][data-widget-state="mini"] .cond-hero,
@@ -4848,6 +4846,144 @@ box-shadow: 0 2px 8px rgba(46, 204, 113, 0.4);
 .insp-widget .insp-cta:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
+}
+
+/* ── Widget Action Menu (WAM) — shared chrome ────────────────
+   ⋯ button + collapse chevron + dropdown menu.
+   Originally lived in DashboardView.html; moved here so all views
+   (Dashboard, Active Trip, etc.) share the same WAM styling.
+   Requires [data-widget] slots to have position:relative. */
+
+/* All widget slots need position:relative so the absolutely-positioned
+   ⋯ trigger button anchors to the widget card, not the viewport. */
+[data-widget] {
+    position: relative;
+}
+
+.wam-trigger {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    color: var(--text-secondary, #94a3b8);
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    opacity: 1;
+    transition: background 0.18s ease, color 0.18s ease;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+[data-widget]:hover .wam-trigger,
+[data-widget]:focus-within .wam-trigger,
+.wam-trigger:focus-visible {
+    opacity: 1;
+}
+
+.wam-trigger:hover,
+.wam-open .wam-trigger {
+    color: var(--text-primary, #f8fafc);
+    background: rgba(15, 23, 42, 0.85);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.wam-trigger:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    opacity: 1;
+}
+
+/* ── Collapse/expand button REMOVED (Phase 131 PR-N). ── */
+
+/* Dropdown menu — glass surface positioned below the trigger */
+.wam-menu {
+    position: absolute;
+    top: 36px;
+    right: 6px;
+    z-index: 20;
+    min-width: 160px;
+    background: var(--glass-strong, rgba(7, 10, 19, 0.92));
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: var(--radius-sm, 8px);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.wam-menu[hidden] {
+    display: none;
+}
+
+.wam-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary, #94a3b8);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    width: 100%;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.wam-item:hover:not([disabled]) {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary, #f8fafc);
+}
+
+.wam-item:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: -2px;
+}
+
+.wam-item[disabled],
+.wam-item[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.wam-item-ico {
+    font-size: 14px;
+    line-height: 1;
+    width: 18px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wam-trigger {
+        opacity: 1;
+        transition: none !important;
+    }
+    .wam-item {
+        transition: none !important;
+    }
+}
+
+@media (hover: none) {
+    .wam-trigger {
+        opacity: 1;
+    }
 }
 </style>
 
@@ -7078,6 +7214,437 @@ input.location-input {
   }
 
   /* History Modal Refinement */
+</style>
+
+<!-- ── panel-primitives ──────────────────────────────────── -->
+<style>
+/* SOURCE FILE — edit this, then run: npm run sync:styles */
+
+/* ═════════════════════════════════════════════════════════════════════
+ *  Panel Primitives — Shared CSS classes for inspector panels
+ *
+ *  All panels (Favourites, Discovery, Crew, Stats, GearOptimizer, etc.)
+ *  should use these classes instead of defining their own button,
+ *  card, or form field styles. This eliminates the alignment/sizing
+ *  drift that happens when every panel redefines the same primitives.
+ *
+ *  Convention:
+ *    .panel-btn           — base button (44px height, 8px radius, 800 weight)
+ *    .panel-btn-sm        — smaller variant (36px height, 700 weight)
+ *    .panel-btn-primary   — accent CTA
+ *    .panel-btn-ghost     — secondary/neutral
+ *    .panel-btn-danger    — destructive action
+ *    .panel-btn-save      — save/submit button (flex:1, accent gradient)
+ *    .panel-card          — base card with hover glow
+ *    .panel-icon-btn      — 36px icon action button
+ *    .panel-field*        — form field inputs/labels
+ *    .panel-empty*        — empty state layout
+ *    .panel-bulk-bar      — bulk action toolbar
+ *    .panel-del-confirm*  — inline delete confirmation
+ *    .panel-loc-preview   — location preview block in edit forms
+ *    .panel-select-all-wrap — select-all checkbox label
+ * ═════════════════════════════════════════════════════════════════════ */
+
+/* ── Buttons ──────────────────────────────────────────────────────── */
+.panel-btn {
+  height: 44px;
+  border-radius: var(--radius-sm, 8px);
+  padding: 0 14px;
+  font-weight: 800;
+  font-size: 12px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.panel-btn:hover { transform: translateY(-1px); }
+
+/* Small button variant (36px height, 700 weight) for denser card layouts */
+.panel-btn-sm {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm, 8px);
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+.panel-btn-sm:hover { filter: brightness(1.08); }
+
+.panel-btn-primary {
+  background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.08));
+  border-color: rgba(6,182,212,0.40);
+  color: var(--accent, #06b6d4);
+}
+.panel-btn-primary:hover { box-shadow: 0 8px 22px rgba(6,182,212,0.18); }
+
+/* Small button primary */
+.panel-btn-sm.panel-btn-primary {
+  background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(6,182,212,0.06));
+  border-color: rgba(6,182,212,0.35);
+}
+.panel-btn-sm.panel-btn-primary:hover { box-shadow: 0 4px 14px rgba(6,182,212,0.18); }
+
+.panel-btn-ghost {
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.10);
+  color: var(--text-secondary, #94a3b8);
+}
+.panel-btn-ghost:hover { background: rgba(255,255,255,0.08); color: var(--text-primary, #f8fafc); }
+
+.panel-btn-danger {
+  background: rgba(239,68,68,0.10);
+  border-color: rgba(239,68,68,0.30);
+  color: #fca5a5;
+}
+.panel-btn-danger:hover { box-shadow: 0 8px 22px rgba(239,68,68,0.15); }
+
+/* Small button danger */
+.panel-btn-sm.panel-btn-danger:hover { box-shadow: 0 4px 14px rgba(239,68,68,0.15); }
+
+/* Warning variant (used for saved/bookmarked state buttons) */
+.panel-btn-warning {
+  background: rgba(245,158,11,0.10);
+  border-color: rgba(245,158,11,0.30);
+  color: #fbbf24;
+}
+.panel-btn-warning:hover { background: rgba(245,158,11,0.18); }
+
+.panel-btn-save {
+  flex: 1;
+  height: 44px;
+  border-radius: var(--radius-sm, 8px);
+  padding: 0 14px;
+  font-weight: 800;
+  font-size: 12px;
+  border: 1px solid rgba(6,182,212,0.40);
+  background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.08));
+  color: var(--accent, #06b6d4);
+  cursor: pointer;
+  transition: all .15s ease;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.panel-btn-save:hover { box-shadow: 0 8px 22px rgba(6,182,212,0.18); transform: translateY(-1px); }
+
+/* ── Cards (base with hover glow) ─────────────────────────────────── */
+.panel-card {
+  position: relative;
+  background: linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+  border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  border-radius: var(--radius-lg, 16px);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+}
+.panel-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(280px 180px at 50% 0%, rgba(6,182,212,0.10), transparent 70%);
+  opacity: 0;
+  transition: opacity .3s ease;
+  pointer-events: none;
+  z-index: 1;
+}
+.panel-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(6,182,212,0.35);
+  box-shadow: 0 16px 40px rgba(6,182,212,0.15);
+}
+.panel-card:hover::before { opacity: 1; }
+
+/* Card image/hero area */
+.panel-card-hero {
+  width: 100%;
+  height: 140px;
+  background-size: cover;
+  background-position: center;
+  border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+  position: relative;
+}
+.panel-card-hero-fallback {
+  background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(59,130,246,0.08));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 42px;
+}
+
+/* Card content sections */
+.panel-card-body { padding: 14px; position: relative; z-index: 2; }
+.panel-card-name { font-family: 'Outfit', 'Inter', sans-serif; font-weight: 800; font-size: 14px; color: var(--text-primary, #f8fafc); margin-bottom: 4px; }
+.panel-card-region { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-bottom: 8px; }
+.panel-card-notes { font-size: 11px; color: var(--text-secondary, #94a3b8); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.panel-card-footer { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-top: 1px solid rgba(255,255,255,0.06); gap: 8px; position: relative; z-index: 2; }
+.panel-card-actions { display: inline-flex; gap: 6px; }
+
+/* Card badge overlays */
+.panel-card-badge {
+  position: absolute;
+  top: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11,15,25,0.85);
+  border: 1px solid rgba(255,255,255,0.20);
+  font-size: 11px;
+  font-weight: 800;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+}
+.panel-card-badge--cat { left: 10px; }
+.panel-card-badge--dist { right: 10px; color: var(--accent, #06b6d4); }
+
+/* Card checkbox overlay */
+.panel-card-chk {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 5;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(11,15,25,0.7);
+  border: 1px solid rgba(255,255,255,0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: all .15s ease;
+}
+.panel-card-chk:hover { background: rgba(11,15,25,0.9); border-color: var(--accent, #06b6d4); }
+.panel-card-chk input[type=checkbox] { accent-color: var(--accent, #06b6d4); width: 14px; height: 14px; cursor: pointer; }
+
+/* ── Icon buttons ────────────────────────────────────────────────── */
+.panel-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  cursor: pointer;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .15s ease;
+  font-family: inherit;
+  color: var(--text-secondary, #94a3b8);
+}
+.panel-icon-btn:hover { background: rgba(255,255,255,0.10); color: var(--text-primary, #f8fafc); }
+.panel-icon-btn.danger:hover { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+
+/* Small icon button (discovery panel dense layout) */
+.panel-icon-btn-sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  cursor: pointer;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .15s ease;
+  font-family: inherit;
+  color: var(--text-secondary, #94a3b8);
+}
+.panel-icon-btn-sm:hover { background: rgba(255,255,255,0.10); color: var(--text-primary, #f8fafc); }
+.panel-icon-btn-sm.saved { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.30); color: var(--warning, #f59e0b); }
+
+/* ── Form fields ─────────────────────────────────────────────────── */
+.panel-field { margin-bottom: 14px; }
+
+.panel-field-label {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--text-secondary, #94a3b8);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 6px;
+}
+
+.panel-field-input {
+  width: 100%;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: var(--radius-sm, 8px);
+  padding: 10px 12px;
+  color: var(--text-primary, #f8fafc);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+  box-sizing: border-box;
+}
+.panel-field-input:focus { border-color: rgba(6,182,212,0.55); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
+.panel-field-input::placeholder { color: var(--text-tertiary, #64748b); }
+textarea.panel-field-input { resize: vertical; min-height: 80px; }
+
+.panel-field-select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.05);
+  color: var(--text-primary, #f8fafc);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+}
+
+.panel-edit-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+/* ── Edit/detail subpanel header ─────────────────────────────────── */
+.panel-edit-header { font-family: 'Outfit', 'Inter', sans-serif; font-weight: 800; font-size: 16px; margin-bottom: 6px; color: var(--text-primary, #f8fafc); }
+.panel-edit-sub { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-bottom: 16px; line-height: 1.45; }
+
+/* ── Empty state ─────────────────────────────────────────────────── */
+.panel-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+  text-align: center;
+  min-height: 280px;
+}
+.panel-empty-ico {
+  width: 80px;
+  height: 80px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(16,185,129,0.10));
+  border: 1px solid rgba(6,182,212,0.20);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  margin-bottom: 20px;
+  box-shadow: 0 0 32px rgba(6,182,212,0.12);
+}
+.panel-empty-title { font-family: 'Outfit', 'Inter', sans-serif; font-weight: 800; font-size: 18px; color: var(--text-primary, #f8fafc); margin: 0 0 8px; }
+.panel-empty-desc { font-size: 13px; color: var(--text-secondary, #94a3b8); max-width: 340px; line-height: 1.55; margin: 0 0 24px; }
+
+/* ── Bulk action bar ─────────────────────────────────────────────── */
+.panel-bulk-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  background: rgba(239,68,68,0.06);
+  border: 1px solid rgba(239,68,68,0.20);
+  border-radius: var(--radius-sm, 8px);
+  font-size: 12px;
+  color: var(--text-primary, #f8fafc);
+}
+.panel-bulk-bar.show { display: flex; }
+.panel-bulk-count { font-weight: 700; }
+.panel-bulk-actions { display: flex; gap: 8px; }
+
+/* ── Select all checkbox wrap ────────────────────────────────────── */
+.panel-select-all-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.02);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+  user-select: none;
+}
+.panel-select-all-wrap:hover { border-color: rgba(255,255,255,0.18); color: var(--text-primary, #f8fafc); }
+.panel-select-all-wrap input[type=checkbox] { accent-color: var(--accent, #06b6d4); width: 14px; height: 14px; cursor: pointer; }
+
+/* ── Checkbox wrappers (in table rows) ────────────────────────────── */
+.panel-chk-wrap { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.panel-chk-wrap input[type=checkbox] { accent-color: var(--accent, #06b6d4); width: 14px; height: 14px; cursor: pointer; }
+
+/* ── Inline delete confirmation ──────────────────────────────────── */
+.panel-del-confirm {
+  display: none;
+  gap: 6px;
+  align-items: center;
+  font-size: 10px;
+  color: #fca5a5;
+}
+.panel-del-confirm.show { display: inline-flex; }
+.panel-del-confirm-btn {
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid;
+  font-family: inherit;
+  transition: all .15s ease;
+}
+.panel-del-confirm-yes { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.35); color: #fca5a5; }
+.panel-del-confirm-yes:hover { background: rgba(239,68,68,0.25); }
+.panel-del-confirm-no { background: transparent; border-color: rgba(255,255,255,0.12); color: var(--text-secondary, #94a3b8); }
+.panel-del-confirm-no:hover { background: rgba(255,255,255,0.06); }
+
+/* ── Location preview (in edit forms) ─────────────────────────────── */
+.panel-loc-preview {
+  width: 100%;
+  height: 120px;
+  border-radius: var(--radius, 12px);
+  margin-bottom: 14px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255,255,255,0.10);
+  background-color: rgba(255,255,255,0.03);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  position: relative;
+  overflow: hidden;
+}
+.panel-loc-preview .panel-loc-badge {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11,15,25,0.85);
+  border: 1px solid rgba(255,255,255,0.20);
+  font-size: 11px;
+  font-weight: 800;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ── Screen-reader only utility ──────────────────────────────────── */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 </style>
 
 <!-- ── shared-ui ──────────────────────────────────── -->

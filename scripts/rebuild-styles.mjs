@@ -50,6 +50,7 @@ const IMPORT_ORDER = [
 
   '_gear-reskin.css',    // gear optimizer + gear closet glassmorphic reskin
   '_overrides.css',    // per-modal overrides, z-index, legacy fixes
+  '_panel-primitives.css',  // shared panel .panel-btn, .panel-card, .panel-field, etc.
   '_shared-ui.css',    // .ul-ico, .at-badge, .up-section primitives
 ];
 
