@@ -116,6 +116,12 @@
   function _setSortOrder(order) {
     try { window.localStorage.setItem('td_fav_sort_order', order); } catch (_) {}
   }
+  function _getGroupMode() {
+    try { return window.localStorage.getItem('td_fav_group_mode') === 'true'; } catch (_) { return false; }
+  }
+  function _setGroupMode(on) {
+    try { window.localStorage.setItem('td_fav_group_mode', String(on)); } catch (_) {}
+  }
 
   // ═════════════════════════════════════════════════════════════════════
   // Data layer
@@ -325,8 +331,7 @@
       '.fav-v2-search-input{width:100%;padding:10px 12px 10px 34px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;transition:border-color .15s ease,box-shadow .15s ease;box-sizing:border-box}' +
       '.fav-v2-search-input:focus{border-color:rgba(6,182,212,0.55);box-shadow:0 0 0 3px rgba(6,182,212,0.12)}' +
       '.fav-v2-search-input::placeholder{color:var(--text-tertiary,#64748b)}' +
-      '.fav-v2-sort-select{height:36px;padding:0 12px;border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font-weight:700;font-size:11px;cursor:pointer;font-family:inherit;outline:none;transition:border-color .15s ease,color .15s ease}' +
-      '.fav-v2-sort-select:hover{color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.20)}' +
+      // Sort control CSS now uses .fav-v2-sort-seg / .fav-v2-sort-seg-btn (see below)
 
       // ── Category chips ──────────────────────────────────────────
       '.fav-v2-cat-chips{display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}' +
@@ -359,19 +364,60 @@
       '.fav-v2-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}' +
       '.fav-v2-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}' +
 
+      // ── Header add button ──────────────────────────────────────
+      '.fav-v2-header-add-btn{flex-shrink:0}' +
+
+      // ── Group headers (grid + table) ───────────────────────────
+      '.fav-v2-group-header{grid-column:1 / -1;display:flex;align-items:center;gap:10px;margin:8px 0 4px;padding:6px 12px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.15);border-radius:var(--radius-sm,8px);font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}' +
+      '.fav-v2-group-header .fav-v2-group-count{margin-left:auto;font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:none;letter-spacing:0}' +
+      '.fav-v2-table-group-row td{padding:8px 14px!important;background:rgba(6,182,212,0.06);border-bottom:1px solid rgba(6,182,212,0.18);font-family:\'Outfit\',sans-serif;font-weight:800;font-size:11px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}' +
+      '.fav-v2-table-group-row .fav-v2-group-count{float:right;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:none;letter-spacing:0}' +
+
+      // ── Sort segmented control ─────────────────────────────────
+      '.fav-v2-sort-seg{display:inline-flex;align-items:center;gap:2px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);padding:3px;flex-shrink:0}' +
+      '.fav-v2-sort-seg-btn{height:28px;padding:0 10px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-weight:800;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s ease;font-family:inherit;white-space:nowrap}' +
+      '.fav-v2-sort-seg-btn:hover{color:var(--text-primary,#f8fafc)}' +
+      '.fav-v2-sort-seg-btn.active{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35);box-shadow:inset 0 0 0 1px rgba(6,182,212,0.20)}' +
+
+      // ── Group-by toggle ────────────────────────────────────────
+      '.fav-v2-group-toggle{height:36px;padding:0 12px;border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font-weight:800;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s ease;font-family:inherit;white-space:nowrap;flex-shrink:0}' +
+      '.fav-v2-group-toggle:hover{color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.20)}' +
+      '.fav-v2-group-toggle.active{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35)}' +
+
+      // ── Card selection checkbox ────────────────────────────────
+      '.fav-v2-card-chk{position:absolute;top:10px;left:10px;z-index:5;width:22px;height:22px;border-radius:6px;background:rgba(11,15,25,0.85);border:1px solid rgba(255,255,255,0.25);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:all .15s ease}' +
+      '.fav-v2-card-chk:hover{background:rgba(11,15,25,0.95);border-color:var(--accent,#06b6d4)}' +
+      '.fav-v2-card-chk.checked{background:var(--accent,#06b6d4);border-color:var(--accent,#06b6d4)}' +
+      '.fav-v2-card-chk input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}' +
+      '.fav-v2-card-chk .box{font-size:13px;color:transparent;line-height:1;font-weight:900}' +
+      '.fav-v2-card-chk.checked .box{color:#0b0f19}' +
+      '.fav-v2-card.has-cb .panel-card-badge--cat{left:42px}' +
+      // Reset the non-checkbox offset rule from below
+      '.fav-v2-card-item:not(.fav-v2-card) .panel-card-badge--cat{left:34px}' +
+
       // ── Table row helpers ──────────────────────────────────────
-      '.fav-v2-drag-handle{width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary,#64748b)}' +
+      // Drag handle CSS removed — table rows now use checkboxes (.fav-v2-card-chk)
       '.fav-v2-table-cell{display:flex;align-items:center}' +
       '.fav-v2-table-thumb-fallback{background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(59,130,246,0.06));display:inline-flex;align-items:center;justify-content:center;font-size:18px}' +
       '.fav-v2-th-narrow{width:44px}' +
       '.fav-v2-th-dist{width:110px}' +
       '.fav-v2-th-actions{width:140px}' +
+      '.fav-v2-row-cb{width:44px}' +
+      '.fav-v2-row-cb .fav-v2-card-chk{position:static;background:transparent;border-color:rgba(255,255,255,0.12)}' +
 
       // ── Empty state actions ────────────────────────────────────
       '.fav-v2-empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}' +
 
-      // ── Edit form container ────────────────────────────────────
+      // ── Edit form container + two-step validate flow ───────────
       '.fav-v2-edit-form{padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc)}' +
+      '.fav-v2-coord-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
+      '.fav-v2-loc-preview-validated{border-color:var(--accent-green,#10b981)!important;box-shadow:0 0 0 2px rgba(16,185,129,0.35)!important}' +
+      '.fav-v2-loc-check{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--accent-green,#10b981);color:#0b0f19;font-size:16px;font-weight:900;display:none;place-items:center;box-shadow:0 4px 14px rgba(16,185,129,0.45)}' +
+      '.fav-v2-loc-preview-validated .fav-v2-loc-check{display:grid}' +
+      '.fav-v2-validate-btn{width:100%;margin-bottom:16px}' +
+      '.fav-v2-step-2{display:none}' +
+      '.fav-v2-step-2.revealed{display:block}' +
+      '.fav-v2-form-hint{font-size:11px;color:var(--text-tertiary,#64748b);margin:-6px 0 14px;line-height:1.45}' +
 
       // ── Condensed view extras ──────────────────────────────────
       '.fav-v2-condensed-emoji{font-size:24px;margin-bottom:6px}' +
@@ -380,7 +426,7 @@
       '.fav-v2-featured-ico{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0}' +
       '.fav-v2-featured-body{flex:1;min-width:0}' +
       '.fav-v2-featured-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.fav-v2-featured-region{font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.fav-v2-featured-cat{font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '.fav-v2-featured-dist{font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0}' +
 
       // ── Open full button icon ──────────────────────────────────
@@ -401,8 +447,7 @@
       '.fav-v2-detail-notes strong{color:var(--text-primary,#f8fafc)}' +
       '.fav-v2-detail-actions{display:flex;gap:8px}' +
 
-      // ── Card checkbox offset (scope to fav cards to avoid breaking other panels) ─
-      '.fav-v2-card-item .panel-card-badge--cat{left:34px}' +
+      // ── Card checkbox offset removed — now handled by .fav-v2-card.has-cb above
 
       // ── Layout modes ─────────────────────────────────────────────
       '.fav-v2-layout-condensed .fav-v2-header{flex-direction:column;align-items:flex-start;gap:10px}' +
@@ -474,49 +519,39 @@
     '</div>';
   }
 
-  function _buildGeoBar() {
+  function _buildGeoBar(viewMode) {
+    var S = window._sharedPanel;
     return '<div class="fav-v2-geo-bar">' +
       '<input class="fav-v2-geo-input" id="fav-geo-input" type="text" ' +
         'placeholder="Search for a place to add… (e.g. \'Sierra Nevada, Spain\')" ' +
         'aria-label="Search for a place to add" autocomplete="off">' +
-      '<button class="panel-btn panel-btn-primary" id="fav-geo-add-btn" type="button">' +
-        '<span aria-hidden="true">＋</span> Add Location' +
-      '</button>' +
+      (S ? S.buildViewToggle('▦ Grid', '☰ Table', viewMode || 'grid') : '') +
     '</div>';
   }
 
-  function _buildToolbar(activeSort, places) {
-    // Collect unique regions for the filter
-    var regions = {};
-    for (var i = 0; i < places.length; i++) {
-      var r = places[i].region || 'Unknown';
-      regions[r] = true;
-    }
-    var regionList = Object.keys(regions).sort();
-
+  function _buildToolbar(activeSort, groupMode) {
     var html = '<div class="fav-v2-toolbar">' +
+      // Select-all
+      '<label class="panel-select-all-wrap" for="fav-select-all-cb">' +
+        '<input type="checkbox" id="fav-select-all-cb">' +
+        '<span>Select all</span>' +
+      '</label>' +
       // Search
       '<div class="fav-v2-search-wrap">' +
         '<span class="fav-v2-search-ico" aria-hidden="true">🔍</span>' +
         '<input class="fav-v2-search-input" type="text" id="fav-panel-search" placeholder="Search saved locations…" aria-label="Search saved locations">' +
       '</div>' +
-      // Sort
-      '<select class="fav-v2-sort-select" id="fav-sort-select" aria-label="Sort order">' +
-        '<option value="az"' + (activeSort === 'az' ? ' selected' : '') + '>🔤 A-Z</option>' +
-        '<option value="nearby"' + (activeSort === 'nearby' ? ' selected' : '') + '>📍 Nearby</option>' +
-        '<option value="recent"' + (activeSort === 'recent' ? ' selected' : '') + '>🆕 Recent</option>' +
-      '</select>';
-
-    if (regionList.length > 1) {
-      html += '<select class="fav-v2-sort-select" id="fav-region-filter" aria-label="Filter by region">' +
-        '<option value="all">🌍 All Regions</option>';
-      for (var r = 0; r < regionList.length; r++) {
-        html += '<option value="' + _esc(regionList[r]) + '">📍 ' + _esc(regionList[r]) + '</option>';
-      }
-      html += '</select>';
-    }
-
-    html += '</div>';
+      // Sort segmented control
+      '<div class="fav-v2-sort-seg" role="group" aria-label="Sort order">' +
+        '<button class="fav-v2-sort-seg-btn' + (activeSort === 'az' ? ' active' : '') + '" data-sort="az" type="button" aria-pressed="' + (activeSort === 'az') + '">🔤 A–Z</button>' +
+        '<button class="fav-v2-sort-seg-btn' + (activeSort === 'recent' ? ' active' : '') + '" data-sort="recent" type="button" aria-pressed="' + (activeSort === 'recent') + '">🆕 Recent</button>' +
+        '<button class="fav-v2-sort-seg-btn' + (activeSort === 'nearby' ? ' active' : '') + '" data-sort="nearby" type="button" aria-pressed="' + (activeSort === 'nearby') + '">📍 Nearby</button>' +
+      '</div>' +
+      // Group-by-category toggle
+      '<button class="fav-v2-group-toggle' + (groupMode ? ' active' : '') + '" id="fav-group-toggle" type="button" aria-pressed="' + groupMode + '" title="Group cards by category">' +
+        '<span aria-hidden="true">🗂️</span> Group by category' +
+      '</button>' +
+    '</div>';
     return html;
   }
 
@@ -556,11 +591,11 @@
       (p.dist != null ? '<div class="panel-card-badge panel-card-badge--dist">📍 ' + p.dist + ' km</div>' : '') +
     '</div>';
 
-    return '<div class="panel-card fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '" data-region="' + _esc(p.region || 'Unknown') + '" tabindex="0" role="button" aria-label="View ' + _esc(p.name) + '">' +
+    return '<div class="panel-card fav-v2-card fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '" tabindex="0" role="button" aria-label="View ' + _esc(p.name) + '">' +
+      '<div class="fav-v2-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="Select ' + _esc(p.name) + '"></div>' +
       imgHtml +
       '<div class="panel-card-body">' +
         '<div class="panel-card-name">' + _esc(p.name) + '</div>' +
-        '<div class="panel-card-region">' + _esc(p.region || 'Saved Location') + '</div>' +
         (p.notes ? '<div class="panel-card-notes">' + _esc(p.notes) + '</div>' : '') +
       '</div>' +
       '<div class="panel-card-footer">' +
@@ -586,14 +621,13 @@
     var thumbStyle = hasImg ? ' style="background-image:url(\'' + _escUrl(imgSrc) + '\')"' : '';
     var thumbContent = hasImg ? '' : ico;
 
-    return '<tr class="fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '" data-region="' + _esc(p.region || 'Unknown') + '">' +
-      '<td><div class="fav-v2-drag-handle">⋮⋮</div></td>' +
+    return '<tr class="fav-v2-card-item" data-fav-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-id="' + (p.id || '') + '">' +
+      '<td class="fav-v2-row-cb"><div class="fav-v2-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="Select ' + _esc(p.name) + '"></div></td>' +
       '<td><div class="fav-v2-table-cell">' +
         '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
         '<div><div class="fav-v2-table-name">' + _esc(p.name) + '</div><div class="fav-v2-table-meta">' + _esc((p.notes || '').slice(0, 60)) + '</div></div>' +
       '</div></td>' +
       '<td><span class="fav-v2-table-cat">' + ico + ' ' + _esc(p.category || 'Other') + '</span></td>' +
-      '<td><span class="fav-v2-table-cat">' + _esc(p.region || '—') + '</span></td>' +
       '<td><div class="fav-v2-table-dist">' + (p.dist != null ? p.dist + ' km' : '—') + '</div></td>' +
       '<td>' +
         '<div class="panel-card-actions">' +
@@ -614,10 +648,9 @@
     return '<div class="panel-empty" id="fav-empty-state">' +
       '<div class="panel-empty-ico">⭐</div>' +
       '<h3 class="panel-empty-title">No favourites saved yet</h3>' +
-      '<p class="panel-empty-desc">Save trailheads, campsites, viewpoints and peaks from the map or trip planner to build your personal adventure map.</p>' +
+      '<p class="panel-empty-desc">Search for a place above to add your first saved location. You can also save trailheads, campsites, and viewpoints from the map.</p>' +
       '<div class="fav-v2-empty-actions">' +
         '<button class="panel-btn panel-btn-primary" id="fav-empty-add-btn" type="button"><span aria-hidden="true">＋</span> Add your first location</button>' +
-        '<button class="panel-btn panel-btn-ghost" id="fav-empty-map-btn" type="button">🗺️ Explore Map</button>' +
       '</div>' +
     '</div>';
   }
@@ -626,9 +659,9 @@
     place = place || {};
     isNew = isNew !== false;
 
-    var titleText = isNew ? 'Location Details' : 'Edit Location';
+    var titleText = isNew ? 'Add Location' : 'Edit Location';
     var subText = isNew
-      ? 'Review and edit the details for this saved location. Name, category, coordinates, and notes.'
+      ? 'Search or enter coordinates, then validate to confirm the spot.'
       : 'Update location details, notes, or category.';
 
     var catOptions = '';
@@ -639,42 +672,50 @@
     var catLabel = place.category && ALL_CATS.indexOf(place.category) >= 1 ? place.category : 'Other';
     var previewEmoji = CAT_EMOJI[catLabel] || '📍';
     var previewGrad = CAT_HERO[catLabel] || CAT_HERO['Other'];
+    var alreadyValidated = !isNew && place.lat != null && place.lon != null;
 
     return '<div class="fav-v2-edit-form">' +
       '<div class="panel-edit-header" id="fav-edit-title">' + _esc(titleText) + '</div>' +
       '<div class="panel-edit-sub">' + subText + '</div>' +
-      '<div class="panel-loc-preview" style="background:' + previewGrad + '">' +
+      '<div class="panel-loc-preview' + (alreadyValidated ? ' fav-v2-loc-preview-validated' : '') + '" style="background:' + previewGrad + '">' +
         '<span>' + previewEmoji + '</span>' +
-        '<div class="panel-loc-badge">' + _esc(catLabel) + '</div>' +
+        '<span class="fav-v2-loc-check" aria-hidden="true">✓</span>' +
+        '<div class="panel-loc-badge">' + (alreadyValidated ? _esc(catLabel) : 'Unverified') + '</div>' +
       '</div>' +
+
+      // ── STEP 1: Locate (always visible) ──
       '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-field-name">Name</label>' +
+        '<label class="panel-field-label" for="fav-field-name">Location name</label>' +
         '<input class="panel-field-input" id="fav-field-name" type="text" placeholder="e.g., Sierra Nevada" value="' + _esc(place.name || '') + '" autocomplete="off">' +
       '</div>' +
-      '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-field-region">Region</label>' +
-        '<input class="panel-field-input" id="fav-field-region" type="text" placeholder="e.g., Andalucía, ES" value="' + _esc(place.region || '') + '" autocomplete="off">' +
+      '<div class="fav-v2-coord-row">' +
+        '<div class="panel-field">' +
+          '<label class="panel-field-label" for="fav-field-lat">Latitude</label>' +
+          '<input class="panel-field-input" id="fav-field-lat" type="number" step="any" placeholder="37.1649" value="' + (place.lat != null ? place.lat : '') + '">' +
+        '</div>' +
+        '<div class="panel-field">' +
+          '<label class="panel-field-label" for="fav-field-lon">Longitude</label>' +
+          '<input class="panel-field-input" id="fav-field-lon" type="number" step="any" placeholder="-3.5984" value="' + (place.lon != null ? place.lon : '') + '">' +
+        '</div>' +
       '</div>' +
-      '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-field-cat">Category</label>' +
-        '<select class="panel-field-select" id="fav-field-cat">' + catOptions + '</select>' +
-      '</div>' +
-      '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-field-lat">Latitude</label>' +
-        '<input class="panel-field-input" id="fav-field-lat" type="number" step="any" placeholder="37.1649" value="' + (place.lat != null ? place.lat : '') + '">' +
-      '</div>' +
-      '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-field-lon">Longitude</label>' +
-        '<input class="panel-field-input" id="fav-field-lon" type="number" step="any" placeholder="-3.5984" value="' + (place.lon != null ? place.lon : '') + '">' +
-      '</div>' +
-      '<div class="panel-field">' +
-        '<label class="panel-field-label" for="fav-field-notes">Notes</label>' +
-        '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="Access notes, best season, water sources...">' + _esc(place.notes || '') + '</textarea>' +
-      '</div>' +
-      '<div class="panel-edit-actions">' +
-        '<button class="panel-btn-save" id="fav-edit-save" type="button">💾 ' + (isNew ? 'Save Location' : 'Update Location') + '</button>' +
-        (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">🗑️ Delete</button>' : '') +
-        '<button class="panel-btn panel-btn-ghost" id="fav-edit-clear" type="button">Clear</button>' +
+      '<button class="panel-btn panel-btn-primary fav-v2-validate-btn" id="fav-validate-btn" type="button">🔍 Validate location</button>' +
+
+      // ── STEP 2: Details (hidden until validated) ──
+      '<div class="fav-v2-step-2' + (alreadyValidated ? ' revealed' : '') + '" id="fav-step-2">' +
+        '<p class="fav-v2-form-hint">Location confirmed — add the details below.</p>' +
+        '<div class="panel-field">' +
+          '<label class="panel-field-label" for="fav-field-cat">Category</label>' +
+          '<select class="panel-field-select" id="fav-field-cat">' + catOptions + '</select>' +
+        '</div>' +
+        '<div class="panel-field">' +
+          '<label class="panel-field-label" for="fav-field-notes">Notes</label>' +
+          '<textarea class="panel-field-input panel-field-textarea" id="fav-field-notes" placeholder="Access notes, best season, water sources…">' + _esc(place.notes || '') + '</textarea>' +
+        '</div>' +
+        '<div class="panel-edit-actions">' +
+          '<button class="panel-btn-save" id="fav-edit-save" type="button">' + (isNew ? 'Save Location' : 'Update Location') + '</button>' +
+          (!isNew ? '<button class="panel-btn panel-btn-danger" id="fav-edit-delete" type="button">Delete</button>' : '') +
+          '<button class="panel-btn panel-btn-ghost" id="fav-edit-clear" type="button">Clear</button>' +
+        '</div>' +
       '</div>' +
     '</div>';
   }
@@ -709,7 +750,7 @@
         '<div class="fav-v2-featured-ico">' + ico + '</div>' +
         '<div class="fav-v2-featured-body">' +
           '<div class="fav-v2-featured-name">' + _esc(p.name) + '</div>' +
-          '<div class="fav-v2-featured-region">' + _esc(p.region || 'Saved Location') + '</div>' +
+          '<div class="fav-v2-featured-cat">' + _esc(p.category || 'Other') + '</div>' +
         '</div>' +
         '<div class="fav-v2-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
       '</div>';
@@ -735,42 +776,94 @@
     var catCount = _countCategories(places);
 
     var html = '<div class="fav-v2-full">' +
-      // ── Header: hero banner + view toggle ──────────────────────
+      // ── Header: hero banner + Add Location button ─────────────
       '<div class="fav-v2-header">' +
         _buildHero(places) +
-        (S ? S.buildViewToggle('▦ Grid', '☰ Table', viewMode) : '') +
+        '<button class="panel-btn panel-btn-primary fav-v2-header-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' +
       '</div>' +
 
-      // ── Geo-bar (location lookup + add) ────────────────────────
-      _buildGeoBar() +
+      // ── Geo-bar (location lookup + view toggle) ───────────────
+      _buildGeoBar(viewMode) +
 
-      // ── Toolbar (search + sort) ──────────────────────────────
-      _buildToolbar(sortOrder, places) +
+      // ── Toolbar (select-all + search + sort seg + group toggle) ─
+      _buildToolbar(sortOrder, _getGroupMode()) +
 
       // ── Category chips ─────────────────────────────────────────
       _buildCatChips(places, 'All') +
 
       // ── Grid view ──────────────────────────────────────────────
       '<div id="fav-grid-container" class="fav-v2-grid"' + (viewMode === 'table' ? ' style="display:none"' : '') + '>';
-    for (var i = 0; i < places.length; i++) {
-      html += _buildGridCard(places[i], i);
+    if (_getGroupMode()) {
+      // Group cards by category with section headers
+      var groups = {};
+      var groupOrder = [];
+      for (var gi = 0; gi < places.length; gi++) {
+        var cat = places[gi].category || 'Other';
+        if (!groups[cat]) { groups[cat] = []; groupOrder.push(cat); }
+        groups[cat].push(places[gi]);
+      }
+      groupOrder.sort();
+      var flatIdx = 0;
+      for (var gk = 0; gk < groupOrder.length; gk++) {
+        var gName = groupOrder[gk];
+        var gItems = groups[gName];
+        var gEmoji = CAT_EMOJI[gName] || '📍';
+        html += '<div class="fav-v2-group-header"><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="fav-v2-group-count">' + gItems.length + '</span></div>';
+        for (var gii = 0; gii < gItems.length; gii++) {
+          html += _buildGridCard(gItems[gii], flatIdx++);
+        }
+      }
+    } else {
+      for (var i = 0; i < places.length; i++) {
+        html += _buildGridCard(places[i], i);
+      }
     }
     html += '</div>' +
 
       // ── Table view ─────────────────────────────────────────────
       '<div id="fav-table-container" class="fav-v2-table-wrap"' + (viewMode === 'grid' ? ' style="display:none"' : '') + '>' +
         '<table class="fav-v2-table"><thead><tr>' +
-          '<th class="fav-v2-th-narrow" scope="col"><span class="sr-only">Order</span></th>' +
+          '<th class="fav-v2-th-narrow" scope="col"><span class="sr-only">Select</span></th>' +
           '<th scope="col">Location</th>' +
           '<th scope="col">Category</th>' +
-          '<th scope="col">Region</th>' +
           '<th class="fav-v2-th-dist" scope="col">Distance</th>' +
           '<th class="fav-v2-th-actions" scope="col">Actions</th>' +
         '</tr></thead><tbody>';
-    for (var j = 0; j < places.length; j++) {
-      html += _buildTableRow(places[j], j);
+    if (_getGroupMode()) {
+      // Group table rows by category
+      var tGroups = {};
+      var tGroupOrder = [];
+      for (var ti = 0; ti < places.length; ti++) {
+        var tCat = places[ti].category || 'Other';
+        if (!tGroups[tCat]) { tGroups[tCat] = []; tGroupOrder.push(tCat); }
+        tGroups[tCat].push(places[ti]);
+      }
+      tGroupOrder.sort();
+      var tFlatIdx = 0;
+      for (var tg = 0; tg < tGroupOrder.length; tg++) {
+        var tgName = tGroupOrder[tg];
+        var tgItems = tGroups[tgName];
+        var tgEmoji = CAT_EMOJI[tgName] || '📍';
+        html += '<tr class="fav-v2-table-group-row"><td colspan="5"><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="fav-v2-group-count">' + tgItems.length + '</span></td></tr>';
+        for (var tri = 0; tri < tgItems.length; tri++) {
+          html += _buildTableRow(tgItems[tri], tFlatIdx++);
+        }
+      }
+    } else {
+      for (var j = 0; j < places.length; j++) {
+        html += _buildTableRow(places[j], j);
+      }
     }
     html += '</tbody></table></div>' +
+
+      // ── Bulk-action bar (shown when ≥1 selected) ──────────────
+      '<div class="panel-bulk-bar" id="fav-bulk-bar">' +
+        '<span class="panel-bulk-count"><span class="n" id="fav-bulk-count">0</span> selected</span>' +
+        '<div class="panel-bulk-actions">' +
+          '<button class="panel-btn panel-btn-danger panel-btn-sm" id="fav-bulk-delete" type="button">🗑️ Delete</button>' +
+          '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="fav-bulk-clear" type="button">Clear</button>' +
+        '</div>' +
+      '</div>' +
 
     '</div>';
     return html;
@@ -850,9 +943,43 @@
     var saveBtn = container.querySelector('#fav-edit-save');
     var clearBtn = container.querySelector('#fav-edit-clear');
     var deleteBtn = container.querySelector('#fav-edit-delete');
+    var validateBtn = container.querySelector('#fav-validate-btn');
+    var step2 = container.querySelector('#fav-step-2');
+    var locPreview = container.querySelector('.panel-loc-preview');
+    var locBadge = container.querySelector('.panel-loc-badge');
+    var _validated = !isNew && placeObj && placeObj.lat != null && placeObj.lon != null;
+
+    // ── Validate button: check name + coords, then reveal step 2 ──
+    if (validateBtn) {
+      validateBtn.addEventListener('click', function () {
+        var name = (container.querySelector('#fav-field-name') || {}).value || '';
+        var latVal = (container.querySelector('#fav-field-lat') || {}).value;
+        var lonVal = (container.querySelector('#fav-field-lon') || {}).value;
+        var lat = parseFloat(latVal);
+        var lon = parseFloat(lonVal);
+        if (!name.trim()) {
+          if (typeof globalShowToast === 'function') globalShowToast('Location name is required.', 'warning');
+          return;
+        }
+        if (isNaN(lat) || isNaN(lon)) {
+          if (typeof globalShowToast === 'function') globalShowToast('Valid latitude and longitude are required.', 'warning');
+          return;
+        }
+        // Validated — turn preview green + show ✓
+        _validated = true;
+        if (locPreview) locPreview.classList.add('fav-v2-loc-preview-validated');
+        if (locBadge) locBadge.textContent = 'Validated';
+        if (step2) step2.classList.add('revealed');
+        if (typeof globalShowToast === 'function') globalShowToast('✓ Location validated.', 'success');
+      });
+    }
 
     if (saveBtn) {
       saveBtn.addEventListener('click', function () {
+        if (!_validated) {
+          if (typeof globalShowToast === 'function') globalShowToast('Please validate the location first.', 'warning');
+          return;
+        }
         var name = (container.querySelector('#fav-field-name') || {}).value || '';
         name = name.trim();
         if (!name) {
@@ -862,7 +989,6 @@
         var updated = {
           id: (placeObj && placeObj.id) || 'fav-' + Date.now(),
           name: name,
-          region: (container.querySelector('#fav-field-region') || {}).value || '',
           category: (container.querySelector('#fav-field-cat') || {}).value || 'Other',
           lat: parseFloat((container.querySelector('#fav-field-lat') || {}).value) || 0,
           lon: parseFloat((container.querySelector('#fav-field-lon') || {}).value) || 0,
@@ -882,12 +1008,17 @@
 
     if (clearBtn) {
       clearBtn.addEventListener('click', function () {
-        ['fav-field-name', 'fav-field-region', 'fav-field-lat', 'fav-field-lon', 'fav-field-notes'].forEach(function (id) {
+        ['fav-field-name', 'fav-field-lat', 'fav-field-lon', 'fav-field-notes'].forEach(function (id) {
           var el = container.querySelector('#' + id);
           if (el) el.value = '';
         });
         var catEl = container.querySelector('#fav-field-cat');
         if (catEl) catEl.value = 'Other';
+        // Reset validation state
+        _validated = false;
+        if (locPreview) locPreview.classList.remove('fav-v2-loc-preview-validated');
+        if (locBadge) locBadge.textContent = 'Unverified';
+        if (step2) step2.classList.remove('revealed');
       });
     }
 
@@ -916,7 +1047,7 @@
         '<div class="fav-v2-detail-ico">' + ico + '</div>' +
         '<div>' +
           '<div class="fav-v2-detail-title">' + _esc(placeObj.name) + '</div>' +
-          '<div class="fav-v2-detail-loc">📍 ' + _esc(placeObj.region || placeObj.category || '') + '</div>' +
+          '<div class="fav-v2-detail-loc">📍 ' + _esc(placeObj.category || 'Other') + '</div>' +
         '</div>' +
       '</div>' +
       '<div class="fav-v2-detail-stats">' +
@@ -989,18 +1120,24 @@
       slotEl._onResize = onResize;
     }
 
-    // ── Geo-bar add button ───────────────────────────────────────────
+    // ── Add Location button (now in the header) ─────────────────────
     var geoInput = slotEl.querySelector('#fav-geo-input');
-    var geoAddBtn = slotEl.querySelector('#fav-geo-add-btn');
-    if (geoAddBtn && geoInput) {
-      function handleGeoAdd() {
-        var query = geoInput.value.trim();
+    var headerAddBtn = slotEl.querySelector('#fav-header-add-btn');
+    if (headerAddBtn) {
+      headerAddBtn.addEventListener('click', function () {
+        var query = geoInput ? geoInput.value.trim() : '';
         _openEditPanel(slotEl, props, true, query ? { name: query } : null);
-        geoInput.value = '';
-      }
-      geoAddBtn.addEventListener('click', handleGeoAdd);
+        if (geoInput) geoInput.value = '';
+      });
+    }
+    // Geo-bar input Enter key also triggers add
+    if (geoInput) {
       geoInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') handleGeoAdd();
+        if (e.key === 'Enter') {
+          var query = geoInput.value.trim();
+          _openEditPanel(slotEl, props, true, query ? { name: query } : null);
+          geoInput.value = '';
+        }
       });
     }
 
@@ -1017,28 +1154,40 @@
       });
     }
 
-    // ── Sort select ──────────────────────────────────────────────────
-    var sortSelect = slotEl.querySelector('#fav-sort-select');
-    if (sortSelect) {
-      sortSelect.addEventListener('change', function () {
-        _setSortOrder(sortSelect.value);
+    // ── Sort segmented control ───────────────────────────────────────
+    var sortBtns = slotEl.querySelectorAll('.fav-v2-sort-seg-btn');
+    sortBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var sortVal = btn.getAttribute('data-sort');
+        if (!sortVal) return;
+        sortBtns.forEach(function (b) { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+        btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true');
+        _setSortOrder(sortVal);
+        mount(slotEl, props);
+      });
+    });
+
+    // ── Group-by-category toggle ─────────────────────────────────────
+    var groupToggle = slotEl.querySelector('#fav-group-toggle');
+    if (groupToggle) {
+      groupToggle.addEventListener('click', function () {
+        var newMode = !_getGroupMode();
+        _setGroupMode(newMode);
+        groupToggle.classList.toggle('active', newMode);
+        groupToggle.setAttribute('aria-pressed', String(newMode));
         mount(slotEl, props);
       });
     }
 
-    // ── View toggle ──────────────────────────────────────────────────
+    // ── View toggle (now in the geo-bar) ─────────────────────────────
     var gridContainer = slotEl.querySelector('#fav-grid-container');
     var tableContainer = slotEl.querySelector('#fav-table-container');
     var S2 = window._sharedPanel;
     if (S2 && typeof S2.wireViewToggle === 'function') {
       S2.wireViewToggle(slotEl, function (view) {
         _setViewMode(view);
-        if (gridContainer) {
-          gridContainer.style.display = view === 'grid' ? '' : 'none';
-        }
-        if (tableContainer) {
-          tableContainer.style.display = view === 'table' ? '' : 'none';
-        }
+        if (gridContainer) gridContainer.style.display = view === 'grid' ? '' : 'none';
+        if (tableContainer) tableContainer.style.display = view === 'table' ? '' : 'none';
       });
     }
 
@@ -1052,26 +1201,11 @@
       });
     });
 
-    // ── Region filter ────────────────────────────────────────────────
-    var regionFilter = slotEl.querySelector('#fav-region-filter');
-    if (regionFilter) {
-      regionFilter.addEventListener('change', function () {
-        var selected = regionFilter.value;
-        var cards = slotEl.querySelectorAll('.fav-v2-card-item');
-        cards.forEach(function (card) {
-          if (selected === 'all') {
-            card.style.display = '';
-          } else {
-            var cardRegion = card.getAttribute('data-region');
-            card.style.display = (cardRegion === selected) ? '' : 'none';
-          }
-        });
-      });
-    }
-
-    // ── Card clicks → open detail ────────────────────────────────────
+    // ── Card clicks → open detail (ignore clicks on checkboxes/buttons) ─
     slotEl.querySelectorAll('.fav-v2-card-item').forEach(function (card) {
-      card.addEventListener('click', function () {
+      card.addEventListener('click', function (e) {
+        // Don't open detail when clicking checkbox or action buttons
+        if (e.target.closest('.fav-v2-card-chk') || e.target.closest('button') || e.target.closest('.panel-del-confirm')) return;
         var idx = parseInt(card.getAttribute('data-fav-idx'));
         var places = _allPlaces || _loadFromLocal();
         var p = places[idx];
@@ -1160,34 +1294,35 @@
     });
 
     // ── Select All checkbox ──────────────────────────────────────────
-    var selectAllChk = slotEl.querySelector('#fav-select-all');
+    var selectAllChk = slotEl.querySelector('#fav-select-all-cb');
     if (selectAllChk) {
       selectAllChk.addEventListener('change', function () {
         var checked = selectAllChk.checked;
-        var chks = slotEl.querySelectorAll('.fav-v2-chk');
-        chks.forEach(function (ch) { ch.checked = checked; });
-        if (checked) {
-          var ids = [];
-          chks.forEach(function (ch) { ids.push(ch.getAttribute('data-id')); });
-          _selectAll(ids);
-        } else {
-          _deselectAll();
-        }
+        var cardChks = slotEl.querySelectorAll('.fav-v2-card-chk');
+        var ids = [];
+        cardChks.forEach(function (chk) {
+          var id = chk.getAttribute('data-chk-id');
+          var input = chk.querySelector('input');
+          if (input) input.checked = checked;
+          chk.classList.toggle('checked', checked);
+          if (checked && id) ids.push(id);
+        });
+        if (checked) _selectAll(ids); else _deselectAll();
         _updateBulkBar(slotEl);
       });
     }
 
-    // ── Individual checkboxes ────────────────────────────────────────
-    slotEl.querySelectorAll('.fav-v2-chk').forEach(function (chk) {
-      chk.addEventListener('change', function () {
-        var id = chk.getAttribute('data-id');
-        if (id) {
-          if (chk.checked) {
-            _selectedIds[id] = true;
-          } else {
-            delete _selectedIds[id];
-          }
-        }
+    // ── Individual card checkboxes ──────────────────────────────────
+    slotEl.querySelectorAll('.fav-v2-card-chk').forEach(function (chk) {
+      chk.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var id = chk.getAttribute('data-chk-id');
+        if (!id) return;
+        var isOn = !_selectedIds[id];
+        if (isOn) { _selectedIds[id] = true; } else { delete _selectedIds[id]; }
+        chk.classList.toggle('checked', !!_selectedIds[id]);
+        var input = chk.querySelector('input');
+        if (input) input.checked = !!_selectedIds[id];
         _updateBulkBar(slotEl);
       });
     });
@@ -1212,22 +1347,19 @@
     if (bulkClearBtn) {
       bulkClearBtn.addEventListener('click', function () {
         _deselectAll();
-        slotEl.querySelectorAll('.fav-v2-chk').forEach(function (ch) { ch.checked = false; });
+        slotEl.querySelectorAll('.fav-v2-card-chk').forEach(function (ch) {
+          ch.classList.remove('checked');
+          var inp = ch.querySelector('input'); if (inp) inp.checked = false;
+        });
         _updateBulkBar(slotEl);
       });
     }
 
-    // ── Empty state buttons ──────────────────────────────────────────
+    // ── Empty state button ───────────────────────────────────────────
     var emptyAddBtn = slotEl.querySelector('#fav-empty-add-btn');
     if (emptyAddBtn) {
       emptyAddBtn.addEventListener('click', function () {
         _openEditPanel(slotEl, props, true, null);
-      });
-    }
-    var emptyMapBtn = slotEl.querySelector('#fav-empty-map-btn');
-    if (emptyMapBtn) {
-      emptyMapBtn.addEventListener('click', function () {
-        if (typeof globalShowToast === 'function') globalShowToast('🗺️ Opening map…', 'info');
       });
     }
   }
@@ -1240,23 +1372,20 @@
     var count = _countSelected();
     var bulkBar = slotEl.querySelector('#fav-bulk-bar');
     var countEl = slotEl.querySelector('#fav-bulk-count');
-    var selectAllChk = slotEl.querySelector('#fav-select-all');
+    var selectAllChk = slotEl.querySelector('#fav-select-all-cb');
 
     if (countEl) countEl.textContent = count;
     if (bulkBar) {
-      if (count > 0) {
-        bulkBar.classList.add('show');
-      } else {
-        bulkBar.classList.remove('show');
-      }
+      if (count > 0) bulkBar.classList.add('show');
+      else bulkBar.classList.remove('show');
     }
 
     // Update Select All checkbox state
     if (selectAllChk) {
-      var allChks = slotEl.querySelectorAll('.fav-v2-chk');
+      var allChks = slotEl.querySelectorAll('.fav-v2-card-chk');
       var total = allChks.length;
       var checked = 0;
-      allChks.forEach(function (ch) { if (ch.checked) checked++; });
+      allChks.forEach(function (ch) { if (ch.classList.contains('checked')) checked++; });
       selectAllChk.checked = (checked === total && total > 0);
       selectAllChk.indeterminate = (checked > 0 && checked < total);
     }
