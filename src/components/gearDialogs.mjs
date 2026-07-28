@@ -269,15 +269,7 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
     const logicOverrides = window.parent.globalPreferenceManager.get(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, {});
     logicOverrides[key] = cleanedClothingState;
     window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
-  } else {
-    try {
-      const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
-      current[key] = cleanedClothingState;
-      localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
-    } catch (e) {
-      console.error("Failed to write to localStorage fallback:", e);
-    }
-  }
+  // Phase 137: override layer retired — localStorage gear_logic_overrides save removed.
 
   let rootContainer = document.getElementById('logic-manager-root');
   if (!rootContainer) {
@@ -678,9 +670,7 @@ export function globalShowRowPreview(key, isSleep, event, isEditable) {
           window.parent.globalPreferenceManager.set(window.parent.globalPreferenceManager.KEYS.LOGIC_OVERRIDES, logicOverrides);
         } else {
           try {
-            const current = JSON.parse(localStorage.getItem('gear_logic_overrides') || '{}');
-            current[key] = updatedGear;
-            localStorage.setItem('gear_logic_overrides', JSON.stringify(current));
+            // Phase 137: override layer retired — localStorage gear_logic_overrides save removed.
           } catch (e) {
             console.error("Failed to write to localStorage fallback:", e);
           }
