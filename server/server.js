@@ -2367,13 +2367,23 @@ try {
         try {
           // Try reverseGeocode with the name as a hint
           const geoResult = await context.reverseGeocode({ name: trimmed });
-          if (geoResult && geoResult.name && geoResult.name !== 'Unknown location') {
-            console.log('[VALOC-SERVER] resolved to:', geoResult.name);
+          // Short-circuit on the reverseGeocode result ONLY when it
+          // produced real numeric coords. reverseGeocode is reverse-
+          // only (coords \u2192 name); when called with a name-only input
+          // it echoes back success:true with the input name but no
+          // lat/lon. Treating that echo as a successful resolution
+          // would swallow the second pass through provider.geocode()
+          // below, which is the actual forward-geocoder. The typeof
+          // + Number.isFinite checks also accept lat/lon of 0 (Null
+          // Island) \u2014 the && shortcut rejects 0 as falsy.
+          if (geoResult && geoResult.name && geoResult.name !== 'Unknown location'
+              && Number.isFinite(geoResult.lat) && Number.isFinite(geoResult.lon)) {
+            console.log('[VALOC-SERVER] resolved to (with coords):', geoResult.name, geoResult.lat, geoResult.lon);
             return {
               success: true,
               name: geoResult.name,
-              lat: geoResult.lat || null,
-              lon: geoResult.lon || null,
+              lat: geoResult.lat,
+              lon: geoResult.lon,
               valid: true
             };
           }
@@ -2400,14 +2410,19 @@ try {
           } catch (geoErr) {
             console.warn('[VALOC-SERVER] weather provider geocode threw:', geoErr.message || geoErr);
           }
-          // Fallback: echo the name as valid (optimistic)
+          // Fallback: the name could not be resolved to coordinates.
+          // Set valid: false so the client surfaces a warning toast and
+          // invites the user to enter lat/lon manually. Previously this
+          // returned valid: true which was misleading — the client's
+          // typeof res.lat === 'number' guard would reject null coords
+          // anyway, but the false valid flag gives better error messages.
           return {
             success: true,
             name: trimmed,
             lat: null,
             lon: null,
-            valid: true,
-            note: 'Name accepted but coordinates not resolved (optimistic fallback)'
+            valid: false,
+            note: 'Could not resolve coordinates for "' + trimmed + '". Try entering lat/lon manually.'
           };
         } catch (e) {
           console.warn('[VALOC-SERVER] validateLocation failed:', e.message || e);
@@ -4296,7 +4311,7 @@ app.post('/api/auth/reset', ensureAuthenticated, async (req, res) => {
     await db.collection("trip_logs").deleteMany({ userId: userIdStr });
 
     // 3. Delete user favorite places
-    await db.collection("favorite_places").deleteMany({ userId: userIdStr });
+    await db.collection("favourite_places").deleteMany({ userId: userIdStr });
 
     // 4. Logout session
     req.logout((err) => {

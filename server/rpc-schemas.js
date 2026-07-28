@@ -75,6 +75,16 @@ const addFavoritePlaceEnriched = z.tuple([looseObj]);
 const saveMultipleFavoritePlaces = z.tuple([z.array(looseObj)]);
 const getEnrichedRecentLocations = z.tuple([]);
 
+// British-spelling aliases — FavouritesPanel.mjs and server.js handlers use
+// 'Favourite' (British). The American-spelled schemas above were the only
+// ones registered, so every RPC call from the panel was rejected at the
+// allowlist layer with METHOD_NOT_ALLOWED, causing the
+// '⚠️ Delete not synced to cloud' / '⚠️ Save not synced to cloud' warnings.
+// These aliases point to the same Zod schemas so both spellings work.
+const saveFavouritePlace = z.tuple([looseObj]);
+const deleteFavouritePlace = deleteFavoritePlace;
+const getFavouritePlaces = getFavoritePlaces;
+
 // Gear library
 const invalidateGearCache = z.tuple([z.string().optional()]);
 const getAllGearHtml = z.tuple([z.string(), z.string()]);
@@ -174,6 +184,10 @@ const rpcSchemas = {
 
   // ── saved locations ────────────────────────────────────────────────
   getFavoritePlaces,
+  // British-spelling aliases (FavouritesPanel.mjs + server.js use 'Favourite')
+  getFavouritePlaces,
+  saveFavouritePlace,
+  deleteFavouritePlace,
   getIpLocation,
   validateLocation,
   reverseGeocode,
