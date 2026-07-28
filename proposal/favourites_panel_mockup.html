@@ -3,529 +3,784 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Favourites Panel — Visual Mockup</title>
+  <title>Favourites Panel — Design Reference</title>
+
+  <!-- ─── Web fonts (self-hosted in production; CDN here for quick mockup) ─── -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;850&display=swap" rel="stylesheet" />
+
   <style>
+    /* ═════════════════════════════════════════════════════════════════════
+     *  FAVOURITES PANEL — Design Token Reference
+     *
+     *  Every CSS class below is prefixed with `fp-` (Favourites Panel).
+     *  To integrate into the app:
+     *    1. Copy the `:root` tokens (or use the app's existing tokens)
+     *    2. Copy the `fp-*` class blocks you need
+     *    3. Update class names to match your app's prefix convention
+     *    4. Inline images/placeholders are mockup-only; replace with dynamic data
+     *
+     *  STRUCTURE:
+     *    ├── ═ fp-root — Outer shell + grid layout
+     *    ├── ═ fp-header — Hero banner + view toggle (no redundant title)
+     *    ├── ═ fp-geo-bar — Location lookup input + Add button (reverse geocode)
+     *    ├── ═ fp-toolbar — Search + sort (filter existing locations)
+     *    ├── ═ fp-chips — Category filter chips
+     *    ├── ═ fp-grid — Location card grid
+     *    ├── ═ fp-table — Table view
+     *    ├── ═ fp-edit — Side/edit panel form fields
+     *    ├── ═ fp-utils — Utility classes (toasts, empty state, icon buttons)
+     *    └── ═ fp-breakpoints — Responsive breakpoints
+     * ═════════════════════════════════════════════════════════════════════ */
+
+    /* ─── Design tokens (mirrors the app's CSS custom properties) ─────── */
     :root {
-      --bg: #0b0f19;
-      --card: #111a2e;
-      --accent: #06b6d4;
-      --accent-blue: #3b82f6;
-      --accent-purple: #a78bfa;
-      --accent-green: #10b981;
-      --warning: #f59e0b;
-      --critical: #ef4444;
-      --text-primary: #f8fafc;
-      --text-secondary: #94a3b8;
-      --text-tertiary: #64748b;
-      --border-mockup: rgba(255,255,255,0.08);
-      --border-strong: rgba(255,255,255,0.12);
-      --glass: rgba(15,23,42,0.55);
-      --glass-strong: rgba(7,10,19,0.78);
-      --radius-sm: 8px;
-      --radius: 12px;
-      --radius-lg: 16px;
-      --radius-xl: 20px;
-      --shadow-card: 0 10px 40px rgba(0,0,0,0.35);
-      --shadow-hover: 0 16px 40px rgba(6,182,212,0.15);
-      --surface: rgba(255,255,255,0.05);
+      --fp-accent: #06b6d4;
+      --fp-accent-blue: #3b82f6;
+      --fp-accent-purple: #a78bfa;
+      --fp-accent-green: #10b981;
+      --fp-warning: #f59e0b;
+      --fp-critical: #ef4444;
+      --fp-text-primary: #f8fafc;
+      --fp-text-secondary: #94a3b8;
+      --fp-text-tertiary: #64748b;
+      --fp-border: rgba(255,255,255,0.08);
+      --fp-border-strong: rgba(255,255,255,0.12);
+      --fp-bg: #0b0f19;
+      --fp-glass: rgba(7,10,19,0.78);
+      --fp-sm: 8px;
+      --fp-md: 12px;
+      --fp-lg: 16px;
+      --fp-xl: 20px;
+      --fp-shadow-card: 0 10px 40px rgba(0,0,0,0.35);
+      --fp-shadow-hover: 0 16px 40px rgba(6,182,212,0.15);
+      --fp-font: 'Inter', system-ui, sans-serif;
+      --fp-font-heading: 'Outfit', sans-serif;
     }
 
-    * { box-sizing: border-box; }
+    /* ─── Reset & page shell ───────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0;
-      background: radial-gradient(1200px 800px at 20% 10%, rgba(6,182,212,0.12), transparent 60%),
-                  radial-gradient(900px 700px at 80% 30%, rgba(167,139,250,0.10), transparent 55%),
-                  var(--bg);
-      color: var(--text-primary);
-      font-family: 'Inter', system-ui, sans-serif;
+      background:
+        radial-gradient(1200px 800px at 20% 10%, rgba(6,182,212,0.12), transparent 60%),
+        radial-gradient(900px 700px at 80% 30%, rgba(167,139,250,0.10), transparent 55%),
+        var(--fp-bg);
+      color: var(--fp-text-primary);
+      font-family: var(--fp-font);
+      -webkit-font-smoothing: antialiased;
       min-height: 100vh;
     }
 
-    .mockup-shell { max-width: 1280px; margin: 24px auto; padding: 0 20px; }
-    .mockup-chrome { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
-    .mockup-chip { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); }
-    .mockup-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.08); }
-    .mockup-bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.06); }
+    /* Mockup chrome — purely decorative, not part of the panel */
+    .mc-shell { max-width: 1280px; margin: 24px auto; padding: 0 20px; }
+    .mc-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .mc-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.06); }
+    .mc-line { height: 10px; border-radius: 6px; background: rgba(255,255,255,0.05); }
 
-    .fav-manager { display: grid; grid-template-columns: 1fr 400px; gap: 20px; align-items: start; }
-    .fav-main {
-      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
-      border: 1px solid var(--border-mockup);
-      border-radius: var(--radius-xl);
-      padding: 24px;
-      box-shadow: var(--shadow-card);
-      backdrop-filter: blur(18px);
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-root — Outer container: main | side-panel (2-column)
+     * ═════════════════════════════════════════════════════════════════════ */
+    .fp-root {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 20px;
+      align-items: start;
     }
-    .fav-side {
-      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-xl);
+
+    .fp-main {
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border: 1px solid var(--fp-border);
+      border-radius: var(--fp-xl, 20px);
       padding: 24px;
-      box-shadow: var(--shadow-card);
+      box-shadow: var(--fp-shadow-card);
       backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .fp-side {
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
+      border: 1px solid var(--fp-border-strong);
+      border-radius: var(--fp-xl, 20px);
+      padding: 24px;
+      box-shadow: var(--fp-shadow-card);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       position: sticky;
       top: 20px;
     }
 
-    .fav-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; gap: 16px; flex-wrap: wrap; }
-    .fav-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -0.2px; }
-    .fav-sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-header — Hero banner + view toggle (no redundant title)
+     * ═════════════════════════════════════════════════════════════════════ */
+    .fp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
 
-    .hero-banner {
+    /* ─── Hero banner ──────────────────────────────────────────────────── */
+    .fp-hero {
       background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(16,185,129,0.05));
       border: 1px solid rgba(6,182,212,0.18);
-      border-radius: var(--radius-lg);
-      padding: 18px;
-      display: flex; align-items: center; gap: 16px;
+      border-radius: var(--fp-lg, 16px);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex: 1;
+      min-width: 260px;
     }
-    .hero-icon {
-      width: 50px; height: 50px; border-radius: 14px;
+
+    .fp-hero-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
       background: linear-gradient(135deg, rgba(6,182,212,0.20), rgba(16,185,129,0.12));
-      display: grid; place-items: center; font-size: 24px; flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      flex-shrink: 0;
       box-shadow: 0 0 24px rgba(6,182,212,0.15);
     }
-    .hero-body { flex: 1; min-width: 0; }
-    .hero-title { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; margin-bottom: 6px; }
-    .hero-stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); }
-    .hero-stats strong { color: var(--text-primary); }
-    .hero-home { font-size: 11px; color: var(--text-tertiary); text-align: right; flex-shrink: 0; border-left: 1px solid rgba(255,255,255,0.06); padding-left: 14px; line-height: 1.5; }
-    .hero-home b { color: var(--text-secondary); font-weight: 700; font-size: 12px; }
 
-    .toolbar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
-    .search-wrap { position: relative; flex: 1; min-width: 180px; }
-    .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--text-tertiary); }
-    .search-input {
-      width: 100%; padding: 10px 12px 10px 34px; background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.10); border-radius: var(--radius-sm);
-      color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none;
+    .fp-hero-body { flex: 1; min-width: 0; }
+
+    .fp-hero-title {
+      font-family: var(--fp-font-heading);
+      font-weight: 800;
+      font-size: 16px;
+      margin-bottom: 6px;
+      color: var(--fp-text-primary);
+    }
+
+    .fp-hero-stats {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--fp-text-secondary);
+    }
+    .fp-hero-stats strong { color: var(--fp-text-primary); }
+    .fp-hero-stats .accent { color: var(--fp-accent); }
+    .fp-hero-stats .warn { color: var(--fp-warning); }
+
+    .fp-hero-home {
+      font-size: 11px;
+      color: var(--fp-text-tertiary);
+      text-align: right;
+      flex-shrink: 0;
+      border-left: 1px solid rgba(255,255,255,0.06);
+      padding-left: 14px;
+      line-height: 1.5;
+    }
+    .fp-hero-home-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 2px;
+      color: var(--fp-text-tertiary);
+    }
+    .fp-hero-home-name {
+      color: var(--fp-text-secondary);
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-geo-bar — Location lookup (reverse geocode) + Add button
+     * ═════════════════════════════════════════════════════════════════════ */
+    .fp-geo-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: nowrap;
+      background: rgba(6,182,212,0.04);
+      border: 1px solid rgba(6,182,212,0.12);
+      border-radius: var(--fp-sm, 8px);
+      padding: 8px;
+    }
+
+    .fp-geo-input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px 10px 36px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: var(--fp-sm, 8px);
+      color: var(--fp-text-primary);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: left 10px center;
+    }
+    .fp-geo-input:focus {
+      border-color: rgba(6,182,212,0.55);
+      box-shadow: 0 0 0 3px rgba(6,182,212,0.12);
+    }
+    .fp-geo-input::placeholder { color: var(--fp-text-tertiary); }
+
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-toolbar — Search + sort (filter existing locations)
+     * ═════════════════════════════════════════════════════════════════════ */
+    .fp-toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: nowrap;
+    }
+
+    .fp-search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .fp-search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: var(--fp-text-tertiary);
+      pointer-events: none;
+    }
+
+    .fp-search-input {
+      width: 100%;
+      padding: 10px 12px 10px 34px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: var(--fp-sm, 8px);
+      color: var(--fp-text-primary);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
       transition: border-color .15s ease, box-shadow .15s ease;
     }
-    .search-input:focus { border-color: rgba(6,182,212,0.55); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
-    .search-input::placeholder { color: var(--text-tertiary); }
+    .fp-search-input:focus {
+      border-color: rgba(6,182,212,0.55);
+      box-shadow: 0 0 0 3px rgba(6,182,212,0.12);
+    }
+    .fp-search-input::placeholder { color: var(--fp-text-tertiary); }
 
-    .view-toggle {
-      display: inline-flex; align-items: center; gap: 4px;
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10); border-radius: var(--radius-sm);
-      padding: 4px; font-family: inherit;
+    .fp-sort-select {
+      padding: 0 12px;
+      height: 36px;
+      border-radius: var(--fp-sm, 8px);
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.04);
+      color: var(--fp-text-secondary);
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: inherit;
+      outline: none;
     }
-    .view-chip {
-      height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid transparent;
-      background: transparent; color: var(--text-secondary); font-weight: 800; font-size: 11px; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 6px; transition: all .15s ease;
+    .fp-sort-select:hover {
+      color: var(--fp-text-primary);
+      border-color: rgba(255,255,255,0.20);
     }
-    .view-chip.active {
-      background: rgba(6,182,212,0.12); color: var(--accent); border-color: rgba(6,182,212,0.35);
+
+    .fp-btn {
+      height: 44px;
+      border-radius: var(--fp-sm, 8px);
+      padding: 0 14px;
+      font-weight: 800;
+      font-size: 12px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .fp-btn:hover { transform: translateY(-1px); }
+    .fp-btn:active { transform: scale(0.97); }
+
+    .fp-btn-primary {
+      background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.08));
+      border-color: rgba(6,182,212,0.40);
+      color: var(--fp-accent);
+    }
+    .fp-btn-primary:hover { box-shadow: 0 8px 22px rgba(6,182,212,0.18); }
+
+    .fp-btn-ghost {
+      background: rgba(255,255,255,0.04);
+      border-color: rgba(255,255,255,0.10);
+      color: var(--fp-text-secondary);
+    }
+    .fp-btn-ghost:hover { background: rgba(255,255,255,0.08); color: var(--fp-text-primary); }
+
+    .fp-btn-danger {
+      background: rgba(239,68,68,0.10);
+      border-color: rgba(239,68,68,0.30);
+      color: #fca5a5;
+    }
+    .fp-btn-danger:hover { box-shadow: 0 8px 22px rgba(239,68,68,0.15); }
+
+    /* ─── View toggle (nav chips) ──────────────────────────────────────── */
+    .fp-view-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: var(--fp-sm, 8px);
+      padding: 4px;
+      font-family: inherit;
+      flex-shrink: 0;
+    }
+
+    .fp-view-chip {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--fp-text-secondary);
+      font-weight: 800;
+      font-size: 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all .15s ease;
+      font-family: inherit;
+    }
+    .fp-view-chip:hover { color: var(--fp-text-primary); }
+    .fp-view-chip.active {
+      background: rgba(6,182,212,0.12);
+      color: var(--fp-accent);
+      border-color: rgba(6,182,212,0.35);
       box-shadow: inset 0 0 0 1px rgba(6,182,212,0.20);
     }
 
-    .sort-select {
-      padding: 0 12px; height: 36px; border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.10);
-      background: rgba(255,255,255,0.04); color: var(--text-secondary); font-weight: 700; font-size: 11px;
-      cursor: pointer; font-family: inherit; outline: none;
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-chips — Category filter pills
+     * ═════════════════════════════════════════════════════════════════════ */
+    .fp-chips {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
     }
 
-    .cat-chips { display: flex; gap: 6px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px; }
-    .cat-chip {
-      padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.10);
-      background: rgba(255,255,255,0.03); color: var(--text-secondary); font-weight: 700; font-size: 11px;
-      cursor: pointer; white-space: nowrap; transition: all .15s ease; font-family: inherit;
+    .fp-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.03);
+      color: var(--fp-text-secondary);
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s ease;
+      font-family: inherit;
+      flex-shrink: 0;
     }
-    .cat-chip.active { border-color: rgba(6,182,212,0.45); background: rgba(6,182,212,0.10); color: var(--accent); }
+    .fp-chip:hover {
+      border-color: rgba(255,255,255,0.25);
+      color: var(--fp-text-primary);
+    }
+    .fp-chip.active {
+      border-color: rgba(6,182,212,0.45);
+      background: rgba(6,182,212,0.10);
+      color: var(--fp-accent);
+    }
 
-    /* ---- GRID VIEW ---- */
-    .loc-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-    .loc-card {
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-grid — Location cards (3-column by default)
+     * ═════════════════════════════════════════════════════════════════════ */
+    .fp-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .fp-card {
       position: relative;
       background: linear-gradient(160deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
-      border: 1px solid var(--border-mockup);
-      border-radius: var(--radius-lg);
+      border: 1px solid var(--fp-border);
+      border-radius: var(--fp-lg, 16px);
       overflow: hidden;
       cursor: pointer;
       transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
     }
-    .loc-card::before {
-      content: ''; position: absolute; inset: 0;
-      background: radial-gradient(280px 180px at 50% 0%, rgba(6,182,212,0.10), transparent 70%);
-      opacity: 0; transition: opacity .3s ease; pointer-events: none;
-    }
-    .loc-card:hover { transform: translateY(-4px); border-color: rgba(6,182,212,0.35); box-shadow: var(--shadow-hover); }
-    .loc-card:hover::before { opacity: 1; }
 
-    .loc-card-img {
-      width: 100%; height: 140px; background-size: cover; background-position: center;
-      border-bottom: 1px solid var(--border-mockup); position: relative;
+    /* Hover glow — subtle accent radial gradient */
+    .fp-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(280px 180px at 50% 0%, rgba(6,182,212,0.10), transparent 70%);
+      opacity: 0;
+      transition: opacity .3s ease;
+      pointer-events: none;
     }
-    .loc-card-img .cat-badge {
-      position: absolute; top: 10px; left: 10px;
-      padding: 4px 10px; border-radius: 999px;
-      background: rgba(11,15,25,0.85); border: 1px solid rgba(255,255,255,0.20);
-      font-size: 11px; font-weight: 800; backdrop-filter: blur(8px);
-      display: inline-flex; align-items: center; gap: 6px;
+    .fp-card:hover { transform: translateY(-4px); border-color: rgba(6,182,212,0.35); box-shadow: var(--fp-shadow-hover); }
+    .fp-card:hover::before { opacity: 1; }
+
+    /* Image area */
+    .fp-card-img {
+      width: 100%;
+      height: 140px;
+      background-size: cover;
+      background-position: center;
+      border-bottom: 1px solid var(--fp-border);
+      position: relative;
     }
-    .loc-card-img .dist-badge {
-      position: absolute; top: 10px; right: 10px;
-      padding: 4px 10px; border-radius: 999px;
-      background: rgba(11,15,25,0.85); border: 1px solid rgba(255,255,255,0.20);
-      font-size: 11px; font-weight: 800; color: var(--accent); backdrop-filter: blur(8px);
+
+    /* Badges overlaying the image */
+    .fp-card-badge {
+      position: absolute;
+      top: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(11,15,25,0.85);
+      border: 1px solid rgba(255,255,255,0.20);
+      font-size: 11px;
+      font-weight: 800;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    .loc-card-body { padding: 14px; }
-    .loc-card-name { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px; margin-bottom: 4px; }
-    .loc-card-region { font-size: 11px; color: var(--text-secondary); margin-bottom: 8px; }
-    .loc-card-notes { font-size: 11px; color: var(--text-secondary); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .loc-card-footer {
+    .fp-card-badge--cat { left: 10px; }
+    .fp-card-badge--dist { right: 10px; color: var(--fp-accent); }
+
+    /* Card body */
+    .fp-card-body { padding: 14px; }
+    .fp-card-name {
+      font-family: var(--fp-font-heading);
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--fp-text-primary);
+      margin-bottom: 4px;
+    }
+    .fp-card-region { font-size: 11px; color: var(--fp-text-secondary); margin-bottom: 8px; }
+    .fp-card-notes {
+      font-size: 11px; color: var(--fp-text-secondary);
+      line-height: 1.45; display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+
+    /* Card footer */
+    .fp-card-footer {
       display: flex; align-items: center; justify-content: space-between;
       padding: 10px 14px; border-top: 1px solid rgba(255,255,255,0.06); gap: 8px;
     }
-    .loc-card-actions { display: inline-flex; gap: 6px; }
 
-    /* ---- TABLE VIEW ---- */
-    .fav-table { width: 100%; border-collapse: collapse; display: none; }
-    .fav-table th, .fav-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; vertical-align: middle; }
-    .fav-table th { font-size: 10px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.7px; font-weight: 800; }
-    .fav-table tbody tr { transition: background .15s ease; }
-    .fav-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
-    .table-thumb { width: 44px; height: 44px; border-radius: 10px; background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.10); display: inline-block; vertical-align: middle; margin-right: 12px; }
-    .table-name { font-weight: 700; color: var(--text-primary); }
-    .table-meta { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+    .fp-card-actions { display: inline-flex; gap: 6px; align-items: center; }
 
-    /* ---- SIDE PANEL ---- */
-    .side-header { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 16px; margin-bottom: 6px; }
-    .side-sub { font-size: 11px; color: var(--text-secondary); margin-bottom: 16px; line-height: 1.45; }
-
-    .field { margin-bottom: 14px; }
-    .field-label { display: block; font-size: 9px; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
-    .field-input {
-      width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10);
-      border-radius: var(--radius-sm); padding: 10px 12px; color: var(--text-primary); font-size: 13px;
-      font-family: inherit; outline: none; transition: border-color .15s ease, box-shadow .15s ease;
+    /* Icon-only button */
+    .fp-ico-btn {
+      width: 36px; height: 36px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.08); background: transparent;
+      font-size: 16px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: all .15s ease; color: var(--fp-text-secondary); font-family: inherit;
     }
-    .field-input:focus { border-color: rgba(6,182,212,0.55); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
-    .field-input::placeholder { color: var(--text-tertiary); }
-    textarea.field-input { resize: vertical; min-height: 80px; }
+    .fp-ico-btn:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.18); color: var(--fp-text-primary); }
+    .fp-ico-btn.danger:hover { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.30); color: var(--fp-critical); }
 
-    .loc-preview {
-      width: 100%; height: 120px; border-radius: var(--radius); margin-bottom: 14px;
-      background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.10);
-      background-color: rgba(255,255,255,0.03); display: grid; place-items: center; font-size: 40px;
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-table — Tabular view
+     * ═════════════════════════════════════════════════════════════════════ */
+    .fp-table { width: 100%; border-collapse: collapse; }
+    .fp-table th, .fp-table td {
+      text-align: left; padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 13px; vertical-align: middle;
+    }
+    .fp-table th {
+      font-size: 10px; color: var(--fp-text-secondary);
+      text-transform: uppercase; letter-spacing: 0.7px; font-weight: 800;
+    }
+    .fp-table tbody tr { transition: background .15s ease; }
+    .fp-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .fp-table-thumb {
+      width: 44px; height: 44px; border-radius: 10px;
+      background-size: cover; background-position: center;
+      border: 1px solid rgba(255,255,255,0.10);
+      display: inline-block; vertical-align: middle; margin-right: 12px; flex-shrink: 0;
+    }
+
+    .fp-table-cell { display: flex; align-items: center; gap: 0; }
+    .fp-table-name { font-weight: 700; color: var(--fp-text-primary); font-size: 13px; }
+    .fp-table-meta { font-size: 11px; color: var(--fp-text-secondary); margin-top: 2px; }
+    .fp-table-dist { font-family: var(--fp-font-heading); font-weight: 800; color: var(--fp-accent); font-size: 13px; }
+    .fp-table-cat { font-size: 11px; color: var(--fp-text-secondary); }
+
+    .fp-table-grip {
+      width: 20px; height: 20px; border-radius: 6px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10);
+      display: grid; place-items: center; font-size: 10px; cursor: grab; color: var(--fp-text-tertiary);
+    }
+
+    .fp-table-col-grip { width: 44px; }
+    .fp-table-col-dist { width: 110px; }
+    .fp-table-col-actions { width: 140px; }
+
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-edit — Side/edit panel form
+     * ═════════════════════════════════════════════════════════════════════ */
+    .fp-edit-title {
+      font-family: var(--fp-font-heading); font-weight: 800;
+      font-size: 16px; color: var(--fp-text-primary); margin-bottom: 6px;
+    }
+    .fp-edit-sub { font-size: 11px; color: var(--fp-text-secondary); margin-bottom: 16px; line-height: 1.45; }
+    .fp-field { margin-bottom: 14px; }
+    .fp-field-label {
+      display: block; font-size: 9px; font-weight: 800;
+      color: var(--fp-text-secondary); text-transform: uppercase;
+      letter-spacing: 0.6px; margin-bottom: 6px;
+    }
+    .fp-field-input {
+      width: 100%; background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.10); border-radius: var(--fp-sm, 8px);
+      padding: 10px 12px; color: var(--fp-text-primary); font-size: 13px;
+      font-family: inherit; outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .fp-field-input:focus { border-color: rgba(6,182,212,0.55); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
+    .fp-field-input::placeholder { color: var(--fp-text-tertiary); }
+    textarea.fp-field-input { resize: vertical; min-height: 80px; line-height: 1.5; }
+
+    .fp-field-select {
+      width: 100%; padding: 10px 12px; border-radius: var(--fp-sm, 8px);
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.05); color: var(--fp-text-primary);
+      font-size: 13px; font-family: inherit; outline: none; cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='%2394a3b8'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px;
+    }
+
+    .fp-loc-preview {
+      width: 100%; height: 120px; border-radius: var(--fp-md, 12px);
+      margin-bottom: 14px; background-size: cover; background-position: center;
+      border: 1px solid rgba(255,255,255,0.10); background-color: rgba(255,255,255,0.03);
+      display: grid; place-items: center; font-size: 40px;
       position: relative; overflow: hidden;
     }
-    .loc-preview .loc-badge {
+    .fp-loc-badge {
       position: absolute; bottom: 10px; left: 10px;
       padding: 4px 10px; border-radius: 999px;
       background: rgba(11,15,25,0.85); border: 1px solid rgba(255,255,255,0.20);
-      font-size: 11px; font-weight: 800; backdrop-filter: blur(8px);
+      font-size: 11px; font-weight: 800; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
 
-    .cat-select {
-      width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.10);
-      background: rgba(255,255,255,0.05); color: var(--text-primary); font-size: 13px; font-family: inherit; outline: none;
+    .fp-edit-actions { display: flex; gap: 8px; margin-top: 8px; }
+
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-utils — Shared utilities
+     * ═════════════════════════════════════════════════════════════════════ */
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0;
+      margin: -1px; overflow: hidden; clip: rect(0,0,0,0);
+      white-space: nowrap; border: 0;
     }
 
-    .actions { display: flex; gap: 8px; margin-top: 8px; }
-    .btn {
-      height: 44px; border-radius: var(--radius-sm); padding: 0 14px; font-weight: 800; font-size: 12px;
-      border: 1px solid transparent; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
-      font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    }
-    .btn:hover { transform: translateY(-1px); }
-    .btn-primary { flex: 1; background: linear-gradient(135deg, rgba(6,182,212,0.18), rgba(6,182,212,0.08)); border-color: rgba(6,182,212,0.40); color: var(--accent); }
-    .btn-primary:hover { box-shadow: 0 8px 22px rgba(6,182,212,0.18); }
-    .btn-ghost { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.10); color: var(--text-secondary); }
-    .btn-ghost:hover { background: rgba(255,255,255,0.08); color: var(--text-primary); }
-    .btn-danger { background: rgba(239,68,68,0.10); border-color: rgba(239,68,68,0.30); color: #fca5a5; }
-    .btn-danger:hover { box-shadow: 0 8px 22px rgba(239,68,68,0.15); }
-
-    .toast-strip {
+    .fp-toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-      background: var(--glass-strong); border: 1px solid var(--border-strong); padding: 10px 14px;
-      border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--text-primary);
-      box-shadow: 0 12px 30px rgba(0,0,0,0.5); display: none; z-index: 50;
+      background: var(--fp-glass); border: 1px solid var(--fp-border-strong);
+      padding: 10px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      color: var(--fp-text-primary); box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+      z-index: 50; pointer-events: none;
+      animation: fp-toast-in .25s ease forwards;
+    }
+    @keyframes fp-toast-in {
+      from { opacity: 0; transform: translateX(-50%) translateY(8px); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0); }
     }
 
-    @media (max-width: 1100px) { .fav-manager { grid-template-columns: 1fr; } }
-    @media (max-width: 860px) { .loc-cards { grid-template-columns: repeat(2, 1fr); } }
-    @media (max-width: 560px) { .loc-cards { grid-template-columns: 1fr; } }
+    .fp-empty {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 60px 24px;
+      text-align: center; min-height: 280px;
+    }
+    .fp-empty-icon {
+      width: 80px; height: 80px; border-radius: 20px;
+      background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(16,185,129,0.10));
+      border: 1px solid rgba(6,182,212,0.20);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 36px; margin-bottom: 20px; box-shadow: 0 0 32px rgba(6,182,212,0.12);
+    }
+    .fp-empty-title {
+      font-family: var(--fp-font-heading); font-weight: 800;
+      font-size: 18px; color: var(--fp-text-primary); margin: 0 0 8px;
+    }
+    .fp-empty-desc {
+      font-size: 13px; color: var(--fp-text-secondary);
+      max-width: 340px; line-height: 1.55; margin: 0 0 24px;
+    }
+
+    /* ═════════════════════════════════════════════════════════════════════
+     *  fp-breakpoints — Responsive
+     * ═════════════════════════════════════════════════════════════════════ */
+    @media (max-width: 1100px) { .fp-root { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) { .fp-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .fp-grid { grid-template-columns: 1fr; } }
+
+    /* ═════════════════════════════════════════════════════════════════════
+     *  END OF EXTRACTABLE CSS
+     *
+     *  Everything below this line is mockup-only: decorative chrome,
+     *  sample data, and in-script interactivity.
+     * ═════════════════════════════════════════════════════════════════════ */
   </style>
 </head>
 <body>
-  <div class="mockup-shell">
-    <div class="mockup-chrome" aria-hidden="true">
-      <div class="mockup-dot"></div>
-      <div class="mockup-bar" style="width:180px"></div>
-      <div class="mockup-chip" style="flex:1"></div>
-      <div class="mockup-chip" style="width:90px"></div>
+
+  <div class="mc-shell">
+    <div class="mc-bar" aria-hidden="true">
+      <div class="mc-dot"></div>
+      <div class="mc-line" style="width:180px"></div>
+      <div class="mc-line" style="flex:1"></div>
+      <div class="mc-line" style="width:90px"></div>
     </div>
 
-    <div class="fav-manager">
-      <!-- MAIN -->
-      <section class="fav-main" aria-labelledby="fav-title">
-        <div class="fav-header">
-          <div>
-            <div class="fav-title" id="fav-title">Saved Favourites</div>
-            <div class="fav-sub">📍 Ciudad Real, ES · 6 saved locations</div>
-          </div>
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <div class="hero-banner" style="margin:0; padding:12px 16px; flex:1; min-width:260px;">
-              <div class="hero-icon" aria-hidden="true">⭐</div>
-              <div class="hero-body">
-                <div class="hero-title">Your Favourite Locations</div>
-                <div class="hero-stats">
-                  <span>📍 <strong>6</strong> saved</span>
-                  <span>📐 <strong style="color:var(--accent)">142</strong> km nearest</span>
-                  <span>🏷️ <strong style="color:var(--warning)">4</strong> categories</span>
-                </div>
-              </div>
-              <div class="hero-home">
-                <div style="font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;">Home Base</div>
-                <b>Ciudad Real, ES</b>
+    <div class="fp-root">
+
+      <!-- ── MAIN PANEL ────────────────────────────────────────────────── -->
+      <section class="fp-main" aria-label="Saved Favourites panel">
+
+        <!-- ══ head: Hero banner + view toggle ──────────────────────
+             No redundant title — the hero banner states everything.
+             Add locations via the geo-lookup bar below. ══ -->
+        <header class="fp-header">
+          <!-- Hero banner -->
+          <div class="fp-hero">
+            <div class="fp-hero-icon" aria-hidden="true">⭐</div>
+            <div class="fp-hero-body">
+              <div class="fp-hero-title">Your Favourite Locations</div>
+              <div class="fp-hero-stats" id="fp-hero-stats-count">
+                <span>📍 <strong id="fp-count-saved">0</strong> saved</span>
+                <span>📐 <strong class="accent" id="fp-count-nearest">—</strong></span>
+                <span>🏷️ <strong class="warn" id="fp-count-cats">0</strong> categories</span>
               </div>
             </div>
-            <div class="view-toggle" role="group" aria-label="View mode">
-              <button class="view-chip active" data-view="grid" type="button">▦ Grid</button>
-              <button class="view-chip" data-view="table" type="button">☰ Table</button>
+            <div class="fp-hero-home">
+              <div class="fp-hero-home-label">Home Base</div>
+              <div class="fp-hero-home-name">Ciudad Real, ES</div>
             </div>
           </div>
+          <!-- View toggle -->
+          <div class="fp-view-toggle" role="group" aria-label="View mode">
+            <button class="fp-view-chip active" data-view="grid" type="button" aria-pressed="true">▦ Grid</button>
+            <button class="fp-view-chip" data-view="table" type="button" aria-pressed="false">☰ Table</button>
+          </div>
+        </header>
+
+        <!-- ══ fp-geo-bar — Location lookup via reverse geocode ══ -->
+        <div class="fp-geo-bar">
+          <input class="fp-geo-input" id="fp-geo-input" type="text"
+            placeholder="Search for a place to add… (e.g. &quot;Sierra Nevada, Spain&quot;)"
+            aria-label="Search for a place to add via reverse geocode" autocomplete="off" />
+          <button class="fp-btn fp-btn-primary" id="fp-geo-add-btn" type="button">
+            <span aria-hidden="true">＋</span> Add Location
+          </button>
         </div>
 
-        <!-- Toolbar -->
-        <div class="toolbar">
-          <div class="search-wrap">
-            <span class="search-icon" aria-hidden="true">🔍</span>
-            <input class="search-input" type="text" placeholder="Search saved locations…" aria-label="Search saved locations" />
+        <!-- ══ fp-toolbar — Filter existing locations ────────────
+             Shown only when locations exist. ══ -->
+        <div class="fp-toolbar" id="fp-toolbar-filter">
+          <div class="fp-search-wrap">
+            <span class="fp-search-icon" aria-hidden="true">🔍</span>
+            <input class="fp-search-input" type="text" placeholder="Search saved locations…" aria-label="Search saved locations" />
           </div>
-          <select class="sort-select" aria-label="Sort order">
-            <option>🔤 A-Z</option>
+          <select class="fp-sort-select" aria-label="Sort order">
+            <option>🔤 A–Z</option>
             <option>📍 Nearby</option>
             <option>🆕 Recent</option>
           </select>
-          <button class="btn btn-primary" id="open-add-panel" type="button"><span aria-hidden="true">＋</span> Add Location</button>
         </div>
 
-        <!-- Category chips -->
-        <div class="cat-chips" role="group" aria-label="Category filter">
-          <button class="cat-chip active" type="button">All (6)</button>
-          <button class="cat-chip" type="button">⛰️ Peak</button>
-          <button class="cat-chip" type="button">🌊 Lake</button>
-          <button class="cat-chip" type="button">⛺ Camp</button>
-          <button class="cat-chip" type="button">🥾 Trail</button>
-          <button class="cat-chip" type="button">🏖️ Beach</button>
-          <button class="cat-chip" type="button">🔭 Viewpoint</button>
+        <!-- ══ Category chips ══ -->
+        <div class="fp-chips" role="group" aria-label="Category filter">
+          <button class="fp-chip active" type="button">All (0)</button>
+          <button class="fp-chip" type="button">⛰️ Peak</button>
+          <button class="fp-chip" type="button">🌊 Lake</button>
+          <button class="fp-chip" type="button">⛺ Camp</button>
+          <button class="fp-chip" type="button">🥾 Trail</button>
+          <button class="fp-chip" type="button">🏖️ Beach</button>
+          <button class="fp-chip" type="button">🔭 Viewpoint</button>
         </div>
 
-        <!-- GRID VIEW -->
-        <div id="grid-view">
-          <div class="loc-cards">
-            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Sierra Nevada">
-              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop');">
-                <div class="cat-badge">⛰️ Peak</div>
-                <div class="dist-badge">📍 142 km</div>
-              </div>
-              <div class="loc-card-body">
-                <div class="loc-card-name">Sierra Nevada</div>
-                <div class="loc-card-region">Andalucía, ES</div>
-                <div class="loc-card-notes">Highest peak in mainland Spain. Great for alpine starts and stargazing.</div>
-              </div>
-              <div class="loc-card-footer">
-                <div class="loc-card-actions">
-                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
-                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Lake Banyoles">
-              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=600&h=400&fit=crop');">
-                <div class="cat-badge">🌊 Lake</div>
-                <div class="dist-badge">📍 85 km</div>
-              </div>
-              <div class="loc-card-body">
-                <div class="loc-card-name">Lake Banyoles</div>
-                <div class="loc-card-region">Catalonia, ES</div>
-                <div class="loc-card-notes">Calm morning paddles. Good for wild camping on the northern shore.</div>
-              </div>
-              <div class="loc-card-footer">
-                <div class="loc-card-actions">
-                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
-                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="loc-card" tabindex="0" role="button" aria-label="Edit El Campillo">
-              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop');">
-                <div class="cat-badge">⛺ Camp</div>
-                <div class="dist-badge">📍 32 km</div>
-              </div>
-              <div class="loc-card-body">
-                <div class="loc-card-name">El Campillo</div>
-                <div class="loc-card-region">Madrid, ES</div>
-                <div class="loc-card-notes">Low-impact campsite with fire ring and spring water access.</div>
-              </div>
-              <div class="loc-card-footer">
-                <div class="loc-card-actions">
-                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
-                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Camino de Santiago">
-              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop');">
-                <div class="cat-badge">🥾 Trail</div>
-                <div class="dist-badge">📍 210 km</div>
-              </div>
-              <div class="loc-card-body">
-                <div class="loc-card-name">Camino de Santiago</div>
-                <div class="loc-card-region">Galicia, ES</div>
-                <div class="loc-card-notes">Classic long-distance route. Good for resupply stops every 20 km.</div>
-              </div>
-              <div class="loc-card-footer">
-                <div class="loc-card-actions">
-                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
-                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Cala Macarella">
-              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=600&h=400&fit=crop');">
-                <div class="cat-badge">🏖️ Beach</div>
-                <div class="dist-badge">📍 310 km</div>
-              </div>
-              <div class="loc-card-body">
-                <div class="loc-card-name">Cala Macarella</div>
-                <div class="loc-card-region">Menorca, ES</div>
-                <div class="loc-card-notes">Protected cove with clear water. Best visited midweek in summer.</div>
-              </div>
-              <div class="loc-card-footer">
-                <div class="loc-card-actions">
-                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
-                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="loc-card" tabindex="0" role="button" aria-label="Edit Mirador del Estrecho">
-              <div class="loc-card-img" style="background-image:url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop');">
-                <div class="cat-badge">🔭 Viewpoint</div>
-                <div class="dist-badge">📍 420 km</div>
-              </div>
-              <div class="loc-card-body">
-                <div class="loc-card-name">Mirador del Estrecho</div>
-                <div class="loc-card-region">Cádiz, ES</div>
-                <div class="loc-card-notes">Sunset viewpoint overlooking the Strait of Gibraltar.</div>
-              </div>
-              <div class="loc-card-footer">
-                <div class="loc-card-actions">
-                  <button class="icon-btn" aria-label="Open map" type="button">🗺️</button>
-                  <button class="icon-btn danger" aria-label="Delete" type="button">×</button>
-                </div>
-              </div>
-            </div>
-          </div>
+        <!-- ══ GRID VIEW (hidden by default — shown after first geo-add) ══ -->
+        <div id="fp-grid-view" style="display:none;">
+          <div class="fp-grid"></div>
         </div>
 
-        <!-- TABLE VIEW -->
-        <div id="table-view" style="display:none;">
-          <table class="fav-table">
+        <!-- ══ TABLE VIEW ══ -->
+        <div id="fp-table-view" style="display:none;">
+          <table class="fp-table">
             <thead>
               <tr>
-                <th style="width:44px">#</th>
-                <th>Location</th>
-                <th>Category</th>
-                <th>Region</th>
-                <th style="width:110px">Distance</th>
-                <th style="width:140px">Actions</th>
+                <th class="fp-table-col-grip" scope="col"><span class="sr-only">Reorder</span></th>
+                <th scope="col">Location</th>
+                <th scope="col">Category</th>
+                <th scope="col">Region</th>
+                <th class="fp-table-col-dist" scope="col">Distance</th>
+                <th class="fp-table-col-actions" scope="col">Actions</th>
               </tr>
             </thead>
-            <tbody>
-              <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=80&h=80&fit=crop')"></span><div><div class="table-name">Sierra Nevada</div><div class="table-meta">Highest peak in mainland Spain</div></div></div></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">⛰️ Peak</span></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">Andalucía</span></td>
-                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">142 km</div></td>
-                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
-              </tr>
-              <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=80&h=80&fit=crop')"></span><div><div class="table-name">Lake Banyoles</div><div class="table-meta">Calm morning paddles</div></div></div></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">🌊 Lake</span></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">Catalonia</span></td>
-                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">85 km</div></td>
-                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
-              </tr>
-              <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=80&h=80&fit=crop')"></span><div><div class="table-name">El Campillo</div><div class="table-meta">Low-impact campsite</div></div></div></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">⛺ Camp</span></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">Madrid</span></td>
-                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">32 km</div></td>
-                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
-              </tr>
-              <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=80&h=80&fit=crop')"></span><div><div class="table-name">Camino de Santiago</div><div class="table-meta">Classic long-distance route</div></div></div></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">🥾 Trail</span></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">Galicia</span></td>
-                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">210 km</div></td>
-                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
-              </tr>
-              <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=80&h=80&fit=crop')"></span><div><div class="table-name">Cala Macarella</div><div class="table-meta">Protected cove with clear water</div></div></div></td>
-                <td><span style="font-size:11px;color:var(--accent-purple)">🏖️ Beach</span></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">Menorca</span></td>
-                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent-purple)">310 km</div></td>
-                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
-              </tr>
-              <tr>
-                <td><div style="width:20px;height:20px;border-radius:6px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.10);display:grid;place-items:center;font-size:10px;cursor:grab;color:var(--text-tertiary)">⋮⋮</div></td>
-                <td><div><span class="table-thumb" style="background-image:url('https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=80&h=80&fit=crop')"></span><div><div class="table-name">Mirador del Estrecho</div><div class="table-meta">Sunset viewpoint</div></div></div></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">🔭 Viewpoint</span></td>
-                <td><span style="font-size:11px;color:var(--text-secondary)">Cádiz</span></td>
-                <td><div style="font-family:'Outfit',sans-serif;font-weight:800;color:var(--accent)">420 km</div></td>
-                <td><div class="loc-card-actions"><button class="icon-btn" aria-label="Open map">🗺️</button><button class="icon-btn" aria-label="Inspect">🔎</button><button class="icon-btn danger" aria-label="Delete">×</button></div></td>
-              </tr>
-            </tbody>
+            <tbody id="fp-table-body"></tbody>
           </table>
         </div>
 
-        <!-- Empty state -->
-        <div id="empty-state" style="display:none; flex-direction:column; align-items:center; justify-content:center; padding:60px 24px; text-align:center; min-height:280px;">
-          <div style="width:80px;height:80px;border-radius:20px;background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(16,185,129,0.10));border:1px solid rgba(6,182,212,0.20);display:flex;align-items:center;justify-content:center;font-size:36px;margin-bottom:20px;box-shadow:0 0 32px rgba(6,182,212,0.12);">⭐</div>
-          <h3 style="font-family:'Outfit',sans-serif;font-weight:800;font-size:18px;color:var(--text-primary);margin:0 0 8px;">No favourites saved yet</h3>
-          <p style="font-size:13px;color:var(--text-secondary);max-width:340px;line-height:1.55;margin:0 0 24px;">Save trailheads, campsites, viewpoints and peaks from the map or trip planner to build your personal adventure map.</p>
-          <button class="btn btn-primary" type="button" style="height:44px; padding:0 18px;"><span aria-hidden="true">＋</span> Add your first location</button>
+        <!-- ══ EMPTY STATE (shown by default) ══ -->
+        <div id="fp-empty-state" style="display:flex;">
+          <div class="fp-empty">
+            <div class="fp-empty-icon" aria-hidden="true">⭐</div>
+            <h2 class="fp-empty-title">No favourites saved yet</h2>
+            <p class="fp-empty-desc">Search for a place above to add your first saved location. You can also save trailheads, campsites, and viewpoints from the map.</p>
+            <button class="fp-btn fp-btn-primary" id="fp-empty-add-btn" type="button" style="padding:0 18px;">
+              <span aria-hidden="true">＋</span> Add your first location
+            </button>
+          </div>
         </div>
       </section>
 
-      <!-- SIDE PANEL -->
-      <aside class="fav-side" id="add-edit-panel" aria-labelledby="panel-title">
-        <div class="side-header" id="panel-title">Add Location</div>
-        <div class="side-sub">Save your favourite spots. Add a name, category, and optional notes.</div>
+      <!-- ── SIDE PANEL (Add/Edit Form) ────────────────────────────────── -->
+      <aside class="fp-side" id="fp-edit-panel" aria-labelledby="fp-edit-title-el">
+        <h2 class="fp-edit-title" id="fp-edit-title-el">Location Details</h2>
+        <p class="fp-edit-sub">Review and edit the details for this saved location. Name, category, coordinates, and notes.</p>
 
-        <div class="loc-preview" id="loc-preview" style="background:linear-gradient(135deg, rgba(6,182,212,0.25), rgba(59,130,246,0.15));">
-          <span id="loc-preview-emoji">📍</span>
-          <div class="loc-badge" id="loc-badge">Other</div>
+        <div class="fp-loc-preview" id="fp-loc-preview" style="background:linear-gradient(135deg, rgba(6,182,212,0.25), rgba(59,130,246,0.15));">
+          <span id="fp-loc-preview-emoji">📍</span>
+          <span class="fp-loc-badge" id="fp-loc-badge">Other</span>
         </div>
 
-        <div class="field">
-          <label class="field-label" for="field-name">Name</label>
-          <input class="field-input" id="field-name" type="text" placeholder="e.g., Sierra Nevada" autocomplete="off" />
+        <div class="fp-field">
+          <label class="fp-field-label" for="fp-field-name">Name</label>
+          <input class="fp-field-input" id="fp-field-name" type="text" placeholder="e.g., Sierra Nevada" autocomplete="off" />
         </div>
-
-        <div class="field">
-          <label class="field-label" for="field-region">Region</label>
-          <input class="field-input" id="field-region" type="text" placeholder="e.g., Andalucía, ES" autocomplete="off" />
+        <div class="fp-field">
+          <label class="fp-field-label" for="fp-field-region">Region</label>
+          <input class="fp-field-input" id="fp-field-region" type="text" placeholder="e.g., Andalucía, ES" autocomplete="off" />
         </div>
-
-        <div class="field">
-          <label class="field-label" for="field-cat">Category</label>
-          <select class="cat-select" id="field-cat">
+        <div class="fp-field">
+          <label class="fp-field-label" for="fp-field-cat">Category</label>
+          <select class="fp-field-select" id="fp-field-cat">
             <option>Peak</option>
             <option>Lake</option>
             <option selected>Camp</option>
@@ -536,128 +791,424 @@
             <option>Other</option>
           </select>
         </div>
-
-        <div class="field">
-          <label class="field-label" for="field-lat">Latitude</label>
-          <input class="field-input" id="field-lat" type="number" step="any" placeholder="37.1649" />
+        <div class="fp-field">
+          <label class="fp-field-label" for="fp-field-lat">Latitude</label>
+          <input class="fp-field-input" id="fp-field-lat" type="number" step="any" placeholder="37.1649" />
+        </div>
+        <div class="fp-field">
+          <label class="fp-field-label" for="fp-field-lon">Longitude</label>
+          <input class="fp-field-input" id="fp-field-lon" type="number" step="any" placeholder="-3.5984" />
+        </div>
+        <div class="fp-field">
+          <label class="fp-field-label" for="fp-field-notes">Notes</label>
+          <textarea class="fp-field-input" id="fp-field-notes" placeholder="Access notes, best season, water sources…" rows="3"></textarea>
         </div>
 
-        <div class="field">
-          <label class="field-label" for="field-lon">Longitude</label>
-          <input class="field-input" id="field-lon" type="number" step="any" placeholder="-3.5984" />
+        <div class="fp-edit-actions">
+          <button class="fp-btn fp-btn-primary" id="fp-save-btn" type="button">Save</button>
+          <button class="fp-btn fp-btn-danger" id="fp-delete-btn" type="button" style="display:none;">Delete</button>
+          <button class="fp-btn fp-btn-ghost" id="fp-clear-btn" type="button">Clear</button>
         </div>
 
-        <div class="field">
-          <label class="field-label" for="field-notes">Notes</label>
-          <textarea class="field-input" id="field-notes" placeholder="Access notes, best season, water sources..."></textarea>
-        </div>
-
-        <div class="actions">
-          <button class="btn btn-primary" id="save-loc" type="button">Save</button>
-          <button class="btn btn-danger" id="delete-loc" type="button" style="display:none;">Delete</button>
-          <button class="btn btn-ghost" id="clear-loc" type="button">Clear</button>
-        </div>
-
-        <div id="toast" class="toast-strip" role="status" aria-live="polite"></div>
+        <div id="fp-toast" class="fp-toast" role="status" aria-live="polite" style="display:none;"></div>
       </aside>
     </div>
   </div>
 
+  <!-- ══════════════════════════════════════════════════════════════════════
+       Mockup script — interactivity only, not part of the reusable CSS
+       ══════════════════════════════════════════════════════════════════════ -->
   <script>
     (function () {
-      const gridView = document.getElementById('grid-view');
-      const tableView = document.getElementById('table-view');
-      const viewChips = document.querySelectorAll('.view-chip');
-      const saveBtn = document.getElementById('save-loc');
-      const deleteBtn = document.getElementById('delete-loc');
-      const clearBtn = document.getElementById('clear-loc');
-      const toast = document.getElementById('toast');
-      const panelTitle = document.getElementById('panel-title');
-      const catSelect = document.getElementById('field-cat');
-      const locPreview = document.getElementById('loc-preview');
-      const locPreviewEmoji = document.getElementById('loc-preview-emoji');
-      const locBadge = document.getElementById('loc-badge');
+      'use strict';
 
-      let editingId = null;
+      // ─── DOM refs ──────────────────────────────────────────────
+      var gridView = document.getElementById('fp-grid-view');
+      var gridEl = gridView.querySelector('.fp-grid');
+      var tableView = document.getElementById('fp-table-view');
+      var tableBody = document.getElementById('fp-table-body');
+      var emptyState = document.getElementById('fp-empty-state');
+      var toolbarFilter = document.getElementById('fp-toolbar-filter');
+      var viewChips = document.querySelectorAll('.fp-view-chip');
+      var catChips = document.querySelectorAll('.fp-chip');
+      var searchInput = document.querySelector('.fp-search-input');
 
-      const CAT_MAP = {
-        Peak: '⛰️', Lake: '🌊', Camp: '⛺', Trail: '🥾',
-        Beach: '🏖️', Viewpoint: '🔭', Desert: '🏜️', Other: '📍'
+      var saveBtn = document.getElementById('fp-save-btn');
+      var deleteBtn = document.getElementById('fp-delete-btn');
+      var clearBtn = document.getElementById('fp-clear-btn');
+      var toast = document.getElementById('fp-toast');
+      var panelTitle = document.getElementById('fp-edit-title-el');
+      var catSelect = document.getElementById('fp-field-cat');
+      var locPreviewEmoji = document.getElementById('fp-loc-preview-emoji');
+      var locBadge = document.getElementById('fp-loc-badge');
+      var geoInput = document.getElementById('fp-geo-input');
+      var geoAddBtn = document.getElementById('fp-geo-add-btn');
+      var emptyAddBtn = document.getElementById('fp-empty-add-btn');
+
+      var countSaved = document.getElementById('fp-count-saved');
+      var countNearest = document.getElementById('fp-count-nearest');
+      var countCats = document.getElementById('fp-count-cats');
+
+      var editingId = null;
+      var locations = []; // array of location objects
+
+      var CAT_EMOJI = {
+        Peak: '\u26F0\uFE0F', Lake: '\uD83C\uDF0A', Camp: '\u26FA',
+        Trail: '\uD83E\uDD75', Beach: '\uD83C\uDFD6\uFE0F',
+        Viewpoint: '\uD83D\uDD2D', Desert: '\uD83C\uDFDC\uFE0F', Other: '\uD83D\uDCCD'
       };
 
+      var CAT_COLORS = {
+        Peak: '#3b82f6', Lake: '#06b6d4', Camp: '#10b981',
+        Trail: '#f59e0b', Beach: '#a78bfa', Viewpoint: '#ef4444', Desert: '#eab308', Other: '#64748b'
+      };
+
+      var SAMPLE_IMAGES = [
+        'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
+        'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=600&h=400&fit=crop',
+        'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop',
+        'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop',
+        'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=600&h=400&fit=crop',
+        'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop'
+      ];
+
+      var SAMPLE_REGIONS = [
+        'Andaluc\u00EDa, ES', 'Catalonia, ES', 'Madrid, ES',
+        'Galicia, ES', 'Menorca, ES', 'C\u00E1diz, ES'
+      ];
+
+      var FULL_CATEGORIES = ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'];
+
+      // ─── Helpers ───────────────────────────────────────────────
       function showToast(msg) {
         toast.textContent = msg;
         toast.style.display = 'block';
-        setTimeout(() => { toast.style.display = 'none'; }, 2200);
+        setTimeout(function () { toast.style.display = 'none'; }, 2200);
       }
 
       function updatePreview() {
-        const cat = catSelect.value;
-        const emoji = CAT_MAP[cat] || '📍';
-        locPreviewEmoji.textContent = emoji;
+        var cat = catSelect.value;
+        locPreviewEmoji.textContent = CAT_EMOJI[cat] || '\uD83D\uDCCD';
         locBadge.textContent = cat;
       }
 
-      viewChips.forEach(chip => {
-        chip.addEventListener('click', () => {
-          viewChips.forEach(c => c.classList.remove('active'));
+      function updateHeroStats() {
+        countSaved.textContent = locations.length;
+        var cats = {};
+        locations.forEach(function (l) { cats[l.category] = true; });
+        countCats.textContent = Object.keys(cats).length;
+        var nearest = null;
+        locations.forEach(function (l) {
+          if (l.dist != null && (nearest === null || l.dist < nearest)) nearest = l.dist;
+        });
+        countNearest.textContent = nearest !== null ? nearest + ' km' : '\u2014';
+      }
+
+      function toggleEmptyState() {
+        var hasLocations = locations.length > 0;
+        emptyState.style.display = hasLocations ? 'none' : 'flex';
+        gridView.style.display = hasLocations ? 'block' : 'none';
+        tableView.style.display = 'none'; // default to grid
+        toolbarFilter.style.display = hasLocations ? 'flex' : 'none';
+        catChips[0].textContent = 'All (' + locations.length + ')';
+
+        // Reset view chips to grid
+        viewChips.forEach(function (c) {
+          c.classList.remove('active');
+          c.setAttribute('aria-pressed', 'false');
+        });
+        viewChips[0].classList.add('active');
+        viewChips[0].setAttribute('aria-pressed', 'true');
+      }
+
+      function renderGrid() {
+        var html = '';
+        locations.forEach(function (loc, idx) {
+          var img = loc.imgUrl || SAMPLE_IMAGES[idx % SAMPLE_IMAGES.length];
+          var cat = loc.category || 'Other';
+          var emoji = CAT_EMOJI[cat] || '\uD83D\uDCCD';
+          var distText = loc.dist != null ? '\uD83D\uDCCD ' + loc.dist + ' km' : '';
+          var notes = loc.notes || '';
+
+          html += '<article class="fp-card" tabindex="0" role="button" data-idx="' + idx + '" aria-label="Edit ' + _esc(loc.name) + '">' +
+            '<div class="fp-card-img" style="background-image:url(' + _esc(img) + ');">' +
+              '<span class="fp-card-badge fp-card-badge--cat">' + emoji + ' ' + _esc(cat) + '</span>' +
+              (distText ? '<span class="fp-card-badge fp-card-badge--dist">' + distText + '</span>' : '') +
+            '</div>' +
+            '<div class="fp-card-body">' +
+              '<div class="fp-card-name">' + _esc(loc.name) + '</div>' +
+              '<div class="fp-card-region">' + _esc(loc.region || '') + '</div>' +
+              (notes ? '<p class="fp-card-notes">' + _esc(notes) + '</p>' : '') +
+            '</div>' +
+            '<footer class="fp-card-footer">' +
+              '<div class="fp-card-actions">' +
+                '<button class="fp-ico-btn map-btn" aria-label="Open map" type="button">\uD83D\uDDFA\uFE0F</button>' +
+                '<button class="fp-ico-btn danger del-btn" aria-label="Delete location" type="button">\u2715</button>' +
+              '</div>' +
+            '</footer>' +
+          '</article>';
+        });
+        gridEl.innerHTML = html;
+        wireCardEvents();
+      }
+
+      function renderTable() {
+        var html = '';
+        locations.forEach(function (loc, idx) {
+          var img = loc.imgUrl || SAMPLE_IMAGES[idx % SAMPLE_IMAGES.length];
+          var cat = loc.category || 'Other';
+          var emoji = CAT_EMOJI[cat] || '\uD83D\uDCCD';
+          var distText = loc.dist != null ? loc.dist + ' km' : '\u2014';
+          var meta = loc.notes ? loc.notes.substring(0, 40) : '';
+
+          html += '<tr data-table-idx="' + idx + '">' +
+            '<td><div class="fp-table-grip" aria-label="Drag to reorder">\u223E\u223E</div></td>' +
+            '<td><div class="fp-table-cell"><span class="fp-table-thumb" style="background-image:url(' + _esc(img) + ')"></span>' +
+              '<div><div class="fp-table-name">' + _esc(loc.name) + '</div>' +
+              (meta ? '<div class="fp-table-meta">' + _esc(meta) + '</div>' : '') +
+            '</div></div></td>' +
+            '<td class="fp-table-cat">' + emoji + ' ' + _esc(cat) + '</td>' +
+            '<td class="fp-table-cat">' + _esc(loc.region || '') + '</td>' +
+            '<td class="fp-table-dist">' + distText + '</td>' +
+            '<td><div class="fp-card-actions">' +
+              '<button class="fp-ico-btn map-btn" aria-label="Open map" type="button">\uD83D\uDDFA\uFE0F</button>' +
+              '<button class="fp-ico-btn danger del-btn" aria-label="Delete" type="button">\u2715</button>' +
+            '</div></td></tr>';
+        });
+        tableBody.innerHTML = html;
+      }
+
+      function _esc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function renderAll() {
+        renderGrid();
+        renderTable();
+        updateHeroStats();
+        toggleEmptyState();
+      }
+
+      function openEditForIndex(idx) {
+        var loc = locations[idx];
+        if (!loc) return;
+        editingId = loc.id;
+        panelTitle.textContent = 'Edit: ' + loc.name;
+        document.getElementById('fp-field-name').value = loc.name;
+        document.getElementById('fp-field-region').value = loc.region || '';
+        document.getElementById('fp-field-notes').value = loc.notes || '';
+        document.getElementById('fp-field-lat').value = loc.lat || '';
+        document.getElementById('fp-field-lon').value = loc.lon || '';
+        catSelect.value = loc.category || 'Other';
+        deleteBtn.style.display = '';
+        updatePreview();
+        document.getElementById('fp-edit-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function wireCardEvents() {
+        document.querySelectorAll('.fp-card').forEach(function (card) {
+          card.addEventListener('click', function () {
+            openEditForIndex(parseInt(card.getAttribute('data-idx')));
+          });
+        });
+
+        // Table row click -> edit panel
+        document.querySelectorAll('.fp-table tbody tr').forEach(function (row) {
+          row.addEventListener('click', function () {
+            openEditForIndex(parseInt(row.getAttribute('data-table-idx')));
+          });
+        });
+
+        // Map buttons
+        document.querySelectorAll('.fp-card .map-btn, .fp-table .map-btn').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var card = this.closest('.fp-card, tr');
+            var idx = card ? parseInt(card.getAttribute('data-idx') || card.getAttribute('data-table-idx') || '0') : 0;
+            var loc = locations[idx];
+            showToast('\uD83D\uDDFA\uFE0F Opening ' + (loc ? loc.name : 'location') + ' on map\u2026');
+          });
+        });
+
+        // Delete buttons
+        document.querySelectorAll('.fp-card .del-btn, .fp-table .del-btn').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var card = this.closest('.fp-card, tr');
+            var idx = card ? parseInt(card.getAttribute('data-idx') || card.getAttribute('data-table-idx') || '0') : 0;
+            locations.splice(idx, 1);
+            renderAll();
+            showToast('\u2715 Location removed');
+          });
+        });
+      }
+
+      // ─── Geo-add: simulate reverse geocode lookup ──────────────
+      function handleGeoAdd() {
+        var query = geoInput.value.trim();
+        if (!query) { showToast('Please type a place name to search.'); return; }
+
+        var category = 'Other';
+        var lc = query.toLowerCase();
+        if (lc.indexOf('peak') > -1 || lc.indexOf('mountain') > -1 || lc.indexOf('nevada') > -1) category = 'Peak';
+        else if (lc.indexOf('lake') > -1 || lc.indexOf('river') > -1) category = 'Lake';
+        else if (lc.indexOf('camp') > -1 || lc.indexOf('canyon') > -1) category = 'Camp';
+        else if (lc.indexOf('trail') > -1 || lc.indexOf('path') > -1 || lc.indexOf('camino') > -1) category = 'Trail';
+        else if (lc.indexOf('beach') > -1 || lc.indexOf('cala') > -1 || lc.indexOf('cove') > -1) category = 'Beach';
+        else if (lc.indexOf('view') > -1 || lc.indexOf('mirador') > -1) category = 'Viewpoint';
+
+        var region = 'Unknown Region';
+        if (lc.indexOf('spain') > -1) region = 'Spain';
+        else if (lc.indexOf('usa') > -1 || lc.indexOf('states') > -1 || lc.indexOf('california') > -1) region = 'USA';
+        else if (lc.indexOf('nepal') > -1) region = 'Nepal';
+        else if (lc.indexOf('peru') > -1) region = 'Peru';
+
+        var newLoc = {
+          id: 'fav-' + Date.now(),
+          name: query,
+          region: region,
+          category: category,
+          lat: parseFloat((Math.random() * 180 - 90).toFixed(4)),
+          lon: parseFloat((Math.random() * 360 - 180).toFixed(4)),
+          dist: Math.round(Math.random() * 500),
+          notes: 'Added via reverse geocode lookup from\u2026 ' + query,
+          imgUrl: SAMPLE_IMAGES[locations.length % SAMPLE_IMAGES.length]
+        };
+
+        locations.push(newLoc);
+        geoInput.value = '';
+        showToast('\u2705 Added ' + newLoc.name);
+        renderAll();
+      }
+
+      // ─── View toggle ───────────────────────────────────────────
+      viewChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          viewChips.forEach(function (c) {
+            c.classList.remove('active');
+            c.setAttribute('aria-pressed', 'false');
+          });
           chip.classList.add('active');
-          const view = chip.getAttribute('data-view');
-          if (view === 'grid') {
-            gridView.style.display = 'block';
-            tableView.style.display = 'none';
-          } else {
-            gridView.style.display = 'none';
-            tableView.style.display = 'block';
-          }
+          chip.setAttribute('aria-pressed', 'true');
+          var view = chip.getAttribute('data-view');
+          gridView.style.display = view === 'grid' ? 'block' : 'none';
+          tableView.style.display = view === 'table' ? 'table' : 'none';
         });
       });
 
+      // ─── Category chips ────────────────────────────────────────
+      catChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          catChips.forEach(function (c) { c.classList.remove('active'); });
+          chip.classList.add('active');
+          filterCards();
+        });
+      });
+
+      function filterCards() {
+        var activeCat = document.querySelector('.fp-chip.active');
+        if (!activeCat) return;
+        var cat = activeCat.textContent.replace(/\(\d+\)/, '').trim();
+        var query = (searchInput.value || '').toLowerCase().trim();
+
+        document.querySelectorAll('.fp-card').forEach(function (card) {
+          var idx = parseInt(card.getAttribute('data-idx'));
+          var loc = locations[idx];
+          if (!loc) { card.style.display = 'none'; return; }
+          var matchesCat = cat === 'All' || loc.category === cat;
+          var matchesSearch = !query ||
+            loc.name.toLowerCase().includes(query) ||
+            (loc.region || '').toLowerCase().includes(query);
+          card.style.display = (matchesCat && matchesSearch) ? '' : 'none';
+        });
+      }
+
+      // ─── Sort ────────────────────────────────────────────────
+      var sortSelect = document.querySelector('.fp-sort-select');
+      sortSelect.addEventListener('change', function () {
+        var val = sortSelect.value;
+        var sorted = [].concat(locations);
+        if (val.indexOf('A–Z') > -1 || val.indexOf('A-Z') > -1) {
+          sorted.sort(function (a, b) { return a.name.localeCompare(b.name); });
+        } else if (val.indexOf('Nearby') > -1) {
+          sorted.sort(function (a, b) { return (a.dist || 999) - (b.dist || 999); });
+        } else if (val.indexOf('Recent') > -1) {
+          sorted.sort(function (a, b) { return b.id.localeCompare(a.id); });
+        }
+        locations = sorted;
+        renderAll();
+      });
+
+      searchInput.addEventListener('input', filterCards);
       catSelect.addEventListener('change', updatePreview);
 
-      saveBtn.addEventListener('click', () => {
-        const name = document.getElementById('field-name').value.trim();
-        if (!name) {
-          showToast('Name is required.');
-          return;
+      // ─── Geo-add ───────────────────────────────────────────────
+      geoAddBtn.addEventListener('click', handleGeoAdd);
+      geoInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') handleGeoAdd();
+      });
+      emptyAddBtn.addEventListener('click', function () {
+        geoInput.focus();
+      });
+
+      // ─── Save ──────────────────────────────────────────────────
+      saveBtn.addEventListener('click', function () {
+        var name = document.getElementById('fp-field-name').value.trim();
+        if (!name) { showToast('Please enter a name.'); return; }
+        if (!editingId) { showToast('Select a location or add one via the lookup above.'); return; }
+
+        var found = false;
+        locations.forEach(function (loc) {
+          if (loc.id === editingId) {
+            loc.name = name;
+            loc.region = document.getElementById('fp-field-region').value.trim();
+            loc.category = catSelect.value;
+            loc.lat = parseFloat(document.getElementById('fp-field-lat').value) || loc.lat;
+            loc.lon = parseFloat(document.getElementById('fp-field-lon').value) || loc.lon;
+            loc.notes = document.getElementById('fp-field-notes').value.trim();
+            found = true;
+          }
+        });
+        if (found) {
+          showToast('Location updated.');
+          renderAll();
+        } else {
+          showToast('Location not found.');
         }
-        const payload = {
-          id: editingId || 'fav-' + Date.now(),
-          name,
-          region: document.getElementById('field-region').value.trim(),
-          category: catSelect.value,
-          lat: parseFloat(document.getElementById('field-lat').value) || 0,
-          lon: parseFloat(document.getElementById('field-lon').value) || 0,
-          notes: document.getElementById('field-notes').value.trim(),
-          dist: 142
-        };
-        console.log('[mockup] save location', payload);
-        showToast(editingId ? 'Location updated.' : 'Location saved.');
         editingId = null;
         deleteBtn.style.display = 'none';
         panelTitle.textContent = 'Add Location';
       });
 
-      deleteBtn.addEventListener('click', () => {
-        console.log('[mockup] delete', editingId);
+      deleteBtn.addEventListener('click', function () {
+        if (!editingId) return;
+        for (var i = 0; i < locations.length; i++) {
+          if (locations[i].id === editingId) {
+            locations.splice(i, 1);
+            break;
+          }
+        }
         showToast('Location removed.');
         editingId = null;
         deleteBtn.style.display = 'none';
         panelTitle.textContent = 'Add Location';
+        renderAll();
       });
 
-      clearBtn.addEventListener('click', () => {
-        document.getElementById('field-name').value = '';
-        document.getElementById('field-region').value = '';
-        document.getElementById('field-lat').value = '';
-        document.getElementById('field-lon').value = '';
-        document.getElementById('field-notes').value = '';
+      clearBtn.addEventListener('click', function () {
+        ['fp-field-name', 'fp-field-region', 'fp-field-lat', 'fp-field-lon', 'fp-field-notes']
+          .forEach(function (id) { document.getElementById(id).value = ''; });
         catSelect.value = 'Camp';
         editingId = null;
         deleteBtn.style.display = 'none';
         panelTitle.textContent = 'Add Location';
         updatePreview();
       });
+
+      // ─── Init ──────────────────────────────────────────────────
+      updatePreview();
+      renderAll();
     })();
   </script>
 </body>
