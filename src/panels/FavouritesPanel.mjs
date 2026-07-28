@@ -300,7 +300,7 @@
       // ── Full view ──────────────────────────────────────────────
       '.fav-v2-full{padding:24px}' +
       '.fav-v2-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:16px;flex-wrap:wrap}' +
-      '.fav-v2-hero{background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(16,185,129,0.05));border:1px solid rgba(6,182,212,0.18);border-radius:var(--radius-lg,12px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}' +
+      '.fav-v2-hero{background:linear-gradient(135deg,rgba(6,182,212,0.08),rgba(16,185,129,0.05));border:1px solid rgba(6,182,212,0.18);border-radius:var(--radius-lg,16px);padding:12px 16px;display:flex;align-items:center;gap:16px;flex:1;min-width:260px}' +
       '.fav-v2-hero-ico{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,rgba(6,182,212,0.20),rgba(16,185,129,0.12));display:grid;place-items:center;font-size:24px;flex-shrink:0;box-shadow:0 0 24px rgba(6,182,212,0.15)}' +
       '.fav-v2-hero-body{flex:1;min-width:0}' +
       '.fav-v2-hero-title{font-family:\'Outfit\',sans-serif;font-weight:800;font-size:16px;margin-bottom:6px;color:var(--text-primary,#f8fafc)}' +
@@ -311,7 +311,13 @@
       '.fav-v2-view-chip:hover{color:var(--text-primary,#f8fafc)}' +
       '.fav-v2-view-chip.active{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35);box-shadow:inset 0 0 0 1px rgba(6,182,212,0.20)}' +
 
-      // ── Toolbar (search + sort + add) ─────────────────────────
+      // ── Geo-bar (location lookup + add) ─────────────────────────
+      '.fav-v2-geo-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:nowrap;background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);border-radius:var(--radius-sm,8px);padding:8px}' +
+      '.fav-v2-geo-input{flex:1;min-width:0;padding:10px 12px 10px 36px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;transition:border-color .15s ease,box-shadow .15s ease;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2394a3b8\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Ccircle cx=\'12\' cy=\'12\' r=\'10\'/%3E%3Ccircle cx=\'12\' cy=\'12\' r=\'3\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 10px center}' +
+      '.fav-v2-geo-input:focus{border-color:rgba(6,182,212,0.55);box-shadow:0 0 0 3px rgba(6,182,212,0.12)}' +
+      '.fav-v2-geo-input::placeholder{color:var(--text-tertiary,#64748b)}' +
+
+      // ── Toolbar (search + sort) ─────────────────────────────────
       '.fav-v2-toolbar{display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:wrap}' +
       '.fav-v2-search-wrap{position:relative;flex:1;min-width:120px}' +
       '.fav-v2-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)}' +
@@ -320,8 +326,6 @@
       '.fav-v2-search-input::placeholder{color:var(--text-tertiary,#64748b)}' +
       '.fav-v2-sort-select{height:36px;padding:0 12px;border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font-weight:700;font-size:11px;cursor:pointer;font-family:inherit;outline:none;transition:border-color .15s ease,color .15s ease}' +
       '.fav-v2-sort-select:hover{color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.20)}' +
-      '.fav-v2-add-btn{height:44px;padding:0 14px;border-radius:var(--radius-sm,8px);background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(6,182,212,0.08));border:1px solid rgba(6,182,212,0.40);color:var(--accent,#06b6d4);font-weight:800;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:transform .15s ease,box-shadow .15s ease;font-family:inherit;flex-shrink:0}' +
-      '.fav-v2-add-btn:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(6,182,212,0.18)}' +
 
       // ── Category chips ──────────────────────────────────────────
       '.fav-v2-cat-chips{display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}' +
@@ -352,19 +356,18 @@
       '.fav-v2-card-item .panel-card-badge--cat{left:34px}' +
 
       // ── Layout modes ─────────────────────────────────────────────
-      '.fav-v2-layout-condensed .fav-v2-title-row{flex-direction:column;align-items:flex-start;gap:10px}' +
+      '.fav-v2-layout-condensed .fav-v2-header{flex-direction:column;align-items:flex-start;gap:10px}' +
       '.fav-v2-layout-condensed .fav-v2-hero{min-width:0;width:100%}' +
       '.fav-v2-layout-condensed .fav-v2-hero-home{display:none}' +
       '.fav-v2-layout-condensed .fav-v2-grid{grid-template-columns:1fr}' +
       '.fav-v2-layout-condensed .fav-v2-table-wrap{display:none}' +
 
-      '.fav-v2-layout-inspector .fav-v2-title-row{flex-direction:column;align-items:flex-start;gap:10px}' +
+      '.fav-v2-layout-inspector .fav-v2-header{flex-direction:column;align-items:flex-start;gap:10px}' +
       '.fav-v2-layout-inspector .fav-v2-hero{min-width:0;width:100%}' +
       '.fav-v2-layout-inspector .fav-v2-hero-home{display:none}' +
       '.fav-v2-layout-inspector .fav-v2-grid{grid-template-columns:1fr}' +
       '.fav-v2-layout-inspector .fav-v2-table-wrap{display:none}' +
 
-      '.fav-v2-layout-full .fav-v2-title-row{flex-direction:row;align-items:flex-end;justify-content:space-between}' +
       '.fav-v2-layout-full .fav-v2-hero{min-width:260px}' +
       '.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(3,1fr)}' +
       '@media(max-width:1100px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}' +
@@ -681,36 +684,21 @@
     var home = _readHomeLocation();
     var catCount = _countCategories(places);
 
-    var titleRow = '<div class="fav-v2-title-row">' +
-      '<div>' +
-        '<div class="fav-v2-title">Saved Favourites</div>' +
-        '<div class="fav-v2-sub">📍 ' + _esc(home.name) + ' · ' + total + ' saved locations</div>' +
-      '</div>' +
-      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+    var html = '<div class="fav-v2-full">' +
+      // ── Header: hero banner + view toggle ──────────────────────
+      '<div class="fav-v2-header">' +
         _buildHero(places) +
         '<div class="fav-v2-view-toggle" role="group" aria-label="View mode">' +
           '<button class="fav-v2-view-chip' + (viewMode === 'grid' ? ' active' : '') + '" data-view="grid" type="button">▦ Grid</button>' +
           '<button class="fav-v2-view-chip' + (viewMode === 'table' ? ' active' : '') + '" data-view="table" type="button">☰ Table</button>' +
         '</div>' +
       '</div>' +
-    '</div>';
 
-    var html = '<div class="fav-v2-full">' +
-      titleRow +
+      // ── Geo-bar (location lookup + add) ────────────────────────
+      _buildGeoBar() +
 
-      // ── Toolbar (search + sort + add) ─────────────────────────
-      '<div class="fav-v2-toolbar">' +
-        '<div class="fav-v2-search-wrap">' +
-          '<span class="fav-v2-search-ico" aria-hidden="true">🔍</span>' +
-          '<input class="fav-v2-search-input" type="text" id="fav-panel-search" placeholder="Search saved locations…" aria-label="Search saved locations">' +
-        '</div>' +
-        '<select class="fav-v2-sort-select" id="fav-sort-select" aria-label="Sort order">' +
-          '<option value="az"' + (sortOrder === 'az' ? ' selected' : '') + '>🔤 A-Z</option>' +
-          '<option value="nearby"' + (sortOrder === 'nearby' ? ' selected' : '') + '>📍 Nearby</option>' +
-          '<option value="recent"' + (sortOrder === 'recent' ? ' selected' : '') + '>🆕 Recent</option>' +
-        '</select>' +
-        '<button class="fav-v2-add-btn" id="fav-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' +
-      '</div>' +
+      // ── Toolbar (search + sort) ──────────────────────────────
+      _buildToolbar(sortOrder, places) +
 
       // ── Category chips ─────────────────────────────────────────
       _buildCatChips(places, 'All') +
@@ -750,7 +738,9 @@
         _buildCondensedView(sorted, sorted.length) +
       '</div>' +
       '<div class="sheet-full-only">' +
-        _buildFullView(sorted) +
+        '<div class="fav-v2-main">' +
+          _buildFullView(sorted) +
+        '</div>' +
       '</div>' +
     '</div>';
   }
@@ -952,11 +942,18 @@
       slotEl._onResize = onResize;
     }
 
-    // ── Add button ───────────────────────────────────────────────────
-    var addBtn = slotEl.querySelector('#fav-add-btn');
-    if (addBtn) {
-      addBtn.addEventListener('click', function () {
-        _openEditPanel(slotEl, props, true, null);
+    // ── Geo-bar add button ───────────────────────────────────────────
+    var geoInput = slotEl.querySelector('#fav-geo-input');
+    var geoAddBtn = slotEl.querySelector('#fav-geo-add-btn');
+    if (geoAddBtn && geoInput) {
+      function handleGeoAdd() {
+        var query = geoInput.value.trim();
+        _openEditPanel(slotEl, props, true, query ? { name: query } : null);
+        geoInput.value = '';
+      }
+      geoAddBtn.addEventListener('click', handleGeoAdd);
+      geoInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') handleGeoAdd();
       });
     }
 
