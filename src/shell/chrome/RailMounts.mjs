@@ -332,6 +332,16 @@ function globalMountRail(container) {
     const isDeployed = mode === 'deployed';
     const defaultTab = isDeployed ? DEFAULT_ACTIVE_TAB : tabList[0].id;
 
+    // Tabs that use gray-only badges (stay gray even when selected).
+    // These show informational counts without the cyan selected-state accent.
+    var _GRAY_BADGE_TABS = ['discovery', 'gear-optimizer', 'crew', 'stats', 'gear', 'gear-closet'];
+
+    function _badgeClass(tabId) {
+      return _GRAY_BADGE_TABS.indexOf(tabId) !== -1
+        ? 'rail-badge rail-badge--gray'
+        : 'rail-badge';
+    }
+
     const tabsHtml = tabList.map((tab) => {
       // Visual divider rendered BEFORE tabs marked with separator:true.
       // role="separator" + aria-hidden (decorative — the tablist's own
@@ -352,7 +362,7 @@ function globalMountRail(container) {
       >
         <span aria-hidden="true">${tab.icon}</span>
         <span class="rail-tab-label">${tab.label}</span>
-        <span class="rail-badge" data-badge-for="${tab.id}" style="display:none">0</span>
+        <span class="${_badgeClass(tab.id)}" data-badge-for="${tab.id}" style="display:none">0</span>
       </button>
     </li>
   `;
@@ -400,11 +410,15 @@ function globalMountRail(container) {
         }).join('');
         // Build scrollable middle (5 content tabs)
         scrollHtml = DEPLOYED_TABS.map(function (tab) {
+          var badgeCls = 'rail-badge';
+          if (typeof _badgeClass === 'function') {
+            badgeCls = _badgeClass(tab.id);
+          }
           return `<li role="presentation">
             <button type="button" role="tab" class="rail-tab" data-tab="${tab.id}" aria-selected="${tab.id === defaultTab ? 'true' : 'false'}" tabindex="${tab.id === defaultTab ? '0' : '-1'}" title="${tab.label}">
               <span aria-hidden="true">${tab.icon}</span>
               <span class="rail-tab-label">${tab.label}</span>
-              <span class="rail-badge" data-badge-for="${tab.id}" style="display:none">0</span>
+              <span class="${badgeCls}" data-badge-for="${tab.id}" style="display:none">0</span>
             </button>
           </li>`;
         }).join('');
@@ -728,6 +742,73 @@ const BADGE_SOURCES = {
         return Array.isArray(list) ? list.length : 0;
       }
     } catch (_) { /* appDataStore may be unavailable */ }
+    return 0;
+  },
+  'discovery': function () {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getFavourites === 'function') {
+        var favs = window.appDataStore.getFavourites();
+        return Array.isArray(favs) ? favs.length : 0;
+      }
+    } catch (_) { /* appDataStore may be unavailable */ }
+    return 0;
+  },
+  'gear-optimizer': function () {
+    try {
+      if (typeof window !== 'undefined' && window.appDataStore &&
+          typeof window.appDataStore.getGearList === 'function') {
+        var list = window.appDataStore.getGearList();
+        return Array.isArray(list) ? list.length : 0;
+      }
+    } catch (_) { /* appDataStore may be unavailable */ }
+    return 0;
+  },
+  'crew': function () {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var explorers = [];
+        var partners = [];
+        try {
+          var rawExp = window.localStorage.getItem('crew_explorers_list');
+          if (rawExp) { var e = JSON.parse(rawExp); if (Array.isArray(e)) explorers = e; }
+        } catch (_) {}
+        try {
+          var rawPrt = window.localStorage.getItem('crew_partners_list');
+          if (rawPrt) { var p = JSON.parse(rawPrt); if (Array.isArray(p)) partners = p; }
+        } catch (_) {}
+        return explorers.length + partners.length;
+      }
+    } catch (_) { /* localStorage may be unavailable */ }
+    return 0;
+  },
+  'stats': function () {
+    try {
+      if (typeof window !== 'undefined') {
+        // Try AchievementsService first
+        if (window.AchievementsService && typeof window.AchievementsService.list === 'function') {
+          var badges = window.AchievementsService.list();
+          if (Array.isArray(badges)) {
+            var earned = 0;
+            for (var i = 0; i < badges.length; i++) {
+              if (badges[i] && badges[i].earned) earned++;
+            }
+            return earned;
+          }
+        }
+        // Fallback: AchievementRepository
+        if (window.AchievementRepository && typeof window.AchievementRepository.getAll === 'function') {
+          var all = window.AchievementRepository.getAll();
+          if (Array.isArray(all)) {
+            var e = 0;
+            for (var j = 0; j < all.length; j++) {
+              if (all[j] && all[j].earned) e++;
+            }
+            return e;
+          }
+        }
+      }
+    } catch (_) { /* AchievementsService may be unavailable */ }
     return 0;
   },
 };

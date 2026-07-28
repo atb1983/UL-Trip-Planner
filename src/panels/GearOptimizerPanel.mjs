@@ -632,11 +632,22 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
 
   // ═══ Event binding ══════════════════════════════════════════════════════
 
+  function _updateGearBadge() {
+    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
+      var count = 0;
+      if (window.appDataStore && typeof window.appDataStore.getGearList === 'function') {
+        try { var list = window.appDataStore.getGearList(); count = Array.isArray(list) ? list.length : 0; } catch (_) {}
+      }
+      window.globalUpdateSidebarBadge('gear-optimizer', count);
+    }
+  }
+
   function _softRefresh(container, props) {
     if (!container) return;
     var gopRoot = container.querySelector('.gop-root') || container;
     gopRoot.innerHTML = _buildHtml(props);
     _bindEvents(gopRoot, props);
+    _updateGearBadge();
   }
 
   function _toggleCheckbox(key) {
@@ -1480,6 +1491,8 @@ var GEAR_OPTIMIZER_PANEL_ID = 'gear-optimizer';
       slotEl.innerHTML = _buildHtml(props);
       _bindEvents(slotEl, props);
     }
+    // ── Update sidebar badge with gear count (also handled in _softRefresh) ──
+    _updateGearBadge();
     // If cached rules haven't been loaded from the server yet, kick off an async fetch.
     // _fetchRulesFromServer renders a spinner immediately, then soft-refreshes
     // with live data once the RPCs complete.

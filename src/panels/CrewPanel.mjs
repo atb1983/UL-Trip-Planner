@@ -700,11 +700,18 @@
 
   // ═══ Event binding ═════════════════════════════════════════════════════
 
+  function _updateCrewBadge() {
+    if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
+      window.globalUpdateSidebarBadge('crew', _allMembers.length);
+    }
+  }
+
   function _softRefresh() {
     if (!_slotEl || !_slotEl.isConnected) return;
     var root = _slotEl.querySelector('.crew-v2-root') || _slotEl;
     root.innerHTML = _buildHtml(_props);
     _bindEvents(_slotEl, _props);
+    _updateCrewBadge();
   }
 
   function _moveMember(idx, direction) {
@@ -818,6 +825,7 @@
       if (!_allMembers.length) _loadFromLocalWithDefaults();
       slotEl.innerHTML = _buildHtml(props);
       _bindEvents(slotEl, props);
+      _updateCrewBadge();
     });
   }
 

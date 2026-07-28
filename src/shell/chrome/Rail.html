@@ -219,6 +219,14 @@
     color: #67e8f9;
   }
 
+  /* Gray-only badge modifier — used for tabs where the badge should stay
+     gray regardless of selection state (e.g. discovery, crew, pack optimizer,
+     stats/achievements). Overrides the cyan selected-state above. */
+  #shell-rail .rail-badge--gray {
+    background: rgba(255, 255, 255, 0.15) !important;
+    color: var(--text-secondary, #94a3b8) !important;
+  }
+
   /* Inactive but tab-capable — explicit lower contrast so SR-paired
      sighted users see the inactive rail consistently. */
   #shell-rail .rail-tab[aria-selected="false"] {
