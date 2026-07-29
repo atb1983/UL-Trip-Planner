@@ -2358,6 +2358,61 @@ try {
     // Takes a location name string, delegates to reverseGeocode for resolution.
     // Returns { success, name, lat, lon } when found, { success: false } when not.
     if (typeof context.validateLocation !== 'function') {
+
+      // ═════════════════════════════════════════════════════════════════
+      // Wikipedia enrichment helper — shared by both return paths so the
+      // reverse-geocode shortcut and the forward-geocode fallback both
+      // return wikipedia + image fields. Uses the free Wikipedia REST API
+      // (no API key) to fetch a page summary including thumbnail image.
+      // Non-blocking on failure — a missing thumbnail or 404 page just
+      // means `image` stays undefined (client falls back to SAMPLE_IMAGES).
+      // Includes a simple in-memory cache to avoid redundant API calls.
+      // ═════════════════════════════════════════════════════════════════
+      var _wikiCache = {};
+      async function _enrichLocationWithWikipedia(locationName) {
+        // Strip trailing ", XX" country suffix before Wikipedia lookup —
+        // most location names include one ("Miguelturra, ES", "Paris, FR")
+        // but Wikipedia titles don't use country suffixes unless needed
+        // for disambiguation. The regex matches a comma + space + two
+        // uppercase letters at end of string only.
+        var cleanName = String(locationName).replace(/, [A-Z]{2}$/, '');
+        var wikiTitle = encodeURIComponent(cleanName.replace(/ /g, '_'));
+        var wikipedia = 'https://en.wikipedia.org/wiki/' + wikiTitle;
+
+        // Cache hit — skip the REST API call for repeat lookups within a session
+        if (_wikiCache[wikiTitle]) {
+          console.log('[VALOC-SERVER] Wikipedia cache hit for "' + wikiTitle + '"');
+          return _wikiCache[wikiTitle];
+        }
+
+        var image = undefined;
+        var description = undefined;
+        try {
+          var summaryUrl = 'https://en.wikipedia.org/api/rest_v1/page/summary/' + wikiTitle;
+          var summaryRes = await fetch(summaryUrl, {
+            headers: { 'User-Agent': 'TripDialed/1.0 (https://tripdialed.com; contact@tripdialed.com)' }
+          });
+          if (summaryRes.ok) {
+            var summary = await summaryRes.json();
+            if (summary && summary.thumbnail && summary.thumbnail.source) {
+              image = summary.thumbnail.source;
+              console.log('[VALOC-SERVER] Wikipedia thumbnail found for "' + cleanName + '":', image.substring(0, 80) + '...');
+            }
+            if (summary && typeof summary.extract === 'string' && summary.extract.trim()) {
+              description = summary.extract.trim();
+              console.log('[VALOC-SERVER] Wikipedia extract found for "' + cleanName + '":', description.substring(0, 100) + '...');
+            }
+          }
+        } catch (e) {
+          // Non-fatal: thumbnail fetch failed, image stays undefined.
+          // Client falls back to SAMPLE_IMAGES rotation in grid/table cards.
+          console.log('[VALOC-SERVER] Wikipedia thumbnail fetch failed for "' + cleanName + '":', e.message);
+        }
+        var result = { wikipedia: wikipedia, image: image, description: description };
+        _wikiCache[wikiTitle] = result;
+        return result;
+      }
+
       const validateLocation = async (name) => {
         console.log('[VALOC-SERVER] validateLocation RPC called, input:', name);
         if (!name || typeof name !== 'string' || name.trim().length < 1) {
@@ -2379,12 +2434,16 @@ try {
           if (geoResult && geoResult.name && geoResult.name !== 'Unknown location'
               && Number.isFinite(geoResult.lat) && Number.isFinite(geoResult.lon)) {
             console.log('[VALOC-SERVER] resolved to (with coords):', geoResult.name, geoResult.lat, geoResult.lon);
+            var wikiEnrich = await _enrichLocationWithWikipedia(geoResult.name);
             return {
               success: true,
               name: geoResult.name,
               lat: geoResult.lat,
               lon: geoResult.lon,
-              valid: true
+              valid: true,
+              wikipedia: wikiEnrich.wikipedia,
+              image: wikiEnrich.image,
+              description: wikiEnrich.description
             };
           }
           // Forward-geocode via Nominatim (provider.geocode)
@@ -2401,12 +2460,17 @@ try {
                   // for "Ciudad Real"), which is a DIFFERENT location.
                   // Don't silently rename what the user typed. The coords
                   // are the validated output; the name stays as typed.
+                  // Enrich the response with a Wikipedia link and an Unsplash
+                  var wikiEnrich2 = await _enrichLocationWithWikipedia(trimmed);
                   return {
                     success: true,
                     name: trimmed,
                     lat: coords.lat,
                     lon: coords.lon,
-                    valid: true
+                    valid: true,
+                    wikipedia: wikiEnrich2.wikipedia,
+                    image: wikiEnrich2.image,
+                    description: wikiEnrich2.description
                   };
                 }
               }

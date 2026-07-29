@@ -3,7 +3,6 @@
  * =====================================================================================
  * Layout:
  *   Header:   Hero banner (star icon + "Your Favourite Locations" + stats) + View toggle
- *   Geo-bar:  Location lookup input + "Add Location" button (opens edit subpanel)
  *   Toolbar:  Search saved + Sort select + Select All checkbox
  *   Chips:    Category filter pills (horizontal scroll)
  *   Bulk bar: Hidden bulk action bar (shown on checkbox selection)
@@ -115,12 +114,6 @@
   }
   function _setSortOrder(order) {
     try { window.localStorage.setItem('td_fav_sort_order', order); } catch (_) {}
-  }
-  function _getGroupMode() {
-    try { return window.localStorage.getItem('td_fav_group_mode') === 'true'; } catch (_) { return false; }
-  }
-  function _setGroupMode(on) {
-    try { window.localStorage.setItem('td_fav_group_mode', String(on)); } catch (_) {}
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -395,24 +388,20 @@
       // View toggle CSS now lives in _panel-primitives.css (.panel-view-toggle, .panel-view-chip)
       // via window._sharedPanel.buildViewToggle() — see _shared-panel.mjs
 
-      // ── Geo-bar (location lookup + add) ─────────────────────────
-      '.fav-v2-geo-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:nowrap;background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);border-radius:var(--radius-sm,8px);padding:8px}' +
-      '.fav-v2-geo-input{flex:1;min-width:0;padding:10px 12px 10px 36px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;transition:border-color .15s ease,box-shadow .15s ease;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2394a3b8\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Ccircle cx=\'12\' cy=\'12\' r=\'10\'/%3E%3Ccircle cx=\'12\' cy=\'12\' r=\'3\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 10px center}' +
-      '.fav-v2-geo-input:focus{border-color:rgba(6,182,212,0.55);box-shadow:0 0 0 3px rgba(6,182,212,0.12)}' +
-      '.fav-v2-geo-input::placeholder{color:var(--text-tertiary,#64748b)}' +
 
       // ── Toolbar (search + sort) ─────────────────────────────────
       '.fav-v2-toolbar{display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:nowrap}' +
-      '.fav-v2-search-wrap{position:relative;flex:1;min-width:120px}' +
+      '.fav-v2-search-wrap{position:relative;display:flex;align-items:center;flex:1;min-width:120px;height:36px}' +
       '.fav-v2-search-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b)}' +
-      '.fav-v2-search-input{width:100%;padding:10px 12px 10px 34px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:13px;font-family:inherit;outline:none;transition:border-color .15s ease,box-shadow .15s ease;box-sizing:border-box}' +
-      '.fav-v2-search-input:focus{border-color:rgba(6,182,212,0.55);box-shadow:0 0 0 3px rgba(6,182,212,0.12)}' +
-      '.fav-v2-search-input::placeholder{color:var(--text-tertiary,#64748b)}' +
+            // Search input uses canonical .search-input-canonical from _shared-ui.css
+      // (focus ring, placeholder, border, radius — all from the shared class).
+      // Height override keeps it at 36px to match the select-all + sort-seg.
+      '.fav-v2-search-wrap .search-input-canonical{height:36px;padding-top:8px;padding-bottom:8px}' +
       // Sort control CSS now uses .fav-v2-sort-seg / .fav-v2-sort-seg-btn (see below)
 
       // ── Category chips ──────────────────────────────────────────
-      '.fav-v2-cat-chips{display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}' +
-      '.fav-v2-cat-chip{padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap;transition:all .15s ease;font-family:inherit;flex-shrink:0}' +
+      '.fav-v2-cat-chips{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;margin-bottom:16px}' +
+      '.fav-v2-cat-chip{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font-weight:700;font-size:11px;cursor:pointer;white-space:nowrap;transition:all .15s ease;font-family:inherit;flex-shrink:0;width:fit-content}' +
       '.fav-v2-cat-chip.active{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4)}' +
       '.fav-v2-cat-chip:hover:not(.active){background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.25);color:var(--text-primary,#f8fafc)}' +
 
@@ -441,14 +430,14 @@
       '.fav-v2-hero-home-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}' +
       '.fav-v2-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}' +
 
-      // ── Header add button ──────────────────────────────────────
-      '.fav-v2-header-add-btn{flex-shrink:0}' +
+      // ── Hero add button (inside fav-v2-hero, right edge) ──────
+      '.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border-left:1px solid rgba(255,255,255,0.10);padding-left:14px}' +
 
       // ── Toolbar element alignment overrides ────────────────────
       // Override .panel-select-all-wrap (from _panel-primitives.css) to match
       // the mockup's fp-select-all: 36px height, 12px padding, 8px gap.
       // The primitive is 23px tall (padding 4px 8px, gap 5px) — too short for
-      // the toolbar row which uses 36px-tall sort-seg + group-toggle.
+      // the toolbar row which uses 36px-tall sort-seg.
       '.fav-v2-toolbar .panel-select-all-wrap{height:36px;padding:0 12px;gap:8px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);flex-shrink:0}' +
 
       // ── Group headers (grid + table) ───────────────────────────
@@ -465,15 +454,11 @@
       '.fav-v2-full .panel-bulk-bar .panel-bulk-count .n{color:var(--accent,#06b6d4);font-family:\'Outfit\',sans-serif;font-size:14px}' +
 
       // ── Sort segmented control ─────────────────────────────────
-      '.fav-v2-sort-seg{display:inline-flex;align-items:center;gap:2px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);padding:3px;flex-shrink:0}' +
+      '.fav-v2-sort-seg{display:inline-flex;align-items:center;gap:2px;height:36px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);border-radius:var(--radius-sm,8px);padding:3px;flex-shrink:0;box-sizing:border-box}' +
       '.fav-v2-sort-seg-btn{height:28px;padding:0 10px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-weight:800;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s ease;font-family:inherit;white-space:nowrap}' +
       '.fav-v2-sort-seg-btn:hover{color:var(--text-primary,#f8fafc)}' +
       '.fav-v2-sort-seg-btn.active{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35);box-shadow:inset 0 0 0 1px rgba(6,182,212,0.20)}' +
 
-      // ── Group-by toggle ────────────────────────────────────────
-      '.fav-v2-group-toggle{height:36px;padding:0 12px;border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font-weight:800;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s ease;font-family:inherit;white-space:nowrap;flex-shrink:0}' +
-      '.fav-v2-group-toggle:hover{color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,0.20)}' +
-      '.fav-v2-group-toggle.active{background:rgba(6,182,212,0.12);color:var(--accent,#06b6d4);border-color:rgba(6,182,212,0.35)}' +
 
       // ── Card selection checkbox ────────────────────────────────
       '.fav-v2-card-chk{position:absolute;top:10px;left:10px;z-index:5;width:22px;height:22px;border-radius:6px;background:rgba(11,15,25,0.85);border:1px solid rgba(255,255,255,0.25);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:all .15s ease}' +
@@ -503,18 +488,27 @@
       '.fav-v2-edit-form{padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc)}' +
       '.fav-v2-coord-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
       '.fav-v2-loc-preview-validated{border-color:var(--accent-green,#10b981)!important;box-shadow:0 0 0 2px rgba(16,185,129,0.35)!important}' +
+      '.fav-v2-loc-preview-has-img{display:block;text-indent:-9999px}' +
+      '.fav-v2-loc-preview-has-img .panel-loc-badge{text-indent:0}' +
       '.fav-v2-loc-check{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;background:var(--accent-green,#10b981);color:#0b0f19;font-size:16px;font-weight:900;display:none;place-items:center;box-shadow:0 4px 14px rgba(16,185,129,0.45)}' +
       '.fav-v2-loc-preview-validated .fav-v2-loc-check{display:grid}' +
       '.fav-v2-validate-btn{width:100%;margin-bottom:16px}' +
       '.fav-v2-step-2{display:none}' +
       '.fav-v2-step-2.revealed{display:block}' +
       '.fav-v2-form-hint{font-size:11px;color:var(--text-tertiary,#64748b);margin:-6px 0 14px;line-height:1.45}' +
+      '.fav-v2-image-row{display:flex;gap:8px;align-items:stretch}' +
+      '.fav-v2-image-input{flex:1}' +
+      '.fav-v2-image-thumb{width:60px;min-height:44px;border-radius:var(--radius-sm,8px);border:1px solid rgba(255,255,255,0.10);background-color:rgba(255,255,255,0.03);background-size:cover;background-position:center;flex-shrink:0;transition:border-color .15s ease}' +
+      '.fav-v2-image-thumb.has-img{border-color:rgba(6,182,212,0.30);background-color:transparent}' +
 
       // ── Condensed view extras ──────────────────────────────────
       '.fav-v2-condensed-emoji{font-size:24px;margin-bottom:6px}' +
       '.fav-v2-mini-stat .v--accent{color:var(--accent,#06b6d4)}' +
       '.fav-v2-mini-stat .v--warning{color:var(--warning,#f59e0b)}' +
       '.fav-v2-featured-ico{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0}' +
+      '.fav-v2-featured-ico-img{border-color:rgba(6,182,212,0.35);background:transparent}' +
+      '.fav-v2-featured-wiki{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;text-decoration:none;flex-shrink:0;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);transition:all .15s ease;color:var(--text-secondary,#94a3b8)}' +
+      '.fav-v2-featured-wiki:hover{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.30);color:var(--accent,#06b6d4)}' +
       '.fav-v2-featured-body{flex:1;min-width:0}' +
       '.fav-v2-featured-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '.fav-v2-featured-cat{font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -607,20 +601,17 @@
         '<div class="fav-v2-hero-home-label">Home Base</div>' +
         '<b class="fav-v2-hero-home-val">' + _esc(home.name) + '</b>' +
       '</div>' +
+      '<button class="panel-btn panel-btn-primary fav-v2-hero-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' +
     '</div>';
   }
 
-  function _buildGeoBar(viewMode) {
+  // View toggle now renders standalone (geo-bar input removed).
+  function _buildViewToggleRow(viewMode) {
     var S = window._sharedPanel;
-    return '<div class="fav-v2-geo-bar">' +
-      '<input class="fav-v2-geo-input" id="fav-geo-input" type="text" ' +
-        'placeholder="Search for a place to add… (e.g. \'Sierra Nevada, Spain\')" ' +
-        'aria-label="Search for a place to add" autocomplete="off">' +
-      (S ? S.buildViewToggle('▦ Grid', '☰ Table', viewMode || 'grid') : '') +
-    '</div>';
+    return (S ? '<div style="display:flex;gap:8px;margin-bottom:14px;justify-content:flex-end">' + S.buildViewToggle('▦ Grid', '☰ Table', viewMode || 'grid') + '</div>' : '');
   }
 
-  function _buildToolbar(activeSort, groupMode) {
+  function _buildToolbar(activeSort) {
     var html = '<div class="fav-v2-toolbar">' +
       // Select-all
       '<label class="panel-select-all-wrap" for="fav-select-all-cb">' +
@@ -630,7 +621,7 @@
       // Search
       '<div class="fav-v2-search-wrap">' +
         '<span class="fav-v2-search-ico" aria-hidden="true">🔍</span>' +
-        '<input class="fav-v2-search-input" type="text" id="fav-panel-search" placeholder="Search saved locations…" aria-label="Search saved locations">' +
+        '<input class="search-input-canonical" type="text" id="fav-panel-search" placeholder="Search saved locations…" aria-label="Search saved locations">' +
       '</div>' +
       // Sort segmented control
       '<div class="fav-v2-sort-seg" role="group" aria-label="Sort order">' +
@@ -638,10 +629,6 @@
         '<button class="fav-v2-sort-seg-btn' + (activeSort === 'recent' ? ' active' : '') + '" data-sort="recent" type="button" aria-pressed="' + (activeSort === 'recent') + '">🆕 Recent</button>' +
         '<button class="fav-v2-sort-seg-btn' + (activeSort === 'nearby' ? ' active' : '') + '" data-sort="nearby" type="button" aria-pressed="' + (activeSort === 'nearby') + '">📍 Nearby</button>' +
       '</div>' +
-      // Group-by-category toggle
-      '<button class="fav-v2-group-toggle' + (groupMode ? ' active' : '') + '" id="fav-group-toggle" type="button" aria-pressed="' + groupMode + '" title="Group cards by category">' +
-        '<span aria-hidden="true">🗂️</span> Group by category' +
-      '</button>' +
     '</div>';
     return html;
   }
@@ -692,6 +679,7 @@
       '<div class="panel-card-footer">' +
         '<div class="panel-card-actions">' +
           '<button class="panel-icon-btn fav-map-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" aria-label="Open map" type="button">🗺️</button>' +
+          (p.wikipedia ? '<button class="panel-icon-btn fav-wiki-btn" data-url="' + _esc(p.wikipedia) + '" aria-label="Open Wikipedia" type="button" title="Wikipedia: ' + _esc(p.name) + '">📖</button>' : '') +
           '<button class="panel-icon-btn fav-edit-btn" data-id="' + p.id + '" aria-label="Edit" type="button">✎</button>' +
           '<button class="panel-icon-btn danger fav-del-btn" data-id="' + p.id + '" data-name="' + _esc(p.name) + '" aria-label="Delete" type="button">×</button>' +
         '</div>' +
@@ -718,6 +706,7 @@
       '<td>' +
         '<div class="panel-card-actions">' +
           '<button class="panel-icon-btn fav-map-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" aria-label="Open map" type="button">🗺️</button>' +
+          (p.wikipedia ? '<button class="panel-icon-btn fav-wiki-btn" data-url="' + _esc(p.wikipedia) + '" aria-label="Open Wikipedia" type="button" title="Wikipedia: ' + _esc(p.name) + '">📖</button>' : '') +
           '<button class="panel-icon-btn fav-edit-btn" data-id="' + p.id + '" aria-label="Edit" type="button">✎</button>' +
           '<button class="panel-icon-btn danger fav-del-btn" data-id="' + p.id + '" data-name="' + _esc(p.name) + '" aria-label="Delete" type="button">×</button>' +
         '</div>' +
@@ -729,7 +718,7 @@
     return '<div class="panel-empty" id="fav-empty-state">' +
       '<div class="panel-empty-ico">⭐</div>' +
       '<h3 class="panel-empty-title">No favourites saved yet</h3>' +
-      '<p class="panel-empty-desc">Search for a place above to add your first saved location. You can also save trailheads, campsites, and viewpoints from the map.</p>' +
+      '<p class="panel-empty-desc">Click the ＋ Add button above to save your first favourite location.</p>' +
       '<div class="fav-v2-empty-actions">' +
         '<button class="panel-btn panel-btn-primary" id="fav-empty-add-btn" type="button"><span aria-hidden="true">＋</span> Add your first location</button>' +
       '</div>' +
@@ -754,12 +743,17 @@
     var previewEmoji = CAT_EMOJI[catLabel] || '📍';
     var previewGrad = CAT_HERO[catLabel] || CAT_HERO['Other'];
     var alreadyValidated = !isNew && place.lat != null && place.lon != null;
+    var hasImage = (place.image || place.imgUrl) && String(place.image || place.imgUrl || '').indexOf('http') === 0;
+    var imageUrl = hasImage ? (place.image || place.imgUrl) : '';
+    var previewStyle = hasImage
+      ? 'background-image:url(\'' + _escUrl(imageUrl) + '\');background-size:cover;background-position:center'
+      : 'background:' + previewGrad;
 
     return '<div class="fav-v2-edit-form">' +
       '<div class="panel-edit-header" id="fav-edit-title">' + _esc(titleText) + '</div>' +
       '<div class="panel-edit-sub">' + subText + '</div>' +
-      '<div class="panel-loc-preview' + (alreadyValidated ? ' fav-v2-loc-preview-validated' : '') + '" style="background:' + previewGrad + '">' +
-        '<span>' + previewEmoji + '</span>' +
+      '<div class="panel-loc-preview' + (alreadyValidated ? ' fav-v2-loc-preview-validated' : '') + (hasImage ? ' fav-v2-loc-preview-has-img' : '') + '" id="fav-loc-preview" style="' + previewStyle + '">' +
+        '<span>' + (hasImage ? '' : previewEmoji) + '</span>' +
         '<span class="fav-v2-loc-check" aria-hidden="true">✓</span>' +
         '<div class="panel-loc-badge">' + (alreadyValidated ? _esc(catLabel) : 'Unverified') + '</div>' +
       '</div>' +
@@ -787,6 +781,17 @@
         '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-cat">Category</label>' +
           '<select class="panel-field-select" id="fav-field-cat">' + catOptions + '</select>' +
+        '</div>' +
+        '<div class="panel-field">' +
+          '<label class="panel-field-label" for="fav-field-image">Image URL</label>' +
+          '<div class="fav-v2-image-row">' +
+            '<input class="panel-field-input fav-v2-image-input" id="fav-field-image" type="text" placeholder="https://images.unsplash.com/photo-..." value="' + _esc(place.image || place.imgUrl || '') + '" autocomplete="off">' +
+            '<div class="fav-v2-image-thumb' + (hasImage ? ' has-img' : '') + '" id="fav-image-thumb" aria-hidden="true"' + (hasImage ? ' style="background-image:url(\'' + _escUrl(imageUrl) + '\')"' : '') + '></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="panel-field">' +
+          '<label class="panel-field-label" for="fav-field-wikipedia">Wikipedia URL</label>' +
+          '<input class="panel-field-input" id="fav-field-wikipedia" type="text" placeholder="https://en.wikipedia.org/wiki/..." value="' + _esc(place.wikipedia || '') + '" autocomplete="off">' +
         '</div>' +
         '<div class="panel-field">' +
           '<label class="panel-field-label" for="fav-field-notes">Notes</label>' +
@@ -827,12 +832,18 @@
     for (var k = 0; k < Math.min(places.length, 4); k++) {
       var p = places[k];
       var ico = CAT_EMOJI[p.category] || '📍';
+      var fImgSrc = p.image || p.imgUrl || '';
+      var fHasImg = fImgSrc && fImgSrc.indexOf('http') === 0;
+      var fIcoStyle = fHasImg
+        ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"'
+        : '';
       html += '<div class="fav-v2-featured-item fav-v2-card-item" data-fav-idx="' + k + '">' +
-        '<div class="fav-v2-featured-ico">' + ico + '</div>' +
+        '<div class="fav-v2-featured-ico' + (fHasImg ? ' fav-v2-featured-ico-img' : '') + '"' + fIcoStyle + '>' + (fHasImg ? '' : ico) + '</div>' +
         '<div class="fav-v2-featured-body">' +
           '<div class="fav-v2-featured-name">' + _esc(p.name) + '</div>' +
           '<div class="fav-v2-featured-cat">' + _esc(p.category || 'Other') + '</div>' +
         '</div>' +
+        (p.wikipedia ? '<a href="' + _esc(p.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-featured-wiki" aria-label="Wikipedia: ' + _esc(p.name) + '" title="Wikipedia" onclick="event.stopPropagation()">📖</a>' : '') +
         '<div class="fav-v2-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
       '</div>';
     }
@@ -857,25 +868,23 @@
     var catCount = _countCategories(places);
 
     var html = '<div class="fav-v2-full">' +
-      // ── Header: hero banner + Add Location button ─────────────
+      // ── Header: hero banner (Add Location button now inside hero) ──
       '<div class="fav-v2-header">' +
         _buildHero(places) +
-        '<button class="panel-btn panel-btn-primary fav-v2-header-add-btn" id="fav-header-add-btn" type="button"><span aria-hidden="true">＋</span> Add Location</button>' +
       '</div>' +
 
       // ── Geo-bar (location lookup + view toggle) ───────────────
-      _buildGeoBar(viewMode) +
+      _buildViewToggleRow(viewMode) +
 
       // ── Toolbar (select-all + search + sort seg + group toggle) ─
-      _buildToolbar(sortOrder, _getGroupMode()) +
+      _buildToolbar(sortOrder) +
 
       // ── Category chips ─────────────────────────────────────────
       _buildCatChips(places, 'All') +
 
       // ── Grid view ──────────────────────────────────────────────
       '<div id="fav-grid-container" class="fav-v2-grid"' + (viewMode === 'table' ? ' style="display:none"' : '') + '>';
-    if (_getGroupMode()) {
-      // Group cards by category with section headers
+    // Always group cards by category with section headers
       var groups = {};
       var groupOrder = [];
       for (var gi = 0; gi < places.length; gi++) {
@@ -894,11 +903,6 @@
           html += _buildGridCard(gItems[gii], flatIdx++);
         }
       }
-    } else {
-      for (var i = 0; i < places.length; i++) {
-        html += _buildGridCard(places[i], i);
-      }
-    }
     html += '</div>' +
 
       // ── Table view ─────────────────────────────────────────────
@@ -910,8 +914,7 @@
           '<th class="fav-v2-th-dist" scope="col">Distance</th>' +
           '<th class="fav-v2-th-actions" scope="col">Actions</th>' +
         '</tr></thead><tbody>';
-    if (_getGroupMode()) {
-      // Group table rows by category
+    // Always group table rows by category
       var tGroups = {};
       var tGroupOrder = [];
       for (var ti = 0; ti < places.length; ti++) {
@@ -930,11 +933,6 @@
           html += _buildTableRow(tgItems[tri], tFlatIdx++);
         }
       }
-    } else {
-      for (var j = 0; j < places.length; j++) {
-        html += _buildTableRow(places[j], j);
-      }
-    }
     html += '</tbody></table></div>' +
 
       // ── Bulk-action bar (shown when ≥1 selected) ──────────────
@@ -1041,6 +1039,8 @@
         var nameEl = container.querySelector('#fav-field-name');
         var latEl = container.querySelector('#fav-field-lat');
         var lonEl = container.querySelector('#fav-field-lon');
+        var imageEl = container.querySelector('#fav-field-image');
+        var wikipediaEl = container.querySelector('#fav-field-wikipedia');
         var name = nameEl ? String(nameEl.value || '').trim() : '';
         var latVal = latEl ? (latEl.value || '') : '';
         var lonVal = lonEl ? (lonEl.value || '') : '';
@@ -1093,7 +1093,7 @@
         // flag the form validated, reveal step 2, toast. The save handler
         // reads lat/lon via parseFloat on these same inputs (see below),
         // so writing here flows through to the saved place automatically.
-        function _commitValidated(resolvedName, resolvedLat, resolvedLon) {
+        function _commitValidated(resolvedName, resolvedLat, resolvedLon, resolvedImage, resolvedWikipedia, resolvedDescription) {
           // Defense-in-depth: refuse null or non-finite coords. The
           // happy-path numeric guard upstream catches the common case
           // but a future callsite that bypasses it shouldn't be able
@@ -1111,6 +1111,33 @@
           if (lonEl && Number.isFinite(resolvedLon)) {
             var lonN = typeof resolvedLon === 'number' ? resolvedLon : parseFloat(resolvedLon);
             if (!isNaN(lonN)) lonEl.value = lonN.toFixed(4);
+          }
+          if (imageEl && resolvedImage && String(resolvedImage).indexOf('http') === 0) {
+            imageEl.value = String(resolvedImage);
+            // Trigger live preview update on the location preview.
+            // Clear the inline gradient shorthand FIRST, then set the
+            // individual longhands — setting background='' after would
+            // reset backgroundImage/backgroundSize/backgroundPosition.
+            if (locPreview) {
+              locPreview.style.background = '';
+              locPreview.style.backgroundImage = 'url(\'' + _escUrl(String(resolvedImage)) + '\')';
+              locPreview.style.backgroundSize = 'cover';
+              locPreview.style.backgroundPosition = 'center';
+              locPreview.classList.add('fav-v2-loc-preview-has-img');
+            }
+            // Update the inline thumbnail next to the image input too.
+            var thumb = container.querySelector('#fav-image-thumb');
+            if (thumb) {
+              thumb.style.backgroundImage = 'url(\'' + _escUrl(String(resolvedImage)) + '\')';
+              thumb.classList.add('has-img');
+            }
+          }
+          if (wikipediaEl && resolvedWikipedia && String(resolvedWikipedia).indexOf('http') === 0) {
+            wikipediaEl.value = String(resolvedWikipedia);
+          }
+          var notesEl = container.querySelector('#fav-field-notes');
+          if (notesEl && resolvedDescription && typeof resolvedDescription === 'string' && resolvedDescription.trim()) {
+            notesEl.value = resolvedDescription.trim();
           }
           _validated = true;
           if (locPreview) locPreview.classList.add('fav-v2-loc-preview-validated');
@@ -1183,7 +1210,7 @@
               var mergedName = (res.name && (!name || res.name.length >= name.length))
                 ? res.name
                 : name;
-              _commitValidated(mergedName, res.lat, res.lon);
+              _commitValidated(mergedName, res.lat, res.lon, res.image, res.wikipedia, res.description);
               return;
             }
             // RPC returned but no coords (server returns success:false or
@@ -1194,7 +1221,7 @@
               if (typeof globalShowToast === 'function') {
                 globalShowToast('\u26a0\ufe0f Could not geocode "' + name + '" — using typed coordinates.', 'warning');
               }
-              _commitValidated(name, lat, lon);
+              _commitValidated(name, lat, lon, '', '', '');
               return;
             }
             if (typeof globalShowToast === 'function') {
@@ -1214,7 +1241,7 @@
               if (typeof globalShowToast === 'function') {
                 globalShowToast('\u26a0\ufe0f Geocoding service unavailable — using typed coordinates.', 'warning');
               }
-              _commitValidated(name, lat, lon);
+              _commitValidated(name, lat, lon, '', '');
               return;
             }
             if (typeof globalShowToast === 'function') {
@@ -1268,9 +1295,9 @@
             // literal coord echo (server.js:2327, 2332 — the placeholder
             // labels include both shapes when geocoding fails server-side).
             if (friendly && !/^Unknown location$|^\(no-server-geocoder\) /.test(friendly) && friendly !== coordEcho) {
-              _commitValidated(friendly, lat, lon);
+              _commitValidated(friendly, lat, lon, '', '', '');
             } else {
-              _commitValidated(coordEcho, lat, lon);
+              _commitValidated(coordEcho, lat, lon, '', '', '');
               if (typeof globalShowToast === 'function') {
                 globalShowToast('\u2713 Coordinates accepted. Add a friendly name in step 2 if you like.', 'success');
               }
@@ -1280,7 +1307,7 @@
             if (!container.isConnected) { console.warn('[FavouritesPanel][validate] Case 2 catch: guard bailed — container detached'); return; }
             if (_validatedAtClick && !_validated) { console.warn('[FavouritesPanel][validate] Case 2 catch: guard bailed — _validated cleared'); return; }
             console.log('[FavouritesPanel][validate] Case 2 catch: guards passed, committing coord echo');
-            _commitValidated(lat.toFixed(4) + ', ' + lon.toFixed(4), lat, lon);
+            _commitValidated(lat.toFixed(4) + ', ' + lon.toFixed(4), lat, lon, '', '', '');
           });
           return;
         }
@@ -1311,6 +1338,8 @@
           id: (placeObj && placeObj.id) || 'fav-' + Date.now(),
           name: name,
           category: (container.querySelector('#fav-field-cat') || {}).value || 'Other',
+          image: (container.querySelector('#fav-field-image') || {}).value || '',
+          wikipedia: (container.querySelector('#fav-field-wikipedia') || {}).value || '',
           lat: parseFloat((container.querySelector('#fav-field-lat') || {}).value) || 0,
           lon: parseFloat((container.querySelector('#fav-field-lon') || {}).value) || 0,
           notes: (container.querySelector('#fav-field-notes') || {}).value || ''
@@ -1329,7 +1358,7 @@
 
     if (clearBtn) {
       clearBtn.addEventListener('click', function () {
-        ['fav-field-name', 'fav-field-lat', 'fav-field-lon', 'fav-field-notes'].forEach(function (id) {
+        ['fav-field-name', 'fav-field-lat', 'fav-field-lon', 'fav-field-notes', 'fav-field-image', 'fav-field-wikipedia'].forEach(function (id) {
           var el = container.querySelector('#' + id);
           if (el) el.value = '';
         });
@@ -1337,7 +1366,14 @@
         if (catEl) catEl.value = 'Other';
         // Reset validation state
         _validated = false;
-        if (locPreview) locPreview.classList.remove('fav-v2-loc-preview-validated');
+        if (locPreview) {
+          locPreview.classList.remove('fav-v2-loc-preview-validated', 'fav-v2-loc-preview-has-img');
+          locPreview.style.backgroundImage = '';
+          locPreview.style.backgroundSize = '';
+          locPreview.style.backgroundPosition = '';
+        }
+        var thumb = container.querySelector('#fav-image-thumb');
+        if (thumb) { thumb.style.backgroundImage = ''; thumb.classList.remove('has-img'); }
         if (locBadge) locBadge.textContent = 'Unverified';
         if (step2) step2.classList.remove('revealed');
         // Clear also flips the validate button back to enabled + the
@@ -1349,6 +1385,36 @@
         if (validateBtn) {
           validateBtn.disabled = false;
           validateBtn.innerHTML = initialValidateLabel;
+        }
+      });
+    }
+
+    // ── Image URL live preview + thumbnail ──────────────────────────
+    var imageInput = container.querySelector('#fav-field-image');
+    var imageThumb = container.querySelector('#fav-image-thumb');
+    if (imageInput && locPreview) {
+      imageInput.addEventListener('input', function () {
+        var val = (imageInput.value || '').trim();
+        var hasImg = val.indexOf('http') === 0;
+        var catSel = container.querySelector('#fav-field-cat');
+        var cat = (catSel && catSel.value) || 'Other';
+        var emoji = CAT_EMOJI[cat] || '📍';
+        if (hasImg) {
+          locPreview.style.backgroundImage = 'url(\'' + _escUrl(val) + '\')';
+          locPreview.style.backgroundSize = 'cover';
+          locPreview.style.backgroundPosition = 'center';
+          locPreview.classList.add('fav-v2-loc-preview-has-img');
+          var emojiSpan = locPreview.querySelector('span');
+          if (emojiSpan) emojiSpan.textContent = '';
+          if (imageThumb) { imageThumb.style.backgroundImage = 'url(\'' + _escUrl(val) + '\')'; imageThumb.classList.add('has-img'); }
+        } else {
+          locPreview.style.backgroundImage = '';
+          locPreview.style.backgroundSize = '';
+          locPreview.style.backgroundPosition = '';
+          locPreview.classList.remove('fav-v2-loc-preview-has-img');
+          var emojiSpan2 = locPreview.querySelector('span');
+          if (emojiSpan2) emojiSpan2.textContent = emoji;
+          if (imageThumb) { imageThumb.style.backgroundImage = ''; imageThumb.classList.remove('has-img'); }
         }
       });
     }
@@ -1464,23 +1530,10 @@
     }
 
     // ── Add Location button (now in the header) ─────────────────────
-    var geoInput = slotEl.querySelector('#fav-geo-input');
     var headerAddBtn = slotEl.querySelector('#fav-header-add-btn');
     if (headerAddBtn) {
       headerAddBtn.addEventListener('click', function () {
-        var query = geoInput ? geoInput.value.trim() : '';
-        _openEditPanel(slotEl, props, true, query ? { name: query } : null);
-        if (geoInput) geoInput.value = '';
-      });
-    }
-    // Geo-bar input Enter key also triggers add
-    if (geoInput) {
-      geoInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          var query = geoInput.value.trim();
-          _openEditPanel(slotEl, props, true, query ? { name: query } : null);
-          geoInput.value = '';
-        }
+        _openEditPanel(slotEl, props, true, null);
       });
     }
 
@@ -1511,16 +1564,7 @@
     });
 
     // ── Group-by-category toggle ─────────────────────────────────────
-    var groupToggle = slotEl.querySelector('#fav-group-toggle');
-    if (groupToggle) {
-      groupToggle.addEventListener('click', function () {
-        var newMode = !_getGroupMode();
-        _setGroupMode(newMode);
-        groupToggle.classList.toggle('active', newMode);
-        groupToggle.setAttribute('aria-pressed', String(newMode));
-        mount(slotEl, props);
-      });
-    }
+
 
     // ── View toggle (now in the geo-bar) ─────────────────────────────
     var gridContainer = slotEl.querySelector('#fav-grid-container');
@@ -1573,6 +1617,15 @@
           globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
         }
         // Future: window.globalOpenMapView(lat, lon)
+      });
+    });
+
+    // ── Wikipedia buttons ────────────────────────────────────────────
+    slotEl.querySelectorAll('.fav-wiki-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var url = btn.getAttribute('data-url');
+        if (url) window.open(url, '_blank', 'noopener');
       });
     });
 
