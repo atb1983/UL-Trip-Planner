@@ -80,7 +80,7 @@
 /* ── Header actions row (Search · Refresh · Map · view toggle) ─────── */
 .disc-header-actions{display:flex;flex-direction:row;align-items:center;gap:8px;flex-shrink:0;flex-wrap:nowrap}
 /* Overflow button in header — sits at right edge of hero, before actions */
-.disc-header .disc-overflow-wrap{flex-shrink:0;display:flex;align-items:center;align-self:flex-end}
+.disc-header .disc-overflow-wrap{flex-shrink:0;display:flex;align-items:center;margin-left:auto}
 .disc-header .disc-overflow-btn{height:38px}
 /* Reset margins on ALL direct children — catches unknown margin sources */
 .disc-header-actions>*{margin-top:0;margin-bottom:0}
