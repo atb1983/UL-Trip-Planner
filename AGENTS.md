@@ -320,58 +320,120 @@ Benefits: syntax highlighting, CSS linting, clean diffs, no escape-character bug
 The CSS loads before JS, eliminating FOUC. The `_injectCss()` function in `.mjs`
 can be simplified to just call `injectSharedCss()` (if needed) or removed entirely.
 
-### 2. CSS `@scope` — isolate panel rules from the global cascade
+### 2. CSS `@scope` — avoid it; use namespaced class names instead
 
-**DON'T:** Write panel CSS that competes in the global cascade:
-
-```css
-/* Bad — a global button { width: 100% } elsewhere breaks this */
-.fav-v2-cat-chips{display:flex;flex-direction:row}
-.fav-v2-cat-chip{display:inline-flex}
-```
-
-**DO:** Wrap all panel rules in `@scope (.panel-root) { ... }`:
+**DON'T:** Use `@scope (.panel-root) { ... }` — it introduces a cascade layer
+that makes debugging harder and has imperfect browser support:
 
 ```css
-@scope (.your-panel-root) {
-  .fav-v2-cat-chips{display:flex;flex-direction:row}
-  .fav-v2-cat-chip{display:inline-flex;width:fit-content}
+/* Avoid — scope proximity prevents unscoped fallbacks from taking effect */
+@scope (.fav-v2-root) {
+  .fav-v2-toolbar{display:flex;align-items:center;height:36px}
 }
+/* These unscoped fallbacks may NOT override the scoped rules above */
+.fav-v2-toolbar{display:flex;align-items:center;height:36px !important}
 ```
 
-This prevents global selectors from leaking into the panel and panel selectors
-from leaking out. **Browser support:** Chrome 118+, Safari 17.4+, Firefox 128+
-(93%+ coverage by mid-2026). Unsupported browsers drop the entire block — the
-panel will render without panel-specific styles.
+**Why `@scope` is problematic:**
+- **Scope proximity:** In browsers supporting `@scope`, rules inside the scope
+  take priority over unscoped rules of equal specificity, even if the unscoped
+  rules come later in the source order. This makes `!important` fallbacks the
+  only way to override scoped rules — which is a maintenance trap.
+- **Cascade opacity:** When misalignment occurs, it's not obvious whether the
+  scoped rules, the unscoped rules, or some global rule is winning. Developers
+  reach for `!important` instead of understanding the cascade.
+- **Browser coverage:** Requires Chrome 118+, Safari 17.4+, Firefox 128+
+  (93% coverage by mid-2026 — still some gap).
 
-### 3. Form-element margin reset — global in `_preamble.css`
+**DO:** Prefix all panel CSS classes with the panel's namespace. This keeps
+CSS in the normal cascade where specificity rules are predictable:
+
+```css
+/* All selectors naturally scoped via the prefix — no @scope needed */
+.fav-v2-root{font-family:'Inter',...}
+.fav-v2-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
+.fav-v2-cat-chips{display:flex;flex-direction:row}
+.fav-v2-cat-chip{display:inline-flex;width:fit-content}
+.fav-v2-search-wrap .search-input-canonical{height:36px;padding-top:8px;padding-bottom:8px}
+```
+
+This is the approach used by FavouritesPanel (`fav-v2-*`), CrewPanel (`crew-v2-*`),
+DiscoveryPanel (`disc-v2-*`), and GearOptimizerPanel (`go-v2-*`). All panel
+CSS files use naturally namespaced class names without `@scope`.
+
+> **Legacy note:** FavouritesPanel originally used `@scope` (July 2026) but
+> was migrated away after encountering cascade debugging issues where scope
+> proximity prevented unscoped fallbacks from taking effect. The migration
+> was clean: simply unwrapped the `@scope (.fav-v2-root) { }` braces since
+> all selectors were already `fav-v2-*` namespaced.
+
+### 3. Form-element margin reset — diagnostic flow for flex alignment bugs
 
 When flex children seem misaligned despite `display:flex; align-items:center`
 and matching `height`, the cause is almost always **browser user-agent margins**
 on form elements (`<button>`, `<input>`, `<select>`, `<textarea>`, `<label>`).
 
-This was fixed globally in `src/styles/styles/_preamble.css`:
+#### Diagnostic flow (in order):
+
+**Step 1 — `!important` test (does the CSS even take effect?)**
+
+Add `!important` to the suspected property and rebuild. If the issue persists,
+the problem is NOT a cascade/specificity issue — move to Step 2.
 
 ```css
-/* Global form-element margin reset — standard CSS reset pattern */
-button, input, select, textarea, label, form { margin: 0; }
+/* Diagnostic: if this doesn't fix it, CSS cascade is NOT the root cause */
+.toolbar .search-input{height:36px !important;padding-top:8px !important}
 ```
 
-This is a standard CSS reset (included in Normalize / modern-css-reset). It sits
-alongside the existing `* { box-sizing: border-box; }` that was already there.
-All panels benefit — no per-panel fix needed.
+**Step 2 — Remove `@scope` (is scope proximity interfering?)**
 
-**Per-panel belt-and-suspenders** (optional): For specific flex rows, the
-`> *{margin-top:0;margin-bottom:0}` rule is still a good defensive pattern:
+If the panel uses `@scope`, unwrap it. All panel classes should already be
+namespace-prefixed (e.g. `fav-v2-*`), so `@scope` is redundant. If removing
+`@scope` doesn't fix the issue, move to Step 3.
+
+**Step 3 — Check computed styles in DevTools**
+
+Run this in the browser console to see the actual rendered values:
+
+```js
+document.querySelectorAll('.toolbar > *').forEach(function(el) {
+  var cs = getComputedStyle(el);
+  console.log(el.className.substring(0,40),
+    'height:', cs.height,
+    'margin:', cs.marginTop, cs.marginBottom,
+    'boxSizing:', cs.boxSizing);
+});
+```
+
+This surfaces browser-default margins, wrong `box-sizing`, or conflict with
+shared component styles (e.g. `.search-input-canonical` setting `padding: 14px`
+that overrides the panel's `padding-top: 8px`).
+
+#### The fix that works:
+
+Add targeted per-panel form-element margin resets for the specific flex row:
 
 ```css
 .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
+/* Reset margins on ALL direct children — catches unknown margin sources */
 .toolbar > *{margin-top:0;margin-bottom:0}
+/* Reset margins on form elements specifically — user-agent defaults */
+.toolbar button,.toolbar input,.toolbar label{margin:0}
 ```
 
-This catches any non-form-element child that might inherit margin from elsewhere.
-Per-panel form-element resets (`.toolbar button{margin:0}`) are now **redundant**
-and should be removed in favor of the global rule.
+**Why per-panel beats global:** A global `button,input,label{margin:0}` reset
+was added to `_preamble.css`, but it only partially fixed the issue. The
+definitive fix was the per-panel toolbar-specific rules (`.fav-v2-toolbar > *`
+and `.fav-v2-toolbar button,input,label`). Per-panel rules are:
+- **More reliable** — they apply specifically where needed, regardless of
+  loading order or CSS insertion timing
+- **More maintainable** — the fix lives next to the toolbar CSS that needs it
+- **Less risky** — no global side effects on other controls
+
+> **Lesson from FavouritesPanel:** The toolbar alignment bug resisted multiple
+> global fixes. The per-panel targeted margin reset was what actually resolved
+> it. When debugging flex alignment issues, start with the per-panel fix before
+> attempting global resets.
 
 ### 4. Specificity — compound selectors beat shorthand collisions
 
