@@ -210,6 +210,15 @@
     try { window.localStorage.setItem('td_discovery_places', JSON.stringify(places)); } catch (_) {}
   }
 
+  /** Sets saved=true on a place unconditionally (no toggle). */
+  function _markSaved(placeId) {
+    var places = _readPlaces();
+    for (var i = 0; i < places.length; i++) {
+      if (places[i].id === placeId) { places[i].saved = true; break; }
+    }
+    _savePlaces(places);
+  }
+
   function _toggleSavePlace(placeId) {
     var places = _readPlaces();
     for (var i = 0; i < places.length; i++) {
@@ -436,6 +445,7 @@
         _buildHeroBanner(places) +
       '<div class="disc-header-actions">' +
           (hasHome ? '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By</button>' : '') +
+          (hasHome ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-refresh-btn" type="button" title="Refresh discoveries">🔄 Refresh</button>' : '') +
           (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' : '') +
           viewToggleHtml +
         '</div>' +
@@ -684,8 +694,7 @@
       (place.notes ? '<p><strong>Notes:</strong> ' + _esc(place.notes) + '</p>' : '') +
       (place.lat != null && place.lon != null ? '<p><strong>Coordinates:</strong> ' + parseFloat(place.lat).toFixed(4) + ', ' + parseFloat(place.lon).toFixed(4) + '</p>' : '');
 
-    var actionsHtml = '<button class="panel-btn panel-btn-primary" id="disc-detail-edit-btn" type="button">✏️ Edit</button>' +
-      '<button class="panel-btn panel-btn-warning disc-detail-save-btn" id="disc-detail-save-btn" data-id="' + place.id + '" type="button">' + (place.saved ? '★ Saved' : '☆ Save') + '</button>';
+    var actionsHtml = '<button class="panel-btn panel-btn-primary disc-detail-fav-btn" id="disc-detail-fav-btn" data-id="' + place.id + '" type="button">⭐ Save as favourite</button>';
 
     return S.buildDetailLayout({
       classPrefix: CP,
@@ -718,30 +727,66 @@
       var container = document.querySelector('[data-subpanel="disc-detail"] .insp-subpanel-body');
       if (!container) return;
 
-      // Save/Unsave toggle
-      var saveBtn = container.querySelector('#disc-detail-save-btn');
-      if (saveBtn) {
-        saveBtn.addEventListener('click', function () {
-          _toggleSavePlace(place.id);
-          var updated = _readPlaces().find(function (p) { return p.id === place.id; });
-          if (updated) {
-            if (updated.saved) {
-              saveBtn.textContent = '★ Saved';
-              saveBtn.classList.add('panel-btn-warning');
-            } else {
-              saveBtn.textContent = '☆ Save';
-              saveBtn.classList.remove('panel-btn-warning');
+      // Save as favourite → write to td_favourite_places
+      var favBtn = container.querySelector('#disc-detail-fav-btn');
+      if (favBtn) {
+        favBtn.addEventListener('click', function () {
+          // Read existing favourites
+          var favs = [];
+          try {
+            var raw = window.localStorage && window.localStorage.getItem('td_favourite_places');
+            if (raw) favs = JSON.parse(raw);
+          } catch (_) {}
+          if (!Array.isArray(favs)) favs = [];
+
+          // Dedupe: skip if same id already exists
+          var alreadyExists = false;
+          for (var fi = 0; fi < favs.length; fi++) {
+            if (favs[fi].id === place.id) { alreadyExists = true; break; }
+            // Also dedupe by lat/lon proximity
+            if (favs[fi].lat != null && place.lat != null &&
+                Math.abs(favs[fi].lat - place.lat) < 0.001 &&
+                Math.abs(favs[fi].lon - place.lon) < 0.001) {
+              alreadyExists = true;
+              break;
             }
           }
-          if (slotEl && slotEl.isConnected) mount(slotEl, {});
-        });
-      }
 
-      // Edit button → open edit form
-      var editBtn = container.querySelector('#disc-detail-edit-btn');
-      if (editBtn) {
-        editBtn.addEventListener('click', function () {
-          _openEditSubpanel(place, slotEl);
+          if (alreadyExists) {
+            if (typeof globalShowToast === 'function') globalShowToast('ℹ️ Already in your favourites.', 'info');
+            return;
+          }
+
+          // Add to favourites (shape compatible with FavouritesPanel)
+          favs.push({
+            id: place.id,
+            name: place.name,
+            lat: place.lat,
+            lon: place.lon,
+            category: place.category || 'Other',
+            image: place.image || '',
+            description: place.desc || place.description || '',
+            desc: place.desc || place.description || '',
+            region: place.region || '',
+            notes: place.notes || '',
+            saved: true,
+            rating: place.rating || null,
+            wikipedia: place.wikipedia || ''
+          });
+
+          try { window.localStorage.setItem('td_favourite_places', JSON.stringify(favs)); } catch (_) {}
+
+          // Update favourites sidebar badge
+          if (typeof window !== 'undefined' && typeof window.globalUpdateSidebarBadge === 'function') {
+            window.globalUpdateSidebarBadge('favourites', favs.length);
+          }
+
+          // Also mark as saved in the discovery list (set, don't toggle)
+          _markSaved(place.id);
+
+          if (typeof globalShowToast === 'function') globalShowToast('⭐ Saved to favourites!', 'success');
+          try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+          if (slotEl && slotEl.isConnected) mount(slotEl, {});
         });
       }
     }, 100);
@@ -979,7 +1024,10 @@
     }
 
     // ── Card clicks → detail subpanel ──────────────────────────
-    S.wireCardClicks(slotEl, '.disc-card-item', 'button, a, input, select, label, .panel-card-chk, [role="button"]', function (item, idx) {
+    // Note: cards have role="button" (from buildCardWrapper) which would
+    // match [role="button"] in the exclusion selector — so we omit it and
+    // rely on the actual <button>/<a>/<input>/<select>/<label> tags.
+    S.wireCardClicks(slotEl, '.disc-card-item', 'button, a, input, select, label, .panel-card-chk', function (item, idx) {
       if (!isNaN(idx) && places[idx]) {
         _openDetailSubpanel(places[idx], slotEl);
       }
