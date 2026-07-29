@@ -2344,31 +2344,72 @@
         });
       }
 
-      // Grid/table segmented control
-      container.querySelectorAll('[data-wg-seg="view"] .wg-seg-item').forEach(function(item) {
+      // ── Overflow menu: open/close ─────────────────────────────
+      var ovWrap = container.querySelector('#wg-overflow-wrap');
+      if (ovWrap) {
+        var ovBtn = container.querySelector('#wg-overflow-btn');
+        var ovPopover = container.querySelector('#wg-overflow-popover');
+        if (ovBtn && ovPopover) {
+          ovBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            ovPopover.hidden = !ovPopover.hidden;
+          });
+          document.addEventListener('click', function closeOv(e) {
+            if (ovPopover.hidden) return;
+            if (!ovWrap.contains(e.target)) ovPopover.hidden = true;
+          });
+        }
+      }
+
+      // ── Overflow menu: view toggle ───────────────────────────
+      container.querySelectorAll('[data-wg-view-action]').forEach(function(item) {
         item.addEventListener('click', function() {
-          var val = item.getAttribute('data-seg-value');
+          var val = item.getAttribute('data-wg-view-action');
           if (val === opts.view) return;
           opts.view = val;
           _persistedView = val;
           try { localStorage.setItem(VIEW_KEY, val); } catch (_) { }
-          _updateSegActive(container, '[data-wg-seg="view"]', val);
+          container.querySelectorAll('[data-wg-view-action]').forEach(function(b) {
+            b.classList.toggle('active', b.getAttribute('data-wg-view-action') === val);
+          });
+          var pop = container.querySelector('#wg-overflow-popover');
+          if (pop) pop.hidden = true;
           _render(container, opts);
           _scrollGalleryToTop(container);
         });
       });
 
-      // Group-by segmented control
-      container.querySelectorAll('[data-wg-seg="group"] .wg-seg-item').forEach(function(item) {
+      // ── Overflow menu: group-by toggle ───────────────────────
+      container.querySelectorAll('[data-wg-group-action]').forEach(function(item) {
         item.addEventListener('click', function() {
-          var val = item.getAttribute('data-seg-value');
+          var val = item.getAttribute('data-wg-group-action');
           if (val === window._wgGroupBy) return;
           window._wgGroupBy = val;
-          _updateSegActive(container, '[data-wg-seg="group"]', val);
+          container.querySelectorAll('[data-wg-group-action]').forEach(function(b) {
+            b.classList.toggle('active', b.getAttribute('data-wg-group-action') === val);
+          });
+          var pop = container.querySelector('#wg-overflow-popover');
+          if (pop) pop.hidden = true;
           _render(container, opts);
           _scrollGalleryToTop(container);
         });
       });
+
+      // ── Overflow menu: reset ─────────────────────────────────
+      var resetBtn = container.querySelector('#wg-reset');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          var vis = {};
+          WIDGETS.forEach(function (w) { vis[w.id] = w.hideDefault !== true; });
+          _saveVis(vis);
+          _applyFloatingVis(vis);
+          _syncDashboard();
+          var pop = container.querySelector('#wg-overflow-popover');
+          if (pop) pop.hidden = true;
+          _render(container, opts);
+          _scrollGalleryToTop(container);
+        });
+      }
 
       // Empty state action button
       var emptyAction = container.querySelector('#wg-empty-action');
