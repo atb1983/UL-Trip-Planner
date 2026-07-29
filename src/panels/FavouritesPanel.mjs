@@ -359,6 +359,7 @@
     // _confirmAndDeletePlacesBatch below). Cleanup of the dead CSS rule is a
     // separate follow-up so this PR stays scoped to the markup + JS change.
     var css =
+      '@scope (.fav-v2-root) {' +
       '.fav-v2-root{font-family:\'Inter\',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}' +
 
       // ── Condensed view ─────────────────────────────────────────
@@ -431,14 +432,14 @@
       '.fav-v2-hero-home-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}' +
 
       // ── Hero add button (inside fav-v2-hero, right edge) ──────
-      '.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border-left:1px solid rgba(255,255,255,0.10);padding-left:14px}' +
+      '.panel-btn.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border:1px solid transparent;border-left:1px solid rgba(255,255,255,0.10);padding-left:14px}' +
 
       // ── Toolbar element alignment overrides ────────────────────
       // Override .panel-select-all-wrap (from _panel-primitives.css) to match
       // the mockup's fp-select-all: 36px height, 12px padding, 8px gap.
       // The primitive is 23px tall (padding 4px 8px, gap 5px) — too short for
       // the toolbar row which uses 36px-tall sort-seg.
-      '.fav-v2-toolbar .panel-select-all-wrap{height:36px;padding:0 12px;gap:8px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);flex-shrink:0}' +
+      '.fav-v2-toolbar .panel-select-all-wrap{display:flex;align-items:center;height:36px;padding:0 12px;gap:8px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.10);flex-shrink:0}' +
 
       // ── Group headers (grid + table) ───────────────────────────
       '.fav-v2-group-header{grid-column:1 / -1;display:flex;align-items:center;gap:10px;margin:8px 0 4px;padding:6px 12px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.15);border-radius:var(--radius-sm,8px);font-family:\'Outfit\',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);text-transform:uppercase;letter-spacing:0.6px}' +
@@ -551,7 +552,7 @@
       '.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(3,1fr)}' +
       '@media(max-width:1100px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}' +
       '@media(max-width:860px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:repeat(2,1fr)}}' +
-      '@media(max-width:560px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:1fr}}';
+      '@media(max-width:560px){.fav-v2-layout-full .fav-v2-grid{grid-template-columns:1fr}}}';
 
     s.textContent = css;
     document.head.appendChild(s);
