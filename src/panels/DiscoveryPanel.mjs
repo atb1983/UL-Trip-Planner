@@ -338,7 +338,7 @@
       var feIco = CAT_EMOJI[p.category] || '🧭';
       var fImgSrc = p.image || _catImage(p.category, k);
       var fImg = fImgSrc && fImgSrc.indexOf('http') === 0;
-      html += '<div class="disc-featured-item disc-card-item" data-idx="' + k + '">' +
+      html += '<div class="disc-featured-item disc-card-item" data-id="' + _esc(p.id) + '" data-idx="' + k + '">' +
         '<div class="disc-featured-ico' + (fImg ? ' disc-featured-ico-img' : '') + '"' + (fImg ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"' : '') + '>' + (fImg ? '' : feIco) + '</div>' +
         '<div class="disc-featured-name">' + _esc(p.name) + '</div>' +
         '<div class="disc-featured-cat">' + _esc(p.region || p.category) + '</div>' +
@@ -458,7 +458,7 @@
     var total = places.length;
     var hasHome = _hasHomeLocation();
     // Build the inner header (hero + actions) — shared by empty & non-empty.
-    // Overflow menu (⋯) lives at the right edge of the hero row.
+    // Overflow menu (⋯) lives inside the actions row, right-aligned.
     var overflowHtml = (total > 0 ? '<div class="disc-overflow-wrap" id="disc-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
             '<div class="disc-overflow-popover" id="disc-overflow-popover" role="menu" hidden>' +
               '<div class="disc-overflow-section"><div class="disc-overflow-section-label">View</div>' +
@@ -477,11 +477,11 @@
     var headerInnerHtml =
       '<div class="disc-header">' +
         _buildHeroBanner(places) +
-        overflowHtml +
       '<div class="disc-header-actions">' +
           (hasHome ? '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By</button>' : '') +
           (hasHome ? '<div class="disc-hero-pill disc-hero-pill--inline" id="disc-hero-radius" role="button" tabindex="0" aria-label="Scan Radius"><span aria-hidden="true">📡</span><div class="disc-hero-pill-label">Scan Radius</div><b class="disc-hero-pill-val">50 km</b></div>' : '') +
           (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' : '') +
+          overflowHtml +
         '</div>' +
       '</div>';
 
@@ -517,18 +517,16 @@
 
     var home = _readHomeLocation();
 
-    // Sort places per persisted sort order
+    // Sort places per persisted sort order (mutates in-place so caller sees the order)
     var sortOrder = 'az';
     try { sortOrder = window.localStorage.getItem('td_disc_sort_order') || 'az'; } catch (_) {}
-    var sorted = places.slice();
     if (sortOrder === 'az') {
-      sorted.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+      places.sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
     } else if (sortOrder === 'nearby') {
-      sorted.sort(function (a, b) { return (a.dist || 99999) - (b.dist || 99999); });
+      places.sort(function (a, b) { return (a.dist || 99999) - (b.dist || 99999); });
     } else if (sortOrder === 'cat') {
-      sorted.sort(function (a, b) { return (a.category || 'Other').localeCompare(b.category || 'Other'); });
+      places.sort(function (a, b) { return (a.category || 'Other').localeCompare(b.category || 'Other'); });
     }
-    places = sorted;
 
     var html = '<div class="disc-full">' +
       searchOverlayHtml +
@@ -1546,9 +1544,12 @@
     // Note: cards have role="button" (from buildCardWrapper) which would
     // match [role="button"] in the exclusion selector — so we omit it and
     // rely on the actual <button>/<a>/<input>/<select>/<label> tags.
-    S.wireCardClicks(slotEl, '.disc-card-item', 'button, a, input, select, label, .panel-card-chk', function (item, idx) {
-      if (!isNaN(idx) && places[idx]) {
-        _openDetailSubpanel(places[idx], slotEl);
+    S.wireCardClicks(slotEl, '.disc-card-item', 'button, a, input, select, label, .panel-card-chk', function (item) {
+      // Look up by ID (not index) — group-by reorders cards vs sorted places array
+      var id = item.getAttribute('data-id');
+      if (!id) return;
+      for (var pi = 0; pi < places.length; pi++) {
+        if (places[pi].id === id) { _openDetailSubpanel(places[pi], slotEl); return; }
       }
     });
 
@@ -1621,7 +1622,22 @@
         addBtn.disabled = true;
 
         if (window.API && typeof window.API.rpc === 'function') {
-          window.API.rpc('fetchNearbyLocations', home.lat, home.lon, false, radiusM, 'all')
+          // Retry wrapper — intermittent NetworkErrors from Vite HMR or
+          // server restart shouldn't kill the entire discovery scan.
+          function _rpcWithRetry(attempt) {
+            return window.API.rpc('fetchNearbyLocations', home.lat, home.lon, false, radiusM, 'all')
+              .catch(function (err) {
+                if (attempt < 2 && err && err.name === 'TypeError' && err.message && err.message.indexOf('NetworkError') !== -1) {
+                  // Clear progress timer so the retry message isn't overwritten
+                  if (_progressTimer) { clearInterval(_progressTimer); _progressTimer = null; }
+                  if (overlaySub) overlaySub.textContent = 'Connection hiccup — retrying… (' + (attempt + 1) + '/2)';
+                  return new Promise(function (resolve) { setTimeout(resolve, 1200); })
+                    .then(function () { return _rpcWithRetry(attempt + 1); });
+                }
+                throw err;
+              });
+          }
+          _rpcWithRetry(0)
             .then(function (landmarks) {
               if (!landmarks || !landmarks.length) {
                 if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No landmarks found nearby.', 'info');

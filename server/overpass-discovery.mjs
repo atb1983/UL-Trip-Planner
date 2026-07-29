@@ -180,7 +180,7 @@ export async function fetchNearbyLocations(
         }
 
         // Enrich first 5 items with wiki data for real images & descriptions
-        await _enrichWithWikipedia(items, 5);
+        await _enrichWithWikipedia(items, 20);
 
         _cachePut(cacheKey, items);
         console.log('[Discovery] 🎉 SUCCESS — mapped', items.length, 'items, cached and returning');
@@ -395,19 +395,25 @@ function categorizeElement(el) {
  */
 /**
  * Enrich up to `limit` items with Wikipedia thumbnail + extract.
- * Only items that have a `wiki` URL and no existing `image` are enriched.
- * Uses WikiService.getSummary() which has a 24h in-process cache,
- * so repeated scans of the same location are near-instant.
+ * For items WITH a `wiki` URL and no existing `image`: calls getSummary().
+ * For items WITHOUT a `wiki` URL: searches Wikipedia by location name.
+ * Uses WikiService which has a 24h in-process cache.
  */
 async function _enrichWithWikipedia(items, limit) {
   if (!items || !items.length) return;
   var enriched = 0;
   for (var i = 0; i < items.length && enriched < limit; i++) {
     var item = items[i];
-    if (item.image || !item.wiki) continue;
+    if (item.image) continue;
     try {
-      // Extract page title from wiki URL (e.g. en.wikipedia.org/wiki/Mount_Everest)
-      var title = _wikiTitleFromUrl(item.wiki);
+      var title = null;
+      if (item.wiki) {
+        title = await _wikiTitleFromUrl(item.wiki);
+      }
+      // No wiki tag → try searching Wikipedia by the location name
+      if (!title && item.name) {
+        title = await _searchWikipediaTitle(item.name);
+      }
       if (!title) continue;
       var summary = await WikiService.getSummary(title);
       if (summary) {
@@ -419,12 +425,47 @@ async function _enrichWithWikipedia(items, limit) {
   }
 }
 
-/** Extracts the Wikipedia page title from a wiki URL. */
-function _wikiTitleFromUrl(url) {
+/** Searches Wikipedia by name and returns the best-matching page title. */
+async function _searchWikipediaTitle(name) {
+  try {
+    var encoded = encodeURIComponent(name);
+    var url = 'https://en.wikipedia.org/w/api.php?action=opensearch&search=' + encoded + '&limit=1&format=json&origin=*';
+    var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
+    var resp = await fetchFn(url);
+    if (!resp.ok) return null;
+    var data = await resp.json();
+    // opensearch returns [query, [titles], [descriptions], [urls]]
+    if (Array.isArray(data) && data.length >= 2 && Array.isArray(data[1]) && data[1].length > 0) {
+      return data[1][0].replace(/ /g, '_');
+    }
+  } catch (_) {}
+  return null;
+}
+
+/** Extracts the Wikipedia page title from a wiki URL. Handles:
+ *  - Wikipedia URLs (en.wikipedia.org/wiki/Mount_Everest → "Mount_Everest")
+ *  - Wikidata URLs (www.wikidata.org/wiki/Q513 → resolves to en title)} */
+async function _wikiTitleFromUrl(url) {
   if (!url || typeof url !== 'string') return null;
   var m = url.match(/\/wiki\/(.+?)(?:[?#]|$)/);
-  if (m) return decodeURIComponent(m[1]);
-  return null;
+  if (!m) return null;
+  var raw = decodeURIComponent(m[1]);
+  // If it's a Wikidata Q-ID (e.g. Q513), resolve to English Wikipedia title
+  if (/^Q\d+$/i.test(raw)) {
+    try {
+      var wdUrl = 'https://www.wikidata.org/wiki/Special:EntityData/' + raw + '.json';
+      var resp = await ((typeof globalThis !== 'undefined' && globalThis.fetch) || fetch)(wdUrl);
+      if (resp.ok) {
+        var data = await resp.json();
+        var entity = data && data.entities && data.entities[raw];
+        if (entity && entity.sitelinks && entity.sitelinks.enwiki) {
+          return entity.sitelinks.enwiki.title.replace(/ /g, '_');
+        }
+      }
+    } catch (_) { /* fall through */ }
+    return null;
+  }
+  return raw;
 }
 
 function mapElementToItem(el, category) {
