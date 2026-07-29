@@ -813,18 +813,19 @@ const BADGE_SOURCES = {
   },
   'widgets': function () {
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
+      if (typeof window !== 'undefined' && window.__WIDGETS_CATALOGUE && window.localStorage) {
+        var catalogue = window.__WIDGETS_CATALOGUE;
         var raw = window.localStorage.getItem('td_widget_visibility');
-        if (raw) {
-          var vis = JSON.parse(raw);
-          var count = 0;
-          for (var key in vis) {
-            if (Object.prototype.hasOwnProperty.call(vis, key) && vis[key]) count++;
-          }
-          return count;
+        var vis = raw ? JSON.parse(raw) : {};
+        var count = 0;
+        for (var i = 0; i < catalogue.length; i++) {
+          var w = catalogue[i];
+          var active = vis.hasOwnProperty(w.id) ? !!vis[w.id] : !w.hideDefault;
+          if (active) count++;
         }
+        return count;
       }
-    } catch (_) { /* localStorage may be unavailable */ }
+    } catch (_) { /* catalogue or localStorage may be unavailable */ }
     return 0;
   },
 };
