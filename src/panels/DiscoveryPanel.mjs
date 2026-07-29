@@ -925,6 +925,85 @@
     if (_homePollTimer) { clearInterval(_homePollTimer); _homePollTimer = null; }
   }
 
+  /** Shared discovery runner — wires a button to call fetchNearbyLocations,
+   *  merge results with dedupe, save, and remount.
+   *  @param {Element} slotEl
+   *  @param {string} btnSelector — CSS selector for the button
+   *  @param {boolean} forceRefresh — pass true to bypass cache
+   *  @param {*} remountProps — props to pass to mount() after refresh */
+  function _wireDiscoveryButton(slotEl, btnSelector, forceRefresh, remountProps) {
+    var btn = slotEl.querySelector(btnSelector);
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var home = _readHomeLocation();
+      if (!home.lat || !home.lon) {
+        if (typeof globalShowToast === 'function') globalShowToast('Set a home location first.', 'warning');
+        return;
+      }
+      var radiusPill = slotEl.querySelector('#disc-hero-radius .disc-hero-pill-val');
+      var radiusText = radiusPill ? radiusPill.textContent.trim() : '50 km';
+      var radiusMatch = (radiusText.match(/(\d+)/) || [])[1];
+      var radiusM = (parseInt(radiusMatch, 10) || 50) * 1000;
+
+      btn.disabled = true;
+      var origLabel = btn.innerHTML;
+      btn.innerHTML = '<span aria-hidden="true">⏳</span>';
+
+      if (window.API && typeof window.API.rpc === 'function') {
+        window.API.rpc('fetchNearbyLocations', home.lat, home.lon, forceRefresh, radiusM, 'all')
+          .then(function (landmarks) {
+            if (!landmarks || !landmarks.length) {
+              if (typeof globalShowToast === 'function') globalShowToast('No landmarks found nearby.', 'info');
+              btn.disabled = false;
+              btn.innerHTML = origLabel;
+              return;
+            }
+            var existing = _readPlaces();
+            var seen = {};
+            for (var ei = 0; ei < existing.length; ei++) {
+              seen[existing[ei].id] = true;
+              if (existing[ei].lat != null && existing[ei].lon != null) {
+                seen[existing[ei].lat.toFixed(3) + ',' + existing[ei].lon.toFixed(3)] = true;
+              }
+            }
+            var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
+            var added = 0;
+            for (var li = 0; li < landmarks.length; li++) {
+              var lm = landmarks[li];
+              var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
+              if (seen[approxKey]) continue;
+              seen[approxKey] = true;
+              var cat = catMap[lm.category] || 'Other';
+              existing.push({
+                id: 'disc-' + (Date.now() + li),
+                name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
+                desc: lm.details || '', description: lm.details || '',
+                region: '', notes: '', saved: false, rating: null,
+                wikipedia: lm.wiki || '', image: _catImage(cat, existing.length + li)
+              });
+              added++;
+            }
+            _savePlaces(existing);
+            btn.disabled = false;
+            btn.innerHTML = origLabel;
+            if (typeof globalShowToast === 'function') {
+              globalShowToast((forceRefresh ? '🔄 ' : '📍 ') + added + ' new location' + (added !== 1 ? 's' : '') + ' ' + (forceRefresh ? 'refreshed' : 'discovered') + '!', 'success');
+            }
+            if (slotEl && slotEl.isConnected) mount(slotEl, remountProps);
+          })
+          .catch(function () {
+            btn.disabled = false;
+            btn.innerHTML = origLabel;
+            if (typeof globalShowToast === 'function') globalShowToast('Discovery failed — check your connection.', 'warning');
+          });
+      } else {
+        btn.disabled = false;
+        btn.innerHTML = origLabel;
+        if (typeof globalShowToast === 'function') globalShowToast('API not available in offline mode.', 'warning');
+      }
+    });
+  }
+
   // ═════════════════════════════════════════════════════════════════════
   // mount / unmount / refresh
   // ═════════════════════════════════════════════════════════════════════
@@ -1032,6 +1111,77 @@
         _openDetailSubpanel(places[idx], slotEl);
       }
     });
+
+    // ── Refresh button → re-run discovery ─────────────────────
+    var refreshBtn = slotEl.querySelector('#disc-refresh-btn');
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', function () {
+        var home = _readHomeLocation();
+        if (!home.lat || !home.lon) {
+          if (typeof globalShowToast === 'function') globalShowToast('⚠️ Set a home location first.', 'warning');
+          return;
+        }
+        var radiusPill = slotEl.querySelector('#disc-hero-radius .disc-hero-pill-val');
+        var radiusText = radiusPill ? radiusPill.textContent.trim() : '50 km';
+        var radiusMatch = (radiusText.match(/(\d+)/) || [])[1];
+        var radiusM = (parseInt(radiusMatch, 10) || 50) * 1000;
+
+        refreshBtn.disabled = true;
+        var origLabel = refreshBtn.innerHTML;
+        refreshBtn.innerHTML = '<span aria-hidden="true">⏳</span>';
+
+        if (window.API && typeof window.API.rpc === 'function') {
+          window.API.rpc('fetchNearbyLocations', home.lat, home.lon, true, radiusM, 'all')
+            .then(function (landmarks) {
+              if (!landmarks || !landmarks.length) {
+                if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No new landmarks found nearby.', 'info');
+                refreshBtn.disabled = false;
+                refreshBtn.innerHTML = origLabel;
+                return;
+              }
+              var existing = _readPlaces();
+              var seen = {};
+              for (var ei = 0; ei < existing.length; ei++) {
+                seen[existing[ei].id] = true;
+                if (existing[ei].lat != null && existing[ei].lon != null) {
+                  seen[existing[ei].lat.toFixed(3) + ',' + existing[ei].lon.toFixed(3)] = true;
+                }
+              }
+              var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
+              var added = 0;
+              for (var li = 0; li < landmarks.length; li++) {
+                var lm = landmarks[li];
+                var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
+                if (seen[approxKey]) continue;
+                seen[approxKey] = true;
+                var cat = catMap[lm.category] || 'Other';
+                existing.push({
+                  id: 'disc-' + (Date.now() + li),
+                  name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
+                  desc: lm.details || '', description: lm.details || '',
+                  region: '', notes: '', saved: false, rating: null,
+                  wikipedia: lm.wiki || '', image: _catImage(cat, existing.length + li)
+                });
+                added++;
+              }
+              _savePlaces(existing);
+              refreshBtn.disabled = false;
+              refreshBtn.innerHTML = origLabel;
+              if (typeof globalShowToast === 'function') globalShowToast('🔄 ' + added + ' new location' + (added !== 1 ? 's' : '') + ' refreshed!', 'success');
+              if (slotEl && slotEl.isConnected) mount(slotEl, props);
+            })
+            .catch(function (err) {
+              refreshBtn.disabled = false;
+              refreshBtn.innerHTML = origLabel;
+              if (typeof globalShowToast === 'function') globalShowToast('⚠️ Refresh failed — check your connection.', 'warning');
+            });
+        } else {
+          refreshBtn.disabled = false;
+          refreshBtn.innerHTML = origLabel;
+          if (typeof globalShowToast === 'function') globalShowToast('⚠️ API not available in offline mode.', 'warning');
+        }
+      });
+    }
 
     // ── Map all button → open map view ───────────────────────
     var mapAllBtn = slotEl.querySelector('#disc-map-all-btn');
