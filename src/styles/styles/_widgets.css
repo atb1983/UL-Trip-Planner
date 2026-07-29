@@ -948,6 +948,9 @@
     padding: 0 20px 12px;
 }
 
+/* Full-panel body — ensures the widget gallery fills available height */
+.wp-full-body { min-height: 100%; }
+
 .wp-v2-open-full-btn {
     width: 100%;
 }

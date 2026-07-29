@@ -1,0 +1,274 @@
+/* CelestialOutlookPanel.css — extracted inline styles for AGENTS.md compliance */
+
+/* ── Condensed: section list ───────────────────────────────────── */
+.cel-v2-section-list { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Full view root ─────────────────────────────────────────────── */
+.cel-full-root { padding: 16px 20px 24px; font-family: 'Inter', sans-serif; }
+
+/* ── Condensed: event list item ─────────────────────────────────── */
+.cel-mini-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.06));
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.cel-mini-row-ava {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+}
+.cel-mini-body { flex: 1; min-width: 0; }
+.cel-mini-title {
+    font-size: 12px; font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Outfit', sans-serif;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cel-mini-sub {
+    font-size: 10px;
+    color: var(--text-secondary, #94a3b8);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cel-mini-date {
+    font-size: 10px; font-weight: 700;
+    color: var(--accent, #06b6d4);
+    flex-shrink: 0; white-space: nowrap;
+}
+
+/* ── Condensed: "Tonight's Sky" section ──────────────────────────── */
+.cel-sky-section { padding: 12px 20px 4px; }
+.cel-sky-title {
+    font-size: 11px; font-weight: 700;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin-bottom: 8px;
+}
+.cel-sky-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cel-sky-tile {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; padding: 6px 10px;
+}
+.cel-sky-tile-label { font-size: 10px; color: var(--text-secondary, #94a3b8); }
+.cel-sky-tile-val {
+    font-size: 12px; font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    margin-top: 1px;
+    font-family: 'Outfit', sans-serif;
+}
+
+/* ── Full view: toolbar ──────────────────────────────────────────── */
+.cel-full-toolbar {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 16px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    padding-bottom: 12px;
+}
+.cel-search-wrap { position: relative; flex: 1; min-width: 180px; }
+.cel-search-icon {
+    position: absolute; left: 12px; top: 50%;
+    transform: translateY(-50%); font-size: 13px;
+    color: var(--text-tertiary, #64748b);
+}
+.cel-toolbar-actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+.cel-view-btn {
+    padding: 14px 12px;
+    border-radius: var(--radius-sm, 8px);
+    font-size: 11px; font-weight: 600;
+    border: 1px solid rgba(6,182,212,0.4);
+    background: rgba(6,182,212,0.18);
+    color: var(--accent, #06b6d4);
+    cursor: pointer;
+}
+.cel-sync-btn {
+    padding: 14px 12px;
+    border-radius: var(--radius-sm, 8px);
+    font-size: 11px; font-weight: 600;
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    background: rgba(255,255,255,0.04);
+    color: var(--text-secondary, #94a3b8);
+    cursor: pointer;
+}
+
+/* ── Full view: Tonight's Sky bar ─────────────────────────────────── */
+.cel-full-sky-bar { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
+.cel-full-sky-tile {
+    flex: 1; min-width: 110px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.06));
+    border-radius: 10px; padding: 8px 12px;
+}
+.cel-full-sky-label { font-size: 10px; color: var(--text-secondary, #94a3b8); font-weight: 600; }
+.cel-full-sky-val {
+    font-size: 13px; font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    margin-top: 2px;
+    font-family: 'Outfit', sans-serif;
+}
+
+/* ── Full view: category filter chips ────────────────────────────── */
+.cel-filters {
+    display: flex; gap: 6px; margin-bottom: 16px;
+    flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px;
+}
+.cel-filter-chip {
+    padding: 6px 14px; border-radius: 999px;
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    background: rgba(255,255,255,0.03);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.cel-filter-chip.active {
+    border-color: rgba(6,182,212,0.4);
+    background: rgba(6,182,212,0.18);
+    color: var(--accent, #06b6d4);
+}
+
+/* ── Full view: grid cards ───────────────────────────────────────── */
+.cel-card-grid { display: none; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.cel-month-header {
+    grid-column: 1 / -1;
+    font-size: 11px; font-weight: 800;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin-top: 4px; padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+}
+.cel-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    border-radius: 12px; padding: 14px;
+    display: flex; flex-direction: column;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+.cel-card-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cel-card-row-inner { display: flex; align-items: center; gap: 10px; }
+.cel-card-ava { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.cel-card-name {
+    font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 14px;
+    color: var(--text-primary, #f8fafc); line-height: 1.2;
+}
+.cel-card-desc { font-size: 11px; color: var(--text-secondary, #94a3b8); margin-top: 2px; }
+.cel-card-footer {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 12px; padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+}
+.cel-card-date {
+    font-size: 11px; font-weight: 700;
+    color: var(--accent, #06b6d4);
+    text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;
+}
+.cel-card-zhr {
+    font-size: 10px; font-weight: 700; padding: 3px 8px;
+    border-radius: 12px;
+    background: rgba(245,158,11,0.15); color: var(--warning, #f59e0b);
+}
+.cel-card-detail { font-size: 10px; color: var(--success, #10b981); font-weight: 700; }
+
+/* ── Full view: table ─────────────────────────────────────────────── */
+.cel-table-wrap { display: none; width: 100%; overflow-x: auto; }
+.cel-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+.cel-table thead {
+    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    color: var(--text-secondary, #94a3b8);
+    font-size: 11px; text-transform: uppercase;
+}
+.cel-table th, .cel-table td { padding: 10px; }
+.cel-table .cel-th-icon { width: 40px; cursor: pointer; user-select: none; }
+.cel-table .cel-sort-th { cursor: pointer; user-select: none; }
+.cel-table td { border-bottom: 1px solid rgba(255,255,255,0.04); }
+.cel-table .cel-td-icon { font-size: 18px; }
+.cel-table .cel-td-name { font-weight: 700; color: var(--text-primary, #f8fafc); font-family: 'Outfit', sans-serif; }
+.cel-table .cel-td-cat { color: var(--text-secondary, #94a3b8); text-transform: capitalize; }
+.cel-table .cel-td-date { color: var(--accent, #06b6d4); font-weight: 700; white-space: nowrap; }
+.cel-table .cel-td-desc { color: var(--text-secondary, #94a3b8); }
+.cel-table .cel-td-action { text-align: right; }
+.cel-table .cel-td-action button {
+    padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 700;
+    border: 1px solid rgba(6,182,212,0.3);
+    background: rgba(6,182,212,0.1); color: var(--accent, #06b6d4);
+}
+.cel-group-row td {
+    padding: 8px 10px; font-size: 10px; font-weight: 800;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase; letter-spacing: 0.8px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+    background: rgba(255,255,255,0.01);
+}
+.cel-table-row { cursor: pointer; }
+
+/* ── Full view: date view ──────────────────────────────────────────── */
+.cel-date-container { display: block; width: 100%; }
+.cel-date-group { margin-bottom: 16px; }
+.cel-date-header {
+    font-size: 12px; font-weight: 800;
+    color: var(--text-secondary, #94a3b8);
+    text-transform: uppercase; letter-spacing: 0.8px;
+    margin-bottom: 10px; padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+}
+.cel-date-list { display: flex; flex-direction: column; gap: 6px; }
+.cel-date-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border-mockup, rgba(255,255,255,0.06));
+    border-radius: 10px;
+    cursor: pointer; transition: all 0.15s;
+}
+.cel-date-item-ava { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+.cel-date-item-body { flex: 1; min-width: 0; }
+.cel-date-item-name {
+    font-size: 12px; font-weight: 800;
+    color: var(--text-primary, #f8fafc);
+    font-family: 'Outfit', sans-serif;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cel-date-item-desc {
+    font-size: 10px; color: var(--text-secondary, #94a3b8);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cel-date-item-date {
+    font-size: 10px; font-weight: 700;
+    color: var(--accent, #06b6d4);
+    flex-shrink: 0; white-space: nowrap;
+}
+
+/* ── Detail subpanel ───────────────────────────────────────────────── */
+.cel-detail-root { padding: 20px; font-family: 'Inter', sans-serif; color: var(--text-primary, #f8fafc); }
+.cel-detail-hdr {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 16px; padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
+}
+.cel-detail-ava { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.cel-detail-title { font-family: 'Outfit', sans-serif; font-size: 18px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+.cel-detail-date { font-size: 12px; color: var(--accent, #06b6d4); font-weight: 700; margin-top: 2px; }
+.cel-detail-body { display: flex; flex-direction: column; gap: 12px; line-height: 1.6; font-size: 13px; color: var(--text-secondary, #94a3b8); }
+.cel-detail-cta {
+    width: 100%; margin-top: 20px; padding: 12px;
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(16,185,129,0.15);
+    border: 1px solid rgba(16,185,129,0.3);
+    color: var(--success, #10b981);
+    font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.cel-detail-plan {
+    width: 100%; margin-top: 8px; padding: 12px;
+    border-radius: var(--radius-sm, 8px);
+    background: rgba(6,182,212,0.15);
+    border: 1px solid rgba(6,182,212,0.3);
+    color: var(--accent, #06b6d4);
+    font-size: 12px; font-weight: 700; cursor: pointer;
+}
