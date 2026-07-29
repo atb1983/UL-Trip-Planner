@@ -1,0 +1,123 @@
+/* _skytimeline-card.css — extracted from SkyTimelineCard.html inline <style>.
+ * Design tokens from project _tokens.css.
+ * ═══════════════════════════════════════════════════════════════════ */
+
+#sky-timeline-card-id.sit-rep-details {
+  --card-bg-img: url('https://images.unsplash.com/photo-1502957291543-d85480254bf8?auto=format&fit=crop&w=1200&q=80');
+  background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.7)), var(--card-bg-img);
+  background-size: cover;
+  background-position: center;
+  border-left: 4px solid var(--accent-purple, #a78bfa);
+  transition: all 0.3s ease;
+  grid-column: span 1;
+  padding: 0 10px;
+  min-height: 110px;
+}
+#sky-timeline-card-id.sit-rep-details[open] {
+  grid-column: 1 / -1;
+  background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.6)) !important, var(--card-bg-img);
+  min-height: auto;
+}
+
+#sky-timeline-card-id summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  text-align: center;
+  padding: 15px;
+  transition: all 0.3s ease;
+}
+
+#sky-timeline-card-id .summary-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+#sky-timeline-card-id .summary-icon {
+  font-size: 32px;
+  transition: transform 0.3s ease, filter 0.3s ease;
+}
+
+/* Reactive Hover State */
+#sky-timeline-card-id:hover {
+  transform: translateY(-4px) scale(1.02);
+  filter: brightness(1.2);
+  box-shadow: 0 12px 40px rgba(162, 155, 254, 0.3);
+}
+#sky-timeline-card-id:hover .summary-icon {
+  transform: scale(1.2) rotate(5deg);
+  filter: drop-shadow(0 0 10px rgba(162, 155, 254, 0.6));
+}
+
+#sky-timeline-card-id[open] summary {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+}
+#sky-timeline-card-id[open] .summary-wrapper {
+  flex-direction: row;
+  gap: 10px;
+  justify-content: flex-start;
+}
+#sky-timeline-card-id[open] .summary-icon {
+  font-size: 20px;
+}
+#sky-timeline-card-id .summary-status {
+  font-weight: normal;
+  opacity: 0.6;
+  font-size: 14px;
+}
+#sky-timeline-card-id[open] .summary-status { margin-left: 8px; }
+
+/* ── Fullscreen button ───────────────────────────────────────────── */
+.sky-fullscreen-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  color: var(--accent-purple, #a78bfa);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  transition: all 0.2s ease, opacity 0.3s ease;
+  opacity: 0;
+  pointer-events: none;
+}
+.sky-fullscreen-btn:hover {
+  background: rgba(162, 155, 254, 0.2);
+  transform: scale(1.1);
+  border-color: var(--accent-purple, #a78bfa);
+}
+#sky-timeline-card-id:hover .sky-fullscreen-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Keyboard focus visibility for fullscreen button */
+.sky-fullscreen-btn:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+.sky-fullscreen-btn span { font-size: 14px; }
+#sky-timeline-card-id[open] .sky-fullscreen-btn {
+  right: 48px;
+}
+
+/* ── Details content ──────────────────────────────────────────────── */
+.stc-details-content {
+  padding-top: 5px;
+}

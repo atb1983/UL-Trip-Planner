@@ -47,20 +47,7 @@ function _langBuildHtml() {
     + '<div class="lang-panel">'
     +   '<div class="lang-intro">Choose your preferred interface language. The change applies immediately across all pages.</div>'
     +   '<div class="lang-list">' + rows + '</div>'
-    +   '<style>'
-    +     '.lang-panel { padding: 4px 2px 8px; color: var(--text-primary, #f8fafc); }'
-    +     '.lang-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 16px; }'
-    +     '.lang-list { display: flex; flex-direction: column; gap: 8px; }'
-    +     '.lang-opt-btn { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; cursor: pointer; transition: all 0.2s ease; text-align: left; color: var(--text-primary, #f8fafc); font-family: inherit; }'
-    +     '.lang-opt-btn:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15); transform: translateY(-1px); }'
-    +     '.lang-opt-btn[aria-pressed="true"] { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.4); box-shadow: 0 0 0 1px rgba(6,182,212,0.2); }'
-    +     '.lang-flag { font-size: 28px; width: 40px; text-align: center; flex-shrink: 0; }'
-    +     '.lang-info { flex: 1; display: flex; flex-direction: column; gap: 2px; }'
-    +     '.lang-name { font-size: 14px; font-weight: 700; }'
-    +     '.lang-native { font-size: 11px; color: var(--text-secondary, #94a3b8); }'
-    +     '.lang-check { width: 24px; height: 24px; border-radius: 50%; background: #06b6d4; color: #0b1021; font-size: 13px; font-weight: 900; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }'
-    +     '.lang-opt-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }'
-    +   '</style>'
+  
     + '</div>';
 }
 

@@ -129,30 +129,7 @@
   }
 
   function _buildSkyStyle() {
-    return '<style>'
-      + '@keyframes skyPulse{0%,100%{filter:drop-shadow(0 0 4px rgba(245,158,11,0.6))}50%{filter:drop-shadow(0 0 10px rgba(245,158,11,0.9))}}'
-      + '@keyframes moonPulse{0%,100%{filter:drop-shadow(0 0 3px rgba(167,139,250,0.5))}50%{filter:drop-shadow(0 0 8px rgba(167,139,250,0.8))}}'
-      + '@keyframes fadeInUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}'
-      + '.sky-nav{display:flex;align-items:center;gap:6px;margin-bottom:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;padding:4px}'
-      + '.sky-nav-btn{padding:5px 10px;border-radius:var(--radius-sm,8px);font-size:10px;font-weight:600;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.2s;white-space:nowrap;display:flex;align-items:center;gap:3px}'
-      + '.sky-nav-btn:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc)}'
-      + '.sky-nav-btn.active{background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.4);color:var(--accent,#06b6d4);box-shadow:0 0 10px rgba(6,182,212,0.15)}'
-      + '.sky-elevation-wrap{position:relative;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:10px;margin-bottom:12px;overflow:hidden;max-height:200px}'
-      + '.sky-elevation-wrap svg{display:block;width:100%;height:auto;max-height:160px}'
-      + '.sky-cursor{position:absolute;top:0;bottom:0;width:1px;background:var(--accent,#06b6d4);pointer-events:none;opacity:0;transition:opacity 0.12s;box-shadow:0 0 6px rgba(6,182,212,0.5)}'
-      + '.sky-cursor-tip{position:absolute;top:6px;background:rgba(6,182,212,0.18);border:1px solid rgba(6,182,212,0.35);border-radius:6px;padding:4px 8px;font-size:9px;font-weight:700;color:var(--accent,#06b6d4);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.12s;z-index:2}'
-      + '.sky-elevation-wrap:hover .sky-cursor,.sky-elevation-wrap:hover .sky-cursor-tip{opacity:1}'
-      + '.sky-phase-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0 4px;position:relative}'
-      + '.sky-phase-bar span{height:100%;transition:width 0.4s}'
-      + '.sky-ev{background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:8px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:all 0.2s;animation:fadeInUp 0.35s ease-out backwards}'
-      + '.sky-ev:hover{background:rgba(255,255,255,0.06);border-color:rgba(6,182,212,0.3);transform:translateY(-1px)}'
-      + '.sky-cal-btn{padding:3px 8px;border-radius:var(--radius-sm,8px);font-size:9px;font-weight:600;border:1px solid rgba(16,185,129,0.3);background:rgba(16,185,129,0.12);color:var(--success,#10b981);cursor:pointer;transition:all 0.2s;white-space:nowrap;flex-shrink:0}'
-      + '.sky-cal-btn:hover{background:rgba(16,185,129,0.2)}'
-      + '.sky-stat{flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:6px;text-align:center;min-width:0}'
-      + '.sky-stat .v{font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-      + '.sky-stat .l{font-size:8px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;margin-top:1px}'
-
-      + '</style>';
+    return '';
   }
 
   function _buildSunArc(sky, height, dayOffset) {
@@ -335,15 +312,15 @@
   }
 
   function _openSkyDetailSubpanel(evtTitle, evtTime, evtDesc) {
-    var detailHtml = '<div style="padding:20px;font-family:\'Inter\',sans-serif;color:var(--text-primary,#f8fafc);">'
-      + '<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">'
-      +   '<div style="width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);">🌇</div>'
+    var detailHtml = '<div class="sky-detail">'
+      + '<div class="sky-detail-header">'
+      +   '<div class="sky-detail-ico">🌇</div>'
       +   '<div>'
-      +     '<div style="font-family:\'Outfit\',sans-serif;font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);">' + _esc(evtTitle) + '</div>'
-      +     '<div style="font-size:12px;color:#f59e0b;font-weight:700;margin-top:2px;">⏰ ' + _esc(evtTime) + '</div>'
+      +     '<div class="sky-detail-title">' + _esc(evtTitle) + '</div>'
+      +     '<div class="sky-detail-time">⏰ ' + _esc(evtTime) + '</div>'
       +   '</div>'
       + '</div>'
-      + '<div style="line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);">'
+      + '<div class="sky-detail-body">'
       +   '<p>' + _esc(evtDesc || 'Sky transition window for photography and trail navigation.') + '</p>'
       + '</div>'
       + '</div>';
@@ -354,8 +331,8 @@
         icon: '🌇',
         props: { html: detailHtml }
       });
-    } else {
-      alert(evtTitle + ' (' + evtTime + ')\n' + evtDesc);
+    } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      window.globalShowToast('🌅 ' + evtTitle + ' (' + evtTime + ')', 'info');
     }
   }
 
@@ -365,54 +342,53 @@
 
     // ── Condensed view ──
     var html = '<div class="sheet-condensed">'
-      + _buildSkyStyle()
-      + '<div style="padding:14px 16px 8px;position:relative;">'
-      + '<div style="position:absolute;top:10px;right:14px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600;">🌅 Skyline</div>'
+      + '<div class="sky-condensed-section">'
+      + '<div class="sky-condensed-badge">🌅 Skyline</div>'
       + '<div class="panel-condensed-emoji">🌅</div>'
       + '<div class="panel-condensed-title">Skyline</div>'
       + '<div class="panel-condensed-sub">Solar & lunar trajectories</div>'
       + '</div>';
 
     // Day nav
-    html += '<div class="sky-nav" style="padding:0 12px;">'
+    html += '<div class="sky-nav sky-pad-12">'
       + '<button class="sky-nav-btn" data-day="-1">🌙 Prev</button>'
       + '<button class="sky-nav-btn active" data-day="0">☀️ ' + _buildDayLabel(dayOffset) + '</button>'
       + '<button class="sky-nav-btn" data-day="1">Next 🌙</button>'
       + '</div>';
 
     // Compact stats
-    html += '<div style="padding:0 12px 8px;"><div style="display:flex;gap:5px;">'
+    html += '<div class="sky-pad-12-8"><div class="sky-stat-row">'
       + '<div class="sky-stat"><div class="v">' + _esc(sky.daylightHrs) + '</div><div class="l">Daylight</div></div>'
-      + '<div class="sky-stat"><div class="v" style="color:#fbbf24">' + _esc(sky.sunrise) + '</div><div class="l">Rise</div></div>'
-      + '<div class="sky-stat"><div class="v" style="color:#f59e0b">' + _esc(sky.sunset) + '</div><div class="l">Set</div></div>'
-      + '<div class="sky-stat"><div class="v" style="color:#a78bfa">' + _esc(sky.moonrise) + '</div><div class="l">Moon</div></div>'
+      + '<div class="sky-stat"><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">Rise</div></div>'
+      + '<div class="sky-stat"><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">Set</div></div>'
+      + '<div class="sky-stat"><div class="v v--moon">' + _esc(sky.moonrise) + '</div><div class="l">Moon</div></div>'
       + '</div></div>';
 
     // Sun + Moon arc
-    html += '<div style="padding:0 12px 8px;"><div style="font-size:9px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;"><span>Live Position</span></div>'
+    html += '<div class="sky-pad-12-8"><div class="sky-section-label">Live Position</div>'
       + _buildSunArc(sky, 50, dayOffset)
       + _buildMoonArc(sky, 50, dayOffset)
       + '</div>';
 
     // Phase bar
-    html += '<div style="padding:0 12px 8px;">' + _buildPhaseBar(sky) + '</div>';
+    html += '<div class="sky-pad-12-8">' + _buildPhaseBar(sky) + '</div>';
 
     // Quick events
-    html += '<div style="padding:0 12px;"><div style="font-size:9px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;"><span>Transitions</span></div>'
+    html += '<div class="sky-pad-12"><div class="sky-section-label" style="margin-bottom:6px;">Transitions</div>'
       + '<div style="display:flex;flex-direction:column;gap:4px;">'
-      + '<div class="sky-ev" data-evt-title="Sunrise" data-evt-time="' + _esc(sky.sunrise) + '" data-evt-desc="Sun disk over horizon." style="display:flex;justify-content:space-between;"><span>🌅 Sunrise</span><span style="color:#fbbf24;font-weight:700;">' + _esc(sky.sunrise) + '</span></div>'
-      + '<div class="sky-ev" data-evt-title="Golden Hour" data-evt-time="' + _esc(sky.goldenHour) + '" data-evt-desc="Warm light window." style="display:flex;justify-content:space-between;"><span>✨ Golden</span><span style="color:#f59e0b;font-weight:700;">' + _esc(sky.goldenHour) + '</span></div>'
-      + '<div class="sky-ev" data-evt-title="Moonrise" data-evt-time="' + _esc(sky.moonrise) + '" data-evt-desc="Moon above horizon." style="display:flex;justify-content:space-between;"><span>🌙 Moonrise</span><span style="color:#a78bfa;font-weight:700;">' + _esc(sky.moonrise) + '</span></div>'
-      + '<div class="sky-ev" data-evt-title="Sunset" data-evt-time="' + _esc(sky.sunset) + '" data-evt-desc="Sun disk below horizon." style="display:flex;justify-content:space-between;"><span>🌇 Sunset</span><span style="color:#f59e0b;font-weight:700;">' + _esc(sky.sunset) + '</span></div>'
+      + '<div class="sky-ev" data-evt-title="Sunrise" data-evt-time="' + _esc(sky.sunrise) + '" data-evt-desc="Sun disk over horizon."><span>🌅 Sunrise</span><span class="v--sunrise">' + _esc(sky.sunrise) + '</span></div>'
+      + '<div class="sky-ev" data-evt-title="Golden Hour" data-evt-time="' + _esc(sky.goldenHour) + '" data-evt-desc="Warm light window."><span>✨ Golden</span><span class="v--sunset">' + _esc(sky.goldenHour) + '</span></div>'
+      + '<div class="sky-ev" data-evt-title="Moonrise" data-evt-time="' + _esc(sky.moonrise) + '" data-evt-desc="Moon above horizon."><span>🌙 Moonrise</span><span class="v--moon">' + _esc(sky.moonrise) + '</span></div>'
+      + '<div class="sky-ev" data-evt-title="Sunset" data-evt-time="' + _esc(sky.sunset) + '" data-evt-desc="Sun disk below horizon."><span>🌇 Sunset</span><span class="v--sunset">' + _esc(sky.sunset) + '</span></div>'
       + '</div></div>';
 
-    html += '<button type="button" class="panel-open-full-btn" id="skytime-panel-open-full"><span style="font-size:15px">⛶</span> Open Full Skyline</button>'
+    html += '<button type="button" class="panel-open-full-btn" id="skytime-panel-open-full">⛶ Open Full Skyline</button>'
       + '</div>';
 
     // ── Full-only view ──
-    html += '<div class="sheet-full-only" style="padding:12px 16px 20px;font-family:\'Inter\',sans-serif;">'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));padding-bottom:10px;">'
-      + '<h3 style="margin:0;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif;font-size:16px;font-weight:800;">🌅 Skyline</h3>'
+    html += '<div class="sheet-full-only sky-full">'
+      + '<div class="sky-full-header">'
+      + '<h3 class="sky-full-title">🌅 Skyline</h3>'
       + '<button class="sky-cal-btn" id="sky-export-cal">📅 Export</button>'
       + '</div>';
 
@@ -424,12 +400,12 @@
       + '</div>';
 
     // Compact stats full
-    html += '<div style="display:flex;gap:5px;margin-bottom:12px;">'
+    html += '<div class="sky-stat-row" style="margin-bottom:12px;">'
       + '<div class="sky-stat"><div class="v">' + _esc(sky.daylightHrs) + '</div><div class="l">Daylight</div></div>'
-      + '<div class="sky-stat"><div class="v" style="color:#fbbf24">' + _esc(sky.sunrise) + '</div><div class="l">Sunrise</div></div>'
-      + '<div class="sky-stat"><div class="v" style="color:#f59e0b">' + _esc(sky.sunset) + '</div><div class="l">Sunset</div></div>'
-      + '<div class="sky-stat"><div class="v" style="color:#a78bfa">' + _esc(sky.moonrise) + '</div><div class="l">Moonrise</div></div>'
-      + '<div class="sky-stat"><div class="v" style="color:#e2e8f0;font-size:11px;">' + _esc(sky.moonPhase) + '</div><div class="l">Moon</div></div>'
+      + '<div class="sky-stat"><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div><div class="l">Sunrise</div></div>'
+      + '<div class="sky-stat"><div class="v v--sunset">' + _esc(sky.sunset) + '</div><div class="l">Sunset</div></div>'
+      + '<div class="sky-stat"><div class="v v--moon">' + _esc(sky.moonrise) + '</div><div class="l">Moonrise</div></div>'
+      + '<div class="sky-stat"><div class="v v--moon-phase">' + _esc(sky.moonPhase) + '</div><div class="l">Moon</div></div>'
       + '</div>';
 
     // Interactive elevation chart
@@ -440,20 +416,20 @@
       + '</div>';
 
     // Legend
-    html += '<div style="display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 4px;font-size:9px;color:var(--text-secondary,#94a3b8);">'
-      + '<span><span style="display:inline-block;width:8px;height:3px;background:#f59e0b;vertical-align:middle;"></span> Sun</span>'
-      + '<span><span style="display:inline-block;width:8px;height:3px;background:#a78bfa;vertical-align:middle;"></span> Moon</span>'
-      + '<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#1e293b;vertical-align:middle;"></span> Night</span>'
-      + '<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#6366f1;vertical-align:middle;"></span> Twilight</span>'
-      + '<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#f59e0b;vertical-align:middle;"></span> Golden</span>'
-      + '<span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#38bdf8;vertical-align:middle;"></span> Daylight</span>'
+    html += '<div class="sky-legend">'
+      + '<span><span class="sky-legend-line" style="background:#f59e0b"></span> Sun</span>'
+      + '<span><span class="sky-legend-line" style="background:#a78bfa"></span> Moon</span>'
+      + '<span><span class="sky-legend-swatch" style="background:#1e293b"></span> Night</span>'
+      + '<span><span class="sky-legend-swatch" style="background:#6366f1"></span> Twilight</span>'
+      + '<span><span class="sky-legend-swatch" style="background:#f59e0b"></span> Golden</span>'
+      + '<span><span class="sky-legend-swatch" style="background:#38bdf8"></span> Daylight</span>'
       + '</div>';
 
     // Phase bar
     html += _buildPhaseBar(sky);
 
     // Event cards - compact 2-col grid
-    html += '<div style="display:grid;grid-template-columns:repeat(2, 1fr);gap:6px;">';
+    html += '<div class="sky-event-grid">';
     var rows = [
       ['🌄 Dawn', sky.dawn, '#818cf8', 'First light', '18° below'],
       ['🌅 Sunrise', sky.sunrise, '#fbbf24', 'Sun up', '0° horizon'],
@@ -465,14 +441,15 @@
       ['🌙 Moonset', sky.moonset, '#a78bfa', 'Moon down', 'Below horizon']
     ];
     for (var i = 0; i < rows.length; i++) {
+      var c = rows[i][2];
       html += '<div class="sky-ev sky-ev-clickable" data-evt-title="' + _esc(rows[i][0]) + '" data-evt-time="' + _esc(rows[i][1]) + '" data-evt-desc="' + _esc(rows[i][3]) + '" style="animation-delay:' + (i * 40) + 'ms;">'
-        + '<div style="display:flex;align-items:center;gap:8px;">'
-        + '<div style="width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;background:' + rows[i][2] + '20;border:1px solid ' + rows[i][2] + '40;flex-shrink:0;">' + rows[i][0].split(' ')[0] + '</div>'
-        + '<div style="min-width:0;">'
-        + '<div style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(rows[i][0]) + '</div>'
-        + '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + _esc(rows[i][4]) + '</div>'
+        + '<div class="sky-event-card">'
+        + '<div class="sky-event-icon-wrap" style="background:' + c + '20;border:1px solid ' + c + '40;">' + rows[i][0].split(' ')[0] + '</div>'
+        + '<div class="sky-event-body">'
+        + '<div class="sky-event-name">' + _esc(rows[i][0]) + '</div>'
+        + '<div class="sky-event-sub">' + _esc(rows[i][4]) + '</div>'
         + '</div></div>'
-        + '<div style="font-size:11px;font-weight:800;color:' + rows[i][2] + ';font-family:\'Outfit\',sans-serif;flex-shrink:0;">' + _esc(rows[i][1]) + '</div>'
+        + '<div class="sky-event-time" style="color:' + c + '">' + _esc(rows[i][1]) + '</div>'
         + '</div>';
     }
     html += '</div>';

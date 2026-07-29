@@ -345,7 +345,7 @@
       html += '</div></div>';
 
       // 5. Main Catalog View Containers (Grid / Table)
-      html += '<div id="gc-view-grid-container" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:12px;">';
+      html += '<div id="gc-view-grid-container" class="gc-card-grid">';
       for (var g = 0; g < items.length; g++) {
         var git = items[g];
         var itemW = (typeof git.weight === 'number' && isFinite(git.weight)) ? git.weight : 0;
@@ -356,25 +356,26 @@
         var typeColor = isW ? 'var(--accent-purple,#a78bfa)' : (isC ? 'var(--warning,#f59e0b)' : 'var(--accent,#06b6d4)');
         var catAttr = _esc(git.category || 'Other');
         var gIco = _getCatIcon(git.category);
+        var nameAttr = _esc(git.name || git.displayName || '');
 
-        html += '<div class="gc-item-card" data-cat="' + catAttr + '" data-type="' + typeLabel + '" style="background:var(--surface-card,rgba(255,255,255,0.03));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-md,12px);padding:12px;display:flex;flex-direction:column;justify-content:space-between;transition:all 0.15s;position:relative;" onmouseover="this.style.borderColor=\'rgba(6,182,212,0.4)\'" onmouseout="this.style.borderColor=\'var(--border-mockup,rgba(255,255,255,0.08))\'">'
+        html += '<div class="gc-item-card" data-cat="' + catAttr + '" data-type="' + typeLabel + '" data-name="' + nameAttr + '" data-weight="' + itemW + '">'
           + '<div>'
-          +   '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;">'
-          +     '<div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">'
-          +       '<input type="checkbox" class="gc-item-checkbox" data-idx="' + g + '" style="cursor:pointer;" />'
-          +       '<div style="width:32px;height:32px;border-radius:var(--radius-sm,8px);background:rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">' + gIco + '</div>'
-          +       '<div style="flex:1;min-width:0;">'
-          +         '<div style="font-family:var(--font-outfit,\'Outfit\',sans-serif);font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + _esc(git.name || git.displayName || 'Item') + '</div>'
-          +         '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);">' + _esc(git.brand || git.category || 'Gear') + '</div>'
+          +   '<div class="gc-card-top">'
+          +     '<div class="gc-card-top-inner">'
+          +       '<input type="checkbox" class="gc-item-checkbox gc-card-checkbox" data-idx="' + g + '" />'
+          +       '<div class="gc-card-ico">' + gIco + '</div>'
+          +       '<div class="gc-card-body">'
+          +         '<div class="gc-card-name">' + _esc(git.name || git.displayName || 'Item') + '</div>'
+          +         '<div class="gc-card-brand">' + _esc(git.brand || git.category || 'Gear') + '</div>'
           +       '</div>'
           +     '</div>'
           +   '</div>'
           + '</div>'
-          + '<div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border-mockup,rgba(255,255,255,0.05));margin-top:8px;font-size:11px;">'
-          +   '<span style="font-weight:800;color:var(--text-primary,#f8fafc);">' + wLabel + '</span>'
-          +   '<div style="display:flex;align-items:center;gap:6px;">'
-          +     '<span style="font-size:9px;padding:2px 6px;border-radius:var(--radius-sm,4px);background:rgba(255,255,255,0.05);color:' + typeColor + ';font-weight:700;">' + typeLabel + '</span>'
-          +     '<button type="button" class="btn gc-edit-item-btn" data-idx="' + g + '" style="padding:3px 7px;border-radius:var(--radius-sm,6px);font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);cursor:pointer;font-family:inherit;">✏️</button>'
+          + '<div class="gc-card-footer">'
+          +   '<span class="gc-card-weight">' + wLabel + '</span>'
+          +   '<div class="gc-card-actions">'
+          +     '<span class="gc-card-type" style="color:' + typeColor + '">' + typeLabel + '</span>'
+          +     '<button type="button" class="gc-card-edit-btn" data-idx="' + g + '">✏️</button>'
           +   '</div>'
           + '</div>'
           + '</div>';
@@ -382,19 +383,17 @@
       html += '</div>';
 
       // Table View Container (Hidden by default)
-      html += '<div id="gc-view-table-container" style="display:none;width:100%;overflow-x:auto;">'
-        + '<table style="width:100%;border-collapse:collapse;font-size:12px;text-align:left;">'
-        + '<thead style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));color:var(--text-secondary,#94a3b8);font-size:11px;text-transform:uppercase;">'
-        + '<tr>'
-        +   '<th style="padding:10px 6px;width:30px;"><input type="checkbox" id="gc-select-all" style="cursor:pointer;" title="Select All" /></th>'
-        +   '<th style="padding:10px;">Item / Model</th>'
-        +   '<th style="padding:10px;">Brand</th>'
-        +   '<th style="padding:10px;">Category</th>'
-        +   '<th style="padding:10px;">Weight</th>'
-        +   '<th style="padding:10px;">Type</th>'
-        +   '<th style="padding:10px;text-align:right;">Actions</th>'
-        + '</tr>'
-        + '</thead>'
+      html += '<div id="gc-view-table-container" class="gc-full-table-wrap" style="display:none">'
+        + '<table class="gc-full-table">'
+        + '<thead><tr>'
+        +   '<th class="gc-th-checkbox"><input type="checkbox" id="gc-select-all" class="gc-item-checkbox" title="Select All" /></th>'
+        +   '<th>Item / Model</th>'
+        +   '<th>Brand</th>'
+        +   '<th>Category</th>'
+        +   '<th>Weight</th>'
+        +   '<th>Type</th>'
+        +   '<th class="gc-th-actions">Actions</th>'
+        + '</tr></thead>'
         + '<tbody>';
       for (var m = 0; m < items.length; m++) {
         var gItem = items[m];
@@ -406,29 +405,30 @@
         var typeColor = isW ? 'var(--accent-purple,#a78bfa)' : (isC ? 'var(--warning,#f59e0b)' : 'var(--accent,#06b6d4)');
         var catAttr = _esc(gItem.category || 'Other');
         var tIco = _getCatIcon(gItem.category);
+        var nameAttr = _esc(gItem.name || gItem.displayName || '');
 
-        html += '<tr class="gc-table-row" data-cat="' + catAttr + '" data-type="' + typeLabel + '" style="border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.04));">'
-          + '<td style="padding:10px 6px;"><input type="checkbox" class="gc-item-checkbox" data-idx="' + m + '" style="cursor:pointer;" /></td>'
-          + '<td style="padding:10px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:var(--font-outfit,\'Outfit\',sans-serif);">' + tIco + ' ' + _esc(gItem.name || gItem.displayName || 'Item') + '</td>'
-          + '<td style="padding:10px;color:var(--text-secondary,#94a3b8);">' + _esc(gItem.brand || '—') + '</td>'
-          + '<td style="padding:10px;color:var(--accent,#06b6d4);font-weight:600;">' + _esc(gItem.category || 'Other') + '</td>'
-          + '<td style="padding:10px;color:var(--text-primary,#f8fafc);font-weight:700;">' + wLabel + '</td>'
-          + '<td style="padding:10px;"><span style="font-size:10px;padding:3px 8px;border-radius:var(--radius-sm,6px);background:rgba(255,255,255,0.05);color:' + typeColor + ';font-weight:700;">' + typeLabel + '</span></td>'
-          + '<td style="padding:10px;text-align:right;"><button type="button" class="btn gc-edit-item-btn" data-idx="' + m + '" style="padding:4px 8px;border-radius:var(--radius-sm,6px);font-size:10px;font-weight:700;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.1);color:var(--accent,#06b6d4);cursor:pointer;font-family:inherit;">✏️ Edit</button></td>'
+        html += '<tr class="gc-table-row" data-cat="' + catAttr + '" data-type="' + typeLabel + '" data-name="' + nameAttr + '" data-weight="' + itemW + '">'
+          + '<td class="gc-td-checkbox"><input type="checkbox" class="gc-item-checkbox" data-idx="' + m + '" /></td>'
+          + '<td class="gc-td-name">' + tIco + ' ' + _esc(gItem.name || gItem.displayName || 'Item') + '</td>'
+          + '<td class="gc-td-brand">' + _esc(gItem.brand || '—') + '</td>'
+          + '<td class="gc-td-cat">' + _esc(gItem.category || 'Other') + '</td>'
+          + '<td class="gc-td-weight">' + wLabel + '</td>'
+          + '<td class="gc-td-type"><span class="gc-table-type-badge" style="color:' + typeColor + '">' + typeLabel + '</span></td>'
+          + '<td class="gc-td-actions"><button type="button" class="gc-table-edit-btn" data-idx="' + m + '">✏️ Edit</button></td>'
           + '</tr>';
       }
       html += '</tbody></table></div>';
 
     } else {
       // Clean Empty State in Full View
-      html += '<div style="padding:40px 24px;text-align:center;color:var(--text-secondary,#94a3b8);font-size:13px;line-height:1.6;background:var(--surface-card,rgba(255,255,255,0.02));border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:var(--radius-md,14px);max-width:540px;margin:20px auto;">'
-        + '<div style="width:64px;height:64px;border-radius:50%;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);display:flex;align-items:center;justify-content:center;font-size:30px;margin:0 auto 14px;">📦</div>'
-        + '<strong style="color:var(--text-primary,#f8fafc);font-size:16px;font-weight:800;display:block;margin-bottom:6px;font-family:var(--font-outfit,\'Outfit\',sans-serif);">Your Gear Closet is empty</strong>'
-        + '<p style="color:var(--text-secondary,#94a3b8);margin-bottom:20px;font-size:12px;max-width:400px;margin-left:auto;margin-right:auto;">Start building your ultralight gear library by adding items manually, importing a CSV list, or loading pre-populated default gear.</p>'
-        + '<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">'
-        +   '<button type="button" class="btn gc-btn-add-item" style="padding:9px 18px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.4);border-radius:var(--radius-sm,8px);color:var(--success,#10b981);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">➕ Add New Item</button>'
-        +   '<button type="button" class="btn gc-btn-import-csv" style="padding:9px 16px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-sm,8px);color:var(--accent,#06b6d4);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">📥 Import CSV</button>'
-        +   '<button type="button" class="btn gc-btn-load-default" style="padding:9px 16px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);border-radius:var(--radius-sm,8px);color:var(--warning,#f59e0b);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✨ Load Defaults</button>'
+      html += '<div class="gc-empty-full">'
+        + '<div class="gc-empty-full-ico">📦</div>'
+        + '<strong class="gc-empty-full-title">Your Gear Closet is empty</strong>'
+        + '<p class="gc-empty-full-desc">Start building your ultralight gear library by adding items manually, importing a CSV list, or loading pre-populated default gear.</p>'
+        + '<div class="gc-empty-full-actions">'
+        +         '<button type="button" class="gc-btn-add-item">➕ Add New Item</button>'
+        +   '<button type="button" class="btn gc-btn-import-csv">📥 Import CSV</button>'
+        +   '<button type="button" class="btn gc-btn-load-default">✨ Load Defaults</button>'
         + '</div></div>';
     }
 
@@ -723,8 +723,7 @@
     }
     itemCheckboxes.forEach(function (cb) { cb.addEventListener('change', updateSelectedCount); });
 
-    // ── Group By via overflow (keep dropdown for backward compat ──
-    var groupSelect = slotEl.querySelector('#gc-group-select');
+
 
     // Interactive Search Filtering (Grid Cards + Table Rows)
     var searchInput = slotEl.querySelector('#gc-panel-search');
