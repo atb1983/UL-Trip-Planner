@@ -25,6 +25,7 @@
   // ═════════════════════════════════════════════════════════════════════
 
   var PANEL_ID = 'favourites-v2';
+  var SYNC_PENDING_KEY = 'td_fav_pending_sync';
 
   var CAT_HERO = {
     'Peak':      'linear-gradient(135deg, rgba(139,92,246,0.25) 0%, rgba(59,130,246,0.10) 100%)',
@@ -61,6 +62,27 @@
   function _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/\"/g, '&quot;');
+  }
+
+  /** Check if a location with the same name or coords already exists.
+   *  Returns the matching place object, or null if no duplicate found.
+   *  Skips the place with excludeId (for edit-mode updates). */
+  function _findDuplicate(name, lat, lon, excludeId) {
+    var places = _allPlaces || _loadFromLocal();
+    var nameNorm = String(name || '').trim().toLowerCase();
+    for (var di = 0; di < places.length; di++) {
+      var p = places[di];
+      if (!p || (excludeId && p.id === excludeId)) continue;
+      // Check name match (case-insensitive)
+      if (nameNorm && String(p.name || '').trim().toLowerCase() === nameNorm) return p;
+      // Check lat/lon match (within ~100m / 0.001 degrees)
+      if (lat != null && lon != null && p.lat != null && p.lon != null) {
+        var latDiff = Math.abs(parseFloat(lat) - parseFloat(p.lat));
+        var lonDiff = Math.abs(parseFloat(lon) - parseFloat(p.lon));
+        if (latDiff < 0.001 && lonDiff < 0.001) return p;
+      }
+    }
+    return null;
   }
 
   function _escUrl(s) {
@@ -100,6 +122,33 @@
   }
 
   // ═════════════════════════════════════════════════════════════════════
+  // Map helpers
+  // ═════════════════════════════════════════════════════════════════════
+
+  /** Convert lat/lon to OSM tile coordinates at a given zoom level.
+   *  Used for static map preview images from tile.openstreetmap.org.
+   *  Based on the Slippy Map tilenames formula:
+   *    https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames */
+  function _latLonToTile(lat, lon, zoom) {
+    var n = Math.pow(2, zoom);
+    var xtile = Math.floor((lon + 180) / 360 * n);
+    // Wrap x for tiles that cross the 180° meridian
+    while (xtile < 0) { xtile += n; }
+    while (xtile >= n) { xtile -= n; }
+    var latRad = lat * Math.PI / 180;
+    var ytile = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+    // Clamp y to valid tile range
+    if (ytile < 0) ytile = 0;
+    if (ytile >= n) ytile = n - 1;
+    return { x: xtile, y: ytile, zoom: zoom };
+  }
+
+  function _osmTileUrl(lat, lon, zoom) {
+    var t = _latLonToTile(lat, lon, zoom);
+    return 'https://tile.openstreetmap.org/' + t.zoom + '/' + t.x + '/' + t.y + '.png';
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
   // Persistence helpers
   // ═════════════════════════════════════════════════════════════════════
 
@@ -121,6 +170,59 @@
   // ═════════════════════════════════════════════════════════════════════
 
   var _allPlaces = null;
+  var _pendingChanges = null;  // lazy-loaded array of {type:'save'|'delete', data:obj|id}
+
+  // ── Pending sync persistence ────────────────────────────────────────
+  function _savePendingToLocal() {
+    try {
+      if (_pendingChanges && _pendingChanges.length) {
+        window.localStorage.setItem(SYNC_PENDING_KEY, JSON.stringify(_pendingChanges));
+      } else {
+        window.localStorage.removeItem(SYNC_PENDING_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function _loadPendingFromLocal() {
+    if (!_pendingChanges) {
+      _pendingChanges = [];
+      try {
+        var raw = window.localStorage && window.localStorage.getItem(SYNC_PENDING_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) _pendingChanges = parsed;
+        }
+      } catch (_) {}
+    }
+    return _pendingChanges;
+  }
+
+  function _addPendingChange(type, data) {
+    _loadPendingFromLocal();
+    // Dedupe: if same save-type+id already pending, update it instead of duplicating
+    if (type === 'save' && data && data.id) {
+      for (var pi = 0; pi < _pendingChanges.length; pi++) {
+        if (_pendingChanges[pi].type === 'save' && _pendingChanges[pi].data && _pendingChanges[pi].data.id === data.id) {
+          _pendingChanges[pi].data = data;
+          _savePendingToLocal();
+          return;
+        }
+      }
+    }
+    _pendingChanges.push({ type: type, data: data });
+    _savePendingToLocal();
+  }
+
+  function _removePendingChange(type, id) {
+    _loadPendingFromLocal();
+    _pendingChanges = _pendingChanges.filter(function (c) {
+      if (c.type !== type) return true;
+      if (type === 'save' && c.data && c.data.id === id) return false;
+      if (type === 'delete' && c.data === id) return false;
+      return true;
+    });
+    _savePendingToLocal();
+  }
 
   function _loadFromLocal() {
     var places = [];
@@ -178,12 +280,17 @@
     }
     _allPlaces = places;
     _saveLocal(places);
+    // Remove any previous pending save for this same id (re-save replaces it)
+    _removePendingChange('save', placeObj.id);
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('saveFavouritePlace', placeObj).then(function () {
+        _removePendingChange('save', placeObj.id);
+        _updateSyncBadge();
         if (callback) callback(true);
       }).catch(function () {
+        _addPendingChange('save', placeObj);
+        _updateSyncBadge();
         if (typeof globalShowToast === 'function') globalShowToast('⚠️ Save not synced to cloud — saved locally.', 'warning');
-        // Local save already succeeded — return true so UI refreshes
         if (callback) callback(true);
       });
     } else {
@@ -195,12 +302,17 @@
     var places = _allPlaces || _loadFromLocal();
     _allPlaces = places.filter(function (p) { return p.id !== placeId; });
     _saveLocal(_allPlaces);
+    // Remove any pending save for this id (delete supersedes save)
+    _removePendingChange('save', placeId);
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('deleteFavouritePlace', placeId).then(function () {
+        _removePendingChange('delete', placeId);
+        _updateSyncBadge();
         if (callback) callback(true);
       }).catch(function () {
+        _addPendingChange('delete', placeId);
+        _updateSyncBadge();
         if (typeof globalShowToast === 'function') globalShowToast('⚠️ Delete not synced to cloud.', 'warning');
-        // Local delete already succeeded — return true so UI refreshes
         if (callback) callback(true);
       });
     } else {
@@ -216,19 +328,28 @@
     _allPlaces = places.filter(function (p) { return !idMap[p.id]; });
     _saveLocal(_allPlaces);
     _selectedIds = {};
+    // Remove any pending saves for these ids (delete supersedes save)
+    for (var ri = 0; ri < ids.length; ri++) { _removePendingChange('save', ids[ri]); }
     if (window.API && typeof window.API.rpc === 'function') {
       var chain = Promise.resolve();
+      var failedAny = false;
       for (var bi = 0; bi < ids.length; bi++) {
         chain = chain.then(function (id) {
-          return function () { return window.API.rpc('deleteFavouritePlace', id).catch(function () {}); };
+          return function () { return window.API.rpc('deleteFavouritePlace', id).then(function () {
+            _removePendingChange('delete', id);
+          }).catch(function () {
+            _addPendingChange('delete', id);
+            failedAny = true;
+          }); };
         }(ids[bi]));
       }
       chain.then(function () {
-        if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
-        if (callback) callback(true);
-      }).catch(function () {
-        if (typeof globalShowToast === 'function') globalShowToast('⚠️ Some deletes not synced to cloud.', 'warning');
-        // Local deletes already succeeded — return true so UI refreshes
+        _updateSyncBadge();
+        if (failedAny) {
+          if (typeof globalShowToast === 'function') globalShowToast('⚠️ Some deletes not synced to cloud.', 'warning');
+        } else {
+          if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
+        }
         if (callback) callback(true);
       });
     } else {
@@ -389,9 +510,12 @@
           '<span>🏷️ <strong class="fav-v2-hero-warning">' + _countCategories(places) + '</strong> categories</span>' +
         '</div>' +
       '</div>' +
-      '<div class="fav-v2-hero-home">' +
+      '<div class="fav-v2-hero-home" id="fav-hero-home" role="button" tabindex="0" aria-label="Change home base">' +
         '<div class="fav-v2-hero-home-label">Home Base</div>' +
         '<b class="fav-v2-hero-home-val">' + _esc(home.name) + '</b>' +
+      '</div>' +
+      '<div class="fav-v2-sync-badge" id="fav-sync-badge" title="Sync status">' +
+        '<span class="fav-v2-sync-badge-inner">☁️</span>' +
       '</div>' +
     '</div>';
   }
@@ -401,7 +525,7 @@
       // Select-all
       '<label class="panel-select-all-wrap" for="fav-select-all-cb">' +
         '<input type="checkbox" id="fav-select-all-cb">' +
-        '<span>Select all</span>' +
+        '<span id="fav-select-all-label">Select all</span>' +
       '</label>' +
       // Search
       '<div class="fav-v2-search-wrap">' +
@@ -721,6 +845,15 @@
       }
     html += '</tbody></table></div>' +
 
+      // ── No results (shown when search/category filter matches nothing) ─
+      '<div class="fav-v2-no-results" id="fav-no-results" style="display:none">' +
+        '<div class="fav-v2-no-results-inner">' +
+          '<div class="fav-v2-no-results-ico" aria-hidden="true">🔍</div>' +
+          '<h3 class="fav-v2-no-results-title">No locations found</h3>' +
+          '<p class="fav-v2-no-results-desc">Try a different search term or adjust the category filter.</p>' +
+        '</div>' +
+      '</div>' +
+
       // ── Bulk-action bar (shown when ≥1 selected) ──────────────
       '<div class="panel-bulk-bar" id="fav-bulk-bar">' +
         '<span class="panel-bulk-count"><span class="n" id="fav-bulk-count">0</span> selected</span>' +
@@ -926,6 +1059,9 @@
           if (notesEl && resolvedDescription && typeof resolvedDescription === 'string' && resolvedDescription.trim()) {
             notesEl.value = resolvedDescription.trim();
           }
+          if (resolvedDescription && typeof resolvedDescription === 'string' && resolvedDescription.trim()) {
+            _latestDescription = resolvedDescription.trim();
+          }
           _validated = true;
           if (locPreview) locPreview.classList.add('fav-v2-loc-preview-validated');
           if (locBadge) locBadge.textContent = 'Validated';
@@ -1129,8 +1265,50 @@
           wikipedia: (container.querySelector('#fav-field-wikipedia') || {}).value || '',
           lat: parseFloat((container.querySelector('#fav-field-lat') || {}).value) || 0,
           lon: parseFloat((container.querySelector('#fav-field-lon') || {}).value) || 0,
-          notes: (container.querySelector('#fav-field-notes') || {}).value || ''
+          notes: (container.querySelector('#fav-field-notes') || {}).value || '',
+          description: _latestDescription
         };
+
+        // ── Duplicate detection ───────────────────────────────────────
+        // Check if a location with the same name or coordinates already
+        // exists (skip the current place in edit mode). Show confirmation
+        // dialog so the user can decide to save anyway.
+        var dup = _findDuplicate(updated.name, updated.lat, updated.lon, updated.id);
+        if (dup) {
+          var dupName = dup.name || 'Untitled';
+          var msg = '"' + dupName + '" already exists' +
+            (dup.name !== updated.name
+              ? ' at the same location'
+              : '') +
+            '. Save anyway?';
+          if (typeof window.globalShowConfirmDialogV2 === 'function') {
+            window.globalShowConfirmDialogV2({
+              title: 'Duplicate location',
+              message: msg,
+              confirmLabel: 'Save anyway',
+              cancelLabel: 'Cancel',
+              iconHtml: '⚠️',
+              type: 'warning',
+              onConfirm: function () {
+                _savePlace(updated, function (success) {
+                  if (success) {
+                    try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
+                    if (typeof globalShowToast === 'function') {
+                      globalShowToast(isNew ? '⭐ Location saved.' : '✅ Location updated.', 'success');
+                    }
+                    if (_slotEl) mount(_slotEl, _props);
+                  }
+                });
+              }
+            });
+            return;
+          }
+          // Fallback: prompt via toast but still allow save
+          if (typeof globalShowToast === 'function') {
+            globalShowToast('⚠️ "' + updated.name + '" already exists. Saving anyway.', 'warning');
+          }
+        }
+
         _savePlace(updated, function (success) {
           if (success) {
             try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
@@ -1268,14 +1446,17 @@
         '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.lat != null ? placeObj.lat.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">Latitude</div></div>' +
         '<div class="fav-v2-detail-stat"><div class="fav-v2-detail-stat-v">' + (placeObj.lon != null ? placeObj.lon.toFixed(4) : '—') + '</div><div class="fav-v2-detail-stat-l">Longitude</div></div>' +
       '</div>' +
-      // ── Small map preview (clickable to open OSM) ──
-      '<a href="https://www.openstreetmap.org/?mlat=' + (placeObj.lat || 0) + '&mlon=' + (placeObj.lon || 0) + '&zoom=13" target="_blank" rel="noopener" class="fav-v2-detail-map-preview" title="Open on OpenStreetMap">' +
-        '<span class="fav-v2-detail-map-preview-ico" aria-hidden="true">🗺️</span>' +
-        '<span class="fav-v2-detail-map-preview-coords">' + (placeObj.lat != null ? placeObj.lat.toFixed(4) : '—') + ', ' + (placeObj.lon != null ? placeObj.lon.toFixed(4) : '—') + '</span>' +
-        '<span class="fav-v2-detail-map-preview-hint">Click to open on OpenStreetMap</span>' +
+      // ── Small map preview (real OSM tile, clickable) ──
+      '<a href="https://www.openstreetmap.org/?mlat=' + (placeObj.lat || 0) + '&mlon=' + (placeObj.lon || 0) + '&zoom=13" target="_blank" rel="noopener" class="fav-v2-detail-map-preview" title="Open on OpenStreetMap" style="background-image:url(\'' + _osmTileUrl(placeObj.lat || 0, placeObj.lon || 0, 14) + '\')">' +
+        '<div class="fav-v2-detail-map-pin" aria-hidden="true">📍</div>' +
+        '<div class="fav-v2-detail-map-overlay">' +
+          '<span class="fav-v2-detail-map-preview-coords">' + (placeObj.lat != null ? placeObj.lat.toFixed(4) : '—') + ', ' + (placeObj.lon != null ? placeObj.lon.toFixed(4) : '—') + '</span>' +
+        '</div>' +
       '</a>' +
       // ── Wikipedia link ──
       wikipediaHtml +
+      // ── Wikipedia description (if available) ──
+      (placeObj.description ? '<div class="fav-v2-detail-description"><p>' + _esc(placeObj.description) + '</p></div>' : '') +
       // ── Notes ──
       '<div class="fav-v2-detail-notes">' +
         '<p><strong>Notes:</strong> ' + _esc(placeObj.notes || 'No additional notes.') + '</p>' +
@@ -1313,10 +1494,12 @@
       if (mapBtn) {
         mapBtn.addEventListener('click', function (e) {
           e.stopPropagation();
-          var lat = mapBtn.getAttribute('data-lat');
-          var lon = mapBtn.getAttribute('data-lon');
+          var lat = parseFloat(mapBtn.getAttribute('data-lat'));
+          var lon = parseFloat(mapBtn.getAttribute('data-lon'));
           var name = mapBtn.getAttribute('data-name');
-          if (typeof globalShowToast === 'function') {
+          if (!isNaN(lat) && !isNaN(lon) && typeof window.globalOpenMapView === 'function') {
+            window.globalOpenMapView(lat, lon, name);
+          } else if (typeof globalShowToast === 'function') {
             globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
           }
         });
@@ -1331,17 +1514,66 @@
         });
       }
 
-      // Plan trip button — uses globalOpenTripDesigner if available, otherwise toast
+      // Plan trip button — opens Trip Designer with location pre-populated
       var planBtn = content.querySelector('.fav-plan-btn');
       if (planBtn) {
         planBtn.addEventListener('click', function (e) {
           e.stopPropagation();
-          var name = planBtn.getAttribute('data-name') || 'location';
-          if (typeof window.globalOpenTripDesigner === 'function') {
-            window.globalOpenTripDesigner({ lat: planBtn.getAttribute('data-lat'), lon: planBtn.getAttribute('data-lon'), name: name });
-          } else if (typeof globalShowToast === 'function') {
-            globalShowToast('🗺️ Planning a trip to ' + name + '… (coming soon)', 'info');
+          var name = planBtn.getAttribute('data-name') || 'Untitled Trip';
+          var lat = planBtn.getAttribute('data-lat');
+          var lon = planBtn.getAttribute('data-lon');
+
+          // Close the detail subpanel
+          if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
+            try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
           }
+
+          // Check shell mode + trip designer are available
+          if (typeof window === 'undefined' || !window.globalShellMode ||
+              typeof window.globalShellMode.set !== 'function') {
+            if (typeof globalShowToast === 'function') {
+              globalShowToast('Trip Designer is not available right now.', 'warning');
+            }
+            return;
+          }
+
+          window.globalShellMode.set('designing');
+
+          setTimeout(function () {
+            var canvas = document.getElementById('shell-canvas');
+            if (!canvas) {
+              if (typeof globalShowToast === 'function') {
+                globalShowToast('Could not open Trip Designer.', 'warning');
+              }
+              return;
+            }
+            if (typeof window.globalMountTripDesignerView === 'function') {
+              window.globalMountTripDesignerView(canvas);
+            }
+
+            // Pre-populate fields after the designer mounts
+            setTimeout(function () {
+              // Set trip name
+              var nameInput = canvas.querySelector('#td-trip-name');
+              if (nameInput) nameInput.value = name;
+              if (typeof window.tdSetField === 'function') {
+                window.tdSetField(canvas, 'tripName', name);
+              }
+
+              // Pre-populate destination with lat/lon if available
+              if (lat && lon && typeof window.tdSetField === 'function') {
+                window.tdSetField(canvas, 'destination', {
+                  lat: parseFloat(lat),
+                  lon: parseFloat(lon),
+                  name: name
+                });
+              }
+
+              if (typeof window.tdRefreshCompletion === 'function') {
+                window.tdRefreshCompletion();
+              }
+            }, 150);
+          }, 100);
         });
       }
 
@@ -1390,6 +1622,77 @@
   var _slotEl = null;
   var _props = null;
   var _cloudSynced = false;  // tracks whether getFavouritePlaces RPC has run
+  var _onlineWired = false;   // guards against duplicate 'online' listeners
+
+  // ═════════════════════════════════════════════════════════════════════
+  // Sync status helpers
+  // ═════════════════════════════════════════════════════════════════════
+
+  function _updateSyncBadge() {
+    var badge = document.getElementById('fav-sync-badge');
+    if (!badge) return;
+    var pending = _loadPendingFromLocal();
+    var inner = badge.querySelector('.fav-v2-sync-badge-inner') || badge;
+    if (pending.length === 0) {
+      inner.textContent = '☁️';
+      badge.className = 'fav-v2-sync-badge fav-v2-sync-badge--ok';
+      badge.title = 'All synced to cloud';
+    } else {
+      inner.textContent = '⚠️ ' + pending.length;
+      badge.className = 'fav-v2-sync-badge fav-v2-sync-badge--pending';
+      badge.title = pending.length + ' change' + (pending.length > 1 ? 's' : '') + ' pending sync — click to retry';
+    }
+  }
+
+  function _retrySync() {
+    var pending = _loadPendingFromLocal();
+    if (!pending.length) {
+      if (typeof globalShowToast === 'function') globalShowToast('☁️ No pending changes to sync.', 'info');
+      return;
+    }
+    var batch = pending.slice();
+    var count = batch.length;
+    _pendingChanges = [];
+    _savePendingToLocal();
+    _updateSyncBadge();
+
+    if (typeof globalShowToast === 'function') globalShowToast('☁️ Syncing ' + count + ' change' + (count > 1 ? 's' : '') + '…', 'info');
+
+    var chain = Promise.resolve();
+    var retryFailed = [];
+    for (var si = 0; si < batch.length; si++) {
+      chain = chain.then(function (change) {
+        return function () {
+          if (change.type === 'save' && window.API && typeof window.API.rpc === 'function') {
+            return window.API.rpc('saveFavouritePlace', change.data).catch(function () {
+              retryFailed.push(change);
+            });
+          } else if (change.type === 'delete' && window.API && typeof window.API.rpc === 'function') {
+            return window.API.rpc('deleteFavouritePlace', change.data).catch(function () {
+              retryFailed.push(change);
+            });
+          }
+          return Promise.resolve();
+        };
+      }(batch[si]));
+    }
+    chain.then(function () {
+      if (retryFailed.length > 0) {
+        _pendingChanges = retryFailed;
+        _savePendingToLocal();
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('⚠️ ' + retryFailed.length + ' of ' + count + ' change' + (count > 1 ? 's' : '') + ' still not synced.', 'warning');
+        }
+      } else {
+        _pendingChanges = [];
+        _savePendingToLocal();
+        if (typeof globalShowToast === 'function') {
+          globalShowToast('✅ ' + count + ' change' + (count > 1 ? 's' : '') + ' synced to cloud.', 'success');
+        }
+      }
+      _updateSyncBadge();
+    });
+  }
 
   // ═════════════════════════════════════════════════════════════════════
   // Mount
@@ -1414,6 +1717,44 @@
       _cloudSynced = true;
       _loadPlaces(function () {
         if (_slotEl === slotEl) mount(slotEl, props);
+      });
+    }
+
+    // Update sync badge on mount (reflects any pending changes from previous page loads)
+    _updateSyncBadge();
+
+    // Wire sync badge click → retry
+    var syncBadge = slotEl.querySelector('#fav-sync-badge');
+    if (syncBadge) {
+      syncBadge.addEventListener('click', function (e) {
+        e.stopPropagation();
+        _retrySync();
+      });
+    }
+
+    // ── Hero home base click → open set-location panel ───────────────
+    // Mirrors the ChromeMounts.mjs topbar-location pattern:
+    //   window.globalRightInspector.mountPanel('set-location')
+    //   → fallback to legacy sheet if inspector unavailable
+    var heroHome = slotEl.querySelector('#fav-hero-home');
+    if (heroHome) {
+      heroHome.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('set-location');
+          return;
+        }
+        // Fallback: show legacy sheet
+        try {
+          var sheet = document.getElementById('sheet-set-location');
+          if (sheet) { sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false'); }
+        } catch (_) {}
+      });
+      heroHome.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          heroHome.click();
+        }
       });
     }
 
@@ -1464,6 +1805,7 @@
           var txt = cards[i].textContent.toLowerCase();
           cards[i].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
         }
+        _updateNoResults(slotEl);
       });
     }
 
@@ -1523,17 +1865,18 @@
       });
     });
 
-    // ── Map buttons ──────────────────────────────────────────────────
+    // ── Map buttons ────────────────────────────────────────────────
     slotEl.querySelectorAll('.fav-map-btn').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
-        var lat = btn.getAttribute('data-lat');
-        var lon = btn.getAttribute('data-lon');
+        var lat = parseFloat(btn.getAttribute('data-lat'));
+        var lon = parseFloat(btn.getAttribute('data-lon'));
         var name = btn.getAttribute('data-name');
-        if (typeof globalShowToast === 'function') {
+        if (!isNaN(lat) && !isNaN(lon) && typeof window.globalOpenMapView === 'function') {
+          window.globalOpenMapView(lat, lon, name);
+        } else if (typeof globalShowToast === 'function') {
           globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
         }
-        // Future: window.globalOpenMapView(lat, lon)
       });
     });
 
@@ -1647,6 +1990,21 @@
         _openEditPanel(slotEl, props, true, null);
       });
     }
+
+    // ── Auto-retry on reconnect ───────────────────────────────────────
+    // When the browser fires 'online', attempt to sync any pending changes
+    // that accumulated while offline. Module-level flag ensures the listener
+    // is registered exactly once regardless of how many times mount() runs.
+    if (!_onlineWired) {
+      _onlineWired = true;
+      window.addEventListener('online', function _favOnOnline() {
+        var pending = _loadPendingFromLocal();
+        if (pending.length > 0) {
+          console.log('[FavouritesPanel] Browser came online — retrying ' + pending.length + ' pending change' + (pending.length > 1 ? 's' : ''));
+          _retrySync();
+        }
+      });
+    }
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -1674,6 +2032,31 @@
       selectAllChk.checked = (checked === total && total > 0);
       selectAllChk.indeterminate = (checked > 0 && checked < total);
     }
+
+    // Update label text: "Select all" ↔ "Deselect all"
+    var labelSpan = slotEl.querySelector('#fav-select-all-label');
+    if (labelSpan) {
+      if (count > 0 && count === (slotEl.querySelectorAll('.fav-v2-card-chk').length || 0)) {
+        labelSpan.textContent = 'Deselect all';
+      } else {
+        labelSpan.textContent = 'Select all';
+      }
+    }
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
+  // No-results state helper
+  // ═════════════════════════════════════════════════════════════════════
+
+  function _updateNoResults(slotEl) {
+    var noResults = slotEl && slotEl.querySelector('#fav-no-results');
+    if (!noResults) return;
+    var cards = slotEl.querySelectorAll('.fav-v2-card-item');
+    var visibleCount = 0;
+    cards.forEach(function (c) {
+      if (c.style.display !== 'none') visibleCount++;
+    });
+    noResults.style.display = (cards.length > 0 && visibleCount === 0) ? '' : 'none';
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -1681,6 +2064,21 @@
   // ═════════════════════════════════════════════════════════════════════
 
   function _filterByCategory(slotEl) {
+    // Use the data-cat attribute (set in _buildCatChips), NOT textContent —
+    // textContent includes the emoji prefix (e.g. "⛰️ Peak (2)") so the old
+    // textContent.replace() approach produced "⛰️ Peak" which never matched
+    // the card's data-cat value of "Peak".
+    var activeChip = slotEl.querySelector('.fav-v2-cat-chip.active');
+    if (!activeChip) return;
+    var cat = activeChip.getAttribute('data-cat') || 'all';
+
+    var cards = slotEl.querySelectorAll('.fav-v2-card-item');
+    cards.forEach(function (card) {
+      var cardCat = card.getAttribute('data-cat') || 'Other';
+      card.style.display = (cat === 'all' || cardCat === cat) ? '' : 'none';
+    });
+    _updateNoResults(slotEl);
+  }
     // Use the data-cat attribute (set in _buildCatChips), NOT textContent —
     // textContent includes the emoji prefix (e.g. "⛰️ Peak (2)") so the old
     // textContent.replace() approach produced "⛰️ Peak" which never matched

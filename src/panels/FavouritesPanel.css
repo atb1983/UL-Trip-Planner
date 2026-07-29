@@ -25,7 +25,10 @@
 .fav-v2-hero-body{flex:1;min-width:0}
 .fav-v2-hero-title{font-family:'Outfit',sans-serif;font-weight:800;font-size:16px;margin-bottom:6px;color:var(--text-primary,#f8fafc)}
 .fav-v2-hero-stats{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary,#94a3b8)}
-.fav-v2-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;border-left:1px solid rgba(255,255,255,0.06);padding-left:14px}
+.fav-v2-hero-home{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;border-left:1px solid rgba(255,255,255,0.06);padding-left:14px;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:4px 10px;margin:-4px 0}
+.fav-v2-hero-home:hover{background:rgba(6,182,212,0.08);border-color:rgba(6,182,212,0.25)}
+.fav-v2-hero-home:active{transform:scale(0.97)}
+.fav-v2-hero-home:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 
 
 
@@ -47,6 +50,10 @@
 
 /* Hide action buttons by default, reveal on hover/focus — same pattern as checkbox */
 .fav-v2-card .panel-card-footer .panel-card-actions{opacity:0;pointer-events:none;transition:opacity .15s ease}
+
+.fav-v2-edit-form .panel-edit-actions{flex-wrap:nowrap}
+.fav-v2-edit-form .panel-btn-save{flex:1;min-width:0}
+.fav-v2-edit-form .panel-edit-actions .panel-btn{flex-shrink:1;min-width:0}
 .fav-v2-card:hover .panel-card-footer .panel-card-actions,
 .fav-v2-card:focus-within .panel-card-footer .panel-card-actions{opacity:1;pointer-events:auto}
 
@@ -84,6 +91,22 @@
 
 
 .panel-btn.fav-v2-hero-add-btn{flex-shrink:0;width:auto;border:1px solid transparent;border-left:1px solid rgba(255,255,255,0.10);padding-left:14px}
+
+
+/* ── Sync status badge ────────────────────────────────────────────── */
+.fav-v2-sync-badge{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;cursor:pointer;transition:all .2s ease;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);margin-left:8px}
+.fav-v2-sync-badge:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.18)}
+.fav-v2-sync-badge:active{transform:scale(0.93)}
+.fav-v2-sync-badge-inner{font-size:13px;font-weight:800;font-family:'Outfit',sans-serif;white-space:nowrap}
+.fav-v2-sync-badge--ok .fav-v2-sync-badge-inner{font-size:16px}
+.fav-v2-sync-badge--pending{background:rgba(245,158,11,0.12);border-color:rgba(245,158,11,0.30);animation:syncBadgePulse 2s ease-in-out infinite}
+.fav-v2-sync-badge--pending .fav-v2-sync-badge-inner{color:var(--warning,#f59e0b);font-size:12px}
+.fav-v2-sync-badge--pending:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.45)}
+
+@keyframes syncBadgePulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0.20)}50%{box-shadow:0 0 0 6px rgba(245,158,11,0.04)}}
+
+.fav-v2-layout-condensed .fav-v2-sync-badge{display:none}
+.fav-v2-layout-inspector .fav-v2-sync-badge{display:none}
 
 
 
@@ -144,6 +167,12 @@
 .fav-v2-row-cb .fav-v2-card-chk{position:static;background:transparent;border-color:rgba(255,255,255,0.12)}
 
 
+.fav-v2-no-results{padding:40px 20px;text-align:center}
+.fav-v2-no-results-inner{max-width:320px;margin:0 auto}
+.fav-v2-no-results-ico{font-size:36px;margin-bottom:10px;opacity:0.5}
+.fav-v2-no-results-title{font-family:'Outfit',sans-serif;font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);margin:0 0 6px}
+.fav-v2-no-results-desc{font-size:13px;color:var(--text-secondary,#94a3b8);margin:0;line-height:1.5}
+
 .fav-v2-empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 
 
@@ -190,17 +219,18 @@
 .fav-v2-detail-stat-v{font-size:16px;font-weight:800;font-family:'Outfit',sans-serif}
 .fav-v2-detail-stat-v--accent{color:var(--accent,#06b6d4)}
 .fav-v2-detail-stat-l{font-size:10px;color:var(--text-secondary,#94a3b8)}
+.fav-v2-detail-description{padding:12px 14px;margin-bottom:14px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.04);border:1px solid rgba(6,182,212,0.12);font-size:12px;line-height:1.65;color:var(--text-secondary,#94a3b8);font-style:italic}
 .fav-v2-detail-notes{display:flex;flex-direction:column;gap:12px;line-height:1.6;font-size:13px;color:var(--text-secondary,#94a3b8);margin-bottom:18px}
 .fav-v2-detail-notes strong{color:var(--text-primary,#f8fafc)}
 .fav-v2-detail-actions{display:flex;gap:8px;margin-bottom:6px}
 .fav-v2-detail-actions-sec{display:flex;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);margin-top:4px}
 .fav-v2-detail-wiki-link{display:flex;align-items:center;gap:8px;padding:10px 14px;margin-bottom:14px;border-radius:var(--radius-sm,8px);background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.20);color:var(--accent,#06b6d4);font-weight:700;font-size:12px;text-decoration:none;transition:all .15s ease;font-family:'Inter',sans-serif}
 .fav-v2-detail-wiki-link:hover{background:rgba(6,182,212,0.14);border-color:rgba(6,182,212,0.35);color:#67e8f9}
-.fav-v2-detail-map-preview{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px;margin-bottom:14px;border-radius:var(--radius,12px);background:linear-gradient(135deg,rgba(6,182,212,0.06),rgba(16,185,129,0.03));border:1px solid rgba(6,182,212,0.15);text-decoration:none;transition:all .15s ease;cursor:pointer}
-.fav-v2-detail-map-preview:hover{background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(16,185,129,0.06));border-color:rgba(6,182,212,0.30);box-shadow:0 8px 22px rgba(6,182,212,0.12)}
-.fav-v2-detail-map-preview-ico{font-size:32px;line-height:1}
-.fav-v2-detail-map-preview-coords{font-family:'Outfit',sans-serif;font-weight:800;font-size:14px;color:var(--accent,#06b6d4)}
-.fav-v2-detail-map-preview-hint{font-size:10px;color:var(--text-tertiary,#64748b)}
+.fav-v2-detail-map-preview{position:relative;display:block;height:140px;margin-bottom:14px;border-radius:var(--radius,12px);background-size:cover;background-position:center;border:1px solid rgba(6,182,212,0.20);overflow:hidden;text-decoration:none;transition:all .2s ease;cursor:pointer}
+.fav-v2-detail-map-preview:hover{border-color:rgba(6,182,212,0.45);box-shadow:0 8px 22px rgba(6,182,212,0.15)}
+.fav-v2-detail-map-pin{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:28px;line-height:1;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.5));pointer-events:none;z-index:2}
+.fav-v2-detail-map-overlay{position:absolute;bottom:0;left:0;right:0;padding:10px 12px;background:linear-gradient(transparent,rgba(7,10,19,0.85));border-radius:0 0 12px 12px;z-index:1}
+.fav-v2-detail-map-preview-coords{font-family:'Outfit',sans-serif;font-weight:800;font-size:13px;color:#f8fafc;text-shadow:0 1px 4px rgba(0,0,0,0.5)}
 
 
 
