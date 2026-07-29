@@ -589,6 +589,7 @@
         '<div class="panel-card-actions">' +
           '<button class="panel-icon-btn fav-map-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" aria-label="Open map" type="button">🗺️</button>' +
           (p.wikipedia ? '<button class="panel-icon-btn fav-wiki-btn" data-url="' + _esc(p.wikipedia) + '" aria-label="Open Wikipedia" type="button" title="Wikipedia: ' + _esc(p.name) + '">📖</button>' : '') +
+          '<button class="panel-icon-btn fav-share-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" data-wiki="' + (p.wikipedia ? _esc(p.wikipedia) : '') + '" aria-label="Share location" type="button">🔗</button>' +
           '<button class="panel-icon-btn fav-edit-btn" data-id="' + p.id + '" aria-label="Edit" type="button">✎</button>' +
           '<button class="panel-icon-btn danger fav-del-btn" data-id="' + p.id + '" data-name="' + _esc(p.name) + '" aria-label="Delete" type="button">×</button>' +
         '</div>' +
@@ -616,6 +617,7 @@
         '<div class="panel-card-actions">' +
           '<button class="panel-icon-btn fav-map-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" aria-label="Open map" type="button">🗺️</button>' +
           (p.wikipedia ? '<button class="panel-icon-btn fav-wiki-btn" data-url="' + _esc(p.wikipedia) + '" aria-label="Open Wikipedia" type="button" title="Wikipedia: ' + _esc(p.name) + '">📖</button>' : '') +
+          '<button class="panel-icon-btn fav-share-btn" data-lat="' + p.lat + '" data-lon="' + p.lon + '" data-name="' + _esc(p.name) + '" data-wiki="' + (p.wikipedia ? _esc(p.wikipedia) : '') + '" aria-label="Share location" type="button">🔗</button>' +
           '<button class="panel-icon-btn fav-edit-btn" data-id="' + p.id + '" aria-label="Edit" type="button">✎</button>' +
           '<button class="panel-icon-btn danger fav-del-btn" data-id="' + p.id + '" data-name="' + _esc(p.name) + '" aria-label="Delete" type="button">×</button>' +
         '</div>' +
@@ -1461,10 +1463,11 @@
       '<div class="fav-v2-detail-notes">' +
         '<p><strong>Notes:</strong> ' + _esc(placeObj.notes || 'No additional notes.') + '</p>' +
       '</div>' +
-      // ── Actions: Map + Edit ──
+      // ── Actions: Map + Edit + Share ──
       '<div class="fav-v2-detail-actions">' +
         '<button type="button" class="panel-btn panel-btn-primary fav-map-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '">🗺️ Open on Map</button>' +
         '<button type="button" class="panel-btn panel-btn-ghost fav-edit-btn" data-id="' + (placeObj.id || '') + '">✎ Edit</button>' +
+        '<button type="button" class="panel-btn panel-btn-ghost fav-share-btn" data-lat="' + placeObj.lat + '" data-lon="' + placeObj.lon + '" data-name="' + _esc(placeObj.name) + '" data-wiki="' + (placeObj.wikipedia ? _esc(placeObj.wikipedia) : '') + '">🔗 Share</button>' +
       '</div>' +
       // ── Secondary actions: Plan trip + Delete ──
       '<div class="fav-v2-detail-actions-sec">' +
@@ -1511,6 +1514,20 @@
         editBtn.addEventListener('click', function (e) {
           e.stopPropagation();
           _openEditPanel(null, null, false, placeObj);
+        });
+      }
+
+      // Share button
+      var shareBtn = content.querySelector('.fav-share-btn');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          _sharePlace({
+            name: shareBtn.getAttribute('data-name'),
+            lat: shareBtn.getAttribute('data-lat'),
+            lon: shareBtn.getAttribute('data-lon'),
+            wiki: shareBtn.getAttribute('data-wiki')
+          });
         });
       }
 
@@ -1613,6 +1630,58 @@
         });
       }
     }, 80);
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
+  // Share helper
+  // ═════════════════════════════════════════════════════════════════════
+
+  function _sharePlace(opts) {
+    if (!opts || !opts.name) {
+      if (typeof globalShowToast === 'function') globalShowToast('Cannot share — location data missing.', 'warning');
+      return;
+    }
+    var name = opts.name;
+    var lat = parseFloat(opts.lat);
+    var lon = parseFloat(opts.lon);
+    var wikiUrl = opts.wiki || null;
+
+    var shareText = '📍 ' + name;
+    if (!isNaN(lat) && !isNaN(lon)) {
+      shareText += ' (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')';
+      shareText += '\nhttps://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=14/' + lat + '/' + lon;
+    }
+    if (wikiUrl) shareText += '\n' + wikiUrl;
+
+    function _copyShareToClipboard() {
+      if (typeof window.globalCopyToClipboard === 'function') {
+        window.globalCopyToClipboard(shareText, '🔗 Location copied to clipboard!');
+        return;
+      }
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = shareText;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (typeof globalShowToast === 'function') globalShowToast('🔗 Location copied to clipboard!', 'info');
+      } catch (_) {
+        if (typeof globalShowToast === 'function') globalShowToast('Could not copy to clipboard.', 'warning');
+      }
+    }
+
+    // Try Web Share API first — if it fails (e.g. desktop with no share
+    // targets), fall through to clipboard instead of returning silently.
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      navigator.share({ title: name, text: shareText }).catch(function () {
+        _copyShareToClipboard();
+      });
+      return;
+    }
+
+    _copyShareToClipboard();
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -1886,6 +1955,19 @@
         e.stopPropagation();
         var url = btn.getAttribute('data-url');
         if (url) window.open(url, '_blank', 'noopener');
+      });
+    });
+
+    // ── Share buttons ──────────────────────────────────────────────────
+    slotEl.querySelectorAll('.fav-share-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        _sharePlace({
+          name: btn.getAttribute('data-name'),
+          lat: btn.getAttribute('data-lat'),
+          lon: btn.getAttribute('data-lon'),
+          wiki: btn.getAttribute('data-wiki')
+        });
       });
     });
 
