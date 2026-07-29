@@ -802,6 +802,89 @@
     }
   }
 
+  // ───────────────────────────────────────────────────────────────────
+  // buildDetailLayout — shared detail subpanel skeleton
+  //
+  // @param {object} opts
+  //   opts.classPrefix  — CSS prefix ("fav-v2" or "disc")
+  //   opts.icon         — emoji for the header icon
+  //   opts.title        — place name
+  //   opts.subtitleHtml — optional subtitle/region HTML (injected as-is)
+  //   opts.statsHtml    — stat cards HTML (injected as-is)
+  //   opts.descHtml     — optional description block HTML
+  //   opts.metaHtml     — metadata rows HTML (category, coords, notes)
+  //   opts.extraHtml    — optional extra content (e.g. Wikipedia link, map preview)
+  //   opts.actionsHtml  — action buttons HTML
+  // @returns {string} HTML string
+  // ───────────────────────────────────────────────────────────────────
+  function buildDetailLayout(opts) {
+    if (!opts) return '';
+    var px = opts.classPrefix || '';
+    var cp = px ? px + '-' : '';
+
+    var html = '<div class="' + cp + 'detail">' +
+      '<div class="' + cp + 'detail-header">' +
+        '<div class="' + cp + 'detail-ico">' + (opts.icon || '📍') + '</div>' +
+        '<div>' +
+          '<div class="' + cp + 'detail-title">' + _esc(opts.title || '') + '</div>' +
+          (opts.subtitleHtml || '') +
+        '</div>' +
+      '</div>' +
+      (opts.statsHtml || '') +
+      (opts.descHtml || '') +
+      (opts.metaHtml ? '<div class="' + cp + 'detail-notes">' + opts.metaHtml + '</div>' : '') +
+      (opts.extraHtml || '') +
+      (opts.actionsHtml ? '<div class="' + cp + 'detail-actions"><div class="' + cp + 'detail-actions-primary">' + opts.actionsHtml + '</div></div>' : '') +
+    '</div>';
+    return html;
+  }
+
+  // ───────────────────────────────────────────────────────────────────
+  // wireEditFormActions — shared edit form button wiring
+  //
+  // @param {Element} container — edit form container element
+  // @param {object} opts
+  //   opts.saveBtnId     — ID of the save button
+  //   opts.clearBtnId    — ID of the clear button
+  //   opts.deleteBtnId   — ID of the delete button (optional)
+  //   opts.validateBtnId — ID of the validate button (optional)
+  //   opts.onSave(el)    — called when save clicked
+  //   opts.onClear(el)   — called when clear clicked
+  //   opts.onDelete(el)  — called when delete clicked
+  //   opts.onValidate(el)— called when validate clicked
+  // ───────────────────────────────────────────────────────────────────
+  function wireEditFormActions(container, opts) {
+    if (!container || !opts) return;
+
+    if (opts.saveBtnId) {
+      var saveBtn = container.querySelector('#' + opts.saveBtnId);
+      if (saveBtn && typeof opts.onSave === 'function') {
+        saveBtn.addEventListener('click', function () { opts.onSave(saveBtn); });
+      }
+    }
+
+    if (opts.clearBtnId) {
+      var clearBtn = container.querySelector('#' + opts.clearBtnId);
+      if (clearBtn && typeof opts.onClear === 'function') {
+        clearBtn.addEventListener('click', function () { opts.onClear(clearBtn); });
+      }
+    }
+
+    if (opts.deleteBtnId) {
+      var deleteBtn = container.querySelector('#' + opts.deleteBtnId);
+      if (deleteBtn && typeof opts.onDelete === 'function') {
+        deleteBtn.addEventListener('click', function () { opts.onDelete(deleteBtn); });
+      }
+    }
+
+    if (opts.validateBtnId) {
+      var validateBtn = container.querySelector('#' + opts.validateBtnId);
+      if (validateBtn && typeof opts.onValidate === 'function') {
+        validateBtn.addEventListener('click', function () { opts.onValidate(validateBtn); });
+      }
+    }
+  }
+
   // ═════════════════════════════════════════════════════════════════════
   // Export to window
   // ═════════════════════════════════════════════════════════════════════
@@ -830,8 +913,10 @@
     buildCardWrapper: buildCardWrapper,
     buildTableRow: buildTableRow,
     buildEditFormLayout: buildEditFormLayout,
+    buildDetailLayout: buildDetailLayout,
 
     // ── NEW: Canonical wiring helpers ──
+    wireEditFormActions: wireEditFormActions,
     wireSearch: wireSearch,
     wireCatChips: wireCatChips,
     wireSelectAll: wireSelectAll,

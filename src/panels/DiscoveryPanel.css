@@ -57,6 +57,7 @@
 
 .disc-hero-pill{font-size:11px;color:var(--text-tertiary,#64748b);text-align:right;flex-shrink:0;line-height:1.5;cursor:pointer;transition:all .15s ease;border-radius:8px;padding:2px 6px;margin:-2px 0}
 .disc-hero-pill:hover{background:rgba(6,182,212,0.08)}
+.disc-hero-pill:active{transform:scale(0.97)}
 .disc-hero-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .disc-hero-pill-label{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px;color:var(--text-tertiary,#64748b)}
 .disc-hero-pill-val{color:var(--text-secondary,#94a3b8);font-weight:700;font-size:12px}
@@ -146,6 +147,9 @@
 /* ── Empty state actions ───────────────────────────────────────────── */
 .disc-empty-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 
+/* ── Header actions (add btn + map btn + view toggle) ──────────────── */
+.disc-header-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto}
+
 /* ── Add button in header ──────────────────────────────────────────── */
 .panel-btn.disc-hero-add-btn{flex-shrink:0;width:auto;border:1px solid rgba(6,182,212,0.30);padding-left:14px}
 
@@ -188,22 +192,31 @@
 .disc-validate-btn{width:100%;margin-bottom:16px}
 
 /* ── Layout breakpoints ────────────────────────────────────────────── */
-.disc-layout-condensed .disc-header{flex-direction:column;align-items:flex-start;gap:10px}
-.disc-layout-condensed .disc-hero{min-width:0;width:100%}
-.disc-layout-condensed .disc-hero-pill{display:none}
-.disc-layout-condensed .disc-grid{grid-template-columns:1fr}
-.disc-layout-condensed .disc-table-wrap{display:none}
+.panel-layout-condensed .disc-header{flex-direction:column;align-items:flex-start;gap:10px}
+.panel-layout-condensed .disc-header-actions{width:100%;justify-content:flex-start}
+.panel-layout-condensed .disc-hero{min-width:0;width:100%}
+.panel-layout-condensed .disc-hero-pill{display:none}
+.panel-layout-condensed .disc-grid{grid-template-columns:1fr}
+.panel-layout-condensed .disc-table-wrap{display:none}
 
-.disc-layout-inspector .disc-header{flex-direction:column;align-items:flex-start;gap:10px}
-.disc-layout-inspector .disc-hero{min-width:0;width:100%}
-.disc-layout-inspector .disc-hero-pill{display:none}
-.disc-layout-inspector .disc-grid{grid-template-columns:1fr}
-.disc-layout-inspector .disc-table-wrap{display:none}
+.panel-layout-inspector .disc-header{flex-direction:column;align-items:flex-start;gap:10px}
+.panel-layout-inspector .disc-header-actions{width:100%;justify-content:flex-start}
+.panel-layout-inspector .disc-hero{min-width:0;width:100%}
+.panel-layout-inspector .disc-hero-pill{display:none}
+.panel-layout-inspector .disc-grid{grid-template-columns:1fr}
+.panel-layout-inspector .disc-table-wrap{display:none}
 
-.disc-layout-full .disc-hero{min-width:260px}
-.disc-layout-full .disc-grid{grid-template-columns:repeat(3,1fr)}
-@media(max-width:1100px){.disc-layout-full .disc-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:560px){.disc-layout-full .disc-grid{grid-template-columns:1fr}}
+.panel-layout-full .disc-hero{min-width:260px}
+.panel-layout-full .disc-grid{grid-template-columns:repeat(3,1fr)}
+@media(max-width:1100px){.panel-layout-full .disc-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.panel-layout-full .disc-grid{grid-template-columns:1fr}}
+
+/* ── Empty state overrides — keep hero pills visible for discovery ── */
+.disc-full-empty.disc-full .disc-hero-pill{display:block}
+
+/* ── No-home-base prompt pill — accent to draw attention ──────────── */
+.disc-hero-home-unset{background:rgba(245,158,11,0.12);border:1px dashed rgba(245,158,11,0.4)}
+.disc-hero-home-unset:hover{background:rgba(245,158,11,0.18);border-color:rgba(245,158,11,0.6)}
 
 /* ── Card description in body ──────────────────────────────────────── */
 .disc-card .panel-card-desc{font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.45;font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}

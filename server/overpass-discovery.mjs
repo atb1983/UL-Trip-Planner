@@ -35,9 +35,9 @@
  * ## Resilience
  *
  *  - `forceRefresh=true` bypasses the cache (both reads AND writes-after).
- *  - HTTP non-2xx → returns cached value if present, otherwise `[]`.
- *  - 12s AbortController timeout → returns `[]` (cached not consulted
- *    on the timeout path; the next call after the TTL will retry fresh).
+ *  - HTTP non-2xx → tries next endpoint, returns cached value if all fail, then `[]`.
+ *  - 20s AbortController timeout per endpoint attempt.
+ *  - Two public Overpass endpoints (kumi.systems primary — faster; overpass-api.de fallback).
  *  - JSON.parse failure / missing `elements` → returns `[]`.
  *
  * ## Compliance
@@ -45,8 +45,8 @@
  *  - User-Agent header per OSM usage policy (browser fetch implicitly
  *    sends navigator.User-Agent; server-side fetch MUST set one
  *    explicitly or OSM may block).
- *  - `https://overpass-api.de/api/interpreter` endpoint (the public main
- *    instance, free, no key — matches the consumer at src/components/MapView.html:766).
+ *  - Primary: `https://overpass.kumi.systems/api/interpreter`
+ *    Fallback: `https://overpass-api.de/api/interpreter`
  *  - 10,000 queries/day / 1 GB data/day cap on the same instance: bounded
  *    by the in-process cache so a hot reload + re-scan pattern stays well
  *    under the cap.
@@ -63,6 +63,16 @@
 
 import { WikiService } from '../src/services/WikiService.mjs';
 
+// ── Overpass endpoints ──────────────────────────────────────────────
+// Primary: kumi.systems (community instance, typically faster than the
+// overloaded main instance). Fallback: overpass-api.de (the official
+// public instance). Both are free, no API key required.
+const OVERPASS_ENDPOINTS = [
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass-api.de/api/interpreter'
+];
+const OVERPASS_TIMEOUT_MS = 20000;  // 20s per endpoint attempt
+
 // ── Public API ──────────────────────────────────────────────────────
 export async function fetchNearbyLocations(
   lat,
@@ -71,12 +81,14 @@ export async function fetchNearbyLocations(
   radius = 10000,
   categoryFilter = 'all'
 ) {
-  console.log('[Overpass] 📡 fetchNearbyLocations called — lat:', lat, 'lon:', lon, 'radius:', radius, 'category:', categoryFilter, 'forceRefresh:', forceRefresh);
+  console.log('[Discovery] ═══ fetchNearbyLocations called ═══');
+  console.log('[Discovery] 📥 params — lat:', lat, 'lon:', lon, 'forceRefresh:', forceRefresh, 'radius:', radius, 'category:', categoryFilter);
+
   // Argument validation (defensive — server/rpc-schemas.js currently
   // sets the entry to `permissive` so any caller shape lands here).
-  if (!Number.isFinite(lat) || lat < -90 || lat > 90) return [];
-  if (!Number.isFinite(lon) || lon < -180 || lon > 180) return [];
-  if (!Number.isFinite(radius) || radius <= 0 || radius > 200000) return [];
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) { console.log('[Discovery] ❌ invalid lat, returning []'); return []; }
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) { console.log('[Discovery] ❌ invalid lon, returning []'); return []; }
+  if (!Number.isFinite(radius) || radius <= 0 || radius > 200000) { console.log('[Discovery] ❌ invalid radius, returning []'); return []; }
   // Cap radius to avoid a 200km scan returning a continent's worth of
   // data (the dialog already lets the user pick 5/10/25/50/100/200 km —
   // 200km is the dialog-defined upper bound).
@@ -87,11 +99,13 @@ export async function fetchNearbyLocations(
 
   // Cache lookup. forceRefresh=true bypasses.
   const cacheKey = makeCacheKey(lat, lon, r, safeCategory);
-  console.log('[Overpass] 🔑 Cache key:', cacheKey);
+  console.log('[Discovery] 🔑 cacheKey:', cacheKey, '| forceRefresh:', forceRefresh);
   if (!forceRefresh) {
     const cached = _cacheGet(cacheKey);
-    if (cached) { console.log('[Overpass] 💾 Cache HIT — returning', cached.length, 'cached results'); return cached; }
-    console.log('[Overpass] ❌ Cache MISS — will query Overpass API');
+    if (cached) { console.log('[Discovery] 💾 Cache HIT —', cached.length, 'items'); return cached; }
+    console.log('[Discovery] ❌ Cache MISS');
+  } else {
+    console.log('[Discovery] 🔄 forceRefresh=true — skipping cache');
   }
 
   // Build OSM bbox from lat/lon + radius
@@ -117,83 +131,70 @@ export async function fetchNearbyLocations(
   // including the last one. Without it: "parse error: ';' expected - ')' found".
   const qBody = qSelectors.join(';').replace(/\{\{B\}\}/g, bbox) + ';';
     const query = `[out:json][timeout:25];(${qBody});out center 100;`;
-    console.log('[Overpass] 🔨 Built query — selectors:', qSelectors.length, '| bbox:', bbox);
-    console.log('[Overpass] 📤 Full query:', query);
+    console.log('[Discovery] 🔨 Built query — selectors:', qSelectors.length, '| bbox:', bbox);
+    console.log('[Discovery] 📤 Query length:', query.length, 'chars');
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    // Use globalThis.fetch instead of bare `fetch` so a test that stubs
-    // `global.fetch = jest.fn(...)` picks it up uniformly.
-    const fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
-    const resp = await fetchFn('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        // Pure ASCII UA — OSM usage policy bans buy/random user agent
-        // strings. Identify the app + a contact URL so a sysadmin can
-        // reach us if our queries abuse the instance.
-        'User-Agent': 'TripDialed/1.0 (+https://tripdialed.com; server-side discovery)'
-      },
-      body: 'data=' + encodeURIComponent(query),
-      signal: controller.signal
-    });
-    clearTimeout(timer);
+  var lastError = null;
+    console.log('[Discovery] 🌐 Trying', OVERPASS_ENDPOINTS.length, 'endpoints…');
+    for (var epIdx = 0; epIdx < OVERPASS_ENDPOINTS.length; epIdx++) {
+      var endpoint = OVERPASS_ENDPOINTS[epIdx];
+      console.log('[Discovery] 🔗 Endpoint', (epIdx + 1) + '/' + OVERPASS_ENDPOINTS.length + ':', endpoint);
+      try {
+        var controller = new AbortController();
+        var timer = setTimeout(function () { console.log('[Discovery] ⏰ Timeout — aborting fetch to', endpoint); controller.abort(); }, OVERPASS_TIMEOUT_MS);
+        var fetchFn = (typeof globalThis !== 'undefined' && globalThis.fetch) || fetch;
+        console.log('[Discovery] 📡 Sending POST to', endpoint, '(timeout:', OVERPASS_TIMEOUT_MS + 'ms)…');
+        var resp = await fetchFn(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'User-Agent': 'TripDialed/1.0 (+https://tripdialed.com; server-side discovery)'
+          },
+          body: 'data=' + encodeURIComponent(query),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        console.log('[Discovery] 📬 Response from', endpoint, '— status:', resp.status, 'ok:', resp.ok);
 
-    if (!resp.ok) {
-      console.error('[Overpass] ❌ HTTP error — status:', resp.status, 'statusText:', resp.statusText);
-      // Log the response body for debugging (Overpass returns helpful
-      // error messages like "parse error: ..." in the body on 400).
-      try { var errBody = await resp.text(); console.error('[Overpass] ❌ Response body:', errBody); } catch (_) {}
-      console.warn(`[Phase 25] fetchNearbyLocations: Overpass HTTP ${resp.status}; returning cached/empty`);
-      const cachedOnError = _cacheGet(cacheKey);
-      if (cachedOnError) return cachedOnError;
-      return [];
-    }
+        if (!resp.ok) {
+          lastError = 'HTTP ' + resp.status;
+          console.log('[Discovery] ⚠️ Non-2xx from', endpoint, '— trying next endpoint');
+          continue;  // try next endpoint
+        }
 
-    const data = await resp.json();
-    console.log('[Overpass] ✅ HTTP 200 — elements count:', data && data.elements ? data.elements.length : 'MISSING', '| data keys:', data ? Object.keys(data).join(',') : 'null');
-    if (!data || !Array.isArray(data.elements) || data.elements.length === 0) {
-      console.warn('[Overpass] ⚠️ No elements in response — caching empty result and returning []');
-      _cachePut(cacheKey, []);  // Cache empty results too — saves a re-fetch on identical re-scan
-      return [];
-    }
+        var data = await resp.json();
+        console.log('[Discovery] ✅ HTTP 200 — elements:', data && data.elements ? data.elements.length : 0, '| data keys:', data ? Object.keys(data).join(',') : 'null');
+        if (!data || !Array.isArray(data.elements) || data.elements.length === 0) {
+          console.log('[Discovery] ⚠️ Empty elements — caching [] and returning');
+          _cachePut(cacheKey, []);
+          return [];
+        }
 
-    console.log('[Overpass] 🔄 Mapping', data.elements.length, 'elements to landmarks…');
-    var _namedCount = 0, _skippedNoName = 0, _skippedNoCoords = 0;
-    const items = [];
-    for (const el of data.elements) {
-      // When the caller narrowed to a specific category, we already
-      // asked Overpass for ONLY that category's tags. Skip the
-      // tag-based re-categorization step (which would mis-classify
-      // cross-listed tags like `historic=monument` from the tourist
-      // QL bucket) and trust the QL bucket. `categorizeElement` is
-      // reserved for the 'all' fan-out where per-element classification
-      // is actually meaningful.
-      const assignedCategory = (safeCategory !== 'all') ? safeCategory : categorizeElement(el);
-      const item = mapElementToItem(el, assignedCategory);
-      if (item) { items.push(item); _namedCount++; } else if (!el.tags || !(el.tags.name || el.tags.operator || el.tags.ref)) _skippedNoName++; else _skippedNoCoords++;
-      // Hard cap 100 results per scan — matches `out center 100;` cap
-      // and keeps the dialog render snappy.
-      if (items.length >= 100) break;
+        var items = [];
+        for (var ei = 0; ei < data.elements.length; ei++) {
+          var el = data.elements[ei];
+          var assignedCategory = (safeCategory !== 'all') ? safeCategory : categorizeElement(el);
+          var item = mapElementToItem(el, assignedCategory);
+          if (item) items.push(item);
+          if (items.length >= 100) break;
+        }
+        _cachePut(cacheKey, items);
+        console.log('[Discovery] 🎉 SUCCESS — mapped', items.length, 'items, cached and returning');
+        return items;
+      } catch (innerErr) {
+        lastError = innerErr && innerErr.name === 'AbortError' ? 'timeout' : (innerErr && innerErr.message);
+        console.log('[Discovery] ❌ Endpoint', endpoint, 'failed —', lastError, '| trying next…');
+        // continue to next endpoint
+      }
     }
-    console.log('[Overpass] 📊 Mapped — named:', _namedCount, '| skipped (no name):', _skippedNoName, '| skipped (no coords):', _skippedNoCoords, '| final items:', items.length);
-    _cachePut(cacheKey, items);
-    return items;
-  } catch (e) {
-    if (e && e.name === 'AbortError') {
-      console.error('[Overpass] ⏰ 12s timeout exceeded — AbortController fired');
-      console.warn('[Phase 25] fetchNearbyLocations: Overpass 12s timeout exceeded');
-    } else {
-      console.error('[Overpass] 💥 fetch failed:', e && e.message, '| name:', e && e.name);
-      console.warn(`[Phase 25] fetchNearbyLocations: Overpass fetch failed: ${e?.message || e}`);
-    }
-    const cachedOnErr = _cacheGet(cacheKey);
-    if (cachedOnErr) { console.log('[Overpass] 💾 Falling back to cached result (', cachedOnErr.length, 'items)'); return cachedOnErr; }
-    console.warn('[Overpass] ⚠️ No cache fallback — returning []');
+    // All endpoints failed
+    console.log('[Discovery] 💥 ALL', OVERPASS_ENDPOINTS.length, 'endpoints failed — last error:', lastError || 'unknown');
+    console.warn('[Phase 25] fetchNearbyLocations: all Overpass endpoints failed (' + OVERPASS_ENDPOINTS.length + ' tried, last error: ' + (lastError || 'unknown') + '); returning cached/empty');
+    var cachedOnErr = _cacheGet(cacheKey);
+    if (cachedOnErr) { console.log('[Discovery] 💾 Fallback cache has', cachedOnErr.length, 'items'); return cachedOnErr; }
+    console.log('[Discovery] 🏳️ No cache fallback — returning []');
     return [];
   }
-}
 
 // ── Exports (for unit testing) ──────────────────────────────────────
 // The next-block helpers are pure & re-exported so tests can import them

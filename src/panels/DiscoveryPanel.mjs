@@ -45,6 +45,63 @@
   };
 
   var SORTED_CATS = ['Peak', 'Lake', 'Camp', 'Trail', 'Beach', 'Viewpoint', 'Desert', 'Other'].sort();
+
+  // Curated Unsplash photo URLs per category — used as fallback when no
+  // explicit image is set. Each category gets 3–4 landscape photos at
+  // 600×400 with crop, served from images.unsplash.com (no API key needed).
+  var CAT_IMAGES = {
+    Peak: [
+      'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600&h=400&fit=crop'
+    ],
+    Lake: [
+      'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=600&h=400&fit=crop'
+    ],
+    Camp: [
+      'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1487730116645-74489c95b41b?w=600&h=400&fit=crop'
+    ],
+    Trail: [
+      'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1551632811-561732d1e306?w=600&h=400&fit=crop'
+    ],
+    Beach: [
+      'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1506929562872-bb421503ef21?w=600&h=400&fit=crop'
+    ],
+    Viewpoint: [
+      'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?w=600&h=400&fit=crop'
+    ],
+    Desert: [
+      'https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1547234935-80c7145ec969?w=600&h=400&fit=crop'
+    ],
+    Other: [
+      'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=600&h=400&fit=crop',
+      'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=600&h=400&fit=crop'
+    ]
+  };
+
+  /** Returns a category-appropriate Unsplash photo URL using a
+   *  deterministic index (idx % pool.length) so the same location
+   *  always gets the same photo, but locations within a category
+   *  get different photos. */
+  function _catImage(category, idx) {
+    var pool = CAT_IMAGES[category] || CAT_IMAGES['Other'];
+    return pool[idx % pool.length];
+  }
+
   var RADII = [
     { val: '10', label: '< 10 km' },
     { val: '30', label: '< 30 km' },
@@ -77,16 +134,34 @@
     return Math.round(R * c);
   }
 
+  /** Returns {lat, lon, name} — all null/empty when no home is set.
+   *  Reads canonical globalLocationStore (getHomeLocationFlat),
+   *  falls back to legacy td_home_location. No hardcoded default. */
   function _readHomeLocation() {
-    var home = { name: 'Ciudad Real, ES', lat: 38.9839, lon: -3.9306 };
+    // Canonical store (writes user_location_coords + user_location_name)
+    try {
+      var store = window.globalLocationStore;
+      if (store && typeof store.getHomeLocationFlat === 'function') {
+        var loc = store.getHomeLocationFlat();
+        if (loc && loc.lat != null) {
+          return { name: loc.name || '', lat: loc.lat, lon: loc.lon };
+        }
+      }
+    } catch (_) {}
+    // Legacy fallback
     try {
       var raw = window.localStorage && window.localStorage.getItem('td_home_location');
       if (raw) {
         var parsed = JSON.parse(raw);
-        if (parsed && parsed.lat != null) home = parsed;
+        if (parsed && parsed.lat != null) return parsed;
       }
     } catch (_) {}
-    return home;
+    return { name: '', lat: null, lon: null };
+  }
+
+  function _hasHomeLocation() {
+    var h = _readHomeLocation();
+    return h.lat != null && h.lon != null;
   }
 
   function _countSaved(places) {
@@ -115,7 +190,7 @@
   function _readPlaces() {
     var places = [];
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_favourite_places');
+      var raw = window.localStorage && window.localStorage.getItem('td_discovery_places');
       if (raw) places = JSON.parse(raw);
     } catch (_) {}
     if (!Array.isArray(places)) places = [];
@@ -132,7 +207,7 @@
   }
 
   function _savePlaces(places) {
-    try { window.localStorage.setItem('td_favourite_places', JSON.stringify(places)); } catch (_) {}
+    try { window.localStorage.setItem('td_discovery_places', JSON.stringify(places)); } catch (_) {}
   }
 
   function _toggleSavePlace(placeId) {
@@ -144,14 +219,6 @@
       }
     }
     _savePlaces(places);
-    if (window.API && typeof window.API.rpc === 'function') {
-      var place = places.find(function (p) { return p.id === placeId; });
-      if (place) {
-        window.API.rpc('saveFavouritePlace', place).catch(function () {
-          /* best-effort sync */
-        });
-      }
-    }
     return places;
   }
 
@@ -161,9 +228,6 @@
       if (places[i].id === placeObj.id) { places[i] = placeObj; break; }
     }
     _savePlaces(places);
-    if (window.API && typeof window.API.rpc === 'function') {
-      window.API.rpc('saveFavouritePlace', placeObj).catch(function () {});
-    }
     return places;
   }
 
@@ -196,6 +260,7 @@
   function _buildCondensedView(places) {
     var total = places.length;
     var home = _readHomeLocation();
+    var hasHome = home.lat != null && home.lon != null;
     var savedCount = _countSaved(places);
     var avg = _avgRating(places);
 
@@ -203,7 +268,7 @@
       '<div class="disc-condensed-header">' +
         '<div class="disc-condensed-emoji">🧭</div>' +
         '<div class="disc-condensed-title">Destination Discovery</div>' +
-        '<div class="disc-condensed-sub">Explore wilderness spots near ' + _esc(home.name) + '</div>' +
+        '<div class="disc-condensed-sub">' + (hasHome ? 'Explore wilderness spots near ' + _esc(home.name) : 'Set your home base to start discovering') + '</div>' +
       '</div>' +
       '<div class="disc-mini-stats">' +
         '<div class="disc-mini-stat"><div class="v">' + total + '</div><div class="l">Discovered</div></div>' +
@@ -211,15 +276,20 @@
         (avg ? '<div class="disc-mini-stat"><div class="v v--success">' + avg + '★</div><div class="l">Avg Rating</div></div>' : '') +
       '</div>';
 
-    // Featured spots
+    if (!hasHome) {
+      html += '<div class="disc-condensed-no-home">' +
+        '<p>🏠 <strong>Set your home base</strong> to discover nearby locations.</p>' +
+      '</div>';
+    }
     html += '<div class="disc-featured">' +
       '<div class="disc-featured-title">Curated Spots</div>';
     for (var k = 0; k < Math.min(places.length, 4); k++) {
       var p = places[k];
       var feIco = CAT_EMOJI[p.category] || '🧭';
-      var fImg = p.image && p.image.indexOf('http') === 0;
+      var fImgSrc = p.image || _catImage(p.category, k);
+      var fImg = fImgSrc && fImgSrc.indexOf('http') === 0;
       html += '<div class="disc-featured-item disc-card-item" data-disc-idx="' + k + '">' +
-        '<div class="disc-featured-ico' + (fImg ? ' disc-featured-ico-img' : '') + '"' + (fImg ? ' style="background-image:url(\'' + _escUrl(p.image) + '\');background-size:cover;background-position:center"' : '') + '>' + (fImg ? '' : feIco) + '</div>' +
+        '<div class="disc-featured-ico' + (fImg ? ' disc-featured-ico-img' : '') + '"' + (fImg ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"' : '') + '>' + (fImg ? '' : feIco) + '</div>' +
         '<div class="disc-featured-name">' + _esc(p.name) + '</div>' +
         '<div class="disc-featured-cat">' + _esc(p.region || p.category) + '</div>' +
         '<div class="disc-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
@@ -249,7 +319,7 @@
       title: 'Discovery Feed',
       stats: stats,
       sidePill: { label: 'Scan Radius', value: '50 km', id: 'disc-hero-radius' },
-      sidePill2: { label: 'Home Base', value: home.name, id: 'disc-hero-home' },
+      sidePill2: { label: 'Home Base', value: (home.lat != null ? home.name : 'Set home →'), id: 'disc-hero-home', className: (home.lat == null ? 'disc-hero-home-unset' : '') },
       classPrefix: CP
     });
   }
@@ -294,6 +364,7 @@
 
   function _buildGridCard(p, idx) {
     var ico = CAT_EMOJI[p.category] || '🧭';
+    var imgSrc = p.image || _catImage(p.category, idx);
     var bodyHtml = '<div class="panel-card-body">' +
       '<div class="panel-card-name">' + _esc(p.name) + '</div>' +
       '<div class="panel-card-region">' + _esc(p.region || p.category || 'Saved Location') + '</div>' +
@@ -312,7 +383,7 @@
       idx: idx,
       itemId: p.id,
       category: p.category || 'Other',
-      imageUrl: p.image || '',
+      imageUrl: imgSrc,
       fallbackEmoji: ico,
       distance: p.dist,
       bodyHtml: bodyHtml,
@@ -327,9 +398,10 @@
 
   function _buildTableRowDirect(p, idx) {
     var ico = CAT_EMOJI[p.category] || '🧭';
-    var hasImg = p.image && p.image.indexOf('http') === 0;
+    var imgSrc = p.image || _catImage(p.category, idx);
+    var hasImg = imgSrc && imgSrc.indexOf('http') === 0;
     var thumbClass = hasImg ? 'disc-table-thumb' : 'disc-table-thumb disc-table-thumb-fallback';
-    var thumbStyle = hasImg ? ' style="background-image:url(\'' + _escUrl(p.image) + '\')"' : '';
+    var thumbStyle = hasImg ? ' style="background-image:url(\'' + _escUrl(imgSrc) + '\')"' : '';
     var thumbContent = hasImg ? '' : ico;
 
     return '<tr class="disc-card-item" data-disc-idx="' + idx + '" data-cat="' + (p.category || 'Other') + '" data-dist="' + (p.dist || 999) + '" data-id="' + (p.id || '') + '">' +
@@ -354,17 +426,48 @@
 
   function _buildFullView(places) {
     var total = places.length;
+    var hasHome = _hasHomeLocation();
+    // Only show the Grid/Table toggle when there are items to toggle.
+    var viewToggleHtml = (total > 0 && S) ? S.buildViewToggle('▦ Grid', '☰ Table', 'grid') : '';
+
+    // Build the inner header (hero + actions) — shared by empty & non-empty.
+    var headerInnerHtml =
+      '<div class="disc-header">' +
+        _buildHeroBanner(places) +
+      '<div class="disc-header-actions">' +
+          (hasHome ? '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By</button>' : '') +
+          (total > 0 ? '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' : '') +
+          viewToggleHtml +
+        '</div>' +
+      '</div>';
+
+    // No home base set — show a dedicated prompt to set one.
+    if (!hasHome) {
+      return '<div class="disc-full disc-full-empty">' +
+        headerInnerHtml +
+        S.buildEmptyState({
+          icon: '🏠',
+          title: 'Set your home base',
+          desc: 'Tap the Home Base pill above to set your location. This lets you discover nearby peaks, lakes, campsites and more.',
+          id: 'disc-empty-state'
+        }) +
+        '</div>';
+    }
+
+    // Empty state: still show hero + pills + actions, then the empty message.
     if (total === 0) {
-      return S.buildEmptyState({
-        icon: '🧭',
-        title: 'No discoveries yet',
-        desc: 'Save locations from the map or trip planner to build your personal discovery feed. Discover peaks, lakes, campsites and more.',
-        id: 'disc-empty-state'
-      });
+      return '<div class="disc-full disc-full-empty">' +
+        headerInnerHtml +
+        S.buildEmptyState({
+          icon: '🧭',
+          title: 'No discoveries yet',
+          desc: 'Save locations from the map or trip planner to build your personal discovery feed. Discover peaks, lakes, campsites and more.',
+          id: 'disc-empty-state'
+        }) +
+        '</div>';
     }
 
     var home = _readHomeLocation();
-    var viewToggleHtml = S ? S.buildViewToggle('▦ Grid', '☰ Table', 'grid') : '';
 
     // Sort places per persisted sort order
     var sortOrder = 'az';
@@ -384,15 +487,7 @@
     places = sorted;
 
     var html = '<div class="disc-full">' +
-      // ── Header: hero banner + actions ────────────────────
-      '<div class="disc-header">' +
-        _buildHeroBanner(places) +
-        '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;margin-left:auto">' +
-          '<button class="panel-btn panel-btn-primary disc-hero-add-btn" id="disc-header-add-btn" type="button"><span aria-hidden="true">🔍</span> Search Near By</button>' +
-          '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-map-all-btn" type="button" title="Show all locations on map">🗺️ Map</button>' +
-          viewToggleHtml +
-        '</div>' +
-      '</div>' +
+      headerInnerHtml +
 
       // ── Toolbar (select-all + search + sort seg) ────────
       _buildToolbar(sortOrder) +
@@ -575,40 +670,33 @@
 
   function _buildDetailView(place) {
     var ico = CAT_EMOJI[place.category] || '🧭';
-    var hasImg = place.image && String(place.image).indexOf('http') === 0;
 
-    var html = '<div class="disc-detail">' +
-      '<div class="disc-detail-header">' +
-        '<div class="disc-detail-ico">' + ico + '</div>' +
-        '<div>' +
-          '<div class="disc-detail-title">' + _esc(place.name) + '</div>' +
-          (place.region ? '<div class="disc-detail-stat-v--accent" style="font-size:12px">📍 ' + _esc(place.region) + '</div>' : '') +
-        '</div>' +
-      '</div>' +
-      '<div class="disc-detail-stats">' +
-        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.dist != null ? place.dist + ' km' : '—') + '</div><div class="disc-detail-stat-l">Distance</div></div>' +
-        '<div class="disc-detail-stat"><div class="disc-detail-stat-v disc-detail-stat-v--success">' + (place.rating || '—') + '</div><div class="disc-detail-stat-l">Rating</div></div>' +
-      '</div>';
+    var subtitleHtml = place.region ? '<div class="disc-detail-stat-v--accent" style="font-size:12px">📍 ' + _esc(place.region) + '</div>' : '';
 
-    if (place.desc || place.description) {
-      html += '<div class="disc-detail-description">' + _esc(place.desc || place.description || '') + '</div>';
-    }
+    var statsHtml = '<div class="disc-detail-stats">' +
+      '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.dist != null ? place.dist + ' km' : '—') + '</div><div class="disc-detail-stat-l">Distance</div></div>' +
+      '<div class="disc-detail-stat"><div class="disc-detail-stat-v disc-detail-stat-v--success">' + (place.rating || '—') + '</div><div class="disc-detail-stat-l">Rating</div></div>' +
+    '</div>';
 
-    html += '<div class="disc-detail-notes">' +
-      '<p><strong>Category:</strong> ' + _esc(place.category || 'Other') + '</p>' +
+    var descHtml = (place.desc || place.description) ? '<div class="disc-detail-description">' + _esc(place.desc || place.description || '') + '</div>' : '';
+
+    var metaHtml = '<p><strong>Category:</strong> ' + _esc(place.category || 'Other') + '</p>' +
       (place.notes ? '<p><strong>Notes:</strong> ' + _esc(place.notes) + '</p>' : '') +
-      (place.lat != null && place.lon != null ? '<p><strong>Coordinates:</strong> ' + parseFloat(place.lat).toFixed(4) + ', ' + parseFloat(place.lon).toFixed(4) + '</p>' : '') +
-    '</div>';
+      (place.lat != null && place.lon != null ? '<p><strong>Coordinates:</strong> ' + parseFloat(place.lat).toFixed(4) + ', ' + parseFloat(place.lon).toFixed(4) + '</p>' : '');
 
-    html += '<div class="disc-detail-actions">' +
-      '<div class="disc-detail-actions-primary">' +
-        '<button class="panel-btn panel-btn-primary" id="disc-detail-edit-btn" type="button">✏️ Edit</button>' +
-        '<button class="panel-btn panel-btn-warning disc-detail-save-btn" id="disc-detail-save-btn" data-id="' + place.id + '" type="button">' + (place.saved ? '★ Saved' : '☆ Save') + '</button>' +
-      '</div>' +
-    '</div>';
+    var actionsHtml = '<button class="panel-btn panel-btn-primary" id="disc-detail-edit-btn" type="button">✏️ Edit</button>' +
+      '<button class="panel-btn panel-btn-warning disc-detail-save-btn" id="disc-detail-save-btn" data-id="' + place.id + '" type="button">' + (place.saved ? '★ Saved' : '☆ Save') + '</button>';
 
-    html += '</div>';
-    return html;
+    return S.buildDetailLayout({
+      classPrefix: CP,
+      icon: ico,
+      title: place.name,
+      subtitleHtml: subtitleHtml,
+      statsHtml: statsHtml,
+      descHtml: descHtml,
+      metaHtml: metaHtml,
+      actionsHtml: actionsHtml
+    });
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -679,18 +767,18 @@
 
   function _wireEditForm(container, isNew, placeObj, slotEl) {
     if (!container) return;
-    var saveBtn = container.querySelector('#disc-edit-save');
-    var clearBtn = container.querySelector('#disc-edit-clear');
-    var deleteBtn = container.querySelector('#disc-edit-delete');
-    var validateBtn = container.querySelector('#disc-validate-btn');
     var step2 = container.querySelector('#panel-step-2');
     var locPreview = container.querySelector('#panel-loc-preview');
     var locBadge = container.querySelector('.panel-loc-badge');
     var _validated = !isNew && placeObj && placeObj.lat != null && placeObj.lon != null;
 
-    // Validate button
-    if (validateBtn) {
-      validateBtn.addEventListener('click', function () {
+    S.wireEditFormActions(container, {
+      validateBtnId: 'disc-validate-btn',
+      saveBtnId: 'disc-edit-save',
+      clearBtnId: 'disc-edit-clear',
+      deleteBtnId: isNew ? '' : 'disc-edit-delete',
+
+      onValidate: function (validateBtn) {
         var nameEl = container.querySelector('#disc-field-name');
         var latEl = container.querySelector('#disc-field-lat');
         var lonEl = container.querySelector('#disc-field-lon');
@@ -698,13 +786,10 @@
         var lat = parseFloat(latEl ? latEl.value : '');
         var lon = parseFloat(lonEl ? lonEl.value : '');
 
-        // Already validated
         if (_validated) {
           if (typeof globalShowToast === 'function') globalShowToast('✓ Already validated.', 'info');
           return;
         }
-
-        // Simple validation: just need name + reasonable coords
         if (!name) {
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ Enter a location name first.', 'warning');
           return;
@@ -714,7 +799,6 @@
           return;
         }
 
-        // Commit
         _validated = true;
         if (locPreview) locPreview.classList.add('panel-loc-preview-validated');
         if (locBadge) locBadge.textContent = 'Validated';
@@ -724,12 +808,9 @@
           validateBtn.innerHTML = '✓ Validated';
         }
         if (typeof globalShowToast === 'function') globalShowToast('✓ Location validated.', 'success');
-      });
-    }
+      },
 
-    // Save button
-    if (saveBtn) {
-      saveBtn.addEventListener('click', function () {
+      onSave: function () {
         var nameEl = container.querySelector('#disc-field-name');
         var latEl = container.querySelector('#disc-field-lat');
         var lonEl = container.querySelector('#disc-field-lon');
@@ -757,20 +838,14 @@
         if (typeof globalShowToast === 'function') globalShowToast('💾 Location saved.', 'success');
         try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
         if (slotEl && slotEl.isConnected) mount(slotEl, {});
-      });
-    }
+      },
 
-    // Clear button
-    if (clearBtn) {
-      clearBtn.addEventListener('click', function () {
+      onClear: function () {
         try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
         if (slotEl && slotEl.isConnected) mount(slotEl, {});
-      });
-    }
+      },
 
-    // Delete button
-    if (deleteBtn) {
-      deleteBtn.addEventListener('click', function () {
+      onDelete: function () {
         if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
             title: 'Delete "' + (placeObj.name || 'this location') + '"?',
@@ -790,8 +865,8 @@
             }
           });
         }
-      });
-    }
+      }
+    });
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -799,6 +874,8 @@
   // ═════════════════════════════════════════════════════════════════════
 
   var _homePollTimer = null;
+  var _props = null;
+  var _locationUnsubscribe = null;
   function _clearHomePoll() {
     if (_homePollTimer) { clearInterval(_homePollTimer); _homePollTimer = null; }
   }
@@ -808,8 +885,18 @@
   // ═════════════════════════════════════════════════════════════════════
 
   function mount(slotEl, props) {
+    _clearHomePoll();  // clean up orphaned polling from previous mounts
+    _props = props;
     if (!slotEl) return;
     if (!S) { console.warn('[DiscoveryPanel] window._sharedPanel is undefined.'); return; }
+
+    // Subscribe to location changes so the panel auto-refreshes when the
+    // user sets/updates their home location from anywhere in the app.
+    if (!_locationUnsubscribe && window.globalAppEventBus && typeof window.globalAppEventBus.on === 'function') {
+      _locationUnsubscribe = window.globalAppEventBus.on('location:changed', function () {
+        if (slotEl && slotEl.isConnected) mount(slotEl, _props);
+      });
+    }
 
     var places = _readPlaces();
     slotEl.innerHTML = _buildHtml(places);
@@ -930,10 +1017,11 @@
     var addBtn = slotEl.querySelector('#disc-header-add-btn');
     if (addBtn) {
       addBtn.addEventListener('click', function () {
+        console.log('[DiscoveryPanel] 🔍 Search Near By clicked');
         var home = _readHomeLocation();
-        console.log('[DiscoveryPanel] 🔍 Search Near By clicked. Home:', JSON.stringify(home));
+        console.log('[DiscoveryPanel] 🏠 Home location:', JSON.stringify(home));
         if (!home.lat || !home.lon) {
-          console.warn('[DiscoveryPanel] ⚠️ No home location set, aborting.');
+          console.log('[DiscoveryPanel] ⚠️ No home location — aborting');
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ Set a home location first.', 'warning');
           return;
         }
@@ -942,21 +1030,21 @@
         var radiusText = radiusPill ? radiusPill.textContent.trim() : '50 km';
         var radiusMatch = (radiusText.match(/(\d+)/) || [])[1];
         var radiusM = (parseInt(radiusMatch, 10) || 50) * 1000;
-        console.log('[DiscoveryPanel] 📏 Parsed radius:', radiusText, '→', radiusM, 'meters');
+        console.log('[DiscoveryPanel] 📏 Radius parsed:', radiusText, '→', radiusM, 'meters');
+        console.log('[DiscoveryPanel] 🎯 Calling RPC: fetchNearbyLocations(', home.lat, ',', home.lon, ', false,', radiusM, ", 'all')");
 
         // Loading state
         addBtn.disabled = true;
         var origLabel = addBtn.innerHTML;
         addBtn.innerHTML = '<span aria-hidden="true">⏳</span> Searching…';
 
-        console.log('[DiscoveryPanel] 🔌 window.API exists?', !!window.API, '| window.API.rpc is function?', !!(window.API && typeof window.API.rpc === 'function'));
         if (window.API && typeof window.API.rpc === 'function') {
-          console.log('[DiscoveryPanel] 📡 Calling RPC fetchNearbyLocations(', home.lat, ',', home.lon, ', false,', radiusM, ", 'all')");
+          console.log('[DiscoveryPanel] ✅ window.API.rpc available — sending RPC…');
           window.API.rpc('fetchNearbyLocations', home.lat, home.lon, false, radiusM, 'all')
             .then(function (landmarks) {
-              console.log('[DiscoveryPanel] ✅ RPC result — type:', typeof landmarks, '| isArray:', Array.isArray(landmarks), '| length:', landmarks ? landmarks.length : 'N/A', '| raw:', landmarks);
+              console.log('[DiscoveryPanel] 📬 RPC response — type:', typeof landmarks, '| isArray:', Array.isArray(landmarks), '| length:', landmarks ? landmarks.length : 'N/A');
               if (!landmarks || !landmarks.length) {
-                console.warn('[DiscoveryPanel] ⚠️ Empty landmarks array — showing "No landmarks" toast.');
+                console.log('[DiscoveryPanel] ⚠️ Empty landmarks — showing toast');
                 if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No landmarks found nearby.', 'info');
                 addBtn.disabled = false;
                 addBtn.innerHTML = origLabel;
@@ -981,12 +1069,13 @@
                 var approxKey = lm.lat.toFixed(3) + ',' + lm.lon.toFixed(3);
                 if (seen[approxKey]) continue;
                 seen[approxKey] = true;
+                var cat = catMap[lm.category] || 'Other';
                 var place = {
                   id: 'disc-' + (Date.now() + li),
                   name: lm.name,
                   lat: lm.lat,
                   lon: lm.lon,
-                  category: catMap[lm.category] || 'Other',
+                  category: cat,
                   desc: lm.details || '',
                   description: lm.details || '',
                   region: '',
@@ -994,24 +1083,24 @@
                   saved: false,
                   rating: null,
                   wikipedia: lm.wiki || '',
-                  image: ''
+                  image: _catImage(cat, existing.length + li)
                 };
                 existing.push(place);
                 added++;
               }
-              console.log('[DiscoveryPanel] 📊 Merged:', added, 'new /', existing.length, 'total');
               _savePlaces(existing);
+              console.log('[DiscoveryPanel] 💾 Saved', added, 'new /', existing.length, 'total places');
               if (typeof globalShowToast === 'function') globalShowToast('📍 ' + added + ' new location' + (added !== 1 ? 's' : '') + ' discovered!', 'success');
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
             })
             .catch(function (err) {
-              console.error('[DiscoveryPanel] ❌ RPC fetchNearbyLocations failed:', err);
-              console.error('[DiscoveryPanel] ❌ Error details — message:', err && err.message, '| stack:', err && err.stack);
+              console.error('[DiscoveryPanel] ❌ RPC fetchNearbyLocations FAILED:', err && err.message, '| stack:', err && err.stack);
               if (typeof globalShowToast === 'function') globalShowToast('⚠️ Discovery failed — check your connection.', 'warning');
               addBtn.disabled = false;
               addBtn.innerHTML = origLabel;
             });
         } else {
+          console.warn('[DiscoveryPanel] ❌ window.API.rpc NOT available — offline mode');
           if (typeof globalShowToast === 'function') globalShowToast('⚠️ API not available in offline mode.', 'warning');
           addBtn.disabled = false;
           addBtn.innerHTML = origLabel;
@@ -1054,11 +1143,12 @@
         ev.stopPropagation();
         if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
           window.globalRightInspector.mountPanel('set-location');
-          // Poll localStorage to detect when home location changes
+          // Poll _readHomeLocation() (which reads canonical GlobalLocationStore)
+          // to detect when the user sets their home location.
           _clearHomePoll();
-          var prevHome = window.localStorage.getItem('td_home_location');
+          var prevHome = JSON.stringify(_readHomeLocation());
           _homePollTimer = setInterval(function () {
-            var curHome = window.localStorage.getItem('td_home_location');
+            var curHome = JSON.stringify(_readHomeLocation());
             if (curHome !== prevHome) {
               _clearHomePoll();
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
@@ -1147,7 +1237,13 @@
     }
   }
 
-  function unmount() { _clearHomePoll(); }
+  function unmount() {
+    _clearHomePoll();
+    if (_locationUnsubscribe && typeof _locationUnsubscribe === 'function') {
+      _locationUnsubscribe();
+      _locationUnsubscribe = null;
+    }
+  }
   function refresh(slotEl, props) { mount(slotEl, props); }
 
   // ═════════════════════════════════════════════════════════════════════
