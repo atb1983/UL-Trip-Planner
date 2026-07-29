@@ -206,11 +206,11 @@ function _historyPanelBuildBodyHtml(props) {
   var hasTrips = trips.length > 0;
 
   // ── Condensed view (drawer) ──
-  var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">';
+  var html = '<div class="sheet-condensed">';
   html += '<div style="padding:18px 20px 10px;">'
-    + '<div style="font-size:24px;margin-bottom:6px">📚</div>'
-    + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif">Trip History</div>'
-    + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px">' + stats.trips + ' completed adventure logs tracked</div>'
+    + '<div class="panel-condensed-emoji">📚</div>'
+    + '<div class="panel-condensed-title">Trip History</div>'
+    + '<div class="panel-condensed-sub">' + stats.trips + ' completed adventure logs tracked</div>'
     + '</div>';
 
   // Lifetime mini-stats

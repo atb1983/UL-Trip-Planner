@@ -179,55 +179,37 @@ var WIDGET_PANEL_ID = 'widgets';
       ? Object.keys(window.__WIDGET_CAT_LABELS).length
       : 0;
 
-    // ── Canonical header: hero + actions ────────────────────────────
-    var html = '<div class="sheet-condensed wp-sheet">' +
-      '<div class="wp-v2-header">' +
-        '<div class="wp-v2-hero">' +
-          '<div class="wp-v2-hero-ico" aria-hidden="true">🧩</div>' +
-          '<div class="wp-v2-hero-body">' +
-            '<div class="wp-v2-hero-title">Widget Gallery</div>' +
-            '<div class="wp-v2-hero-stats">' +
-              '<span>🟢 <strong class="wp-v2-hero-accent">' + activeCount + '</strong> Active</span>' +
-              '<span>📋 <strong>' + totalCount + '</strong> Available</span>' +
-              '<span>📁 <strong class="wp-v2-hero-accent">' + catCount + '</strong> Categories</span>' +
-            '</div>' +
-          '</div>' +
+    // ── Canonical condensed view — matches panel-condensed-* pattern ──
+    var html = '<div class="sheet-condensed">' +
+      '<div class="panel-condensed">' +
+        '<div class="panel-condensed-header">' +
+          '<div class="panel-condensed-emoji">🧩</div>' +
+          '<div class="panel-condensed-title">Widget Gallery</div>' +
+          '<div class="panel-condensed-sub">🟢 ' + activeCount + ' active · ' + totalCount + ' total widgets</div>' +
         '</div>' +
-        '<div class="wp-v2-header-actions">' +
-          '<div class="wp-v2-overflow-wrap" id="wp-overflow-wrap">' +
-            '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="wp-overflow-btn" type="button" aria-label="More options">⋯</button>' +
-            '<div class="wp-v2-overflow-popover" id="wp-overflow-popover" hidden>' +
-              '<button class="wp-v2-overflow-action" id="wp-refresh-btn" type="button">🔄 Refresh</button>' +
-            '</div>' +
-          '</div>' +
+        '<div class="panel-mini-stats">' +
+          '<div class="panel-mini-stat"><div class="v v--accent">' + activeCount + '</div><div class="l">Active</div></div>' +
+          '<div class="panel-mini-stat"><div class="v">' + totalCount + '</div><div class="l">Available</div></div>' +
+          '<div class="panel-mini-stat"><div class="v v--warning">' + catCount + '</div><div class="l">Categories</div></div>' +
         '</div>' +
-      '</div>';
-
-    // Full-width Open Full button — matches wp-list-section padding (20px)
-    html += '<div class="wp-v2-full-cta-row">' +
-      '<button class="panel-btn panel-btn-primary wp-v2-open-full-btn" id="widget-panel-open-full" type="button"><span class="wg-panel-full-icon">⛶</span> Open Full Widget Gallery (' + totalCount + ')</button>' +
-      '</div>';
-
-    // Widget list (kept as-is — canonical card design)
-    html += '<div class="wp-list-section"><div class="wp-list-title">Active Widgets</div>'
-      + '<div class="wp-list">';
+        '<div class="panel-featured">' +
+          '<div class="panel-featured-title">Active Widgets</div>';
     for (var i = 0; i < Math.min(enabledCat.length, 5); i++) {
       var w = enabledCat[i];
       var realIdx = catalogue.findIndex(function(item){ return item.id === w.id; });
-      // C3: icon background via CSS custom property — no hardcoded color
-      html += '<div class="wp-list-item wg-item-clickable" data-wg-idx="' + realIdx + '" tabindex="0" role="button" aria-label="' + _esc(w.name) + '">'
-        + '<div class="wp-item-icon" style="--icon-bg:' + _esc(w.bg) + '">' + w.emoji + '</div>'
-        + '<div class="wp-item-body">'
-        +   '<div class="wp-item-name">' + _esc(w.name) + '</div>'
-        +   '<div class="wp-item-desc">' + _esc(w.desc) + '</div>'
-        + '</div>'
-        + '<span class="wp-item-status ' + (w.active ? 'wp-item-status--active' : 'wp-item-status--hidden') + '">' + (w.active ? '🟢 Active' : '⚪ Hidden') + '</span>'
-        + '</div>';
+      html += '<div class="panel-featured-item wg-item-clickable" data-wg-idx="' + realIdx + '" tabindex="0" role="button" aria-label="' + _esc(w.name) + '">' +
+        '<div class="panel-featured-ico" style="background:' + _esc(w.bg) + '22;border-color:' + _esc(w.bg) + '55">' + w.emoji + '</div>' +
+        '<div class="panel-featured-body">' +
+          '<div class="panel-featured-name">' + _esc(w.name) + '</div>' +
+          '<div class="panel-featured-cat">' + _esc(w.category) + ' · ' + _esc(w.type) + '</div>' +
+        '</div>' +
+        '<span class="panel-featured-dist">' + (w.active ? '🟢' : '⚪') + '</span>' +
+      '</div>';
     }
-    html += '</div></div>';
-
-    // Close the sheet-condensed wrapper so sheet-full-only is a sibling, not a child
-    html += '</div>';
+    html += '</div>' +
+      '<button type="button" class="panel-open-full-btn" id="widget-panel-open-full"><span class="panel-condensed-open-full-ico" aria-hidden="true">⛶</span> Open Full Widget Gallery (' + totalCount + ')</button>' +
+    '</div>' +
+    '</div>';
 
     return html;
   }

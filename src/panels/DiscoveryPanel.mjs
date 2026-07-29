@@ -315,34 +315,34 @@
     var hasHome = home.lat != null && home.lon != null;
     var savedCount = _countSaved(places);
 
-    var html = '<div class="disc-condensed">' +
-      '<div class="disc-condensed-header">' +
-        '<div class="disc-condensed-emoji">🧭</div>' +
-        '<div class="disc-condensed-title">Destination Discovery</div>' +
-        '<div class="disc-condensed-sub">' + (hasHome ? 'Explore wilderness spots near <button class="disc-condensed-change-home" id="disc-change-home-condensed" type="button">' + _esc(home.name) + ' 📍</button>' : 'Set your home base to start discovering') + '</div>' +
+    var html = '<div class="panel-condensed">' +
+      '<div class="panel-condensed-header">' +
+        '<div class="panel-condensed-emoji">🧭</div>' +
+        '<div class="panel-condensed-title">Destination Discovery</div>' +
+        '<div class="panel-condensed-sub">' + (hasHome ? 'Explore wilderness spots near <button class="" id="disc-change-home-condensed" type="button">' + _esc(home.name) + ' 📍</button>' : 'Set your home base to start discovering') + '</div>' +
       '</div>' +
-      '<div class="disc-mini-stats">' +
-        '<div class="disc-mini-stat"><div class="v">' + total + '</div><div class="l">Discovered</div></div>' +
-        '<div class="disc-mini-stat"><div class="v v--accent">' + savedCount + '</div><div class="l">Saved</div></div>' +
+      '<div class="panel-mini-stats">' +
+        '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">Discovered</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--accent">' + savedCount + '</div><div class="l">Saved</div></div>' +
       '</div>';
 
     if (!hasHome) {
-      html += '<div class="disc-condensed-no-home">' +
-        '<button class="panel-btn panel-btn-warning panel-btn-sm disc-set-home-btn" id="disc-set-home-condensed" type="button">🏠 Set home base</button>' +
+      html += '<div class="">' +
+        '<button class="panel-btn panel-btn-warning panel-btn-sm " id="disc-set-home-condensed" type="button">🏠 Set home base</button>' +
       '</div>';
     }
-    html += '<div class="disc-featured">' +
-      '<div class="disc-featured-title">Curated Spots</div>';
+    html += '<div class="panel-featured">' +
+      '<div class="panel-featured-title">Curated Spots</div>';
     for (var k = 0; k < Math.min(places.length, 4); k++) {
       var p = places[k];
       var feIco = CAT_EMOJI[p.category] || '🧭';
       var fImgSrc = p.image || _catImage(p.category, k);
       var fImg = fImgSrc && fImgSrc.indexOf('http') === 0;
-      html += '<div class="disc-featured-item disc-card-item" data-id="' + _esc(p.id) + '" data-idx="' + k + '">' +
-        '<div class="disc-featured-ico' + (fImg ? ' disc-featured-ico-img' : '') + '"' + (fImg ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"' : '') + '>' + (fImg ? '' : feIco) + '</div>' +
-        '<div class="disc-featured-name">' + _esc(p.name) + '</div>' +
-        '<div class="disc-featured-cat">' + _esc(p.region || p.category) + '</div>' +
-        '<div class="disc-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
+      html += '<div class="panel-featured-item disc-card-item" data-id="' + _esc(p.id) + '" data-idx="' + k + '">' +
+        '<div class="panel-featured-ico' + (fImg ? ' panel-featured-ico-img' : '') + '"' + (fImg ? ' style="background-image:url(\'' + _escUrl(fImgSrc) + '\');background-size:cover;background-position:center"' : '') + '>' + (fImg ? '' : feIco) + '</div>' +
+        '<div class="panel-featured-name">' + _esc(p.name) + '</div>' +
+        '<div class="panel-featured-cat">' + _esc(p.region || p.category) + '</div>' +
+        '<div class="panel-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
       '</div>';
     }
     html += '</div>';
@@ -466,20 +466,20 @@
     var home = _readHomeLocation();
     // Build the inner header (hero + actions) — shared by empty & non-empty.
     // Overflow menu (⋯) lives inside the actions row, right-aligned.
-    var overflowHtml = (total > 0 ? '<div class="disc-overflow-wrap" id="disc-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm" id="disc-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
-            '<div class="disc-overflow-popover" id="disc-overflow-popover" role="menu" hidden>' +
-              '<div class="disc-overflow-section"><div class="disc-overflow-section-label">View</div>' +
-                '<div class="disc-overflow-row"><button class="disc-overflow-chk" id="disc-ov-grid" role="menuitemradio" aria-checked="true">▦ Grid</button><button class="disc-overflow-chk" id="disc-ov-table" role="menuitemradio" aria-checked="false">☰ Table</button></div>' +
+    var overflowHtml = (total > 0 ? '<div class="panel-overflow-wrap" id="disc-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="disc-overflow-btn" type="button" title="View, sort & filter options" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
+            '<div class="panel-overflow-popover" id="disc-overflow-popover" role="menu" hidden>' +
+              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">View</div>' +
+                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-grid" role="menuitemradio" aria-checked="true">▦ Grid</button><button class="panel-overflow-chk" id="disc-ov-table" role="menuitemradio" aria-checked="false">☰ Table</button></div>' +
               '</div>' +
-              '<div class="disc-overflow-section"><div class="disc-overflow-section-label">Sort by</div>' +
-                '<div class="disc-overflow-row"><button class="disc-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="true">🔤 A–Z</button><button class="disc-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button><button class="disc-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="false">📍 Nearby</button></div>' +
+              '<div class="panel-overflow-section"><div class="panel-overflow-section-label">Sort by</div>' +
+                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="true">🔤 A–Z</button><button class="panel-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="false">📂 Category</button><button class="panel-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="false">📍 Nearby</button></div>' +
               '</div>' +
-              '<div class="disc-overflow-section">' +
-                '<button class="disc-overflow-row disc-overflow-toggle" id="disc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="disc-overflow-toggle-track"><span class="disc-overflow-toggle-knob"></span></span> Group by category</button>' +
+              '<div class="panel-overflow-section">' +
+                '<button class="panel-overflow-row panel-overflow-toggle" id="disc-ov-groupby" role="menuitemcheckbox" aria-checked="true"><span class="panel-overflow-toggle-track"><span class="panel-overflow-toggle-knob"></span></span> Group by category</button>' +
               '</div>' +
-              '<div class="disc-overflow-divider"></div>' +
-              '<button class="disc-overflow-row disc-overflow-action" id="disc-ov-refresh" role="menuitem">🔄 Refresh</button>' +
-              '<button class="disc-overflow-row disc-overflow-action disc-overflow-action--danger" id="disc-ov-clear" role="menuitem">🗑️ Clear all</button>' +
+              '<div class="panel-overflow-divider"></div>' +
+              '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem">🔄 Refresh</button>' +
+              '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem">🗑️ Clear all</button>' +
             '</div></div>' : '');
     var headerInnerHtml =
       '<div class="disc-header">' +

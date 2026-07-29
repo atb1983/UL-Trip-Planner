@@ -1,21 +1,5 @@
 .fav-v2-root{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}
 
-
-.fav-v2-condensed{padding:0}
-.fav-v2-condensed-header{padding:18px 20px 10px}
-.fav-v2-condensed-title{font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif}
-.fav-v2-condensed-sub{font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px}
-.fav-v2-mini-stats{display:flex;gap:8px;padding:0 20px 12px}
-.fav-v2-mini-stat{flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;padding:10px;text-align:center}
-.fav-v2-mini-stat .v{font-size:18px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif}
-.fav-v2-mini-stat .l{font-size:10px;color:var(--text-secondary,#94a3b8)}
-.fav-v2-featured{padding:0 20px 10px}
-.fav-v2-featured-title{font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:8px}
-.fav-v2-featured-item{display:flex;align-items:center;gap:12px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:10px;cursor:pointer;transition:all 0.15s;margin-bottom:8px}
-.fav-v2-featured-item:last-child{margin-bottom:0}
-.fav-v2-featured-item:hover{background:rgba(255,255,255,0.06);border-color:rgba(6,182,212,0.25)}
-
-
 .fav-v2-full{padding:24px}
 .fav-v2-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:16px;flex-wrap:wrap}
 .fav-v2-header > *{margin-top:0;margin-bottom:0}
@@ -198,30 +182,13 @@
 .fav-v2-image-thumb.has-img{border-color:rgba(6,182,212,0.30);background-color:transparent}
 
 
-.fav-v2-condensed-emoji{font-size:24px;margin-bottom:6px}
-.fav-v2-mini-stat .v--accent{color:var(--accent,#06b6d4)}
-.fav-v2-mini-stat .v--warning{color:var(--warning,#f59e0b)}
-.fav-v2-featured-ico{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.25);flex-shrink:0}
-.fav-v2-featured-ico-img{border-color:rgba(6,182,212,0.35);background:transparent}
-.fav-v2-featured-wiki{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;text-decoration:none;flex-shrink:0;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.10);transition:all .15s ease;color:var(--text-secondary,#94a3b8)}
-.fav-v2-featured-wiki:hover{background:rgba(6,182,212,0.10);border-color:rgba(6,182,212,0.30);color:var(--accent,#06b6d4)}
-.fav-v2-featured-body{flex:1;min-width:0}
-.fav-v2-featured-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Outfit',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fav-v2-featured-cat{font-size:10px;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fav-v2-featured-dist{font-size:10px;font-weight:700;color:var(--accent,#06b6d4);flex-shrink:0}
 
-
-.fav-v2-open-full-ico{font-size:15px}
 
 /* Loading skeleton */
 .fav-v2-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center}
 .fav-v2-loading-spinner{font-size:32px;margin-bottom:12px;animation:favLoadingPulse 1.2s ease-in-out infinite}
 .fav-v2-loading-text{font-size:13px;color:var(--text-secondary,#94a3b8);font-family:'Inter',sans-serif}
 @keyframes favLoadingPulse{0%,100%{opacity:0.4;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}
-
-/* Match the 20px horizontal padding of fav-v2-featured/header so the
-   "Open Favourites Gallery" button doesn't overflow the condensed view */
-.fav-v2-condensed .panel-open-full-btn{width:calc(100% - 40px);margin-left:20px;margin-right:20px;box-sizing:border-box}
 
 
 /* ── Detail subpanel (viewing a saved location) ──────────────── */

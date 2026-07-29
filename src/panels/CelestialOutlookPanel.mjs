@@ -316,6 +316,7 @@ function _groupEventsByMonth(events) {
  * @returns {string} HTML markup
  */
 function _celestialPanelBuildBodyHtml(props) {
+  var S = window._sharedPanel;
   var events = _celestialPanelReadEvents();
   var sunRows = _celestialPanelReadSunTimes();
   var hasEvents = events.length > 0;
@@ -337,72 +338,92 @@ function _celestialPanelBuildBodyHtml(props) {
   }
 
   // ── Condensed view ──
-  var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">';
+  var html = '<div class="sheet-condensed"><div class="panel-condensed">';
 
-  // Canonical header: hero + actions
-  html += '<div class="cel-v2-header">'
-    + '<div class="cel-v2-hero">'
-    +   '<div class="cel-v2-hero-ico" aria-hidden="true">🔭</div>'
-    +   '<div class="cel-v2-hero-body">'
-    +     '<div class="cel-v2-hero-title">Celestial Outlook</div>'
-    +     '<div class="cel-v2-hero-stats">'
-    +       '<span>🌌 <strong class="cel-v2-hero-accent">' + events.length + '</strong> Events</span>'
-    +       '<span>⏳ <strong class="cel-v2-hero-accent">' + daysToNext + '</strong> Days to next</span>'
-    +       '<span>🌠 <strong>' + meteorCount + '</strong> Showers</span>'
-    +     '</div>'
-    +   '</div>'
-    + '</div>'
-    + '<div class="cel-v2-header-actions">'
-    +   '<button class="panel-btn panel-btn-primary cel-v2-open-full-btn" id="celestial-panel-open-full" type="button"><span aria-hidden="true">⛶</span> Open Celestial Outlook</button>' +
-    +   '<div class="cel-v2-overflow-wrap" id="cel-overflow-wrap">'
-    +     '<button class="panel-btn panel-btn-ghost panel-btn-sm" id="cel-overflow-btn" type="button" aria-label="More options">⋯</button>'
-    +     '<div class="cel-v2-overflow-popover" id="cel-overflow-popover" hidden>'
-    +       '<button class="cel-v2-overflow-action" id="cel-refresh-btn" type="button">🔄 Refresh</button>'
-    +     '</div>'
-    +   '</div>'
-    + '</div>'
+  // Canonical header: emoji + title + subtitle
+  html += '<div class="panel-condensed-header">'
+    + '<div class="panel-condensed-emoji">🔭</div>'
+    + '<div class="panel-condensed-title">Celestial Outlook</div>'
+    + '<div class="panel-condensed-sub">' + events.length + ' Events &middot; ' + daysToNext + ' Days to next &middot; ' + meteorCount + ' Showers</div>'
     + '</div>';
 
-  // Next Up
-  html += '<div class="cel-v2-section"><div class="cel-v2-section-title"><span>Next Up</span></div><div class="cel-v2-section-list">';
+  // Mini stats (3 columns)
+  html += '<div class="panel-mini-stats">'
+    + '<div class="panel-mini-stat"><div class="v v--accent">' + events.length + '</div><div class="l">Events</div></div>'
+    + '<div class="panel-mini-stat"><div class="v">' + daysToNext + '</div><div class="l">Days to next</div></div>'
+    + '<div class="panel-mini-stat"><div class="v v--warning">' + meteorCount + '</div><div class="l">Showers</div></div>'
+    + '</div>';
+
+  // Next Up — featured list
+  html += '<div class="panel-featured"><div class="panel-featured-title">Next Up</div>';
   if (hasEvents) {
-    for (var i = 0; i < Math.min(events.length, 3); i++) {
+    for (var i = 0; i < Math.min(events.length, 4); i++) {
       var e = events[i];
-      html += '<div class="cel-mini-row cel-item-clickable" data-event-idx="' + i + '">'
-        + '<div class="cel-mini-row-ava" style="background:' + _celAva(e.type) + '">' + _celIcon(e.type) + '</div>'        + '<div class="cel-mini-body">' + '<div class="cel-mini-title">' + _escCele(e.name) + '</div>' + '<div class="cel-mini-sub">' + _escCele(_celDesc(e)) + '</div></div>'
-        + (e.date ? '<div class="cel-mini-date">' + _celDateLabel(e.date) + '</div>' : '')
+      html += '<div class="panel-featured-item cel-item-clickable" data-event-idx="' + i + '">'
+        + '<div class="panel-featured-ico" style="background:' + _celAva(e.type) + '">' + _celIcon(e.type) + '</div>'
+        + '<div class="panel-featured-body"><div class="panel-featured-name">' + _escCele(e.name) + '</div><div class="panel-featured-cat">' + _escCele(_celDesc(e)) + '</div></div>'
+        + (e.date ? '<div class="panel-featured-dist">' + _celDateLabel(e.date) + '</div>' : '')
         + '</div>';
     }
   } else {
-    html += '<div class="mr-body"><div class="cel-mini-sub" style="font-size:11px">No upcoming celestial events.</div></div>';
+    html += '<div class="panel-featured-item" style="cursor:default"><div class="panel-featured-name" style="font-size:11px;color:var(--text-secondary,#94a3b8)">No upcoming celestial events.</div></div>';
   }
-  html += '</div></div>';
+  html += '</div>';  // close panel-featured
 
-  // Supplementary sun/moon times (condensed)
+  // Tonight's Sky (condensed tiles) — supplementary block inside condensed
   if (sunRows.length) {
-    html += '<div class="cel-sky-section"><div class="cel-sky-title"><span>Tonight\u2019s Sky</span></div>'
-      + '<div class="cel-sky-grid">';
+    html += '<div class="panel-featured" style="padding-top:2px"><div class="panel-featured-title">Tonight\u2019s Sky</div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px">';
     for (var s = 0; s < sunRows.length; s++) {
-      html += '<div class="cel-sky-tile">'
-        + '<div class="cel-sky-tile-label">' + sunRows[s][0] + '</div>'
-        + '<div class="cel-sky-tile-val">' + _escCele(sunRows[s][1]) + '</div>'
+      html += '<div style="flex:1;min-width:80px;padding:6px 10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;text-align:center">'
+        + '<div style="font-size:9px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;font-weight:700">' + sunRows[s][0] + '</div>'
+        + '<div style="font-size:11px;color:var(--text-primary,#f8fafc);font-weight:800;margin-top:2px">' + _escCele(sunRows[s][1]) + '</div>'
         + '</div>';
     }
     html += '</div></div>';
   }
 
-  // ── Full-only view (Widget Gallery architecture reskin) ──
-  html += '<div class="sheet-full-only cel-full-root">'
-    // Toolbar: Search + View toggle (Grid / Table) + Group toggle + Calendar Export + Refresh
-    + '<div class="cel-full-toolbar">'
+  // Open full button
+  html += '<button class="panel-btn panel-btn-primary panel-open-full-btn" id="celestial-panel-open-full" type="button"><span aria-hidden="true">⛶</span> Open Celestial Outlook</button>';
+
+  html += '</div></div>';  // close panel-condensed + sheet-condensed
+
+  // ── Full-only view ──
+  html += '<div class="sheet-full-only cel-full-root">';
+
+  // Hero banner (canonical)
+  html += S.buildHeroBanner({
+    classPrefix: 'cel',
+    icon: '🔭',
+    title: 'Celestial Outlook',
+    stats: [
+      { value: events.length, label: 'Events', icon: '🌌', accent: true },
+      { value: daysToNext, label: 'Days to next', icon: '⏳' },
+      { value: meteorCount, label: 'Showers', icon: '🌠', warning: true }
+    ]
+  });
+
+  // Toolbar: search + overflow (⋯) menu
+  html += '<div class="cel-full-toolbar">'
     +   '<div class="cel-search-wrap">'
     +     '<span class="cel-search-icon" aria-hidden="true">🔍</span>'
-      +     '<input type="text" id="cel-panel-search" placeholder="Search events, meteors, eclipses…" class="search-input-canonical" />'
+    +     '<input type="text" id="cel-panel-search" placeholder="Search events, meteors, eclipses…" class="search-input-canonical" />'
     +   '</div>'
-     +   '<div class="cel-toolbar-actions">'
-     +     '<button type="button" class="btn cel-view-btn" id="cel-panel-rotate-btn" title="Click to cycle view">📅 Date</button>'
-     +     '<button type="button" class="btn cel-sync-btn" id="cel-panel-sync-btn">🔄 Refresh</button>'
-     +   '</div>'
+    +   '<div class="panel-overflow-wrap" id="cel-overflow-wrap">'
+    +     '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="cel-overflow-btn" type="button" aria-label="More options">⋯</button>'
+    +     '<div class="panel-overflow-popover" id="cel-overflow-popover" hidden>'
+    +       '<div class="panel-overflow-section">'
+    +         '<div class="panel-overflow-section-label">View</div>'
+    +         '<div class="panel-overflow-row">'
+    +           '<button class="panel-overflow-chk active" data-view="date" type="button">📅 Date</button>'
+    +           '<button class="panel-overflow-chk" data-view="grid" type="button">🧩 Grid</button>'
+    +           '<button class="panel-overflow-chk" data-view="table" type="button">📋 Table</button>'
+    +         '</div>'
+    +       '</div>'
+    +       '<div class="panel-overflow-divider"></div>'
+    +       '<button class="panel-overflow-action" id="cel-refresh-btn" type="button">🔄 Refresh</button>'
+    +     '</div>'
+    +   '</div>'
     + '</div>';
 
   // Tonight's Sky Bar
@@ -427,14 +448,14 @@ function _celestialPanelBuildBodyHtml(props) {
 
   // Grid View Container (grouped by month)
   var monthGroups = _groupEventsByMonth(events);
-  html += '<div id="cel-view-grid-container" class="cel-card-grid" style="display:none;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:12px;">';
+  html += '<div id="cel-view-grid-container" class="cel-card-grid" style="display:none">';
   for (var mg = 0; mg < monthGroups.length; mg++) {
     var mgrp = monthGroups[mg];
-    html += '<div style="grid-column:1 / -1;font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.8px;margin-top:4px;padding-bottom:6px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));">📅 ' + _escCele(mgrp.label) + ' (' + mgrp.items.length + ')</div>';
+    html += '<div class="cel-group-header">📅 ' + _escCele(mgrp.label) + ' (' + mgrp.items.length + ')</div>';
     for (var mj = 0; mj < mgrp.items.length; mj++) {
       var ef = mgrp.items[mj];
       var dateStr = ef.date ? _celDateLabel(ef.date) : 'UPCOMING';
-      html += '<div class="cel-card cel-item-clickable" data-event-idx="' + (events.indexOf(ef)) + '" data-cat="' + _escCele(ef.type) + '" style="background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:all 0.15s;">'
+      html += '<div class="cel-card cel-item-clickable" data-event-idx="' + (events.indexOf(ef)) + '" data-cat="' + _escCele(ef.type) + '">'
         + '<div>'
         +   '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">'
         +     '<div style="display:flex;align-items:center;gap:10px;">'
@@ -636,7 +657,7 @@ function celestialPanelMount(slotEl, props) {
     })(chips[c]);
   }
 
-    // Wire rotating view toggle (Date → Grid → Table → Date…)
+    // Wire view toggle via overflow menu chips
     var dateContainer = slotEl.querySelector('#cel-view-date-container');
     var gridContainer = slotEl.querySelector('#cel-view-grid-container');
     var tableContainer = slotEl.querySelector('#cel-view-table-container');
@@ -646,7 +667,6 @@ function celestialPanelMount(slotEl, props) {
       { id: 'table',  label: '📋 Table', container: tableContainer }
     ];
     var currentViewIdx = 0;
-    var rotateBtn = slotEl.querySelector('#cel-panel-rotate-btn');
 
    function _setActiveView(idx) {
      currentViewIdx = idx;
@@ -656,35 +676,34 @@ function celestialPanelMount(slotEl, props) {
        if (!c) continue;
        c.style.display = (vi === idx) ? (vi === 1 ? 'grid' : 'block') : 'none';
      }
-     if (rotateBtn) {
-       rotateBtn.textContent = view.label;
-       rotateBtn.style.background = 'rgba(6,182,212,0.18)';
-       rotateBtn.style.borderColor = 'rgba(6,182,212,0.4)';
-       rotateBtn.style.color = 'var(--accent,#06b6d4)';
+     // Update overflow chips
+     var chips = slotEl.querySelectorAll('.panel-overflow-chk[data-view]');
+     for (var ck = 0; ck < chips.length; ck++) {
+       chips[ck].classList.toggle('active', chips[ck].getAttribute('data-view') === view.id);
      }
    }
 
-   if (rotateBtn && dateContainer && gridContainer && tableContainer) {
-     rotateBtn.addEventListener('click', function () {
-       _setActiveView((currentViewIdx + 1) % VIEW_CYCLE.length);
-     });
+   // Wire view chips from overflow menu
+   var viewChips = slotEl.querySelectorAll('.panel-overflow-chk[data-view]');
+   if (viewChips.length && dateContainer) {
+     for (var vk = 0; vk < viewChips.length; vk++) {
+       (function (chip) {
+         chip.addEventListener('click', function () {
+           var viewId = chip.getAttribute('data-view');
+           var idx = VIEW_CYCLE.findIndex(function (v) { return v.id === viewId; });
+           if (idx !== -1) {
+             // Close popover
+             var popover = slotEl.querySelector('#cel-overflow-popover');
+             if (popover) popover.hidden = true;
+             _setActiveView(idx);
+           }
+         });
+       })(viewChips[vk]);
+     }
      _setActiveView(0);
    }
 
-   // Wire Refresh button
-   var syncBtn = slotEl.querySelector('#cel-panel-sync-btn');
-   if (syncBtn) {
-     syncBtn.addEventListener('click', function () {
-       var fresh = _fetchCelestialEvents(true);
-       if (fresh && fresh.length > 0) {
-         events = fresh;
-       } else {
-         events = _celestialPanelReadEvents();
-       }
-       _setActiveView(currentViewIdx);
-       if (window.globalShowToast) window.globalShowToast('Celestial data refreshed', 'success');
-     });
-   }
+
 
   // Wire sortable table headers
   var tableSortState = { column: null, asc: true };

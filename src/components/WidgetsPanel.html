@@ -65,6 +65,8 @@
     gap: 10px;
   }
 
+  .wg-hero-top .panel-overflow-wrap { margin-left: auto; }
+
   .wg-hero-icon {
     width: 36px;
     height: 36px;
@@ -131,12 +133,13 @@
   }
 
   /* ── Toolbar ──────────────────────────────────────────────────── */
-  /* All children stretch to the same height (dictated by the search
-     input). No fixed heights on children — the search input is the
-     height authority. */
+  /* All children vertically centered at consistent height. Follows
+     discovery/favourites toolbar pattern (align-items: center) so
+     text-based controls like panel-select-all-wrap don't get
+     over-stretched by the taller search input. */
   .wg-toolbar {
     display: flex;
-    align-items: stretch;
+    align-items: center;
     gap: 8px;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -153,13 +156,22 @@
     min-width: 180px;
     display: flex;
     align-items: center;
+    height: 44px;
   }
 
-  /* Force the search input to fill its wrapper height */
+  /* The search input fills its wrapper */
   .wg-search-wrap input {
     height: 100%;
+    width: 100%;
     margin: 0;
     box-sizing: border-box;
+  }
+
+  /* Adjust search-input-canonical padding inside toolbar — the
+     default 14px top/bottom padding is too tall for a 44px toolbar. */
+  .wg-search-wrap .search-input-canonical {
+    padding-top: 10px;
+    padding-bottom: 10px;
   }
 
   .wg-search-icon {
@@ -520,7 +532,6 @@
     font-weight: 800;
     color: var(--accent, #06b6d4);
     transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
-    margin-left: auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -574,6 +585,7 @@
     min-width: 20px;
     text-align: center;
     flex-shrink: 0;
+    margin-left: auto;
   }
 
   /* ── Grid view ─────────────────────────────────────────────────── */
@@ -653,6 +665,7 @@
   /* Table column widths (extracted from inline styles) */
   .wg-th-icon { width: 36px; }
   .wg-th-on { width: 50px; }
+  .wg-td-chk { width: 36px; text-align: center; vertical-align: middle; position: relative; }
 
   .wg-card-info {
     flex: 1;
@@ -671,6 +684,25 @@
     color: var(--text-secondary, #94a3b8);
     margin-top: 4px;
     line-height: 1.5;
+  }
+
+  /* Checkbox hover-only — hidden by default, shown on card hover/focus */
+  .wg-card .panel-card-chk {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .wg-card:hover .panel-card-chk,
+  .wg-card:focus-within .panel-card-chk {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .wg-card .panel-card-chk.checked {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .wg-card:has(.panel-card-chk.checked) {
+    border-color: var(--accent, #06b6d4);
+    box-shadow: 0 0 0 1px rgba(6,182,212,0.30), 0 16px 40px rgba(6,182,212,0.18);
   }
 
   .wg-card-toggle {
@@ -939,9 +971,10 @@
     font-size: 10px;
     color: var(--text-tertiary, #64748b);
     font-weight: 600;
-    margin-left: 6px;
+    margin-left: auto;
     letter-spacing: 0;
     vertical-align: middle;
+    margin-right: 6px;
   }
 
   .wg-group-head .wg-sec-chevron {
@@ -949,7 +982,6 @@
     font-weight: 800;
     color: var(--accent, #06b6d4);
     transition: transform 0.2s ease, background 0.15s ease, color 0.15s ease;
-    margin-left: auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1402,6 +1434,206 @@
   .wg-pv-size-btn:disabled {
     opacity: 0.35;
     cursor: not-allowed;
+  }
+
+  /* ── Preview fallback content (wg-pv-*) ────────────────────────── */
+  .wg-pv-real {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 0;
+  }
+  .wg-pv-temp {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 850;
+    font-size: 24px;
+    line-height: 1.1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wg-pv-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .wg-pv-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+  }
+  .wg-pv-cell .k {
+    font-size: 9px;
+    color: var(--text-tertiary, #64748b);
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+  }
+  .wg-pv-cell .v {
+    font-size: 14px;
+    font-weight: 800;
+    font-family: 'Outfit', sans-serif;
+    color: var(--text-primary, #f8fafc);
+  }
+  .wg-pv-stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+  }
+  .wg-pv-stat-row .l {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    font-weight: 600;
+  }
+  .wg-pv-stat-row .v {
+    font-size: 14px;
+    font-weight: 800;
+    font-family: 'Outfit', sans-serif;
+  }
+  .wg-pv-desc {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.5;
+    font-style: italic;
+  }
+  .wg-pv-progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .wg-pv-progress .bar {
+    flex: 1;
+    height: 10px;
+    border-radius: 99px;
+    overflow: hidden;
+    display: block;
+  }
+  .wg-pv-progress .bar i {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.3s ease;
+  }
+  .wg-pv-progress .pct {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    min-width: 36px;
+    text-align: right;
+  }
+  .wg-pv-hero-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px;
+    border-radius: 14px;
+    min-height: 100px;
+    justify-content: flex-end;
+  }
+  .wg-pv-hero-card .tag {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .wg-pv-hero-card .title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--text-primary, #f8fafc);
+    line-height: 1.2;
+  }
+  .wg-pv-hero-card .sub {
+    font-size: 11px;
+    color: var(--text-secondary, #94a3b8);
+    line-height: 1.4;
+  }
+  .wg-pv-carousel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+  }
+  .wg-pv-carousel .slide {
+    width: 100%;
+    height: 100px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .wg-pv-carousel .dots {
+    display: flex;
+    gap: 6px;
+  }
+  .wg-pv-carousel .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    transition: background 0.15s;
+  }
+  .wg-pv-carousel .dot.active {
+    background: var(--accent, #06b6d4);
+  }
+  .wg-pv-activity {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .wg-pv-activity .item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+  }
+  .wg-pv-activity .item .ico {
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .wg-pv-activity .item .name {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary, #f8fafc);
+  }
+  .wg-pv-activity .item .time {
+    font-size: 10px;
+    color: var(--text-tertiary, #64748b);
+  }
+  .wg-pv-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    border-radius: 10px;
+  }
+  .wg-pv-card .line {
+    display: block;
+    height: 10px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.06);
+  }
+  .wg-pv-card .line.w {
+    background: rgba(255,255,255,0.1);
+  }
+  .wg-pv-card .tag {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent, #06b6d4);
   }
 
   /* ── Preview modal size variants ──────────────────────────────── */
@@ -2257,7 +2489,7 @@
         var widgetId = card.getAttribute('data-widget-id');
         card.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn') || e.target.closest('.panel-card-chk')) return;
           }
           _togglePreviewModal(container, widgetId);
         });
@@ -2302,7 +2534,7 @@
         var widgetId = row.getAttribute('data-widget-id');
         row.addEventListener('click', function (e) {
           if (e.target && typeof e.target.closest === 'function') {
-            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn')) return;
+            if (e.target.closest('.wg-card-toggle') || e.target.closest('.wg-inspect-btn') || e.target.closest('.panel-card-chk')) return;
           }
           _togglePreviewModal(container, widgetId);
         });
@@ -2315,14 +2547,26 @@
         if (!pw) _pinnedWidget = null; // widget no longer exists
       }
 
-      // ── Bulk actions ──────────────────────────────────────────
+      // ── Selection: select-all checkbox (canonical via sharedPanel) ──
+      var S = window._sharedPanel;
+      S.wireSelectAll(container, 'wg-select-all-cb', 'panel-card-chk', null, function (count) {
+        var bulkBar = container.querySelector('#wg-bulk-bar');
+        var countEl = container.querySelector('#wg-bulk-count');
+        if (bulkBar) bulkBar.classList.toggle('show', count > 0);
+        if (countEl) countEl.textContent = String(count);
+      });
 
-      // Select All / Unselect All
-      var selectAllBtn = container.querySelector('#wg-select-all');
-      if (selectAllBtn) {
-        selectAllBtn.addEventListener('click', function () {
+      // ── Bulk actions ──────────────────────────────────────────
+      // Bulk hide: hide all selected widgets
+      var bulkHideBtn = container.querySelector('#wg-bulk-hide');
+      if (bulkHideBtn) {
+        bulkHideBtn.addEventListener('click', function () {
+          var chked = container.querySelectorAll('.panel-card-chk.checked');
           var vis = _loadVis();
-          WIDGETS.forEach(function (w) { vis[w.id] = true; });
+          chked.forEach(function (chk) {
+            var wid = chk.getAttribute('data-chk-id');
+            if (wid) vis[wid] = false;
+          });
           _saveVis(vis);
           _applyFloatingVis(vis);
           _syncDashboard();
@@ -2331,69 +2575,82 @@
         });
       }
 
-      var unselectAllBtn = container.querySelector('#wg-unselect-all');
-      if (unselectAllBtn) {
-        unselectAllBtn.addEventListener('click', function () {
-          var vis = _loadVis();
-          WIDGETS.forEach(function (w) { vis[w.id] = false; });
-          _saveVis(vis);
-          _applyFloatingVis(vis);
-          _syncDashboard();
-          _render(container, opts);
-          _scrollGalleryToTop(container);
+      // Bulk clear: deselect all
+      var bulkClearBtn = container.querySelector('#wg-bulk-clear');
+      if (bulkClearBtn) {
+        bulkClearBtn.addEventListener('click', function () {
+          container.querySelectorAll('.panel-card-chk.checked').forEach(function (chk) {
+            chk.classList.remove('checked');
+          });
+          var bulkBar = container.querySelector('#wg-bulk-bar');
+          if (bulkBar) bulkBar.classList.remove('show');
+          var selectAllCb = container.querySelector('#wg-select-all-cb');
+          if (selectAllCb) selectAllCb.checked = false;
+          var countEl = container.querySelector('#wg-bulk-count');
+          if (countEl) countEl.textContent = '0';
         });
       }
 
       // ── Overflow menu: open/close ─────────────────────────────
       var ovWrap = container.querySelector('#wg-overflow-wrap');
-      if (ovWrap) {
-        var ovBtn = container.querySelector('#wg-overflow-btn');
-        var ovPopover = container.querySelector('#wg-overflow-popover');
-        if (ovBtn && ovPopover) {
-          ovBtn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            ovPopover.hidden = !ovPopover.hidden;
-          });
-          document.addEventListener('click', function closeOv(e) {
-            if (ovPopover.hidden) return;
-            if (!ovWrap.contains(e.target)) ovPopover.hidden = true;
-          });
-        }
+      var ovBtn = container.querySelector('#wg-overflow-btn');
+      var ovPopover = container.querySelector('#wg-overflow-popover');
+      var _closeOv = function () { if (ovPopover && ovBtn) { ovPopover.hidden = true; ovBtn.setAttribute('aria-expanded', 'false'); } };
+      var _openOv = function () { if (ovPopover && ovBtn) { ovPopover.hidden = false; ovBtn.setAttribute('aria-expanded', 'true'); } };
+      if (ovWrap && ovBtn && ovPopover) {
+        ovBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (ovPopover.hidden) _openOv(); else _closeOv();
+        });
+        document.addEventListener('click', function closeOv(e) {
+          if (ovPopover.hidden) return;
+          if (!ovWrap.contains(e.target)) _closeOv();
+        });
+        // Escape key → close
+        ovPopover.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { _closeOv(); ovBtn.focus(); }
+        });
       }
 
       // ── Overflow menu: view toggle ───────────────────────────
-      container.querySelectorAll('[data-wg-view-action]').forEach(function(item) {
-        item.addEventListener('click', function() {
-          var val = item.getAttribute('data-wg-view-action');
-          if (val === opts.view) return;
-          opts.view = val;
-          _persistedView = val;
-          try { localStorage.setItem(VIEW_KEY, val); } catch (_) { }
-          container.querySelectorAll('[data-wg-view-action]').forEach(function(b) {
-            b.classList.toggle('active', b.getAttribute('data-wg-view-action') === val);
-          });
-          var pop = container.querySelector('#wg-overflow-popover');
-          if (pop) pop.hidden = true;
-          _render(container, opts);
-          _scrollGalleryToTop(container);
-        });
-      });
+      function _setView(val) {
+        if (val === opts.view) return;
+        opts.view = val;
+        _persistedView = val;
+        try { localStorage.setItem(VIEW_KEY, val); } catch (_) { }
+        var gridBtn = container.querySelector('#wg-ov-grid');
+        var tableBtn = container.querySelector('#wg-ov-table');
+        if (gridBtn) gridBtn.setAttribute('aria-checked', val === 'grid' ? 'true' : 'false');
+        if (tableBtn) tableBtn.setAttribute('aria-checked', val === 'table' ? 'true' : 'false');
+        _closeOv();
+        _render(container, opts);
+        _scrollGalleryToTop(container);
+      }
+      var gridBtn = container.querySelector('#wg-ov-grid');
+      if (gridBtn) gridBtn.addEventListener('click', function () { _setView('grid'); });
+      var tableBtn = container.querySelector('#wg-ov-table');
+      if (tableBtn) tableBtn.addEventListener('click', function () { _setView('table'); });
 
       // ── Overflow menu: group-by toggle ───────────────────────
-      container.querySelectorAll('[data-wg-group-action]').forEach(function(item) {
-        item.addEventListener('click', function() {
-          var val = item.getAttribute('data-wg-group-action');
-          if (val === window._wgGroupBy) return;
-          window._wgGroupBy = val;
-          container.querySelectorAll('[data-wg-group-action]').forEach(function(b) {
-            b.classList.toggle('active', b.getAttribute('data-wg-group-action') === val);
-          });
-          var pop = container.querySelector('#wg-overflow-popover');
-          if (pop) pop.hidden = true;
-          _render(container, opts);
-          _scrollGalleryToTop(container);
-        });
-      });
+      function _setGroup(val) {
+        if (val === window._wgGroupBy) return;
+        window._wgGroupBy = val;
+        var catBtn = container.querySelector('#wg-ov-grp-cat');
+        var pluginBtn = container.querySelector('#wg-ov-grp-plugin');
+        var noneBtn = container.querySelector('#wg-ov-grp-none');
+        if (catBtn) catBtn.setAttribute('aria-checked', val === 'category' ? 'true' : 'false');
+        if (pluginBtn) pluginBtn.setAttribute('aria-checked', val === 'plugin' ? 'true' : 'false');
+        if (noneBtn) noneBtn.setAttribute('aria-checked', val === 'none' ? 'true' : 'false');
+        _closeOv();
+        _render(container, opts);
+        _scrollGalleryToTop(container);
+      }
+      var grpCatBtn = container.querySelector('#wg-ov-grp-cat');
+      if (grpCatBtn) grpCatBtn.addEventListener('click', function () { _setGroup('category'); });
+      var grpPluginBtn = container.querySelector('#wg-ov-grp-plugin');
+      if (grpPluginBtn) grpPluginBtn.addEventListener('click', function () { _setGroup('plugin'); });
+      var grpNoneBtn = container.querySelector('#wg-ov-grp-none');
+      if (grpNoneBtn) grpNoneBtn.addEventListener('click', function () { _setGroup('none'); });
 
       // ── Overflow menu: reset ─────────────────────────────────
       var resetBtn = container.querySelector('#wg-reset');

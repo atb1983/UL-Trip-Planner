@@ -243,26 +243,26 @@
     html += '<div class="sheet-full-only" style="padding:16px 20px 24px;font-family:var(--font-inter,\'Inter\',sans-serif);">';
     
     // 1. Top Header & Toolbar
-    html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;">'
-      + '<div style="flex:1;min-width:140px;">'
-      +   '<div style="font-size:16px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:var(--font-outfit,\'Outfit\',sans-serif);white-space:nowrap;">📦 Gear Closet Inventory</div>'
-      +   '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;white-space:nowrap;"><span id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
+    html += '<div class="gc-full-toolbar">'
+      + '<div class="gc-full-toolbar-left">'
+      +   '<div class="gc-full-toolbar-title">📦 Gear Closet Inventory</div>'
+      +   '<div class="gc-full-toolbar-sub"><span id="gc-selected-count">0</span> of ' + totalItems + ' selected</div>'
       + '</div>'
-      + '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;position:relative;white-space:nowrap;">'
-      +   '<select id="gc-group-select" style="padding:6px 10px;background:var(--glass,rgba(15,23,42,0.85));border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);color:var(--text-primary,#f8fafc);font-size:11px;font-weight:600;outline:none;cursor:pointer;font-family:inherit;">'
+      + '<div class="gc-full-toolbar-right">'
+      +   '<select id="gc-group-select" class="gc-group-select">'
       +     '<option value="none">Group: None</option>'
       +     '<option value="category">Group: Category</option>'
       +     '<option value="type">Group: Weight Type</option>'
       +   '</select>'
-      +   '<button type="button" class="btn gc-view-btn active" id="gc-btn-grid" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.18);color:var(--accent,#06b6d4);cursor:pointer;white-space:nowrap;font-family:inherit;">🧩 Grid</button>'
-      +   '<button type="button" class="btn gc-view-btn" id="gc-btn-table" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:600;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-secondary,#94a3b8);cursor:pointer;white-space:nowrap;font-family:inherit;">📋 Table</button>'
-      +   '<button type="button" class="btn gc-btn-add-item" style="padding:6px 12px;border-radius:var(--radius-sm,8px);font-size:11px;font-weight:700;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.18);color:var(--success,#10b981);cursor:pointer;white-space:nowrap;font-family:inherit;">➕ Add Item</button>'
-      +   '<button type="button" class="btn" id="gc-more-options-btn" style="padding:6px 10px;border-radius:var(--radius-sm,8px);font-size:14px;font-weight:800;border:1px solid var(--border-mockup,rgba(255,255,255,0.08));background:var(--surface-card,rgba(255,255,255,0.04));color:var(--text-secondary,#94a3b8);cursor:pointer;line-height:1;" title="More options">···</button>'
+      +   '<button type="button" class="btn gc-view-btn active" id="gc-btn-grid">🧩 Grid</button>'
+      +   '<button type="button" class="btn gc-view-btn" id="gc-btn-table">📋 Table</button>'
+      +   '<button type="button" class="btn gc-btn-add-item-full">➕ Add Item</button>'
+      +   '<button type="button" class="btn gc-btn-more" id="gc-more-options-btn" title="More options">···</button>'
       // Dropdown menu
-      +   '<div id="gc-more-options-menu" style="display:none;position:absolute;top:100%;right:0;margin-top:6px;width:170px;background:var(--glass,rgba(15,23,42,0.95));border:1px solid var(--border-mockup,rgba(255,255,255,0.12));border-radius:var(--radius-md,10px);box-shadow:0 10px 25px rgba(0,0,0,0.5);z-index:99;padding:6px 0;backdrop-filter:blur(12px);">'
-      +     '<button type="button" class="gc-btn-import-csv" style="width:100%;text-align:left;padding:8px 12px;background:none;border:none;color:var(--accent,#06b6d4);font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;font-family:inherit;" onmouseover="this.style.background=\'rgba(255,255,255,0.05)\'" onmouseout="this.style.background=\'none\'">📥 Import CSV</button>'
-      +     '<button type="button" class="gc-btn-export-csv" style="width:100%;text-align:left;padding:8px 12px;background:none;border:none;color:var(--success,#10b981);font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;font-family:inherit;" onmouseover="this.style.background=\'rgba(255,255,255,0.05)\'" onmouseout="this.style.background=\'none\'">📤 Export CSV</button>'
-      +     '<button type="button" class="gc-btn-load-default" style="width:100%;text-align:left;padding:8px 12px;background:none;border:none;color:var(--warning,#f59e0b);font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;font-family:inherit;" onmouseover="this.style.background=\'rgba(255,255,255,0.05)\'" onmouseout="this.style.background=\'none\'">✨ Load Defaults</button>'
+      +   '<div id="gc-more-options-menu" class="gc-more-menu">'
+      +     '<button type="button" class="gc-more-menu-item gc-more-menu-item--import" id="gc-menu-import">📥 Import CSV</button>'
+      +     '<button type="button" class="gc-more-menu-item gc-more-menu-item--export" id="gc-menu-export">📤 Export CSV</button>'
+      +     '<button type="button" class="gc-more-menu-item gc-more-menu-item--defaults" id="gc-menu-defaults">✨ Load Defaults</button>'
       +   '</div>'
       + '</div>'
       + '</div>';
@@ -277,8 +277,8 @@
         + '</div>';
 
       // 3. Search Bar & Horizontal Category Chips
-      html += '<div style="position:relative;margin-bottom:12px;">'
-        + '<span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--text-tertiary,#64748b);">🔍</span>'
+      html += '<div class="gc-search-wrap">'
+        + '<span class="gc-search-icon" aria-hidden="true">🔍</span>'
         + '<input type="text" id="gc-panel-search" placeholder="Search gear inventory by name, brand, or category…" class="search-input-canonical" />'
         + '</div>';
 

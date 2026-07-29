@@ -98,11 +98,11 @@
     var tierColor = p.isPro ? '#06b6d4' : (p.isDeveloper ? '#a78bfa' : '#94a3b8');
 
     // ── Condensed view ──
-    var html = '<div class="sheet-condensed" style="font-family:\'Inter\',sans-serif;">'
+    var html = '<div class="sheet-condensed">'
       + '<div style="padding:18px 20px 10px;">'
-      + '<div style="font-size:24px;margin-bottom:6px">👤</div>'
-      + '<div style="font-size:15px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Outfit\',sans-serif">User Profile</div>'
-      + '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:3px">' + _esc(p.level) + ' · ' + _esc(tierLabel) + ' Member</div></div>';
+      + '<div class="panel-condensed-emoji">👤</div>'
+      + '<div class="panel-condensed-title">User Profile</div>'
+      + '<div class="panel-condensed-sub">' + _esc(p.level) + ' · ' + _esc(tierLabel) + ' Member</div></div>';
 
     // Avatar + Header card
     html += '<div style="padding:12px 20px;display:flex;align-items:center;gap:14px;background:rgba(255,255,255,0.03);border-y:1px solid var(--border-mockup,rgba(255,255,255,0.06));">'
