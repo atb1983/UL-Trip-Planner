@@ -102,6 +102,16 @@
     return pool[idx % pool.length];
   }
 
+  /** Returns an OpenStreetMap tile URL for a static map preview at the
+   *  given zoom level. Uses the Slippy Map tilenames formula:
+   *    https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames */
+  function _osmTileUrl(lat, lon, zoom) {
+    var n = Math.pow(2, zoom);
+    var xtile = Math.floor((lon + 180) / 360 * n);
+    var ytile = Math.floor((1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n);
+    return 'https://tile.openstreetmap.org/' + zoom + '/' + xtile + '/' + ytile + '.png';
+  }
+
   var RADII = [
     { val: '10', label: '< 10 km' },
     { val: '30', label: '< 30 km' },
@@ -120,6 +130,52 @@
 
   function _escUrl(s) {
     return String(s || '').replace(/'/g, "\\'").replace(/\\/g, '\\\\');
+  }
+
+  function _sharePlace(opts) {
+    if (!opts || !opts.name) {
+      if (typeof globalShowToast === 'function') globalShowToast('Cannot share — location data missing.', 'warning');
+      return;
+    }
+    var name = opts.name;
+    var lat = parseFloat(opts.lat);
+    var lon = parseFloat(opts.lon);
+    var wikiUrl = opts.wiki || null;
+
+    var shareText = '\u{1F4CD} ' + name;
+    if (!isNaN(lat) && !isNaN(lon)) {
+      shareText += ' (' + lat.toFixed(4) + ', ' + lon.toFixed(4) + ')';
+      shareText += '\nhttps://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=14/' + lat + '/' + lon;
+    }
+    if (wikiUrl) shareText += '\n' + wikiUrl;
+
+    function _copyShareToClipboard() {
+      if (typeof window.globalCopyToClipboard === 'function') {
+        window.globalCopyToClipboard(shareText, '\u{1F517} Location copied to clipboard!');
+        return;
+      }
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = shareText;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (typeof globalShowToast === 'function') globalShowToast('\u{1F517} Location copied to clipboard!', 'info');
+      } catch (_) {
+        if (typeof globalShowToast === 'function') globalShowToast('Could not copy to clipboard.', 'warning');
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      navigator.share({ title: name, text: shareText }).catch(function () {
+        _copyShareToClipboard();
+      });
+      return;
+    }
+
+    _copyShareToClipboard();
   }
 
   function _haversine(lat1, lon1, lat2, lon2) {
@@ -277,7 +333,7 @@
       '<div class="disc-condensed-header">' +
         '<div class="disc-condensed-emoji">🧭</div>' +
         '<div class="disc-condensed-title">Destination Discovery</div>' +
-        '<div class="disc-condensed-sub">' + (hasHome ? 'Explore wilderness spots near ' + _esc(home.name) : 'Set your home base to start discovering') + '</div>' +
+        '<div class="disc-condensed-sub">' + (hasHome ? 'Explore wilderness spots near <button class="disc-condensed-change-home" id="disc-change-home-condensed" type="button">' + _esc(home.name) + ' 📍</button>' : 'Set your home base to start discovering') + '</div>' +
       '</div>' +
       '<div class="disc-mini-stats">' +
         '<div class="disc-mini-stat"><div class="v">' + total + '</div><div class="l">Discovered</div></div>' +
@@ -393,7 +449,8 @@
       chkClass: 'panel-card-chk',
       cardClass: 'disc-card',
       cardItemClass: 'disc-card-item',
-      extraAttrs: ' data-dist="' + (p.dist || 999) + '"'
+      extraAttrs: ' data-dist="' + (p.dist || 999) + '" data-saved="' + (p.saved ? '1' : '0') + '"',
+      topBadgesHtml: p.saved ? '<div class="panel-card-badge panel-card-badge--saved"><span aria-hidden="true">⭐</span></div>' : ''
     });
   }
 
@@ -409,7 +466,7 @@
       '<td class="disc-row-cb"><div class="panel-card-chk" data-chk-id="' + (p.id || '') + '"><span class="box">✓</span><input type="checkbox" aria-label="Select ' + _esc(p.name) + '"></div></td>' +
       '<td><div class="disc-table-cell">' +
         '<span class="' + thumbClass + '"' + thumbStyle + '>' + thumbContent + '</span>' +
-        '<div><div class="disc-table-name">' + _esc(p.name) + '</div>' +
+        '<div><div class="disc-table-name">' + _esc(p.name) + (p.saved ? ' <span class="disc-table-saved-badge" aria-label="Saved">⭐</span>' : '') + '</div>' +
           '<div class="disc-table-meta">' + _esc((p.desc || '').slice(0, 60)) + '</div>' +
         '</div></td>' +
       '<td><span class="disc-table-cat">' + ico + ' ' + _esc(p.category || 'Other') + '</span></td>' +
@@ -507,7 +564,7 @@
       var gName = groupOrder[gk];
       var gItems = groups[gName];
       var gEmoji = CAT_EMOJI[gName] || '🧭';
-      html += '<div class="disc-group-header"><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="disc-group-count">' + gItems.length + '</span></div>';
+      html += '<button type="button" class="disc-group-header" data-group="' + _esc(gName) + '" aria-expanded="true" aria-label="Toggle ' + _esc(gName) + ' category"><span class="disc-group-toggle" aria-hidden="true">▼</span><span aria-hidden="true">' + gEmoji + '</span> ' + _esc(gName) + '<span class="disc-group-count">' + gItems.length + '</span></button>';
       for (var gii = 0; gii < gItems.length; gii++) {
         html += _buildGridCard(gItems[gii], flatIdx++);
       }
@@ -529,7 +586,7 @@
       var tgName = groupOrder[tgk];
       var tgItems = groups[tgName];
       var tgEmoji = CAT_EMOJI[tgName] || '🧭';
-      html += '<tr class="disc-table-group-row"><td colspan="6"><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
+      html += '<tr class="disc-table-group-row" data-group="' + _esc(tgName) + '"><td colspan="6"><button type="button" class="disc-group-toggle" aria-label="Toggle ' + _esc(tgName) + ' category" aria-expanded="true">▼</button><span aria-hidden="true">' + tgEmoji + '</span> ' + _esc(tgName) + '<span class="disc-group-count">' + tgItems.length + '</span></td></tr>';
       for (var tri = 0; tri < tgItems.length; tri++) {
         html += _buildTableRowDirect(tgItems[tri], tFlatIdx++);
       }
@@ -668,37 +725,58 @@
     var imgSrc = place.image || _catImage(place.category, 0);
     var hasImg = imgSrc && imgSrc.indexOf('http') === 0;
 
-    var subtitleHtml = place.region ? '<div class="disc-detail-region">📍 ' + _esc(place.region) + '</div>' : '';
-
     // Landscape image (uses Unsplash fallback if no explicit image)
     var imgHtml = hasImg
       ? '<div class="disc-detail-img" style="background-image:url(\'' + _escUrl(imgSrc) + '\')"></div>'
       : '<div class="disc-detail-img disc-detail-img--gradient" style="background:linear-gradient(135deg,rgba(6,182,212,0.15),rgba(59,130,246,0.08))">' + ico + '</div>';
 
-    var statsHtml = '<div class="disc-detail-stats">' +
-      '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.dist != null ? place.dist + ' km' : '—') + '</div><div class="disc-detail-stat-l">Distance</div></div>' +
-      '<div class="disc-detail-stat"><div class="disc-detail-stat-v disc-detail-stat-v--success">' + (place.rating || '—') + '</div><div class="disc-detail-stat-l">Rating</div></div>' +
+    var detailHtml = '<div class="disc-detail">' +
+      imgHtml +
+      // ── Header ──
+      '<div class="disc-detail-header">' +
+        '<div class="disc-detail-ico">' + ico + '</div>' +
+        '<div>' +
+          '<div class="disc-detail-title">' + _esc(place.name) + '</div>' +
+          (place.region ? '<div class="disc-detail-region">📍 ' + _esc(place.region) + '</div>' : '') +
+        '</div>' +
+      '</div>' +
+      // ── Stats: distance, category, lat, lon ──
+      '<div class="disc-detail-stats">' +
+        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.dist != null ? place.dist + ' km' : '—') + '</div><div class="disc-detail-stat-l">Distance</div></div>' +
+        '<div class="disc-detail-stat"><div class="disc-detail-stat-v disc-detail-stat-v--accent">' + _esc(place.category || 'Other') + '</div><div class="disc-detail-stat-l">Category</div></div>' +
+        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lat != null ? place.lat.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">Latitude</div></div>' +
+        '<div class="disc-detail-stat"><div class="disc-detail-stat-v">' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</div><div class="disc-detail-stat-l">Longitude</div></div>' +
+      '</div>' +
+      // ── Small map preview (real OSM tile, clickable) ──
+      '<a href="https://www.openstreetmap.org/?mlat=' + (place.lat || 0) + '&mlon=' + (place.lon || 0) + '&zoom=13" target="_blank" rel="noopener" class="disc-detail-map-preview" title="Open on OpenStreetMap" style="background-image:url(\'' + _osmTileUrl(place.lat || 0, place.lon || 0, 14) + '\')">' +
+        '<div class="disc-detail-map-pin" aria-hidden="true">📍</div>' +
+        '<div class="disc-detail-map-overlay">' +
+          '<span class="disc-detail-map-preview-coords">' + (place.lat != null ? place.lat.toFixed(4) : '—') + ', ' + (place.lon != null ? place.lon.toFixed(4) : '—') + '</span>' +
+        '</div>' +
+      '</a>' +
+      // ── Description ──
+      (place.desc || place.description ? '<div class="disc-detail-description">' + _esc(place.desc || place.description || '') + '</div>' : '') +
+      // ── Notes + meta ──
+      '<div class="disc-detail-notes">' +
+        '<p><strong>Category:</strong> ' + _esc(place.category || 'Other') + '</p>' +
+        (place.notes ? '<p><strong>Notes:</strong> ' + _esc(place.notes) + '</p>' : '') +
+      '</div>' +
+      // ── Sticky actions bar (2 rows like Favourites) ──
+      '<div class="disc-detail-actions">' +
+        // Row 1: Plan trip + icon-only actions
+        '<div class="disc-detail-actions-primary">' +
+          '<button type="button" class="panel-btn panel-btn-primary panel-btn-sm disc-plan-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '">📍 Plan trip</button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost disc-icon-btn disc-detail-map-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" aria-label="Open on map"><span aria-hidden="true">🗺️</span></button>' +
+          '<button type="button" class="panel-btn panel-btn-ghost disc-icon-btn disc-detail-share-btn" data-lat="' + place.lat + '" data-lon="' + place.lon + '" data-name="' + _esc(place.name) + '" data-wiki="' + (place.wikipedia ? _esc(place.wikipedia) : '') + '" aria-label="Share"><span aria-hidden="true">🔗</span></button>' +
+        '</div>' +
+        // Row 2: Save as favourite (full width)
+        '<div class="disc-detail-actions-secondary">' +
+          '<button type="button" class="disc-detail-fav-btn" id="disc-detail-fav-btn" data-id="' + place.id + '">⭐ Save as favourite</button>' +
+        '</div>' +
+      '</div>' +
     '</div>';
 
-    var descHtml = (place.desc || place.description) ? '<div class="disc-detail-description">' + _esc(place.desc || place.description || '') + '</div>' : '';
-
-    var metaHtml = '<p><strong>Category:</strong> ' + _esc(place.category || 'Other') + '</p>' +
-      (place.notes ? '<p><strong>Notes:</strong> ' + _esc(place.notes) + '</p>' : '') +
-      (place.lat != null && place.lon != null ? '<p><strong>Coordinates:</strong> ' + parseFloat(place.lat).toFixed(4) + ', ' + parseFloat(place.lon).toFixed(4) + '</p>' : '');
-
-    var actionsHtml = '<button class="disc-detail-fav-btn" id="disc-detail-fav-btn" data-id="' + place.id + '" type="button">⭐ Save as favourite</button>';
-
-    return S.buildDetailLayout({
-      classPrefix: CP,
-      icon: ico,
-      title: place.name,
-      subtitleHtml: subtitleHtml,
-      statsHtml: statsHtml,
-      descHtml: descHtml,
-      metaHtml: metaHtml,
-      extraHtml: imgHtml,
-      actionsHtml: actionsHtml
-    });
+    return detailHtml;
   }
 
   // ═════════════════════════════════════════════════════════════════════
@@ -780,6 +858,87 @@
           if (typeof globalShowToast === 'function') globalShowToast('⭐ Saved to favourites!', 'success');
           try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
           if (slotEl && slotEl.isConnected) mount(slotEl, {});
+        });
+      }
+
+      // Plan trip button → delegate to Dashboard's proven Plan New Trip
+      var planBtn = container.querySelector('.disc-plan-btn');
+      if (planBtn) {
+        planBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var name = planBtn.getAttribute('data-name') || 'Untitled Trip';
+          var lat = planBtn.getAttribute('data-lat');
+          var lon = planBtn.getAttribute('data-lon');
+
+          // Store destination so TripDesignerView can pick it up after mount
+          try {
+            window.__tdPlanTripDestination = { name: name, lat: parseFloat(lat), lon: parseFloat(lon) };
+          } catch (_) {}
+
+          // Delegate to the Dashboard's Plan New Trip button — proven path
+          var dashboardPlanBtn = document.getElementById('dashboard-btn-plan-new');
+          if (dashboardPlanBtn) {
+            dashboardPlanBtn.click();
+          } else {
+            // Fallback: direct mode switch (same as Dashboard.startNewTrip)
+            var changed = false;
+            if (typeof window !== 'undefined' && window.globalShellMode &&
+                typeof window.globalShellMode.set === 'function') {
+              try { changed = window.globalShellMode.set('designing'); } catch (_) {}
+            }
+            if (!changed && typeof window !== 'undefined' &&
+                typeof window.globalMountTripDesignerView === 'function') {
+              var canvas = document.getElementById('shell-canvas');
+              if (canvas) window.globalMountTripDesignerView(canvas);
+            }
+          }
+
+          // Pre-populate after TripDesignerView mounts
+          setTimeout(function () {
+            if (typeof window === 'undefined' || typeof window.tdSetField !== 'function') return;
+            var c = document.getElementById('shell-canvas');
+            if (!c) return;
+            window.tdSetField(c, 'tripName', name);
+            if (lat && lon) {
+              window.tdSetField(c, 'destination', {
+                lat: parseFloat(lat), lon: parseFloat(lon), name: name
+              });
+            }
+            if (typeof window.tdRefreshCompletion === 'function') {
+              window.tdRefreshCompletion();
+            }
+            try { delete window.__tdPlanTripDestination; } catch (_) {}
+          }, 600);
+        });
+      }
+
+      // Map button → open MapView panel
+      var mapBtn = container.querySelector('.disc-detail-map-btn');
+      if (mapBtn) {
+        mapBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var lat = parseFloat(mapBtn.getAttribute('data-lat'));
+          var lon = parseFloat(mapBtn.getAttribute('data-lon'));
+          var name = mapBtn.getAttribute('data-name');
+          if (!isNaN(lat) && !isNaN(lon) && typeof window.globalOpenMapView === 'function') {
+            window.globalOpenMapView(lat, lon, name);
+          } else if (typeof globalShowToast === 'function') {
+            globalShowToast('🗺️ Opening ' + (name || 'location') + ' on map…', 'info');
+          }
+        });
+      }
+
+      // Share button → Web Share API or clipboard
+      var shareBtn = container.querySelector('.disc-detail-share-btn');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          _sharePlace({
+            name: shareBtn.getAttribute('data-name'),
+            lat: shareBtn.getAttribute('data-lat'),
+            lon: shareBtn.getAttribute('data-lon'),
+            wiki: shareBtn.getAttribute('data-wiki')
+          });
         });
       }
     }, 100);
@@ -908,6 +1067,64 @@
   }
 
   // ═════════════════════════════════════════════════════════════════════
+  // Category collapse/expand helpers
+  // ═════════════════════════════════════════════════════════════════════
+
+  var COLLAPSED_STORAGE_KEY = 'td_disc_collapsed_cats';
+
+  /** Read persisted collapsed state from localStorage. */
+  function _readCollapsedCats() {
+    try {
+      var raw = window.localStorage.getItem(COLLAPSED_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) { return {}; }
+  }
+
+  /** Persist collapsed state to localStorage. */
+  function _saveCollapsedCats(state) {
+    try { window.localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+
+  /** Hide all items belonging to a collapsed group (grid cards + table rows). */
+  function _collapseGroup(header) {
+    _setGroupVisibility(header, true);
+  }
+
+  /** Show all items belonging to a group (grid cards + table rows). */
+  function _expandGroup(header) {
+    _setGroupVisibility(header, false);
+  }
+
+  /** Set group visibility — hide/show all child items and update toggle state. */
+  function _setGroupVisibility(header, hide) {
+    header.classList.toggle('collapsed', hide);
+    var toggle = header.querySelector('.disc-group-toggle');
+    if (toggle) toggle.setAttribute('aria-expanded', String(!hide));
+    header.setAttribute('aria-expanded', String(!hide));
+    var next = header.nextElementSibling;
+    while (next && !next.classList.contains('disc-group-header') && !next.classList.contains('disc-table-group-row')) {
+      next.classList.toggle('disc-group-hidden', hide);
+      next = next.nextElementSibling;
+    }
+  }
+
+  /** Toggle group collapse state and persist. */
+  function _toggleGroup(header, groupName) {
+    if (!header || !groupName) return;
+    var state = _readCollapsedCats();
+    var isCollapsed = header.classList.contains('collapsed');
+
+    if (isCollapsed) {
+      _expandGroup(header);
+      state[groupName] = false;
+    } else {
+      _collapseGroup(header);
+      state[groupName] = true;
+    }
+    _saveCollapsedCats(state);
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
   // State (cleared on unmount)
   // ═════════════════════════════════════════════════════════════════════
 
@@ -949,6 +1166,44 @@
       if (gridContainer) gridContainer.classList.toggle('disc-grid-hidden', view !== 'grid');
       if (tableContainer) tableContainer.classList.toggle('disc-table-hidden', view !== 'table');
     });
+
+    // ── Category collapse/expand toggle ───────────────────────
+    // Persisted collapsed categories: { "Peak": true, "Lake": false, ... }
+    var collapsedCats = {};
+    try {
+      var rawCol = window.localStorage.getItem('td_disc_collapsed_cats');
+      if (rawCol) collapsedCats = JSON.parse(rawCol);
+    } catch (_) {}
+
+    // Apply initial collapsed state + wire toggle clicks
+    var groupHeaders = slotEl.querySelectorAll('.disc-group-header, .disc-table-group-row');
+    for (var ghi = 0; ghi < groupHeaders.length; ghi++) {
+      (function (header) {
+        var groupName = header.getAttribute('data-group');
+        if (!groupName) return;
+
+        // Apply persisted state
+        if (collapsedCats[groupName]) {
+          _collapseGroup(header);
+        }
+
+        // Wire click toggle
+        header.addEventListener('click', function (ev) {
+          // Don't fire if clicking on the toggle button itself (handled separately)
+          if (ev.target.closest('.disc-group-toggle')) return;
+          _toggleGroup(header, groupName);
+        });
+
+        // Also wire the inner toggle button
+        var toggleBtn = header.querySelector('.disc-group-toggle');
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            _toggleGroup(header, groupName);
+          });
+        }
+      })(groupHeaders[ghi]);
+    }
 
     // ── Search ─────────────────────────────────────────────────
     S.wireSearch(slotEl, 'disc-filter-input', '.disc-card-item', function (el) {
@@ -1053,15 +1308,10 @@
                 refreshBtn.innerHTML = origLabel;
                 return;
               }
-              var existing = _readPlaces();
-              var seen = {};
-              for (var ei = 0; ei < existing.length; ei++) {
-                seen[existing[ei].id] = true;
-                if (existing[ei].lat != null && existing[ei].lon != null) {
-                  seen[existing[ei].lat.toFixed(3) + ',' + existing[ei].lon.toFixed(3)] = true;
-                }
-              }
+              // Replace all existing places with fresh results (auto-replace).
               var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
+              var seen = {};
+              var existing = [];
               var added = 0;
               for (var li = 0; li < landmarks.length; li++) {
                 var lm = landmarks[li];
@@ -1074,14 +1324,14 @@
                   name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
                   desc: lm.details || '', description: lm.details || '',
                   region: '', notes: '', saved: false, rating: null,
-                  wikipedia: lm.wiki || '', image: _catImage(cat, existing.length + li)
+                  wikipedia: lm.wiki || '', image: _catImage(cat, li)
                 });
                 added++;
               }
               _savePlaces(existing);
               refreshBtn.disabled = false;
               refreshBtn.innerHTML = origLabel;
-              if (typeof globalShowToast === 'function') globalShowToast('🔄 ' + added + ' new location' + (added !== 1 ? 's' : '') + ' refreshed!', 'success');
+              if (typeof globalShowToast === 'function') globalShowToast('🔄 ' + added + ' spot' + (added !== 1 ? 's' : '') + ' refreshed near ' + (home.name || 'home'), 'success');
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
             })
             .catch(function (err) {
@@ -1162,19 +1412,12 @@
                 addBtn.innerHTML = origLabel;
                 return;
               }
-              // Merge discovered landmarks into existing places
-              var existing = _readPlaces();
-              var seen = {}; // dedupe lookup: both IDs and lat/lon keys
-              for (var ei = 0; ei < existing.length; ei++) {
-                seen[existing[ei].id] = true;
-                if (existing[ei].lat != null && existing[ei].lon != null) {
-                  seen[existing[ei].lat.toFixed(3) + ',' + existing[ei].lon.toFixed(3)] = true;
-                }
-              }
-              // Map Overpass categories to DiscoveryPanel categories
-              var catMap = {
-                nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other'
-              };
+              // Replace all existing places with fresh results (auto-replace).
+              // Each Search Near By is a clean slate — the user changed their
+              // search or home, so old results are no longer relevant.
+              var catMap = { nature: 'Trail', tourist: 'Camp', historic: 'Viewpoint', landmark: 'Other' };
+              var seen = {};
+              var existing = [];
               var added = 0;
               for (var li = 0; li < landmarks.length; li++) {
                 var lm = landmarks[li];
@@ -1182,27 +1425,17 @@
                 if (seen[approxKey]) continue;
                 seen[approxKey] = true;
                 var cat = catMap[lm.category] || 'Other';
-                var place = {
+                existing.push({
                   id: 'disc-' + (Date.now() + li),
-                  name: lm.name,
-                  lat: lm.lat,
-                  lon: lm.lon,
-                  category: cat,
-                  desc: lm.details || '',
-                  description: lm.details || '',
-                  region: '',
-                  notes: '',
-                  saved: false,
-                  rating: null,
-                  wikipedia: lm.wiki || '',
-                  image: _catImage(cat, existing.length + li)
-                };
-                existing.push(place);
+                  name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
+                  desc: lm.details || '', description: lm.details || '',
+                  region: '', notes: '', saved: false, rating: null,
+                  wikipedia: lm.wiki || '', image: _catImage(cat, li)
+                });
                 added++;
               }
               _savePlaces(existing);
-              console.log('[DiscoveryPanel] 💾 Saved', added, 'new /', existing.length, 'total places');
-              if (typeof globalShowToast === 'function') globalShowToast('📍 ' + added + ' new location' + (added !== 1 ? 's' : '') + ' discovered!', 'success');
+              if (typeof globalShowToast === 'function') globalShowToast('📍 ' + added + ' spot' + (added !== 1 ? 's' : '') + ' discovered near ' + (home.name || 'home'), 'success');
               if (slotEl && slotEl.isConnected) mount(slotEl, props);
             })
             .catch(function (err) {
@@ -1278,6 +1511,30 @@
     var condensedHomeBtn = slotEl.querySelector('#disc-set-home-condensed');
     if (condensedHomeBtn) {
       condensedHomeBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('set-location');
+          _clearHomePoll();
+          var prevHome = JSON.stringify(_readHomeLocation());
+          _homePollTimer = setInterval(function () {
+            var curHome = JSON.stringify(_readHomeLocation());
+            if (curHome !== prevHome) {
+              _clearHomePoll();
+              if (slotEl && slotEl.isConnected) mount(slotEl, props);
+              return;
+            }
+            if (!document.querySelector('[data-subpanel="set-location"]')) {
+              _clearHomePoll();
+            }
+          }, 500);
+        }
+      });
+    }
+
+    // Condensed view "change home" link — shows when home IS set
+    var changeHomeBtn = slotEl.querySelector('#disc-change-home-condensed');
+    if (changeHomeBtn) {
+      changeHomeBtn.addEventListener('click', function (ev) {
         ev.stopPropagation();
         if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
           window.globalRightInspector.mountPanel('set-location');
